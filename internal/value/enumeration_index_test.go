@@ -75,12 +75,14 @@ func testEnumerationChain(t *testing.T, specs ...TypeSpec) (*Program, []TypeID) 
 	return program, ids
 }
 
-func requireRawEnumerationPlan(t *testing.T, program *Program, ids ...TypeID) {
+// requireBorrowedDecision checks that ValidateBytes decides member, a value
+// the type accepts, from the borrowed bytes: one visit charges the byte length
+// plus one, and a typed fallback would charge a second visit.
+func requireBorrowedDecision(t *testing.T, program *Program, id TypeID, member string) {
 	t.Helper()
-	for _, id := range ids {
-		if typ, ok := program.typeDef(id); !ok || typ.facets.raw.kind != rawPlanString {
-			t.Fatalf("type %d raw plan = %v, want string", id, typ.facets.raw.kind)
-		}
+	limits := EvaluationLimits{Work: uint64(len(member)) + 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	if _, err := program.ValidateBytes(id, []byte(member), Resolver{}, 0, limits, nil); err != nil {
+		t.Fatalf("ValidateBytes(%q) with the work of one visit = %v, want it decided from the borrowed bytes", member, err)
 	}
 }
 
@@ -157,7 +159,7 @@ func TestEnumerationMembershipAcrossSizes(t *testing.T) {
 				program, ids := testEnumerationChain(t, subject.spec(testStringLiteralSpecs(values)))
 				id := ids[0]
 				if subject.raw {
-					requireRawEnumerationPlan(t, program, id)
+					requireBorrowedDecision(t, program, id, values[0])
 				}
 				checked := values[:n]
 				if n > 12 {
@@ -247,7 +249,7 @@ func TestEnumerationStringFamilyKeys(t *testing.T) {
 			subject := subjects[test.subject]
 			program, ids := testEnumerationChain(t, subject.spec(testStringLiteralSpecs(test.literals)))
 			if subject.raw {
-				requireRawEnumerationPlan(t, program, ids[0])
+				requireBorrowedDecision(t, program, ids[0], test.literals[0])
 			}
 			requireEnumerationCases(t, program, ids[0], test.cases)
 		})
@@ -334,7 +336,9 @@ func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
 		testPreservedStringEnumeration(testStringLiteralSpecs(b)),
 		testPreservedStringEnumeration(testStringLiteralSpecs(c)),
 	)
-	requireRawEnumerationPlan(t, program, ids...)
+	for _, id := range ids {
+		requireBorrowedDecision(t, program, id, "x04")
+	}
 	leaf := ids[2]
 	for _, input := range []string{"x04", "x12"} {
 		requireEnumerationMatch(t, program, leaf, input)
