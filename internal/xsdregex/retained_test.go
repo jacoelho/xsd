@@ -48,3 +48,15 @@ func TestRetainedBytesGrowsWithDistinctRangeArrays(t *testing.T) {
 		t.Fatalf("RetainedBytes did not grow with distinct class arrays: %d <= %d", large.RetainedBytes(), small.RetainedBytes())
 	}
 }
+
+func TestRetainedBytesOfALiteralIsItsTextAndSource(t *testing.T) {
+	t.Parallel()
+	literal := strings.Repeat("ab", 500)
+	pattern, err := Compile(literal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, limit := pattern.RetainedBytes(), uint64(256+3*len(literal)); got > limit {
+		t.Fatalf("RetainedBytes() = %d for a %d-byte literal, want at most %d", got, len(literal), limit)
+	}
+}

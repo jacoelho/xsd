@@ -185,7 +185,7 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	}
 	atoms, isLinear := linearAtoms(root, options)
 	if literal, ok := linearLiteral(atoms); isLinear && ok {
-		return &Pattern{source: source, linear: newLiteralPattern(atoms, literal), mode: modeLinear, retainedRanges: p.retainedRanges}, nil
+		return &Pattern{source: source, linear: newLiteralPattern(literal), mode: modeLinear}, nil
 	}
 	plan := newRepeatPlan(root, p.nodes)
 	table, steps, err := compileDFA(root, plan.unrolled, options)

@@ -1,7 +1,6 @@
 package xsdregex
 
 import (
-	"bytes"
 	"math"
 	"strings"
 	"unicode/utf8"
@@ -10,13 +9,13 @@ import (
 // linearPattern matches a literal, or a concatenation of character sets and
 // their repeats that Compile builds no table for, by run lengths.
 //
-// literal takes priority over fixed. A fixed pattern (every atom has equal
-// minimum and maximum counts) is matched by one cursor over the atom sets;
-// repetition counts never expand into per-position instructions.
+// A literal keeps only literalText and matches by comparison. Otherwise a
+// fixed pattern (every atom has equal minimum and maximum counts) is matched
+// by one cursor over the atom sets; repetition counts never expand into
+// per-position instructions.
 type linearPattern struct {
-	literalText  string
-	atoms        []linearAtom
-	literalBytes []byte
+	literalText string
+	atoms       []linearAtom
 	// ascii holds the ASCII members of each atom's set, one entry per atom.
 	// It is nil when every set is one range, which a comparison tests.
 	ascii   []asciiSet
@@ -132,10 +131,10 @@ func linearAtoms(root *node, options compileLimits) ([]linearAtom, bool) {
 	return collector.atoms, true
 }
 
-// newLiteralPattern returns the matcher of atoms that linearLiteral reads as
-// literal. It compares bytes, so it builds no ASCII sets.
-func newLiteralPattern(atoms []linearAtom, literal string) *linearPattern {
-	return &linearPattern{atoms: atoms, fixed: true, literal: true, literalText: literal, literalBytes: []byte(literal)}
+// newLiteralPattern returns the matcher of the text that linearLiteral reads
+// from a pattern's atoms.
+func newLiteralPattern(literal string) *linearPattern {
+	return &linearPattern{literal: true, literalText: literal}
 }
 
 // newRunLengthPattern returns the matcher of atoms that are not a literal.
@@ -238,7 +237,7 @@ func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *
 
 func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
 	if p.literal {
-		return bytes.Equal(input, p.literalBytes), nil
+		return string(input) == p.literalText, nil
 	}
 	if len(input) <= linearStackRunes || scratch == nil {
 		return p.matchLinearNoScratch(linearInput{bytesInput: input, isBytes: true}, budget)

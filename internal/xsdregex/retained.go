@@ -44,7 +44,7 @@ func (p *Pattern) RetainedBytes() uint64 {
 	}
 	if p.linear != nil {
 		return total + linearAtomBytes*uint64(cap(p.linear.atoms)) + asciiSetBytes*uint64(cap(p.linear.ascii)) +
-			uint64(len(p.linear.literalText)) + uint64(cap(p.linear.literalBytes))
+			uint64(len(p.linear.literalText))
 	}
 	total += instructionBytes * uint64(cap(p.states))
 	total += wordBytes * uint64(cap(p.closureBits))

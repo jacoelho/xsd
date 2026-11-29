@@ -277,10 +277,11 @@ about 133.5 million, half the default.
 The retained-bytes estimate of one pattern is 256 bytes of fixed overhead plus
 the source length. A table pattern adds 224 bytes, 2 bytes per table entry and
 per alphabet page, and 4 bytes per alphabet run (a maximal run of non-ASCII
-characters of one class); it retains no character ranges. Any other pattern
+characters of one class); it retains no character ranges. A literal pattern
+adds its text and retains no character ranges either. Any other pattern
 adds 8 bytes per character range (each distinct range array counted once, by
-capacity), plus, for a run-length pattern, 48 bytes per atom, the literal
-text, and 16 bytes per atom for ASCII membership when any of its sets is not
+capacity), plus, for a run-length pattern, 48 bytes per atom and 16 bytes per
+atom for ASCII membership when any of its sets is not
 a single range, or, for an NFA pattern, 48 bytes per state plus 8 bytes per
 closure bitset word when it has at most 64 states; larger NFAs retain no
 bitsets. A pattern whose counted repeats compile to counters adds 64 bytes for
