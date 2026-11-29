@@ -20,7 +20,7 @@ func TestCompileModeValidation(t *testing.T) {
 		{
 			name: "unknown schema source requirement",
 			call: func() error {
-				_, err := (&schemaSetLoader{}).classifySchemaAcquireResult(schemaLoadRequest{source: source.Bytes("schema.xsd", nil), requirement: schemaSourceRequirement(99)}, source.ReadResult{Err: errors.New("read failed")}, 1, 1)
+				_, err := classifySchemaAcquireResult(schemaLoadRequest{source: source.Bytes("schema.xsd", nil), requirement: schemaSourceRequirement(99)}, source.ReadResult{Err: errors.New("read failed")})
 				return err
 			},
 			text: "unknown schema source requirement",

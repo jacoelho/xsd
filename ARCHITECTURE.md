@@ -180,6 +180,12 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   string); `net/url` is a projection that narrows what the fallback represents
   and never rejects. `ReferenceBase.WithXMLBase` fails only when `uriref`
   breaks its `Resolve` contract, an `internal.invariant`.
+- An `Input` knows its byte bound, not which option set it: crossing the
+  bound sets `ReadResult.LimitExceeded`, and `ReadResult.Err` holds only what
+  the source's opener, reader and closer returned. The schema loader, which
+  derives the bound from `MaxSchemaSourceBytes` and the remaining
+  `MaxSchemaTotalBytes`, names and locates the limit and joins the source's
+  errors to it.
 - `Key` and the built-in fallback canonicalize one spelling of a URI, the
   XLink-escaped one, so a source named `urn:doc:é` is the document a
   `schemaLocation="urn:doc:é"` resolves to

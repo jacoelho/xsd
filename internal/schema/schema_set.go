@@ -420,19 +420,32 @@ func (*schemaSetLoader) locateSourceError(item schemaLoadRequest, err error) err
 	return xsderrors.WithLocation(item.source.Name(), 0, 0, err)
 }
 
-func (l *schemaSetLoader) totalBytesLimitError(item schemaLoadRequest, acquireErr error) error {
-	return schemaTotalBytesLimitError(l.locateSourceError(item, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema sources exceed MaxSchemaTotalBytes", nil)), acquireErr)
-}
-
+// admitSourceResult charges an acquisition against MaxSchemaTotalBytes and
+// names the byte limit it crossed: the total when the remaining total was the
+// bound the source was read under, the per-source limit otherwise. The
+// source's own open, read and close failures are joined to either.
 func (l *schemaSetLoader) admitSourceResult(item schemaLoadRequest, result source.ReadResult, readLimit, remaining int64) (bool, error) {
-	if result.Bytes > remaining {
-		return false, l.totalBytesLimitError(item, result.Err)
+	if result.Bytes > remaining || result.LimitExceeded && readLimit == remaining {
+		limitErr := l.locateSourceError(item, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema sources exceed MaxSchemaTotalBytes", nil))
+		return false, withAcquireCause(limitErr, result.Err)
 	}
 	l.totalBytes += result.Bytes
-	return l.classifySchemaAcquireResult(item, result, readLimit, remaining)
+	if result.LimitExceeded {
+		name := item.source.Name()
+		limitErr := xsderrors.WithLocation(name, 0, 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema source "+diagnostictext.Quote(name)+" exceeds MaxSchemaSourceBytes", nil))
+		return false, withAcquireCause(limitErr, result.Err)
+	}
+	return classifySchemaAcquireResult(item, result)
 }
 
-func (l *schemaSetLoader) classifySchemaAcquireResult(item schemaLoadRequest, result source.ReadResult, readLimit, remaining int64) (bool, error) {
+func withAcquireCause(limitErr, cause error) error {
+	if cause == nil {
+		return limitErr
+	}
+	return errors.Join(limitErr, cause)
+}
+
+func classifySchemaAcquireResult(item schemaLoadRequest, result source.ReadResult) (bool, error) {
 	if result.Err == nil {
 		return false, nil
 	}
@@ -445,12 +458,6 @@ func (l *schemaSetLoader) classifySchemaAcquireResult(item schemaLoadRequest, re
 		}
 	default:
 		return false, xsderrors.InternalInvariant("unknown schema source requirement", nil)
-	}
-	if result.LimitExceeded && readLimit == remaining {
-		return false, l.totalBytesLimitError(item, result.Err)
-	}
-	if result.LimitExceeded {
-		return false, xsderrors.WithLocation(name, 0, 0, result.Err)
 	}
 	readErr := xsderrors.SchemaParse(xsderrors.CodeSchemaRead, "read schema "+diagnostictext.Quote(name), result.Err)
 	return false, xsderrors.WithLocation(name, 0, 0, readErr)
@@ -558,34 +565,6 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(item schemaLoadRequest, key 
 
 func (l *schemaSetLoader) sourceIdentityError(item schemaLoadRequest, key string) error {
 	return l.locateSourceError(item, xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "schema source identity resolves to different document content: "+diagnostictext.Quote(key), nil))
-}
-
-// schemaTotalBytesLimitError joins the located MaxSchemaTotalBytes diagnostic
-// with a non-limit acquire cause so errors.Is still finds it.
-func schemaTotalBytesLimitError(limitErr, acquireErr error) error {
-	if acquireErr == nil || !hasNonSchemaLimitCause(acquireErr) {
-		return limitErr
-	}
-	return errors.Join(limitErr, acquireErr)
-}
-
-func hasNonSchemaLimitCause(err error) bool {
-	if err == nil {
-		return false
-	}
-	if diagnostic, ok := err.(*xsderrors.Error); ok { //nolint:errorlint // Classify each error-tree node independently.
-		if diagnostic.Code() != xsderrors.CodeSchemaLimit {
-			return true
-		}
-		return hasNonSchemaLimitCause(diagnostic.Cause())
-	}
-	if joined, ok := err.(interface{ Unwrap() []error }); ok {
-		return slices.ContainsFunc(joined.Unwrap(), hasNonSchemaLimitCause)
-	}
-	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
-		return hasNonSchemaLimitCause(wrapped.Unwrap())
-	}
-	return true
 }
 
 func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocument, queue *[]schemaLoadRequest) error {

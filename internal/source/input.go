@@ -13,6 +13,11 @@ import (
 
 const sourceInputBufferSize = 32 << 10
 
+// errInputLimit ends a Read that crossed the byte bound. The bound's owner
+// names the limit from ReadResult.LimitExceeded; this error only stops the
+// reader.
+var errInputLimit = errors.New("schema input exceeds its byte bound")
+
 // Input is one bounded, forward-only view of a schema source. It retains
 // reader state and digest state, never the source bytes. The owner must use
 // the pointer linearly and must not copy or use it concurrently. The owner
@@ -45,7 +50,8 @@ type Input struct {
 //	reading -> ended | failed    end of input, or read error, no progress, limit
 //	any unfinished -> finished   Finish or Discard
 //
-// Entering failed sets readErr. seal is the only entry to finished and
+// Entering failed sets readErr to the cause the source gave, which is nil when
+// only the byte limit ended the input. seal is the only entry to finished and
 // freezes final, which every later Finish returns.
 type inputPhase uint8
 
@@ -105,6 +111,9 @@ func (in *Input) Read(p []byte) (int, error) {
 	}
 	switch in.phase {
 	case inputFailed:
+		if in.limitExceeded {
+			return 0, errInputLimit
+		}
 		return 0, in.readErr
 	case inputEnded:
 		return 0, io.EOF
@@ -232,13 +241,12 @@ func (in *Input) readChunk(p []byte) (int, error) {
 
 func (in *Input) readResult(err error) error {
 	if in.overLimit() {
-		limitErr := schemaSourceLimitError(in.name)
 		in.limitExceeded = true
-		if err != nil && err != io.EOF { //nolint:errorlint // Only bare EOF is end of input.
-			limitErr = errors.Join(limitErr, err)
+		if err == io.EOF { //nolint:errorlint // Only bare EOF is end of input.
+			err = nil
 		}
-		in.fail(limitErr)
-		return limitErr
+		in.fail(err)
+		return errInputLimit
 	}
 	if err == io.EOF { //nolint:errorlint // Wrapped EOF is a source read failure; match io.ReadAll.
 		// Returning EOF with data is legal, and lets callers stop without

@@ -113,6 +113,43 @@ func TestCompileSourceLimitKeepsSourcePathForJoinedAcquisitionErrors(t *testing.
 	}
 }
 
+func TestTotalByteLimitDoesNotNameTheSourceByteLimit(t *testing.T) {
+	t.Parallel()
+
+	closeErr := errors.New("close failed at total limit")
+	_, err := xsd.CompileWithOptions(
+		xsd.CompileOptions{MaxSchemaSourceBytes: 100, MaxSchemaTotalBytes: 1},
+		xsd.Open("schema.xsd", func() (io.ReadCloser, error) {
+			return &sourceRegressionReadCloser{Reader: strings.NewReader("ab"), closeErr: closeErr}, nil
+		}),
+	)
+	expectSourceCode(t, err, xsderrors.CodeSchemaLimit)
+	if !errors.Is(err, closeErr) {
+		t.Fatalf("CompileWithOptions() error = %v, want the close failure kept", err)
+	}
+	for _, entry := range xsderrors.Flatten(err) {
+		if strings.Contains(entry.Error(), "MaxSchemaSourceBytes") {
+			t.Fatalf("Flatten() entry %q names MaxSchemaSourceBytes, which is 100 for a 2-byte source", entry)
+		}
+	}
+}
+
+func TestTotalByteLimitKeepsACallerReadErrorThatIsASchemaLimit(t *testing.T) {
+	t.Parallel()
+
+	_, inner := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaSourceBytes: 1}, xsd.Bytes("inner.xsd", []byte("ab")))
+	expectSourceCode(t, inner, xsderrors.CodeSchemaLimit)
+	_, err := xsd.CompileWithOptions(
+		xsd.CompileOptions{MaxSchemaTotalBytes: 1},
+		xsd.Open("o.xsd", func() (io.ReadCloser, error) {
+			return &sourceRegressionReadCloser{Reader: strings.NewReader("ab"), readErr: inner}, nil
+		}),
+	)
+	if !errors.Is(err, inner) {
+		t.Fatalf("CompileWithOptions() error = %v, want the reader's own failure kept", err)
+	}
+}
+
 // A schema.limit diagnostic returned by a caller's reader is the caller's
 // read failure, not this compilation's own limit.
 func TestCallerReaderSchemaLimitErrorIsSchemaRead(t *testing.T) {

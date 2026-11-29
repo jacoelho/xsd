@@ -701,33 +701,19 @@ func TestFileNilResolverPreservesBuiltInResolutionContext(t *testing.T) {
 
 func TestSourceReadLimit(t *testing.T) {
 	t.Parallel()
-	_, result := Bytes("schema.xsd", []byte("1234")).OpenInput(3)
-	err := result.Err
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !result.LimitExceeded || !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit || diagnostic.Path() != "schema.xsd" {
-		t.Fatalf("Read() = %+v, want schema limit at source path schema.xsd", result)
+	input, result := Bytes("schema.xsd", []byte("1234")).OpenInput(3)
+	if input != nil || !result.LimitExceeded || result.Err != nil {
+		t.Fatalf("OpenInput() = %v, %+v; want no input, the limit exceeded and no source error", input, result)
 	}
 }
 
-func TestSourceLimitDiagnosticsKeepSourceLocationWhenJoined(t *testing.T) {
+func TestInputBeyondItsLimitReportsOnlyTheSourceFailure(t *testing.T) {
 	t.Parallel()
 
 	check := func(t *testing.T, result ReadResult, cause error) {
 		t.Helper()
-		if !result.LimitExceeded || !errors.Is(result.Err, cause) {
-			t.Fatalf("Finish() = %+v, want source limit and cause %v", result, cause)
-		}
-		diagnostic, ok := errors.AsType[*xsderrors.Error](result.Err)
-		if !ok || diagnostic.Path() != "schema.xsd" || !strings.Contains(diagnostic.Message(), "schema.xsd") {
-			t.Fatalf("Finish() diagnostic = %v, want source path and message", result.Err)
-		}
-		flat := xsderrors.Flatten(result.Err)
-		if len(flat) < 2 {
-			t.Fatalf("Flatten(Finish()) = %v, want limit plus acquisition cause", flat)
-		}
-		limit, ok := flat[0].(*xsderrors.Error) //nolint:errorlint // Flatten must expose the direct located diagnostic.
-		if !ok || limit.Path() != "schema.xsd" {
-			t.Fatalf("Flatten(Finish())[0] = %T %v, want located schema limit", flat[0], flat[0])
+		if !result.LimitExceeded || result.Err != cause { //nolint:errorlint // The result holds the source's error itself.
+			t.Fatalf("Finish() = %+v, want the limit exceeded and exactly the cause %v", result, cause)
 		}
 	}
 
@@ -776,8 +762,8 @@ func TestSourceReadWithZeroLimitDistinguishesEmptyAndOversize(t *testing.T) {
 				t.Fatalf("OpenInput().Finish() exceeded = %v, want %v", result.LimitExceeded, tt.wantOver)
 			}
 			if tt.wantOver {
-				if !hasSchemaLimitCode(result.Err) {
-					t.Fatalf("OpenInput().Finish() error = %v, want schema limit", result.Err)
+				if result.Err != nil {
+					t.Fatalf("OpenInput().Finish() error = %v, want no source error", result.Err)
 				}
 				return
 			}
@@ -1133,8 +1119,8 @@ func TestInputFinishProbesOnlyOneByteBeyondLimit(t *testing.T) {
 	result := finishSource(t, Opener("schema.xsd", func() (io.ReadCloser, error) {
 		return reader, nil
 	}), 3)
-	if !result.LimitExceeded || result.Bytes != 4 || !hasSchemaLimitCode(result.Err) {
-		t.Fatalf("Finish() = %+v, want four bytes and schema limit", result)
+	if !result.LimitExceeded || result.Bytes != 4 || result.Err != nil {
+		t.Fatalf("Finish() = %+v, want four bytes, the limit exceeded and no source error", result)
 	}
 	if reader.bytes != 4 {
 		t.Fatalf("underlying bytes read = %d, want max+1 = 4", reader.bytes)
@@ -1478,11 +1464,6 @@ func TestResolveFromFallsBackOnlyWhenEveryResolverCauseIsNotFound(t *testing.T) 
 			}
 		})
 	}
-}
-
-func hasSchemaLimitCode(err error) bool {
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	return ok && diagnostic.Code() == xsderrors.CodeSchemaLimit
 }
 
 func TestResolveFromFileBaseProjectsAdmittedReferences(t *testing.T) {
