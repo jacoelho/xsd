@@ -203,10 +203,10 @@ func BenchmarkLargeStreamingValidation(b *testing.B) {
 	}
 }
 
-// streamingDefect breaks one schema construct in the last row that exercises
-// it: the content between the last open and the following close is replaced
-// by value, or the whole span is deleted when value is nil.
-type streamingDefect struct {
+// documentDefect breaks one schema construct at its last occurrence in a
+// document: the content between the last open and the following close is
+// replaced by value, or the whole span is deleted when value is nil.
+type documentDefect struct {
 	name        string
 	open, close string
 	value       func(old string) string
@@ -216,7 +216,43 @@ type streamingDefect struct {
 
 func replaceWith(s string) func(string) string { return func(string) string { return s } }
 
-var streamingDefects = []streamingDefect{
+// inject returns data with the defect applied, the offset where the change
+// starts, and the text the diagnostic must contain.
+func (d documentDefect) inject(tb testing.TB, data []byte) (mutated []byte, at int, message string) {
+	tb.Helper()
+	start := bytes.LastIndex(data, []byte(d.open))
+	if start < 0 {
+		tb.Fatalf("%s: %s not in the document", d.name, d.open)
+	}
+	inner := start + len(d.open)
+	end := bytes.Index(data[inner:], []byte(d.close))
+	if end < 0 {
+		tb.Fatalf("%s: %s is not closed", d.name, d.open)
+	}
+	end += inner
+	with, cut := "", end+len(d.close)
+	if d.value != nil {
+		with, start, cut = d.value(string(data[inner:end])), inner, end
+	}
+	return slices.Concat(data[:start], []byte(with), data[cut:]), start, cmp.Or(d.message, with)
+}
+
+// requireSingleDiagnostic returns the only diagnostic in err, which must carry
+// code and contain message.
+func requireSingleDiagnostic(tb testing.TB, scenario string, err error, code xsderrors.Code, message string) *xsderrors.Error {
+	tb.Helper()
+	diagnostics := xsderrors.Flatten(err)
+	if len(diagnostics) != 1 {
+		tb.Fatalf("%s: diagnostics = %d (%v), want 1", scenario, len(diagnostics), err)
+	}
+	xerr, ok := errors.AsType[*xsderrors.Error](diagnostics[0])
+	if !ok || xerr.Code() != code || !strings.Contains(xerr.Message(), message) {
+		tb.Fatalf("%s: diagnostic %v, want %s containing %q", scenario, diagnostics[0], code, message)
+	}
+	return xerr
+}
+
+var streamingDefects = []documentDefect{
 	{name: "enumeration", open: ` status="`, close: `"`, value: replaceWith("lost"), code: xsderrors.CodeValidationFacet},
 	{name: "pattern", open: ` code="`, close: `"`, value: func(old string) string { return "zz" + old[2:] }, code: xsderrors.CodeValidationFacet},
 	{name: "fixed attribute", open: ` fixed="`, close: `"`, value: replaceWith("v2"), code: xsderrors.CodeValidationAttribute},
@@ -250,35 +286,13 @@ func requireStreamingValidationWork(b *testing.B, engine *xsd.Engine, data []byt
 		}
 	}
 	for _, defect := range streamingDefects {
-		start := bytes.LastIndex(data, []byte(defect.open))
-		if start < 0 {
-			b.Fatalf("%s: %s not in the document", defect.name, defect.open)
-		}
-		inner := start + len(defect.open)
-		end := bytes.Index(data[inner:], []byte(defect.close))
-		if end < 0 {
-			b.Fatalf("%s: %s is not closed", defect.name, defect.open)
-		}
-		end += inner
-		with, cut := "", end+len(defect.close)
-		if defect.value != nil {
-			with, start, cut = defect.value(string(data[inner:end])), inner, end
-		}
-		message := cmp.Or(defect.message, with)
-		mutated := slices.Concat(data[:start], []byte(with), data[cut:])
+		mutated, start, message := defect.inject(b, data)
 		rowStart := bytes.LastIndex(mutated[:start], []byte("<record "))
 		rowEnd := start + bytes.Index(mutated[start:], []byte("</record>")) + len("</record>")
 		var first string
 		for _, chunk := range shapes {
 			err := validate(mutated, chunk)
-			diagnostics := xsderrors.Flatten(err)
-			if len(diagnostics) != 1 {
-				b.Fatalf("%s, chunk %d: diagnostics = %d (%v), want 1", defect.name, chunk, len(diagnostics), err)
-			}
-			xerr, ok := errors.AsType[*xsderrors.Error](diagnostics[0])
-			if !ok || xerr.Code() != defect.code || !strings.Contains(xerr.Message(), message) {
-				b.Fatalf("%s, chunk %d: diagnostic %v, want %s containing %q", defect.name, chunk, diagnostics[0], defect.code, message)
-			}
+			xerr := requireSingleDiagnostic(b, fmt.Sprintf("%s, chunk %d", defect.name, chunk), err, defect.code, message)
 			if xerr.Line() != 1 || xerr.Column() <= rowStart || xerr.Column() > rowEnd {
 				b.Fatalf("%s, chunk %d: diagnostic at %d:%d, want line 1 in the row at columns (%d, %d]", defect.name, chunk, xerr.Line(), xerr.Column(), rowStart, rowEnd)
 			}
