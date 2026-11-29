@@ -602,73 +602,79 @@ func lexicalLength(length int) uint64 {
 	return uint64(length)
 }
 
+// validateAtomicBytesFast validates lexical against an atomic type from the
+// borrowed bytes: the scanner of the type's raw plan admits the normal form,
+// then facets apply in applyFacets order. It reports false when the type has
+// no raw plan or the value's normal form is not a subslice of lexical; the
+// typed evaluator then decides.
+//
+// Raw validation is entered after internal/xmlstream has admitted the
+// document's UTF-8 and XML 1.0 character set. Rechecking every byte here
+// would turn the borrowed fast path into a second XML scanner, especially
+// for long string attributes.
 func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
-	// Raw validation is entered after internal/xmlstream has admitted the
-	// document's UTF-8 and XML 1.0 character set. Rechecking every byte here
-	// would turn the borrowed fast path into a second XML scanner, especially
-	// for long string attributes.
-	if t.carriers != 0 {
-		return false, nil
-	}
-	switch t.facets.raw.kind {
+	f := &t.facets
+	text := trimCollapsedBytes(t.whitespace, lexical)
+	var err error
+	switch f.raw.kind {
 	case rawPlanString:
-		return true, nil
-	case rawPlanBoolean, rawPlanPrimitive:
-		return validatePrimitiveBytesFastPath(t, lexical)
+		if t.whitespace != WhitespacePreserve && hasXMLWhitespaceBytes(text) {
+			return false, nil
+		}
+		if f.present&(FacetLength|FacetMinLength|FacetMaxLength) != 0 {
+			err = validateTextLengthBytes(f, text)
+		}
+	case rawPlanPrimitive:
+		// base64Binary admits whitespace between its characters, so such a
+		// value has no normal form within lexical.
+		if hasXMLWhitespaceBytes(text) {
+			return false, nil
+		}
+		err = validatePrimitiveLexicalBytes(t.primitive, text)
+	case rawPlanDecimal:
+		err = validateDecimalText(f, text)
 	case rawPlanInteger:
-		return true, validateRawIntegerBytes(&t.facets, t.whitespace, lexical)
-	case rawPlanStringEnumeration:
-		return true, validateStringEnumBytes(&t.facets, lexical)
-	case rawPlanTextFacets:
-		return validateTextFacetsBytesPath(t, lexical, scratch, budget)
-	case rawPlanNone, rawPlanDecimal, rawPlanNMTokens:
-		// These plans either need the fallback below or belong to another
-		// value shape; the exhaustive cases make that ownership explicit.
-	}
-	return validateDecimalBytesFallback(t, lexical)
-}
-
-func validatePrimitiveBytesFastPath(t *typeDef, lexical []byte) (bool, error) {
-	if t.whitespace != WhitespacePreserve && hasXMLWhitespaceBytes(lexical) {
+		err = validateIntegerText(f, text)
+	case rawPlanNone, rawPlanNMTokens:
 		return false, nil
 	}
-	return validatePrimitiveBytesFast(t, lexical)
-}
-
-func validateTextFacetsBytesPath(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
-	if t.whitespace != WhitespacePreserve && hasXMLWhitespaceBytes(lexical) {
-		return false, nil
-	}
-	return true, validateTextFacetsBytes(&t.facets, lexical, scratch, budget)
-}
-
-func validateDecimalBytesFallback(t *typeDef, lexical []byte) (bool, error) {
-	if t.whitespace != WhitespacePreserve && hasXMLWhitespaceBytes(lexical) {
-		return false, nil
-	}
-	handled, err := tryRawDecimalBytes(t, lexical)
-	if handled || err != nil {
+	if err != nil {
 		return true, err
 	}
-	return false, nil
+	return true, applyTextFacetsBytes(f, text, scratch, budget)
 }
 
-func tryRawDecimalBytes(t *typeDef, lexical []byte) (bool, error) {
-	if t.facets.raw.kind != rawPlanDecimal {
-		return false, nil
+// trimCollapsedBytes returns the collapsed form of lexical when trimming its
+// ends yields it. Whitespace left inside is the caller's to judge: the numeric
+// scanners reject it with the reason the typed evaluator gives for the
+// collapsed text, and every other value then has no normal form within
+// lexical.
+func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
+	if mode != WhitespaceCollapse {
+		return lexical
 	}
-	handled, err := validateFastDecimalLexical(&t.facets, lexical)
-	if !handled && err == nil {
-		return false, nil
-	}
-	return true, err
+	return lex.TrimXMLWhitespaceBytes(lexical)
 }
 
-func validateTextFacetsBytes(f *facetProgram, lexical []byte, scratch *Scratch, budget *evaluationBudget) error {
-	if err := validateTextLengthBytes(f, lexical); err != nil {
-		return err
+func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
+	if len(f.patterns) == 0 && len(f.enumGroups) == 0 {
+		return nil
 	}
-	return applyPatternFacetsBytes(f.patterns, lexical, scratch, budget)
+	return applyPatternAndEnumerationBytes(f, text, scratch, budget)
+}
+
+func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
+	if len(f.patterns) != 0 {
+		if err := applyPatternFacetsBytes(f.patterns, text, scratch, budget); err != nil {
+			return err
+		}
+	}
+	for i := range f.enumGroups {
+		if !f.enumGroups[i].matchesBytes(text) {
+			return errEnumerationFacet
+		}
+	}
+	return nil
 }
 
 func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
@@ -723,37 +729,27 @@ func matchPatternGroupBytes(group []*Pattern, lexical []byte, scratch *Scratch, 
 	return false, nil
 }
 
-func validatePrimitiveBytesFast(t *typeDef, lexical []byte) (bool, error) {
-	var err error
-	switch t.primitive {
-	case PrimitiveString:
-		if t.builtin != BuiltinNone {
-			return false, nil
-		}
+// validatePrimitiveLexicalBytes checks text against the lexical space of a
+// primitive that rawLexicalKind gives rawPlanPrimitive.
+func validatePrimitiveLexicalBytes(primitive PrimitiveKind, text []byte) error {
+	switch primitive {
 	case PrimitiveBoolean:
-		err = validateBooleanLexical(lexical)
-	case PrimitiveDecimal:
-		if t.builtin == BuiltinInteger {
-			err = validateIntegerLexical(lexical)
-		} else {
-			_, err = scanDecimalText(lexical)
-		}
+		return validateBooleanLexical(text)
 	case PrimitiveFloat:
-		err = ValidateFloatLexical(lexical, 32)
+		return ValidateFloatLexical(text, 32)
 	case PrimitiveDouble:
-		err = ValidateFloatLexical(lexical, 64)
+		return ValidateFloatLexical(text, 64)
 	case PrimitiveDuration:
-		err = validateDurationLexical(lexical)
+		return validateDurationLexical(text)
 	case PrimitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
-		err = validateTemporalLexical(t.primitive, lexical)
+		return validateTemporalLexical(primitive, text)
 	case PrimitiveHexBinary:
-		err = validateHexBinaryLexical(lexical)
+		return validateHexBinaryLexical(text)
 	case PrimitiveBase64Binary:
-		err = validateBase64BinaryLexical(lexical)
-	case PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
-		return false, nil
+		return validateBase64BinaryLexical(text)
+	case PrimitiveString, PrimitiveDecimal, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
 	}
-	return true, err
+	return ErrMetadata
 }
 
 func hasXMLWhitespaceBytes(raw []byte) bool {
@@ -779,41 +775,75 @@ func prepareRawBuiltinValuePlans(definitions *[BuiltinTypeCount]typeDef) {
 	}
 }
 
+// prepareRawValuePlan records how t's values validate from borrowed text. An
+// atomic type qualifies when its lexical space has a scanner over text and
+// every facet it carries has a check on that text; any other atomic type
+// keeps rawPlanNone and the typed evaluator.
 func prepareRawValuePlan(t, item *typeDef) {
-	if t == nil || t.facets.raw.kind != rawPlanNone {
+	if t == nil {
 		return
 	}
-	if rawTextFacetsPlan(t) || rawStringEnumerationPlan(t) || rawNMTokensPlan(t, item) {
-		return
-	}
-	if kind := rawFacetlessAtomicPlan(t); kind != rawPlanNone {
-		t.facets.raw.kind = kind
+	t.facets.raw = rawEvaluationPlan{}
+	switch t.variety { //nolint:exhaustive // unions select a member; they have no plan of their own.
+	case List:
+		if rawNMTokensPlan(t, item) {
+			t.facets.raw.kind = rawPlanNMTokens
+		}
+	case Atomic:
+		if kind := rawLexicalKind(t); t.facets.present&^rawTextFacets(t, kind) == 0 {
+			t.facets.raw.kind = kind
+		}
 	}
 }
 
-func rawTextFacetsPlan(t *typeDef) bool {
-	if t.variety != Atomic || t.primitive != PrimitiveString || t.builtin != BuiltinNone || t.carriers != 0 {
-		return false
+// rawLexicalKind returns the scanner for t's lexical space, or rawPlanNone
+// when the space depends on context, on a built-in string rule, or on values
+// that carry document identity.
+func rawLexicalKind(t *typeDef) rawEvaluationKind {
+	if t.carriers != 0 {
+		return rawPlanNone
 	}
-	allowed := FacetWhiteSpace | FacetPattern | FacetLength | FacetMinLength | FacetMaxLength
-	if t.facets.present&^allowed != 0 || t.facets.present == 0 {
-		return false
+	switch t.primitive {
+	case PrimitiveString:
+		if t.builtin == BuiltinNone {
+			return rawPlanString
+		}
+	case PrimitiveDecimal:
+		switch t.builtin { //nolint:exhaustive // every other built-in rule belongs to a string type.
+		case BuiltinNone:
+			return rawPlanDecimal
+		case BuiltinInteger:
+			return rawPlanInteger
+		}
+	case PrimitiveBoolean, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
+		primitiveDate, PrimitiveDateTime, primitiveTime,
+		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay,
+		primitiveGDay, primitiveGMonth, PrimitiveHexBinary, PrimitiveBase64Binary:
+		return rawPlanPrimitive
+	case PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
 	}
-	t.facets.raw.kind = rawPlanTextFacets
-	return true
+	return rawPlanNone
 }
 
-func rawStringEnumerationPlan(t *typeDef) bool {
-	if t.variety != Atomic || t.primitive != PrimitiveString || t.builtin != BuiltinNone ||
-		t.carriers != 0 || t.whitespace != WhitespacePreserve ||
-		t.facets.present != FacetEnumeration || len(t.facets.enumGroups) == 0 {
-		return false
+// rawTextFacets returns the facets a type of this kind checks on borrowed
+// text. Pattern facets read the normal form of any lexical space; the others
+// have a text-level check only where the value space is the text (string
+// lengths and preserved-string enumerations) or decimal digits.
+func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
+	supported := FacetWhiteSpace | FacetPattern
+	switch kind {
+	case rawPlanString:
+		supported |= FacetLength | FacetMinLength | FacetMaxLength
+		if t.whitespace == WhitespacePreserve && stringEnumerationBytesSupported(t.facets.enumGroups) {
+			supported |= FacetEnumeration
+		}
+	case rawPlanDecimal, rawPlanInteger:
+		supported |= FacetTotalDigits | FacetFractionDigits | rawBoundFacets(&t.facets, kind)
+	case rawPlanPrimitive:
+	case rawPlanNone, rawPlanNMTokens:
+		return 0
 	}
-	if !stringEnumerationBytesSupported(t.facets.enumGroups) {
-		return false
-	}
-	t.facets.raw.kind = rawPlanStringEnumeration
-	return true
+	return supported
 }
 
 func rawNMTokensPlan(t, item *typeDef) bool {
@@ -825,34 +855,7 @@ func rawNMTokensPlan(t, item *typeDef) bool {
 		item.carriers != 0 || item.whitespace != WhitespaceCollapse || item.facets.present != 0 {
 		return false
 	}
-	t.facets.raw.kind = rawPlanNMTokens
 	return true
-}
-
-func rawFacetlessAtomicPlan(t *typeDef) rawEvaluationKind {
-	if t.variety != Atomic || t.carriers != 0 || t.facets.present != 0 {
-		return rawPlanNone
-	}
-	switch t.primitive {
-	case PrimitiveString:
-		if t.builtin != BuiltinNone {
-			return rawPlanNone
-		}
-		if t.whitespace == WhitespacePreserve {
-			return rawPlanString
-		}
-		return rawPlanPrimitive
-	case PrimitiveBoolean:
-		return rawPlanBoolean
-	case PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
-		primitiveDate, PrimitiveDateTime, primitiveTime,
-		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay,
-		primitiveGDay, primitiveGMonth, PrimitiveHexBinary, PrimitiveBase64Binary:
-		return rawPlanPrimitive
-	case PrimitiveDecimal, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
-		return rawPlanNone
-	}
-	return rawPlanNone
 }
 
 func stringEnumerationBytesSupported(groups []enumerationGroup) bool {
@@ -876,15 +879,6 @@ func stringEnumerationLiteralSupported(literal *parsedValue) bool {
 		return false
 	}
 	return literal.atom.lexical.Canonical != "" || literal.canonical == ""
-}
-
-func validateStringEnumBytes(f *facetProgram, lexical []byte) error {
-	for i := range f.enumGroups {
-		if !f.enumGroups[i].matchesBytes(lexical) {
-			return errEnumerationFacet
-		}
-	}
-	return nil
 }
 
 //nolint:gocognit // One scanner keeps item discovery, work and depth admission, and lexical validation in evaluation order.
@@ -1766,11 +1760,15 @@ func applyDigitFacets(f *facetProgram, value *parsedValue) error {
 	if value.atom.kind != PrimitiveDecimal {
 		return ErrMetadata
 	}
-	if f.totalDigits.Present && value.atom.decimal.TotalDigits > f.totalDigits.Value ||
-		f.fractionDigits.Present && value.atom.decimal.FractionDigits > f.fractionDigits.Value {
+	if digitFacetViolation(f, value.atom.decimal.TotalDigits, value.atom.decimal.FractionDigits) {
 		return errDigitFacet
 	}
 	return nil
+}
+
+func digitFacetViolation(f *facetProgram, total, fraction uint32) bool {
+	return f.totalDigits.Present && total > f.totalDigits.Value ||
+		f.fractionDigits.Present && fraction > f.fractionDigits.Value
 }
 
 func applyPatternFacets(patterns [][]*Pattern, normalized string, scratch *Scratch, budget *evaluationBudget) error {

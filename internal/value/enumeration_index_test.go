@@ -8,8 +8,8 @@ import (
 )
 
 // enumerationSubject is one restriction shape carrying an enumeration. raw
-// reports whether ValidateBytes takes the raw string-enumeration plan, so the
-// same program exercises both the raw and the typed membership paths.
+// reports whether ValidateBytes decides membership from the borrowed bytes, so
+// the same program exercises both the raw and the typed membership paths.
 type enumerationSubject struct {
 	name string
 	spec func(literals []LiteralSpec) TypeSpec
@@ -78,8 +78,8 @@ func testEnumerationChain(t *testing.T, specs ...TypeSpec) (*Program, []TypeID) 
 func requireRawEnumerationPlan(t *testing.T, program *Program, ids ...TypeID) {
 	t.Helper()
 	for _, id := range ids {
-		if typ, ok := program.typeDef(id); !ok || typ.facets.raw.kind != rawPlanStringEnumeration {
-			t.Fatalf("type %d raw plan = %v, want string enumeration", id, typ.facets.raw.kind)
+		if typ, ok := program.typeDef(id); !ok || typ.facets.raw.kind != rawPlanString {
+			t.Fatalf("type %d raw plan = %v, want string", id, typ.facets.raw.kind)
 		}
 	}
 }

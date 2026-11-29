@@ -954,7 +954,7 @@ func TestPresentZeroNumericBoundAndRecovery(t *testing.T) {
 	assertNumericByteCases(t, program, unbounded, []numericByteCase{{input: ".0001"}})
 }
 
-func TestRawDecimalAdmittedBoundFallbacks(t *testing.T) {
+func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name, min, max string

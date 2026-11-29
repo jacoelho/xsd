@@ -2414,6 +2414,58 @@ project/datatypes/bounds/opposite-minInclusive-time-later-day-earlier-clock	sche
 project/datatypes/bounds/opposite-minInclusive-time-later-day-earlier-clock	schema	libxml2	schema-valid	
 project/datatypes/bounds/opposite-minInclusive-time-later-day-earlier-clock	schema	xerces	schema-valid	
 project/datatypes/bounds/opposite-minInclusive-time-later-day-earlier-clock	schema	xmlschema	schema-invalid	invalid restriction: value has to be less than or equal than Time(0, 0, 0, tzinfo=Timezone(datetime.timedelta(seconds=3600))):␊␊Schema component:␊␊  <xs:minInclusive xmlns:xs="http://www.w3.org/2001/XMLSchema" value="22:00:00Z" />␊␊Path: /xs:schema/xs:simpleType[2]/xs:restriction/xs:minInclusive␊␊Schema URL: schema.xsd
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	above-upper	dotnet	invalid	above-upper.xml:1:9: The 'r' element is invalid - The value '100' is invalid according to its datatype 'Int' - The MaxInclusive constraint failed.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	above-upper	libxml2	invalid	above-upper.xml:1: element r: Schemas validity error : Element 'r': [facet 'maxInclusive'] The value '100' is greater than the maximum value allowed ('99').
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	above-upper	xerces	invalid	above-upper.xml:1:11: cvc-maxInclusive-valid: Value '100' is not facet-valid with respect to maxInclusive '99' for type '#AnonType_r'.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	above-upper	xmlschema	invalid	line None: value has to be less than or equal than 99 (path /r)
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-lower	dotnet	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-lower	libxml2	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-lower	xerces	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-lower	xmlschema	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-upper	dotnet	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-upper	libxml2	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-upper	xerces	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	at-upper	xmlschema	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	below-lower	dotnet	invalid	below-lower.xml:1:7: The 'r' element is invalid - The value '0' is invalid according to its datatype 'Int' - The MinInclusive constraint failed.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	below-lower	libxml2	invalid	below-lower.xml:1: element r: Schemas validity error : Element 'r': [facet 'minInclusive'] The value '0' is less than the minimum value allowed ('1').
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	below-lower	xerces	invalid	below-lower.xml:1:9: cvc-minInclusive-valid: Value '0' is not facet-valid with respect to minInclusive '1' for type '#AnonType_r'.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	below-lower	xmlschema	invalid	line None: value has to be greater or equal than 1 (path /r)
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	beyond-builtin-range	dotnet	invalid	beyond-builtin-range.xml:1:16: The 'r' element is invalid - The value '2147483648' is invalid according to its datatype 'Int' - The string '2147483648' is not a valid Int32 value.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	beyond-builtin-range	libxml2	invalid	beyond-builtin-range.xml:1: element r: Schemas validity error : Element 'r': '2147483648' is not a valid value of the local atomic type.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	beyond-builtin-range	xerces	invalid	beyond-builtin-range.xml:1:18: cvc-maxInclusive-valid: Value '2147483648' is not facet-valid with respect to maxInclusive '99' for type '#AnonType_r'.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	beyond-builtin-range	xmlschema	invalid	line None: value must be -2^31 <= x < 2^31 (path /r)
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	padded-at-upper	dotnet	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	padded-at-upper	libxml2	invalid	padded-at-upper.xml:1: element r: Schemas validity error : Element 'r': ' 99 ' is not a valid value of the local atomic type.
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	padded-at-upper	xerces	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	padded-at-upper	xmlschema	valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	schema	dotnet	schema-valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	schema	libxml2	schema-valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	schema	xerces	schema-valid	
+project/datatypes/bounds/restrict-inclusive-within-builtin-range	schema	xmlschema	schema-valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	above-derived-inside-base	dotnet	invalid	above-derived-inside-base.xml:1:10: The 'r' element is invalid - The value '99.5' is invalid according to its datatype 'Derived' - The MaxInclusive constraint failed.
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	above-derived-inside-base	libxml2	invalid	above-derived-inside-base.xml:1: element r: Schemas validity error : Element 'r': [facet 'maxInclusive'] The value '99.5' is greater than the maximum value allowed ('99').
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	above-derived-inside-base	xerces	invalid	above-derived-inside-base.xml:1:12: cvc-maxInclusive-valid: Value '99.5' is not facet-valid with respect to maxInclusive '99.0' for type 'Derived'.
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	above-derived-inside-base	xmlschema	invalid	line None: value has to be less than or equal than Decimal('99') (path /r)
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-lower	dotnet	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-lower	libxml2	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-lower	xerces	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-lower	xmlschema	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-upper	dotnet	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-upper	libxml2	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-upper	xerces	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	at-upper	xmlschema	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	below-derived-inside-base	dotnet	invalid	below-derived-inside-base.xml:1:9: The 'r' element is invalid - The value '0.5' is invalid according to its datatype 'Derived' - The MinInclusive constraint failed.
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	below-derived-inside-base	libxml2	invalid	below-derived-inside-base.xml:1: element r: Schemas validity error : Element 'r': [facet 'minInclusive'] The value '0.5' is less than the minimum value allowed ('1').
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	below-derived-inside-base	xerces	invalid	below-derived-inside-base.xml:1:11: cvc-minInclusive-valid: Value '0.5' is not facet-valid with respect to minInclusive '1.0' for type 'Derived'.
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	below-derived-inside-base	xmlschema	invalid	line None: value has to be greater or equal than Decimal('1') (path /r)
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	padded-at-upper	dotnet	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	padded-at-upper	libxml2	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	padded-at-upper	xerces	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	padded-at-upper	xmlschema	valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	schema	dotnet	schema-valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	schema	libxml2	schema-valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	schema	xerces	schema-valid	
+project/datatypes/bounds/restrict-inclusive-within-exclusive-base	schema	xmlschema	schema-valid	
 project/datatypes/bounds/restrict-maxExclusive-time-earlier-day-later-clock	schema	dotnet	schema-valid	
 project/datatypes/bounds/restrict-maxExclusive-time-earlier-day-later-clock	schema	libxml2	schema-valid	
 project/datatypes/bounds/restrict-maxExclusive-time-earlier-day-later-clock	schema	xerces	schema-invalid	schema.xsd:3:50: cvc-maxExclusive-valid: Value '02:00:00Z' is not facet-valid with respect to maxExclusive '01:00:00Z' for type 'B'.
@@ -17749,6 +17801,34 @@ project/datatypes/type-derivation/union-string-constructor	text	dotnet	valid
 project/datatypes/type-derivation/union-string-constructor	text	libxml2	valid	
 project/datatypes/type-derivation/union-string-constructor	text	xerces	valid	
 project/datatypes/type-derivation/union-string-constructor	text	xmlschema	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	beyond-fraction-no-date	dotnet	invalid	beyond-fraction-no-date.xml:1:10: The 'r' element is invalid - The value '1.25' is invalid according to its datatype 'Union' - The value '1.25' is not valid according to any of the memberTypes of the union.
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	beyond-fraction-no-date	libxml2	invalid	beyond-fraction-no-date.xml:1: element r: Schemas validity error : Element 'r': '1.25' is not a valid value of the local union type.
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	beyond-fraction-no-date	xerces	invalid	beyond-fraction-no-date.xml:1:12: cvc-datatype-valid.1.2.3: '1.25' is not a valid value of union type '#AnonType_r'.
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	beyond-fraction-no-date	xmlschema	invalid	line None: the number of fraction digits has to be lesser or equal than 1 (path /r)
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	first-member	dotnet	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	first-member	libxml2	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	first-member	xerces	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	first-member	xmlschema	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-first-member	dotnet	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-first-member	libxml2	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-first-member	xerces	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-first-member	xmlschema	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-second-member	dotnet	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-second-member	libxml2	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-second-member	xerces	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	padded-second-member	xmlschema	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	schema	dotnet	schema-valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	schema	libxml2	schema-valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	schema	xerces	schema-valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	schema	xmlschema	schema-valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	second-member	dotnet	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	second-member	libxml2	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	second-member	xerces	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	second-member	xmlschema	valid	
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-no-decimal	dotnet	invalid	timezone-no-decimal.xml:1:17: The 'r' element is invalid - The value '2026-11-28Z' is invalid according to its datatype 'Union' - The value '2026-11-28Z' is not valid according to any of the memberTypes of the union.
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-no-decimal	libxml2	invalid	timezone-no-decimal.xml:1: element r: Schemas validity error : Element 'r': '2026-11-28Z' is not a valid value of the local union type.
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-no-decimal	xerces	invalid	timezone-no-decimal.xml:1:19: cvc-datatype-valid.1.2.3: '2026-11-28Z' is not a valid value of union type '#AnonType_r'.
+project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-no-decimal	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d{4}-\\d{2}-\\d{2}'] (path /r)
 project/datatypes/unions/outer-pattern-member-order/string-first	attribute-one-space	dotnet	invalid	attribute-one-space.xml:2:12: The 'value' attribute is invalid - The value 'a b' is invalid according to its datatype 'Patterned' - The Pattern constraint failed.
 project/datatypes/unions/outer-pattern-member-order/string-first	attribute-one-space	libxml2	invalid	attribute-one-space.xml:2: element attribute: Schemas validity error : Element 'attribute', attribute 'value': [facet 'pattern'] The value 'a b' is not accepted by the pattern '\S+(\s{2}\S+)?'.
 project/datatypes/unions/outer-pattern-member-order/string-first	attribute-one-space	xerces	invalid	attribute-one-space.xml:2:25: cvc-pattern-valid: Value 'a b' is not facet-valid with respect to pattern '\S+(\s{2}\S+)?' for type 'Patterned'.
@@ -17861,6 +17941,170 @@ project/datatypes/uri/empty-authority	schema	dotnet	schema-valid
 project/datatypes/uri/empty-authority	schema	libxml2	schema-valid	
 project/datatypes/uri/empty-authority	schema	xerces	schema-valid	
 project/datatypes/uri/empty-authority	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	inner-whitespace	dotnet	invalid	inner-whitespace.xml:1:9: The 'r' element is invalid - The value '1 2' is invalid according to its datatype 'Decimal' - The string '1 2' is not a valid Decimal value.
+project/datatypes/whitespace/conformance-collapse-before-digits	inner-whitespace	libxml2	invalid	inner-whitespace.xml:1: element r: Schemas validity error : Element 'r': '1 2' is not a valid value of the local atomic type.
+project/datatypes/whitespace/conformance-collapse-before-digits	inner-whitespace	xerces	invalid	inner-whitespace.xml:1:11: cvc-datatype-valid.1.2.1: '1 2' is not a valid value for 'decimal'.
+project/datatypes/whitespace/conformance-collapse-before-digits	inner-whitespace	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-at-limits	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-at-limits	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-at-limits	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-at-limits	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-fraction	dotnet	invalid	padded-beyond-fraction.xml:1:12: The 'r' element is invalid - The value ' 1.25 ' is invalid according to its datatype 'Decimal' - The FractionDigits constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-fraction	libxml2	invalid	padded-beyond-fraction.xml:1: element r: Schemas validity error : Element 'r': [facet 'fractionDigits'] The value ' 1.25 ' has more fractional digits than are allowed ('1').
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-fraction	xerces	invalid	padded-beyond-fraction.xml:1:14: cvc-fractionDigits-valid: Value '1.25' has 2 fraction digits, but the number of fraction digits has been limited to 1.
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-fraction	xmlschema	invalid	line None: the number of fraction digits has to be lesser or equal than 1 (path /r)
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-total	dotnet	invalid	padded-beyond-total.xml:1:12: The 'r' element is invalid - The value ' 1234 ' is invalid according to its datatype 'Decimal' - The TotalDigits constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-total	libxml2	invalid	padded-beyond-total.xml:1: element r: Schemas validity error : Element 'r': [facet 'totalDigits'] The value ' 1234 ' has more digits than are allowed ('3').
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-total	xerces	invalid	padded-beyond-total.xml:1:14: cvc-totalDigits-valid: Value '1234' has 4 total digits, but the number of total digits has been limited to 3.
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-beyond-total	xmlschema	invalid	line None: the number of digits has to be lesser or equal than 3 (path /r)
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-negative-at-limits	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-negative-at-limits	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-negative-at-limits	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	padded-negative-at-limits	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	schema	dotnet	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	schema	libxml2	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	schema	xerces	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-digits	whitespace-only	dotnet	invalid	whitespace-only.xml:1:9: The 'r' element is invalid - The value '   ' is invalid according to its datatype 'Decimal' - The string ' ' is not a valid Decimal value.
+project/datatypes/whitespace/conformance-collapse-before-digits	whitespace-only	libxml2	invalid	whitespace-only.xml:1: element r: Schemas validity error : Element 'r': '   ' is not a valid value of the local atomic type.
+project/datatypes/whitespace/conformance-collapse-before-digits	whitespace-only	xerces	invalid	whitespace-only.xml:1:11: cvc-datatype-valid.1.2.1: '' is not a valid value for 'decimal'.
+project/datatypes/whitespace/conformance-collapse-before-digits	whitespace-only	xmlschema	invalid	line None: invalid value '' for xs:decimal (path /r)
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	at-limit	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	at-limit	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	at-limit	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	at-limit	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	inner-whitespace	dotnet	invalid	inner-whitespace.xml:1:9: The 'r' element is invalid - The value '9 9' is invalid according to its datatype 'Integer' - The string '9 9' is not a valid Integer value.
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	inner-whitespace	libxml2	invalid	inner-whitespace.xml:1: element r: Schemas validity error : Element 'r': '9 9' is not a valid value of the local atomic type.
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	inner-whitespace	xerces	invalid	inner-whitespace.xml:1:11: cvc-datatype-valid.1.2.1: '9 9' is not a valid value for 'integer'.
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	inner-whitespace	xmlschema	invalid	line None: invalid literal for int() with base 10: '9 9' (path /r)
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-at-limit	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-at-limit	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-at-limit	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-at-limit	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-beyond-total	dotnet	invalid	padded-beyond-total.xml:1:11: The 'r' element is invalid - The value ' 100 ' is invalid according to its datatype 'Integer' - The TotalDigits constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-beyond-total	libxml2	invalid	padded-beyond-total.xml:1: element r: Schemas validity error : Element 'r': [facet 'totalDigits'] The value ' 100 ' has more digits than are allowed ('2').
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-beyond-total	xerces	invalid	padded-beyond-total.xml:1:13: cvc-totalDigits-valid: Value '100' has 3 total digits, but the number of total digits has been limited to 2.
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-beyond-total	xmlschema	invalid	line None: the number of digits has to be lesser or equal than 2 (path /r)
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-negative-at-limit	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-negative-at-limit	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-negative-at-limit	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	padded-negative-at-limit	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	schema	dotnet	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	schema	libxml2	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	schema	xerces	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-integer-digits	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-length	at-length	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	at-length	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	at-length	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	at-length	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	inner-run-at-length	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	inner-run-at-length	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	inner-run-at-length	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	inner-run-at-length	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	padded-at-length	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	padded-at-length	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	padded-at-length	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	padded-at-length	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-length	padded-longer	dotnet	invalid	padded-longer.xml:1:12: The 'r' element is invalid - The value ' abcd ' is invalid according to its datatype 'Token' - The actual length is not equal to the specified length.
+project/datatypes/whitespace/conformance-collapse-before-length	padded-longer	libxml2	invalid	padded-longer.xml:1: element r: Schemas validity error : Element 'r': [facet 'length'] The value has a length of '4'; this differs from the allowed length of '3'.
+project/datatypes/whitespace/conformance-collapse-before-length	padded-longer	xerces	invalid	padded-longer.xml:1:14: cvc-length-valid: Value 'abcd' with length = '4' is not facet-valid with respect to length '3' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-length	padded-longer	xmlschema	invalid	line None: length has to be 3 (path /r)
+project/datatypes/whitespace/conformance-collapse-before-length	padded-shorter	dotnet	invalid	padded-shorter.xml:1:10: The 'r' element is invalid - The value ' ab ' is invalid according to its datatype 'Token' - The actual length is not equal to the specified length.
+project/datatypes/whitespace/conformance-collapse-before-length	padded-shorter	libxml2	invalid	padded-shorter.xml:1: element r: Schemas validity error : Element 'r': [facet 'length'] The value has a length of '2'; this differs from the allowed length of '3'.
+project/datatypes/whitespace/conformance-collapse-before-length	padded-shorter	xerces	invalid	padded-shorter.xml:1:12: cvc-length-valid: Value 'ab' with length = '2' is not facet-valid with respect to length '3' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-length	padded-shorter	xmlschema	invalid	line None: length has to be 3 (path /r)
+project/datatypes/whitespace/conformance-collapse-before-length	schema	dotnet	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-length	schema	libxml2	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-length	schema	xerces	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-length	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-length	whitespace-only	dotnet	invalid	whitespace-only.xml:1:9: The 'r' element is invalid - The value '   ' is invalid according to its datatype 'Token' - line-feed (#xA) or tab (#x9) characters, leading or trailing spaces and sequences of one or more spaces (#x20) are not allowed in 'xs:token'.
+project/datatypes/whitespace/conformance-collapse-before-length	whitespace-only	libxml2	invalid	whitespace-only.xml:1: element r: Schemas validity error : Element 'r': [facet 'length'] The value has a length of '0'; this differs from the allowed length of '3'.
+project/datatypes/whitespace/conformance-collapse-before-length	whitespace-only	xerces	invalid	whitespace-only.xml:1:11: cvc-length-valid: Value '' with length = '0' is not facet-valid with respect to length '3' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-length	whitespace-only	xmlschema	invalid	line None: length has to be 3 (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching-no-such-day	dotnet	invalid	matching-no-such-day.xml:1:16: The 'r' element is invalid - The value '2026-02-30' is invalid according to its datatype 'Date' - The string '2026-02-30' is not a valid Date value.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching-no-such-day	libxml2	invalid	matching-no-such-day.xml:1: element r: Schemas validity error : Element 'r': '2026-02-30' is not a valid value of the local atomic type.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching-no-such-day	xerces	invalid	matching-no-such-day.xml:1:18: cvc-datatype-valid.1.2.1: '2026-02-30' is not a valid value for 'date'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	matching-no-such-day	xmlschema	invalid	line None: day is out of range for month (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-matching	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-matching	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-matching	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-matching	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-timezone	dotnet	invalid	padded-timezone.xml:1:19: The 'r' element is invalid - The value ' 2026-11-28Z ' is invalid according to its datatype 'Date' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-timezone	libxml2	invalid	padded-timezone.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '2026-11-28Z' is not accepted by the pattern '\d{4}-\d{2}-\d{2}'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-timezone	xerces	invalid	padded-timezone.xml:1:21: cvc-pattern-valid: Value '2026-11-28Z' is not facet-valid with respect to pattern '\d{4}-\d{2}-\d{2}' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	padded-timezone	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d{4}-\\d{2}-\\d{2}'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	schema	dotnet	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	schema	libxml2	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	schema	xerces	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	timezone	dotnet	invalid	timezone.xml:1:17: The 'r' element is invalid - The value '2026-11-28Z' is invalid according to its datatype 'Date' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	timezone	libxml2	invalid	timezone.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '2026-11-28Z' is not accepted by the pattern '\d{4}-\d{2}-\d{2}'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	timezone	xerces	invalid	timezone.xml:1:19: cvc-pattern-valid: Value '2026-11-28Z' is not facet-valid with respect to pattern '\d{4}-\d{2}-\d{2}' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-date	timezone	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d{4}-\\d{2}-\\d{2}'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	inner-whitespace	dotnet	invalid	inner-whitespace.xml:1:12: The 'r' element is invalid - The value '10 .50' is invalid according to its datatype 'Decimal' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	inner-whitespace	libxml2	invalid	inner-whitespace.xml:1: element r: Schemas validity error : Element 'r': '10 .50' is not a valid value of the local atomic type.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	inner-whitespace	xerces	invalid	inner-whitespace.xml:1:14: cvc-pattern-valid: Value '10 .50' is not facet-valid with respect to pattern '\d+\.\d{2}' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	inner-whitespace	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d+\\.\\d{2}'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	leading-zero-matching	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	leading-zero-matching	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	leading-zero-matching	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	leading-zero-matching	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	matching	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	matching	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	matching	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	matching	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	one-fraction-digit	dotnet	invalid	one-fraction-digit.xml:1:10: The 'r' element is invalid - The value '10.5' is invalid according to its datatype 'Decimal' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	one-fraction-digit	libxml2	invalid	one-fraction-digit.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '10.5' is not accepted by the pattern '\d+\.\d{2}'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	one-fraction-digit	xerces	invalid	one-fraction-digit.xml:1:12: cvc-pattern-valid: Value '10.5' is not facet-valid with respect to pattern '\d+\.\d{2}' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	one-fraction-digit	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d+\\.\\d{2}'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-matching	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-matching	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-matching	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-matching	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-signed	dotnet	invalid	padded-signed.xml:1:14: The 'r' element is invalid - The value ' +10.50 ' is invalid according to its datatype 'Decimal' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-signed	libxml2	invalid	padded-signed.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '+10.50' is not accepted by the pattern '\d+\.\d{2}'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-signed	xerces	invalid	padded-signed.xml:1:16: cvc-pattern-valid: Value '+10.50' is not facet-valid with respect to pattern '\d+\.\d{2}' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	padded-signed	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d+\\.\\d{2}'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	schema	dotnet	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	schema	libxml2	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	schema	xerces	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	signed	dotnet	invalid	signed.xml:1:12: The 'r' element is invalid - The value '+10.50' is invalid according to its datatype 'Decimal' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	signed	libxml2	invalid	signed.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '+10.50' is not accepted by the pattern '\d+\.\d{2}'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	signed	xerces	invalid	signed.xml:1:14: cvc-pattern-valid: Value '+10.50' is not facet-valid with respect to pattern '\d+\.\d{2}' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-decimal	signed	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d+\\.\\d{2}'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	inner-whitespace	dotnet	invalid	inner-whitespace.xml:1:9: The 'r' element is invalid - The value '4 2' is invalid according to its datatype 'Integer' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	inner-whitespace	libxml2	invalid	inner-whitespace.xml:1: element r: Schemas validity error : Element 'r': '4 2' is not a valid value of the local atomic type.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	inner-whitespace	xerces	invalid	inner-whitespace.xml:1:11: cvc-pattern-valid: Value '4 2' is not facet-valid with respect to pattern '[1-9]\d*' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	inner-whitespace	xmlschema	invalid	line None: value doesn't match any pattern of ['[1-9]\\d*'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	leading-zero	dotnet	invalid	leading-zero.xml:1:9: The 'r' element is invalid - The value '042' is invalid according to its datatype 'Integer' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	leading-zero	libxml2	invalid	leading-zero.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '042' is not accepted by the pattern '[1-9]\d*'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	leading-zero	xerces	invalid	leading-zero.xml:1:11: cvc-pattern-valid: Value '042' is not facet-valid with respect to pattern '[1-9]\d*' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	leading-zero	xmlschema	invalid	line None: value doesn't match any pattern of ['[1-9]\\d*'] (path /r)
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	matching	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	matching	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	matching	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	matching	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	padded-matching	dotnet	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	padded-matching	libxml2	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	padded-matching	xerces	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	padded-matching	xmlschema	valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	schema	dotnet	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	schema	libxml2	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	schema	xerces	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	signed	dotnet	invalid	signed.xml:1:9: The 'r' element is invalid - The value '+42' is invalid according to its datatype 'Integer' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	signed	libxml2	invalid	signed.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '+42' is not accepted by the pattern '[1-9]\d*'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	signed	xerces	invalid	signed.xml:1:11: cvc-pattern-valid: Value '+42' is not facet-valid with respect to pattern '[1-9]\d*' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-collapse-before-pattern-integer	signed	xmlschema	invalid	line None: value doesn't match any pattern of ['[1-9]\\d*'] (path /r)
 project/datatypes/whitespace/conformance-collapse-value-consumer	distinct-value	dotnet	invalid	distinct-value.xml:1:9: The 'r' element is invalid - The value 'a b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
 project/datatypes/whitespace/conformance-collapse-value-consumer	distinct-value	libxml2	invalid	distinct-value.xml:1: element r: Schemas validity error : Element 'r': [facet 'enumeration'] The value 'a b' is not an element of the set {'a b'}.
 project/datatypes/whitespace/conformance-collapse-value-consumer	distinct-value	xerces	invalid	distinct-value.xml:1:11: cvc-enumeration-valid: Value 'a b' is not facet-valid with respect to enumeration '[a b]'. It must be a value from the enumeration.
@@ -17913,6 +18157,18 @@ project/datatypes/whitespace/conformance-nonstring-qname-replace	schema	dotnet	s
 project/datatypes/whitespace/conformance-nonstring-qname-replace	schema	libxml2	schema-valid	
 project/datatypes/whitespace/conformance-nonstring-qname-replace	schema	xerces	schema-invalid	schema.xsd:3:69: FixedFacetValue: In the definition of #AnonType_r, the value 'replace' for the facet 'whiteSpace' is invalid, because the value for 'whiteSpace' has been set to 'collapse' in one of the ancestor types, and {fixed} = true.
 project/datatypes/whitespace/conformance-nonstring-qname-replace	schema	xmlschema	schema-invalid	facet value can be only 'collapse':␊␊Schema component:␊␊  <xs:whiteSpace xmlns:xs="http://www.w3.org/2001/XMLSchema" value="replace" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:whiteSpace␊␊Schema URL: schema.xsd
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	padded	dotnet	invalid	padded.xml:1:10: The 'r' element is invalid - The value ' 42 ' is invalid according to its datatype 'Integer' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	padded	libxml2	invalid	padded.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '42' is not accepted by the pattern '\s\d+\s'.
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	padded	xerces	invalid	padded.xml:1:12: cvc-pattern-valid: Value '42' is not facet-valid with respect to pattern '\s\d+\s' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	padded	xmlschema	invalid	line None: value doesn't match any pattern of ['\\s\\d+\\s'] (path /r)
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	schema	dotnet	schema-valid	
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	schema	libxml2	schema-valid	
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	schema	xerces	schema-valid	
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	unpadded	dotnet	invalid	unpadded.xml:1:8: The 'r' element is invalid - The value '42' is invalid according to its datatype 'Integer' - The Pattern constraint failed.
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	unpadded	libxml2	invalid	unpadded.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '42' is not accepted by the pattern '\s\d+\s'.
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	unpadded	xerces	invalid	unpadded.xml:1:10: cvc-pattern-valid: Value '42' is not facet-valid with respect to pattern '\s\d+\s' for type '#AnonType_r'.
+project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace	unpadded	xmlschema	invalid	line None: value doesn't match any pattern of ['\\s\\d+\\s'] (path /r)
 project/datatypes/whitespace/conformance-preserve-value-consumer	distinct-value	dotnet	invalid	distinct-value.xml:1:9: The 'r' element is invalid - The value 'a b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
 project/datatypes/whitespace/conformance-preserve-value-consumer	distinct-value	libxml2	invalid	distinct-value.xml:1: element r: Schemas validity error : Element 'r': [facet 'enumeration'] The value 'a b' is not an element of the set {' a  b '}.
 project/datatypes/whitespace/conformance-preserve-value-consumer	distinct-value	xerces	invalid	distinct-value.xml:1:11: cvc-enumeration-valid: Value 'a b' is not facet-valid with respect to enumeration '[ a  b ]'. It must be a value from the enumeration.

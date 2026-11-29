@@ -94639,6 +94639,1072 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/datatypes/whitespace/conformance-collapse-before-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/conformance-collapse-before-digits",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-totalDigits",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-fractionDigits"
+        ],
+        "description": "totalDigits and fractionDigits count the digits of a decimal after whiteSpace collapse: surrounding whitespace neither adds digits nor hides them, and whitespace inside the value leaves no decimal."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "rf-whiteSpace in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "at-limits",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/at-limits.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-at-limits",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-at-limits.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-negative-at-limits",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-negative-at-limits.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-beyond-total",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-beyond-total.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-beyond-fraction",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-beyond-fraction.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-fractionDigits-valid",
+            "clause": "cvc-fractionDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inner-whitespace",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/inner-whitespace.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-036"
+            }
+          }
+        },
+        {
+          "testName": "whitespace-only",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/whitespace-only.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/at-limits.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-at-limits.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-negative-at-limits.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-beyond-total.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/padded-beyond-fraction.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/inner-whitespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-digits/whitespace-only.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/conformance-collapse-before-integer-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-totalDigits"
+        ],
+        "description": "totalDigits counts the digits of an integer after whiteSpace collapse; the sign is not a digit."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "rf-whiteSpace in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "at-limit",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/at-limit.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-at-limit",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/padded-at-limit.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-negative-at-limit",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/padded-negative-at-limit.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-beyond-total",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/padded-beyond-total.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid",
+            "clause": "cvc-totalDigits-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inner-whitespace",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/inner-whitespace.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/at-limit.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/padded-at-limit.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/padded-negative-at-limit.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/padded-beyond-total.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-integer-digits/inner-whitespace.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/conformance-collapse-before-pattern-date",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-pattern"
+        ],
+        "description": "A pattern on xs:date reads the literal after whiteSpace collapse, and a literal the pattern matches must still denote a date."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "rf-whiteSpace in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "matching",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-matching",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/padded-matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "timezone",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/timezone.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-timezone",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/padded-timezone.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "matching-no-such-day",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/matching-no-such-day.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/padded-matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/timezone.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/padded-timezone.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-date/matching-no-such-day.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/conformance-collapse-before-pattern-decimal",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-pattern"
+        ],
+        "description": "A pattern on xs:decimal reads the literal after whiteSpace collapse, as written and not in canonical form."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "rf-whiteSpace in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "matching",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-matching",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/padded-matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leading-zero-matching",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/leading-zero-matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "one-fraction-digit",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/one-fraction-digit.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "signed",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/signed.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-signed",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/padded-signed.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inner-whitespace",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/inner-whitespace.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/padded-matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/leading-zero-matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/one-fraction-digit.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/signed.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/padded-signed.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-decimal/inner-whitespace.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/conformance-collapse-before-pattern-integer",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-pattern"
+        ],
+        "description": "A pattern on xs:integer reads the literal after whiteSpace collapse, as written and not in canonical form."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "rf-whiteSpace in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "matching",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-matching",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/padded-matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leading-zero",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/leading-zero.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "signed",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/signed.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inner-whitespace",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/inner-whitespace.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/padded-matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/leading-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/signed.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-pattern-integer/inner-whitespace.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-pattern"
+        ],
+        "description": "A pattern on xs:integer that requires surrounding whitespace matches no value: the whitespace is collapsed away before the pattern reads the literal."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "rf-whiteSpace in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "padded",
+          "file": "corpus/project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace/padded.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "unpadded",
+          "file": "corpus/project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace/unpadded.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace/padded.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-pattern-requiring-collapsed-whitespace/unpadded.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/conformance-collapse-before-length",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/conformance-collapse-before-length",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-length"
+        ],
+        "description": "length counts the characters of an xs:token after whiteSpace collapse: surrounding whitespace is not counted and an inner run counts as one space."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "rf-whiteSpace in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "at-length",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/at-length.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-length-valid",
+            "clause": "cvc-length-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-at-length",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/padded-at-length.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-length-valid",
+            "clause": "cvc-length-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inner-run-at-length",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/inner-run-at-length.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-length-valid",
+            "clause": "cvc-length-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-longer",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/padded-longer.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-length-valid",
+            "clause": "cvc-length-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-shorter",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/padded-shorter.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-length-valid",
+            "clause": "cvc-length-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "whitespace-only",
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/whitespace-only.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-length-valid",
+            "clause": "cvc-length-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/at-length.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/padded-at-length.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/inner-run-at-length.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/padded-longer.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/padded-shorter.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/whitespace/conformance-collapse-before-length/whitespace-only.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/bounds/restrict-inclusive-within-exclusive-base",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-minInclusive",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-maxInclusive",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#minInclusive-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#maxInclusive-valid-restriction"
+        ],
+        "description": "Inclusive bounds derived inside the exclusive bounds of the base: the derived bounds decide, and a value between a derived bound and the base bound is invalid."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#minInclusive-valid-restriction",
+          "clause": "minInclusive-valid-restriction clause 3 in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "at-lower",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/at-lower.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-minInclusive-valid",
+            "clause": "cvc-minInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "at-upper",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/at-upper.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-at-upper",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/padded-at-upper.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "below-derived-inside-base",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/below-derived-inside-base.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-minInclusive-valid",
+            "clause": "cvc-minInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "above-derived-inside-base",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/above-derived-inside-base.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/at-lower.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/at-upper.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/padded-at-upper.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/below-derived-inside-base.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-exclusive-base/above-derived-inside-base.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/bounds/restrict-inclusive-within-builtin-range",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-minInclusive",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-maxInclusive",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#int"
+        ],
+        "description": "Inclusive bounds derived inside the range of xs:int: the derived bounds decide, and the builtin range still excludes what lies beyond it."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#minInclusive-valid-restriction",
+          "clause": "minInclusive-valid-restriction clause 1 in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "at-lower",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/at-lower.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-minInclusive-valid",
+            "clause": "cvc-minInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "at-upper",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/at-upper.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-at-upper",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/padded-at-upper.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-033"
+            }
+          }
+        },
+        {
+          "testName": "below-lower",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/below-lower.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-minInclusive-valid",
+            "clause": "cvc-minInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "above-upper",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/above-upper.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "beyond-builtin-range",
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/beyond-builtin-range.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/at-lower.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/at-upper.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/padded-at-upper.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/below-lower.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/above-upper.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/bounds/restrict-inclusive-within-builtin-range/beyond-builtin-range.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/unions/conformance-member-facets-on-collapsed-value",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes"
+        ],
+        "description": "A union validates the value against each member in order with that member's facets on the collapsed literal: digits for the decimal member, a pattern for the date member."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes",
+          "clause": "union-datatypes in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "first-member",
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/first-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1.2.3 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "second-member",
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/second-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1.2.3 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-first-member",
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/padded-first-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1.2.3 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-second-member",
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/padded-second-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1.2.3 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "beyond-fraction-no-date",
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/beyond-fraction-no-date.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1.2.3 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "timezone-no-decimal",
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/timezone-no-decimal.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1.2.3 in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/first-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/second-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/padded-first-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/padded-second-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/beyond-fraction-no-date.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/timezone-no-decimal.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

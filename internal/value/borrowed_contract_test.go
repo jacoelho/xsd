@@ -1,0 +1,528 @@
+package value_test
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/xsdregex"
+)
+
+// Reasons ValidateBytes may validate a value from a copy. Any shape or value
+// without one must validate from the borrowed bytes.
+const (
+	copyNoScanner     = "the lexical space has no scanner over borrowed text"
+	copyValueSpace    = "the facet compares in the value space"
+	copyOctetLength   = "the length facets of a binary type count octets"
+	copyExclusive     = "an exclusive bound has no text comparison"
+	copyNegativeBound = "a negative decimal bound has no text comparison"
+	copyNormalizing   = "enumeration on a string type that normalizes whitespace"
+	copyWhitespace    = "the value needs whitespace normalization"
+)
+
+// borrowedFacet is one facet a restriction may carry. A restriction holds at
+// most one facet per slot.
+type borrowedFacet struct {
+	name  string
+	slot  string
+	copy  string
+	apply func(testing.TB, *value.FacetSpec)
+}
+
+// borrowedBuiltin is a builtin restricted by each of its facets and by each
+// pair of them, and probed with the lexical grid named grid.
+type borrowedBuiltin struct {
+	name   string
+	grid   string
+	copy   string
+	facets []borrowedFacet
+}
+
+func restrictCardinality(name, slot, reason string, n uint32, field func(*value.FacetSpec) *value.CardinalityFacet) borrowedFacet {
+	return borrowedFacet{name: fmt.Sprintf("%s=%d", name, n), slot: slot, copy: reason, apply: func(_ testing.TB, f *value.FacetSpec) {
+		*field(f) = value.CardinalityFacet{Value: n, Present: true}
+	}}
+}
+
+func restrictMinLength(n uint32, reason string) borrowedFacet {
+	return restrictCardinality("minLength", "length", reason, n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.MinLength })
+}
+
+func restrictMaxLength(n uint32, reason string) borrowedFacet {
+	return restrictCardinality("maxLength", "length", reason, n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.MaxLength })
+}
+
+func restrictLength(n uint32, reason string) borrowedFacet {
+	return restrictCardinality("length", "length", reason, n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.Length })
+}
+
+func restrictTotalDigits(n uint32) borrowedFacet {
+	return restrictCardinality("totalDigits", "totalDigits", "", n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.TotalDigits })
+}
+
+func restrictFractionDigits(n uint32) borrowedFacet {
+	return restrictCardinality("fractionDigits", "fractionDigits", "", n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.FractionDigits })
+}
+
+func restrictBound(name, slot, lexical, reason string, field func(*value.FacetSpec) *value.BoundFacet) borrowedFacet {
+	return borrowedFacet{name: name + "=" + lexical, slot: slot, copy: reason, apply: func(_ testing.TB, f *value.FacetSpec) {
+		*field(f) = value.BoundFacet{Lexical: lexical, Type: value.NoType, Resolver: lawResolver(), Present: true}
+	}}
+}
+
+func restrictMinInclusive(lexical, reason string) borrowedFacet {
+	return restrictBound("minInclusive", "lower", lexical, reason, func(f *value.FacetSpec) *value.BoundFacet { return &f.MinInclusive })
+}
+
+func restrictMaxInclusive(lexical, reason string) borrowedFacet {
+	return restrictBound("maxInclusive", "upper", lexical, reason, func(f *value.FacetSpec) *value.BoundFacet { return &f.MaxInclusive })
+}
+
+func restrictMinExclusive(lexical string) borrowedFacet {
+	return restrictBound("minExclusive", "lower", lexical, copyExclusive, func(f *value.FacetSpec) *value.BoundFacet { return &f.MinExclusive })
+}
+
+func restrictMaxExclusive(lexical string) borrowedFacet {
+	return restrictBound("maxExclusive", "upper", lexical, copyExclusive, func(f *value.FacetSpec) *value.BoundFacet { return &f.MaxExclusive })
+}
+
+func restrictPattern(expr string) borrowedFacet {
+	return borrowedFacet{name: "pattern=" + expr, slot: "pattern", apply: func(tb testing.TB, f *value.FacetSpec) {
+		tb.Helper()
+		pattern, err := xsdregex.Compile(expr)
+		if err != nil {
+			tb.Fatal(err)
+		}
+		f.Patterns = [][]*value.Pattern{{pattern}}
+	}}
+}
+
+func restrictEnumeration(reason string, lexicals ...string) borrowedFacet {
+	return borrowedFacet{name: "enumeration=" + strings.Join(lexicals, "|"), slot: "enumeration", copy: reason, apply: func(_ testing.TB, f *value.FacetSpec) {
+		for _, lexical := range lexicals {
+			f.Enumeration = append(f.Enumeration, value.LiteralSpec{Lexical: lexical, Type: value.NoType, Resolver: lawResolver()})
+		}
+	}}
+}
+
+// restrictScanned returns the facets of a primitive whose values are ordered
+// and compared in the value space: only its pattern reads the text.
+func restrictScanned(pattern, literal string) []borrowedFacet {
+	return []borrowedFacet{restrictPattern(pattern), restrictMinInclusive(literal, copyValueSpace), restrictEnumeration(copyValueSpace, literal)}
+}
+
+var borrowedBuiltins = []borrowedBuiltin{
+	{name: "string", grid: "string", facets: []borrowedFacet{
+		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
+	}},
+	{name: "normalizedString", grid: "string", facets: []borrowedFacet{
+		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration(copyNormalizing, "a", "ab", "a b"),
+	}},
+	{name: "token", grid: "string", facets: []borrowedFacet{
+		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration(copyNormalizing, "a", "ab", "a b"),
+	}},
+	{name: "NMTOKEN", grid: "string", copy: copyNoScanner, facets: []borrowedFacet{
+		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+	}},
+	{name: "boolean", grid: "boolean", facets: []borrowedFacet{restrictPattern("true|false")}},
+	{name: "decimal", grid: "decimal", facets: []borrowedFacet{
+		restrictTotalDigits(2), restrictFractionDigits(1), restrictPattern("[0-9.]*"), restrictEnumeration(copyValueSpace, "1", "0.5"),
+		restrictMinInclusive("0", ""), restrictMaxInclusive("1", ""), restrictMinInclusive("-1", copyNegativeBound), restrictMinExclusive("0"), restrictMaxExclusive("1"),
+	}},
+	{name: "integer", grid: "integer", facets: []borrowedFacet{
+		restrictTotalDigits(2), restrictPattern("[0-9]*"), restrictEnumeration(copyValueSpace, "1", "10"),
+		restrictMinInclusive("0", ""), restrictMaxInclusive("9", ""), restrictMinInclusive("-9", ""), restrictMinExclusive("0"),
+	}},
+	{name: "int", grid: "integer", facets: []borrowedFacet{
+		restrictTotalDigits(2), restrictPattern("[0-9]*"), restrictMinInclusive("0", ""), restrictMaxInclusive("9", ""),
+	}},
+	{name: "nonNegativeInteger", grid: "integer", facets: []borrowedFacet{
+		restrictTotalDigits(1), restrictPattern("[0-9]*"), restrictMinInclusive("1", ""), restrictMaxInclusive("9", ""),
+	}},
+	{name: "float", grid: "float", facets: restrictScanned("[^-]*", "1")},
+	{name: "double", grid: "double", facets: restrictScanned("[^-]*", "1")},
+	{name: "duration", grid: "duration", facets: restrictScanned("[^-]*", "P1D")},
+	{name: "dateTime", grid: "dateTime", facets: restrictScanned("[^Z]*", "2000-01-01T12:00:00")},
+	{name: "time", grid: "time", facets: restrictScanned("[^Z]*", "12:00:00")},
+	{name: "date", grid: "date", facets: restrictScanned("[^Z]*", "2000-01-02")},
+	{name: "gYearMonth", grid: "gYearMonth", facets: restrictScanned("[^Z]*", "2000-02")},
+	{name: "gYear", grid: "gYear", facets: restrictScanned("[^Z]*", "2000")},
+	{name: "gMonthDay", grid: "gMonthDay", facets: restrictScanned("[^Z]*", "--02-28")},
+	{name: "gDay", grid: "gDay", facets: restrictScanned("[^Z]*", "---15")},
+	{name: "gMonth", grid: "gMonth", facets: restrictScanned("[^Z]*", "--06")},
+	{name: "hexBinary", grid: "hexBinary", facets: []borrowedFacet{
+		restrictMaxLength(1, copyOctetLength), restrictPattern("[0-9a-f]*"), restrictEnumeration(copyValueSpace, "0a"),
+	}},
+	{name: "base64Binary", grid: "base64Binary", facets: []borrowedFacet{
+		restrictMaxLength(1, copyOctetLength), restrictPattern("[A-Z=]*"), restrictEnumeration(copyValueSpace, "AQ=="),
+	}},
+	{name: "anyURI", grid: "anyURI", copy: copyNoScanner, facets: []borrowedFacet{
+		restrictMaxLength(2, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a"),
+	}},
+	{name: "QName", grid: "QName", copy: copyNoScanner, facets: []borrowedFacet{
+		restrictPattern("[pq]:.*"), restrictEnumeration("", "p:x"),
+	}},
+}
+
+type borrowedShape struct {
+	builtin borrowedBuiltin
+	facets  []borrowedFacet
+}
+
+func (s borrowedShape) String() string {
+	names := make([]string, len(s.facets))
+	for i, facet := range s.facets {
+		names[i] = facet.name
+	}
+	return s.builtin.name + "{" + strings.Join(names, ",") + "}"
+}
+
+// copyReason is why every value of the shape is validated from a copy.
+func (s borrowedShape) copyReason() string {
+	reason := s.builtin.copy
+	for _, facet := range s.facets {
+		if reason == "" {
+			reason = facet.copy
+		}
+	}
+	return reason
+}
+
+// shapes returns the builtin unrestricted, restricted by each facet, and
+// restricted by each pair of facets in different slots.
+func (b borrowedBuiltin) shapes() []borrowedShape {
+	shapes := []borrowedShape{{builtin: b}}
+	for i, first := range b.facets {
+		shapes = append(shapes, borrowedShape{builtin: b, facets: []borrowedFacet{first}})
+		for _, second := range b.facets[i+1:] {
+			if first.slot != second.slot {
+				shapes = append(shapes, borrowedShape{builtin: b, facets: []borrowedFacet{first, second}})
+			}
+		}
+	}
+	return shapes
+}
+
+// borrowedForms returns a grid's forms, each also padded with XML whitespace,
+// and forms outside most lexical spaces.
+func borrowedForms(t *testing.T, grid string) []string {
+	t.Helper()
+	base, ok := valueLawGrids[grid]
+	if !ok {
+		t.Fatalf("no lexical grid %q", grid)
+	}
+	forms := slices.Clone(base)
+	for _, form := range base {
+		forms = append(forms, "\n  "+form+"\t")
+	}
+	forms = append(forms, "x y", "1 2", "1\t2", "--", "1.2.3", "+")
+	slices.Sort(forms)
+	return slices.Compact(forms)
+}
+
+const xmlWhitespace = " \t\r\n"
+
+// whitespaceCopyReason reports whether form differs from its normal form
+// under mode by more than surrounding whitespace a collapse removes.
+func whitespaceCopyReason(mode value.WhitespaceMode, form string) string {
+	if mode == value.WhitespacePreserve {
+		return ""
+	}
+	if mode == value.WhitespaceCollapse {
+		form = strings.Trim(form, xmlWhitespace)
+	}
+	if strings.ContainsAny(form, xmlWhitespace) {
+		return copyWhitespace
+	}
+	return ""
+}
+
+// borrowedProbe compares the borrowed and string entries of one type.
+type borrowedProbe struct {
+	t          *testing.T
+	name       string
+	program    *value.Program
+	id         value.TypeID
+	whitespace value.WhitespaceMode
+	scratch    value.Scratch
+}
+
+func (s borrowedShape) probe(t *testing.T) *borrowedProbe {
+	t.Helper()
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	id, whitespace := restrictBuiltin(t, builder, s.builtin.name, s.facets)
+	program, err := sealAll(builder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &borrowedProbe{t: t, name: s.String(), program: program, id: id, whitespace: whitespace}
+}
+
+// restrictBuiltin completes a chain of restrictions over a builtin, one per
+// step, and returns the most derived type with the builtin's whitespace mode.
+func restrictBuiltin(t *testing.T, builder *value.Builder, name string, steps ...[]borrowedFacet) (value.TypeID, value.WhitespaceMode) {
+	t.Helper()
+	base, ok := builtinTypeID(name)
+	if !ok {
+		t.Fatalf("unknown builtin %q", name)
+	}
+	view, ok := builder.TypeView(base)
+	if !ok {
+		t.Fatalf("builtin %s has no type view", name)
+	}
+	for _, step := range steps {
+		var facets value.FacetSpec
+		for _, facet := range step {
+			facet.apply(t, &facets)
+		}
+		id, err := builder.Reserve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if completeErr := builder.Complete(id, value.TypeSpec{
+			Variety: value.Atomic, Primitive: view.Primitive, Builtin: view.Builtin,
+			Whitespace: view.Whitespace, Base: base, ListItem: value.NoType, Facets: facets,
+		}); completeErr != nil {
+			t.Fatalf("restriction of %s: Complete = %v", name, completeErr)
+		}
+		base = id
+	}
+	return base, view.Whitespace
+}
+
+func (p *borrowedProbe) bytes(form string, work uint64) error {
+	_, err := p.program.ValidateBytes(p.id, []byte(form), lawResolver(), 0, value.EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &p.scratch)
+	return err
+}
+
+// agrees checks that the three entries decide form alike, with one
+// diagnostic, and reports whether they accept it.
+func (p *borrowedProbe) agrees(form string) bool {
+	p.t.Helper()
+	_, want := p.program.Validate(p.id, form, lawResolver(), 0, lawLimits(), &p.scratch)
+	_, admitted := p.program.ValidateAdmitted(p.id, form, lawResolver(), 0, lawLimits(), &p.scratch)
+	agreed := true
+	for _, entry := range []struct {
+		name string
+		err  error
+	}{{"ValidateBytes", p.bytes(form, 16<<20)}, {"ValidateAdmitted", admitted}} {
+		if !sameValueOutcome(entry.err, want) {
+			p.t.Errorf("%s: %s(%q) = %v, Validate = %v", p.name, entry.name, form, entry.err, want)
+			agreed = false
+		}
+	}
+	return agreed && want == nil
+}
+
+func sameValueOutcome(got, want error) bool {
+	if got == nil || want == nil {
+		return got == nil && want == nil
+	}
+	return got.Error() == want.Error() && errors.Is(got, value.ErrFacet) == errors.Is(want, value.ErrFacet)
+}
+
+// copies checks that an accepted form is validated from a copy exactly when
+// reason names why.
+func (p *borrowedProbe) copies(form, reason string) {
+	p.t.Helper()
+	// A string of fewer than two bytes converts without allocating, so its
+	// copy cannot be observed.
+	if len(form) < 2 {
+		return
+	}
+	raw := []byte(form)
+	limits := value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	allocs := testing.AllocsPerRun(3, func() {
+		if _, err := p.program.ValidateBytes(p.id, raw, lawResolver(), 0, limits, &p.scratch); err != nil {
+			p.t.Fatalf("%s: ValidateBytes(%q) = %v", p.name, form, err)
+		}
+	})
+	switch {
+	case reason == "" && allocs != 0:
+		p.t.Errorf("%s: ValidateBytes(%q) allocations = %v, want 0", p.name, form, allocs)
+	case reason != "" && allocs == 0:
+		p.t.Errorf("%s: ValidateBytes(%q) did not allocate; the stated reason to copy is stale: %s", p.name, form, reason)
+	}
+}
+
+// chargesOnce checks that a form validated from borrowed bytes is charged its
+// byte length plus one, like the string entry.
+func (p *borrowedProbe) chargesOnce(form string) {
+	p.t.Helper()
+	work := uint64(len(form)) + 1
+	if err := p.bytes(form, work); err != nil {
+		p.t.Errorf("%s: ValidateBytes(%q) with work %d = %v, want accepted", p.name, form, work, err)
+	}
+	// A work limit of zero is no limit at all, so an empty form has no smaller one.
+	if work == 1 {
+		return
+	}
+	if err := p.bytes(form, work-1); !errors.Is(err, value.ErrLimit) {
+		p.t.Errorf("%s: ValidateBytes(%q) with work %d = %v, want ErrLimit", p.name, form, work-1, err)
+	}
+}
+
+func TestBorrowedEntryAgreesWithStringEntry(t *testing.T) {
+	for _, builtin := range borrowedBuiltins {
+		t.Run(builtin.name, func(t *testing.T) {
+			forms := borrowedForms(t, builtin.grid)
+			var unrestricted []string
+			for _, shape := range builtin.shapes() {
+				probe := shape.probe(t)
+				var accepted []string
+				for _, form := range forms {
+					if !probe.agrees(form) {
+						continue
+					}
+					accepted = append(accepted, form)
+					reason := cmp.Or(shape.copyReason(), whitespaceCopyReason(probe.whitespace, form))
+					probe.copies(form, reason)
+					if reason == "" {
+						probe.chargesOnce(form)
+					}
+				}
+				switch {
+				case len(shape.facets) == 0:
+					unrestricted = accepted
+				case len(accepted) == 0:
+					t.Errorf("%s accepts no form", shape)
+				case len(shape.facets) == 1 && len(accepted) == len(unrestricted):
+					t.Errorf("%s rejects no form its builtin accepts", shape)
+				}
+			}
+		})
+	}
+}
+
+// TestBorrowedEntryFollowsEffectiveBound covers a restriction of a type that
+// already bounds the same side: the most derived bound decides whether the
+// side compares against borrowed text.
+func TestBorrowedEntryFollowsEffectiveBound(t *testing.T) {
+	for _, test := range []struct {
+		name, builtin string
+		base, derived []borrowedFacet
+		copy          string
+	}{
+		{
+			name: "inclusive within exclusive", builtin: "decimal",
+			base: []borrowedFacet{restrictMinExclusive("0")}, derived: []borrowedFacet{restrictMinInclusive("1", "")},
+		},
+		{
+			name: "non-negative within negative", builtin: "decimal",
+			base: []borrowedFacet{restrictMinInclusive("-5", "")}, derived: []borrowedFacet{restrictMinInclusive("0", "")},
+		},
+		{
+			name: "both sides narrowed", builtin: "decimal",
+			base:    []borrowedFacet{restrictMinInclusive("0", ""), restrictMaxInclusive("10", "")},
+			derived: []borrowedFacet{restrictMinInclusive("0.5", ""), restrictMaxInclusive("1", "")},
+		},
+		{
+			name: "bound inherited unchanged", builtin: "decimal",
+			base: []borrowedFacet{restrictMaxInclusive("1", "")}, derived: []borrowedFacet{restrictFractionDigits(1)},
+		},
+		{
+			name: "exclusive within inclusive", builtin: "decimal",
+			base: []borrowedFacet{restrictMinInclusive("0", "")}, derived: []borrowedFacet{restrictMinExclusive("0")}, copy: copyExclusive,
+		},
+		{
+			name: "negative within negative", builtin: "decimal",
+			base: []borrowedFacet{restrictMinInclusive("-5", "")}, derived: []borrowedFacet{restrictMinInclusive("-1", "")}, copy: copyNegativeBound,
+		},
+		{
+			name: "negative upper within non-negative", builtin: "decimal",
+			base: []borrowedFacet{restrictMaxInclusive("5", "")}, derived: []borrowedFacet{restrictMaxInclusive("-1", copyNegativeBound)}, copy: copyNegativeBound,
+		},
+		{
+			name: "integer inclusive within exclusive", builtin: "integer",
+			base: []borrowedFacet{restrictMinExclusive("-10")}, derived: []borrowedFacet{restrictMinInclusive("-1", "")},
+		},
+		{
+			name: "builtin bound narrowed twice", builtin: "int",
+			base: []borrowedFacet{restrictMaxInclusive("10", "")}, derived: []borrowedFacet{restrictMaxInclusive("1", "")},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			base, _ := restrictBuiltin(t, builder, test.builtin, test.base)
+			derived, whitespace := restrictBuiltin(t, builder, test.builtin, test.base, test.derived)
+			program, err := sealAll(builder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			probe := &borrowedProbe{t: t, name: test.name, program: program, id: derived, whitespace: whitespace}
+			inherited := &borrowedProbe{t: t, name: test.name + " base", program: program, id: base, whitespace: whitespace}
+			accepted, narrowed := 0, 0
+			grid := "decimal"
+			if test.builtin != "decimal" {
+				grid = "integer"
+			}
+			for _, form := range borrowedForms(t, grid) {
+				if !probe.agrees(form) {
+					if inherited.bytes(form, 16<<20) == nil {
+						narrowed++
+					}
+					continue
+				}
+				accepted++
+				reason := cmp.Or(test.copy, whitespaceCopyReason(whitespace, form))
+				probe.copies(form, reason)
+				if reason == "" {
+					probe.chargesOnce(form)
+				}
+			}
+			if accepted == 0 || narrowed == 0 {
+				t.Errorf("accepted %d forms and rejected %d its base accepts; want both above zero", accepted, narrowed)
+			}
+		})
+	}
+}
+
+// TestBorrowedUnionEntryAgreesWithStringEntry covers a union whose members
+// carry facets checked on borrowed text: a value its first member accepts
+// validates from the borrowed bytes whenever it holds no whitespace.
+func TestBorrowedUnionEntryAgreesWithStringEntry(t *testing.T) {
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	decimal, _ := restrictBuiltin(t, builder, "decimal", []borrowedFacet{
+		restrictTotalDigits(2), restrictFractionDigits(1), restrictPattern("[0-9.]*"), restrictMinInclusive("0", ""),
+	})
+	date, _ := restrictBuiltin(t, builder, "date", []borrowedFacet{restrictPattern("[^Z]*")})
+	members := []value.TypeID{decimal, date}
+	union, err := builder.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if completeErr := builder.Complete(union, value.TypeSpec{
+		Variety: value.Union, Union: members,
+		Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.NoType,
+	}); completeErr != nil {
+		t.Fatal(completeErr)
+	}
+	program, err := sealAll(builder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe := &borrowedProbe{t: t, name: "union{decimal,date}", program: program, id: union}
+	first := &borrowedProbe{t: t, name: "first member", program: program, id: members[0]}
+	accepted := 0
+	for _, form := range append(borrowedForms(t, "decimal"), borrowedForms(t, "date")...) {
+		if !probe.agrees(form) {
+			continue
+		}
+		accepted++
+		if first.bytes(form, 16<<20) != nil {
+			continue
+		}
+		reason := ""
+		if strings.ContainsAny(form, xmlWhitespace) {
+			reason = copyWhitespace
+		}
+		probe.copies(form, reason)
+	}
+	if accepted == 0 {
+		t.Fatal("the union accepts no form")
+	}
+}
