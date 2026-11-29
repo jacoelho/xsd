@@ -450,18 +450,24 @@ func schemaSourceLimitError(name string) error {
 
 // Key canonicalizes a schema source name for loaded-document identity (see
 // I-019 in docs/spec/INTERPRETATIONS.md). Scheme-less names are canonicalized
-// as local paths without URI parsing. URI names keep an explicit empty
+// as local paths without URI parsing. A URI name is canonicalized from its
+// escaped spelling, the one a reference to it resolves to, so a name and a
+// schemaLocation spelled alike give one key. URI names keep an explicit empty
 // authority, query, or fragment delimiter and the case of an IPv6 zone
 // identifier, because those spellings can name distinct resources.
 func Key(name string) string {
 	if isLocalName(name) {
 		return canonicalLocalPath(name)
 	}
-	u, err := url.Parse(name)
+	spelling := name
+	if reference, err := uriref.Parse(name); err == nil {
+		spelling = reference.Escaped()
+	}
+	u, err := url.Parse(spelling)
 	if err != nil {
 		return name
 	}
-	syntax := uriReferenceSyntaxFor(name, u)
+	syntax := uriReferenceSyntaxFor(spelling, u)
 	if file, ok := localFileURIPath(u, syntax.fragment); ok {
 		return file
 	}

@@ -180,6 +180,10 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   string); `net/url` is a projection that narrows what the fallback represents
   and never rejects. `ReferenceBase.WithXMLBase` fails only when `uriref`
   breaks its `Resolve` contract, an `internal.invariant`.
+- `Key` and the built-in fallback canonicalize one spelling of a URI, the
+  XLink-escaped one, so a source named `urn:doc:é` is the document a
+  `schemaLocation="urn:doc:é"` resolves to
+  (`TestAReferenceSpelledAsASourceNameResolvesToItsKey`).
 
 ### `internal/uriref`
 
