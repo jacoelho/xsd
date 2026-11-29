@@ -128,7 +128,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			if !errors.As(err, &regexErr) {
 				t.Fatalf("Compile(%q) error = %v, want *Error", test.source, err)
 			}
-			if regexErr.Kind != test.kind || regexErr.What != test.what || regexErr.Offset != test.offset {
+			if regexErr.Kind != test.kind || string(regexErr.What) != test.what || regexErr.Offset != test.offset {
 				t.Fatalf("Compile(%q) error = (%d, %q, %d), want (%d, %q, %d)", test.source, regexErr.Kind, regexErr.What, regexErr.Offset, test.kind, test.what, test.offset)
 			}
 		})

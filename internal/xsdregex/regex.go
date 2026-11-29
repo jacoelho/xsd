@@ -27,10 +27,14 @@ const (
 
 // patternError is returned for invalid patterns and bounded resource failures.
 type patternError struct {
-	What   string
+	What   reason
 	Offset int
 	Kind   errorKind
 }
+
+// reason is the text of a failure. Every reason is a constant, so an error
+// never carries text taken from the pattern: Offset locates the failure.
+type reason string
 
 const (
 	nilPatternError     = "nil pattern"
@@ -39,9 +43,9 @@ const (
 
 func (e *patternError) Error() string {
 	if e.Offset >= 0 {
-		return fmt.Sprintf("xsdregex: %s at rune %d", e.What, e.Offset)
+		return fmt.Sprintf("xsdregex: %s at rune %d", string(e.What), e.Offset)
 	}
-	return "xsdregex: " + e.What
+	return "xsdregex: " + string(e.What)
 }
 
 // IsLimit reports whether err is a compile or match resource-limit error.
@@ -618,7 +622,7 @@ func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
 	}
 	set, ok := namedCategorySet(name)
 	if !ok {
-		return rangeSet{}, false, p.syntax("unknown category or block " + name)
+		return rangeSet{}, false, p.syntax("unknown category or block")
 	}
 	if kind == 'P' {
 		set = complementXML(set)
@@ -966,11 +970,11 @@ func (p *parser) take(want rune) bool {
 	return false
 }
 
-func (p *parser) syntax(message string) error {
+func (p *parser) syntax(message reason) error {
 	return &patternError{Kind: errorSyntax, Offset: p.pos, What: message}
 }
 
-func (p *parser) limit(message string) error {
+func (p *parser) limit(message reason) error {
 	return &patternError{Kind: errorLimit, Offset: p.pos, What: message}
 }
 

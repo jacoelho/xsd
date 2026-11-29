@@ -64,7 +64,7 @@ func TestBitsetMatchWorkAccounting(t *testing.T) {
 func assertMatchLimitError(t *testing.T, err error, what string) {
 	t.Helper()
 	failure, ok := errors.AsType[*patternError](err)
-	if !ok || *failure != (patternError{Kind: errorLimit, Offset: -1, What: what}) {
+	if !ok || *failure != (patternError{Kind: errorLimit, Offset: -1, What: reason(what)}) {
 		t.Fatalf("error = %v, want limit %q at offset -1", err, what)
 	}
 }
