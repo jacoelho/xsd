@@ -219,8 +219,8 @@ type valueConstraintNameReplay struct {
 func newValueConstraintNameReplay(entries []resolvedValueName) (valueConstraintNameReplay, error) {
 	seen := make(map[string]resolvedValueName, len(entries))
 	for _, entry := range entries {
-		parts := resolvedValueNameLexicalParts(entry.Lexical)
-		if !parts.Valid || entry.Local != parts.Local || !lex.IsNCName(entry.Local) {
+		parts, valid := resolvedValueNameLexicalParts(entry.Lexical)
+		if !valid || entry.Local != parts.Local {
 			return valueConstraintNameReplay{}, newBuildDefect("resolved name proof is not deterministic")
 		}
 		prev, ok := seen[entry.Lexical]
@@ -240,15 +240,15 @@ func newValueConstraintNameReplay(entries []resolvedValueName) (valueConstraintN
 
 // ResolveQName replays one captured QName resolution.
 func (r *valueConstraintNameReplay) ResolveQName(lexical string) (valuepkg.ExpandedName, bool) {
-	parts := resolvedValueNameLexicalParts(lexical)
-	if !parts.Valid || parts.Prefixed && parts.Prefix == "" {
+	parts, ok := resolvedValueNameLexicalParts(lexical)
+	if !ok {
 		return valuepkg.ExpandedName{}, false
 	}
 	for i, resolved := range r.entries {
 		if r.used[i] || resolved.Lexical != lexical {
 			continue
 		}
-		if resolved.Local != parts.Local || !lex.IsNCName(resolved.Local) {
+		if resolved.Local != parts.Local {
 			return valuepkg.ExpandedName{}, false
 		}
 		r.used[i] = true
@@ -257,12 +257,8 @@ func (r *valueConstraintNameReplay) ResolveQName(lexical string) (valuepkg.Expan
 	return valuepkg.ExpandedName{}, false
 }
 
-func resolvedValueNameLexicalParts(lexical string) lex.QNameParts {
-	trimmed := lex.TrimXMLWhitespaceString(lexical)
-	if trimmed == "" {
-		return lex.QNameParts{}
-	}
-	return lex.SplitQName(trimmed)
+func resolvedValueNameLexicalParts(lexical string) (lex.QName, bool) {
+	return lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
 }
 
 // constraintIdentity is the equality projection used when runtime rules
@@ -451,7 +447,7 @@ func validateResolvedNameProof(application string, names []resolvedValueName) er
 		if _, ok := fields[entry.Lexical]; !ok {
 			return newBuildDefect("resolved name proof is not used by the value constraint")
 		}
-		if !resolvedValueNameLexicalParts(entry.Lexical).Valid {
+		if _, ok := resolvedValueNameLexicalParts(entry.Lexical); !ok {
 			return newBuildDefect("resolved name proof is not a valid QName")
 		}
 	}

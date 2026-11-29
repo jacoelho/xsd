@@ -100,7 +100,7 @@ func (n *schemaNode) resolveQName(lexical string) (xml.Name, error) {
 	if err != nil {
 		return xml.Name{}, err
 	}
-	if !parts.Prefixed {
+	if parts.Prefix == "" {
 		ns, _ := n.namespace.Lookup("")
 		return xml.Name{Space: ns, Local: parts.Local}, nil
 	}

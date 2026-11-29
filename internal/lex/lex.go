@@ -147,30 +147,24 @@ func nextXMLField(s string) (field, rest string, ok bool) {
 	return s[start:end], s[end:], true
 }
 
-// QNameParts is the validated split of one lexical XML QName.
-type QNameParts struct {
-	Prefix   string
-	Local    string
-	Prefixed bool
-	Valid    bool
+// QName is a lexical XML QName split at its colon. Prefix is empty exactly
+// when the name has no prefix.
+type QName struct {
+	Prefix string
+	Local  string
 }
 
-// SplitQName splits and validates an XML QName into prefix and local parts.
-func SplitQName(s string) QNameParts {
-	if s == "" {
-		return QNameParts{}
-	}
+// SplitQName splits s into its prefix and local part and reports whether s is
+// an XML QName.
+func SplitQName(s string) (QName, bool) {
 	prefix, local, prefixed := strings.Cut(s, ":")
 	if !prefixed {
-		if !IsNCName(s) {
-			return QNameParts{}
-		}
-		return QNameParts{Local: s, Valid: true}
+		return QName{Local: s}, IsNCName(s)
 	}
-	if prefix == "" || local == "" || strings.Contains(local, ":") || !IsNCName(prefix) || !IsNCName(local) {
-		return QNameParts{}
+	if !IsNCName(prefix) || !IsNCName(local) {
+		return QName{}, false
 	}
-	return QNameParts{Prefix: prefix, Local: local, Prefixed: true, Valid: true}
+	return QName{Prefix: prefix, Local: local}, true
 }
 
 func firstXMLWhitespaceCollapseChange(s string) int {

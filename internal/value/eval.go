@@ -1517,7 +1517,7 @@ func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, r
 // qnameFailure separates a lexical QName syntax error from a well-formed name
 // whose prefix has no binding. It runs only after admission has failed.
 func qnameFailure(normalized string) error {
-	if !lex.SplitQName(normalized).Valid {
+	if _, ok := lex.SplitQName(normalized); !ok {
 		return errors.New(msgInvalidQName)
 	}
 	return errors.New(msgUnresolvedQName)

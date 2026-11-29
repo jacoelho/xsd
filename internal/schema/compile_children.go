@@ -143,10 +143,10 @@ func schemaAttributeNotAllowed(n *schemaSyntaxNode, attr string) error {
 	return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, diagnostictext.Quote(n.Name.Local)+" cannot have attribute "+diagnostictext.Quote(attr))
 }
 
-func checkSchemaQNamePartsSyntax(n *schemaSyntaxNode, lexical string) (qNameParts, error) {
+func checkSchemaQNamePartsSyntax(n *schemaSyntaxNode, lexical string) (lex.QName, error) {
 	parts, err := parseQNameParts(lexical)
 	if err != nil {
-		return qNameParts{}, withSchemaCompileLocation(n, err)
+		return lex.QName{}, withSchemaCompileLocation(n, err)
 	}
 	return parts, nil
 }

@@ -30,7 +30,7 @@ func TestStringNameValidatorsRejectMalformedUTF8(t *testing.T) {
 	if IsNMTOKEN(malformed) {
 		t.Fatal("IsNMTOKEN accepted malformed UTF-8")
 	}
-	if parts := SplitQName(malformed); parts.Valid {
+	if _, ok := SplitQName(malformed); ok {
 		t.Fatal("SplitQName accepted malformed UTF-8")
 	}
 
@@ -113,16 +113,15 @@ func TestSplitQName(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name     string
-		in       string
-		prefix   string
-		local    string
-		ok       bool
-		prefixed bool
+		name   string
+		in     string
+		prefix string
+		local  string
+		ok     bool
 	}{
 		{name: "local", in: "row", local: "row", ok: true},
-		{name: "prefixed", in: "xs:int", prefix: "xs", local: "int", ok: true, prefixed: true},
-		{name: "unicode", in: "\u00e9:name", prefix: "\u00e9", local: "name", ok: true, prefixed: true},
+		{name: "prefixed", in: "xs:int", prefix: "xs", local: "int", ok: true},
+		{name: "unicode", in: "\u00e9:name", prefix: "\u00e9", local: "name", ok: true},
 		{name: "empty"},
 		{name: "leading_colon", in: ":bad"},
 		{name: "trailing_colon", in: "bad:"},
@@ -133,10 +132,12 @@ func TestSplitQName(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			parts := SplitQName(tt.in)
-			if parts.Valid != tt.ok || parts.Prefixed != tt.prefixed || parts.Prefix != tt.prefix || parts.Local != tt.local {
-				t.Fatalf("SplitQName(%q) = (%q, %q, %v, %v), want (%q, %q, %v, %v)",
-					tt.in, parts.Prefix, parts.Local, parts.Prefixed, parts.Valid, tt.prefix, tt.local, tt.prefixed, tt.ok)
+			name, ok := SplitQName(tt.in)
+			if ok != tt.ok {
+				t.Fatalf("SplitQName(%q) ok = %v, want %v", tt.in, ok, tt.ok)
+			}
+			if ok && (name.Prefix != tt.prefix || name.Local != tt.local) {
+				t.Fatalf("SplitQName(%q) = (%q, %q), want (%q, %q)", tt.in, name.Prefix, name.Local, tt.prefix, tt.local)
 			}
 		})
 	}

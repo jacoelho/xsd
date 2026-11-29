@@ -430,7 +430,7 @@ func parseIdentityNameSyntax[R identityPrefixResolver](lexical string, resolver 
 		return identityNameSyntax{}, err
 	}
 	ns := ""
-	if parts.Prefixed {
+	if parts.Prefix != "" {
 		if ns, err = resolver.ResolveIdentityPrefix(parts.Prefix); err != nil {
 			return identityNameSyntax{}, err
 		}
