@@ -11,18 +11,12 @@ import (
 )
 
 func (s *session) validateAttributes(typ xsdSchema.TypeID, attrs []xmlstream.Attr, line, col int) error {
-	if len(attrs) == 0 && typ.IsSimple() {
-		return nil
-	}
 	set, isComplex, ok := s.attributeUseSetForType(typ)
 	if !isComplex {
 		return s.validateSimpleTypeAttributes(attrs, line, col)
 	}
 	if !ok {
 		return xsderrors.InternalInvariant("complex attribute use set is invalid", nil)
-	}
-	if len(attrs) == 0 && set.RequiredSlots().Len() == 0 && set.ValueConstraintSlots().Len() == 0 {
-		return nil
 	}
 	return s.validateAttributeSet(set, attrs, line, col)
 }

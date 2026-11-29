@@ -93,6 +93,9 @@ type schemaProgram struct {
 	Wildcards             []WildcardView
 	ComplexTypes          []complexTypeRead
 	IdentityDispatch      IdentityDispatchRead
+	// AnyTypeStart is TypeStart(xs:anyType, NoElement), read once so the
+	// starts that fall back to it cannot fail.
+	AnyTypeStart TypeStart
 }
 
 type complexTypeRead struct {

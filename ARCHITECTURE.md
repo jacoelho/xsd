@@ -390,8 +390,20 @@ identity required).
 
 Contracts `internal/validate` relies on:
 
-- `ElementFrameRead`: effective-type text policy, simple content and initial
-  content state; the declaration, not the `xsi:type`, owns default/fixed.
+- `Schema.ElementStart` and `Schema.TypeStart`: one read starts an element.
+  `ElementStart` returns a declaration and fills a `TypeStart` with the start
+  of its declared type; `TypeStart` fills the start of an effective type under
+  a declaration, for `xsi:type`, or under none. Each is computed on the call
+  from the element, type, content-model and attribute-use rows into a record
+  the session owns, so nothing is retained per declaration and a declared or
+  `xsi:type` start copies no start record. `AnyTypeStart` is read once at
+  publication, so a start that falls back to `anyType` cannot fail.
+- `TypeStart.Frame` (`ElementFrameRead`): effective-type text policy, simple
+  content and initial content state; the declaration, not the `xsi:type`, owns
+  default/fixed.
+- `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
+  attributes needs no attribute validation: its type requires no attribute
+  and supplies no default or fixed value.
 - `ContentTransition.Commit` owns the stale-state check; validate commits once,
   after identity commit readiness.
 - `AttributeUseSetRead`: ordered required and value-constraint slots and
@@ -1707,6 +1719,16 @@ graph preserves these ownership rules:
   defect of this module. Panicking on it was rejected too, because every other
   failure of a validation call is a returned diagnostic. It is
   `validation.session`, the code for a receiver that cannot run the call.
+- A published start record per element declaration was rejected. Spiked on
+  the same base and with the same attribute rule as the computed read, it
+  validated `BenchmarkLargePaymentsValidation` 1.8% faster, but raised
+  `retained-B/op` on `BenchmarkCompileRetainedContentModels/reachable_20000`
+  by 23%, about 64 bytes per declaration, and repeated facts
+  `elementReadTable` owns.
+- Returning the element start by value was rejected: a record the session
+  copied into its own made `BenchmarkLargePaymentsValidation` 1.5% slower than
+  the three separate reads it replaced, where filling the session's record in
+  place makes it 3.7% faster.
 - Containing a failed-selection subtree was rejected: it hid descendant facet,
   identity, and IDREF diagnostics that Xerces reports, and needed a third
   element mode. Lax assessment reuses the anyType and lax-wildcard paths.

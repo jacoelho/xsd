@@ -377,7 +377,7 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 	if !rootKnown {
 		t.Fatal("missing root name")
 	}
-	root, _, ok := rt.GlobalElement(RuntimeName{name: rootName, known: true})
+	root, ok := rt.GlobalElement(RuntimeName{name: rootName, known: true})
 	if !ok {
 		t.Fatal("missing root element")
 	}

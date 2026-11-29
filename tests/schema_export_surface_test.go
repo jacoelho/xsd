@@ -88,6 +88,7 @@ var exportAllowlists = map[string][]string{
 		"TypeDerivationScratch",
 		"TypeID",
 		"TypeInfo",
+		"TypeStart",
 		"ValueConstraintRead",
 		"WildcardAny",
 		"WildcardID",

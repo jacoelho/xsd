@@ -659,7 +659,7 @@ func (rt *Schema) contentFrameForModel(modelID contentModelID) (contentFrame, bo
 	if !validContentModelID(modelID, len(rt.program.CompiledModels)) {
 		return contentFrame{}, false
 	}
-	model := rt.program.CompiledModels[modelID]
+	model := &rt.program.CompiledModels[modelID]
 	frame.state.state = model.Start
 	frame.allLen = int(model.AllBitLen)
 	return frame, true

@@ -83,13 +83,13 @@ func TestDetachedComplexTypesPublishNoContentModelOrAttributeUses(t *testing.T) 
 		t.Fatal("AttributeUseSetForType(B) lacks declared use b")
 	}
 	for _, id := range detached {
-		if info, ok := withTypes.TypeInfo(ComplexRef(id)); ok {
+		if info, ok := typeInfo(withTypes, ComplexRef(id)); ok {
 			t.Fatalf("TypeInfo(detached %d) = %+v, want no read", id, info)
 		}
 		if _, present, valid := withTypes.AttributeUseSetForType(ComplexRef(id)); !present || valid {
 			t.Fatalf("AttributeUseSetForType(detached %d) = present %v valid %v, want an invalid complex read", id, present, valid)
 		}
-		if frame, ok := withTypes.ElementFrame(ComplexRef(id), 0); ok {
+		if frame, ok := elementFrame(withTypes, ComplexRef(id), 0); ok {
 			t.Fatalf("ElementFrame(detached %d) = %+v, want no read", id, frame)
 		}
 	}

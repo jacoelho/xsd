@@ -192,7 +192,7 @@ func TestCaptureXSIAttributeDropsOnlyConclusiveValueFailures(t *testing.T) {
   </xs:element>
 </xs:schema>`)
 	elemName := resolveKnownNameForTest(t, rt, "", "root")
-	elemID, _, ok := rt.GlobalElement(elemName)
+	elemID, ok := rt.GlobalElement(elemName)
 	if !ok {
 		t.Fatal("GlobalElement(root) failed")
 	}

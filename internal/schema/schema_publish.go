@@ -26,8 +26,12 @@ func publishSchema(build *schemaBuild, work contentModelWork) (*Schema, error) {
 	if err != nil {
 		return nil, untypedFailure(err)
 	}
+	published := &Schema{program: program}
+	if !published.TypeStart(ComplexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart) {
+		return nil, xsderrors.InternalInvariant("schema anyType start metadata is invalid", nil)
+	}
 	*build = schemaBuild{}
-	return &Schema{program: program}, nil
+	return published, nil
 }
 
 func sealSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram, error) {

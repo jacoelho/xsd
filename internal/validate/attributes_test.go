@@ -76,11 +76,15 @@ func TestMatchAttributeWildcard(t *testing.T) {
   <xs:element name="local"><xs:complexType><xs:anyAttribute namespace="##local" processContents="strict"/></xs:complexType></xs:element>
 </xs:schema>`)
 	wildcard := func(local string) xsdSchema.WildcardID {
-		_, info, ok := rt.GlobalElement(resolveKnownNameForTest(t, rt, "urn:test", local))
+		id, ok := rt.GlobalElement(resolveKnownNameForTest(t, rt, "urn:test", local))
 		if !ok {
 			t.Fatalf("missing element %s", local)
 		}
-		uses, has, valid := rt.AttributeUseSetForType(info.Type)
+		declaration, ok := rt.Element(id)
+		if !ok {
+			t.Fatalf("missing declaration %s", local)
+		}
+		uses, has, valid := rt.AttributeUseSetForType(declaration.Type)
 		if !has || !valid {
 			t.Fatalf("attribute uses for %s = has %v, valid %v", local, has, valid)
 		}

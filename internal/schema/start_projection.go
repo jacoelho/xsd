@@ -18,3 +18,16 @@ type TypeInfo struct {
 	Abstract    bool
 	Unavailable bool
 }
+
+// TypeStart is the runtime-published data that starts an element assessed by
+// Type: how the type restricts the start, and the initial state of the
+// element frame.
+type TypeStart struct {
+	Frame ElementFrameRead
+	Type  TypeID
+	Info  TypeInfo
+	// EmptyAttributesComplete reports that an element with no attributes
+	// satisfies the type's attribute uses and receives no default or fixed
+	// attribute value.
+	EmptyAttributesComplete bool
+}
