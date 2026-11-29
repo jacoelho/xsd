@@ -25,11 +25,13 @@ var testOnlyExportAllowlist = map[string]string{
 }
 
 // TestInternalExportsHaveProductionUses fails when an exported identifier of an
-// internal package is used only by tests: such an export lets tests reach past
-// the module's real surface. A use in the host build or the js/wasm build
-// counts as production. Struct fields and methods of unexported types are not
-// checked, because other packages cannot name them and an interface can reach
-// such a method with no static use.
+// internal package has no production use: one only tests use lets tests reach
+// past the module's real surface, and one nothing uses is surface no consumer
+// asked for. A use in the host build or the js/wasm build counts as
+// production. A method is reported only when tests use it, because an
+// interface can reach a method with no static use. Struct fields and methods
+// of unexported types are not checked, because other packages cannot name
+// them.
 func TestInternalExportsHaveProductionUses(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -81,6 +83,7 @@ func Unused() int { return 3 }
 type T struct{ Field int }
 
 func (T) TestOnlyMethod() int { return 4 }
+func (T) UnusedMethod() int   { return 6 }
 
 type hidden struct{}
 
@@ -111,7 +114,8 @@ var _ = TestOnly() + T{}.TestOnlyMethod() + T{}.Field + hidden{}.Method()
 	want := []string{
 		"p.go:9:10: m/internal/p.T.TestOnlyMethod is exported but used only by tests in m/internal/p",
 		"p.go:4:6: m/internal/p.TestOnly is exported but used only by tests in m/internal/p",
-		"allowlist entry m/internal/p.Gone matches no test-only export; remove it",
+		"p.go:5:6: m/internal/p.Unused is exported but has no use",
+		"allowlist entry m/internal/p.Gone matches no export without a production use; remove it",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("report =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -120,12 +124,13 @@ var _ = TestOnly() + T{}.TestOnlyMethod() + T{}.Field + hidden{}.Method()
 
 type exportUses struct {
 	decls     map[string]string
+	methods   map[string]bool
 	prod      map[string]bool
 	testUsers map[string]map[string]bool
 }
 
 func newExportUses() *exportUses {
-	return &exportUses{decls: map[string]string{}, prod: map[string]bool{}, testUsers: map[string]map[string]bool{}}
+	return &exportUses{decls: map[string]string{}, methods: map[string]bool{}, prod: map[string]bool{}, testUsers: map[string]map[string]bool{}}
 }
 
 // packageVariant is one set of a directory's files type-checked as one package.
@@ -206,6 +211,9 @@ func (u *exportUses) record(fset *token.FileSet, info *types.Info, user string) 
 		}
 		if pos := fset.Position(obj.Pos()); !strings.HasSuffix(pos.Filename, "_test.go") {
 			u.decls[key] = pos.String()
+			if f, ok := obj.(*types.Func); ok && f.Signature().Recv() != nil {
+				u.methods[key] = true
+			}
 		}
 	}
 	for id, obj := range info.Uses {
@@ -224,12 +232,13 @@ func (u *exportUses) record(fset *token.FileSet, info *types.Info, user string) 
 	}
 }
 
-// report returns one line per test-only export the allowlist does not name and
-// one per allowlist entry that names none, so the allowlist cannot go stale.
+// report returns one line per export without a production use that the
+// allowlist does not name and one per allowlist entry that names none, so the
+// allowlist cannot go stale.
 func (u *exportUses) report(allow map[string]string) []string {
 	var keys []string
 	for key := range u.decls {
-		if !u.prod[key] && len(u.testUsers[key]) > 0 {
+		if !u.prod[key] && (len(u.testUsers[key]) > 0 || !u.methods[key]) {
 			keys = append(keys, key)
 		}
 	}
@@ -237,6 +246,10 @@ func (u *exportUses) report(allow map[string]string) []string {
 	var lines []string
 	for _, key := range keys {
 		if _, ok := allow[key]; ok {
+			continue
+		}
+		if len(u.testUsers[key]) == 0 {
+			lines = append(lines, fmt.Sprintf("%s: %s is exported but has no use", u.decls[key], key))
 			continue
 		}
 		users := make([]string, 0, len(u.testUsers[key]))
@@ -254,7 +267,7 @@ func (u *exportUses) report(allow map[string]string) []string {
 	}
 	slices.Sort(stale)
 	for _, key := range stale {
-		lines = append(lines, fmt.Sprintf("allowlist entry %s matches no test-only export; remove it", key))
+		lines = append(lines, fmt.Sprintf("allowlist entry %s matches no export without a production use; remove it", key))
 	}
 	return lines
 }
