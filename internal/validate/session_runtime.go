@@ -40,6 +40,7 @@ type Session struct {
 // admitted configuration avoids clearing the embedded input buffer a second time.
 func initializeSession(s *session, rt *xsdSchema.Schema, limits Limits) {
 	s.rt = rt
+	s.reader.SetNameSymbols(rt)
 	s.doc.identity = newIdentityEvaluation(rt, identityLimits{})
 	s.setLimits(limits)
 }
@@ -535,7 +536,10 @@ func (s *session) runStartTransaction(
 	line, col int,
 ) error {
 	xsiFlags := xsiStartAttributeFlagsFor(attrs)
-	rn := s.runtimeName(se.name)
+	// Resolved here: a helper around ResolveSymbols is too large to inline
+	// and costs every element start a call.
+	namespace, local := s.reader.StartSymbols()
+	rn := s.rt.ResolveSymbols(namespace, local, se.name.Space, se.name.Local)
 	var accepted acceptedChild
 	err := s.startType(rn, attrs, xsiFlags, line, col, &accepted)
 	if err != nil {

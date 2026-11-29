@@ -29,10 +29,11 @@ type Attr struct {
 	// Name is lexical before Reader.Start and expanded after successful
 	// namespace admission. Namespace declarations use the XMLNS namespace URI
 	// in the expanded form.
-	Name    xml.Name
-	value   string
-	raw     []byte
-	skipped bool
+	Name        xml.Name
+	value       string
+	raw         []byte
+	localSymbol uint32
+	skipped     bool
 }
 
 // attrValue returns the owned value, materializing raw parser storage through

@@ -409,6 +409,132 @@ func (c *cacheState) promote() {
 	c.ring = [recentRingEntries]string{}
 }
 
+// NameSymbols gives a reader the caller's symbol for each name it reads, so
+// the caller need not look the name up again. A symbol is opaque to the
+// reader and never zero: zero is the reader's answer for a name it holds no
+// symbol for.
+type NameSymbols interface {
+	// NamespaceSymbol returns the symbol of a namespace name; the empty
+	// string names no namespace.
+	NamespaceSymbol(uri string) uint32
+	// LocalSymbol returns the symbol of a local name.
+	LocalSymbol(local string) uint32
+}
+
+// nameCache is a reader's name cache. With symbols attached it keeps the
+// local symbol of every spelling it owns: beside the ring while the cache is
+// small, then in a symbolTable that replaces spellings. intern writes every
+// slot, so a spelling and its symbol never part.
+type nameCache struct {
+	spellings   cache
+	symbols     NameSymbols
+	promoted    *symbolTable
+	ringSymbols [recentRingEntries]uint32
+}
+
+// symbolTable is the promoted form of a nameCache with symbols: the two-way
+// table and the spelling map of a cacheState, each entry with its symbol.
+type symbolTable struct {
+	interned  map[string]symbolSpelling
+	spellings [recentCacheSets][2]string
+	symbols   [recentCacheSets][2]uint32
+}
+
+type symbolSpelling struct {
+	spelling string
+	symbol   uint32
+}
+
+// intern returns the cached spelling of b and its local symbol, zero when no
+// symbols are attached or the cache does not own the spelling.
+func (c *nameCache) intern(b []byte) (string, uint32) {
+	if c.symbols == nil {
+		return c.spellings.Intern(b), 0
+	}
+	return c.internSymbol(b)
+}
+
+func (c *nameCache) internSymbol(b []byte) (string, uint32) {
+	if len(b) == 0 {
+		return "", 0
+	}
+	if c.promoted != nil {
+		return c.promoted.intern(b, c.symbols)
+	}
+	state := c.spellings.cacheState()
+	for offset := range recentRingEntries {
+		slot := (int(state.next) + recentRingEntries - 1 - offset) & recentRingMask
+		if s := state.ring[slot]; stringBytesEqual(s, b) {
+			return s, c.ringSymbols[slot]
+		}
+	}
+	if len(b) > maxByteStringCacheLen {
+		return string(b), 0
+	}
+	state.misses++
+	if state.misses >= recentCachePromotions {
+		c.promote(state)
+		return c.promoted.intern(b, c.symbols)
+	}
+	s, ok := state.lookupOrInsert(b)
+	if !ok {
+		return s, 0
+	}
+	symbol := c.symbols.LocalSymbol(s)
+	c.ringSymbols[state.next&recentRingMask] = symbol
+	state.remember(s)
+	return s, symbol
+}
+
+// promote replaces the ring and map of state with a symbolTable that owns the
+// same spellings.
+func (c *nameCache) promote(state *cacheState) {
+	table := &symbolTable{interned: make(map[string]symbolSpelling, len(state.interned))}
+	for s := range state.interned {
+		table.interned[s] = symbolSpelling{spelling: s, symbol: c.symbols.LocalSymbol(s)}
+	}
+	for offset := range recentRingEntries {
+		slot := (int(state.next) + offset) & recentRingMask
+		if s := state.ring[slot]; s != "" {
+			table.place(nameHash([]byte(s))>>(64-recentCacheSetBits), s, c.ringSymbols[slot])
+		}
+	}
+	c.promoted = table
+	c.spellings = cache{}
+}
+
+func (t *symbolTable) intern(b []byte, symbols NameSymbols) (string, uint32) {
+	if len(b) > maxByteStringCacheLen {
+		return string(b), 0
+	}
+	set := nameHash(b) >> (64 - recentCacheSetBits)
+	spellings, setSymbols := &t.spellings[set], &t.symbols[set]
+	if stringBytesEqual(spellings[0], b) {
+		return spellings[0], setSymbols[0]
+	}
+	if stringBytesEqual(spellings[1], b) {
+		return spellings[1], setSymbols[1]
+	}
+	entry, ok := t.interned[string(b)]
+	if !ok {
+		entry.spelling = string(b)
+		if len(t.interned) >= maxByteStringCacheEntries {
+			return entry.spelling, 0
+		}
+		entry.symbol = symbols.LocalSymbol(entry.spelling)
+		t.interned[entry.spelling] = entry
+	}
+	t.place(set, entry.spelling, entry.symbol)
+	return entry.spelling, entry.symbol
+}
+
+// place makes s the most recent spelling of set, dropping its older way.
+func (t *symbolTable) place(set uint64, s string, symbol uint32) {
+	spellings, symbols := &t.spellings[set], &t.symbols[set]
+	spellings[1], spellings[0] = spellings[0], s
+	symbols[1], symbols[0] = symbols[0], symbol
+}
+
 func nameHash(b []byte) uint64 {
 	n := len(b)
 	h := uint64(n) * 0x9e3779b97f4a7c15

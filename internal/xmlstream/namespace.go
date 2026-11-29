@@ -15,6 +15,8 @@ type binding struct {
 	URI          string
 	Parent       uint32
 	PreviousSame uint32
+	// Symbol is the symbol the stack's NameSymbols gave URI, or zero.
+	Symbol uint32
 }
 
 type contextStore struct {
@@ -43,12 +45,36 @@ type stack struct {
 	active        map[string]uint32
 	frames        []stackFrame
 	resolvedAttrs []xml.Name
-	seen          nameSet
-	serial        uint64
-	activePeak    int
-	head          uint32
-	defaultHead   uint32
-	persistent    bool
+	// symbols gives each binding appended after setSymbols its Symbol.
+	symbols     NameSymbols
+	seen        nameSet
+	serial      uint64
+	activePeak  int
+	head        uint32
+	defaultHead uint32
+	// noNamespace is the symbol of no namespace. elementNamespace is the
+	// namespace symbol of the element resolveElement last resolved and
+	// outlives that element, so Reader reads it only while a start is
+	// admitted. Zero in either stands for a symbol the stack does not hold.
+	noNamespace      uint32
+	elementNamespace uint32
+	persistent       bool
+}
+
+// setSymbols attaches symbols to bindings appended from here on. The caller
+// resets the stack before the next admission, so no live binding lacks one.
+func (s *stack) setSymbols(symbols NameSymbols) {
+	s.symbols = symbols
+	s.noNamespace = s.namespaceSymbol("")
+}
+
+// namespaceSymbol returns the symbol of a namespace name, zero when no
+// symbols are attached.
+func (s *stack) namespaceSymbol(uri string) uint32 {
+	if s.symbols == nil {
+		return 0
+	}
+	return s.symbols.NamespaceSymbol(uri)
 }
 
 // frame identifies one admitted namespace frame. Its fields are intentionally
@@ -289,11 +315,12 @@ func (s *stack) clearAttributeAdmission() {
 }
 
 func (s *stack) resolveElement(lexical LexicalName) (xml.Name, error) {
-	name, ok := s.resolveName(xml.Name{Space: lexical.Prefix, Local: lexical.Local}, elementName)
+	uri, symbol, ok := s.resolvePrefix(lexical.Prefix)
 	if !ok {
 		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.Prefix))
 	}
-	return name, nil
+	s.elementNamespace = symbol
+	return xml.Name{Space: uri, Local: lexical.Local}, nil
 }
 
 func (s *stack) resolveAttribute(name xml.Name) (xml.Name, error) {
@@ -453,6 +480,7 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 		URI:          uri,
 		Parent:       s.head,
 		PreviousSame: previousSame,
+		Symbol:       s.namespaceSymbol(uri),
 	})
 	s.head = uint32(len(s.store.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
 	if prefix == "" {
@@ -473,14 +501,14 @@ const (
 
 func (s *stack) resolveName(name xml.Name, kind nameKind) (xml.Name, bool) {
 	if name.Space != "" {
-		uri, ok := s.Lookup(name.Space)
+		uri, _, ok := s.resolvePrefix(name.Space)
 		if !ok {
 			return xml.Name{}, false
 		}
 		return xml.Name{Space: uri, Local: name.Local}, true
 	}
 	if kind == elementName {
-		uri, _ := s.Lookup("")
+		uri, _, _ := s.resolvePrefix("")
 		return xml.Name{Space: uri, Local: name.Local}, true
 	}
 	return name, true
@@ -488,19 +516,29 @@ func (s *stack) resolveName(name xml.Name, kind nameKind) (xml.Name, bool) {
 
 // Lookup resolves a namespace prefix in the active stack.
 func (s *stack) Lookup(prefix string) (string, bool) {
+	uri, _, ok := s.resolvePrefix(prefix)
+	return uri, ok
+}
+
+// resolvePrefix resolves a namespace prefix in the active stack. symbol is
+// the symbol of the namespace, zero when the stack holds none: no symbols
+// are attached, or the prefix is xml, which no binding supplies.
+func (s *stack) resolvePrefix(prefix string) (uri string, symbol uint32, ok bool) {
 	if prefix == vocab.XMLPrefix {
-		return vocab.XMLNamespaceURI, true
+		return vocab.XMLNamespaceURI, 0, true
 	}
 	if prefix == "" {
 		if s.defaultHead != 0 {
-			return s.store.bindings[s.defaultHead-1].URI, true
+			b := &s.store.bindings[s.defaultHead-1]
+			return b.URI, b.Symbol, true
 		}
-		return "", true
+		return "", s.noNamespace, true
 	}
 	if head, ok := s.active[prefix]; ok {
-		return s.store.bindings[head-1].URI, true
+		b := &s.store.bindings[head-1]
+		return b.URI, b.Symbol, true
 	}
-	return "", false
+	return "", 0, false
 }
 
 func lookup(store *contextStore, head, defaultHead uint32, prefix string) (string, bool) {

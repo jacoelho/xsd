@@ -222,7 +222,9 @@ spend none of the caller's `MaxSchemaDependencySteps`, so every
 dependency-limit failure has a schema document to locate it.
 
 `RuntimeName` is constructed only by `Schema.ResolveName` (from an instance
-name), and it renders every
+name) and `Schema.ResolveSymbols` (from the same name and the symbols the
+reader read with it, returning what `ResolveName` would without the lookups),
+and it renders every
 attribute and element diagnostic name through `Quoted`, as one expanded
 name. The zero value is the absent name.
 
@@ -661,6 +663,16 @@ Cross-module contracts:
   selection error.
 - QName and NOTATION spellings use the `internal/xmlstream` reader's bounded
   string cache, but resolve against the current namespace frame each time.
+- A session attaches its schema to its reader as the reader's `NameSymbols`
+  once, when it is created (`initializeSession`), and resolves the name of
+  each element start, and of each attribute it matches against a complex
+  type's attribute uses and wildcard, through `Schema.ResolveSymbols` with
+  the symbols the reader returns (`session.runStartTransaction`,
+  `session.validateAttribute`). A session validates against one schema for
+  life, so the reader's symbols never outlive it. Every other name (an
+  attribute of a simple-type element, XSI attributes, the QName value of
+  `xsi:type`, diagnostics) is looked up in the name table
+  (`Schema.ResolveName`, `Schema.LookupQName`).
 - Session validation and `CheckXMLWellFormed` start the reader through one
   limit projection (`Limits.readerConfig`, `resetInstanceReader`), so both
   enforce and report the same instance syntax limits. `session.setLimits` is
@@ -782,6 +794,39 @@ instance validation, and formatting share one `Reader` contract:
   `tests/stream_boundary_test.go`.
 - Comment mode is chosen per consumer: validation uses `CommentModeDiscard`,
   schema parsing `CommentModeBoundedDiscard`, formatting `CommentModeEmit`.
+- A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
+  The reader then asks for a symbol once for each name spelling its cache
+  owns and once for each namespace binding, keeps it beside the spelling or
+  the binding, and returns the symbols of the admitted element
+  (`Reader.StartSymbols`) and of each of its attributes
+  (`Reader.AttrSymbols`), so the consumer resolves a repeated name without
+  looking it up. Symbols are opaque to the reader, which knows no schema. A
+  zero symbol means the reader holds none: nothing is attached, its cache
+  does not own the local spelling, the element is in the xml namespace, the
+  attribute is in a namespace, or no start is admitted
+  (`Reader.StartSymbols` answers while `Reader.StartLocation` does). An
+  attribute carries its local symbol from the read of its name, and an
+  admitted attribute with an empty namespace name is in no namespace
+  whatever is in scope, so `Reader.AttrSymbols` looks nothing up and is
+  meaningful only for an attribute of the admitted element. The
+  consumer resolves a name without symbols itself. Attaching stops an
+  active input and drops the cached spellings, so no cached spelling or
+  live binding predates the symbols. Only validation sessions attach
+  symbols; schema parsing, `CheckXMLWellFormed`, and formatting read
+  without them and pay for the shared name path. Against the tree without
+  symbols, `BenchmarkLargePaymentsValidation` is 6.2% faster and
+  `BenchmarkLargeStreamingValidation` 5.4%, with compiles and allocations
+  unchanged. A reader with nothing attached reads names 1.5 to 2.7% slower
+  on seven of the ten `BenchmarkParserNameVocabulary` and
+  `BenchmarkParserEndTagNames` rows, where inert layout changes moved the
+  same rows by up to 0.9%. Small documents are slower: a one-element
+  document with `xsi:type` by 0.5 to 2.3% across the sixteen
+  `BenchmarkSessionValidateChangedTypeConstraint` and
+  `BenchmarkSessionValidateChangedTypeQualifiedConstraint` rows, five of
+  them resolved from noise, and a first session by 1.1 and 1.2% on two of
+  the five `BenchmarkIdentityDispatchFirstUse` rows, neither resolved
+  from noise. A reader whose cache owns its 512 spellings retains about
+  8 KiB more with symbols attached.
 - `Context` values are immutable and outlive frame close and `Reset`; consumers
   use them for QName resolution after the element is gone.
 - Relative namespace names are an admitted extension and keep their spelling.
@@ -1684,6 +1729,27 @@ graph preserves these ownership rules:
   content-dispatch benchmarks and cost 9% on
   `BenchmarkSessionElementStartWideVocabulary`, because every miss pays the
   hash, probe, and insert on top of the two schema map lookups it replaces.
+- Other homes for the reader's name symbols were rejected. Symbols in widened
+  entries of the shared spelling cache, with a wider start token and a wider
+  `Attr` to carry them, cost up to 11% on the `BenchmarkParserNameVocabulary`
+  rows for readers that attach nothing, and passing the two lookups as
+  function values cost two allocations per session. Symbols beside the ring
+  and table slots only, with none in the spelling map, made
+  `BenchmarkSessionElementStartWideVocabulary` 3.1% slower: 512 spellings
+  cycling through 64 slots seldom hit, so every start paid a lookup through
+  the interface. A slice of binding symbols parallel to the binding chain
+  was rejected for a field on the binding: rollback, pop, and reset each
+  truncate the chain, and the wider binding left compile bytes unchanged.
+- Two ways of reading an element's symbols were rejected for the calls they
+  add to every element start. Looking the namespace symbol up by prefix
+  when `Reader.StartSymbols` is called, instead of returning it from prefix
+  resolution and keeping it on the stack, calls a lookup that does not
+  inline and made `BenchmarkLargePaymentsValidation` 2.5% slower. Resolving
+  the start name in a session helper around `Schema.ResolveSymbols` is past
+  the inlining budget: with it, and with the ring scanned through a helper
+  that returned a slot, the benchmark was 2.1% slower than with both
+  written out in `session.runStartTransaction` and
+  `nameCache.internSymbol`.
 - The reader's 8-entry ring in front of its spelling map is promoted, after 1024
   ring misses, to a two-way set-associative table of 32 sets indexed by a hash
   of the name bytes, and the ring entries move into it. A ring that inserts on a

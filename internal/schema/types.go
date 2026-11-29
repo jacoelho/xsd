@@ -273,7 +273,8 @@ func validIdentityConstraintID(id IdentityConstraintID, n int) bool {
 }
 
 // RuntimeName is an XML name resolved against the runtime name table when known.
-// The zero value is the absent name. Build one with Schema.ResolveName.
+// The zero value is the absent name. Build one with Schema.ResolveName or
+// Schema.ResolveSymbols.
 type RuntimeName struct {
 	ns    string
 	local string
@@ -300,6 +301,47 @@ func (n RuntimeName) Quoted() string {
 func (rt *Schema) ResolveName(ns, local string) RuntimeName {
 	q, ok := rt.LookupQName(ns, local)
 	return RuntimeName{ns: ns, local: local, name: q, known: ok}
+}
+
+// unknownNameSymbol is the symbol of a name the name table does not intern.
+// Every other symbol is the name's ID plus one, so no symbol is zero.
+const unknownNameSymbol = ^uint32(0)
+
+// NamespaceSymbol returns the symbol of a namespace name for ResolveSymbols;
+// the empty string names no namespace.
+func (rt *Schema) NamespaceSymbol(uri string) uint32 {
+	id, ok := rt.program.Names.namespaceID(uri)
+	if !ok {
+		return unknownNameSymbol
+	}
+	return uint32(id) + 1
+}
+
+// LocalSymbol returns the symbol of a local name for ResolveSymbols.
+func (rt *Schema) LocalSymbol(local string) uint32 {
+	id, ok := rt.program.Names.localIndex[local]
+	if !ok {
+		return unknownNameSymbol
+	}
+	return uint32(id) + 1
+}
+
+// ResolveSymbols returns what ResolveName returns for ns and local, without
+// looking them up when namespace and local are their symbols. A zero symbol
+// stands for one the caller does not have and falls back to ResolveName.
+func (rt *Schema) ResolveSymbols(namespace, local uint32, ns, name string) RuntimeName {
+	if namespace == 0 || local == 0 {
+		return rt.ResolveName(ns, name)
+	}
+	if namespace == unknownNameSymbol || local == unknownNameSymbol {
+		return RuntimeName{ns: ns, local: name}
+	}
+	return RuntimeName{
+		ns:    ns,
+		local: name,
+		name:  QName{Namespace: namespaceID(namespace - 1), Local: localNameID(local - 1)},
+		known: true,
+	}
 }
 
 // identityConstraintSpec is canonical construction metadata for an XSD identity constraint.

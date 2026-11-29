@@ -107,14 +107,21 @@ func (v nameReadView) LookupQName(ns, local string) (QName, bool) {
 	if !ok {
 		return QName{}, false
 	}
-	if ns == "" {
-		return QName{Namespace: emptyNamespaceID, Local: localID}, true
-	}
-	nsID, ok := v.nsIndex[ns]
+	nsID, ok := v.namespaceID(ns)
 	if !ok {
 		return QName{}, false
 	}
 	return QName{Namespace: nsID, Local: localID}, true
+}
+
+// namespaceID returns the ID of a namespace name; the empty string names no
+// namespace.
+func (v nameReadView) namespaceID(ns string) (namespaceID, bool) {
+	if ns == "" {
+		return emptyNamespaceID, true
+	}
+	id, ok := v.nsIndex[ns]
+	return id, ok
 }
 
 // Namespace returns the URI for id, or "" when id is not valid.
