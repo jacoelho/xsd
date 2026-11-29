@@ -140,7 +140,7 @@ func (c *compiler) complexTypeLabel(id ComplexTypeID) complexTypeLabel {
 }
 
 func (c *compiler) complexTypePlaceholder(q QName) complexTypeMetadata {
-	return complexTypeMetadata{Name: q, Content: noContentModel, Attrs: noAttributeUseSet, TextType: NoSimpleType, Base: ComplexRef(c.rt.AnyType)}
+	return complexTypeMetadata{Name: q, Content: noContentModel, Attrs: noAttributeUseSet, TextType: NoSimpleType, Base: complexRef(c.rt.AnyType)}
 }
 
 func (c *compiler) complexTypeCycleError(id ComplexTypeID, use *schemaNode) error {
@@ -344,7 +344,7 @@ func (c *compiler) newComplexType(ctx *schemaSetDocument, n *schemaNode, name QN
 		TextType:    NoSimpleType,
 		ContentKind: contentKind,
 		Abstract:    abstract,
-		Base:        ComplexRef(c.rt.AnyType),
+		Base:        complexRef(c.rt.AnyType),
 		Derivation:  derivationKindRestriction,
 		Block:       block,
 	}
@@ -395,7 +395,7 @@ func (c *compiler) compileComplexContentDerivation(ctx *schemaSetDocument, owner
 	if err := validateMixedDerivationAt(child, base, kind, mixedKind); err != nil {
 		return complexTypeMetadata{}, err
 	}
-	ct.Base = ComplexRef(baseID)
+	ct.Base = complexRef(baseID)
 	if extension {
 		return c.compileComplexContentExtension(ctx, owner, child, ct, baseID, mixedKind)
 	}
@@ -668,7 +668,7 @@ func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind conten
 	if err := checkSimpleBaseComplexExtensionFinalAllows(c.rt.simpleTypeFinalMask(simpleID)); err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
-	ct.Base = SimpleRef(simpleID)
+	ct.Base = simpleRef(simpleID)
 	return ct, simpleID, nil
 }
 
@@ -696,7 +696,7 @@ func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind conte
 			return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 		}
 	}
-	ct.Base = ComplexRef(baseComplex)
+	ct.Base = complexRef(baseComplex)
 	ct.Attrs = base.Attrs
 	return ct, base.TextType, nil
 }

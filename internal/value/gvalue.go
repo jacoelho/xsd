@@ -76,8 +76,8 @@ func (v gValue) identityCanonical() string {
 // presence. The order, equality and enumeration key of a g* value are those
 // of this TemporalValue; the calendar fields and timezone offset of v serve
 // canonical text only.
-func (v gValue) temporal() TemporalValue {
-	return TemporalValue{instant: v.instant, hasTZ: v.tz.present}
+func (v gValue) temporal() temporalValue {
+	return temporalValue{instant: v.instant, hasTZ: v.tz.present}
 }
 
 func parseGYearMonthValue(s string) (gValue, error) {

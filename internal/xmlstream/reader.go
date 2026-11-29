@@ -114,7 +114,7 @@ func (p *parser) prepareXMLProlog() error {
 	if startsUTF16(peek) {
 		return errUnsupportedNonUTF8
 	}
-	if !StartsXMLDeclaration(peek) {
+	if !startsXMLDeclaration(peek) {
 		return nil
 	}
 	content, complete := bytes.CutSuffix(p.peekXMLDeclaration()[len("<?xml"):], []byte("?>"))
@@ -124,7 +124,7 @@ func (p *parser) prepareXMLProlog() error {
 	// Reset reports only version and encoding rejections early; grammar errors
 	// are left to the parser so they carry a position. Admission stops at the
 	// first defect in document order, so both paths classify a declaration alike.
-	err = ValidateXMLDeclContent(content)
+	err = validateXMLDeclContent(content)
 	if err == nil {
 		return nil
 	}
@@ -136,15 +136,15 @@ func (p *parser) prepareXMLProlog() error {
 }
 
 func (p *parser) initialXMLBytes() ([]byte, error) {
-	peek, err := p.br.ensure(XMLDeclarationPrefixLen)
+	peek, err := p.br.ensure(xmlDeclarationPrefixLen)
 	if err != nil && !IsEOF(err) {
 		return nil, err
 	}
-	if !HasUTF8BOM(peek) {
+	if !hasUTF8BOM(peek) {
 		return peek, nil
 	}
 	p.br.discardUTF8BOM()
-	peek, err = p.br.ensure(XMLDeclarationPrefixLen)
+	peek, err = p.br.ensure(xmlDeclarationPrefixLen)
 	if err != nil && !IsEOF(err) {
 		return nil, err
 	}
@@ -157,7 +157,7 @@ func startsUTF16(peek []byte) bool {
 }
 
 func (p *parser) peekXMLDeclaration() []byte {
-	n := XMLDeclarationPrefixLen
+	n := xmlDeclarationPrefixLen
 	for {
 		peek, err := p.br.ensure(n)
 		if end := bytes.Index(peek, []byte("?>")); end >= 0 {

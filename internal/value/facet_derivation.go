@@ -255,7 +255,7 @@ func compareDerivationBounds(derived, base boundValue) (orderedFacetRelation, bo
 	return compareTimePartial(unwrappedTime(derived), unwrappedTime(base)), true
 }
 
-func unwrappedTime(bound boundValue) TimeValue {
+func unwrappedTime(bound boundValue) timeValue {
 	time := bound.value.time
 	time.second += int(bound.timeDayOffset) * daySeconds
 	return time

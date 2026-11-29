@@ -14,7 +14,7 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	decls := []elementDecl{
 		{
 			Name:            QName{Namespace: 1, Local: 2},
-			Type:            SimpleRef(3),
+			Type:            simpleRef(3),
 			Block:           DerivationRestriction,
 			Identity:        []IdentityConstraintID{5, 6},
 			ValueConstraint: fixed,
@@ -23,7 +23,7 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 		},
 		{
 			Name:            QName{Namespace: 7, Local: 8},
-			Type:            SimpleRef(4),
+			Type:            simpleRef(4),
 			ValueConstraint: def,
 		},
 	}

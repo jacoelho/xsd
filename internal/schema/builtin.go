@@ -57,7 +57,7 @@ func builtinAnyTypeLocalName() string {
 // builtinAnyTypeWildcard returns the lax ##any wildcard that xs:anyType uses
 // for both its attribute wildcard and its content particle.
 func builtinAnyTypeWildcard() wildcardRuntime {
-	return wildcardRuntime{Mode: WildcardAny, Process: ProcessLax}
+	return wildcardRuntime{Mode: wildcardAny, Process: ProcessLax}
 }
 
 // builtinAnyTypeWildcardShape reports whether w admits the elements or

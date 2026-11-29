@@ -231,8 +231,8 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 	if err := empty.Reset(strings.NewReader(`</r>`), Config{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := empty.Next(); !errors.Is(err, ErrUnexpectedEnd) {
-		t.Fatalf("unexpected end Next() = %v, want %v", err, ErrUnexpectedEnd)
+	if _, err := empty.Next(); !errors.Is(err, errUnexpectedEnd) {
+		t.Fatalf("unexpected end Next() = %v, want %v", err, errUnexpectedEnd)
 	}
 }
 
@@ -502,8 +502,8 @@ func TestReaderAbortStartAndResetInvalidateFrames(t *testing.T) {
 	if err := reader.Reset(strings.NewReader(`<new/>`), Config{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := reader.CommitEnd(frame); !errors.Is(err, ErrInvalidFrame) {
-		t.Fatalf("stale CommitEnd() = %v, want %v", err, ErrInvalidFrame)
+	if err := reader.CommitEnd(frame); !errors.Is(err, errInvalidFrame) {
+		t.Fatalf("stale CommitEnd() = %v, want %v", err, errInvalidFrame)
 	}
 }
 
@@ -915,21 +915,21 @@ func TestReaderRequiresExplicitTokenTransitions(t *testing.T) {
 	if err := reader.Reset(strings.NewReader(`<r><c/></r>`), Config{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := reader.Start(); !errors.Is(err, ErrPendingStart) {
-		t.Fatalf("Start without token = %v, want %v", err, ErrPendingStart)
+	if _, _, err := reader.Start(); !errors.Is(err, errPendingStart) {
+		t.Fatalf("Start without token = %v, want %v", err, errPendingStart)
 	}
 	startToken := mustNextToken(t, &reader)
 	wantStart := snapshotPublicationToken(startToken)
-	if _, err := reader.Next(); !errors.Is(err, ErrPendingStart) {
-		t.Fatalf("Next before Start = %v, want %v", err, ErrPendingStart)
+	if _, err := reader.Next(); !errors.Is(err, errPendingStart) {
+		t.Fatalf("Next before Start = %v, want %v", err, errPendingStart)
 	}
 	assertPublicationSnapshot(t, startToken, wantStart)
 	rootFrame, _, err := reader.Start()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, startErr := reader.Start(); !errors.Is(startErr, ErrPendingStart) {
-		t.Fatalf("repeated Start = %v, want %v", startErr, ErrPendingStart)
+	if _, _, startErr := reader.Start(); !errors.Is(startErr, errPendingStart) {
+		t.Fatalf("repeated Start = %v, want %v", startErr, errPendingStart)
 	}
 	_ = mustNextToken(t, &reader)
 	childFrame, _, err := reader.Start()
@@ -938,12 +938,12 @@ func TestReaderRequiresExplicitTokenTransitions(t *testing.T) {
 	}
 	endToken := mustNextToken(t, &reader)
 	wantEnd := snapshotPublicationToken(endToken)
-	if _, err := reader.Next(); !errors.Is(err, ErrPendingEnd) {
-		t.Fatalf("Next before MatchEnd = %v, want %v", err, ErrPendingEnd)
+	if _, err := reader.Next(); !errors.Is(err, errPendingEnd) {
+		t.Fatalf("Next before MatchEnd = %v, want %v", err, errPendingEnd)
 	}
 	assertPublicationSnapshot(t, endToken, wantEnd)
-	if err := reader.CommitEnd(childFrame); !errors.Is(err, ErrPendingEnd) {
-		t.Fatalf("CommitEnd before MatchEnd = %v, want %v", err, ErrPendingEnd)
+	if err := reader.CommitEnd(childFrame); !errors.Is(err, errPendingEnd) {
+		t.Fatalf("CommitEnd before MatchEnd = %v, want %v", err, errPendingEnd)
 	}
 	if err := reader.MatchEnd(childFrame); err != nil {
 		t.Fatal(err)
@@ -986,8 +986,8 @@ func TestReaderKeepsSyntaxFrameAfterAdvanceForRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = mustNextToken(t, &reader)
-	if err := reader.AbortStart(rootFrame); !errors.Is(err, ErrInvalidFrame) {
-		t.Fatalf("AbortStart after advance = %v, want %v", err, ErrInvalidFrame)
+	if err := reader.AbortStart(rootFrame); !errors.Is(err, errInvalidFrame) {
+		t.Fatalf("AbortStart after advance = %v, want %v", err, errInvalidFrame)
 	}
 	if reader.ns.depth() != 1 {
 		t.Fatalf("Depth after semantic recovery frame = %d, want 1", reader.ns.depth())
@@ -1220,9 +1220,9 @@ func TestReaderStartLocationRejectsUnavailableStart(t *testing.T) {
 				}
 			}
 			_, err := reader.StartLocation()
-			cause := ErrPendingStart
+			cause := errPendingStart
 			if state == "detach" {
-				cause = ErrReaderState
+				cause = errReaderState
 			}
 			boundary, ok := errors.AsType[*Error](err)
 			if !ok || boundary.kind != errorState || !errors.Is(err, cause) {

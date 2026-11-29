@@ -19,8 +19,8 @@ type emptyXMLDocument struct {
 
 	reader         xmlstream.Reader
 	input          testXMLInput
-	lexicalEnds    []xmlstream.LexicalName
-	pendingLexical xmlstream.LexicalName
+	lexicalEnds    []xml.Name
+	pendingLexical xml.Name
 	ready          bool
 	endReady       bool
 }
@@ -58,7 +58,7 @@ func (d *emptyXMLDocument) ensureReader(start testXMLStartTag) error {
 	if d.ready {
 		return nil
 	}
-	if len(d.input.data) < xmlstream.XMLDeclarationPrefixLen {
+	if len(d.input.data) < xmlDeclarationProbeLen {
 		// Reader.Reset peeks six bytes to classify the XML prolog. Keep the
 		// synthetic input long enough without introducing a visible token.
 		d.input.data = append(d.input.data, []byte("<!--x-->")...)
@@ -83,7 +83,7 @@ func (d *emptyXMLDocument) PrepareStart(start testXMLStartTag, _ *struct{}, maxD
 	}
 	prepared, err := d.xmlDocument.PrepareStart(&d.reader, Limits{InstanceDepth: maxDepth}, line, col)
 	if err == nil {
-		d.pendingLexical = xmlstream.Lexical(start.name)
+		d.pendingLexical = start.name
 	}
 	return prepared, err
 }
@@ -103,10 +103,10 @@ func (d *emptyXMLDocument) CommitExpandedStart(start preparedXMLStart, payload s
 func (d *emptyXMLDocument) rememberLexicalStart(start preparedXMLStart) {
 	lexical := d.pendingLexical
 	if lexical.Local == "" {
-		lexical = xmlstream.Lexical(start.name)
+		lexical = start.name
 	}
 	d.lexicalEnds = append(d.lexicalEnds, lexical)
-	d.pendingLexical = xmlstream.LexicalName{}
+	d.pendingLexical = xml.Name{}
 }
 
 func (d *emptyXMLDocument) rollbackStart(checkpoint xmlDocumentCheckpoint) {
@@ -115,7 +115,7 @@ func (d *emptyXMLDocument) rollbackStart(checkpoint xmlDocumentCheckpoint) {
 		clear(d.lexicalEnds[checkpoint.depth:])
 		d.lexicalEnds = d.lexicalEnds[:checkpoint.depth]
 	}
-	d.pendingLexical = xmlstream.LexicalName{}
+	d.pendingLexical = xml.Name{}
 }
 
 func (d *emptyXMLDocument) ValidateEnd(end xmlstream.EndElement, line, col int) error {
@@ -153,12 +153,12 @@ func (d *emptyXMLDocument) CommitEnd() error {
 	}
 	if !d.endReady {
 		current := d.elements[len(d.elements)-1]
-		lexical := xmlstream.Lexical(current.name)
+		lexical := current.name
 		if len(d.lexicalEnds) != 0 {
 			lexical = d.lexicalEnds[len(d.lexicalEnds)-1]
 		}
 		d.input.offset = 0
-		d.input.data = appendTestXMLEndBytes(d.input.data[:0], xmlstream.EndElement{Name: xml.Name{Space: lexical.Prefix, Local: lexical.Local}})
+		d.input.data = appendTestXMLEndBytes(d.input.data[:0], xmlstream.EndElement{Name: lexical})
 		tok, err := d.reader.Next()
 		if err != nil {
 			return err
@@ -183,7 +183,7 @@ func (d *emptyXMLDocument) popLexicalEnd() {
 		return
 	}
 	i := len(d.lexicalEnds) - 1
-	d.lexicalEnds[i] = xmlstream.LexicalName{}
+	d.lexicalEnds[i] = xml.Name{}
 	d.lexicalEnds = d.lexicalEnds[:i]
 }
 
@@ -203,7 +203,7 @@ func (d *emptyXMLDocument) Reset(maxRetainedCap int) {
 	d.input = testXMLInput{}
 	clear(d.lexicalEnds)
 	d.lexicalEnds = d.lexicalEnds[:0]
-	d.pendingLexical = xmlstream.LexicalName{}
+	d.pendingLexical = xml.Name{}
 	d.ready = false
 	d.endReady = false
 }

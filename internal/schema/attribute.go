@@ -363,7 +363,7 @@ func validateAttributeUseRestriction(
 	if typeDerived {
 		err = rt.spendTypeDerivationWork(1)
 	} else {
-		_, typeDerived, err = deriveTypeMask(rt, SimpleRef(derived.Type), SimpleRef(base.Type), rt.spendTypeDerivationWork)
+		_, typeDerived, err = deriveTypeMask(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.spendTypeDerivationWork)
 	}
 	if err != nil {
 		return err

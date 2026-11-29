@@ -49,27 +49,27 @@ func parseWildcardNamespace(names nameInterner, attrs wildcardAttrs) (wildcardRu
 	}
 	switch nsSpec {
 	case wildcardNamespaceAny:
-		return wildcardRuntime{Mode: WildcardAny}, nil
+		return wildcardRuntime{Mode: wildcardAny}, nil
 	case wildcardNamespaceOther:
 		ns, err := internWildcardNamespace(names, attrs.TargetNamespace)
 		if err != nil {
 			return wildcardRuntime{}, err
 		}
-		return wildcardRuntime{Mode: WildcardOther, OtherThan: ns}, nil
+		return wildcardRuntime{Mode: wildcardOther, OtherThan: ns}, nil
 	case wildcardNamespaceLocal:
-		return wildcardRuntime{Mode: WildcardLocal}, nil
+		return wildcardRuntime{Mode: wildcardLocal}, nil
 	case wildcardNamespaceTargetNamespace:
 		ns, err := internWildcardNamespace(names, attrs.TargetNamespace)
 		if err != nil {
 			return wildcardRuntime{}, err
 		}
-		return wildcardRuntime{Mode: WildcardTargetNamespace, Namespaces: []namespaceID{ns}}, nil
+		return wildcardRuntime{Mode: wildcardTargetNamespace, Namespaces: []namespaceID{ns}}, nil
 	default:
 		namespaces, err := parseWildcardNamespaceList(names, attrs.TargetNamespace, nsSpec)
 		if err != nil {
 			return wildcardRuntime{}, err
 		}
-		return wildcardRuntime{Mode: WildcardList, Namespaces: namespaces}, nil
+		return wildcardRuntime{Mode: wildcardList, Namespaces: namespaces}, nil
 	}
 }
 

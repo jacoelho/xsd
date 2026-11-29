@@ -220,7 +220,7 @@ func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, p
 	case compiledModelEmpty:
 		return result, true
 	case compiledModelAny:
-		projection.add(ContentExpectation{IsWildcard: true, WildcardMode: WildcardAny})
+		projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardAny})
 		return projection.result(), true
 	case compiledModelAll:
 		valid = projection.allContent(model, scratch, purpose)
@@ -317,8 +317,8 @@ func compareContentExpectation(a, b ContentExpectation) int {
 // wildcardRendering maps a wildcard mode to the modes rendered alike: a
 // target-namespace wildcard is listed as the namespace list it holds.
 func wildcardRendering(mode wildcardMode) wildcardMode {
-	if mode == WildcardTargetNamespace {
-		return WildcardList
+	if mode == wildcardTargetNamespace {
+		return wildcardList
 	}
 	return mode
 }

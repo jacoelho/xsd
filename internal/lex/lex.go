@@ -28,8 +28,8 @@ func IsXMLWhitespaceByte(b byte) bool {
 	}
 }
 
-// IsNonSpaceXMLWhitespaceByte reports whether b is XML whitespace other than space.
-func IsNonSpaceXMLWhitespaceByte(b byte) bool {
+// isNonSpaceXMLWhitespaceByte reports whether b is XML whitespace other than space.
+func isNonSpaceXMLWhitespaceByte(b byte) bool {
 	switch b {
 	case '\t', '\n', '\r':
 		return true
@@ -84,7 +84,7 @@ func ReplaceXMLWhitespace(s string) string {
 	b.Grow(len(s))
 	b.WriteString(s[:i])
 	for ; i < len(s); i++ {
-		if IsNonSpaceXMLWhitespaceByte(s[i]) {
+		if isNonSpaceXMLWhitespaceByte(s[i]) {
 			b.WriteByte(' ')
 			continue
 		}
@@ -186,12 +186,12 @@ func firstXMLWhitespaceCollapseChange(s string) int {
 }
 
 func xmlWhitespaceRunNeedsCollapse(s string, start, end int) bool {
-	return start == 0 || end == len(s) || end-start > 1 || IsNonSpaceXMLWhitespaceByte(s[start])
+	return start == 0 || end == len(s) || end-start > 1 || isNonSpaceXMLWhitespaceByte(s[start])
 }
 
 func indexNonSpaceXMLWhitespace(s string) int {
 	for i := range len(s) {
-		if IsNonSpaceXMLWhitespaceByte(s[i]) {
+		if isNonSpaceXMLWhitespaceByte(s[i]) {
 			return i
 		}
 	}
@@ -241,9 +241,9 @@ func XMLNameCharRanges() []RuneRange {
 	return slices.Concat(xmlNameStartCharRanges[:], xmlNameCharExtraRanges[:])
 }
 
-// IsXMLNameStartChar reports whether r can start an XML Name. Name classes
+// isXMLNameStartChar reports whether r can start an XML Name. Name classes
 // follow XML 1.0 Fifth Edition production [4] for every consumer (I-020).
-func IsXMLNameStartChar(r rune) bool {
+func isXMLNameStartChar(r rune) bool {
 	switch {
 	case r == ':', r == '_',
 		inRuneRange(r, 'A', 'Z'),
@@ -270,9 +270,9 @@ func inRuneRange(r, first, last rune) bool {
 	return r >= first && r <= last
 }
 
-// IsXMLNameChar reports whether r can appear in an XML Name.
-func IsXMLNameChar(r rune) bool {
-	return IsXMLNameStartChar(r) ||
+// isXMLNameChar reports whether r can appear in an XML Name.
+func isXMLNameChar(r rune) bool {
+	return isXMLNameStartChar(r) ||
 		r == '-' ||
 		r == '.' ||
 		(r >= '0' && r <= '9') ||
@@ -314,9 +314,9 @@ func (k nameKind) acceptsRune(r rune, position namePosition) bool {
 		return false
 	}
 	if position == nameFirstPosition {
-		return IsXMLNameStartChar(r)
+		return isXMLNameStartChar(r)
 	}
-	return IsXMLNameChar(r)
+	return isXMLNameChar(r)
 }
 
 // IsNMTOKEN reports whether s is an XML NMTOKEN.
@@ -325,7 +325,7 @@ func IsNMTOKEN(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if !IsXMLNameChar(r) {
+		if !isXMLNameChar(r) {
 			return false
 		}
 	}
@@ -416,7 +416,7 @@ func (k nameKind) acceptsASCII(c byte, position namePosition) bool {
 		return IsASCIINCNameChar(c)
 	}
 	if position == nameFirstPosition {
-		return IsASCIIXMLNameStart(c)
+		return isASCIIXMLNameStart(c)
 	}
 	return IsASCIIXMLNameChar(c)
 }
@@ -443,7 +443,7 @@ func isNMTOKENBytesUnicode(b []byte) bool {
 		if r == utf8.RuneError && size == 1 {
 			return false
 		}
-		if !IsXMLNameChar(r) {
+		if !isXMLNameChar(r) {
 			return false
 		}
 		b = b[size:]
@@ -451,14 +451,14 @@ func isNMTOKENBytesUnicode(b []byte) bool {
 	return true
 }
 
-// IsASCIIXMLNameStart reports whether c starts an ASCII XML Name.
-func IsASCIIXMLNameStart(c byte) bool {
+// isASCIIXMLNameStart reports whether c starts an ASCII XML Name.
+func isASCIIXMLNameStart(c byte) bool {
 	return c == ':' || IsASCIINCNameStart(c)
 }
 
 // IsASCIIXMLNameChar reports whether c can appear in an ASCII XML Name.
 func IsASCIIXMLNameChar(c byte) bool {
-	return IsASCIIXMLNameStart(c) || c == '-' || c == '.' || ('0' <= c && c <= '9')
+	return isASCIIXMLNameStart(c) || c == '-' || c == '.' || ('0' <= c && c <= '9')
 }
 
 // IsASCIINCNameStart reports whether c starts an ASCII XML NCName.

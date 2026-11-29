@@ -45,7 +45,7 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 	g := referenceTypeGraph{
 		simple:  []referenceSimpleType{{variety: valuepkg.Atomic, base: NoSimpleType}},
 		complex: []referenceComplexType{{}},
-		types:   []TypeID{SimpleRef(0), ComplexRef(referenceAnyType)},
+		types:   []TypeID{simpleRef(0), complexRef(referenceAnyType)},
 	}
 	simpleCount := 1 + rng.Uint32N(8)
 	for i := uint32(1); i < simpleCount; i++ {
@@ -75,20 +75,20 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 				declares:  declares,
 			})
 		}
-		g.types = append(g.types, SimpleRef(SimpleTypeID(i)))
+		g.types = append(g.types, simpleRef(SimpleTypeID(i)))
 	}
 	blocks := []DerivationMask{0, DerivationExtension, DerivationRestriction, DerivationExtension | DerivationRestriction}
 	for i, n := uint32(1), 1+rng.Uint32N(8); i < n; i++ {
 		typ := referenceComplexType{block: blocks[rng.IntN(len(blocks))]}
 		if rng.IntN(3) == 0 {
-			typ.base = SimpleRef(SimpleTypeID(rng.Uint32N(simpleCount)))
+			typ.base = simpleRef(SimpleTypeID(rng.Uint32N(simpleCount)))
 			typ.method = DerivationExtension
 		} else {
-			typ.base = ComplexRef(ComplexTypeID(rng.Uint32N(i)))
+			typ.base = complexRef(ComplexTypeID(rng.Uint32N(i)))
 			typ.method = []DerivationMask{DerivationExtension, DerivationRestriction}[rng.IntN(2)]
 		}
 		g.complex = append(g.complex, typ)
-		g.types = append(g.types, ComplexRef(ComplexTypeID(i)))
+		g.types = append(g.types, complexRef(ComplexTypeID(i)))
 	}
 	return g
 }
@@ -104,7 +104,7 @@ func realSimple(id SimpleTypeID) SimpleTypeID {
 
 func realType(t TypeID) TypeID {
 	if id, ok := t.Simple(); ok {
-		return SimpleRef(realSimple(id))
+		return simpleRef(realSimple(id))
 	}
 	return t
 }
@@ -221,7 +221,7 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 		if b, ok := base.Simple(); ok && g.simpleDerives(d, b) {
 			return DerivationRestriction, true
 		}
-		if base == ComplexRef(referenceAnyType) {
+		if base == complexRef(referenceAnyType) {
 			return DerivationRestriction, true
 		}
 		return 0, false
@@ -230,7 +230,7 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 	chain := g.complexChain(d)
 	var steps DerivationMask
 	for i, cur := range chain.types {
-		if base == ComplexRef(cur) {
+		if base == complexRef(cur) {
 			return steps, true
 		}
 		steps |= chain.methods[i]
@@ -238,7 +238,7 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 	if chain.core == NoSimpleType {
 		return 0, false
 	}
-	if base == ComplexRef(referenceAnyType) {
+	if base == complexRef(referenceAnyType) {
 		return steps | DerivationRestriction, true
 	}
 	b, ok := base.Simple()
@@ -267,7 +267,7 @@ func (g referenceTypeGraph) substitutionBlocks(derived, base TypeID) DerivationM
 		return blocks
 	}
 	for _, cur := range g.complexChain(d).types[1:] {
-		if base == ComplexRef(cur) {
+		if base == complexRef(cur) {
 			break
 		}
 		blocks |= g.complex[cur].block
@@ -335,13 +335,13 @@ func TestMissingSimpleTypeDerivesFromNothingButAnyType(t *testing.T) {
 		t.Fatal(err)
 	}
 	var scratch TypeDerivationScratch
-	missing := SimpleRef(id)
-	for _, base := range []TypeID{SimpleRef(valuepkg.BuiltinType(valuepkg.PrimitiveString)), SimpleRef(valuepkg.AnySimpleTypeID)} {
+	missing := simpleRef(id)
+	for _, base := range []TypeID{simpleRef(valuepkg.BuiltinType(valuepkg.PrimitiveString)), simpleRef(valuepkg.AnySimpleTypeID)} {
 		if mask, ok := read.derivation(missing, base, &scratch); ok {
 			t.Errorf("missing type derives from %v with mask %02b", base, mask)
 		}
 	}
-	if _, ok := read.derivation(missing, ComplexRef(referenceAnyType), &scratch); !ok {
+	if _, ok := read.derivation(missing, complexRef(referenceAnyType), &scratch); !ok {
 		t.Error("missing type does not derive from anyType")
 	}
 }

@@ -1,15 +1,13 @@
-package valuebench
+package value
 
 import (
 	"strings"
 	"testing"
-
-	valuepkg "github.com/jacoelho/xsd/internal/value"
 )
 
 func BenchmarkParseDecimal(b *testing.B) {
 	for b.Loop() {
-		if _, err := valuepkg.ParseDecimalCanonical("+000000000123456789.0000000012300"); err != nil {
+		if _, err := parseDecimalCanonical("+000000000123456789.0000000012300"); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -17,7 +15,7 @@ func BenchmarkParseDecimal(b *testing.B) {
 
 func BenchmarkParseXSDDate(b *testing.B) {
 	for b.Loop() {
-		if _, err := valuepkg.ParseDateValue("12026-05-18+14:00"); err != nil {
+		if _, err := parseDateValue("12026-05-18+14:00"); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -25,7 +23,7 @@ func BenchmarkParseXSDDate(b *testing.B) {
 
 func BenchmarkParseXSDDateTime(b *testing.B) {
 	for b.Loop() {
-		if _, err := valuepkg.ParseDateTimeValue("-12026-05-18T23:59:59.123456789123+14:00"); err != nil {
+		if _, err := parseDateTimeValue("-12026-05-18T23:59:59.123456789123+14:00"); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -33,7 +31,7 @@ func BenchmarkParseXSDDateTime(b *testing.B) {
 
 func BenchmarkParseXSDTime(b *testing.B) {
 	for b.Loop() {
-		if _, err := valuepkg.ParseTimeValue("23:59:59.123456789123-14:00"); err != nil {
+		if _, err := parseTimeValue("23:59:59.123456789123-14:00"); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -54,7 +52,7 @@ func BenchmarkLexicalTokenComparisons(b *testing.B) {
 			raw := []byte(tc.raw)
 			b.ReportAllocs()
 			for b.Loop() {
-				got, err := valuepkg.ParseBooleanValue(raw)
+				got, err := ParseBooleanValue(raw)
 				if got != tc.want || (err != nil) != tc.invalid {
 					b.Fatalf("unexpected boolean result: %t,%v", got, err)
 				}
@@ -81,7 +79,7 @@ func BenchmarkLexicalTokenComparisons(b *testing.B) {
 			raw := []byte(tc.raw)
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := valuepkg.ValidateFloatLexical(raw, tc.bits); (err != nil) != tc.invalid {
+				if err := validateFloatLexical(raw, tc.bits); (err != nil) != tc.invalid {
 					b.Fatalf("unexpected float result: %v", err)
 				}
 			}
@@ -96,7 +94,7 @@ func BenchmarkLexicalTokenComparisons(b *testing.B) {
 		i := 0
 		b.ReportAllocs()
 		for b.Loop() {
-			got, err := valuepkg.ParseBooleanValue(tokens[i])
+			got, err := ParseBooleanValue(tokens[i])
 			if err != nil || got != expected[i] {
 				b.Fatalf("unexpected boolean result: %t,%v", got, err)
 			}
@@ -111,7 +109,7 @@ func BenchmarkLexicalTokenComparisons(b *testing.B) {
 		i := 0
 		b.ReportAllocs()
 		for b.Loop() {
-			if err := valuepkg.ValidateFloatLexical(tokens[i], 64); err != nil {
+			if err := validateFloatLexical(tokens[i], 64); err != nil {
 				b.Fatal(err)
 			}
 			i++

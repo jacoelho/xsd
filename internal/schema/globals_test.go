@@ -11,16 +11,16 @@ func TestGlobalLookupHelpers(t *testing.T) {
 
 	_, qnames := runtimeGlobalsFixture(t)
 	attributes := map[QName]AttributeID{qnames["attr"]: 0}
-	types := map[QName]TypeID{qnames["simple"]: SimpleRef(0)}
+	types := map[QName]TypeID{qnames["simple"]: simpleRef(0)}
 	derivations := newTypeDerivationReadForTest(
 		t,
 		[]simpleTypeDerivation{testSimpleType(valuepkg.Atomic, NoSimpleType)},
 		[]complexTypeMetadata{{Derivation: derivationKindNone}},
 	)
-	if typ, ok := globalTypeByName(types, derivations, qnames["simple"]); !ok || typ != SimpleRef(0) {
+	if typ, ok := globalTypeByName(types, derivations, qnames["simple"]); !ok || typ != simpleRef(0) {
 		t.Fatalf("GlobalTypeByName() = %v, %v; want simple 0, true", typ, ok)
 	}
-	if typ, ok := globalTypeByName(map[QName]TypeID{qnames["simple"]: ComplexRef(99)}, derivations, qnames["simple"]); ok || typ != (TypeID{}) {
+	if typ, ok := globalTypeByName(map[QName]TypeID{qnames["simple"]: complexRef(99)}, derivations, qnames["simple"]); ok || typ != (TypeID{}) {
 		t.Fatalf("GlobalTypeByName(invalid) = %v, %v; want zero, false", typ, ok)
 	}
 	attributeDecls := []AttributeDeclRead{{}}
@@ -33,10 +33,10 @@ func TestGlobalLookupHelpers(t *testing.T) {
 	if id, ok, valid := globalAttributeByName(map[QName]AttributeID{qnames["attr"]: 99}, attributeDecls, qnames["attr"]); ok || valid || id != 0 {
 		t.Fatalf("GlobalAttributeByName(invalid) = %v, %v, %v; want 0, false, false", id, ok, valid)
 	}
-	if got, ok := typeNameByID([]simpleType{{Name: qnames["simple"]}}, nil, SimpleRef(0)); !ok || got != qnames["simple"] {
+	if got, ok := typeNameByID([]simpleType{{Name: qnames["simple"]}}, nil, simpleRef(0)); !ok || got != qnames["simple"] {
 		t.Fatalf("TypeNameByID(simple) = %v, %v; want simple name, true", got, ok)
 	}
-	if got, ok := typeNameByID(nil, []complexTypeMetadata{{Name: qnames["complex"]}}, ComplexRef(0)); !ok || got != qnames["complex"] {
+	if got, ok := typeNameByID(nil, []complexTypeMetadata{{Name: qnames["complex"]}}, complexRef(0)); !ok || got != qnames["complex"] {
 		t.Fatalf("TypeNameByID(complex) = %v, %v; want complex name, true", got, ok)
 	}
 }

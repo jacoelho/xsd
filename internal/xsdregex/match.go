@@ -205,7 +205,7 @@ type matchBudget struct {
 
 func (b *matchBudget) step(units uint64) error {
 	if units > b.limit || b.work > b.limit-units {
-		return &Error{Kind: ErrorLimit, Offset: -1, What: matchWorkLimitError}
+		return &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
 	b.work += units
 	return nil
@@ -228,7 +228,7 @@ type nfaRunner struct {
 
 func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaRunner, error) {
 	if len(pattern.states) == 0 || pattern.start < 0 || pattern.start >= len(pattern.states) {
-		return nfaRunner{}, &Error{Kind: ErrorSyntax, Offset: -1, What: "invalid compiled pattern"}
+		return nfaRunner{}, &patternError{Kind: errorSyntax, Offset: -1, What: "invalid compiled pattern"}
 	}
 	if err := prepareRunnerScratch(pattern, threads); err != nil {
 		return nfaRunner{}, err
@@ -253,7 +253,7 @@ func prepareRunnerScratch(pattern *Pattern, threads *nfaScratch) error {
 		return nil
 	}
 	if threads == nil {
-		return &Error{Kind: ErrorSyntax, Offset: -1, What: "missing matcher scratch"}
+		return &patternError{Kind: errorSyntax, Offset: -1, What: "missing matcher scratch"}
 	}
 	threads.prepare(pattern)
 	return nil
@@ -271,7 +271,7 @@ func sizeMarkers[T any](markers []T, n int) []T {
 
 func (r *nfaRunner) addClosure(start thread) error {
 	if int(start.pc) >= len(r.pattern.states) {
-		return &Error{Kind: ErrorSyntax, Offset: -1, What: invalidTransitionError}
+		return &patternError{Kind: errorSyntax, Offset: -1, What: invalidTransitionError}
 	}
 	if err := r.budget.step(1); err != nil {
 		return err
@@ -328,13 +328,13 @@ func (r *nfaRunner) processClosureInstruction(current thread) error {
 	case instructionCountHead:
 		return r.processClosureHead(state, current)
 	default:
-		return &Error{Kind: ErrorSyntax, Offset: -1, What: "invalid NFA instruction"}
+		return &patternError{Kind: errorSyntax, Offset: -1, What: "invalid NFA instruction"}
 	}
 }
 
 func (r *nfaRunner) processClosureSplit(instruction instruction, count uint32) error {
 	if instruction.out|instruction.out1 < 0 {
-		return &Error{Kind: ErrorSyntax, Offset: -1, What: "incomplete split instruction"}
+		return &patternError{Kind: errorSyntax, Offset: -1, What: "incomplete split instruction"}
 	}
 	r.threads.pushBoth(
 		thread{pc: uint32(instruction.out), count: count},  //nolint:gosec // states are bounded by the compile limit.
@@ -344,7 +344,7 @@ func (r *nfaRunner) processClosureSplit(instruction instruction, count uint32) e
 
 func (r *nfaRunner) processClosureJump(instruction instruction, count uint32) error {
 	if instruction.out < 0 {
-		return &Error{Kind: ErrorSyntax, Offset: -1, What: "incomplete jump instruction"}
+		return &patternError{Kind: errorSyntax, Offset: -1, What: "incomplete jump instruction"}
 	}
 	if err := r.budget.step(1); err != nil {
 		return err
@@ -355,7 +355,7 @@ func (r *nfaRunner) processClosureJump(instruction instruction, count uint32) er
 
 func (r *nfaRunner) processClosureHead(instruction instruction, current thread) error {
 	if instruction.out|instruction.out1 < 0 {
-		return &Error{Kind: ErrorSyntax, Offset: -1, What: "incomplete counter head"}
+		return &patternError{Kind: errorSyntax, Offset: -1, What: "incomplete counter head"}
 	}
 	if err := r.budget.step(2); err != nil {
 		return err
@@ -448,7 +448,7 @@ func (r *nfaRunner) advanceNFAState(value rune, current thread) error {
 		return nil
 	}
 	if state.out < 0 {
-		return &Error{Kind: ErrorSyntax, Offset: -1, What: invalidTransitionError}
+		return &patternError{Kind: errorSyntax, Offset: -1, What: invalidTransitionError}
 	}
 	return r.addClosure(thread{pc: uint32(state.out), count: current.count}) //nolint:gosec // states are bounded by the compile limit.
 }

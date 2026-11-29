@@ -228,7 +228,7 @@ func TestNextDoesNotAdoptReaderErrorFromCallerChain(t *testing.T) {
 		started = mustNextToken(t, &misuseReader).Kind == KindStart
 	}
 	_, positioned := misuseReader.Next()
-	if line, _ := misuseReader.ErrorPos(positioned); !errors.Is(positioned, ErrPendingStart) || !IsMisuse(positioned) || line <= 1 {
+	if line, _ := misuseReader.ErrorPos(positioned); !errors.Is(positioned, errPendingStart) || !IsMisuse(positioned) || line <= 1 {
 		t.Fatalf("positioned misuse setup = %v at line %d", positioned, line)
 	}
 	var zero Reader

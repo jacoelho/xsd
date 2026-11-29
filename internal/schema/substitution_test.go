@@ -20,14 +20,14 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 		anyType: 0,
 		complex: []complexTypeDerivation{
 			{Kind: derivationKindNone},
-			{Base: ComplexRef(0), Kind: derivationKindExtension},
-			{Base: ComplexRef(1), Kind: derivationKindRestriction},
+			{Base: complexRef(0), Kind: derivationKindExtension},
+			{Base: complexRef(1), Kind: derivationKindRestriction},
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: ComplexRef(0), SubstitutionGroupAffiliation: NoElement},
-		{Name: qnames["member"], Type: ComplexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true, Block: derivationSubstitution},
-		{Name: qnames["child"], Type: ComplexRef(2), SubstitutionGroupAffiliation: 1},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement},
+		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true, Block: derivationSubstitution},
+		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1},
 	}
 	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork)
 	if err != nil {
@@ -106,7 +106,7 @@ func TestSubstitutionMembersOfEveryHeadIterateInExpandedNameOrderWhateverTheName
 	heads := []ElementID{NoElement, 0, 1, 0, 1, 3}
 	elements := make([]elementDecl, len(interned))
 	for i, name := range interned {
-		elements[i] = elementDecl{Name: qname(name), Type: ComplexRef(0), SubstitutionGroupAffiliation: heads[i]}
+		elements[i] = elementDecl{Name: qname(name), Type: complexRef(0), SubstitutionGroupAffiliation: heads[i]}
 	}
 	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
 	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 16, unboundedTypeDerivationWork)
@@ -137,14 +137,14 @@ func TestBuildSubstitutionTableTreatsEqualTypeEdgesAsNeutral(t *testing.T) {
 		anyType: 0,
 		complex: []complexTypeDerivation{
 			{Kind: derivationKindNone, Block: DerivationExtension},
-			{Base: ComplexRef(0), Kind: derivationKindRestriction},
-			{Base: ComplexRef(1), Kind: derivationKindExtension},
+			{Base: complexRef(0), Kind: derivationKindRestriction},
+			{Base: complexRef(1), Kind: derivationKindExtension},
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: ComplexRef(1), SubstitutionGroupAffiliation: NoElement},
-		{Name: qnames["member"], Type: ComplexRef(1), SubstitutionGroupAffiliation: 0},
-		{Name: qnames["child"], Type: ComplexRef(2), SubstitutionGroupAffiliation: 1},
+		{Name: qnames["head"], Type: complexRef(1), SubstitutionGroupAffiliation: NoElement},
+		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0},
+		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1},
 	}
 	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork)
 	if err != nil {
@@ -163,14 +163,14 @@ func TestBuildSubstitutionTableClosureLimitIsExactAndTyped(t *testing.T) {
 		anyType: 0,
 		complex: []complexTypeDerivation{
 			{Kind: derivationKindNone},
-			{Base: ComplexRef(0), Kind: derivationKindExtension},
-			{Base: ComplexRef(1), Kind: derivationKindRestriction},
+			{Base: complexRef(0), Kind: derivationKindExtension},
+			{Base: complexRef(1), Kind: derivationKindRestriction},
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: ComplexRef(0), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
-		{Name: qnames["member"], Type: ComplexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
-		{Name: qnames["child"], Type: ComplexRef(2), SubstitutionGroupAffiliation: 1, Abstract: true},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
+		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
+		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1, Abstract: true},
 	}
 	if _, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork); err != nil {
 		t.Fatalf("exact closure limit failed: %v", err)
@@ -237,8 +237,8 @@ func TestBuildSubstitutionTableRejectsInvalidDirectEdgeBeforeEffectiveFiltering(
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: ComplexRef(0), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
-		{Name: qnames["member"], Type: ComplexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
+		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
 	}
 	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)
 	if err == nil || !strings.Contains(err.Error(), "member is not allowed by head") {
@@ -257,8 +257,8 @@ func TestBuildSubstitutionTableValidatesEveryDirectGlobalBindingWithPresence(t *
 	names, qnames := substitutionNameFixture(t)
 	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: ComplexRef(0), SubstitutionGroupAffiliation: NoElement},
-		{Name: qnames["member"], Type: ComplexRef(0), SubstitutionGroupAffiliation: 0},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement},
+		{Name: qnames["member"], Type: complexRef(0), SubstitutionGroupAffiliation: 0},
 	}
 	tests := []struct {
 		name    string
@@ -286,8 +286,8 @@ func TestBuildSubstitutionTableDetectsCycleIteratively(t *testing.T) {
 	names, qnames := substitutionNameFixture(t)
 	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: ComplexRef(0), SubstitutionGroupAffiliation: 1},
-		{Name: qnames["member"], Type: ComplexRef(0), SubstitutionGroupAffiliation: 0},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: 1},
+		{Name: qnames["member"], Type: complexRef(0), SubstitutionGroupAffiliation: 0},
 	}
 	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 2, unboundedTypeDerivationWork)
 	if diagnostic, ok := errors.AsType[substitutionCycleError](err); !ok || diagnostic.Error() == "" {
@@ -400,11 +400,11 @@ func TestValidateSubstitutionEdgeMembership(t *testing.T) {
 		anyType: 0,
 		complex: []complexTypeDerivation{
 			{Kind: derivationKindNone},
-			{Base: ComplexRef(0), Kind: derivationKindExtension},
+			{Base: complexRef(0), Kind: derivationKindExtension},
 			{Kind: derivationKindNone},
 		},
 	}
-	elements := []elementDecl{{Type: ComplexRef(0)}, {Type: ComplexRef(1)}}
+	elements := []elementDecl{{Type: complexRef(0)}, {Type: complexRef(1)}}
 	if _, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork); err != nil {
 		t.Fatalf("derived member rejected: %v", err)
 	}
@@ -417,8 +417,8 @@ func TestValidateSubstitutionEdgeMembership(t *testing.T) {
 	if !ok || !errors.Is(membership.Cause, errSubstitutionMemberTypeExcludedDerivation) || membership.Member != 1 || membership.Head != 0 {
 		t.Fatalf("final error = %#v, want excluded derivation for member1/head0", err)
 	}
-	elements[0] = elementDecl{Type: ComplexRef(0)}
-	elements[1] = elementDecl{Type: ComplexRef(2)}
+	elements[0] = elementDecl{Type: complexRef(0)}
+	elements[1] = elementDecl{Type: complexRef(2)}
 	_, err = validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork)
 	if !errors.Is(err, errSubstitutionMemberTypeNotDerived) {
 		t.Fatalf("unrelated error = %v", err)
@@ -449,9 +449,9 @@ func substitutionChainFixture(t *testing.T, count int) (nameTable, []elementDecl
 		head := NoElement
 		if i != 0 {
 			head = ElementID(i - 1)
-			derivations[i] = complexTypeDerivation{Base: ComplexRef(ComplexTypeID(i - 1)), Kind: derivationKindExtension}
+			derivations[i] = complexTypeDerivation{Base: complexRef(ComplexTypeID(i - 1)), Kind: derivationKindExtension}
 		}
-		elements[i] = elementDecl{Name: qname, Type: ComplexRef(ComplexTypeID(i)), SubstitutionGroupAffiliation: head}
+		elements[i] = elementDecl{Name: qname, Type: complexRef(ComplexTypeID(i)), SubstitutionGroupAffiliation: head}
 	}
 	return names, elements, derivations
 }
@@ -608,9 +608,9 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 		},
 		complex: []complexTypeDerivation{
 			anyType:            {Kind: derivationKindNone},
-			extendsAtomic:      {Base: SimpleRef(atomic), Kind: derivationKindExtension},
-			restrictsExtension: {Base: ComplexRef(extendsAtomic), Kind: derivationKindRestriction},
-			extendsUnion:       {Base: SimpleRef(unionAtomicFirst), Kind: derivationKindExtension},
+			extendsAtomic:      {Base: simpleRef(atomic), Kind: derivationKindExtension},
+			restrictsExtension: {Base: complexRef(extendsAtomic), Kind: derivationKindRestriction},
+			extendsUnion:       {Base: simpleRef(unionAtomicFirst), Kind: derivationKindExtension},
 		},
 	}
 	const (
@@ -622,17 +622,17 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 		member, head  TypeID
 		methods, full DerivationMask
 	}{
-		{name: "restriction of a non-union head", member: SimpleRef(restrictsAtomic), head: SimpleRef(atomic), methods: rest, full: rest},
-		{name: "member type equal to the union head", member: SimpleRef(unionAtomicFirst), head: SimpleRef(unionAtomicFirst)},
-		{name: "union member", member: SimpleRef(atomic), head: SimpleRef(unionAtomicFirst), full: rest},
-		{name: "member of a member union", member: SimpleRef(atomic), head: SimpleRef(nestedUnion), full: rest},
-		{name: "restriction of a union member", member: SimpleRef(restrictsAtomic), head: SimpleRef(unionOfAtomic), methods: rest, full: rest},
-		{name: "member that restricts an earlier member", member: SimpleRef(restrictsAtomic), head: SimpleRef(unionAtomicFirst), full: rest},
-		{name: "member that restricts a later member", member: SimpleRef(restrictsAtomic), head: SimpleRef(unionRestrictionFirst), full: rest},
-		{name: "restriction of a faceted union", member: SimpleRef(restrictsFacetedUnion), head: SimpleRef(facetedUnion), methods: rest, full: rest},
-		{name: "simple content extending a union member", member: ComplexRef(extendsAtomic), head: SimpleRef(unionAtomicFirst), methods: ext, full: ext | rest},
-		{name: "restricted simple content over a union member", member: ComplexRef(restrictsExtension), head: SimpleRef(unionAtomicFirst), methods: ext | rest, full: ext | rest},
-		{name: "simple content extending the union head", member: ComplexRef(extendsUnion), head: SimpleRef(unionAtomicFirst), methods: ext, full: ext},
+		{name: "restriction of a non-union head", member: simpleRef(restrictsAtomic), head: simpleRef(atomic), methods: rest, full: rest},
+		{name: "member type equal to the union head", member: simpleRef(unionAtomicFirst), head: simpleRef(unionAtomicFirst)},
+		{name: "union member", member: simpleRef(atomic), head: simpleRef(unionAtomicFirst), full: rest},
+		{name: "member of a member union", member: simpleRef(atomic), head: simpleRef(nestedUnion), full: rest},
+		{name: "restriction of a union member", member: simpleRef(restrictsAtomic), head: simpleRef(unionOfAtomic), methods: rest, full: rest},
+		{name: "member that restricts an earlier member", member: simpleRef(restrictsAtomic), head: simpleRef(unionAtomicFirst), full: rest},
+		{name: "member that restricts a later member", member: simpleRef(restrictsAtomic), head: simpleRef(unionRestrictionFirst), full: rest},
+		{name: "restriction of a faceted union", member: simpleRef(restrictsFacetedUnion), head: simpleRef(facetedUnion), methods: rest, full: rest},
+		{name: "simple content extending a union member", member: complexRef(extendsAtomic), head: simpleRef(unionAtomicFirst), methods: ext, full: ext | rest},
+		{name: "restricted simple content over a union member", member: complexRef(restrictsExtension), head: simpleRef(unionAtomicFirst), methods: ext | rest, full: ext | rest},
+		{name: "simple content extending the union head", member: complexRef(extendsUnion), head: simpleRef(unionAtomicFirst), methods: ext, full: ext},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

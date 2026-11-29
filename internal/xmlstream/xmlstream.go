@@ -122,7 +122,7 @@ type parser struct {
 	// expectedEnd is the open element's name, supplied by Reader before each
 	// token. It only lets an end tag that spells it skip interning; Reader
 	// still owns topology and the closing-name match.
-	expectedEnd       LexicalName
+	expectedEnd       lexicalName
 	pendingEnd        EndElement
 	attrs             []Attr
 	nameBuf           []byte
@@ -215,7 +215,7 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 	}
 	p.names = names
 	p.values = values
-	p.expectedEnd = LexicalName{}
+	p.expectedEnd = lexicalName{}
 	p.pendingEnd = EndElement{}
 	p.pendingEndOffset = 0
 	p.resetBuffers()
@@ -262,7 +262,7 @@ func (p *parser) detach() {
 	p.resetBuffers()
 	p.names = nil
 	p.values = nil
-	p.expectedEnd = LexicalName{}
+	p.expectedEnd = lexicalName{}
 	p.pendingEnd = EndElement{}
 	p.pendingEndOffset = 0
 	p.inCDATA = false
@@ -891,7 +891,7 @@ func (p *parser) readStartAttribute(first byte) error {
 	if err != nil {
 		return err
 	}
-	if p.skipOrdinaryAttrValues && !IsLexicalNamespaceName(name) && !IsLexicalXMLSpaceName(name) {
+	if p.skipOrdinaryAttrValues && !isLexicalNamespaceName(name) && !IsLexicalXMLSpaceName(name) {
 		if skipErr := p.skipAttributeValue(quote); skipErr != nil {
 			return skipErr
 		}
@@ -1054,7 +1054,7 @@ func (p *parser) readExpectedEndName(first byte) (name xml.Name, ok bool, err er
 
 // expectedNameLen reports whether first followed by window spells expected
 // and is then terminated inside window, and returns the bytes after first.
-func expectedNameLen(first byte, window []byte, expected LexicalName) (int, bool) {
+func expectedNameLen(first byte, window []byte, expected lexicalName) (int, bool) {
 	head, tail := expected.Local, ""
 	if expected.Prefix != "" {
 		head, tail = expected.Prefix, expected.Local
@@ -1330,7 +1330,7 @@ func (p *parser) readXMLDeclContent() error {
 	if err != nil {
 		return err
 	}
-	return ValidateXMLDeclContent(p.directive)
+	return validateXMLDeclContent(p.directive)
 }
 
 //nolint:gocognit // Delimiter state and XML character admission belong to one scan.
@@ -1424,8 +1424,8 @@ func validatePIContentUTF8(data []byte) error {
 	return nil
 }
 
-// ValidateXMLDeclContent validates the content inside an XML declaration.
-func ValidateXMLDeclContent(content []byte) error {
+// validateXMLDeclContent validates the content inside an XML declaration.
+func validateXMLDeclContent(content []byte) error {
 	rest, err := validateXMLVersionAttribute(content)
 	if err != nil {
 		return err
@@ -1445,7 +1445,7 @@ func ValidateXMLDeclContent(content []byte) error {
 }
 
 func validateXMLVersionAttribute(content []byte) ([]byte, error) {
-	attr := ScanXMLDeclAttr(content, XMLDeclFirstAttr)
+	attr := scanXMLDeclAttr(content, xmlDeclFirstAttr)
 	if !attr.Valid || attr.Name != xsdAttrVersion {
 		return nil, fmt.Errorf("invalid XML declaration")
 	}
@@ -1459,7 +1459,7 @@ func validateXMLVersionAttribute(content []byte) ([]byte, error) {
 }
 
 func validateOptionalXMLEncoding(content []byte) ([]byte, error) {
-	attr := ScanXMLDeclAttr(content, XMLDeclNextAttr)
+	attr := scanXMLDeclAttr(content, xmlDeclNextAttr)
 	if !attr.Valid || attr.Name != "encoding" {
 		return content, nil
 	}
@@ -1502,7 +1502,7 @@ func isEncName(value string) bool {
 }
 
 func validateOptionalXMLStandalone(content []byte) ([]byte, error) {
-	attr := ScanXMLDeclAttr(content, XMLDeclNextAttr)
+	attr := scanXMLDeclAttr(content, xmlDeclNextAttr)
 	if !attr.Valid || attr.Name != "standalone" {
 		return content, nil
 	}
@@ -1512,46 +1512,46 @@ func validateOptionalXMLStandalone(content []byte) ([]byte, error) {
 	return attr.Rest, nil
 }
 
-// XMLDeclAttrPosition identifies whether an XML declaration attribute is first
+// xmlDeclAttrPosition identifies whether an XML declaration attribute is first
 // or follows a prior declaration attribute.
-type XMLDeclAttrPosition uint8
+type xmlDeclAttrPosition uint8
 
 const (
-	// XMLDeclFirstAttr allows optional leading whitespace.
-	XMLDeclFirstAttr XMLDeclAttrPosition = iota
-	// XMLDeclNextAttr requires leading whitespace.
-	XMLDeclNextAttr
+	// xmlDeclFirstAttr allows optional leading whitespace.
+	xmlDeclFirstAttr xmlDeclAttrPosition = iota
+	// xmlDeclNextAttr requires leading whitespace.
+	xmlDeclNextAttr
 )
 
-// XMLDeclAttr is one scanned XML declaration attribute.
-type XMLDeclAttr struct {
+// xmlDeclAttr is one scanned XML declaration attribute.
+type xmlDeclAttr struct {
 	Name  string
 	Value string
 	Rest  []byte
 	Valid bool
 }
 
-// ScanXMLDeclAttr scans the next name="value" pair of an XML declaration.
+// scanXMLDeclAttr scans the next name="value" pair of an XML declaration.
 // The first attribute may have optional leading whitespace; later attributes
 // require it.
-func ScanXMLDeclAttr(content []byte, pos XMLDeclAttrPosition) XMLDeclAttr {
+func scanXMLDeclAttr(content []byte, pos xmlDeclAttrPosition) xmlDeclAttr {
 	content, ok := startXMLDeclAttribute(content, pos)
 	if !ok {
-		return XMLDeclAttr{Rest: content}
+		return xmlDeclAttr{Rest: content}
 	}
 	name, content, ok := scanXMLDeclAttributeName(content)
 	if !ok {
-		return XMLDeclAttr{Rest: content}
+		return xmlDeclAttr{Rest: content}
 	}
 	value, rest, ok := scanXMLDeclAttributeValue(content)
 	if !ok {
-		return XMLDeclAttr{Rest: content}
+		return xmlDeclAttr{Rest: content}
 	}
-	return XMLDeclAttr{Name: name, Value: value, Rest: rest, Valid: true}
+	return xmlDeclAttr{Name: name, Value: value, Rest: rest, Valid: true}
 }
 
-func startXMLDeclAttribute(content []byte, pos XMLDeclAttrPosition) ([]byte, bool) {
-	if pos == XMLDeclNextAttr && (len(content) == 0 || !lex.IsXMLWhitespaceByte(content[0])) {
+func startXMLDeclAttribute(content []byte, pos xmlDeclAttrPosition) ([]byte, bool) {
+	if pos == xmlDeclNextAttr && (len(content) == 0 || !lex.IsXMLWhitespaceByte(content[0])) {
 		return content, false
 	}
 	return bytes.TrimLeft(content, " \t\r\n"), true

@@ -278,7 +278,7 @@ func validateComplexTypeDerivationRuntime(anyType, id ComplexTypeID, ct complexT
 			return newBuildDefect("complex extension is not marked explicit")
 		}
 	case derivationKindRestriction:
-		if !ct.ExplicitDerivation && ct.Base != ComplexRef(anyType) {
+		if !ct.ExplicitDerivation && ct.Base != complexRef(anyType) {
 			return newBuildDefect("complex restriction is not marked explicit")
 		}
 	case derivationKindNone:
@@ -377,7 +377,7 @@ func retainedAncestorAttributeUses(rt *schemaBuild, base TypeID) ([]attributeUse
 		}
 		// Base references are admitted before derivation checks.
 		ancestor := &rt.ComplexTypes[id]
-		if ancestor.Base != ComplexRef(rt.AnyType) {
+		if ancestor.Base != complexRef(rt.AnyType) {
 			restricted = restricted || ancestor.Derivation == derivationKindRestriction
 			current = ancestor.Base
 			continue
@@ -477,7 +477,7 @@ func validateSimpleContentRestrictionTextType(
 	if base == NoSimpleType {
 		return nil
 	}
-	_, ok, err := deriveTypeMask(rt, SimpleRef(derived), SimpleRef(base), work)
+	_, ok, err := deriveTypeMask(rt, simpleRef(derived), simpleRef(base), work)
 	if err != nil {
 		return err
 	}
@@ -492,7 +492,7 @@ func validateSimpleContentRestrictionTextType(
 // 4.3). A type that shares xs:anyType's content or wildcard, or derives from
 // it, is not the ur-type.
 func baseIsUrType(rt *schemaBuild, ct complexTypeMetadata) bool {
-	return ct.Base == ComplexRef(rt.AnyType)
+	return ct.Base == complexRef(rt.AnyType)
 }
 
 func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexTypeMetadata) error {

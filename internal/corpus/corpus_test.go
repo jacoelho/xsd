@@ -130,7 +130,7 @@ func TestCaseMeasured(t *testing.T) {
 			{TestName: "b", Expected: ExpectedInvalid, Oracle: override(ExpectedValid)},
 		}}, want: true},
 		{name: "W3C case with a project correction only", c: Case{ExpectedSource: SourceW3C, Schema: &Schema{Expected: ExpectedInvalid, Oracle: map[string]Provenance{SourceProject: {Expected: ExpectedValid, Reason: "r"}}}}, want: false},
-		{name: "Xerces-J case with a W3C-keyed override", c: Case{ExpectedSource: SourceXercesJ, Schema: &Schema{Expected: ExpectedInvalid, Oracle: override(ExpectedValid)}}, want: false},
+		{name: "Xerces-J case with a W3C-keyed override", c: Case{ExpectedSource: sourceXercesJ, Schema: &Schema{Expected: ExpectedInvalid, Oracle: override(ExpectedValid)}}, want: false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.c.Measured(); got != tt.want {
@@ -168,13 +168,13 @@ func TestShardName(t *testing.T) {
 		{"w3c/sunMeta/ElemDecl.testSet/g", "w3c/sunMeta/ElemDecl"},
 		{"w3c/nistMeta/NISTXMLSchemaDatatypes.testSet/list-ID-length-1", "w3c/nistMeta/NISTXMLSchemaDatatypes-list"},
 	} {
-		got, err := ShardName(tt.id)
+		got, err := shardName(tt.id)
 		if err != nil || got != tt.want {
 			t.Errorf("ShardName(%q) = %q, %v; want %q", tt.id, got, err, tt.want)
 		}
 	}
 	for _, id := range []string{"project", "w3c/msMeta/Regex_w3c.xml", "vendor/a/b"} {
-		if _, err := ShardName(id); err == nil {
+		if _, err := shardName(id); err == nil {
 			t.Errorf("ShardName(%q) error = nil, want an error", id)
 		}
 	}

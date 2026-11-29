@@ -244,11 +244,7 @@ func TestBooleanValues(t *testing.T) {
 
 func TestNamedLexicalInputs(t *testing.T) {
 	type booleanText string
-	type floatBytes []byte
 	if got, err := value.ParseBooleanValue(booleanText("true")); err != nil || !got {
 		t.Fatalf("named boolean = %t, %v; want true", got, err)
-	}
-	if err := value.ValidateFloatLexical(floatBytes("1.25e2"), 64); err != nil {
-		t.Fatalf("named float bytes: %v", err)
 	}
 }

@@ -220,7 +220,7 @@ func attributeUseMergeRuntime() compiledModelFixture {
 			0: {Kind: derivationKindNone},
 		},
 		wildcards: map[WildcardID]wildcardRuntime{
-			1: {Mode: WildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
+			1: {Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
 		},
 	}
 }

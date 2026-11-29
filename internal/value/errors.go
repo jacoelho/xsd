@@ -615,9 +615,9 @@ func diagnosticBoundValue(builtin BuiltinKind, atom *atomicValue) string {
 		bits, _ := floatBits(atom.kind)
 		return diagnostictext.Quote(formatFloatCanonical(atom.float, bits))
 	case primitiveDate:
-		return diagnostictext.Quote((DateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).CanonicalText())
+		return diagnostictext.Quote((dateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).CanonicalText())
 	case PrimitiveDateTime:
-		return diagnostictext.Quote(DateTimeValue(atom.temporal).CanonicalText())
+		return diagnostictext.Quote(dateTimeValue(atom.temporal).CanonicalText())
 	case PrimitiveDuration:
 		return diagnosticDuration(atom.duration)
 	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, primitiveTime,

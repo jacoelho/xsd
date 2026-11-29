@@ -11,7 +11,7 @@ import (
 func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 	t.Parallel()
 
-	typ := ComplexRef(1)
+	typ := complexRef(1)
 	modelID := contentModelID(2)
 	rt := publishedContentSchema(contentSchemaFixture{
 		contentModels: map[TypeID]contentModelID{
@@ -379,7 +379,7 @@ func TestNextContentIndexedPreservesWildcardBeforeElement(t *testing.T) {
 			},
 		},
 		elementNames: map[ElementID]QName{elem: name},
-		wildcards:    map[WildcardID]wildcardRuntime{wildcard: {Mode: WildcardAny, Process: ProcessSkip}},
+		wildcards:    map[WildcardID]wildcardRuntime{wildcard: {Mode: wildcardAny, Process: ProcessSkip}},
 		rowIndexes: map[contentModelID]map[int]publishedDFAIndex{
 			model: {0: {nameToEdge: map[QName]uint32{name: 1}, data: []uint32{0}}},
 		},
@@ -469,7 +469,7 @@ func TestNextContentWildcardProcessContents(t *testing.T) {
 					},
 				},
 				globalElements: globalElements,
-				wildcards:      map[WildcardID]wildcardRuntime{wildcard: {Mode: WildcardAny, Process: tt.process}},
+				wildcards:      map[WildcardID]wildcardRuntime{wildcard: {Mode: wildcardAny, Process: tt.process}},
 			})
 			st := ContentState{model: model, present: true}
 			transition, status := rt.NextContent(st, ContentInput{

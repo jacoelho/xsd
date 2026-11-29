@@ -130,7 +130,7 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 	}
 	valid := complexTypeMetadata{
 		Name:        name,
-		Base:        ComplexRef(0),
+		Base:        complexRef(0),
 		Content:     0,
 		Attrs:       0,
 		TextType:    NoSimpleType,
@@ -224,7 +224,7 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 			id:   1,
 			ct: func() complexTypeMetadata {
 				ct := valid
-				ct.Base = ComplexRef(2)
+				ct.Base = complexRef(2)
 				return ct
 			}(),
 			wantErr: "complex type references invalid base",
@@ -366,28 +366,28 @@ func TestValidateComplexTypeGraph(t *testing.T) {
 		{
 			name: "valid forward backward and shared bases",
 			types: []complexTypeMetadata{
-				{Base: ComplexRef(2)},
-				{Base: SimpleRef(0)},
+				{Base: complexRef(2)},
+				{Base: simpleRef(0)},
 				{},
-				{Base: ComplexRef(2)},
-				{Base: ComplexRef(0)},
+				{Base: complexRef(2)},
+				{Base: complexRef(0)},
 			},
 		},
 		{
 			name:    "invalid base",
-			types:   []complexTypeMetadata{{Base: ComplexRef(1)}},
+			types:   []complexTypeMetadata{{Base: complexRef(1)}},
 			wantErr: "complex type graph references invalid base",
 		},
 		{
 			name:    "self cycle",
-			types:   []complexTypeMetadata{{Base: ComplexRef(0)}},
+			types:   []complexTypeMetadata{{Base: complexRef(0)}},
 			wantErr: "complex type graph contains cycle",
 		},
 		{
 			name: "multi-node cycle",
 			types: []complexTypeMetadata{
-				{Base: ComplexRef(1)},
-				{Base: ComplexRef(0)},
+				{Base: complexRef(1)},
+				{Base: complexRef(0)},
 			},
 			wantErr: "complex type graph contains cycle",
 		},
@@ -416,9 +416,9 @@ func TestValidateComplexTypeGraphHandlesDeepForwardChain(t *testing.T) {
 	const depth = 10_000
 	types := make([]complexTypeMetadata, depth)
 	for i := range depth - 1 {
-		types[i].Base = ComplexRef(ComplexTypeID(i + 1))
+		types[i].Base = complexRef(ComplexTypeID(i + 1))
 	}
-	types[depth-1].Base = SimpleRef(0)
+	types[depth-1].Base = simpleRef(0)
 	if err := validateComplexTypeGraph(types); err != nil {
 		t.Fatalf("validateComplexTypeGraph() error = %v", err)
 	}
@@ -447,14 +447,14 @@ func TestValidateComplexTypeDerivationRuntime(t *testing.T) {
 			name: "simple base derivation is validated by simple-base rule",
 			id:   id,
 			ct: complexTypeMetadata{
-				Base: SimpleRef(0),
+				Base: simpleRef(0),
 			},
 		},
 		{
 			name: "explicit complex extension",
 			id:   id,
 			ct: complexTypeMetadata{
-				Base:               ComplexRef(baseID),
+				Base:               complexRef(baseID),
 				Derivation:         derivationKindExtension,
 				ExplicitDerivation: true,
 			},
@@ -463,7 +463,7 @@ func TestValidateComplexTypeDerivationRuntime(t *testing.T) {
 			name: "complex extension must be explicit",
 			id:   id,
 			ct: complexTypeMetadata{
-				Base:       ComplexRef(baseID),
+				Base:       complexRef(baseID),
 				Derivation: derivationKindExtension,
 			},
 			wantErr: "complex extension is not marked explicit",
@@ -472,7 +472,7 @@ func TestValidateComplexTypeDerivationRuntime(t *testing.T) {
 			name: "implicit anyType restriction is allowed",
 			id:   id,
 			ct: complexTypeMetadata{
-				Base:       ComplexRef(anyType),
+				Base:       complexRef(anyType),
 				Derivation: derivationKindRestriction,
 			},
 		},
@@ -480,7 +480,7 @@ func TestValidateComplexTypeDerivationRuntime(t *testing.T) {
 			name: "complex restriction must be explicit except anyType",
 			id:   id,
 			ct: complexTypeMetadata{
-				Base:       ComplexRef(baseID),
+				Base:       complexRef(baseID),
 				Derivation: derivationKindRestriction,
 			},
 			wantErr: "complex restriction is not marked explicit",
@@ -489,7 +489,7 @@ func TestValidateComplexTypeDerivationRuntime(t *testing.T) {
 			name: "non-anyType cannot omit derivation",
 			id:   id,
 			ct: complexTypeMetadata{
-				Base: ComplexRef(baseID),
+				Base: complexRef(baseID),
 			},
 			wantErr: "non-anyType complex type has no derivation",
 		},
@@ -497,7 +497,7 @@ func TestValidateComplexTypeDerivationRuntime(t *testing.T) {
 			name: "invalid derivation kind",
 			id:   id,
 			ct: complexTypeMetadata{
-				Base:       ComplexRef(baseID),
+				Base:       complexRef(baseID),
 				Derivation: derivationKind(99),
 			},
 			wantErr: "complex type has invalid derivation kind",
@@ -533,13 +533,13 @@ func TestComplexTypeDerivationBaseID(t *testing.T) {
 	}{
 		{
 			name:  "valid complex base",
-			base:  ComplexRef(1),
+			base:  complexRef(1),
 			count: 2,
 			want:  1,
 		},
 		{
 			name:    "simple base",
-			base:    SimpleRef(0),
+			base:    simpleRef(0),
 			count:   2,
 			want:    noComplexType,
 			wantErr: "complex type derivation references non-complex base",
@@ -553,7 +553,7 @@ func TestComplexTypeDerivationBaseID(t *testing.T) {
 		},
 		{
 			name:    "complex base out of range",
-			base:    ComplexRef(2),
+			base:    complexRef(2),
 			count:   2,
 			want:    noComplexType,
 			wantErr: "complex type derivation references non-complex base",
@@ -691,7 +691,7 @@ func TestValidateComplexTypeExtensionRuntime(t *testing.T) {
 		ContentKind: contentElementOnly,
 	}
 	derived := complexTypeMetadata{
-		Base:        ComplexRef(baseType),
+		Base:        complexRef(baseType),
 		Content:     derivedSeqID,
 		TextType:    NoSimpleType,
 		ContentKind: contentElementOnly,
@@ -726,7 +726,7 @@ func TestValidateComplexTypeExtensionRuntime(t *testing.T) {
 				ContentKind: contentSimple,
 			},
 			derived: complexTypeMetadata{
-				Base:        ComplexRef(baseType),
+				Base:        complexRef(baseType),
 				Content:     emptyID,
 				TextType:    0,
 				ContentKind: contentSimple,
@@ -751,7 +751,7 @@ func TestValidateComplexTypeExtensionRuntime(t *testing.T) {
 				ContentKind: contentSimple,
 			},
 			derived: complexTypeMetadata{
-				Base:        ComplexRef(baseType),
+				Base:        complexRef(baseType),
 				Content:     emptyID,
 				TextType:    1,
 				ContentKind: contentSimple,
@@ -767,7 +767,7 @@ func TestValidateComplexTypeExtensionRuntime(t *testing.T) {
 				ContentKind: contentSimple,
 			},
 			derived: complexTypeMetadata{
-				Base:        ComplexRef(baseType),
+				Base:        complexRef(baseType),
 				Content:     derivedSeqID,
 				TextType:    0,
 				ContentKind: contentSimple,

@@ -198,10 +198,10 @@ func TestXMLNameRangesMatchNamePredicates(t *testing.T) {
 	}
 	start, name := XMLNameStartCharRanges(), XMLNameCharRanges()
 	for r := rune(0); r <= utf8.MaxRune; r++ {
-		if got, want := inRanges(start, r), IsXMLNameStartChar(r); got != want {
+		if got, want := inRanges(start, r), isXMLNameStartChar(r); got != want {
 			t.Fatalf("XMLNameStartCharRanges contains %U = %v, IsXMLNameStartChar = %v", r, got, want)
 		}
-		if got, want := inRanges(name, r), IsXMLNameChar(r); got != want {
+		if got, want := inRanges(name, r), isXMLNameChar(r); got != want {
 			t.Fatalf("XMLNameCharRanges contains %U = %v, IsXMLNameChar = %v", r, got, want)
 		}
 	}
@@ -213,7 +213,7 @@ func TestASCIIXMLNamePredicatesAcrossByteRange(t *testing.T) {
 	const nameChar = nameStart + "-.0123456789"
 	for i := range 256 {
 		b := byte(i)
-		if got, want := IsASCIIXMLNameStart(b), strings.IndexByte(nameStart, b) >= 0; got != want {
+		if got, want := isASCIIXMLNameStart(b), strings.IndexByte(nameStart, b) >= 0; got != want {
 			t.Errorf("IsASCIIXMLNameStart(0x%02x) = %v, want %v", b, got, want)
 		}
 		if got, want := IsASCIIXMLNameChar(b), strings.IndexByte(nameChar, b) >= 0; got != want {

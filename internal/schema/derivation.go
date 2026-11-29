@@ -375,7 +375,7 @@ func deriveTypeMask(
 		return 0, true, nil
 	}
 	derivedID, ok := derived.Complex()
-	if base == ComplexRef(rt.AnyType) {
+	if base == complexRef(rt.AnyType) {
 		if ok {
 			return complexAnyTypeDerivationMask(rt, derivedID, work)
 		}
@@ -573,7 +573,7 @@ func (r typeDerivationRead) deriveUncached(
 	derivedSimple, derivedIsSimple := derived.Simple()
 	baseSimple, baseIsSimple := base.Simple()
 	switch {
-	case base == ComplexRef(index.anyType):
+	case base == complexRef(index.anyType):
 		if derivedIsComplex {
 			mask, found = r.complexAnyTypeDerivation(derivedComplex)
 		} else if derivedIsSimple {

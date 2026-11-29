@@ -26,7 +26,7 @@ const IndexPath = "manifest/index.json"
 const (
 	SourceProject = "project"
 	SourceW3C     = "w3c"
-	SourceXercesJ = "xerces-j"
+	sourceXercesJ = "xerces-j"
 )
 
 // SchemaPhase names the schema phase of a case; an instance phase is named by
@@ -178,15 +178,15 @@ func (c *Case) Measured() bool {
 	return false
 }
 
-// ShardName returns the inventory shard that owns caseID: W3C cases by upstream
+// shardName returns the inventory shard that owns caseID: W3C cases by upstream
 // test set, with the NIST datatype set split by its atomic, list and union
 // groups to bound file size; Xerces-J cases together; project cases by their
 // second ID segment, and single-segment project IDs in project/top-level.
-func ShardName(caseID string) (string, error) {
+func shardName(caseID string) (string, error) {
 	segments := strings.Split(caseID, "/")
 	switch {
-	case segments[0] == SourceXercesJ && len(segments) > 1:
-		return SourceXercesJ, nil
+	case segments[0] == sourceXercesJ && len(segments) > 1:
+		return sourceXercesJ, nil
 	case segments[0] == SourceProject && len(segments) == 2:
 		return SourceProject + "/top-level", nil
 	case segments[0] == SourceProject && len(segments) > 2:
@@ -247,7 +247,7 @@ func LoadInventory(fsys fs.FS) (Inventory, error) {
 		}
 		inv.Cases = append(inv.Cases, cases...)
 	}
-	if err := ValidateCases(inv.Cases); err != nil {
+	if err := validateCases(inv.Cases); err != nil {
 		return Inventory{}, err
 	}
 	return inv, nil
@@ -269,7 +269,7 @@ func loadShard(fsys fs.FS, name string) ([]Case, error) {
 			_ = json.Unmarshal(raw, &id) //nolint:errcheck // The ID only labels the decoding error; an undecodable one stays empty.
 			return nil, fmt.Errorf("%s case %d %q: %w", shardPath(name), i, id.ID, err)
 		}
-		want, err := ShardName(c.ID)
+		want, err := shardName(c.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -280,13 +280,13 @@ func loadShard(fsys fs.FS, name string) ([]Case, error) {
 	return cases, nil
 }
 
-// ValidateCases checks the case invariants the tests/README.md Corpus Contract
+// validateCases checks the case invariants the tests/README.md Corpus Contract
 // states: unique case IDs prefixed by their expected source, known expected
 // values, a schema phase with at least one root, unique schema roots and
 // instance names, an instance file per instance, well-formed provenance whose
 // original expectation differs from the effective one, and well-formed rules
 // and differences.
-func ValidateCases(cases []Case) error {
+func validateCases(cases []Case) error {
 	ids := make(map[string]bool, len(cases))
 	for i := range cases {
 		c := &cases[i]
@@ -303,7 +303,7 @@ func ValidateCases(cases []Case) error {
 
 func validateCase(c *Case) error {
 	switch c.ExpectedSource {
-	case SourceProject, SourceW3C, SourceXercesJ:
+	case SourceProject, SourceW3C, sourceXercesJ:
 	default:
 		return fmt.Errorf("case %q has unknown expectedSource %q", c.ID, c.ExpectedSource)
 	}

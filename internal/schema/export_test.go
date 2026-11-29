@@ -153,6 +153,8 @@ const (
 	NoContentModel            = noContentModel
 	ParticleElement           = particleElement
 	ProcessStrict             = processStrict
+	WildcardList              = wildcardList
+	WildcardOther             = wildcardOther
 )
 
 type (
@@ -179,6 +181,8 @@ type (
 )
 
 var (
+	ComplexRef                 = complexRef
+	SimpleRef                  = simpleRef
 	ModelParticle              = modelParticle
 	NewNameInterner            = newNameInterner
 	NewValueConstraintIdentity = newValueConstraintIdentity

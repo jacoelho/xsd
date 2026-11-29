@@ -105,7 +105,7 @@ func validateSimpleTypeBuildOwnership(build *schemaBuild) error {
 		id := SimpleTypeID(i)
 		bound, ok := build.GlobalTypes[typ.Name]
 		unnamed := typ.Name == noQName() || intrinsicNamedSimpleType(id, typ)
-		ownership := typeOwnership{kind: "simple type", scope: typ.Scope, exact: ok && bound == SimpleRef(id), unnamed: unnamed}
+		ownership := typeOwnership{kind: "simple type", scope: typ.Scope, exact: ok && bound == simpleRef(id), unnamed: unnamed}
 		if err := ownership.validate(); err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func validateSimpleTypeBuildOwnership(build *schemaBuild) error {
 func validateComplexTypeBuildOwnership(build *schemaBuild) error {
 	for i, typ := range build.ComplexTypes {
 		bound, ok := build.GlobalTypes[typ.Name]
-		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == ComplexRef(ComplexTypeID(i)), unnamed: typ.Name == noQName()}
+		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == complexRef(ComplexTypeID(i)), unnamed: typ.Name == noQName()}
 		if err := ownership.validate(); err != nil {
 			return err
 		}
@@ -528,7 +528,7 @@ func validateBuiltinSimpleBinding(rt *schemaValidation, id SimpleTypeID) error {
 	if simple.Name != q || simple.Scope != declarationScopeGlobal {
 		return xsderrors.InternalInvariant("builtin simple type declaration does not match its value definition", nil)
 	}
-	if rt.build.GlobalTypes[q] != SimpleRef(id) {
+	if rt.build.GlobalTypes[q] != simpleRef(id) {
 		return xsderrors.InternalInvariant("builtin simple type global binding does not match its value definition", nil)
 	}
 	return nil

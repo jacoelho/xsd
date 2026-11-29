@@ -164,13 +164,13 @@ func builtinFacetProgram(m builtinMeta) facetProgram {
 		f.minLength = CardinalityFacet{Value: m.minLength, Present: true}
 	}
 	if m.min != "" {
-		if d, err := ParseDecimalCanonical(m.min); err == nil {
+		if d, err := parseDecimalCanonical(m.min); err == nil {
 			f.present |= FacetMinInclusive
 			f.lower = append(f.lower, boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}})
 		}
 	}
 	if m.max != "" {
-		if d, err := ParseDecimalCanonical(m.max); err == nil {
+		if d, err := parseDecimalCanonical(m.max); err == nil {
 			f.present |= FacetMaxInclusive
 			f.upper = append(f.upper, boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}})
 		}

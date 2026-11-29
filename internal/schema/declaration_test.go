@@ -11,8 +11,8 @@ func TestElementDeclByID(t *testing.T) {
 	t.Parallel()
 
 	decls := []elementDecl{
-		{Name: QName{Local: 1}, Type: SimpleRef(0)},
-		{Name: QName{Local: 2}, Type: ComplexRef(0)},
+		{Name: QName{Local: 1}, Type: simpleRef(0)},
+		{Name: QName{Local: 2}, Type: complexRef(0)},
 	}
 	got, ok := elementDeclByID(decls, 1)
 	if !ok || got.Name != decls[1].Name {
@@ -55,14 +55,14 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			name: "valid",
 			decl: elementDecl{
 				Name: validName,
-				Type: SimpleRef(0),
+				Type: simpleRef(0),
 			},
 		},
 		{
 			name: "invalid name",
 			decl: elementDecl{
 				Name: QName{Namespace: 9, Local: 9},
-				Type: SimpleRef(0),
+				Type: simpleRef(0),
 			},
 			wantErr: "element declaration references invalid name or type",
 		},
@@ -70,7 +70,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			name: "invalid type",
 			decl: elementDecl{
 				Name: validName,
-				Type: ComplexRef(1),
+				Type: complexRef(1),
 			},
 			wantErr: "element declaration references invalid name or type",
 		},
@@ -78,7 +78,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			name: "invalid block",
 			decl: elementDecl{
 				Name:  validName,
-				Type:  SimpleRef(0),
+				Type:  simpleRef(0),
 				Block: derivationList,
 			},
 			wantErr: "element declaration block mask contains invalid derivation",
@@ -87,7 +87,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			name: "invalid final",
 			decl: elementDecl{
 				Name:  validName,
-				Type:  SimpleRef(0),
+				Type:  simpleRef(0),
 				Final: derivationUnion,
 			},
 			wantErr: "element declaration final mask contains invalid derivation",
@@ -96,7 +96,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			name: "invalid substitution head",
 			decl: elementDecl{
 				Name:                         validName,
-				Type:                         SimpleRef(0),
+				Type:                         simpleRef(0),
 				SubstitutionGroupAffiliation: 1,
 			},
 			wantErr: "element declaration references invalid substitution head",

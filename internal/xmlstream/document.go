@@ -74,16 +74,16 @@ func (e *Error) Unwrap() error {
 var (
 	ErrNoRoot               = errors.New("XML document has no root element")
 	ErrMultipleRoots        = errors.New("XML document has multiple root elements")
-	ErrUnexpectedEnd        = errors.New("unexpected end element")
+	errUnexpectedEnd        = errors.New("unexpected end element")
 	ErrUnclosedElements     = errors.New("XML document has unclosed elements")
 	ErrTextOutsideRoot      = errors.New("character data outside the document element")
 	ErrCDATOutsideRoot      = errors.New("CDATA outside the document element")
 	ErrReferenceOutsideRoot = errors.New("character reference outside the document element")
 	errUnsupportedDTD       = errors.New("DTD declarations are not supported")
-	ErrInvalidFrame         = errors.New("XML frame is not owned by this reader")
-	ErrReaderState          = errors.New("XML reader is not active")
-	ErrPendingStart         = errors.New("XML start token must be admitted before advancing")
-	ErrPendingEnd           = errors.New("XML end token must be matched and committed before advancing")
+	errInvalidFrame         = errors.New("XML frame is not owned by this reader")
+	errReaderState          = errors.New("XML reader is not active")
+	errPendingStart         = errors.New("XML start token must be admitted before advancing")
+	errPendingEnd           = errors.New("XML end token must be matched and committed before advancing")
 )
 
 const defaultMaxRetained = 4096
@@ -238,13 +238,13 @@ func validateReaderLimits(limits Limits) error {
 func (r *Reader) Next() (*Token, error) {
 	if !r.active {
 		r.token = Token{}
-		return nil, &Error{kind: errorState, Cause: ErrReaderState}
+		return nil, &Error{kind: errorState, Cause: errReaderState}
 	}
 	if r.pending.kind == pendingStart {
-		return nil, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrPendingStart}
+		return nil, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errPendingStart}
 	}
 	if r.pending.kind == pendingEnd {
-		return nil, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrPendingEnd}
+		return nil, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errPendingEnd}
 	}
 	// A start transaction is abortable only until the parser advances. Once
 	// the next token is requested the syntax frame remains authoritative for
@@ -280,7 +280,7 @@ func (r *Reader) acceptToken(tok *Token) error {
 	case KindEnd:
 		r.pending = pendingEvent{kind: pendingEnd}
 		if r.ns.depth() == 0 {
-			return &Error{kind: errorSyntax, line: tok.Line, column: tok.Column, Cause: ErrUnexpectedEnd}
+			return &Error{kind: errorSyntax, line: tok.Line, column: tok.Column, Cause: errUnexpectedEnd}
 		}
 	case KindComment, KindPI:
 		// Comments and processing instructions do not affect document state.
@@ -322,10 +322,10 @@ func parserErrorKind(err error) errorKind {
 // next call to Next the syntax frame remains committed for recovery.
 func (r *Reader) Start() (Handle, xml.Name, error) {
 	if !r.active {
-		return Handle{}, xml.Name{}, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrReaderState}
+		return Handle{}, xml.Name{}, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	if r.pending.kind != pendingStart {
-		return Handle{}, xml.Name{}, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrPendingStart}
+		return Handle{}, xml.Name{}, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errPendingStart}
 	}
 	if r.root == rootClosed && r.ns.depth() == 0 {
 		r.pending = pendingEvent{}
@@ -361,12 +361,12 @@ type StartLocation struct {
 // Detach. Namespace expansion uses the still-active admitted frame.
 func (r *Reader) StartLocation() (StartLocation, error) {
 	if !r.active {
-		return StartLocation{}, &Error{kind: errorState, Cause: ErrReaderState}
+		return StartLocation{}, &Error{kind: errorState, Cause: errReaderState}
 	}
 	if r.lastStartSerial == 0 || r.token.Kind != KindStart {
-		return StartLocation{}, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrPendingStart}
+		return StartLocation{}, &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errPendingStart}
 	}
-	element, err := r.ns.resolveElement(Lexical(r.token.Start.Name))
+	element, err := r.ns.resolveElement(lexicalOf(r.token.Start.Name))
 	if err != nil {
 		return StartLocation{}, &Error{kind: errorNamespace, line: r.lastLine, column: r.lastColumn, Cause: err}
 	}
@@ -379,17 +379,17 @@ func (r *Reader) StartLocation() (StartLocation, error) {
 // this call.
 func (r *Reader) MatchEnd(opaque Handle) error {
 	if !r.active {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrReaderState}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	if r.pending.kind != pendingEnd {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrPendingEnd}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errPendingEnd}
 	}
 	f := opaque.frame
 	current, err := r.ns.ownedTop(f)
 	if err != nil {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrInvalidFrame}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errInvalidFrame}
 	}
-	if err := r.ns.matchClosingName(current, Lexical(r.token.End.Name)); err != nil {
+	if err := r.ns.matchClosingName(current, lexicalOf(r.token.End.Name)); err != nil {
 		return &Error{kind: errorSyntax, line: r.lastLine, column: r.lastColumn, Cause: err}
 	}
 	r.pending.matchedSerial = f.serial
@@ -401,7 +401,7 @@ func (r *Reader) MatchEnd(opaque Handle) error {
 // namespace stack.
 func (r *Reader) CommitEnd(opaque Handle) error {
 	if !r.active {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrReaderState}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	f := opaque.frame
 	if r.pending.kind == pendingEnd && r.pending.matchedSerial != 0 &&
@@ -417,9 +417,9 @@ func (r *Reader) CommitEnd(opaque Handle) error {
 		return nil
 	}
 	if _, err := r.ns.ownedTop(f); err != nil {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrInvalidFrame}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errInvalidFrame}
 	}
-	return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrPendingEnd}
+	return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errPendingEnd}
 }
 
 // AbortStart rolls back the most recently admitted start and its namespace
@@ -427,7 +427,7 @@ func (r *Reader) CommitEnd(opaque Handle) error {
 func (r *Reader) AbortStart(opaque Handle) error {
 	f := opaque.frame
 	if !r.active || r.lastStartSerial == 0 || r.lastStartSerial != f.serial || r.ns.store != f.store {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrInvalidFrame}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errInvalidFrame}
 	}
 	if err := r.ns.Abort(f); err != nil {
 		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: err}
@@ -486,10 +486,10 @@ func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefi
 // Complete validates document topology at token-boundary EOF.
 func (r *Reader) Complete() error {
 	if !r.active {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrReaderState}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	if r.pending.kind != pendingNone || r.lastStartSerial != 0 {
-		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: ErrPendingEnd}
+		return &Error{kind: errorState, line: r.lastLine, column: r.lastColumn, Cause: errPendingEnd}
 	}
 	line, column := r.position()
 	switch r.root {

@@ -12,8 +12,8 @@ func TestAttributeWildcardBuilderRestriction(t *testing.T) {
 	t.Parallel()
 
 	store := newAttributeWildcardStore()
-	base := store.mustAdd(wildcardRuntime{Mode: WildcardAny, Process: processStrict})
-	subset := store.mustAdd(wildcardRuntime{Mode: WildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	base := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: processStrict})
+	subset := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
 
 	builder := newAttributeWildcardBuilder(base, attributeMergeRestriction)
 	if err := builder.addAnyAttribute(store, subset); err != nil {
@@ -32,7 +32,7 @@ func TestAttributeWildcardBuilderRejectsRestrictionWithoutBase(t *testing.T) {
 	t.Parallel()
 
 	store := newAttributeWildcardStore()
-	declared := store.mustAdd(wildcardRuntime{Mode: WildcardAny, Process: processStrict})
+	declared := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: processStrict})
 	builder := newAttributeWildcardBuilder(NoWildcard, attributeMergeRestriction)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -46,8 +46,8 @@ func TestAttributeWildcardBuilderRejectsRestrictionOutsideBase(t *testing.T) {
 	t.Parallel()
 
 	store := newAttributeWildcardStore()
-	base := store.mustAdd(wildcardRuntime{Mode: WildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
-	declared := store.mustAdd(wildcardRuntime{Mode: WildcardAny, Process: ProcessLax})
+	base := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	declared := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: ProcessLax})
 	builder := newAttributeWildcardBuilder(base, attributeMergeRestriction)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -61,8 +61,8 @@ func TestAttributeWildcardBuilderExtensionUnionsDeclaredWithInherited(t *testing
 	t.Parallel()
 
 	store := newAttributeWildcardStore()
-	inherited := store.mustAdd(wildcardRuntime{Mode: WildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
-	declared := store.mustAdd(wildcardRuntime{Mode: WildcardList, Namespaces: []namespaceID{2}, Process: ProcessSkip})
+	inherited := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	declared := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{2}, Process: ProcessSkip})
 	builder := newAttributeWildcardBuilder(inherited, attributeMergeExtension)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -76,7 +76,7 @@ func TestAttributeWildcardBuilderExtensionUnionsDeclaredWithInherited(t *testing
 	if !ok {
 		t.Fatalf("union wildcard %d was not stored", got)
 	}
-	if wildcard.Mode != WildcardList || wildcard.Process != ProcessSkip {
+	if wildcard.Mode != wildcardList || wildcard.Process != ProcessSkip {
 		t.Fatalf("union wildcard = %#v, want list with declared process", wildcard)
 	}
 	if len(wildcard.Namespaces) != 2 || wildcard.Namespaces[0] != 1 || wildcard.Namespaces[1] != 2 {
@@ -88,8 +88,8 @@ func TestAttributeWildcardBuilderIntersectsGroupWithDeclaredProcess(t *testing.T
 	t.Parallel()
 
 	store := newAttributeWildcardStore()
-	declared := store.mustAdd(wildcardRuntime{Mode: WildcardAny, Process: ProcessLax})
-	group := store.mustAdd(wildcardRuntime{Mode: WildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	declared := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: ProcessLax})
+	group := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
 	builder := newAttributeWildcardBuilder(NoWildcard, attributeMergeDirect)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -102,7 +102,7 @@ func TestAttributeWildcardBuilderIntersectsGroupWithDeclaredProcess(t *testing.T
 	if !ok {
 		t.Fatalf("declared wildcard %d was not stored", builder.declared())
 	}
-	if wildcard.Mode != WildcardList || wildcard.Process != ProcessLax {
+	if wildcard.Mode != wildcardList || wildcard.Process != ProcessLax {
 		t.Fatalf("intersection wildcard = %#v, want list with declared process", wildcard)
 	}
 }
@@ -144,7 +144,7 @@ type attributeWildcardStore struct {
 
 func newAttributeWildcardStore() *attributeWildcardStore {
 	return &attributeWildcardStore{
-		wildcards: []wildcardRuntime{{Mode: WildcardAny, Process: processStrict}},
+		wildcards: []wildcardRuntime{{Mode: wildcardAny, Process: processStrict}},
 	}
 }
 
@@ -194,8 +194,8 @@ func TestAttributeWildcardIntersectionStorageFailureAllowsRetry(t *testing.T) {
 			t.Parallel()
 
 			store := &attributeWildcardStore{wildcards: []wildcardRuntime{
-				{Mode: WildcardList, Namespaces: []namespaceID{1, 2}, Process: processStrict},
-				{Mode: WildcardList, Namespaces: []namespaceID{2, 3}, Process: ProcessLax},
+				{Mode: wildcardList, Namespaces: []namespaceID{1, 2}, Process: processStrict},
+				{Mode: wildcardList, Namespaces: []namespaceID{2, 3}, Process: ProcessLax},
 			}}
 			builder := newAttributeWildcardBuilder(NoWildcard, attributeMergeDirect)
 			if err := builder.addAnyAttribute(store, 0); err != nil {
@@ -220,7 +220,7 @@ func TestAttributeWildcardIntersectionStorageFailureAllowsRetry(t *testing.T) {
 				t.Fatalf("intersection retry: %v", err)
 			}
 			wildcard, ok := store.Wildcard(builder.declared())
-			if !ok || wildcard.Mode != WildcardList || wildcard.Process != tc.process || !slices.Equal(wildcard.Namespaces, []namespaceID{2}) {
+			if !ok || wildcard.Mode != wildcardList || wildcard.Process != tc.process || !slices.Equal(wildcard.Namespaces, []namespaceID{2}) {
 				t.Fatalf("retried intersection = %#v, want namespace 2 and process %v", wildcard, tc.process)
 			}
 		})
@@ -231,8 +231,8 @@ func TestAttributeWildcardExtensionStorageFailureAllowsRetry(t *testing.T) {
 	t.Parallel()
 
 	store := &attributeWildcardStore{wildcards: []wildcardRuntime{
-		{Mode: WildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
-		{Mode: WildcardList, Namespaces: []namespaceID{2}, Process: ProcessLax},
+		{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
+		{Mode: wildcardList, Namespaces: []namespaceID{2}, Process: ProcessLax},
 	}}
 	builder := newAttributeWildcardBuilder(0, attributeMergeExtension)
 	if err := builder.addAnyAttribute(store, 1); err != nil {
@@ -252,7 +252,7 @@ func TestAttributeWildcardExtensionStorageFailureAllowsRetry(t *testing.T) {
 		t.Fatalf("extension retry: %v", err)
 	}
 	wildcard, ok := store.Wildcard(id)
-	if !ok || wildcard.Mode != WildcardList || wildcard.Process != ProcessLax || !slices.Equal(wildcard.Namespaces, []namespaceID{1, 2}) {
+	if !ok || wildcard.Mode != wildcardList || wildcard.Process != ProcessLax || !slices.Equal(wildcard.Namespaces, []namespaceID{1, 2}) {
 		t.Fatalf("retried extension = %#v, want namespaces 1,2 with lax processing", wildcard)
 	}
 	if builder.declared() != 1 {

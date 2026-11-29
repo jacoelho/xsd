@@ -361,8 +361,8 @@ func TestValidateAttributeWildcardProvenance(t *testing.T) {
 		declaredID WildcardID = 2
 		unionID    WildcardID = 3
 	)
-	base := wildcardRuntime{Mode: WildcardAny, Process: ProcessLax}
-	declared := wildcardRuntime{Mode: WildcardTargetNamespace, Namespaces: []namespaceID{1}, Process: processStrict}
+	base := wildcardRuntime{Mode: wildcardAny, Process: ProcessLax}
+	declared := wildcardRuntime{Mode: wildcardTargetNamespace, Namespaces: []namespaceID{1}, Process: processStrict}
 	union, err := unionWildcard(declared, base, declared.Process, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("UnionWildcard() error = %v", err)
@@ -684,8 +684,8 @@ func TestValidateAttributeUseSetRestriction(t *testing.T) {
 		simple:  restrictionFixtureTypes(),
 		complex: []complexTypeDerivation{{Kind: derivationKindNone}},
 		attributeWildcardFixture: attributeWildcardFixture{
-			baseWildcard:    {Mode: WildcardAny, Process: processStrict},
-			derivedWildcard: {Mode: WildcardList, Namespaces: []namespaceID{third.Namespace}, Process: processStrict},
+			baseWildcard:    {Mode: wildcardAny, Process: processStrict},
+			derivedWildcard: {Mode: wildcardList, Namespaces: []namespaceID{third.Namespace}, Process: processStrict},
 		},
 	}
 	base := []attributeUse{

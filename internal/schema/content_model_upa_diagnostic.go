@@ -127,7 +127,7 @@ func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardRuntime) string {
 		return ""
 	}
 	namespaces := finite.Namespaces
-	if finite.Mode == WildcardLocal {
+	if finite.Mode == wildcardLocal {
 		namespaces = []namespaceID{emptyNamespaceID}
 	}
 	found := false
@@ -146,9 +146,9 @@ func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardRuntime) string {
 
 func wildcardFinite(wildcard wildcardRuntime) bool {
 	switch wildcard.Mode {
-	case WildcardLocal, WildcardTargetNamespace, WildcardList:
+	case wildcardLocal, wildcardTargetNamespace, wildcardList:
 		return true
-	case WildcardAny, WildcardOther:
+	case wildcardAny, wildcardOther:
 	}
 	return false
 }

@@ -206,7 +206,7 @@ func (c *compiler) registerGlobalComplexType(q QName, typ complexTypeMetadata) (
 		return noComplexType, err
 	}
 	c.rt.ComplexTypes[id].Scope = declarationScopeGlobal
-	c.rt.GlobalTypes[q] = ComplexRef(id)
+	c.rt.GlobalTypes[q] = complexRef(id)
 	return id, nil
 }
 
@@ -216,7 +216,7 @@ func (c *compiler) registerGlobalSimpleType(q QName, typ simpleType) (SimpleType
 		return NoSimpleType, err
 	}
 	c.rt.SimpleTypes[id].Scope = declarationScopeGlobal
-	c.rt.GlobalTypes[q] = SimpleRef(id)
+	c.rt.GlobalTypes[q] = simpleRef(id)
 	return id, nil
 }
 

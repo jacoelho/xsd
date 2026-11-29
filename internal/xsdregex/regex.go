@@ -15,21 +15,21 @@ import (
 	"unicode/utf8"
 )
 
-// ErrorKind identifies a pattern compilation or matching failure.
-type ErrorKind uint8
+// errorKind identifies a pattern compilation or matching failure.
+type errorKind uint8
 
 const (
-	// ErrorSyntax indicates that a pattern is not valid XSD 1.0 syntax.
-	ErrorSyntax ErrorKind = iota + 1
-	// ErrorLimit indicates that an explicit resource limit was exceeded.
-	ErrorLimit
+	// errorSyntax indicates that a pattern is not valid XSD 1.0 syntax.
+	errorSyntax errorKind = iota + 1
+	// errorLimit indicates that an explicit resource limit was exceeded.
+	errorLimit
 )
 
-// Error is returned for invalid patterns and bounded resource failures.
-type Error struct {
+// patternError is returned for invalid patterns and bounded resource failures.
+type patternError struct {
 	What   string
 	Offset int
-	Kind   ErrorKind
+	Kind   errorKind
 }
 
 const (
@@ -37,7 +37,7 @@ const (
 	matchWorkLimitError = "match work limit exceeded"
 )
 
-func (e *Error) Error() string {
+func (e *patternError) Error() string {
 	if e.Offset >= 0 {
 		return fmt.Sprintf("xsdregex: %s at rune %d", e.What, e.Offset)
 	}
@@ -46,8 +46,8 @@ func (e *Error) Error() string {
 
 // IsLimit reports whether err is a compile or match resource-limit error.
 func IsLimit(err error) bool {
-	var e *Error
-	return errors.As(err, &e) && e.Kind == ErrorLimit
+	var e *patternError
+	return errors.As(err, &e) && e.Kind == errorLimit
 }
 
 // compileLimits are the fixed structural bounds of one compiled pattern. They
@@ -166,10 +166,10 @@ func Compile(source string) (*Pattern, error) {
 
 func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if uint64(len(source)) > options.patternBytes {
-		return nil, &Error{Kind: ErrorLimit, Offset: -1, What: "pattern exceeds byte limit"}
+		return nil, &patternError{Kind: errorLimit, Offset: -1, What: "pattern exceeds byte limit"}
 	}
 	if !utf8.ValidString(source) {
-		return nil, &Error{Kind: ErrorSyntax, Offset: -1, What: "pattern is not valid UTF-8"}
+		return nil, &patternError{Kind: errorSyntax, Offset: -1, What: "pattern is not valid UTF-8"}
 	}
 	p := parser{
 		source: []rune(source),
@@ -242,10 +242,10 @@ func (p *Pattern) Source() string {
 // meaningful only when err is nil. Equal inputs report equal work.
 func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	if p == nil {
-		return false, 0, &Error{Kind: ErrorSyntax, Offset: -1, What: nilPatternError}
+		return false, 0, &patternError{Kind: errorSyntax, Offset: -1, What: nilPatternError}
 	}
 	if options.MaxWork == 0 {
-		return false, 0, &Error{Kind: ErrorLimit, Offset: -1, What: matchWorkLimitError}
+		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
 	return matchString(p, input, options, scratch)
 }
@@ -256,10 +256,10 @@ func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scr
 // MatchStringWithScratch.
 func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	if p == nil {
-		return false, 0, &Error{Kind: ErrorSyntax, Offset: -1, What: nilPatternError}
+		return false, 0, &patternError{Kind: errorSyntax, Offset: -1, What: nilPatternError}
 	}
 	if options.MaxWork == 0 {
-		return false, 0, &Error{Kind: ErrorLimit, Offset: -1, What: matchWorkLimitError}
+		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
 	return matchBytes(p, input, options, scratch)
 }
@@ -967,11 +967,11 @@ func (p *parser) take(want rune) bool {
 }
 
 func (p *parser) syntax(message string) error {
-	return &Error{Kind: ErrorSyntax, Offset: p.pos, What: message}
+	return &patternError{Kind: errorSyntax, Offset: p.pos, What: message}
 }
 
 func (p *parser) limit(message string) error {
-	return &Error{Kind: ErrorLimit, Offset: p.pos, What: message}
+	return &patternError{Kind: errorLimit, Offset: p.pos, What: message}
 }
 
 // trackedSlots is the number of distinct threads the general runner can

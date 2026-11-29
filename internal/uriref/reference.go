@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// ErrInvalid is returned when applying the XLink escaping procedure would
+// errInvalid is returned when applying the XLink escaping procedure would
 // not produce an RFC 2396 URI reference, as amended by RFC 2732.
-var ErrInvalid = errors.New("invalid anyURI")
+var errInvalid = errors.New("invalid anyURI")
 
 // Reference is a validated URI reference. Raw retains the normalized XML
 // Schema value; Escaped materializes the URI spelling passed to URI backends.

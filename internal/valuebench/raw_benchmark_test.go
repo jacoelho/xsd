@@ -201,110 +201,47 @@ func checkAdmittedNumericFixture(tb testing.TB, program *valuepkg.Program, id va
 	checkRawPlanResult(tb, got, id)
 }
 
-func BenchmarkCanonicalMagnitude(b *testing.B) {
-	parse := func(tb testing.TB, lexical string) valuepkg.DecimalValue {
-		tb.Helper()
-		got, err := valuepkg.ParseDecimalValue(lexical)
-		if err != nil {
-			tb.Fatal(err)
-		}
-		return got
+func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
+	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	id, err := builder.Reserve()
+	if err != nil {
+		b.Fatal(err)
 	}
-	prefix := strings.Repeat("7", 1024)
-	for _, test := range []struct {
-		name, left, right string
-		want              int
-	}{
-		{"CompareShortNegative", "-1", "-2", 1},
-		{"CompareSignedZero", "-000.0000", "0", 0},
-		{"CompareLongIntegerPrefix", prefix + "8", prefix + "9", -1},
-	} {
-		b.Run(test.name, func(b *testing.B) {
-			left, right := parse(b, test.left), parse(b, test.right)
-			if test.name == "CompareSignedZero" {
-				right = valuepkg.DecimalValue{}
-			}
-			if test.name == "CompareLongIntegerPrefix" && valuepkg.CompareDecimalValues(parse(b, "-"+prefix+"8"), parse(b, "-"+prefix+"9")) != 1 {
-				b.Fatal("negative long-prefix order")
-			}
-			for b.Loop() {
-				if valuepkg.CompareDecimalValues(left, right) != test.want {
-					b.Fatal("decimal order")
-				}
-			}
-		})
+	bound := valuepkg.BoundFacet{Lexical: "0", Type: valuepkg.NoType, Present: true}
+	err = builder.Complete(id, valuepkg.TypeSpec{Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal,
+		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true, Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+		Facets: valuepkg.FacetSpec{MinInclusive: bound, MaxInclusive: bound}})
+	if err != nil {
+		b.Fatal(err)
 	}
-	for _, test := range []struct {
-		name, lexical, canonical, integer string
-		negative                          bool
-	}{
-		{"ParseSignedZero", "-000.0000", "0.0", "", false},
-		{"ParsePaddedNegativeInteger", "-" + strings.Repeat("0", 1024) + "1", "-1.0", "-1", true},
-	} {
-		b.Run(test.name, func(b *testing.B) {
-			var got valuepkg.DecimalValue
-			var err error
-			for b.Loop() {
-				got, err = valuepkg.ParseDecimalValue(test.lexical)
-				if err != nil {
-					b.Fatal(err)
-				}
-			}
-			if got.IsNegative() != test.negative || got.CanonicalText() != test.canonical || test.integer != "" && got.IntegerCanonicalText() != test.integer {
-				b.Fatal("parsed projections")
-			}
-		})
+	program, err := sealAll(builder)
+	if err != nil {
+		b.Fatal(err)
 	}
-	b.Run("CanonicalNegativeFraction", func(b *testing.B) {
-		got := parse(b, "-.5000")
-		for b.Loop() {
-			if got.CanonicalText() != "-0.5" {
-				b.Fatal("fraction canonicalization")
+	var scratch valuepkg.Scratch
+	for _, test := range []struct{ input, message string }{{"-.1", `value "-.1" does not satisfy minInclusive "0.0"`}, {".1", `value ".1" does not satisfy maxInclusive "0.0"`}, {"0", ""}} {
+		_, checkErr := program.ValidateBytes(id, []byte(test.input), valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		if test.message == "" {
+			if checkErr != nil {
+				b.Fatal(checkErr)
 			}
+		} else if checkErr == nil || checkErr.Error() != test.message {
+			b.Fatalf("%s: %v", test.input, checkErr)
 		}
-	})
-	b.Run("PresentZeroRaw", func(b *testing.B) {
-		builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-		id, err := builder.Reserve()
+	}
+	raw := []byte("-000.0000")
+	got, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+	if err != nil {
+		b.Fatal(err)
+	}
+	checkRawPlanResult(b, got, id)
+	for b.Loop() {
+		got, err = program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
-		bound := valuepkg.BoundFacet{Lexical: "0", Type: valuepkg.NoType, Present: true}
-		err = builder.Complete(id, valuepkg.TypeSpec{Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal,
-			Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true, Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{MinInclusive: bound, MaxInclusive: bound}})
-		if err != nil {
-			b.Fatal(err)
-		}
-		program, err := sealAll(builder)
-		if err != nil {
-			b.Fatal(err)
-		}
-		var scratch valuepkg.Scratch
-		for _, test := range []struct{ input, message string }{{"-.1", `value "-.1" does not satisfy minInclusive "0.0"`}, {".1", `value ".1" does not satisfy maxInclusive "0.0"`}, {"0", ""}} {
-			_, checkErr := program.ValidateBytes(id, []byte(test.input), valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-			if test.message == "" {
-				if checkErr != nil {
-					b.Fatal(checkErr)
-				}
-			} else if checkErr == nil || checkErr.Error() != test.message {
-				b.Fatalf("%s: %v", test.input, checkErr)
-			}
-		}
-		raw := []byte("-000.0000")
-		got, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-		if err != nil {
-			b.Fatal(err)
-		}
-		checkRawPlanResult(b, got, id)
-		for b.Loop() {
-			got, err = program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-			if err != nil {
-				b.Fatal(err)
-			}
-		}
-		checkRawPlanResult(b, got, id)
-	})
+	}
+	checkRawPlanResult(b, got, id)
 }
 
 func BenchmarkPublishedRawDecimalBounds(b *testing.B) {

@@ -56,7 +56,7 @@ func TestReaderPendingEndPreservesLexicalNameUntilInvalidation(t *testing.T) {
 	if token.End.Name != (xml.Name{Space: "p", Local: "r"}) {
 		t.Fatalf("synthetic end = %+v", token)
 	}
-	if rejected, nextErr := reader.Next(); rejected != nil || !errors.Is(nextErr, ErrPendingEnd) {
+	if rejected, nextErr := reader.Next(); rejected != nil || !errors.Is(nextErr, errPendingEnd) {
 		t.Fatalf("pending advance = %+v, %v", rejected, nextErr)
 	}
 	if token.End.Name != (xml.Name{Space: "p", Local: "r"}) {

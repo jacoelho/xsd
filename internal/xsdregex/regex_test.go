@@ -293,8 +293,8 @@ func TestSyntaxErrors(t *testing.T) {
 		`[a--b]`, `[!--]`, `[\d-a]`, `[-[a]]`, `[^-[a]]`,
 	} {
 		_, err := Compile(source)
-		diagnostic, ok := errors.AsType[*Error](err)
-		if !ok || diagnostic.Kind != ErrorSyntax {
+		diagnostic, ok := errors.AsType[*patternError](err)
+		if !ok || diagnostic.Kind != errorSyntax {
 			t.Errorf("Compile(%q) error = %v, want syntax", source, err)
 		}
 	}
@@ -413,8 +413,8 @@ func TestSurrogateBlockEscapesAreExcluded(t *testing.T) {
 				t.Run(pattern, func(t *testing.T) {
 					t.Parallel()
 					_, err := Compile(pattern)
-					diagnostic, ok := errors.AsType[*Error](err)
-					if !ok || diagnostic.Kind != ErrorSyntax {
+					diagnostic, ok := errors.AsType[*patternError](err)
+					if !ok || diagnostic.Kind != errorSyntax {
 						t.Fatalf("Compile(%q) error = %v, want syntax error", pattern, err)
 					}
 				})
@@ -446,7 +446,7 @@ func TestCompileRetainedRangeLimit(t *testing.T) {
 	}
 	for _, source := range []string{"\\d", `\p{L}`, ".", "[a-zA-Z]"} {
 		_, err := compileWithLimits(source, limits)
-		var regexErr *Error
+		var regexErr *patternError
 		if !IsLimit(err) || !errors.As(err, &regexErr) || regexErr.What != "pattern retained character-range count exceeds limit" {
 			t.Fatalf("compileWithLimits(%q) error = %v, want retained range limit", source, err)
 		}

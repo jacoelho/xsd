@@ -19,7 +19,7 @@ func analyze[T byteText](text T) (scanned, layout, error) {
 		return scanned{}, layout{}, err
 	}
 	if !validLayout(text, l) {
-		return scanned{}, layout{}, ErrInvalid
+		return scanned{}, layout{}, errInvalid
 	}
 	return s, l, nil
 }
@@ -44,7 +44,7 @@ func scan[T byteText](text T, fragmentStart int) (scanned, error) {
 		}
 		token, ok := scanToken(text, i)
 		if !ok || s.escapedLen > math.MaxInt-token.escapedLen {
-			return scanned{}, ErrInvalid
+			return scanned{}, errInvalid
 		}
 		s.characters += token.characters
 		s.escapedLen += token.escapedLen

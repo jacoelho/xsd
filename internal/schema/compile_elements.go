@@ -92,7 +92,7 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		return 0, err
 	}
 	defer scope.leave(&err)
-	id, err := c.registerGlobalElement(q, elementDecl{Name: q, Type: ComplexRef(c.rt.AnyType)})
+	id, err := c.registerGlobalElement(q, elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
 		return 0, err
 	}
@@ -125,7 +125,7 @@ func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (r
 	if err != nil {
 		return 0, err
 	}
-	id, err := c.addElement(elementDecl{Name: q, Type: ComplexRef(c.rt.AnyType)})
+	id, err := c.addElement(elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
 		return 0, err
 	}
@@ -240,13 +240,13 @@ func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode,
 	}
 	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
 		id, err := c.compileAnonymousSimple(ctx, simple)
-		return SimpleRef(id), err
+		return simpleRef(id), err
 	}
 	if complexType := n.firstXS(vocab.XSDElemComplexType); complexType != nil {
 		id, err := c.reserveAnonymousComplexType(ctx, complexType, elementComplexTypeLabel(q))
-		return ComplexRef(id), err
+		return complexRef(id), err
 	}
-	return ComplexRef(c.rt.AnyType), nil
+	return complexRef(c.rt.AnyType), nil
 }
 
 func applyElementDerivationMasks(ctx *schemaSetDocument, n *schemaNode, decl *elementDecl) error {
@@ -295,19 +295,19 @@ func (c *compiler) compileElementTypeAttribute(ctx *schemaSetDocument, n *schema
 		if compileErr != nil {
 			return TypeID{}, withSchemaCompileLocation(n, compileErr)
 		}
-		return SimpleRef(id), nil
+		return simpleRef(id), nil
 	case c.complexTypeQNameKnown(typeQName):
 		id, reserveErr := c.reserveNamedComplexType(typeQName)
 		if reserveErr != nil {
 			return TypeID{}, withSchemaCompileLocation(n, reserveErr)
 		}
-		return ComplexRef(id), nil
+		return complexRef(id), nil
 	}
 	missing, err := c.unresolvedTypeReference(n, typeQName, schemaComponentType)
 	if err != nil {
 		return TypeID{}, err
 	}
-	return SimpleRef(missing), nil
+	return simpleRef(missing), nil
 }
 
 func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode, unavailable []bool) error {

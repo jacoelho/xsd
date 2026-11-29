@@ -54,7 +54,7 @@ func TestPublishReportsCorruptBuildStateAsInternalInvariant(t *testing.T) {
 			name: "complex base outside the type table",
 			corrupt: func(t *testing.T, rt *schemaBuild) {
 				t.Helper()
-				rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Base = ComplexRef(ComplexTypeID(outsideTable))
+				rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Base = complexRef(ComplexTypeID(outsideTable))
 			},
 			defect: true,
 		},
@@ -63,7 +63,7 @@ func TestPublishReportsCorruptBuildStateAsInternalInvariant(t *testing.T) {
 			corrupt: func(t *testing.T, rt *schemaBuild) {
 				t.Helper()
 				base := buildDefectComplexType(t, rt, "Base")
-				rt.ComplexTypes[base].Base = ComplexRef(buildDefectComplexType(t, rt, "Derived"))
+				rt.ComplexTypes[base].Base = complexRef(buildDefectComplexType(t, rt, "Derived"))
 				rt.ComplexTypes[base].Derivation = derivationKindExtension
 			},
 		},
@@ -292,7 +292,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 	t.Parallel()
 	complexWalks := map[string]func(rt *schemaBuild, derived ComplexTypeID) error{
 		"substitution blocks": func(rt *schemaBuild, derived ComplexTypeID) error {
-			_, err := substitutionTypeBlocks(rt, ComplexRef(derived), ComplexRef(rt.AnyType), unboundedTypeDerivationWork)
+			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
 		"derivation to a complex base": func(rt *schemaBuild, derived ComplexTypeID) error {
@@ -300,20 +300,20 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 			return err
 		},
 		"derivation to anyType": func(rt *schemaBuild, derived ComplexTypeID) error {
-			_, _, err := deriveTypeMask(rt, ComplexRef(derived), ComplexRef(rt.AnyType), unboundedTypeDerivationWork)
+			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
 		"derivation to a simple base": func(rt *schemaBuild, derived ComplexTypeID) error {
-			_, _, err := deriveTypeMask(rt, ComplexRef(derived), SimpleRef(value.AnySimpleTypeID), unboundedTypeDerivationWork)
+			_, _, err := deriveTypeMask(rt, complexRef(derived), simpleRef(value.AnySimpleTypeID), unboundedTypeDerivationWork)
 			return err
 		},
 	}
 	complexCorruptions := map[string]func(rt *schemaBuild, derived, base ComplexTypeID){
 		"base outside the type table": func(rt *schemaBuild, derived, _ ComplexTypeID) {
-			rt.ComplexTypes[derived].Base = ComplexRef(ComplexTypeID(outsideTable))
+			rt.ComplexTypes[derived].Base = complexRef(ComplexTypeID(outsideTable))
 		},
 		"cycle": func(rt *schemaBuild, derived, base ComplexTypeID) {
-			rt.ComplexTypes[base].Base = ComplexRef(derived)
+			rt.ComplexTypes[base].Base = complexRef(derived)
 		},
 	}
 	for walkName, walk := range complexWalks {
@@ -345,7 +345,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 	}
 	baseWalks := map[string]func(rt *schemaBuild, derived, base ComplexTypeID) error{
 		"substitution blocks": func(rt *schemaBuild, derived, base ComplexTypeID) error {
-			_, err := substitutionTypeBlocks(rt, ComplexRef(derived), ComplexRef(base), unboundedTypeDerivationWork)
+			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(base), unboundedTypeDerivationWork)
 			return err
 		},
 		"derivation to a complex base": func(rt *schemaBuild, derived, base ComplexTypeID) error {

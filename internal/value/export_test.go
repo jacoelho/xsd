@@ -22,4 +22,6 @@ type (
 var (
 	CompareTemporalValues = compareTemporalValues
 	CompareTimePartial    = compareTimePartial
+	ParseDateTimeValue    = parseDateTimeValue
+	ParseTimeValue        = parseTimeValue
 )

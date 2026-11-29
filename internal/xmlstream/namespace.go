@@ -24,7 +24,7 @@ type contextStore struct {
 }
 
 type stackFrame struct {
-	lexical     LexicalName
+	lexical     lexicalName
 	previous    uint32
 	bindingMark int
 	bindingEnd  int
@@ -96,8 +96,8 @@ func (f frame) IsZero() bool {
 	return f.store == nil && f.serial == 0
 }
 
-// LexicalName is an XML name before namespace expansion.
-type LexicalName struct {
+// lexicalName is an XML name before namespace expansion.
+type lexicalName struct {
 	Prefix string
 	Local  string
 }
@@ -109,9 +109,9 @@ type Context struct {
 	defaultHead uint32
 }
 
-// Lexical converts the repository's lexical xml.Name spelling to an explicit name.
-func Lexical(name xml.Name) LexicalName {
-	return LexicalName{Prefix: name.Space, Local: name.Local}
+// lexicalOf converts the repository's lexical xml.Name spelling to an explicit name.
+func lexicalOf(name xml.Name) lexicalName {
+	return lexicalName{Prefix: name.Space, Local: name.Local}
 }
 
 // StartStream atomically admits a borrowed stream start element. On success it
@@ -123,11 +123,11 @@ func (s *stack) StartStream(start *StartElement, values *cache) (frame, xml.Name
 	if start == nil {
 		return frame{}, xml.Name{}, errors.New("nil XML start element")
 	}
-	lexical := Lexical(start.Name)
+	lexical := lexicalOf(start.Name)
 	mark, previous := s.beginAdmission()
 	for i := range start.Attr {
 		attr := &start.Attr[i]
-		if !IsLexicalNamespaceName(attr.Name) {
+		if !isLexicalNamespaceName(attr.Name) {
 			continue
 		}
 		if err := s.appendStreamBinding(attr, values); err != nil {
@@ -187,7 +187,7 @@ func (s *stack) abortAdmission(mark int, previous uint32, err error) (frame, xml
 // stack to mutate before this call. Keeping that proof at the Reader boundary
 // preserves its invalid-frame error classification without checking ownership
 // twice.
-func (s *stack) matchClosingName(current *stackFrame, end LexicalName) error {
+func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
 	if end == current.lexical {
 		return nil
 	}
@@ -220,9 +220,9 @@ func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
 	return current, nil
 }
 
-func (s *stack) currentLexical() LexicalName {
+func (s *stack) currentLexical() lexicalName {
 	if len(s.frames) == 0 {
-		return LexicalName{}
+		return lexicalName{}
 	}
 	return s.frames[len(s.frames)-1].lexical
 }
@@ -236,7 +236,7 @@ func (s *stack) beginAdmission() (int, uint32) {
 	return len(s.store.bindings), s.head
 }
 
-func (s *stack) commitAdmission(mark int, previous uint32, lexical LexicalName) frame {
+func (s *stack) commitAdmission(mark int, previous uint32, lexical lexicalName) frame {
 	s.serial++
 	if s.serial == 0 {
 		s.serial++
@@ -314,7 +314,7 @@ func (s *stack) clearAttributeAdmission() {
 	s.resolvedAttrs = s.resolvedAttrs[:0]
 }
 
-func (s *stack) resolveElement(lexical LexicalName) (xml.Name, error) {
+func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
 	uri, symbol, ok := s.resolvePrefix(lexical.Prefix)
 	if !ok {
 		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.Prefix))
@@ -324,7 +324,7 @@ func (s *stack) resolveElement(lexical LexicalName) (xml.Name, error) {
 }
 
 func (s *stack) resolveAttribute(name xml.Name) (xml.Name, error) {
-	if IsLexicalNamespaceName(name) {
+	if isLexicalNamespaceName(name) {
 		return expandedNamespaceName(name), nil
 	}
 	resolved, ok := s.resolveName(name, attributeName)
@@ -335,7 +335,7 @@ func (s *stack) resolveAttribute(name xml.Name) (xml.Name, error) {
 }
 
 // quoteLexical quotes prefix:local without allocating the full name first.
-func quoteLexical(name LexicalName) string {
+func quoteLexical(name lexicalName) string {
 	if name.Prefix == "" {
 		return diagnostictext.Quote(name.Local)
 	}
@@ -561,9 +561,9 @@ func lookup(store *contextStore, head, defaultHead uint32, prefix string) (strin
 	return "", false
 }
 
-// IsLexicalNamespaceName reports whether name uses the parser's lexical
+// isLexicalNamespaceName reports whether name uses the parser's lexical
 // sentinel for an xmlns declaration. It is valid before namespace expansion.
-func IsLexicalNamespaceName(name xml.Name) bool {
+func isLexicalNamespaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLNSPrefix || (name.Space == "" && name.Local == vocab.XMLNSPrefix)
 }
 
