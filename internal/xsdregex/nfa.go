@@ -352,11 +352,11 @@ func (c *nfaCompiler) emit(instruction instruction) (int, error) {
 
 func (c *nfaCompiler) patch(outs []patch, target int) error {
 	if target < 0 || target >= len(c.states) {
-		return &patternError{Kind: errorSyntax, Offset: -1, What: "invalid NFA patch target"}
+		return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA patch target"}
 	}
 	for _, out := range outs {
 		if out.pc < 0 || out.pc >= len(c.states) {
-			return &patternError{Kind: errorSyntax, Offset: -1, What: "invalid NFA patch source"}
+			return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA patch source"}
 		}
 		instruction := &c.states[out.pc]
 		switch out.which {
@@ -365,7 +365,7 @@ func (c *nfaCompiler) patch(outs []patch, target int) error {
 		case 1:
 			instruction.out1 = target
 		default:
-			return &patternError{Kind: errorSyntax, Offset: -1, What: "invalid NFA patch field"}
+			return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA patch field"}
 		}
 	}
 	return nil
@@ -373,7 +373,7 @@ func (c *nfaCompiler) patch(outs []patch, target int) error {
 
 func (c *nfaCompiler) compile(current *node) (fragment, error) {
 	if current == nil {
-		return fragment{}, &patternError{Kind: errorSyntax, Offset: -1, What: "nil AST node"}
+		return fragment{}, &patternError{Kind: errorInternal, Offset: -1, What: "nil AST node"}
 	}
 	switch current.kind {
 	case nodeEmpty:
@@ -387,7 +387,7 @@ func (c *nfaCompiler) compile(current *node) (fragment, error) {
 	case nodeRepeat:
 		return c.compileRepeat(current)
 	default:
-		return fragment{}, &patternError{Kind: errorSyntax, Offset: -1, What: "invalid AST node"}
+		return fragment{}, &patternError{Kind: errorInternal, Offset: -1, What: "invalid AST node"}
 	}
 }
 
@@ -453,7 +453,7 @@ func (c *nfaCompiler) compileAlt(children []*node) (fragment, error) {
 func (c *nfaCompiler) compileRepeat(current *node) (fragment, error) {
 	child := current.children
 	if len(child) != 1 || child[0] == nil {
-		return fragment{}, &patternError{Kind: errorSyntax, Offset: -1, What: "invalid repeat node"}
+		return fragment{}, &patternError{Kind: errorInternal, Offset: -1, What: "invalid repeat node"}
 	}
 	if bounds, ok := c.counted[current]; ok {
 		return c.compileCounter(bounds, child[0])

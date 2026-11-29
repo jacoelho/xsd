@@ -244,14 +244,18 @@ func (c *compiler) facetValueError(lexical string, err error) error {
 	return schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid facet value "+diagnostictext.Quote(lexical), err)
 }
 
-// schemaRegexError maps an xsdregex compile error, whose kind is syntax or a
-// fixed compile limit, to its schema diagnostic.
+// schemaRegexError maps an xsdregex compile error to its schema diagnostic: a
+// fixed compile limit, a defect of the pattern compiler, or else the pattern's
+// syntax.
 func schemaRegexError(err error) error {
 	if err == nil {
 		return nil
 	}
 	if xsdregex.IsLimit(err) {
 		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "pattern exceeds fixed compile limit: "+err.Error(), nil)
+	}
+	if xsdregex.IsInternal(err) {
+		return xsderrors.InternalInvariant("pattern compilation failed", err)
 	}
 	return xsderrors.SchemaCompile(xsderrors.CodeSchemaFacet, "invalid pattern: "+err.Error(), nil)
 }

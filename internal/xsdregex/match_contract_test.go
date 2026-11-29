@@ -150,3 +150,17 @@ func TestPatternConcurrentMatchesUseIndependentScratch(t *testing.T) {
 }
 
 var unlimitedWork = MatchOptions{MaxWork: math.MaxUint64}
+
+func TestCorruptedMachineIsAnInternalFailure(t *testing.T) {
+	t.Parallel()
+	pattern := mustCompile(t, `(a|b)*a(a|b){70}`)
+	if modeName(pattern) != "general" {
+		t.Fatalf("runner = %s, want general", modeName(pattern))
+	}
+	pattern.states[pattern.start] = instruction{kind: instructionSplit, out: -1, out1: -1}
+	_, _, err := pattern.MatchStringWithScratch("ab", unlimitedWork, &Scratch{})
+	failure, ok := errors.AsType[*patternError](err)
+	if !ok || failure.Kind != errorInternal || !IsInternal(err) || IsLimit(err) {
+		t.Fatalf("corrupted machine error = %v, want an internal failure", err)
+	}
+}
