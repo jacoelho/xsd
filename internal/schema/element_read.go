@@ -179,5 +179,6 @@ func (t *elementReadTable) constraintFlags(id ElementID) (fixed, present, valid 
 	if constraint == nil {
 		return false, false, valid
 	}
-	return constraint.kind == valueConstraintFixed, true, true
+	fixed = constraint.kind == valueConstraintFixed
+	return fixed, fixed || constraint.kind == valueConstraintDefault, true
 }
