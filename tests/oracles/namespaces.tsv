@@ -1,3 +1,91 @@
+project/namespaces/deferred-qname-value-scope/enumeration	ancestor-rebinding	dotnet	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	ancestor-rebinding	libxml2	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	ancestor-rebinding	xerces	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	ancestor-rebinding	xmlschema	invalid	line None: value must be one of ['{urn:outer}a', '{urn:outer}b', '{urn:t}c', '{urn:t}d', '{urn:t}e'] (path /t:root)
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default	dotnet	invalid	enumeration-inherited-default.xml:1:46: The 'urn:t:root' element is invalid - The value 'n:e' is invalid according to its datatype 'urn:t:choice' - The Enumeration constraint failed.
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default	libxml2	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default	xerces	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default	xmlschema	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-own-default	dotnet	invalid	enumeration-inherited-default-of-own-default.xml:1:46: The 'urn:t:root' element is invalid - The value 'n:c' is invalid according to its datatype 'urn:t:choice' - The Enumeration constraint failed.
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-own-default	libxml2	invalid	enumeration-inherited-default-of-own-default.xml:1: element root: Schemas validity error : Element '{urn:t}root': [facet 'enumeration'] The value 'n:c' is not an element of the set {'{urn:restriction}urn:restriction', '{urn:own}urn:own', '{urn:own-default}urn:own-default', '{}', '{urn:t}urn:t'}.
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-own-default	xerces	invalid	enumeration-inherited-default-of-own-default.xml:1:53: cvc-enumeration-valid: Value 'n:c' is not facet-valid with respect to enumeration '[p:a, p:b, c, d, e]'. It must be a value from the enumeration.
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-own-default	xmlschema	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-undeclared-default	dotnet	invalid	enumeration-inherited-default-of-undeclared-default.xml:1:46: The 'urn:t:root' element is invalid - The value 'n:d' is invalid according to its datatype 'urn:t:choice' - The Enumeration constraint failed.
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-undeclared-default	libxml2	invalid	enumeration-inherited-default-of-undeclared-default.xml:1: element root: Schemas validity error : Element '{urn:t}root': [facet 'enumeration'] The value 'n:d' is not an element of the set {'{urn:restriction}urn:restriction', '{urn:own}urn:own', '{urn:own-default}urn:own-default', '{}', '{urn:t}urn:t'}.
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-undeclared-default	xerces	invalid	enumeration-inherited-default-of-undeclared-default.xml:1:53: cvc-enumeration-valid: Value 'n:d' is not facet-valid with respect to enumeration '[p:a, p:b, c, d, e]'. It must be a value from the enumeration.
+project/namespaces/deferred-qname-value-scope/enumeration	inherited-default-of-undeclared-default	xmlschema	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	no-namespace-of-inherited-default	dotnet	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	no-namespace-of-inherited-default	libxml2	invalid	enumeration-no-namespace-of-inherited-default.xml:1: element root: Schemas validity error : Element '{urn:t}root': [facet 'enumeration'] The value 'e' is not an element of the set {'{urn:restriction}urn:restriction', '{urn:own}urn:own', '{urn:own-default}urn:own-default', '{}', '{urn:t}urn:t'}.
+project/namespaces/deferred-qname-value-scope/enumeration	no-namespace-of-inherited-default	xerces	invalid	enumeration-no-namespace-of-inherited-default.xml:1:35: cvc-enumeration-valid: Value 'e' is not facet-valid with respect to enumeration '[p:a, p:b, c, d, e]'. It must be a value from the enumeration.
+project/namespaces/deferred-qname-value-scope/enumeration	no-namespace-of-inherited-default	xmlschema	invalid	line None: value must be one of ['{urn:outer}a', '{urn:outer}b', '{urn:t}c', '{urn:t}d', '{urn:t}e'] (path /t:root)
+project/namespaces/deferred-qname-value-scope/enumeration	outer-binding-of-rebound-prefix	dotnet	invalid	enumeration-outer-binding-of-rebound-prefix.xml:1:50: The 'urn:t:root' element is invalid - The value 'n:a' is invalid according to its datatype 'urn:t:choice' - The Enumeration constraint failed.
+project/namespaces/deferred-qname-value-scope/enumeration	outer-binding-of-rebound-prefix	libxml2	invalid	enumeration-outer-binding-of-rebound-prefix.xml:1: element root: Schemas validity error : Element '{urn:t}root': [facet 'enumeration'] The value 'n:a' is not an element of the set {'{urn:restriction}urn:restriction', '{urn:own}urn:own', '{urn:own-default}urn:own-default', '{}', '{urn:t}urn:t'}.
+project/namespaces/deferred-qname-value-scope/enumeration	outer-binding-of-rebound-prefix	xerces	invalid	enumeration-outer-binding-of-rebound-prefix.xml:1:57: cvc-enumeration-valid: Value 'n:a' is not facet-valid with respect to enumeration '[p:a, p:b, c, d, e]'. It must be a value from the enumeration.
+project/namespaces/deferred-qname-value-scope/enumeration	outer-binding-of-rebound-prefix	xmlschema	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	own-default	dotnet	invalid	enumeration-own-default.xml:1:56: The 'urn:t:root' element is invalid - The value 'n:c' is invalid according to its datatype 'urn:t:choice' - The Enumeration constraint failed.
+project/namespaces/deferred-qname-value-scope/enumeration	own-default	libxml2	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	own-default	xerces	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	own-default	xmlschema	invalid	line None: value must be one of ['{urn:outer}a', '{urn:outer}b', '{urn:t}c', '{urn:t}d', '{urn:t}e'] (path /t:root)
+project/namespaces/deferred-qname-value-scope/enumeration	own-prefix	dotnet	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	own-prefix	libxml2	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	own-prefix	xerces	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	own-prefix	xmlschema	invalid	line None: value must be one of ['{urn:outer}a', '{urn:outer}b', '{urn:t}c', '{urn:t}d', '{urn:t}e'] (path /t:root)
+project/namespaces/deferred-qname-value-scope/enumeration	parent-binding-of-own-prefix	dotnet	invalid	enumeration-parent-binding-of-own-prefix.xml:1:56: The 'urn:t:root' element is invalid - The value 'n:b' is invalid according to its datatype 'urn:t:choice' - The Enumeration constraint failed.
+project/namespaces/deferred-qname-value-scope/enumeration	parent-binding-of-own-prefix	libxml2	invalid	enumeration-parent-binding-of-own-prefix.xml:1: element root: Schemas validity error : Element '{urn:t}root': [facet 'enumeration'] The value 'n:b' is not an element of the set {'{urn:restriction}urn:restriction', '{urn:own}urn:own', '{urn:own-default}urn:own-default', '{}', '{urn:t}urn:t'}.
+project/namespaces/deferred-qname-value-scope/enumeration	parent-binding-of-own-prefix	xerces	invalid	enumeration-parent-binding-of-own-prefix.xml:1:63: cvc-enumeration-valid: Value 'n:b' is not facet-valid with respect to enumeration '[p:a, p:b, c, d, e]'. It must be a value from the enumeration.
+project/namespaces/deferred-qname-value-scope/enumeration	parent-binding-of-own-prefix	xmlschema	invalid	line None: value must be one of ['{urn:outer}a', '{urn:outer}b', '{urn:t}c', '{urn:t}d', '{urn:t}e'] (path /t:root)
+project/namespaces/deferred-qname-value-scope/enumeration	schema	dotnet	schema-valid	
+project/namespaces/deferred-qname-value-scope/enumeration	schema	libxml2	schema-valid	
+project/namespaces/deferred-qname-value-scope/enumeration	schema	xerces	schema-valid	
+project/namespaces/deferred-qname-value-scope/enumeration	schema	xmlschema	schema-valid	
+project/namespaces/deferred-qname-value-scope/enumeration	undeclared-default	dotnet	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	undeclared-default	libxml2	invalid	enumeration-undeclared-default.xml:1: element root: Schemas validity error : Element '{urn:t}root': [facet 'enumeration'] The value 'd' is not an element of the set {'{urn:restriction}urn:restriction', '{urn:own}urn:own', '{urn:own-default}urn:own-default', '{}', '{urn:t}urn:t'}.
+project/namespaces/deferred-qname-value-scope/enumeration	undeclared-default	xerces	valid	
+project/namespaces/deferred-qname-value-scope/enumeration	undeclared-default	xmlschema	invalid	line None: value must be one of ['{urn:outer}a', '{urn:outer}b', '{urn:t}c', '{urn:t}d', '{urn:t}e'] (path /t:root)
+project/namespaces/deferred-qname-value-scope/fixed-list	absent	dotnet	valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	absent	libxml2	valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	absent	xerces	valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	absent	xmlschema	invalid	line None: attribute list='p:x': unmapped prefix 'p' in a QName (path /t:root)
+project/namespaces/deferred-qname-value-scope/fixed-list	matching	dotnet	invalid	fixed-list-matching.xml:1:76: The value of the 'list' attribute does not equal its fixed value.
+project/namespaces/deferred-qname-value-scope/fixed-list	matching	libxml2	valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	matching	xerces	valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	matching	xmlschema	invalid	line None: attribute 'list' has a fixed value 'p:x q:y z p:x' (path /t:root)
+project/namespaces/deferred-qname-value-scope/fixed-list	no-namespace-of-inherited-default	dotnet	valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	no-namespace-of-inherited-default	libxml2	invalid	fixed-list-no-namespace-of-inherited-default.xml:1: element root: Schemas validity error : Element '{urn:t}root', attribute 'list': The value 'o:x k:y z o:x' does not match the fixed value constraint 'p:x q:y z p:x'.
+project/namespaces/deferred-qname-value-scope/fixed-list	no-namespace-of-inherited-default	xerces	invalid	fixed-list-no-namespace-of-inherited-default.xml:1:82: cvc-complex-type.3.1: Value 'o:x k:y z o:x' of attribute 'list' of element 't:root' is not valid with respect to the corresponding attribute use. Attribute 'list' has a fixed value of 'p:x q:y z p:x'.
+project/namespaces/deferred-qname-value-scope/fixed-list	no-namespace-of-inherited-default	xmlschema	invalid	line None: attribute 'list' has a fixed value 'p:x q:y z p:x' (path /t:root)
+project/namespaces/deferred-qname-value-scope/fixed-list	other-binding-of-own-prefix	dotnet	invalid	fixed-list-other-binding-of-own-prefix.xml:1:79: The value of the 'list' attribute does not equal its fixed value.
+project/namespaces/deferred-qname-value-scope/fixed-list	other-binding-of-own-prefix	libxml2	invalid	fixed-list-other-binding-of-own-prefix.xml:1: element root: Schemas validity error : Element '{urn:t}root', attribute 'list': The value 'o:x k:y d:z o:x' does not match the fixed value constraint 'p:x q:y z p:x'.
+project/namespaces/deferred-qname-value-scope/fixed-list	other-binding-of-own-prefix	xerces	invalid	fixed-list-other-binding-of-own-prefix.xml:1:103: cvc-complex-type.3.1: Value 'o:x k:y d:z o:x' of attribute 'list' of element 't:root' is not valid with respect to the corresponding attribute use. Attribute 'list' has a fixed value of 'p:x q:y z p:x'.
+project/namespaces/deferred-qname-value-scope/fixed-list	other-binding-of-own-prefix	xmlschema	invalid	line None: attribute 'list' has a fixed value 'p:x q:y z p:x' (path /t:root)
+project/namespaces/deferred-qname-value-scope/fixed-list	outer-binding-of-rebound-prefix	dotnet	invalid	fixed-list-outer-binding-of-rebound-prefix.xml:1:77: The value of the 'list' attribute does not equal its fixed value.
+project/namespaces/deferred-qname-value-scope/fixed-list	outer-binding-of-rebound-prefix	libxml2	invalid	fixed-list-outer-binding-of-rebound-prefix.xml:1: element root: Schemas validity error : Element '{urn:t}root', attribute 'list': The value 'o:x k:y d:z o:x' does not match the fixed value constraint 'p:x q:y z p:x'.
+project/namespaces/deferred-qname-value-scope/fixed-list	outer-binding-of-rebound-prefix	xerces	invalid	fixed-list-outer-binding-of-rebound-prefix.xml:1:101: cvc-complex-type.3.1: Value 'o:x k:y d:z o:x' of attribute 'list' of element 't:root' is not valid with respect to the corresponding attribute use. Attribute 'list' has a fixed value of 'p:x q:y z p:x'.
+project/namespaces/deferred-qname-value-scope/fixed-list	outer-binding-of-rebound-prefix	xmlschema	invalid	line None: attribute 'list' has a fixed value 'p:x q:y z p:x' (path /t:root)
+project/namespaces/deferred-qname-value-scope/fixed-list	schema	dotnet	schema-valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	schema	libxml2	schema-valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	schema	xerces	schema-valid	
+project/namespaces/deferred-qname-value-scope/fixed-list	schema	xmlschema	schema-valid	
+project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix	schema	dotnet	schema-invalid	fixed-list-one-unbound-prefix.xsd:5:4: The value 'p:x q:y' is invalid according to its schema type 'names' - 'q' is an undeclared prefix.
+project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix	schema	libxml2	schema-invalid	fixed-list-one-unbound-prefix.xsd:5: element attribute: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}attribute': 'q:y' is not a valid value of the atomic type 'xs:QName'.
+project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix	schema	xerces	schema-invalid	fixed-list-one-unbound-prefix.xsd:5:59: UndeclaredPrefix: Cannot resolve 'q:y' as a QName: the prefix 'q' is not declared.
+project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix	schema	xmlschema	schema-valid	
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-child	schema	dotnet	schema-invalid	prefix-declared-by-child.xsd:4:8: The Enumeration constraining facet is invalid - 'p' is an undeclared prefix.
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-child	schema	libxml2	schema-invalid	prefix-declared-by-child.xsd:4: element enumeration: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}enumeration': 'p:a' is not a valid value of the atomic type 'xs:QName'.
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-child	schema	xerces	schema-invalid	prefix-declared-by-child.xsd:3:37: enumeration-valid-restriction: Enumeration value 'p:a' is not in the value space of the base type, QName.
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-child	schema	xmlschema	schema-valid	
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling	schema	dotnet	schema-invalid	prefix-declared-by-sibling.xsd:5:8: The Enumeration constraining facet is invalid - 'p' is an undeclared prefix.
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling	schema	libxml2	schema-invalid	prefix-declared-by-sibling.xsd:5: element enumeration: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}enumeration': 'p:b' is not a valid value of the atomic type 'xs:QName'.
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling	schema	xerces	schema-invalid	prefix-declared-by-sibling.xsd:3:37: enumeration-valid-restriction: Enumeration value 'p:b' is not in the value space of the base type, QName.
+project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling	schema	xmlschema	schema-valid	
+project/namespaces/deferred-qname-value-scope/string-default	absent	dotnet	valid	
+project/namespaces/deferred-qname-value-scope/string-default	absent	libxml2	valid	
+project/namespaces/deferred-qname-value-scope/string-default	absent	xerces	valid	
+project/namespaces/deferred-qname-value-scope/string-default	absent	xmlschema	valid	
+project/namespaces/deferred-qname-value-scope/string-default	schema	dotnet	schema-valid	
+project/namespaces/deferred-qname-value-scope/string-default	schema	libxml2	schema-valid	
+project/namespaces/deferred-qname-value-scope/string-default	schema	xerces	schema-valid	
+project/namespaces/deferred-qname-value-scope/string-default	schema	xmlschema	schema-valid	
 project/namespaces/exact-uri-identity/attributes	host-case	dotnet	valid	
 project/namespaces/exact-uri-identity/attributes	host-case	libxml2	valid	
 project/namespaces/exact-uri-identity/attributes	host-case	xerces	valid	

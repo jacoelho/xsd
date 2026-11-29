@@ -475,11 +475,6 @@ func (r *Reader) ErrorPos(err error) (line, column int) {
 	return r.DiagnosticPos()
 }
 
-// Context captures an immutable namespace view for semantic QName work. The
-// captured view remains valid after the matching element closes or Reader is
-// reset.
-func (r *Reader) Context() Context { return r.ns.Context() }
-
 // Lookup resolves a namespace prefix in the current namespace frame.
 func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefix) }
 

@@ -1866,6 +1866,11 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 - xmlschema accepts a default on a reference to a fixed declaration, and
   resolves the prefix of a reference's fixed QName in the instance element's
   namespace scope instead of the reference's.
+- xmlschema resolves the prefixes of an absent attribute's fixed QName list in
+  the instance element's namespace scope, and accepts a fixed QName list with a
+  prefix the schema does not bind.
+- .NET gives an unprefixed item of a fixed QName list no namespace, whatever
+  default namespace is in scope at its tag.
 - .NET, xmlschema and libxml2 compare a string fixed value after the `xsi:type`
   token normalization.
 - libxml2 ignores `fixed` on an attribute reference at instance time (a
@@ -1888,7 +1893,8 @@ Cases: `project/attributes/conformance-global-fixed-qname`,
 `project/content-models/properties-fixed-value-controls`,
 `project/content-models/properties-fixed-value-opponent`,
 `project/empty-attribute-reference-default`, `project/empty-attribute-reference-fixed`,
-`project/fixed-constraint-actual-whitespace` and
+`project/fixed-constraint-actual-whitespace`,
+`project/namespaces/deferred-qname-value-scope/fixed-list*` and
 `project/prohibited-no-component-reference-fixed-mismatch-optional`.
 
 ## I-031 — identity-constraint tables and keyref resolution
@@ -2214,7 +2220,12 @@ NaN equals itself, and a float literal denotes the nearest float value
 (`0.100000001` and `0.1` are the same float). NOTATION and QName values are
 expanded names: schema literals resolve in schema scope and instance values in
 instance scope, including the default namespace for an unprefixed NOTATION
-value.
+value. The schema scope of a literal is the in-scope namespaces of the element
+that carries it
+([QName Interpretation](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname)):
+the prefix bindings and the default namespace in force at its `xs:enumeration`
+start tag. A prefix bound only by a child or a sibling of that tag is not in
+scope, and the literal is then not a QName.
 
 A timezoned temporal value is its normalized instant, so
 `2000-01-01T13:00:00+01:00` equals `2000-01-01T12:00:00Z`. A value without a
@@ -2239,6 +2250,17 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 - libxml2 ignores the default namespace for an unprefixed NOTATION value, keeps
   a dateTime hour 24 distinct from the next day's midnight and does not
   normalize a zoned `time` for equality.
+- .NET gives an unprefixed QName literal no namespace, whatever default
+  namespace is in scope at its tag.
+- xmlschema resolves every QName literal with the namespace declarations of the
+  `xs:schema` element, ignoring those of the elements between, and accepts a
+  literal whose prefix is not bound.
+- libxml2 gives a QName literal under `xmlns=""` the empty namespace name and
+  equates it only with an instance value that is itself under `xmlns=""`.
+  Minimal reproduction: `<xs:enumeration value="d" xmlns=""/>` in a schema
+  whose default namespace is its target namespace rejects `d` in an instance
+  with no default namespace and accepts it once the instance element carries
+  `xmlns=""`.
 - Xerces-J gives the project result in every case listed.
 
 Cases: `project/datatypes/enumeration/large-group-decimal-list-value-space`,
@@ -2248,8 +2270,10 @@ Cases: `project/datatypes/enumeration/large-group-decimal-list-value-space`,
 `project/datatypes/enumeration/large-group-temporal-union-members`,
 `project/datatypes/enumeration/large-group-temporal-zones`,
 `project/datatypes/lists/conformance-multiplicity-and-order-enumeration`,
-`project/datatypes/notation/envelopes-namespace-enumeration-consumers` and
-`project/datatypes/temporal/midnight-year-rollover`.
+`project/datatypes/notation/envelopes-namespace-enumeration-consumers`,
+`project/datatypes/temporal/midnight-year-rollover`,
+`project/namespaces/deferred-qname-value-scope/enumeration` and
+`project/namespaces/deferred-qname-value-scope/prefix-declared-by-*`.
 
 ## I-038 — restriction steps read the base's effective facets
 

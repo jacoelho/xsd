@@ -6,7 +6,6 @@ import (
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/xmlstream"
 
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -19,14 +18,15 @@ type schemaNode struct {
 	semantic schemaSemanticSource
 	doc      *schemaDocument
 	local    string
-	// namespace is retained only for deferred QName-valued literals (default,
-	// fixed and enumeration values); schema QName attributes and identity XPath
-	// names are resolved at admission.
-	namespace xmlstream.Context
-	children  []schemaNodeID
-	line      int
-	column    int
-	id        schemaNodeID
+	children []schemaNodeID
+	line     int
+	column   int
+	id       schemaNodeID
+	// valueNamespaces is the scope of the node's deferred QName-valued
+	// literals (default, fixed and enumeration values), or zero when it has
+	// none; schema QName attributes and identity XPath names are resolved at
+	// admission.
+	valueNamespaces valueNamespacesID
 	// text locates the node's first character that is not XML whitespace;
 	// line 0 means the node has no such text.
 	text schemaTextPosition
@@ -101,10 +101,10 @@ func (n *schemaNode) resolveQName(lexical string) (xml.Name, error) {
 		return xml.Name{}, err
 	}
 	if parts.Prefix == "" {
-		ns, _ := n.namespace.Lookup("")
+		ns, _ := n.lookupValuePrefix("")
 		return xml.Name{Space: ns, Local: parts.Local}, nil
 	}
-	ns, ok := n.namespace.Lookup(parts.Prefix)
+	ns, ok := n.lookupValuePrefix(parts.Prefix)
 	if !ok {
 		return xml.Name{}, schemaCompileAt(n, xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(parts.Prefix))
 	}

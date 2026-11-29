@@ -14,13 +14,16 @@ import (
 )
 
 type schemaDocument struct {
-	root       *schemaNode
-	arena      []*schemaNode
-	name       string
-	key        string
-	defaults   schemaDefaults
-	references []schemaReference
-	nodes      int
+	root  *schemaNode
+	arena []*schemaNode
+	// valueNamespaces holds the namespace scopes of deferred QName values;
+	// a node names its scope by valueNamespacesID.
+	valueNamespaces []valueNamespaces
+	name            string
+	key             string
+	defaults        schemaDefaults
+	references      []schemaReference
+	nodes           int
 }
 
 func (d *schemaDocument) node(id schemaNodeID) *schemaNode {
@@ -137,9 +140,11 @@ func schemaAttributeCollapses(element xml.Name, local string) bool {
 }
 
 type schemaSyntaxNode struct {
-	doc    *schemaDocument
-	Name   xml.Name
-	NS     xmlstream.Context
+	doc  *schemaDocument
+	Name xml.Name
+	// scope is the reader positioned on this start tag. It resolves the
+	// prefixes in scope there and is nil once the start tag is admitted.
+	scope  *xmlstream.Reader
 	Attrs  []schemaAttribute
 	Line   int
 	Column int
@@ -248,10 +253,10 @@ func (n *schemaSyntaxNode) resolveQName(lexical string) (xml.Name, error) {
 		return xml.Name{}, err
 	}
 	if parts.Prefix == "" {
-		ns, _ := n.NS.Lookup("")
+		ns, _ := n.scope.Lookup("")
 		return xml.Name{Space: ns, Local: parts.Local}, nil
 	}
-	ns, ok := n.NS.Lookup(parts.Prefix)
+	ns, ok := n.scope.Lookup(parts.Prefix)
 	if !ok {
 		return xml.Name{}, schemaCompileAt(n, xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(parts.Prefix))
 	}

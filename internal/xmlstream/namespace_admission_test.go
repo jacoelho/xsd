@@ -23,7 +23,6 @@ func TestNamespaceAdmissionAcrossAttributeFreeChildren(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	context := ns.Context()
 	for range 8 {
 		child := StartElement{Name: xml.Name{Space: "p", Local: "child"}}
 		childFrame, element, childErr := ns.StartStream(&child, &values)
@@ -61,12 +60,6 @@ func TestNamespaceAdmissionAcrossAttributeFreeChildren(t *testing.T) {
 	if endErr := ns.endForTest(rootFrame, lexicalOf(root.Name)); endErr != nil {
 		t.Fatal(endErr)
 	}
-	ns.Reset(64)
-	for prefix, want := range map[string]string{"": "urn:default", "p": "urn:prefix"} {
-		if got, ok := context.Lookup(prefix); !ok || got != want {
-			t.Fatalf("retained context %q = %q/%v, want %q", prefix, got, ok, want)
-		}
-	}
 }
 
 func TestNamespaceAliasFailureThenAttributeFreeAndAttributedSiblings(t *testing.T) {
@@ -81,7 +74,6 @@ func TestNamespaceAliasFailureThenAttributeFreeAndAttributedSiblings(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	context := ns.Context()
 	wide := StartElement{Name: xml.Name{Space: "p", Local: "wide"}}
 	for i := range 17 {
 		wide.Attr = append(wide.Attr, Attr{Name: xml.Name{Space: "p", Local: "a" + strconv.Itoa(i)}, value: "wide"})
@@ -135,9 +127,6 @@ func TestNamespaceAliasFailureThenAttributeFreeAndAttributedSiblings(t *testing.
 				if got, ok := ns.Lookup(prefix); !ok || got != "urn:parent" {
 					t.Fatalf("parent binding %s = %q/%v", prefix, got, ok)
 				}
-				if got, ok := context.Lookup(prefix); !ok || got != "urn:parent" {
-					t.Fatalf("retained binding %s = %q/%v", prefix, got, ok)
-				}
 			}
 			for _, width := range []int{0, 1, 17} {
 				child := StartElement{Name: xml.Name{Space: "p", Local: "child"}}
@@ -161,12 +150,6 @@ func TestNamespaceAliasFailureThenAttributeFreeAndAttributedSiblings(t *testing.
 	}
 	if err := ns.endForTest(rootFrame, lexicalOf(root.Name)); err != nil {
 		t.Fatal(err)
-	}
-	ns.Reset(64)
-	for _, prefix := range []string{"p", "q"} {
-		if got, ok := context.Lookup(prefix); !ok || got != "urn:parent" {
-			t.Fatalf("retained binding after Reset %s = %q/%v", prefix, got, ok)
-		}
 	}
 }
 

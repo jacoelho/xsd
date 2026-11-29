@@ -120,10 +120,10 @@ func (n *schemaNode) ChildrenForTest() []*schemaNode {
 // isolation tests. Nodes without deferred QName interpretation intentionally
 // return no bindings.
 func (n *schemaNode) NamespaceLookupForTest(prefix string) (string, bool) {
-	if n == nil {
+	if n == nil || n.valueNamespaces == 0 {
 		return "", false
 	}
-	return n.namespace.Lookup(prefix)
+	return n.lookupValuePrefix(prefix)
 }
 
 // FreezeCompilerRuntimeForTest freezes a compiler runtime for white-box tests.

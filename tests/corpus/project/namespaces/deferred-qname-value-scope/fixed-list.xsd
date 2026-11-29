@@ -1,0 +1,10 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:t" xmlns:p="urn:outer" targetNamespace="urn:t">
+  <xs:simpleType name="names">
+    <xs:list itemType="xs:QName"/>
+  </xs:simpleType>
+  <xs:element name="root">
+    <xs:complexType xmlns:p="urn:type">
+      <xs:attribute name="list" type="names" fixed="p:x q:y z p:x" xmlns:q="urn:q"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -44,7 +44,7 @@ The package graph follows capability ownership:
 | Module | Authoritative responsibility |
 | --- | --- |
 | `internal/source` | Bounded acquisition, source identity, explicit reference resolution, and cleanup |
-| `internal/xmlstream` | XML 1.0 tokenization, namespace admission, borrowed data, and retained namespace contexts |
+| `internal/xmlstream` | XML 1.0 tokenization, namespace admission, and borrowed data |
 | `internal/schema` | Typed schema sources, closed source graph, component compilation, private construction state, and immutable schema reads |
 | `internal/value` | XSD lexical admission, values, type derivation, facets, typed equality, and value scratch |
 | `internal/xsdregex` | XSD regular-expression syntax, bounded compilation, and matching |
@@ -379,7 +379,11 @@ tag: prefixes resolve against that tag's namespace scope, and an unprefixed
 name test has no namespace whatever the including target namespace. Path
 names are interned when the identity constraint compiles, so a
 `MaxSchemaNames` breach on a path name is a compile diagnostic at the selector
-or field, after every syntax diagnostic.
+or field, after every syntax diagnostic. A `default`, `fixed` or enumeration
+`value` holds QNames only if its type says so, which is known when the type
+compiles and the tag's namespace scope is gone; the tag copies the default
+namespace and the binding of each prefix those values spell
+(`valueNamespaces`), and compilation resolves the values from that copy.
 
 `internal/schema`, `internal/value` and `internal/validate` export only
 identifiers consumed outside their package: for schema the published read
@@ -827,8 +831,10 @@ instance validation, and formatting share one `Reader` contract:
   the five `BenchmarkIdentityDispatchFirstUse` rows, neither resolved
   from noise. A reader whose cache owns its 512 spellings retains about
   8 KiB more with symbols attached.
-- `Context` values are immutable and outlive frame close and `Reset`; consumers
-  use them for QName resolution after the element is gone.
+- A namespace binding is readable only while its element is open
+  (`Reader.Lookup`), in time independent of the number of declarations in
+  scope; the reader keeps no binding of a closed element. A consumer that
+  needs one later copies it while the start tag is current.
 - Relative namespace names are an admitted extension and keep their spelling.
 
 ## Data Flow
@@ -1270,8 +1276,8 @@ graph preserves these ownership rules:
   Storing complete paths with namespace and local-name strings beside the
   interned paths was rejected because it allocated each path twice; the tag
   keeps only each branch's form and one slice of name tests per node, the
-  compiler allocates the interned paths once, and no namespace context is kept
-  for a selector or field (`schemaNodeNeedsDeferredQNameContext`).
+  compiler allocates the interned paths once, and a selector or field keeps no
+  namespace binding.
 - Interning the name tests into paths stored in the parsed document was
   rejected: the document is immutable and shared by chameleon views, and a
   second compiler of the same document would find the first compiler's name
@@ -1717,6 +1723,15 @@ graph preserves these ownership rules:
 
 ### XML Stream And Namespaces
 
+- Publishing an immutable view of every binding in scope, kept by the schema
+  parser for the values it resolves after the element closes, was rejected: a
+  lookup in the view walked the declarations in scope, uncharged, so a schema
+  with 30,000 declarations in scope and 200,000 QNames in a `memberTypes`
+  list or in QName enumerations took 14 seconds to compile, and one published
+  view made the reader keep every binding of the document. Bounding the
+  declarations in scope with another limit was rejected because it leaves the
+  walk in place and adds an option; the schema parser resolves at the start
+  tag and copies only the bindings its deferred values spell.
 - Checking only named token types or immediate selectors for borrowed-data
   retention was rejected because borrowed fields and aliases lose that type;
   intraprocedural provenance closes the gap without SSA.

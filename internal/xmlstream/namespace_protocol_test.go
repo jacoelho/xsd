@@ -130,34 +130,3 @@ func TestNamespaceDefaultLookupUsesShadowAndRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
-func TestNamespaceContextRetainsDefaultBindingAfterStackMutation(t *testing.T) {
-	var namespaceStack stack
-	var values cache
-	rootStart := StartElement{
-		Name: xml.Name{Local: "root"},
-		Attr: []Attr{{Name: xml.Name{Local: "xmlns"}, value: "urn:root"}},
-	}
-	rootFrame, _, err := namespaceStack.StartStream(&rootStart, &values)
-	if err != nil {
-		t.Fatal(err)
-	}
-	context := namespaceStack.Context()
-	childStart := StartElement{
-		Name: xml.Name{Local: "child"},
-		Attr: []Attr{{Name: xml.Name{Local: "xmlns"}, value: "urn:child"}},
-	}
-	childFrame, _, err := namespaceStack.StartStream(&childStart, &values)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := namespaceStack.endForTest(childFrame, lexicalOf(childStart.Name)); err != nil {
-		t.Fatal(err)
-	}
-	if uri, ok := context.Lookup(""); !ok || uri != "urn:root" {
-		t.Fatalf("captured default namespace = %q, %v", uri, ok)
-	}
-	if err := namespaceStack.endForTest(rootFrame, lexicalOf(rootStart.Name)); err != nil {
-		t.Fatal(err)
-	}
-}

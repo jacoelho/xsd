@@ -269,7 +269,9 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame, l
 	frame.node = node
 	if node != nil {
 		frame.syntax.buildSemanticSource(node, &values)
+		node.valueNamespaces = s.doc.retainValueNamespaces(s.parser, node.local, frame.syntax.Attrs)
 	}
+	frame.syntax.scope = nil
 	return nil
 }
 
@@ -288,7 +290,7 @@ func (s *typedSchemaParseState) startSyntax(start xmlstream.StartElement, line, 
 	return schemaSyntaxNode{
 		doc:    s.doc,
 		Name:   start.Name,
-		NS:     s.parser.Context(),
+		scope:  s.parser,
 		Attrs:  attrs,
 		Line:   line,
 		Column: col,
@@ -344,12 +346,11 @@ func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchem
 		return nil, schemaParseAt(line, col, xsderrors.CodeSchemaLimit, err.Error(), err)
 	}
 	node := &schemaNode{
-		doc:       s.doc,
-		id:        id,
-		local:     name.Local,
-		line:      line,
-		column:    col,
-		namespace: s.parser.Context(),
+		doc:    s.doc,
+		id:     id,
+		local:  name.Local,
+		line:   line,
+		column: col,
 	}
 	s.doc.arena = append(s.doc.arena, node)
 	s.attachTypedNode(node, parent)
@@ -521,9 +522,6 @@ func (s *typedSchemaParseState) end(line, col int) error {
 // element precedes its end tag, so a text violation wins over a missing
 // required child.
 func completeTypedNode(frame *typedSchemaParseFrame) error {
-	if !schemaNodeNeedsDeferredQNameContext(frame.node, frame.syntax.Attrs) {
-		frame.node.namespace = xmlstream.Context{}
-	}
 	if err := rejectInvalidSchemaTextTyped(frame.node); err != nil {
 		return err
 	}
@@ -531,33 +529,6 @@ func completeTypedNode(frame *typedSchemaParseFrame) error {
 		return nil
 	}
 	return frame.orders.rejectMissingChild(frame.order, frame.node)
-}
-
-// schemaNodeNeedsDeferredQNameContext identifies source values whose QName
-// interpretation is intentionally deferred until the owning type is compiled:
-// value constraints and enumeration values. Schema QName attributes and
-// selector and field paths are resolved while the element is active, so their
-// namespace bindings do not need to survive admission.
-func schemaNodeNeedsDeferredQNameContext(n *schemaNode, attrs []schemaAttribute) bool {
-	if n == nil {
-		return false
-	}
-	has := func(local string) bool {
-		for _, attr := range attrs {
-			if attr.Name.Space == "" && attr.Name.Local == local {
-				return true
-			}
-		}
-		return false
-	}
-	switch n.local {
-	case vocab.XSDElemElement, vocab.XSDElemAttribute:
-		return has(vocab.XSDAttrDefault) || has(vocab.XSDAttrFixed)
-	case vocab.XSDFacetEnumeration:
-		return has(vocab.XSDAttrValue)
-	default:
-		return false
-	}
 }
 
 func rejectInvalidSchemaTextTyped(n *schemaNode) error {

@@ -33,7 +33,6 @@ func TestReaderAdmitsNamespacesAndCompletesDocument(t *testing.T) {
 	if got := rootToken.Start.Attr[0].Name; got != (xml.Name{Space: vocab.XMLNSNamespaceURI, Local: "p"}) {
 		t.Fatalf("namespace attribute = %+v", got)
 	}
-	context := reader.Context()
 
 	childToken := mustNextToken(t, &reader)
 	childFrame, child, err := reader.Start()
@@ -46,8 +45,8 @@ func TestReaderAdmitsNamespacesAndCompletesDocument(t *testing.T) {
 	if got := childToken.Start.Attr[0].Name; got != (xml.Name{Space: "urn:test", Local: "id"}) {
 		t.Fatalf("expanded attribute = %+v", got)
 	}
-	if got, ok := context.Lookup("p"); !ok || got != "urn:test" {
-		t.Fatalf("captured context Lookup(p) = %q, %v", got, ok)
+	if got, ok := reader.Lookup("p"); !ok || got != "urn:test" {
+		t.Fatalf("Lookup(p) under the child = %q, %v", got, ok)
 	}
 	_ = mustNextToken(t, &reader)
 	if err := reader.MatchEnd(childFrame); err != nil {

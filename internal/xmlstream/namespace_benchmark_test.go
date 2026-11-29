@@ -11,37 +11,31 @@ import (
 func BenchmarkNamespaceAdmissionChurn(b *testing.B) {
 	for _, depth := range []int{16, 64, 256} {
 		for _, declarations := range []namespaceBenchmarkDeclarationMode{namespaceBenchmarkNoDeclarations, namespaceBenchmarkDeclarations} {
-			for _, persistent := range []bool{false, true} {
-				name := fmt.Sprintf("depth_%d/%s/persistent_%t", depth, declarations, persistent)
-				b.Run(name, func(b *testing.B) {
-					starts := namespaceBenchmarkStarts(depth, declarations)
-					lexicalAttrs := namespaceBenchmarkLexicalAttrs(starts)
-					frames := make([]frame, depth)
-					contexts := make([]Context, depth)
-					var namespaceStack stack
-					var values cache
-					b.ReportAllocs()
-					for b.Loop() {
-						restoreNamespaceBenchmarkLexicalAttrs(starts, lexicalAttrs)
-						namespaceStack.Reset(depth * 2)
-						for i := range starts {
-							admitted, _, err := namespaceStack.StartStream(&starts[i], &values)
-							if err != nil {
-								b.Fatal(err)
-							}
-							frames[i] = admitted
-							if persistent {
-								contexts[i] = namespaceStack.Context()
-							}
+			name := fmt.Sprintf("depth_%d/%s", depth, declarations)
+			b.Run(name, func(b *testing.B) {
+				starts := namespaceBenchmarkStarts(depth, declarations)
+				lexicalAttrs := namespaceBenchmarkLexicalAttrs(starts)
+				frames := make([]frame, depth)
+				var namespaceStack stack
+				var values cache
+				b.ReportAllocs()
+				for b.Loop() {
+					restoreNamespaceBenchmarkLexicalAttrs(starts, lexicalAttrs)
+					namespaceStack.Reset(depth * 2)
+					for i := range starts {
+						admitted, _, err := namespaceStack.StartStream(&starts[i], &values)
+						if err != nil {
+							b.Fatal(err)
 						}
-						for _, admitted := range slices.Backward(frames) {
-							if err := namespaceStack.endForTest(admitted, lexicalName{Local: "e"}); err != nil {
-								b.Fatal(err)
-							}
+						frames[i] = admitted
+					}
+					for _, admitted := range slices.Backward(frames) {
+						if err := namespaceStack.endForTest(admitted, lexicalName{Local: "e"}); err != nil {
+							b.Fatal(err)
 						}
 					}
-				})
-			}
+				}
+			})
 		}
 	}
 }
@@ -173,7 +167,6 @@ type scratchOppFixture struct {
 	namespaces stack
 	values     cache
 	parent     frame
-	saved      Context
 	events     []scratchOppEvent
 }
 
@@ -202,8 +195,6 @@ func BenchmarkNamespaceScratchLifecycle(b *testing.B) {
 			if err := fixture.namespaces.endForTest(fixture.parent, lexicalName{Local: "root"}); err != nil {
 				b.Fatal(err)
 			}
-			fixture.namespaces.Reset(64)
-			assertScratchOppContext(b, fixture.saved)
 		})
 	}
 }
@@ -223,7 +214,6 @@ func newScratchOppFixture(b *testing.B, widths []int, failure string) scratchOpp
 		b.Fatalf("root name = %#v", name)
 	}
 	fixture.parent = parent
-	fixture.saved = fixture.namespaces.Context()
 	if failure != "" {
 		attrs := []Attr{
 			{Name: xml.Name{Space: "xmlns", Local: "p"}, value: "urn:shadow"},
@@ -290,8 +280,7 @@ func (fixture *scratchOppFixture) run(b *testing.B, verify bool) {
 			if matchErr := fixture.namespaces.matchEndForTest(fixture.parent, lexicalName{Local: "root"}); matchErr != nil {
 				b.Fatal(matchErr)
 			}
-			assertScratchOppContext(b, fixture.namespaces.Context())
-			assertScratchOppContext(b, fixture.saved)
+			assertScratchOppParentBindings(b, &fixture.namespaces)
 		}
 	}
 }
@@ -321,11 +310,11 @@ func assertScratchOppSuccess(b *testing.B, event *scratchOppEvent, start StartEl
 	}
 }
 
-func assertScratchOppContext(b *testing.B, context Context) {
+func assertScratchOppParentBindings(b *testing.B, namespaces *stack) {
 	b.Helper()
 	for _, prefix := range []string{"p", "q"} {
-		if uri, ok := context.Lookup(prefix); !ok || uri != scratchOppParentURI {
-			b.Fatalf("context prefix %q = %q/%t", prefix, uri, ok)
+		if uri, ok := namespaces.Lookup(prefix); !ok || uri != scratchOppParentURI {
+			b.Fatalf("prefix %q = %q/%t", prefix, uri, ok)
 		}
 	}
 }

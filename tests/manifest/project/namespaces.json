@@ -822,6 +822,504 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/namespaces/deferred-qname-value-scope/enumeration",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/namespaces/deferred-qname-value-scope/enumeration.xsd",
+        "description": "A QName enumeration literal is resolved with the namespace declarations in scope at its own xs:enumeration start tag: a prefix rebound by an ancestor or by the tag itself, and a default namespace inherited, redeclared or undeclared there.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname",
+          "clause": "QName Interpretation in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "ancestor-rebinding",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-ancestor-rebinding.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "own-prefix",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-own-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "own-default",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-own-default.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            },
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "undeclared-default",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-undeclared-default.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            },
+            "libxml2": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "inherited-default",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-inherited-default.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "outer-binding-of-rebound-prefix",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-outer-binding-of-rebound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "parent-binding-of-own-prefix",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-parent-binding-of-own-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "inherited-default-of-own-default",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-inherited-default-of-own-default.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "inherited-default-of-undeclared-default",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-inherited-default-of-undeclared-default.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "no-namespace-of-inherited-default",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-no-namespace-of-inherited-default.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-037--enumeration-compares-values",
+            "clause": "Schema-scope QName literals in I-037 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-ancestor-rebinding.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-own-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-own-default.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-undeclared-default.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-inherited-default.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-outer-binding-of-rebound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-parent-binding-of-own-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-inherited-default-of-own-default.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-inherited-default-of-undeclared-default.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/enumeration-no-namespace-of-inherited-default.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/deferred-qname-value-scope/fixed-list",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/namespaces/deferred-qname-value-scope/fixed-list.xsd",
+        "description": "Each QName of a fixed list value is resolved with the namespace declarations in scope at the start tag of the xs:attribute that carries it, whatever the number of prefixes the value spells.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname",
+          "clause": "QName Interpretation in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "matching",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-matching.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-030--value-constraints-compare-values",
+            "clause": "Expanded-name comparison of fixed QNames in I-030 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-030"
+            },
+            "xmlschema": {
+              "record": "I-030"
+            }
+          }
+        },
+        {
+          "testName": "absent",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-absent.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-030--value-constraints-compare-values",
+            "clause": "Expanded-name comparison of fixed QNames in I-030 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-030"
+            }
+          }
+        },
+        {
+          "testName": "outer-binding-of-rebound-prefix",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-outer-binding-of-rebound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-030--value-constraints-compare-values",
+            "clause": "Expanded-name comparison of fixed QNames in I-030 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "other-binding-of-own-prefix",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-other-binding-of-own-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-030--value-constraints-compare-values",
+            "clause": "Expanded-name comparison of fixed QNames in I-030 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "no-namespace-of-inherited-default",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-no-namespace-of-inherited-default.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-030--value-constraints-compare-values",
+            "clause": "Expanded-name comparison of fixed QNames in I-030 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-030"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-matching.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-absent.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-outer-binding-of-rebound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-other-binding-of-own-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-no-namespace-of-inherited-default.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/deferred-qname-value-scope/string-default",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/namespaces/deferred-qname-value-scope/string-default.xsd",
+        "description": "A default whose type reads no namespace bindings may spell an undeclared prefix.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/deferred-qname-value-scope/string-default.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname",
+          "clause": "QName Interpretation in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "absent",
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/string-default-absent.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname",
+            "clause": "QName Interpretation in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/string-default.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/string-default-absent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/deferred-qname-value-scope/prefix-declared-by-child",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/namespaces/deferred-qname-value-scope/prefix-declared-by-child.xsd",
+        "description": "A prefix declared only by a child of the xs:enumeration is not in scope for its value.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/deferred-qname-value-scope/prefix-declared-by-child.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname",
+          "clause": "QName Interpretation in XML Schema Part 1"
+        },
+        "differences": {
+          "xmlschema": {
+            "record": "I-037"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/prefix-declared-by-child.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling.xsd",
+        "description": "A prefix declared only by an earlier sibling xs:enumeration is not in scope for a later value.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname",
+          "clause": "QName Interpretation in XML Schema Part 1"
+        },
+        "differences": {
+          "xmlschema": {
+            "record": "I-037"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/prefix-declared-by-sibling.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix.xsd",
+        "description": "A fixed QName list with one bound and one unbound prefix is not a value of its type.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname",
+          "clause": "QName Interpretation in XML Schema Part 1"
+        },
+        "differences": {
+          "xmlschema": {
+            "record": "I-030"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/namespaces/deferred-qname-value-scope/fixed-list-one-unbound-prefix.xsd",
+          "role": "principal"
+        }
+      ]
     }
   ]
 }
