@@ -160,8 +160,10 @@ func validRuntimeID(id uint32, n int) bool {
 	return id != invalidID && validUint32Index(id, n)
 }
 
-func validRuntimeIDTableLength(n int) bool {
-	return n >= 0 && uint64(n) <= uint64(invalidID)
+// validIDTableLength reports whether a table of n rows holds no row whose ID
+// is limit or above.
+func validIDTableLength(n int, limit uint32) bool {
+	return n >= 0 && uint64(n) <= uint64(limit)
 }
 
 type typeKind uint8
@@ -306,6 +308,10 @@ func (rt *Schema) ResolveName(ns, local string) RuntimeName {
 // unknownNameSymbol is the symbol of a name the name table does not intern.
 // Every other symbol is the name's ID plus one, so no symbol is zero.
 const unknownNameSymbol = ^uint32(0)
+
+// nameIDLimit is the first ID no namespace or local name takes, so that no
+// name's symbol is unknownNameSymbol.
+const nameIDLimit = unknownNameSymbol - 1
 
 // NamespaceSymbol returns the symbol of a namespace name for ResolveSymbols;
 // the empty string names no namespace.

@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
@@ -51,4 +52,34 @@ func TestResolveSymbolsReturnsWhatResolveNameReturns(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNamesWithTheLargestAllocatedIDsResolveBySymbol(t *testing.T) {
+	if strconv.IntSize <= 32 {
+		t.Skip("the largest name IDs need a 64-bit int")
+	}
+	rt := &Schema{program: schemaProgram{Names: nameReadView{
+		nsIndex:    map[string]namespaceID{"urn:last": largestNameID(t, nextNamespaceID)},
+		localIndex: map[string]localNameID{"last": largestNameID(t, nextLocalNameID)},
+	}}}
+	want := rt.ResolveName("urn:last", "last")
+	if _, known := want.QName(); !known {
+		t.Fatal("ResolveName does not know the name")
+	}
+	var symbols xmlstream.NameSymbols = rt
+	got := rt.ResolveSymbols(symbols.NamespaceSymbol("urn:last"), symbols.LocalSymbol("last"), "urn:last", "last")
+	if got != want {
+		t.Errorf("ResolveSymbols = %+v, want what ResolveName returns, %+v", got, want)
+	}
+}
+
+func largestNameID[ID ~uint32](t *testing.T, next func(int) (ID, error)) ID {
+	t.Helper()
+	for n := uint64(invalidID); n > uint64(invalidID)-8; n-- {
+		if id, err := next(int(n)); err == nil {
+			return id
+		}
+	}
+	t.Fatal("no name ID is allocated in the last eight of the ID domain")
+	return 0
 }

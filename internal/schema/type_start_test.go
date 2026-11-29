@@ -170,3 +170,16 @@ func TestTypeStartReportsWhetherAnElementWithoutAttributesIsComplete(t *testing.
 		t.Errorf("AnyTypeStart() = %+v, want a concrete complex type an element without attributes completes", anyType)
 	}
 }
+
+func TestAnyTypeStartIsTheStartOfAnyTypeUnderNoDeclaration(t *testing.T) {
+	t.Parallel()
+
+	rt := compileStartSchema(t, `<xs:element name="root"><xs:complexType><xs:sequence><xs:any processContents="lax"/></xs:sequence></xs:complexType></xs:element>`)
+	var want TypeStart
+	if !rt.TypeStart(ComplexRef(rt.program.TypeDerivations.AnyTypeID()), NoElement, &want) {
+		t.Fatal("TypeStart(xs:anyType, NoElement) is missing")
+	}
+	if got := rt.AnyTypeStart(); got != want {
+		t.Errorf("AnyTypeStart() = %+v, want %+v", got, want)
+	}
+}

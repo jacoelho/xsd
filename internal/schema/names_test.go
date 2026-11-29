@@ -27,21 +27,21 @@ func TestNameIDAllocatorsReserveAbsentSentinel(t *testing.T) {
 	if strconv.IntSize <= 32 {
 		return
 	}
-	sentinel := uint64(invalidID)
-	if id, err := nextNamespaceID(int(sentinel - 1)); err != nil || uint64(id) != sentinel-1 {
-		t.Fatalf("nextNamespaceID(invalidID-1) = %d, %v", id, err)
+	for _, refused := range []uint32{nameIDLimit, invalidID} {
+		if _, err := nextNamespaceID(int(refused)); !errors.Is(err, errNamespaceLimit) {
+			t.Fatalf("nextNamespaceID(%d) error = %v, want errNamespaceLimit", refused, err)
+		}
+		if _, err := nextLocalNameID(int(refused)); !errors.Is(err, errLocalNameLimit) {
+			t.Fatalf("nextLocalNameID(%d) error = %v, want errLocalNameLimit", refused, err)
+		}
 	}
-	if _, err := nextNamespaceID(int(sentinel)); !errors.Is(err, errNamespaceLimit) {
-		t.Fatalf("nextNamespaceID(invalidID) error = %v, want ErrNamespaceLimit", err)
+	limit := nameIDLimit
+	last := int(limit) - 1
+	if id, err := nextNamespaceID(last); err != nil || int(id) != last {
+		t.Fatalf("nextNamespaceID(%d) = %d, %v", last, id, err)
 	}
-	if id, err := nextLocalNameID(int(sentinel - 1)); err != nil || uint64(id) != sentinel-1 {
-		t.Fatalf("nextLocalNameID(invalidID-1) = %d, %v", id, err)
-	}
-	if _, err := nextLocalNameID(int(sentinel)); !errors.Is(err, errLocalNameLimit) {
-		t.Fatalf("nextLocalNameID(invalidID) error = %v, want ErrLocalNameLimit", err)
-	}
-	if _, err := nextLocalNameID(int(sentinel)); !errors.Is(err, errLocalNameLimit) {
-		t.Fatalf("nextLocalNameID(local exhausted) error = %v, want ErrLocalNameLimit", err)
+	if id, err := nextLocalNameID(last); err != nil || int(id) != last {
+		t.Fatalf("nextLocalNameID(%d) = %d, %v", last, id, err)
 	}
 }
 

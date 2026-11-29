@@ -13,9 +13,9 @@ import (
 var (
 	// errNameLimit reports that the configured total name limit was exceeded.
 	errNameLimit = xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema name limit exceeded", nil)
-	// errNamespaceLimit reports that namespace IDs exceeded the runtime ID range.
+	// errNamespaceLimit reports that no namespace ID below nameIDLimit is left.
 	errNamespaceLimit = xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema namespace limit exceeded", nil)
-	// errLocalNameLimit reports that local-name IDs exceeded the runtime ID range.
+	// errLocalNameLimit reports that no local-name ID below nameIDLimit is left.
 	errLocalNameLimit = xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema local-name limit exceeded", nil)
 )
 
@@ -431,7 +431,7 @@ func (n *nameTable) checkLimit(need int) error {
 }
 
 func nextNamespaceID(n int) (namespaceID, error) {
-	id, ok := newRuntimeID(n)
+	id, ok := newNameID(n)
 	if !ok {
 		return 0, errNamespaceLimit
 	}
@@ -439,9 +439,16 @@ func nextNamespaceID(n int) (namespaceID, error) {
 }
 
 func nextLocalNameID(n int) (localNameID, error) {
-	id, ok := newRuntimeID(n)
+	id, ok := newNameID(n)
 	if !ok {
 		return 0, errLocalNameLimit
 	}
 	return localNameID(id), nil
+}
+
+func newNameID(n int) (uint32, bool) {
+	if n < 0 || uint64(n) >= uint64(nameIDLimit) {
+		return 0, false
+	}
+	return uint32(n), true
 }
