@@ -3,9 +3,9 @@
 //
 // It deliberately does not translate XSD syntax into a host regexp dialect.
 // XSD character sets (including subtraction) are normalized to immutable rune
-// ranges. Patterns compile to a bounded linear matcher or Thompson NFA, and
-// matching evaluates the chosen form with caller-owned scratch storage and
-// explicit work limits.
+// ranges. Each pattern compiles to the one matcher its text selects, as the
+// Pattern doc describes, and matching evaluates it with caller-owned scratch
+// storage and explicit work limits.
 package xsdregex
 
 import (
@@ -963,7 +963,7 @@ func (p *parser) repeat(child *node, minRepeat, maxRepeat uint64, unbounded bool
 }
 
 // newNode admits every AST constructor before allocating it, including nodes
-// that concat or alt later flatten away, so MaxNodes bounds parser
+// that concat or alt later flatten away, so the node limit bounds parser
 // allocation. A failed admission stops parsing at the current rune offset.
 func (p *parser) newNode(kind nodeKind, set rangeSet, children []*node, minRepeat, maxRepeat uint64) (*node, error) {
 	if p.nodes >= p.limits.nodes {

@@ -61,10 +61,6 @@ func (s *Scratch) Reset(maxRetainedRunes int) {
 	if s == nil {
 		return
 	}
-	if maxRetainedRunes < 0 {
-		*s = Scratch{}
-		return
-	}
 	s.nfa.reset(maxRetainedRunes)
 	s.linear.reset(maxRetainedRunes)
 }

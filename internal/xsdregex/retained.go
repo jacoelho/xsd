@@ -38,19 +38,20 @@ func (p *Pattern) RetainedBytes() uint64 {
 		return 0
 	}
 	total := uint64(patternBytes) + uint64(len(p.source)) + runeRangeBytes*p.retainedRanges
-	if p.dfa != nil {
+	switch p.mode {
+	case modeDFA:
 		return total + dfaBytes + dfaEntryBytes*uint64(cap(p.dfa.next)+cap(p.dfa.alphabet.pages)) +
 			dfaRunBytes*uint64(cap(p.dfa.alphabet.runs))
-	}
-	if p.linear != nil {
+	case modeLinear:
 		return total + linearAtomBytes*uint64(cap(p.linear.atoms)) + asciiSetBytes*uint64(cap(p.linear.ascii)) +
 			uint64(len(p.linear.literalText))
-	}
-	total += instructionBytes * uint64(cap(p.states))
-	total += wordBytes * uint64(cap(p.closureBits))
-	if p.counted != nil {
-		total += countedRepeatsBytes + counterBytes*uint64(cap(p.counted.counters)) +
-			stateSlotsBytes*uint64(cap(p.counted.slots))
+	case modeBitset, modeGeneral:
+		total += instructionBytes * uint64(cap(p.states))
+		total += wordBytes * uint64(cap(p.closureBits))
+		if p.counted != nil {
+			total += countedRepeatsBytes + counterBytes*uint64(cap(p.counted.counters)) +
+				stateSlotsBytes*uint64(cap(p.counted.slots))
+		}
 	}
 	return total
 }
