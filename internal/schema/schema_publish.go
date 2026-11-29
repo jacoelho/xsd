@@ -22,24 +22,24 @@ func publishSchema(build *schemaBuild, work contentModelWork) (*Schema, error) {
 	if err := requireContentModelWork(work); err != nil {
 		return nil, untypedFailure(err)
 	}
-	program, err := sealSchemaProgram(build, work)
+	published, err := sealSchemaProgram(build, work)
 	if err != nil {
 		return nil, untypedFailure(err)
 	}
 	*build = schemaBuild{}
-	return &Schema{program: program}, nil
+	return published, nil
 }
 
-func sealSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram, error) {
+func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, error) {
 	if err := validateSchemaBuildIDDomain(build); err != nil {
-		return schemaProgram{}, err
+		return nil, err
 	}
 	if err := validateSchemaBuildOwnership(build); err != nil {
-		return schemaProgram{}, err
+		return nil, err
 	}
 	contentAnalysis, err := newContentModelAnalysis(build, work)
 	if err != nil {
-		return schemaProgram{}, auditError("", err)
+		return nil, auditError("", err)
 	}
 	validation := schemaValidation{
 		build:            build,
@@ -47,52 +47,57 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram
 		contentAnalysis:  contentAnalysis,
 	}
 	if err = validateSchema(&validation); err != nil {
-		return schemaProgram{}, err
+		return nil, err
 	}
 	program, err := newSchemaProgram(build, work)
 	if err != nil {
-		return schemaProgram{}, auditError("", err)
+		return nil, auditError("", err)
 	}
 	if build.valueBuilder == nil {
-		return schemaProgram{}, xsderrors.InternalInvariant("schema build has no value program builder", nil)
+		return nil, xsderrors.InternalInvariant("schema build has no value program builder", nil)
 	}
 	if err = validatePublishedSimpleTypes(&program, build); err != nil {
-		return schemaProgram{}, err
+		return nil, err
 	}
 	valueProgram, err := build.valueBuilder.SealKeeping(build.ReachableSimpleTypes)
 	if err != nil {
-		return schemaProgram{}, auditError("sealing the value program", err)
+		return nil, auditError("sealing the value program", err)
 	}
 	if valueProgram == nil {
-		return schemaProgram{}, xsderrors.InternalInvariant("value builder returned nil program", nil)
+		return nil, xsderrors.InternalInvariant("value builder returned nil program", nil)
 	}
 	program.Value = valueProgram
+	published := &Schema{program: program}
+	if !published.TypeStart(ComplexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart) {
+		return nil, xsderrors.InternalInvariant("schema anyType start metadata is invalid", nil)
+	}
 	// Dense conversion rewrites rows that build still shares, so it follows
 	// the last step that can reject the build.
 	dense := defaultDenseIndexBudget()
-	addDenseDFAIndexes(program.CompiledModels, &dense)
-	return program, nil
+	addDenseDFAIndexes(published.program.CompiledModels, &dense)
+	return published, nil
 }
 
 func validateSchemaBuildIDDomain(build *schemaBuild) error {
 	tables := [...]struct {
 		name   string
 		length int
+		limit  uint32
 	}{
-		{name: "namespace", length: len(build.Names.namespaces)},
-		{name: "local-name", length: len(build.Names.locals)},
-		{name: "simple-type", length: len(build.SimpleTypes)},
-		{name: "complex-type", length: len(build.ComplexTypes)},
-		{name: "element-declaration", length: len(build.Elements)},
-		{name: "attribute-declaration", length: len(build.Attributes)},
-		{name: "content-model", length: len(build.Models)},
-		{name: "compiled-content-model", length: len(build.CompiledContent.Models)},
-		{name: "attribute-use-set", length: len(build.AttributeUseSets)},
-		{name: "wildcard-definition", length: len(build.Wildcards)},
-		{name: "identity-constraint", length: len(build.Identities)},
+		{name: "namespace", length: len(build.Names.namespaces), limit: nameIDLimit},
+		{name: "local-name", length: len(build.Names.locals), limit: nameIDLimit},
+		{name: "simple-type", length: len(build.SimpleTypes), limit: invalidID},
+		{name: "complex-type", length: len(build.ComplexTypes), limit: invalidID},
+		{name: "element-declaration", length: len(build.Elements), limit: invalidID},
+		{name: "attribute-declaration", length: len(build.Attributes), limit: invalidID},
+		{name: "content-model", length: len(build.Models), limit: invalidID},
+		{name: "compiled-content-model", length: len(build.CompiledContent.Models), limit: invalidID},
+		{name: "attribute-use-set", length: len(build.AttributeUseSets), limit: invalidID},
+		{name: "wildcard-definition", length: len(build.Wildcards), limit: invalidID},
+		{name: "identity-constraint", length: len(build.Identities), limit: invalidID},
 	}
 	for _, table := range tables {
-		if !validRuntimeIDTableLength(table.length) {
+		if !validIDTableLength(table.length, table.limit) {
 			return xsderrors.InternalInvariant("schema "+table.name+" table exceeds runtime ID domain", nil)
 		}
 	}

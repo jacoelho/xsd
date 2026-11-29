@@ -16,13 +16,15 @@ import (
 // column at least 1 and match the source position of the token's first byte,
 // with comments and processing instructions both discarded and emitted.
 // chunks cycles through read lengths; an empty chunks reads the whole input and
-// is the reference.
+// is the reference. Attaching name symbols must change no token or outcome,
+// and every symbol read must be zero or the one given for that name.
 func FuzzReader(f *testing.F) {
 	for _, seed := range []string{
 		`<root/>`,
 		`<?xml version="1.0"?><root a="&amp;">text</root>`,
 		`<root><![CDATA[x<y]]><!--c--><?pi v?></root>`,
 		`<root><a/><b attr="value">text</b></root>`,
+		`<p:r xmlns:p="urn:a" a="1" p:b="2"><c xmlns="urn:b" d="3" p:e="4"/></p:r>`,
 		"\n<root>\r\n<a/>\r<![CDATA[\n]]></root>",
 	} {
 		f.Add(seed, []byte(nil))
@@ -51,9 +53,24 @@ func FuzzReader(f *testing.F) {
 			chunked, chunkedErr := recordReader(newChunkedReader(strings.NewReader(input), sizes...), config, 4096)
 			// Neither config sets a token or input limit, and chunkedReader never makes
 			// enough empty reads to trip no-progress, so every outcome is compared.
-			for _, err := range []error{wholeErr, chunkedErr} {
+			symboled, symboledErr := recordReaderSymbols(newSpellingSymbols(1), strings.NewReader(input), config, 4096)
+			for _, err := range []error{wholeErr, chunkedErr, symboledErr} {
 				if errors.Is(err, errRecordedTokenLimit) {
 					t.Fatalf("Reader.Next emitted more than 4096 tokens for %d input bytes", len(input))
+				}
+			}
+			if errors.Is(symboledErr, errWrongSymbol) {
+				t.Fatal(symboledErr)
+			}
+			if got, want := readerOutcome(symboledErr), readerOutcome(wholeErr); got != want {
+				t.Fatalf("outcome with name symbols = %s, without = %s", got, want)
+			}
+			if len(symboled) != len(whole) {
+				t.Fatalf("tokens with name symbols = %d, without = %d", len(symboled), len(whole))
+			}
+			for i := range whole {
+				if symboled[i] != whole[i] {
+					t.Fatalf("token %d with name symbols = %+v, without = %+v", i, symboled[i], whole[i])
 				}
 			}
 			if got, want := readerOutcome(chunkedErr), readerOutcome(wholeErr); got != want {
@@ -126,7 +143,19 @@ var errRecordedTokenLimit = errors.New("recorded token limit exceeded")
 // and returns every token produced before the first error. maxTokens <= 0
 // does not bound the token count.
 func recordReader(input io.Reader, config Config, maxTokens int) ([]recordedToken, error) {
+	return recordReaderSymbols(nil, input, config, maxTokens)
+}
+
+var errWrongSymbol = errors.New("wrong name symbol")
+
+// recordReaderSymbols is recordReader with symbols attached when non-nil. It
+// fails with errWrongSymbol when the reader returns, for an element or an
+// attribute, a symbol that is neither zero nor the one symbols gives the name.
+func recordReaderSymbols(symbols *spellingSymbols, input io.Reader, config Config, maxTokens int) ([]recordedToken, error) {
 	var reader Reader
+	if symbols != nil {
+		reader.SetNameSymbols(symbols)
+	}
 	if err := reader.Reset(input, config); err != nil {
 		return nil, err
 	}
@@ -147,11 +176,16 @@ func recordReader(input io.Reader, config Config, maxTokens int) ([]recordedToke
 		tokens = append(tokens, recordToken(&reader, tok))
 		switch tok.Kind {
 		case KindStart:
-			handle, _, err := reader.Start()
+			handle, name, err := reader.Start()
 			if err != nil {
 				return tokens, err
 			}
 			handles = append(handles, handle)
+			if symbols != nil {
+				if err := checkStartSymbols(&reader, symbols, name, tok.Start.Attr); err != nil {
+					return tokens, err
+				}
+			}
 		case KindEnd:
 			if len(handles) == 0 {
 				return tokens, errors.New("unexpected end in test helper")
@@ -164,6 +198,30 @@ func recordReader(input io.Reader, config Config, maxTokens int) ([]recordedToke
 			// These tokens do not change the retained element-handle stack.
 		}
 	}
+}
+
+func checkStartSymbols(reader *Reader, symbols *spellingSymbols, element xml.Name, attrs []Attr) error {
+	namespace, local := reader.StartSymbols()
+	if err := checkNameSymbols(symbols, element, namespace, local); err != nil {
+		return err
+	}
+	for i := range attrs {
+		namespace, local := reader.AttrSymbols(&attrs[i])
+		if err := checkNameSymbols(symbols, attrs[i].Name, namespace, local); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkNameSymbols(symbols *spellingSymbols, name xml.Name, namespace, local uint32) error {
+	if namespace != 0 && namespace != symbols.NamespaceSymbol(name.Space) {
+		return fmt.Errorf("%w: {%s}%s namespace symbol = %d, want 0 or %d", errWrongSymbol, name.Space, name.Local, namespace, symbols.NamespaceSymbol(name.Space))
+	}
+	if local != 0 && local != symbols.LocalSymbol(name.Local) {
+		return fmt.Errorf("%w: {%s}%s local symbol = %d, want 0 or %d", errWrongSymbol, name.Space, name.Local, local, symbols.LocalSymbol(name.Local))
+	}
+	return nil
 }
 
 func recordToken(reader *Reader, tok *Token) recordedToken {

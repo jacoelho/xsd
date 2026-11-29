@@ -11,18 +11,12 @@ import (
 )
 
 func (s *session) validateAttributes(typ xsdSchema.TypeID, attrs []xmlstream.Attr, line, col int) error {
-	if len(attrs) == 0 && typ.IsSimple() {
-		return nil
-	}
 	set, isComplex, ok := s.attributeUseSetForType(typ)
 	if !isComplex {
 		return s.validateSimpleTypeAttributes(attrs, line, col)
 	}
 	if !ok {
 		return xsderrors.InternalInvariant("complex attribute use set is invalid", nil)
-	}
-	if len(attrs) == 0 && set.RequiredSlots().Len() == 0 && set.ValueConstraintSlots().Len() == 0 {
-		return nil
 	}
 	return s.validateAttributeSet(set, attrs, line, col)
 }
@@ -87,7 +81,9 @@ func (s *session) validateAttribute(ctx startContext, set xsdSchema.AttributeUse
 		}
 		return err
 	}
-	rn := s.runtimeName(attr.Name)
+	// Resolved here, as in runStartTransaction: a helper would not inline.
+	namespace, local := s.reader.AttrSymbols(attr)
+	rn := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local)
 	handled, err = s.validateDeclaredAttribute(ctx, set, seen, rn, attr)
 	if err != nil || handled {
 		return err

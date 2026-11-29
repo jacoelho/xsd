@@ -4002,15 +4002,21 @@ func TestSimpleContentMixedAttributeDoesNotAdmitMixedExtension(t *testing.T) {
 func TestRuntimeElementAccessor(t *testing.T) {
 	engine := mustCompile(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>`)
 	rt := engineRuntime(t, engine)
-	if _, ok := rt.Element(xsdSchema.NoElement); ok {
-		t.Error("element(noElement) resolved, want miss")
+	for _, id := range []xsdSchema.ElementID{xsdSchema.NoElement, xsdSchema.ElementID(1 << 30)} {
+		if _, ok := rt.Element(id); ok {
+			t.Errorf("Element(%d) resolved, want miss", id)
+		}
+		var start xsdSchema.TypeStart
+		if _, ok := rt.ElementStart(id, &start); ok {
+			t.Errorf("ElementStart(%d) resolved, want miss", id)
+		}
 	}
-	if _, ok := rt.Element(xsdSchema.ElementID(1 << 30)); ok {
-		t.Error("element(out of range) resolved, want miss")
-	}
-	_, rootInfo, ok := rt.GlobalElement(rt.ResolveName("", "root"))
-	if !ok || !rootInfo.Type.IsSimple() {
+	root, ok := rt.GlobalElement(rt.ResolveName("", "root"))
+	if !ok {
 		t.Fatal("root element is missing")
+	}
+	if declaration, ok := rt.Element(root); !ok || !declaration.Type.IsSimple() {
+		t.Fatalf("Element(root) = %+v, %v; want a simple type", declaration, ok)
 	}
 }
 

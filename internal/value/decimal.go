@@ -43,21 +43,8 @@ func ParseDecimalValue(s string) (DecimalValue, error) {
 	if err != nil {
 		return DecimalValue{}, err
 	}
-	intTrimStart := skipLeadingZeros(s, scan.start, scan.intEnd)
-	fracTrimEnd := trimTrailingZeros(s, scan.fracStart, len(s))
-
-	intDigits := scan.intEnd - intTrimStart
-	fracDigits := fracTrimEnd - scan.fracStart
-	totalDigits := intDigits + fracDigits
-	if totalDigits == 0 {
-		totalDigits = 1
-	}
-
-	totalDigits32, err := checkedUint32(totalDigits, msgTotalDigitsLimit)
-	if err != nil {
-		return DecimalValue{}, err
-	}
-	fracDigits32, err := checkedUint32(fracDigits, msgFractionDigitsLimit)
+	digits := significantDecimalDigits(s, scan)
+	total, fraction, err := digits.counts(scan)
 	if err != nil {
 		return DecimalValue{}, err
 	}
@@ -65,15 +52,46 @@ func ParseDecimalValue(s string) (DecimalValue, error) {
 		text:           s,
 		start:          scan.start,
 		intEnd:         scan.intEnd,
-		intTrimStart:   intTrimStart,
+		intTrimStart:   digits.intTrimStart,
 		fracStart:      scan.fracStart,
-		fracTrimEnd:    fracTrimEnd,
+		fracTrimEnd:    digits.fracTrimEnd,
 		IntegerLexical: !scan.dot,
-		negative:       scan.negative && (intDigits != 0 || fracDigits != 0),
-		TotalDigits:    totalDigits32,
-		FractionDigits: fracDigits32,
+		negative:       scan.negative && digits.nonZero(scan),
+		TotalDigits:    total,
+		FractionDigits: fraction,
 	}
 	return out, nil
+}
+
+// decimalDigits locates the significant digits of a scanned decimal: the
+// integer digits after leading zeros and the fraction digits before trailing
+// zeros.
+type decimalDigits struct {
+	intTrimStart int
+	fracTrimEnd  int
+}
+
+func significantDecimalDigits[T byteText](raw T, scan decimalTextScan) decimalDigits {
+	return decimalDigits{
+		intTrimStart: skipLeadingZeros(raw, scan.start, scan.intEnd),
+		fracTrimEnd:  trimTrailingZeros(raw, scan.fracStart, len(raw)),
+	}
+}
+
+func (d decimalDigits) nonZero(scan decimalTextScan) bool {
+	return d.intTrimStart != scan.intEnd || d.fracTrimEnd != scan.fracStart
+}
+
+// counts returns the totalDigits and fractionDigits of the value. Zero has
+// one total digit.
+func (d decimalDigits) counts(scan decimalTextScan) (total, fraction uint32, err error) {
+	fracDigits := d.fracTrimEnd - scan.fracStart
+	total, err = checkedUint32(max(scan.intEnd-d.intTrimStart+fracDigits, 1), msgTotalDigitsLimit)
+	if err != nil {
+		return 0, 0, err
+	}
+	fraction, err = checkedUint32(fracDigits, msgFractionDigitsLimit)
+	return total, fraction, err
 }
 
 // CanonicalText returns the xs:decimal canonical lexical value.

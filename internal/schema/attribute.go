@@ -184,6 +184,12 @@ func (s AttributeUseSetRead) RequiredSlots() AttributeUseSlots {
 	return AttributeUseSlots{values: s.required}
 }
 
+// emptyAttributesComplete reports whether an element with no attributes
+// satisfies the set and takes no default or fixed value from it.
+func (s AttributeUseSetRead) emptyAttributesComplete() bool {
+	return len(s.required) == 0 && len(s.valueConstraints) == 0
+}
+
 // ValueConstraintSlots returns slots whose constraints can supply absent values.
 func (s AttributeUseSetRead) ValueConstraintSlots() AttributeUseSlots {
 	return AttributeUseSlots{values: s.valueConstraints}

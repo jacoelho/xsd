@@ -8,28 +8,115 @@ const (
 	simpleTypeAvailabilityUnavailable
 )
 
-// AnyType returns the runtime xs:anyType reference for validation start assessment.
-func (rt *Schema) AnyType() TypeID {
-	return ComplexRef(rt.program.TypeDerivations.AnyTypeID())
+// AnyTypeStart returns the start of an element assessed by xs:anyType under no
+// declaration, as an element the schema does not declare is.
+func (rt *Schema) AnyTypeStart() TypeStart {
+	return rt.program.AnyTypeStart
 }
 
 // GlobalElement returns the global element declaration for name, the
 // declaration root selection and lax assessment use.
-func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, ElementStartInfo, bool) {
+func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, bool) {
 	if !name.known {
-		return NoElement, ElementStartInfo{}, false
+		return NoElement, false
 	}
 	id, ok := rt.program.GlobalElements[name.name]
 	if !ok {
-		return NoElement, ElementStartInfo{}, false
+		return NoElement, false
 	}
-	info, ok := rt.program.Elements.start(id)
-	return id, info, ok
+	return id, true
 }
 
 // Element returns validation start data for an element declaration.
 func (rt *Schema) Element(id ElementID) (ElementStartInfo, bool) {
 	return rt.program.Elements.start(id)
+}
+
+// ElementStart sets start to the start of an element governed by declaration
+// id at its declared type and returns the declaration. It reports false,
+// leaving start unspecified, when the schema publishes no declaration id or
+// no start for its declared type.
+func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo, bool) {
+	declaration, ok := rt.program.Elements.start(id)
+	if !ok {
+		return ElementStartInfo{}, false
+	}
+	return declaration, rt.startOfType(declaration.Type, declaration.Fixed, declaration.Fixed || declaration.Default, start)
+}
+
+// TypeStart sets start to the start of an element assessed by typ, the
+// effective type after any xsi:type selection. elem is the governing
+// declaration, which owns the value constraint, or NoElement when none
+// governs. It reports false, leaving start unspecified, when typ or elem is
+// not published.
+func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) bool {
+	fixed, constrained, valid := rt.program.Elements.constraintFlags(elem)
+	if !valid {
+		return false
+	}
+	return rt.startOfType(typ, fixed, constrained, start)
+}
+
+func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeStart) bool {
+	if id, ok := typ.Simple(); ok {
+		return rt.simpleTypeStart(typ, id, fixed, constrained, start)
+	}
+	id, ok := typ.Complex()
+	if !ok {
+		return false
+	}
+	read := rt.publishedComplexType(id)
+	if read == nil {
+		return false
+	}
+	content, valid := rt.contentFrameForModel(read.contentModel)
+	if !valid {
+		return false
+	}
+	*start = TypeStart{
+		Type: typ,
+		Info: read.typeInfo(),
+		Frame: ElementFrameRead{
+			SimpleContent: NoSimpleType,
+			TextContent:   read.textContent(fixed, constrained),
+			Content:       content,
+		},
+	}
+	if textType, simple := read.simpleContent(); simple {
+		availability, present, valid := rt.simpleTypeAvailability(textType)
+		if !valid || !present {
+			return false
+		}
+		start.Info.Unavailable = availability == simpleTypeAvailabilityUnavailable
+		start.Frame.SimpleContent = textType
+	}
+	// An invalid set stays incomplete, so attribute validation reports it.
+	if validAttributeUseSetID(read.attributeUseSet, len(rt.program.AttributeUseSets)) {
+		start.EmptyAttributesComplete = rt.program.AttributeUseSets[read.attributeUseSet].emptyAttributesComplete()
+	}
+	return true
+}
+
+func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constrained bool, start *TypeStart) bool {
+	availability, _, valid := rt.simpleTypeAvailability(id)
+	if !valid {
+		return false
+	}
+	content, valid := rt.contentFrameForModel(noContentModel)
+	if !valid {
+		return false
+	}
+	*start = TypeStart{
+		Type: typ,
+		Info: TypeInfo{Unavailable: availability == simpleTypeAvailabilityUnavailable},
+		Frame: ElementFrameRead{
+			SimpleContent: id,
+			TextContent:   ElementTextContent{kind: contentSimple, fixed: fixed, constrained: constrained},
+			Content:       content,
+		},
+		EmptyAttributesComplete: true,
+	}
+	return true
 }
 
 // Type returns the global type for name.
@@ -50,34 +137,6 @@ func (rt *Schema) LookupQName(ns, local string) (QName, bool) {
 // Namespace returns the namespace URI for id.
 func (rt *Schema) Namespace(id namespaceID) string {
 	return rt.program.Names.Namespace(id)
-}
-
-// TypeInfo returns validation start data for a runtime type.
-func (rt *Schema) TypeInfo(id TypeID) (TypeInfo, bool) {
-	if simple, ok := id.Simple(); ok {
-		availability, _, ok := rt.simpleTypeAvailability(simple)
-		if !ok {
-			return TypeInfo{}, false
-		}
-		return TypeInfo{Unavailable: availability == simpleTypeAvailabilityUnavailable}, true
-	}
-	complexID, ok := id.Complex()
-	if !ok {
-		return TypeInfo{}, false
-	}
-	read := rt.publishedComplexType(complexID)
-	if read == nil {
-		return TypeInfo{}, false
-	}
-	info := read.typeInfo()
-	if textType, simple := read.simpleContent(); simple {
-		availability, present, ok := rt.simpleTypeAvailability(textType)
-		if !ok || !present {
-			return TypeInfo{}, false
-		}
-		info.Unavailable = availability == simpleTypeAvailabilityUnavailable
-	}
-	return info, true
 }
 
 func (rt *Schema) simpleTypeAvailability(id SimpleTypeID) (availability simpleTypeAvailability, present, valid bool) {

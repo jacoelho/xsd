@@ -1117,7 +1117,7 @@ func scopeIdentityConstraintsForTest(tb testing.TB, ids ...xsdSchema.IdentityCon
 	if err != nil {
 		tb.Fatalf("compile scope schema: %v", err)
 	}
-	element, _, ok := rt.GlobalElement(rt.ResolveName("", "scope"))
+	element, ok := rt.GlobalElement(rt.ResolveName("", "scope"))
 	if !ok {
 		tb.Fatal("scope element is missing")
 	}

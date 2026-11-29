@@ -391,6 +391,12 @@ a fresh total. A match costs:
   `(a?){1,512}` and `([a-z]+){1,512}` cost work proportional to the runes,
   while `(a|aa){400,512}` can track up to 400 counts per state.
 
+An instance value of a union type is tried against the members in order on the
+document's bytes, for as long as each member has a check on that text. When a
+later member needs the typed evaluator, that evaluator starts again from the
+first member. A pattern of an earlier member is then matched twice, and both
+matches are charged.
+
 Exhaustion reports `validation.limit` naming `MaxInstancePatternWork` (or
 `schema.limit` naming `MaxSchemaPatternWork`). When the remaining aggregate
 budget is strictly smaller than the remaining per-value budget, the diagnostic

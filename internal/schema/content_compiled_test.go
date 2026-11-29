@@ -21,7 +21,7 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 			modelID: {Start: 7, AllBitLen: 130},
 		},
 	})
-	read, ok := rt.ElementFrame(typ, NoElement)
+	read, ok := elementFrame(rt, typ, NoElement)
 	if !ok {
 		t.Fatal("ElementFrame() failed for valid complex type")
 	}
@@ -30,9 +30,9 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 		t.Fatalf("ElementFrame().Content = %+v, want model %v state 7 bitLen 130", read.Content, modelID)
 	}
 
-	read, ok = publishedContentSchema(contentSchemaFixture{
+	read, ok = elementFrame(publishedContentSchema(contentSchemaFixture{
 		contentModels: map[TypeID]contentModelID{typ: noContentModel},
-	}).ElementFrame(typ, NoElement)
+	}), typ, NoElement)
 	if !ok {
 		t.Fatal("ElementFrame() failed for valid complex type without content model")
 	}

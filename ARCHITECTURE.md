@@ -222,7 +222,9 @@ spend none of the caller's `MaxSchemaDependencySteps`, so every
 dependency-limit failure has a schema document to locate it.
 
 `RuntimeName` is constructed only by `Schema.ResolveName` (from an instance
-name), and it renders every
+name) and `Schema.ResolveSymbols` (from the same name and the symbols the
+reader read with it, returning what `ResolveName` would without the lookups),
+and it renders every
 attribute and element diagnostic name through `Quoted`, as one expanded
 name. The zero value is the absent name.
 
@@ -390,8 +392,20 @@ identity required).
 
 Contracts `internal/validate` relies on:
 
-- `ElementFrameRead`: effective-type text policy, simple content and initial
-  content state; the declaration, not the `xsi:type`, owns default/fixed.
+- `Schema.ElementStart` and `Schema.TypeStart`: one read starts an element.
+  `ElementStart` returns a declaration and fills a `TypeStart` with the start
+  of its declared type; `TypeStart` fills the start of an effective type under
+  a declaration, for `xsi:type`, or under none. Each is computed on the call
+  from the element, type, content-model and attribute-use rows into a record
+  the session owns, so nothing is retained per declaration and a declared or
+  `xsi:type` start copies no start record. `AnyTypeStart` is read once at
+  publication, so a start that falls back to `anyType` cannot fail.
+- `TypeStart.Frame` (`ElementFrameRead`): effective-type text policy, simple
+  content and initial content state; the declaration, not the `xsi:type`, owns
+  default/fixed.
+- `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
+  attributes needs no attribute validation: its type requires no attribute
+  and supplies no default or fixed value.
 - `ContentTransition.Commit` owns the stale-state check; validate commits once,
   after identity commit readiness.
 - `AttributeUseSetRead`: ordered required and value-constraint slots and
@@ -459,7 +473,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
 - **Inputs.** `ValidateBytes` and `ValidateAdmitted` trust that
   `internal/xmlstream` has already admitted UTF-8 XML 1.0 character data.
   `Validate` admits external text itself. All paths share value semantics and
-  work accounting.
+  work accounting. `ValidateBytes` decides a value from the borrowed bytes when
+  its type's lexical space and every facet the type carries have a check on
+  text (`prepareRawValuePlan`), and from a copy through the typed evaluator
+  otherwise.
 - **Work bounds.** Instance validation supplies `MaxInstanceValueWork` for each
   value. Its default is `defaultMaxInstanceValueWork` in `internal/validate`,
   listed in `docs/RESOURCE_LIMITS.md`, and it does not depend on compilation
@@ -646,6 +663,16 @@ Cross-module contracts:
   selection error.
 - QName and NOTATION spellings use the `internal/xmlstream` reader's bounded
   string cache, but resolve against the current namespace frame each time.
+- A session attaches its schema to its reader as the reader's `NameSymbols`
+  once, when it is created (`initializeSession`), and resolves the name of
+  each element start, and of each attribute it matches against a complex
+  type's attribute uses and wildcard, through `Schema.ResolveSymbols` with
+  the symbols the reader returns (`session.runStartTransaction`,
+  `session.validateAttribute`). A session validates against one schema for
+  life, so the reader's symbols never outlive it. Every other name (an
+  attribute of a simple-type element, XSI attributes, the QName value of
+  `xsi:type`, diagnostics) is looked up in the name table
+  (`Schema.ResolveName`, `Schema.LookupQName`).
 - Session validation and `CheckXMLWellFormed` start the reader through one
   limit projection (`Limits.readerConfig`, `resetInstanceReader`), so both
   enforce and report the same instance syntax limits. `session.setLimits` is
@@ -767,6 +794,39 @@ instance validation, and formatting share one `Reader` contract:
   `tests/stream_boundary_test.go`.
 - Comment mode is chosen per consumer: validation uses `CommentModeDiscard`,
   schema parsing `CommentModeBoundedDiscard`, formatting `CommentModeEmit`.
+- A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
+  The reader then asks for a symbol once for each name spelling its cache
+  owns and once for each namespace binding, keeps it beside the spelling or
+  the binding, and returns the symbols of the admitted element
+  (`Reader.StartSymbols`) and of each of its attributes
+  (`Reader.AttrSymbols`), so the consumer resolves a repeated name without
+  looking it up. Symbols are opaque to the reader, which knows no schema. A
+  zero symbol means the reader holds none: nothing is attached, its cache
+  does not own the local spelling, the element is in the xml namespace, the
+  attribute is in a namespace, or no start is admitted
+  (`Reader.StartSymbols` answers while `Reader.StartLocation` does). An
+  attribute carries its local symbol from the read of its name, and an
+  admitted attribute with an empty namespace name is in no namespace
+  whatever is in scope, so `Reader.AttrSymbols` looks nothing up and is
+  meaningful only for an attribute of the admitted element. The
+  consumer resolves a name without symbols itself. Attaching stops an
+  active input and drops the cached spellings, so no cached spelling or
+  live binding predates the symbols. Only validation sessions attach
+  symbols; schema parsing, `CheckXMLWellFormed`, and formatting read
+  without them and pay for the shared name path. Against the tree without
+  symbols, `BenchmarkLargePaymentsValidation` is 6.2% faster and
+  `BenchmarkLargeStreamingValidation` 5.4%, with compiles and allocations
+  unchanged. A reader with nothing attached reads names 1.5 to 2.7% slower
+  on seven of the ten `BenchmarkParserNameVocabulary` and
+  `BenchmarkParserEndTagNames` rows, where inert layout changes moved the
+  same rows by up to 0.9%. Small documents are slower: a one-element
+  document with `xsi:type` by 0.5 to 2.3% across the sixteen
+  `BenchmarkSessionValidateChangedTypeConstraint` and
+  `BenchmarkSessionValidateChangedTypeQualifiedConstraint` rows, five of
+  them resolved from noise, and a first session by 1.1 and 1.2% on two of
+  the five `BenchmarkIdentityDispatchFirstUse` rows, neither resolved
+  from noise. A reader whose cache owns its 512 spellings retains about
+  8 KiB more with symbols attached.
 - `Context` values are immutable and outlive frame close and `Reset`; consumers
   use them for QName resolution after the element is gone.
 - Relative namespace names are an admitted extension and keep their spelling.
@@ -1055,6 +1115,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/phase_import_graph_test.go` | Package allowlists, dependency direction, context-free and reflection-free library code, source I/O ownership, and capability isolation |
 | `tests/phase_boundary_test.go` | Required modules, single facade execution edges, session construction ownership, and retired public paths |
 | `tests/schema_diagnostic_text_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over `internal/schema` message operands (known gaps are listed in its doc comment); the public hostile-value table in `schema_diagnostic_bound_test.go` is the contract proof |
+| `internal/value/borrowed_contract_test.go` | `ValidateBytes`, `ValidateAdmitted` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, and a bound derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale |
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |
 | `schema_diagnostic_order_test.go` with the catalogue in `schema_diagnostic_catalogue_test.go` | The schema-document diagnostics order of `internal/schema`: a catalogue of single violations, each declaring its tier and stage from the contract and never from compiler output, and every ordered pair of them (as consecutive components, inside one component, on one start tag in both attribute orders, and across two documents) reports the violation that tier, decision point, stage and attribute order select. A rule decided later than the contract says is listed by name in `knownSchemaDiagnosticOrderGaps`, and a listed gap that holds fails as stale |
 | `tests/harness_test.go` (`checkDiagnosticLocations`) | Every compile diagnostic of a corpus case, and every validation or unsupported diagnostic of an instance run, carries a path and a line; a compile pass that reports outside a component scope fails the corpus |
@@ -1668,6 +1729,27 @@ graph preserves these ownership rules:
   content-dispatch benchmarks and cost 9% on
   `BenchmarkSessionElementStartWideVocabulary`, because every miss pays the
   hash, probe, and insert on top of the two schema map lookups it replaces.
+- Other homes for the reader's name symbols were rejected. Symbols in widened
+  entries of the shared spelling cache, with a wider start token and a wider
+  `Attr` to carry them, cost up to 11% on the `BenchmarkParserNameVocabulary`
+  rows for readers that attach nothing, and passing the two lookups as
+  function values cost two allocations per session. Symbols beside the ring
+  and table slots only, with none in the spelling map, made
+  `BenchmarkSessionElementStartWideVocabulary` 3.1% slower: 512 spellings
+  cycling through 64 slots seldom hit, so every start paid a lookup through
+  the interface. A slice of binding symbols parallel to the binding chain
+  was rejected for a field on the binding: rollback, pop, and reset each
+  truncate the chain, and the wider binding left compile bytes unchanged.
+- Two ways of reading an element's symbols were rejected for the calls they
+  add to every element start. Looking the namespace symbol up by prefix
+  when `Reader.StartSymbols` is called, instead of returning it from prefix
+  resolution and keeping it on the stack, calls a lookup that does not
+  inline and made `BenchmarkLargePaymentsValidation` 2.5% slower. Resolving
+  the start name in a session helper around `Schema.ResolveSymbols` is past
+  the inlining budget: with it, and with the ring scanned through a helper
+  that returned a slot, the benchmark was 2.1% slower than with both
+  written out in `session.runStartTransaction` and
+  `nameCache.internSymbol`.
 - The reader's 8-entry ring in front of its spelling map is promoted, after 1024
   ring misses, to a two-way set-associative table of 32 sets indexed by a hash
   of the name bytes, and the ring entries move into it. A ring that inserts on a
@@ -1703,6 +1785,16 @@ graph preserves these ownership rules:
   defect of this module. Panicking on it was rejected too, because every other
   failure of a validation call is a returned diagnostic. It is
   `validation.session`, the code for a receiver that cannot run the call.
+- A published start record per element declaration was rejected. Spiked on
+  the same base and with the same attribute rule as the computed read, it
+  validated `BenchmarkLargePaymentsValidation` 1.8% faster, but raised
+  `retained-B/op` on `BenchmarkCompileRetainedContentModels/reachable_20000`
+  by 23%, about 64 bytes per declaration, and repeated facts
+  `elementReadTable` owns.
+- Returning the element start by value was rejected: a record the session
+  copied into its own made `BenchmarkLargePaymentsValidation` 1.5% slower than
+  the three separate reads it replaced, where filling the session's record in
+  place makes it 3.7% faster.
 - Containing a failed-selection subtree was rejected: it hid descendant facet,
   identity, and IDREF diagnostics that Xerces reports, and needed a third
   element mode. Lax assessment reuses the anyType and lax-wildcard paths.

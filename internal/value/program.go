@@ -811,9 +811,6 @@ func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLi
 	if err := validateEffectiveFacetShape(t.facets); err != nil {
 		return 0, facetFailure(err.Error())
 	}
-	t.facets.raw = rawEvaluationPlan{}
-	prepareRawDecimalFastPath(t)
-	prepareRawIntegerFastPath(t)
 	prepareRawValuePlans(p, t)
 	return inherited, nil
 }

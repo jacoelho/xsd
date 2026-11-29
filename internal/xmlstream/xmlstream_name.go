@@ -163,7 +163,9 @@ func (p *parser) readWindowName(first byte) (name xml.Name, ok bool, err error) 
 		// Only an ASCII start byte leaves bad clear, and alone it is a valid
 		// unprefixed name; split is skipped because it does not inline.
 		if scan.bad == 0 {
-			return xml.Name{Local: p.names.Intern(b.buf[off-1 : off])}, true, nil
+			local, symbol := p.names.intern(b.buf[off-1 : off])
+			p.nameSymbol = symbol
+			return xml.Name{Local: local}, true, nil
 		}
 		name, err = p.internQName(b.buf[off-1:off], scan)
 		return name, true, err
@@ -212,10 +214,12 @@ func splitUnicodeQName(name []byte) (prefix, local []byte, valid bool) {
 
 func (p *parser) internQNameParts(prefix, local []byte) xml.Name {
 	if prefix == nil {
-		return xml.Name{Local: p.names.Intern(local)}
+		name, symbol := p.names.intern(local)
+		p.nameSymbol = symbol
+		return xml.Name{Local: name}
 	}
-	return xml.Name{
-		Space: p.names.Intern(prefix),
-		Local: p.names.Intern(local),
-	}
+	space, _ := p.names.intern(prefix)
+	name, symbol := p.names.intern(local)
+	p.nameSymbol = symbol
+	return xml.Name{Space: space, Local: name}
 }

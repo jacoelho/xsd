@@ -317,9 +317,9 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 		{name: "MaxOnly", max: "+000.5000", input: ".5"},
 		{name: "Both", min: "0", max: "999999", input: "42.50"},
 		{name: "NegativeFallback", min: "-2", max: "-1", input: "-1.5"},
-		{name: "WhitespaceFallback", min: "0", max: "999999", input: " \t42.50\n"},
+		{name: "Padded", min: "0", max: "999999", input: " \t42.50\n"},
 		{name: "MaxReject", min: "0", max: "999999", input: "1000000", message: `value "1000000" does not satisfy maxInclusive "999999.0"`},
-		{name: "UnsupportedFractionDigits", min: "0", max: "10", fraction: true, input: "1.25", message: `value "1.25" has 2 fractional digits; fractionDigits permits at most 1`},
+		{name: "FractionDigitsReject", min: "0", max: "10", fraction: true, input: "1.25", message: `value "1.25" has 2 fractional digits; fractionDigits permits at most 1`},
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})

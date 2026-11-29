@@ -50,14 +50,14 @@ func (s *session) acceptMatchedChild(transition xsdSchema.ContentTransition, rn 
 		*accepted = acceptedChild{start: wildcardSkippedSchemaStart(), transition: transition}
 		return nil
 	case xsdSchema.ContentMatchAssessUndeclared:
-		*accepted = acceptedChild{start: undeclaredSchemaStart(s.rt.AnyType()), transition: transition}
+		*accepted = acceptedChild{start: undeclaredSchemaStart(s.rt.AnyTypeStart()), transition: transition}
 		return nil
 	case xsdSchema.ContentMatchDeclared:
-		decl, declared := s.rt.Element(element)
-		if !declared {
+		accepted.transition = transition
+		accepted.invalidatesParent = false
+		if !s.declareStart(&accepted.start, element) {
 			return xsderrors.InternalInvariant("content model matched invalid element declaration", nil)
 		}
-		*accepted = acceptedChild{start: declaredSchemaStart(element, decl), transition: transition}
 		return nil
 	case xsdSchema.ContentMatchInvalid:
 		return xsderrors.InternalInvariant("planned content transition has invalid match kind", nil)
@@ -75,17 +75,25 @@ func (s *session) acceptStrictMissingChild(transition xsdSchema.ContentTransitio
 // recoverableChildIssue reports a parent content failure and assesses the
 // child laxly, so the child's own subtree still reports its diagnostics.
 func (s *session) recoverableChildIssue(rn xsdSchema.RuntimeName, line, col int, issue validationIssue, accepted *acceptedChild) error {
-	*accepted = acceptedChild{start: s.laxSchemaStart(rn)}
+	*accepted = acceptedChild{}
+	if err := s.laxSchemaStart(rn, &accepted.start); err != nil {
+		return err
+	}
 	return validationFromIssue(s.startContext(line, col), issue)
 }
 
 // laxSchemaStart selects lax assessment (cvc-assess-elt) for an element no
 // particle governs: its global declaration when one exists, otherwise anyType.
-func (s *session) laxSchemaStart(rn xsdSchema.RuntimeName) schemaStart {
-	if id, decl, ok := s.rt.GlobalElement(rn); ok {
-		return declaredSchemaStart(id, decl)
+func (s *session) laxSchemaStart(rn xsdSchema.RuntimeName, start *schemaStart) error {
+	id, ok := s.rt.GlobalElement(rn)
+	if !ok {
+		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
+		return nil
 	}
-	return undeclaredSchemaStart(s.rt.AnyType())
+	if !s.declareStart(start, id) {
+		return xsderrors.InternalInvariant("global element declaration metadata is invalid", nil)
+	}
+	return nil
 }
 
 func (s *session) end(line, col int) error {

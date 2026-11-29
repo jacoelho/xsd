@@ -146,18 +146,20 @@ func TestTypedIDValidators(t *testing.T) {
 	}
 }
 
-func TestRuntimeIDTableLength(t *testing.T) {
+func TestIDTableLengthAdmitsNoRowAtItsLimit(t *testing.T) {
 	t.Parallel()
 
 	if strconv.IntSize <= 32 {
-		t.Skip("runtime ID table boundary requires a 64-bit int")
+		t.Skip("ID table boundary requires a 64-bit int")
 	}
-	maxID := uint64(invalidID)
-	if !validRuntimeIDTableLength(int(maxID)) {
-		t.Fatal("maximum sentinel-excluding table length should be valid")
-	}
-	if validRuntimeIDTableLength(int(maxID + 1)) {
-		t.Fatal("table length containing the absent sentinel should be invalid")
+	for _, limit := range []uint32{invalidID, nameIDLimit} {
+		rows := int(limit)
+		if !validIDTableLength(rows, limit) {
+			t.Errorf("a table of %d rows, the largest below ID %d, should be valid", rows, limit)
+		}
+		if validIDTableLength(rows+1, limit) {
+			t.Errorf("a table of %d rows, which holds ID %d, should be invalid", rows+1, limit)
+		}
 	}
 }
 

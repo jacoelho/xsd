@@ -118,29 +118,33 @@ var (
 // parser tokenizes XML into borrowed stream tokens for Reader.
 type parser struct {
 	values *cache
-	names  *cache
+	names  *nameCache
 	// expectedEnd is the open element's name, supplied by Reader before each
 	// token. It only lets an end tag that spells it skip interning; Reader
 	// still owns topology and the closing-name match.
-	expectedEnd            LexicalName
-	pendingEnd             EndElement
-	attrs                  []Attr
-	nameBuf                []byte
-	attrValueBuf           []byte
-	attrValueEnds          []int
-	attrValueRetained      []bool
-	entityBuf              []byte
-	textBuf                []byte
-	directive              []byte
-	br                     byteStream
-	cdataChunkOffset       int
-	maxAttrs               int
-	maxTokenBytes          int64
-	retainedBytes          int64
-	cdataMatched           int
-	reference              referenceContent
-	cdataOffset            int
-	pendingEndOffset       int
+	expectedEnd       LexicalName
+	pendingEnd        EndElement
+	attrs             []Attr
+	nameBuf           []byte
+	attrValueBuf      []byte
+	attrValueEnds     []int
+	attrValueRetained []bool
+	entityBuf         []byte
+	textBuf           []byte
+	directive         []byte
+	br                byteStream
+	cdataChunkOffset  int
+	maxAttrs          int
+	maxTokenBytes     int64
+	retainedBytes     int64
+	cdataMatched      int
+	reference         referenceContent
+	cdataOffset       int
+	pendingEndOffset  int
+	// nameSymbol is the local symbol of the name readName last returned, and
+	// startSymbol that of the start tag being read.
+	nameSymbol             uint32
+	startSymbol            uint32
 	inCDATA                bool
 	atStart                bool
 	commentMode            CommentMode
@@ -191,7 +195,7 @@ type Config struct {
 }
 
 // reset atomically prepares p to read r with one validated configuration.
-func (p *parser) reset(r io.Reader, names, values *cache, config Config) error {
+func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Config) error {
 	limits := config.Limits
 	if r == nil {
 		p.detach()
@@ -824,6 +828,7 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 	if err != nil {
 		return xml.Name{}, false, err
 	}
+	p.startSymbol = p.nameSymbol
 	p.attrValueBuf = p.attrValueBuf[:0]
 	p.attrValueEnds = p.attrValueEnds[:0]
 	p.attrValueRetained = p.attrValueRetained[:0]
@@ -878,6 +883,7 @@ func (p *parser) readStartAttribute(first byte) error {
 	if err != nil {
 		return err
 	}
+	symbol := p.nameSymbol
 	if p.maxAttrs > 0 && len(p.attrs)+1 > p.maxAttrs {
 		return errXMLAttributeLimit
 	}
@@ -889,14 +895,14 @@ func (p *parser) readStartAttribute(first byte) error {
 		if skipErr := p.skipAttributeValue(quote); skipErr != nil {
 			return skipErr
 		}
-		p.recordSkippedAttribute(name)
+		p.recordSkippedAttribute(name, symbol)
 		return nil
 	}
 	value, err := p.readRetainedAttributeValue(quote)
 	if err != nil {
 		return err
 	}
-	p.recordRetainedAttribute(name, value)
+	p.recordRetainedAttribute(name, symbol, value)
 	return nil
 }
 
@@ -930,8 +936,8 @@ func (p *parser) skipAttributeValue(quote byte) error {
 	return err
 }
 
-func (p *parser) recordRetainedAttribute(name xml.Name, value []byte) {
-	attr := Attr{Name: name}
+func (p *parser) recordRetainedAttribute(name xml.Name, symbol uint32, value []byte) {
+	attr := Attr{Name: name, localSymbol: symbol}
 	if p.lazyAttrValue {
 		p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
 		if p.skipOrdinaryAttrValues {
@@ -943,14 +949,15 @@ func (p *parser) recordRetainedAttribute(name xml.Name, value []byte) {
 	p.attrs = append(p.attrs, attr)
 }
 
-func (p *parser) recordSkippedAttribute(name xml.Name) {
+func (p *parser) recordSkippedAttribute(name xml.Name, symbol uint32) {
+	attr := Attr{Name: name, localSymbol: symbol, skipped: true}
 	if !p.lazyAttrValue {
-		p.attrs = append(p.attrs, Attr{Name: name, skipped: true})
+		p.attrs = append(p.attrs, attr)
 		return
 	}
 	p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
 	p.attrValueRetained = append(p.attrValueRetained, false)
-	p.attrs = append(p.attrs, Attr{Name: name, skipped: true})
+	p.attrs = append(p.attrs, attr)
 }
 
 // IsLexicalXMLSpaceName reports whether name is the lexical xml:space

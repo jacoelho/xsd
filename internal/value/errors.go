@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
+	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -316,12 +317,12 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 	case errors.Is(cause, errPatternFacet):
 		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns)
 	case errors.Is(cause, errMinInclusiveFacet):
-		if len(t.facets.lower) != 0 {
-			return boundDiagnostic(t, lexical, "minInclusive", &t.facets.lower[0])
+		if bound := effectiveDecimalBound(t.facets.lower); bound != nil {
+			return boundDiagnostic(t, lexical, "minInclusive", bound)
 		}
 	case errors.Is(cause, errMaxInclusiveFacet):
-		if len(t.facets.upper) != 0 {
-			return boundDiagnostic(t, lexical, "maxInclusive", &t.facets.upper[0])
+		if bound := effectiveDecimalBound(t.facets.upper); bound != nil {
+			return boundDiagnostic(t, lexical, "maxInclusive", bound)
 		}
 	case errors.Is(cause, errLowerBoundFacet), errors.Is(cause, errUpperBoundFacet):
 		if parsed != nil {
@@ -347,14 +348,29 @@ func failedEnumerationDiagnostic[T byteText](groups []enumerationGroup, lexical 
 }
 
 func digitDiagnostic[T byteText](f *facetProgram, lexical T, parsed *parsedValue) string {
-	if parsed == nil {
+	total, fraction, ok := diagnosticDigits(lexical, parsed)
+	if !ok {
 		return ""
 	}
-	decimal := &parsed.atom.decimal
-	if f.totalDigits.Present && decimal.TotalDigits > f.totalDigits.Value {
-		return fmt.Sprintf("value %s has %d total digits; totalDigits permits at most %d", diagnostictext.Quote(lexical), decimal.TotalDigits, f.totalDigits.Value)
+	if f.totalDigits.Present && total > f.totalDigits.Value {
+		return fmt.Sprintf("value %s has %d total digits; totalDigits permits at most %d", diagnostictext.Quote(lexical), total, f.totalDigits.Value)
 	}
-	return fmt.Sprintf("value %s has %d fractional digits; fractionDigits permits at most %d", diagnostictext.Quote(lexical), decimal.FractionDigits, f.fractionDigits.Value)
+	return fmt.Sprintf("value %s has %d fractional digits; fractionDigits permits at most %d", diagnostictext.Quote(lexical), fraction, f.fractionDigits.Value)
+}
+
+// diagnosticDigits returns the digit counts of a decimal. A value rejected
+// from borrowed text has no parsed form, so its collapsed text is measured.
+func diagnosticDigits[T byteText](lexical T, parsed *parsedValue) (total, fraction uint32, ok bool) {
+	if parsed != nil {
+		return parsed.atom.decimal.TotalDigits, parsed.atom.decimal.FractionDigits, true
+	}
+	text := lex.TrimXMLWhitespaceBytes([]byte(lexical))
+	scan, err := scanDecimalText(text)
+	if err != nil {
+		return 0, 0, false
+	}
+	total, fraction, err = significantDecimalDigits(text, scan).counts(scan)
+	return total, fraction, err == nil
 }
 
 func lengthDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) string {
@@ -393,8 +409,13 @@ func diagnosticLength[T byteText](t *typeDef, lexical T, parsed *parsedValue) (u
 		}
 		return uint64(parsed.atom.lexical.Length), unit
 	}
+	// A value rejected from borrowed text was measured in its normal form.
+	text := []byte(lexical)
+	if t.whitespace == WhitespaceCollapse {
+		text = lex.TrimXMLWhitespaceBytes(text)
+	}
 	var count uint64
-	for range string(lexical) {
+	for range string(text) {
 		count++
 	}
 	return count, diagnosticLengthCharacters

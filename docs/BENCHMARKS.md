@@ -57,12 +57,24 @@ commits can be compared on the same harness:
 | Workload | Benchmark |
 | --- | --- |
 | 20 MiB streaming validation | `BenchmarkLargeStreamingValidation` (`tests`) |
+| 13,000-transaction credit-transfer batch validation | `BenchmarkLargePaymentsValidation` (`tests`) |
 | 100,000-row identity validation | `BenchmarkLargeIdentityValidation` (`tests`) |
 | Peak in-document heap, identity | `BenchmarkLargeIdentityPeakHeap` (`tests`) |
 | Retained compiled engine | `BenchmarkCompileRetainedContentModels` (root) |
+| Element start cycling 256 and 1,024 distinct element and attribute names | `BenchmarkSessionElementStartWideVocabulary`, `BenchmarkSessionElementStartVocabularyBeyondNameCache` (root) |
 | Pattern matching per rune | `BenchmarkPatternStress` (`internal/xsdregex`) |
 | Pattern matching per value | `BenchmarkPatternValues`, `BenchmarkPatternValueRotation` (`internal/xsdregex`) |
 | Pattern compilation | `BenchmarkPatternValueCompile` (`internal/xsdregex`) |
+
+`BenchmarkLargePaymentsValidation` validates a synthetic batch shaped like an
+ISO 20022 pacs.008 message. Where the streaming fixture is attribute-heavy rows
+of one shape, this one is element-dense: 36 elements per transaction on
+average, nested up to nine deep in one default namespace, with one attribute kind,
+optional elements and choices that vary by transaction, and leaf values
+restricted by facets. Each transaction carries two decimals restricted by
+`minInclusive`, `fractionDigits`, `totalDigits` and a pattern, and one date
+restricted by a pattern. The schema and names are project-owned; no published
+schema text is reused.
 
 `BenchmarkLargeIdentityPeakHeap` reports `peak-HeapInuse-delta-B` and
 `peak-HeapInuse-B` from a 1 ms `HeapInuse` sampler with GC percent pinned to 100.

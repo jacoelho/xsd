@@ -29,15 +29,8 @@ func TestContentExpectationsDoNotConsumeState(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		root, _ := rt.LookupQName("", "root")
-		element, decl, ok := rt.GlobalElement(RuntimeName{known: true, name: root, local: "root"})
-		if !ok {
-			t.Fatal("root missing")
-		}
-		frame, ok := rt.ElementFrame(decl.Type, element)
-		if !ok {
-			t.Fatal("frame missing")
-		}
+		start := globalTypeStart(t, rt, "root")
+		frame := start.Frame
 		state := frame.Content.ContentState()
 		bits := make([]uint64, frame.Content.AllBitLen())
 		scratch := NewContentScratch(bits, 0, len(bits))
@@ -79,9 +72,8 @@ func TestContentExpectationsBoundAlternativesAndTraversal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, _ := rt.LookupQName("", "root")
-	element, decl, _ := rt.GlobalElement(RuntimeName{known: true, name: q, local: "root"})
-	frame, _ := rt.ElementFrame(decl.Type, element)
+	start := globalTypeStart(t, rt, "root")
+	frame := start.Frame
 	state := frame.Content.ContentState()
 	scratch := NewContentScratch(nil, 0, 0)
 	expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
@@ -106,9 +98,8 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, _ := rt.LookupQName("", "root")
-	element, decl, _ := rt.GlobalElement(RuntimeName{known: true, name: q, local: "root"})
-	frame, _ := rt.ElementFrame(decl.Type, element)
+	start := globalTypeStart(t, rt, "root")
+	frame := start.Frame
 	state := frame.Content.ContentState()
 	bits := make([]uint64, frame.Content.AllBitLen())
 	scratch := NewContentScratch(bits, 0, len(bits))
@@ -137,9 +128,8 @@ func TestContentExpectationsCopyOnlyTheDisplayedWildcardNamespaces(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, _ := rt.LookupQName("", "root")
-	element, decl, _ := rt.GlobalElement(RuntimeName{known: true, name: q, local: "root"})
-	frame, _ := rt.ElementFrame(decl.Type, element)
+	start := globalTypeStart(t, rt, "root")
+	frame := start.Frame
 	state := frame.Content.ContentState()
 	scratch := NewContentScratch(nil, 0, 0)
 

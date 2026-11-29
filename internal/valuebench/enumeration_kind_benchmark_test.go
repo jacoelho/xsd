@@ -11,7 +11,7 @@ import (
 
 // enumerationKind is one restriction shape carrying an enumeration of the
 // "short" audit literals. Whether validation takes the raw or the typed path
-// follows from the shape (see rawStringEnumerationPlan); it is not observable
+// follows from the shape (see rawTextFacets); it is not observable
 // here, so each kind records its expected path only as a comment.
 type enumerationKind struct {
 	name string
@@ -60,7 +60,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			collapse: true,
 		},
 		{
-			// Typed path: a second facet beside the enumeration.
+			// Raw path: preserved string with a second facet beside the enumeration.
 			name: "string_maxlen",
 			spec: func(literals []valuepkg.LiteralSpec) valuepkg.TypeSpec {
 				return valuepkg.TypeSpec{

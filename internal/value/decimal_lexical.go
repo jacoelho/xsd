@@ -3,113 +3,103 @@ package value
 import (
 	"cmp"
 	"errors"
-
-	"github.com/jacoelho/xsd/internal/lex"
 )
 
+// rawEvaluationKind names the scanner that admits a type's values from
+// borrowed text. rawPlanNone leaves the type to the typed evaluator.
 type rawEvaluationKind uint8
 
 const (
 	rawPlanNone rawEvaluationKind = iota
 	rawPlanString
-	rawPlanBoolean
 	rawPlanPrimitive
 	rawPlanDecimal
 	rawPlanInteger
-	rawPlanStringEnumeration
 	rawPlanNMTokens
-	rawPlanTextFacets
 )
 
 type rawEvaluationPlan struct {
 	kind rawEvaluationKind
 }
 
-// prepareRawDecimalFastPath records the only decimal facet shape that can be
-// admitted directly from borrowed bytes. Every other shape stays on the
-// typed evaluator so its full value-space rules remain authoritative.
-func prepareRawDecimalFastPath(t *typeDef) {
-	f := &t.facets
-	if t.variety != Atomic || t.primitive != PrimitiveDecimal || t.builtin != BuiltinNone {
-		return
+const (
+	lowerBoundFacets = FacetMinInclusive | FacetMinExclusive
+	upperBoundFacets = FacetMaxInclusive | FacetMaxExclusive
+)
+
+// rawBoundFacets returns the bound facets of f that compare against borrowed
+// text, one side at a time: the side's effective bound is an inclusive
+// decimal, integer-valued for the integer scanner and non-negative for the
+// decimal one.
+func rawBoundFacets(f *facetProgram, kind rawEvaluationKind) FacetMask {
+	var supported FacetMask
+	if rawNumericBoundAllowed(effectiveDecimalBound(f.lower), kind) {
+		supported |= lowerBoundFacets
 	}
-	if f.present&^(FacetMinInclusive|FacetMaxInclusive) != 0 {
-		return
+	if rawNumericBoundAllowed(effectiveDecimalBound(f.upper), kind) {
+		supported |= upperBoundFacets
 	}
-	if !rawNumericBoundsAllowed(f.lower, rawPlanDecimal) || (f.present&FacetMinInclusive != 0) != (len(f.lower) != 0) {
-		return
-	}
-	if !rawNumericBoundsAllowed(f.upper, rawPlanDecimal) || (f.present&FacetMaxInclusive != 0) != (len(f.upper) != 0) {
-		return
-	}
-	f.raw.kind = rawPlanDecimal
+	return supported
 }
 
-// prepareRawIntegerFastPath admits only types whose lexical kind is
-// BuiltinInteger. Eligibility follows that lexical rule, not fractionDigits=0:
-// a decimal restricted to zero fraction digits still accepts decimal spellings
-// such as "1.0", so it never takes the raw integer plan.
-func prepareRawIntegerFastPath(t *typeDef) {
-	if t.variety != Atomic || t.primitive != PrimitiveDecimal || t.builtin != BuiltinInteger || t.carriers != 0 {
-		return
-	}
-	// Every BuiltinInteger inherits fractionDigits=0. That metadata is the
-	// datatype's lexical rule, rather than a decimal facet that needs a second
-	// evaluator.
-	if t.facets.present&^(FacetFractionDigits|FacetMinInclusive|FacetMaxInclusive) != 0 {
-		return
-	}
-	f := &t.facets
-	if !rawNumericBoundsAllowed(f.lower, rawPlanInteger) || (f.present&FacetMinInclusive != 0) != (len(f.lower) != 0) {
-		return
-	}
-	if !rawNumericBoundsAllowed(f.upper, rawPlanInteger) || (f.present&FacetMaxInclusive != 0) != (len(f.upper) != 0) {
-		return
-	}
-	t.facets.raw.kind = rawPlanInteger
-}
-
-func rawNumericBoundsAllowed(bounds []boundValue, kind rawEvaluationKind) bool {
-	if len(bounds) == 0 {
-		return true
-	}
-	if len(bounds) != 1 {
-		return false
-	}
-	bound := &bounds[0]
-	return !bound.exclusive && bound.value.kind == PrimitiveDecimal &&
-		(kind != rawPlanInteger || bound.value.decimal.IntegerLexical && bound.value.decimal.fracStart == bound.value.decimal.fracTrimEnd)
-}
-
-// Numeric plan admission establishes at most one compatible bound per endpoint.
-func admittedRawNumericBound(bounds []boundValue) *DecimalValue {
+// effectiveDecimalBound returns the bound that decides a side of a decimal
+// type, or nil for an unbounded side. A side lists the bounds of its
+// ancestors before its own, and validateDeclaredOrderedRestriction admits a
+// bound only when it restricts every inherited one, so under the total order
+// of decimals a value within the last bound is within them all.
+func effectiveDecimalBound(bounds []boundValue) *boundValue {
 	if len(bounds) == 0 {
 		return nil
 	}
-	return &bounds[0].value.decimal
+	return &bounds[len(bounds)-1]
+}
+
+func rawNumericBoundAllowed(bound *boundValue, kind rawEvaluationKind) bool {
+	if bound == nil || bound.exclusive || bound.value.kind != PrimitiveDecimal {
+		return false
+	}
+	decimal := &bound.value.decimal
+	if kind == rawPlanInteger {
+		return decimal.IntegerLexical && decimal.fracStart == decimal.fracTrimEnd
+	}
+	return !decimal.negative
+}
+
+// admittedRawNumericBound returns the bound rawBoundFacets admitted on a
+// side, or nil for an unbounded side.
+func admittedRawNumericBound(bounds []boundValue) *DecimalValue {
+	bound := effectiveDecimalBound(bounds)
+	if bound == nil {
+		return nil
+	}
+	return &bound.value.decimal
 }
 
 type integerSign bool
 
-func validateRawIntegerBytes(f *facetProgram, whitespace WhitespaceMode, raw []byte) error {
-	input := trimIntegerWhitespace(raw, whitespace)
-	scan, err := scanIntegerText(input)
+// validateIntegerText checks raw against the integer lexical space and the
+// digit and bound facets of f, in the order applyFacets applies them. An
+// integer has no fraction digits, so only totalDigits can reject it.
+func validateIntegerText(f *facetProgram, raw []byte) error {
+	scan, err := scanIntegerText(raw)
 	if err != nil {
 		return err
 	}
-	digitsStart := skipLeadingZeros(input, scan.start, scan.intEnd)
+	digitsStart := skipLeadingZeros(raw, scan.start, scan.intEnd)
+	if f.totalDigits.Present {
+		total, fraction, err := decimalDigits{intTrimStart: digitsStart, fracTrimEnd: scan.fracStart}.counts(scan)
+		if err != nil {
+			return err
+		}
+		if digitFacetViolation(f, total, fraction) {
+			return errDigitFacet
+		}
+	}
 	negative := integerSign(scan.negative && digitsStart != scan.intEnd)
-	if err := validateIntegerLowerBound(input, digitsStart, scan.intEnd, negative, admittedRawNumericBound(f.lower)); err != nil {
+	if err := validateIntegerLowerBound(raw, digitsStart, scan.intEnd, negative, admittedRawNumericBound(f.lower)); err != nil {
 		return err
 	}
-	return validateIntegerUpperBound(input, digitsStart, scan.intEnd, negative, admittedRawNumericBound(f.upper))
-}
-
-func trimIntegerWhitespace(raw []byte, whitespace WhitespaceMode) []byte {
-	if whitespace != WhitespaceCollapse {
-		return raw
-	}
-	return lex.TrimXMLWhitespaceBytes(raw)
+	return validateIntegerUpperBound(raw, digitsStart, scan.intEnd, negative, admittedRawNumericBound(f.upper))
 }
 
 func validateIntegerLowerBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *DecimalValue) error {
@@ -156,17 +146,24 @@ func scanIntegerText[T byteText](raw T) (decimalTextScan, error) {
 	return scan, nil
 }
 
-func validateFastDecimalLexical[T byteText](f *facetProgram, raw T) (bool, error) {
-	minBound := admittedRawNumericBound(f.lower)
-	maxBound := admittedRawNumericBound(f.upper)
-	if minBound == nil && maxBound == nil {
-		_, err := scanDecimalText(raw)
-		return true, err
+// validateDecimalText checks raw against the decimal lexical space and the
+// digit and bound facets of f, in the order applyFacets applies them.
+func validateDecimalText(f *facetProgram, raw []byte) error {
+	scan, err := scanDecimalText(raw)
+	if err != nil || f.present&(FacetTotalDigits|FacetFractionDigits|lowerBoundFacets|upperBoundFacets) == 0 {
+		return err
 	}
-	if minBound != nil && minBound.negative || maxBound != nil && maxBound.negative {
-		return false, nil
+	digits := significantDecimalDigits(raw, scan)
+	if f.present&(FacetTotalDigits|FacetFractionDigits) != 0 {
+		total, fraction, err := digits.counts(scan)
+		if err != nil {
+			return err
+		}
+		if digitFacetViolation(f, total, fraction) {
+			return errDigitFacet
+		}
 	}
-	return true, validateDecimalTextNonNegativeBounds(raw, minBound, maxBound)
+	return validateDecimalTextNonNegativeBounds(raw, scan, digits, admittedRawNumericBound(f.lower), admittedRawNumericBound(f.upper))
 }
 
 type decimalTextScan struct {
@@ -233,24 +230,17 @@ func scanDecimalBody[T byteText](raw T, start int) (dot, digits int, err error) 
 	return dot, digits, nil
 }
 
-func validateDecimalTextNonNegativeBounds[T byteText](raw T, minBound, maxBound *DecimalValue) error {
-	scan, err := scanDecimalText(raw)
-	if err != nil {
-		return err
-	}
-	intTrimStart := skipLeadingZeros(raw, scan.start, scan.intEnd)
-	fracTrimEnd := trimTrailingZeros(raw, scan.fracStart, len(raw))
-	nonZero := intTrimStart < scan.intEnd || fracTrimEnd > scan.fracStart
-	if scan.negative && nonZero {
+func validateDecimalTextNonNegativeBounds(raw []byte, scan decimalTextScan, digits decimalDigits, minBound, maxBound *DecimalValue) error {
+	if scan.negative && digits.nonZero(scan) {
 		if minBound != nil {
 			return errMinInclusiveFacet
 		}
 		return nil
 	}
-	if minBound != nil && comparePositiveDecimalTextToBound(raw, intTrimStart, scan.intEnd, scan.fracStart, fracTrimEnd, minBound) < 0 {
+	if minBound != nil && comparePositiveDecimalTextToBound(raw, digits.intTrimStart, scan.intEnd, scan.fracStart, digits.fracTrimEnd, minBound) < 0 {
 		return errMinInclusiveFacet
 	}
-	if maxBound != nil && comparePositiveDecimalTextToBound(raw, intTrimStart, scan.intEnd, scan.fracStart, fracTrimEnd, maxBound) > 0 {
+	if maxBound != nil && comparePositiveDecimalTextToBound(raw, digits.intTrimStart, scan.intEnd, scan.fracStart, digits.fracTrimEnd, maxBound) > 0 {
 		return errMaxInclusiveFacet
 	}
 	return nil

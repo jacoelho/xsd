@@ -1875,9 +1875,12 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 				if start, ok := published.Element(id); !ok || start != wantStart {
 					t.Fatalf("Element(%d) = %+v, %v; want %+v", id, start, ok, wantStart)
 				}
-				rootID, start, ok := published.GlobalElement(published.ResolveName("", test.name))
-				if !ok || rootID != id || start != wantStart {
-					t.Fatalf("GlobalElement(%q) = %d, %+v, %v; want %d, %+v", test.name, rootID, start, ok, id, wantStart)
+				var typeStart xsdSchema.TypeStart
+				if start, ok := published.ElementStart(id, &typeStart); !ok || start != wantStart || typeStart.Type != test.owner {
+					t.Fatalf("ElementStart(%d) = %+v, %v, starting type %+v; want %+v", id, start, ok, typeStart.Type, wantStart)
+				}
+				if rootID, ok := published.GlobalElement(published.ResolveName("", test.name)); !ok || rootID != id {
+					t.Fatalf("GlobalElement(%q) = %d, %v; want %d", test.name, rootID, ok, id)
 				}
 			})
 		}

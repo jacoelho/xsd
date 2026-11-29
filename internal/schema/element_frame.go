@@ -1,8 +1,9 @@
 package schema
 
 // ElementFrameRead is the immutable schema projection needed to initialize
-// one validation element frame. The fields are values copied from published
-// schema tables; changing a returned projection cannot mutate the Schema.
+// one validation element frame, the Frame of a TypeStart. The fields are
+// values copied from published schema tables, so changing one cannot mutate
+// the Schema.
 //
 // SimpleContent is NoSimpleType when the effective type has no simple
 // content. TextContent carries the element declaration's default/fixed

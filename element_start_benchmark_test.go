@@ -178,7 +178,18 @@ func BenchmarkSessionElementStartRecoveryPair(b *testing.B) {
 // BenchmarkSessionElementStartWideVocabulary validates a document that cycles
 // through 256 distinct element and attribute names.
 func BenchmarkSessionElementStartWideVocabulary(b *testing.B) {
-	const names = 256
+	benchmarkSessionElementStartVocabulary(b, 256)
+}
+
+// BenchmarkSessionElementStartVocabularyBeyondNameCache validates a document
+// that cycles through 1,024 distinct element and attribute names, more
+// spellings than the reader's name cache holds.
+func BenchmarkSessionElementStartVocabularyBeyondNameCache(b *testing.B) {
+	benchmarkSessionElementStartVocabulary(b, 1024)
+}
+
+func benchmarkSessionElementStartVocabulary(b *testing.B, names int) {
+	b.Helper()
 	var schema, doc strings.Builder
 	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:choice maxOccurs="unbounded">`)
 	for i := range names {

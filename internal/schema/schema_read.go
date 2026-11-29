@@ -59,65 +59,6 @@ func (rt *Schema) AttributeUseSetForType(typ TypeID) (set AttributeUseSetRead, p
 	return set, true, valid
 }
 
-// ElementFrame returns the immutable schema projection needed to initialize
-// one validation element frame. actualType is the effective type after any
-// xsi:type selection; elem remains the declaration that owns value
-// constraints and text-content policy.
-func (rt *Schema) ElementFrame(actualType TypeID, elem ElementID) (ElementFrameRead, bool) {
-	fixed, constrained, valid := rt.program.Elements.constraintFlags(elem)
-	if !valid {
-		return ElementFrameRead{}, false
-	}
-
-	frame := ElementFrameRead{
-		SimpleContent: NoSimpleType,
-		TextContent:   ElementTextContent{fixed: fixed, constrained: constrained},
-	}
-	if id, ok := actualType.Simple(); ok {
-		return rt.simpleElementFrame(frame, id)
-	}
-	id, ok := actualType.Complex()
-	if !ok {
-		return ElementFrameRead{}, false
-	}
-	return rt.complexElementFrame(frame, id)
-}
-
-func (rt *Schema) simpleElementFrame(frame ElementFrameRead, id SimpleTypeID) (ElementFrameRead, bool) {
-	if _, _, valid := rt.simpleTypeAvailability(id); !valid {
-		return ElementFrameRead{}, false
-	}
-	content, valid := rt.contentFrameForModel(noContentModel)
-	if !valid {
-		return ElementFrameRead{}, false
-	}
-	frame.Content = content
-	frame.SimpleContent = id
-	frame.TextContent.kind = contentSimple
-	return frame, true
-}
-
-func (rt *Schema) complexElementFrame(frame ElementFrameRead, id ComplexTypeID) (ElementFrameRead, bool) {
-	read := rt.publishedComplexType(id)
-	if read == nil {
-		return ElementFrameRead{}, false
-	}
-	content, valid := rt.contentFrameForModel(read.contentModel)
-	if !valid {
-		return ElementFrameRead{}, false
-	}
-	frame.Content = content
-	if textType, present := read.simpleContent(); present {
-		_, _, valid := rt.simpleTypeAvailability(textType)
-		if !valid {
-			return ElementFrameRead{}, false
-		}
-		frame.SimpleContent = textType
-	}
-	frame.TextContent = read.textContent(frame.TextContent.fixed, frame.TextContent.constrained)
-	return frame, true
-}
-
 // ElementValueConstraints returns value constraints for an element declaration.
 func (rt *Schema) ElementValueConstraints(id ElementID) (constraints ElementValueConstraints, present, valid bool) {
 	return rt.program.Elements.valueConstraints(id)

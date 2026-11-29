@@ -218,14 +218,11 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	}
 	rootName, _ := published.LookupQName("", "r")
 	root := published.program.GlobalElements[rootName]
-	decl, ok := published.program.Elements.start(root)
-	if !ok {
-		t.Fatal("missing compiled root declaration")
+	var start TypeStart
+	if _, ok := published.ElementStart(root, &start); !ok {
+		t.Fatal("missing compiled root start")
 	}
-	frame, ok := published.ElementFrame(decl.Type, root)
-	if !ok {
-		t.Fatal("missing compiled root frame")
-	}
+	frame := start.Frame
 	st := frame.Content.ContentState()
 	var scratch ContentScratch
 	for i := range 16 {

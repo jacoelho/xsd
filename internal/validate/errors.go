@@ -315,7 +315,7 @@ func abstractElementMessage(rt *xsdSchema.Schema, id xsdSchema.ElementID) string
 }
 func elementStartDiagnosticIssue(rt *xsdSchema.Schema, start *schemaStart, issue validationIssue) validationIssue {
 	if issue.code == xsderrors.CodeValidationType {
-		issue.message = "complex type " + typeDiagnosticLabel(rt, start.typ) + " is abstract; use a concrete derived xsi:type"
+		issue.message = "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"
 		return issue
 	}
 	if name, ok := rt.DiagnosticElementName(start.element); ok {

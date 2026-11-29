@@ -13,9 +13,9 @@ import (
 var (
 	// errNameLimit reports that the configured total name limit was exceeded.
 	errNameLimit = xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema name limit exceeded", nil)
-	// errNamespaceLimit reports that namespace IDs exceeded the runtime ID range.
+	// errNamespaceLimit reports that no namespace ID below nameIDLimit is left.
 	errNamespaceLimit = xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema namespace limit exceeded", nil)
-	// errLocalNameLimit reports that local-name IDs exceeded the runtime ID range.
+	// errLocalNameLimit reports that no local-name ID below nameIDLimit is left.
 	errLocalNameLimit = xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema local-name limit exceeded", nil)
 )
 
@@ -107,14 +107,21 @@ func (v nameReadView) LookupQName(ns, local string) (QName, bool) {
 	if !ok {
 		return QName{}, false
 	}
-	if ns == "" {
-		return QName{Namespace: emptyNamespaceID, Local: localID}, true
-	}
-	nsID, ok := v.nsIndex[ns]
+	nsID, ok := v.namespaceID(ns)
 	if !ok {
 		return QName{}, false
 	}
 	return QName{Namespace: nsID, Local: localID}, true
+}
+
+// namespaceID returns the ID of a namespace name; the empty string names no
+// namespace.
+func (v nameReadView) namespaceID(ns string) (namespaceID, bool) {
+	if ns == "" {
+		return emptyNamespaceID, true
+	}
+	id, ok := v.nsIndex[ns]
+	return id, ok
 }
 
 // Namespace returns the URI for id, or "" when id is not valid.
@@ -424,7 +431,7 @@ func (n *nameTable) checkLimit(need int) error {
 }
 
 func nextNamespaceID(n int) (namespaceID, error) {
-	id, ok := newRuntimeID(n)
+	id, ok := newNameID(n)
 	if !ok {
 		return 0, errNamespaceLimit
 	}
@@ -432,9 +439,16 @@ func nextNamespaceID(n int) (namespaceID, error) {
 }
 
 func nextLocalNameID(n int) (localNameID, error) {
-	id, ok := newRuntimeID(n)
+	id, ok := newNameID(n)
 	if !ok {
 		return 0, errLocalNameLimit
 	}
 	return localNameID(id), nil
+}
+
+func newNameID(n int) (uint32, bool) {
+	if n < 0 || uint64(n) >= uint64(nameIDLimit) {
+		return 0, false
+	}
+	return uint32(n), true
 }

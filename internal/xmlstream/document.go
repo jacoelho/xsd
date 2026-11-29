@@ -119,7 +119,7 @@ type pendingEvent struct {
 // Detach invalidates them. Start and end operations use the current token
 // owned by the Reader rather than caller-supplied token copies.
 type Reader struct {
-	names           cache
+	names           nameCache
 	values          cache
 	token           Token
 	ns              stack
@@ -158,6 +158,38 @@ func (r *Reader) resetParser(input io.Reader, config Config) error {
 	}
 	r.active = true
 	return nil
+}
+
+// SetNameSymbols attaches symbols to the names the reader reads from its
+// next input, or removes them when symbols is nil. It stops the current input
+// like Detach and discards the name spellings the reader has cached.
+func (r *Reader) SetNameSymbols(symbols NameSymbols) {
+	if r.active {
+		r.Detach()
+	}
+	r.names = nameCache{symbols: symbols}
+	r.ns.setSymbols(symbols)
+}
+
+// StartSymbols returns the namespace and local symbols of the admitted
+// element, while StartLocation is available. Either is zero when the reader
+// holds no symbol for that part of the name, and both are zero at any other
+// time.
+func (r *Reader) StartSymbols() (namespace, local uint32) {
+	if r.lastStartSerial == 0 {
+		return 0, 0
+	}
+	return r.ns.elementNamespace, r.parser.startSymbol
+}
+
+// AttrSymbols returns the namespace and local symbols of an attribute of the
+// admitted element, zero where the reader holds no symbol. It holds a
+// namespace symbol only for an attribute in no namespace.
+func (r *Reader) AttrSymbols(attr *Attr) (namespace, local uint32) {
+	if attr.Name.Space == "" {
+		namespace = r.ns.noNamespace
+	}
+	return namespace, attr.localSymbol
 }
 
 // Detach stops the current input and invalidates all borrowed tokens and

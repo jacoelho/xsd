@@ -95,7 +95,7 @@ func TestIdentitySkippedOwnerHasNoAttributeTargets(t *testing.T) {
 </xs:element></xs:schema>`)
 	evaluation := newIdentityEvaluation(rt, identityLimits{})
 	runtimeName := resolveKnownNameForTest(t, rt, "", "root")
-	id, _, ok := rt.GlobalElement(runtimeName)
+	id, ok := rt.GlobalElement(runtimeName)
 	if !ok {
 		t.Fatal("compiled schema is missing its root element")
 	}

@@ -2015,6 +2015,12 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 - xmlschema splits and collapses at Unicode white space and treats U+00A0 as
   white space in integers and in element-only content.
 - xmlschema and libxml2 preserve a `string` member's value, as the project does.
+- libxml2 does not collapse the white space around a `long`, `int`, `short`,
+  `byte` or `unsignedInt` value, used directly or through a restriction that
+  carries no facet, a bound or `totalDigits`, and rejects the padded value. It
+  collapses once the restriction carries a pattern or an enumeration, and for
+  `integer`, `nonNegativeInteger` and `decimal`. Minimal reproduction:
+  `<r> 99 </r>` against `xs:int` is invalid only in libxml2.
 
 On schema-document attributes:
 
@@ -2037,6 +2043,7 @@ Cases: `project/datatypes/lists/conformance-whole-list-pattern-multiple-items`,
 `project/datatypes/lists/xml10-whitespace-boundaries/*`,
 `project/datatypes/unions/outer-pattern-member-order/*`,
 `project/datatypes/whitespace/conformance-collapse-value-consumer`,
+`project/datatypes/bounds/restrict-inclusive-within-builtin-range`,
 `project/union-pattern-after-collapse-rejects`, `project/union-pattern-after-collapse-rejects-string-member`, `project/union-pattern-applies-after-normalization-newline`, `project/union-pattern-whitespace-normalization`, `project/union-whitespace-collapse-runtime`,
 `project/integer-non-xml-whitespace`,
 `project/structures-empty-and-element-only-character-items`,
@@ -2177,6 +2184,7 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   of `project/temporal-year-boundaries`.
 
 Cases: `project/datatypes/lexical/conformance-*`,
+`project/datatypes/whitespace/conformance-collapse-before-digits`,
 `project/datatypes/temporal/conformance-time-lexical`, `project/time-midnight-fraction`,
 `project/corrections-derived-entity-components`,
 `project/datatypes/temporal/conformance-*-zone`,

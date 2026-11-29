@@ -31,10 +31,6 @@ func TestRawStringEnumerationMembershipAcrossShapes(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				typ, ok := program.typeDef(id)
-				if !ok || typ.facets.raw.kind != rawPlanStringEnumeration {
-					t.Fatalf("raw plan = %#v, want string enumeration", typ.facets.raw.kind)
-				}
 				for _, tc := range []struct {
 					name  string
 					input string
@@ -159,9 +155,8 @@ func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
 	if !ok {
 		t.Fatal("missing derived enumeration type")
 	}
-	if baseType.facets.raw.kind != rawPlanStringEnumeration || derivedType.facets.raw.kind != rawPlanStringEnumeration {
-		t.Fatalf("raw plans = (%d, %d), want string enumeration", baseType.facets.raw.kind, derivedType.facets.raw.kind)
-	}
+	requireBorrowedDecision(t, program, base, "z")
+	requireBorrowedDecision(t, program, derived, "z")
 	if len(baseType.facets.enumGroups) != 1 || len(derivedType.facets.enumGroups) != 2 {
 		t.Fatalf("enumeration groups = (%d, %d), want inherited base plus owned group", len(baseType.facets.enumGroups), len(derivedType.facets.enumGroups))
 	}

@@ -136,7 +136,7 @@ func compiledIdentityRuntimeWithSelectorForTest(tb testing.TB, selector string) 
 	elemName := resolveKnownNameForTest(tb, rt, "urn:a", "root")
 	attrRuntime := resolveKnownNameForTest(tb, rt, "urn:a", "id")
 	attrName, _ := attrRuntime.QName()
-	elemID, _, ok := rt.GlobalElement(elemName)
+	elemID, ok := rt.GlobalElement(elemName)
 	if !ok {
 		tb.Fatal("GlobalElement(root) failed")
 	}

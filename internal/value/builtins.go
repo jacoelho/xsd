@@ -140,8 +140,6 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 		if m.variety == List {
 			definitions[id].listItem = m.listItem
 		}
-		prepareRawDecimalFastPath(&definitions[id])
-		prepareRawIntegerFastPath(&definitions[id])
 		definitions[id].inputs = inputRequirements(&definitions[id])
 	}
 	prepareRawBuiltinValuePlans(&definitions)
