@@ -121,11 +121,12 @@ const (
 )
 
 // linearAtoms returns the atoms of a pattern that is a concatenation of
-// character sets and their repeats. It reports false for any other pattern
-// and for a repeat count above options.states.
-func linearAtoms(root *node, options compileLimits) ([]linearAtom, bool) {
+// character sets and their repeats. It reports false for any other pattern.
+// A repeat count has no bound here: the run-length matcher keeps one atom per
+// repeat whatever its count.
+func linearAtoms(root *node) ([]linearAtom, bool) {
 	var collector linearCollector
-	if !collector.visit(root) || !linearAtomsWithinLimit(collector.atoms, options.states) {
+	if !collector.visit(root) {
 		return nil, false
 	}
 	return collector.atoms, true
@@ -196,18 +197,6 @@ func (c *linearCollector) visitRepeat(current *node) bool {
 		max:       current.max,
 		unbounded: current.unbounded,
 	})
-	return true
-}
-
-func linearAtomsWithinLimit(atoms []linearAtom, maxStates uint64) bool {
-	for _, atom := range atoms {
-		if atom.unbounded && atom.min > maxStates {
-			return false
-		}
-		if !atom.unbounded && atom.max > maxStates {
-			return false
-		}
-	}
 	return true
 }
 

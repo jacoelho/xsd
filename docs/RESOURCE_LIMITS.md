@@ -238,7 +238,8 @@ Each pattern is compiled under fixed structural bounds that are not options:
 source 1 MiB, 100,000 AST nodes, 100,000 NFA states (a counted repeat is
 charged as if its body were written out once per iteration, even when it
 compiles to a counter), 1,000,000 retained character ranges, and nesting depth
-1,024.
+1,024. The state bound applies only to a pattern that compiles to an NFA: a
+run-length matcher keeps one atom per repeat, whatever its count.
 Exceeding one reports `schema.limit`. These bound one compiled machine, not the
 length of the values it matches. `MaxSchemaPatternRetainedBytes` and
 `MaxSchemaPatternAnalysisSteps` are the aggregates over a compilation.

@@ -183,7 +183,7 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if err != nil {
 		return nil, err
 	}
-	atoms, isLinear := linearAtoms(root, options)
+	atoms, isLinear := linearAtoms(root)
 	if literal, ok := linearLiteral(atoms); isLinear && ok {
 		return &Pattern{source: source, linear: newLiteralPattern(literal), mode: modeLinear}, nil
 	}
