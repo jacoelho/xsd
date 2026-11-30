@@ -20,7 +20,7 @@ the violated contract, not preserve incidental control flow.
 
 ## Files
 
-- `manifest/`: the hand-written inventory, the source of truth for cases, expected results and paths. `manifest/index.json` holds the header and the explicit, ordered shard list; `internal/corpus` concatenates the shards in that order and rejects a case filed in a shard other than the one `corpus.ShardName` assigns by upstream test set or project area.
+- `manifest/`: the hand-written inventory, the source of truth for cases, expected results and paths. `manifest/index.json` holds the header and the explicit, ordered shard list; `internal/corpus` concatenates the shards in that order and rejects a case filed in a shard other than the one its upstream test set or project area assigns.
 - `oracles/`: the measured cross-validator observations, written only by `make oracle-measure` and never edited by hand. Each project shard has one observation file of sorted rows, the measured W3C cases share `oracles/w3c.tsv`, and `oracles/profile.json` records the provider versions, the digest of the oracle image inputs under `tools/oracles` and the date of the measurement. A partial measurement keeps the profile and must match it.
 - `unsupported.txt`: sorted allowlist of unsupported-feature skips.
 - `harness_test.go`: Go test runner for this corpus.

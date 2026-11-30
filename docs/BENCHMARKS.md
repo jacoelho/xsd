@@ -46,8 +46,10 @@ For persistent workers with allocation-heavy overlapping bursts, measure one
 session per worker, reused sequentially. It avoids repeatedly discarding scratch
 when calls compete for the engine's single idle slot. Each session retains its
 own bounded scratch; bound the worker count and compare retained heap, throughput,
-and allocations under both steady traffic and overlapping bursts. The
-`BenchmarkSessionOwnership` benchmarks cover these workloads.
+and allocations under both steady traffic and overlapping bursts.
+`BenchmarkSessionOwnershipSerial`, `BenchmarkSessionOwnershipSteady`,
+`BenchmarkSessionOwnershipOverlap` and `BenchmarkSessionOwnershipRetained`
+cover these workloads.
 
 ## Commit comparisons
 

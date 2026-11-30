@@ -138,7 +138,7 @@ RecurseLax matching can share a target within a waived comparison; it does not
 acquire RecurseUnordered's separate injectivity rule. Membership, occurrence,
 block/final, type and wildcard restrictions remain independent. Source-order
 and declaration-order opponents protect this boundary. The bounded matching
-implementation and work accounting are documented at `ValidateContentRestriction`
+implementation and work accounting are documented at `validateContentRestriction`
 in [`internal/schema`](../../internal/schema/content_restriction.go), not in the
 historical proposal.
 
