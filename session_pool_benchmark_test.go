@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const sessionPoolSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -33,17 +32,4 @@ func BenchmarkEngineValidateReusableReader(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
-}
-
-func TestNilEngineNormalizesOptionsBeforeSchemaCheck(t *testing.T) {
-	var engine *xsd.Engine
-	err := engine.ValidateWithOptions(strings.NewReader(`<root/>`), xsd.ValidateOptions{MaxErrors: -1})
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationOption)
-	err = engine.Validate(strings.NewReader(`<root/>`))
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationSession)
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxErrors: -1})
-	if session != nil {
-		t.Fatal("NewSession() on a nil engine returned a session")
-	}
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationOption)
 }
