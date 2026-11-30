@@ -177,11 +177,10 @@ func TestLimitAndInputFailureClassifyOnlyTheirOwnFailures(t *testing.T) {
 
 func TestResetRejectsNegativeLimitsAsState(t *testing.T) {
 	for name, limits := range map[string]Limits{
-		"input":    {MaxInputBytes: -1},
-		"token":    {MaxTokenBytes: -1},
-		"attrs":    {MaxAttrs: -1},
-		"depth":    {MaxDepth: -1},
-		"retained": {MaxRetained: -1},
+		"input": {MaxInputBytes: -1},
+		"token": {MaxTokenBytes: -1},
+		"attrs": {MaxAttrs: -1},
+		"depth": {MaxDepth: -1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var reader Reader

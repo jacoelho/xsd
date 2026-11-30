@@ -301,28 +301,20 @@ func duplicateAttributeError(name xml.Name) error {
 
 // Reset invalidates live frames and clears the stack while retaining bounded
 // private storage.
-func (s *stack) Reset(maxRetainedCap int) {
-	s.frames = resetRetainedReferences(s.frames, maxRetainedCap)
-	if s.widePeak > maxRetainedCap {
+func (s *stack) Reset() {
+	s.frames = resetRetainedSlice(s.frames)
+	if s.widePeak > maxRetainedSliceCap {
 		s.wideNames = nil
 	}
 	s.widePeak = 0
-	s.bindings = resetRetainedReferences(s.bindings, maxRetainedCap)
-	if s.activePeak > maxRetainedCap {
+	s.bindings = resetRetainedSlice(s.bindings)
+	if s.activePeak > maxRetainedSliceCap {
 		s.active = nil
 	} else {
 		clear(s.active)
 	}
 	s.defaultHead = 0
 	s.activePeak = 0
-}
-
-func resetRetainedReferences[T any](values []T, maxRetainedCap int) []T {
-	if cap(values) > maxRetainedCap {
-		return nil
-	}
-	clear(values)
-	return values[:0]
 }
 
 // appendBinding admits relative namespace names, prefixed or default, as an

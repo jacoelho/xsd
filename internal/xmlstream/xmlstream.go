@@ -172,9 +172,6 @@ type Limits struct {
 	// MaxDepth bounds admitted element nesting. Zero leaves the bound
 	// disabled; production callers should provide a finite value.
 	MaxDepth int
-	// MaxRetained bounds slice and namespace storage retained by Reset.
-	// Zero uses the package default.
-	MaxRetained int
 }
 
 // CommentPIMode says what a reader does with the comments and processing

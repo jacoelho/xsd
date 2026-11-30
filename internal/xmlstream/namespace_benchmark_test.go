@@ -21,7 +21,7 @@ func BenchmarkNamespaceAdmissionChurn(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
 					restoreNamespaceBenchmarkLexicalAttrs(starts, lexicalAttrs)
-					namespaceStack.Reset(depth * 2)
+					namespaceStack.Reset()
 					for i := range starts {
 						admitted, _, err := namespaceStack.StartStream(&starts[i], &values, nil)
 						if err != nil {
@@ -92,7 +92,7 @@ func BenchmarkNamespaceDefaultResolveChurn(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
 					restoreNamespaceBenchmarkLexicalAttrs(starts, lexicalAttrs)
-					namespaceStack.Reset(depth * 2)
+					namespaceStack.Reset()
 					for i := range starts {
 						admitted, _, err := namespaceStack.StartStream(&starts[i], &values, nil)
 						if err != nil {

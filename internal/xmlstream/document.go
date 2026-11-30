@@ -60,8 +60,6 @@ var (
 	errPendingEnd           = errors.New("XML end token must be matched and committed before advancing")
 )
 
-const defaultMaxRetained = 4096
-
 type rootPhase uint8
 
 const (
@@ -126,12 +124,8 @@ type Reader struct {
 // configuration leave the reader detached but retain bounded scratch storage
 // for a later Reset.
 func (r *Reader) Reset(input io.Reader, config Config) error {
-	return r.resetInput(input, config)
-}
-
-func (r *Reader) resetInput(input io.Reader, config Config) error {
 	r.phase = readerDetached
-	r.resetDocument(config.Limits.MaxRetained)
+	r.resetDocument()
 	return r.resetParser(input, config)
 }
 
@@ -184,7 +178,7 @@ func (r *Reader) AttrSymbols(attr *Attr) (namespace, local uint32) {
 // frames while retaining bounded parser and namespace storage.
 func (r *Reader) Detach() {
 	r.parser.detach()
-	r.resetDocument(r.limits.MaxRetained)
+	r.resetDocument()
 	r.phase = readerDetached
 }
 
@@ -195,11 +189,8 @@ func (r *Reader) resetError(err error) error {
 	return err
 }
 
-func (r *Reader) resetDocument(maxRetained int) {
-	if maxRetained <= 0 {
-		maxRetained = defaultMaxRetained
-	}
-	r.ns.Reset(maxRetained)
+func (r *Reader) resetDocument() {
+	r.ns.Reset()
 	r.token = Token{}
 	r.pending = pendingEvent{}
 	r.lastStartSerial = 0
@@ -212,7 +203,7 @@ func (r *Reader) resetDocument(maxRetained int) {
 // the only check of a Config: the parser trusts what it is reset with.
 func validateConfig(config Config) error {
 	limits := config.Limits
-	if limits.MaxInputBytes < 0 || limits.MaxTokenBytes < 0 || limits.MaxAttrs < 0 || limits.MaxDepth < 0 || limits.MaxRetained < 0 {
+	if limits.MaxInputBytes < 0 || limits.MaxTokenBytes < 0 || limits.MaxAttrs < 0 || limits.MaxDepth < 0 {
 		return &Error{misuse: true, Cause: errXMLNegativeLimit}
 	}
 	if config.CommentPI > CommentPIEmit {

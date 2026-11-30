@@ -96,7 +96,7 @@ func TestResetClearsTheBindingsOfAFailedWideAdmission(t *testing.T) {
 			if _, _, err := ns.StartStream(&failed, &values, nil); err == nil || err.Error() != test.wantError {
 				t.Fatalf("admission error = %v, want %q", err, test.wantError)
 			}
-			ns.Reset(defaultMaxRetained)
+			ns.Reset()
 			for _, prefix := range []string{"p", "q"} {
 				if uri, ok := ns.Lookup(prefix); ok {
 					t.Fatalf("Reset kept the binding %s = %q", prefix, uri)
@@ -135,11 +135,11 @@ func TestNarrowStartIgnoresNamesLeftInTheWideAttributeSet(t *testing.T) {
 }
 
 func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
-	for _, limit := range []int{16, 17, 18} {
-		t.Run(strconv.Itoa(limit), func(t *testing.T) {
+	for _, peak := range []int{maxRetainedSliceCap, maxRetainedSliceCap + 1} {
+		t.Run(strconv.Itoa(peak), func(t *testing.T) {
 			var ns stack
 			var values cache
-			for _, width := range []int{17, 0, 1} {
+			for _, width := range []int{peak, 0, 1} {
 				start := StartElement{Name: xml.Name{Local: "e"}}
 				for i := range width {
 					start.Attr = append(start.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "before"})
@@ -152,9 +152,9 @@ func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			ns.Reset(limit)
-			if limit < 17 && ns.wideNames != nil {
-				t.Fatal("wide duplicate map retained below its admission peak")
+			ns.Reset()
+			if released := ns.wideNames == nil; released != (peak > maxRetainedSliceCap) {
+				t.Fatalf("wide duplicate map released = %t after a peak of %d attributes", released, peak)
 			}
 			start := StartElement{Name: xml.Name{Local: "e"}}
 			for i := range 17 {
