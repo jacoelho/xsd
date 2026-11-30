@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/xsdregex"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestProgramReservesBuiltinsAndEvaluatesDecimalFacets(t *testing.T) {
@@ -693,7 +694,7 @@ func TestUnionPreservesEarlierUnsupportedMemberError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "name", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !isUnsupported(err) {
+	if _, err := p.Validate(id, "name", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !xsderrors.IsUnsupported(err) {
 		t.Fatalf("union error = %v, want unsupported member error", err)
 	}
 }

@@ -150,7 +150,7 @@ const (
 	NeedIdentity
 )
 
-// Has reports whether n includes every bit in want.
+// Has reports whether n includes any bit of want.
 func (n Needs) Has(want Needs) bool { return n&want != 0 }
 
 // primitiveValueNeed reports which projections a primitive parser must
@@ -166,7 +166,7 @@ const (
 	primitiveNeedIdentity
 )
 
-// Has reports whether n includes every primitive projection in want.
+// Has reports whether n includes any primitive projection of want.
 func (n primitiveValueNeed) Has(want primitiveValueNeed) bool { return n&want != 0 }
 
 // ExpandedName is the namespace URI and local-name pair returned by QName

@@ -76,7 +76,7 @@ type parsedValue struct {
 // order, equality and enumeration key. compareAtomic, equalAtomic and
 // appendAtomicEnumerationKey only dispatch on kind. Two values of an ordered
 // primitive are equal exactly when its order ranks them equal, except
-// durations (durationValue); FloatValue states how NaN relates. String,
+// durations (durationValue); floatValue states how NaN relates. String,
 // boolean, hexBinary, base64Binary, anyURI, QName and NOTATION values have no
 // order.
 //
@@ -991,7 +991,7 @@ type evaluationRequest struct {
 }
 
 func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *evaluationRequest) (Value, error) {
-	if p == nil || id == NoType {
+	if id == NoType {
 		return Value{}, ErrMetadata
 	}
 	t, ok := p.typeDef(id)
@@ -1043,8 +1043,7 @@ func projectDocumentIdentity(out *Value, value *parsedValue, t *typeDef) error {
 }
 
 func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, bool, error) {
-	if t.variety != Atomic || t.primitive != PrimitiveString || t.builtin != BuiltinNone ||
-		t.whitespace != WhitespacePreserve || t.carriers != 0 || t.facets.present != 0 {
+	if !t.inputs.UnconstrainedString {
 		return Value{}, false, nil
 	}
 	if err := request.budget.charge(lexicalLength(len(lexical))); err != nil {
@@ -1423,7 +1422,7 @@ func primitiveNeeds(t *typeDef, needs Needs) primitiveValueNeed {
 }
 
 func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resolver, needs primitiveValueNeed) error {
-	if err := validateBuiltinDerived(builtinDerivedInput{Norm: normalized, Kind: t.builtin}); err != nil {
+	if err := validateBuiltinDerived(t.builtin, normalized); err != nil {
 		return err
 	}
 	out.atom.kind = t.primitive
@@ -1559,9 +1558,9 @@ func atomicCanonical(builtin BuiltinKind, atom *atomicValue, source string) stri
 		return atom.lexical.Canonical
 	case PrimitiveBoolean:
 		if atom.boolean {
-			return "true"
+			return booleanCanonicalTrue
 		}
-		return "false"
+		return booleanCanonicalFalse
 	case PrimitiveDecimal:
 		return atom.decimal.CanonicalText()
 	case PrimitiveDuration:

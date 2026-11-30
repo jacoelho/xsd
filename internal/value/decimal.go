@@ -7,8 +7,7 @@ import (
 
 const decimalZeroCanonical = "0.0"
 
-// decimalValue is the parsed xs:decimal value-space representation used by
-// compile, freeze, and validation.
+// decimalValue is the parsed xs:decimal value-space representation.
 type decimalValue struct {
 	Canonical        string
 	IntegerCanonical string
@@ -203,12 +202,12 @@ func compareDecimalValues(a, b decimalValue) int {
 	return n
 }
 
-// equalDecimalValues reports whether CompareDecimalValues ranks a and b equal.
+// equalDecimalValues reports whether compareDecimalValues ranks a and b equal.
 func equalDecimalValues(a, b decimalValue) bool {
 	return compareDecimalValues(a, b) == 0
 }
 
-// appendDecimalEnumerationKey appends what CompareDecimalValues compares: the
+// appendDecimalEnumerationKey appends what compareDecimalValues compares: the
 // sign, the integer digits without leading zeros and the fraction digits
 // without trailing zeros.
 func appendDecimalEnumerationKey(b []byte, d *decimalValue) []byte {

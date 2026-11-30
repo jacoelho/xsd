@@ -35,10 +35,6 @@ var ErrPatternTotalLimit = fmt.Errorf("aggregate pattern match work limit exceed
 // error text remains available for diagnostics.
 var ErrFacet = errors.New("value facet failed")
 
-// isUnsupported reports whether err is an unsupported datatype operation,
-// preserving the structured diagnostic supplied by the owning package.
-func isUnsupported(err error) bool { return xsderrors.IsUnsupported(err) }
-
 type facetError string
 
 func (e facetError) Error() string { return string(e) }
@@ -194,7 +190,7 @@ func describeTypeValueFailure[T byteText](program *Program, id TypeID, t *typeDe
 	if t.variety == varietyDiscarded {
 		return ErrMetadata
 	}
-	if errors.Is(cause, ErrLimit) || errors.Is(cause, ErrMetadata) || isUnsupported(cause) {
+	if errors.Is(cause, ErrLimit) || errors.Is(cause, ErrMetadata) || xsderrors.IsUnsupported(cause) {
 		return cause
 	}
 	var message string
