@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -6,14 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
-
-// These benchmarks keep one public Session warm and reset only the input
-// reader between iterations. The schema and instance are built outside the
-// timed region so the measurements cover validation and identity lifecycle
-// work rather than fixture construction.
 
 type identityProgramFixture struct {
 	name     string
@@ -24,12 +21,12 @@ type identityProgramFixture struct {
 }
 
 func mixedIdentityProgramSchema(count int) string {
-	var schema strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:identity" targetNamespace="urn:identity" elementFormDefault="unqualified" attributeFormDefault="unqualified"><xs:attribute name="slot" type="xs:string"/><xs:element name="rows"><xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">`)
+	var xsdText strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:identity" targetNamespace="urn:identity" elementFormDefault="unqualified" attributeFormDefault="unqualified"><xs:attribute name="slot" type="xs:string"/><xs:element name="rows"><xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">`)
 	for index := range count {
-		fmt.Fprintf(&schema, `<xs:element name="e_%d" type="xs:string"/><xs:element name="a_%d"><xs:complexType><xs:attribute name="id" type="xs:string"/></xs:complexType></xs:element><xs:element name="w_%d"><xs:complexType><xs:attribute ref="p:slot"/><xs:attribute name="id" type="xs:string"/></xs:complexType></xs:element>`, index, index, index)
+		fmt.Fprintf(&xsdText, `<xs:element name="e_%d" type="xs:string"/><xs:element name="a_%d"><xs:complexType><xs:attribute name="id" type="xs:string"/></xs:complexType></xs:element><xs:element name="w_%d"><xs:complexType><xs:attribute ref="p:slot"/><xs:attribute name="id" type="xs:string"/></xs:complexType></xs:element>`, index, index, index)
 	}
-	schema.WriteString(`</xs:choice></xs:complexType></xs:element></xs:sequence></xs:complexType><xs:key name="tuple"><xs:selector xpath="row"/>`)
+	xsdText.WriteString(`</xs:choice></xs:complexType></xs:element></xs:sequence></xs:complexType><xs:key name="tuple"><xs:selector xpath="row"/>`)
 	var alternatives []string
 	for _, branch := range []string{"e_%d", "a_%d/@id", "w_%d/@*", "w_%d/@p:*"} {
 		for index := range count {
@@ -38,10 +35,10 @@ func mixedIdentityProgramSchema(count int) string {
 	}
 	xpath := strings.Join(alternatives, " | ")
 	for range count {
-		fmt.Fprintf(&schema, `<xs:field xpath="%s"/>`, xpath)
+		fmt.Fprintf(&xsdText, `<xs:field xpath="%s"/>`, xpath)
 	}
-	schema.WriteString(`</xs:key></xs:element></xs:schema>`)
-	return schema.String()
+	xsdText.WriteString(`</xs:key></xs:element></xs:schema>`)
+	return xsdText.String()
 }
 
 func mixedIdentityProgramFixture(count int) identityProgramFixture {
@@ -65,10 +62,10 @@ func mixedIdentityProgramFixture(count int) identityProgramFixture {
 
 func fanoutIdentityProgramFixture() identityProgramFixture {
 	//nolint:dupword // Repeated field expressions exercise tuple identity across alternative attributes.
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="rows"><xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:attribute name="a" type="xs:string"/><xs:attribute name="b" type="xs:string"/><xs:attribute name="c" type="xs:string"/><xs:attribute name="d" type="xs:string"/><xs:attribute name="e" type="xs:string"/></xs:complexType></xs:element></xs:sequence></xs:complexType><xs:key name="tuple"><xs:selector xpath="row"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/></xs:key></xs:element></xs:schema>`
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="rows"><xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:attribute name="a" type="xs:string"/><xs:attribute name="b" type="xs:string"/><xs:attribute name="c" type="xs:string"/><xs:attribute name="d" type="xs:string"/><xs:attribute name="e" type="xs:string"/></xs:complexType></xs:element></xs:sequence></xs:complexType><xs:key name="tuple"><xs:selector xpath="row"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/><xs:field xpath="@a|@b|@c|@d|@e"/></xs:key></xs:element></xs:schema>`
 	const measured = `<rows><row a="v0"/><row b="v1"/><row c="v2"/><row d="v3"/><row e="v4"/></rows>`
 	return identityProgramFixture{
-		name: "Fanout5x5", schema: schema, measured: measured,
+		name: "Fanout5x5", schema: xsdText, measured: measured,
 		valid: []string{
 			`<rows><row a="v0"/></rows>`, `<rows><row b="v1"/></rows>`,
 			`<rows><row c="v2"/></rows>`, `<rows><row d="v3"/></rows>`,
@@ -90,7 +87,7 @@ func identityProgramFixtures() []identityProgramFixture {
 	}
 }
 
-func checkIdentityProgramSession(tb testing.TB, session *xsd.Session, fixture identityProgramFixture) {
+func checkIdentityProgramSession(tb testing.TB, session *validate.Session, fixture identityProgramFixture) {
 	tb.Helper()
 	for index, document := range fixture.valid {
 		if err := session.Validate(strings.NewReader(document)); err != nil {
@@ -115,12 +112,12 @@ func checkIdentityProgramSession(tb testing.TB, session *xsd.Session, fixture id
 	}
 }
 
-func checkIdentityProgramEngine(tb testing.TB, engine *xsd.Engine, fixture identityProgramFixture) {
+func checkIdentityProgramSchema(tb testing.TB, rt *schema.Schema, fixture identityProgramFixture) {
 	tb.Helper()
-	if engine == nil {
-		tb.Fatalf("%s compilation returned a nil engine", fixture.name)
+	if rt == nil {
+		tb.Fatalf("%s compilation returned a nil schema", fixture.name)
 	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	session, err := validate.NewSessionPool(rt).NewSession(validate.Options{})
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -130,20 +127,20 @@ func checkIdentityProgramEngine(tb testing.TB, engine *xsd.Engine, fixture ident
 func BenchmarkCompileIdentityPrograms(b *testing.B) {
 	for _, fixture := range identityProgramFixtures() {
 		b.Run(fixture.name, func(b *testing.B) {
-			source := xsd.Bytes("identity-programs.xsd", []byte(fixture.schema))
-			engine, err := xsd.Compile(source)
+			src := source.Bytes("identity-programs.xsd", []byte(fixture.schema))
+			rt, err := schema.Compile(schema.Options{}, []source.Source{src})
 			if err != nil {
 				b.Fatal(err)
 			}
-			checkIdentityProgramEngine(b, engine, fixture)
+			checkIdentityProgramSchema(b, rt, fixture)
 			b.ReportAllocs()
 			for b.Loop() {
-				engine, err = xsd.Compile(source)
-				if err != nil || engine == nil {
-					b.Fatalf("%s compile: engine nil %t, error %v", fixture.name, engine == nil, err)
+				rt, err = schema.Compile(schema.Options{}, []source.Source{src})
+				if err != nil || rt == nil {
+					b.Fatalf("%s compile: schema nil %t, error %v", fixture.name, rt == nil, err)
 				}
 			}
-			checkIdentityProgramEngine(b, engine, fixture)
+			checkIdentityProgramSchema(b, rt, fixture)
 		})
 	}
 }
@@ -160,12 +157,12 @@ const recursiveIdentityBenchmarkSchema = `<xs:schema xmlns:xs="http://www.w3.org
   </xs:element>
 </xs:schema>`
 
-func checkRecursiveIdentityBenchmark(tb testing.TB, engine *xsd.Engine) {
+func checkRecursiveIdentityBenchmark(tb testing.TB, rt *schema.Schema) {
 	tb.Helper()
-	if engine == nil {
-		tb.Fatal("Compile returned nil engine")
+	if rt == nil {
+		tb.Fatal("Compile returned nil schema")
 	}
-	session, sessionErr := engine.NewSession(xsd.ValidateOptions{})
+	session, sessionErr := validate.NewSessionPool(rt).NewSession(validate.Options{})
 	if sessionErr != nil {
 		tb.Fatal(sessionErr)
 	}
@@ -191,18 +188,18 @@ func checkRecursiveIdentityBenchmark(tb testing.TB, engine *xsd.Engine) {
 }
 
 func BenchmarkCompileRecursiveIdentity(b *testing.B) {
-	source := xsd.Bytes("recursive-identity.xsd", []byte(recursiveIdentityBenchmarkSchema))
-	engine, err := xsd.Compile(source)
+	src := source.Bytes("recursive-identity.xsd", []byte(recursiveIdentityBenchmarkSchema))
+	rt, err := schema.Compile(schema.Options{}, []source.Source{src})
 	if err != nil {
 		b.Fatal(err)
 	}
-	checkRecursiveIdentityBenchmark(b, engine)
+	checkRecursiveIdentityBenchmark(b, rt)
 	b.ReportAllocs()
 	for b.Loop() {
-		engine, err = xsd.Compile(source)
-		if err != nil || engine == nil {
-			b.Fatalf("Compile returned engine=%v error=%v", engine, err)
+		rt, err = schema.Compile(schema.Options{}, []source.Source{src})
+		if err != nil || rt == nil {
+			b.Fatalf("Compile returned schema nil=%t error=%v", rt == nil, err)
 		}
 	}
-	checkRecursiveIdentityBenchmark(b, engine)
+	checkRecursiveIdentityBenchmark(b, rt)
 }

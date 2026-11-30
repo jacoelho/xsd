@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -6,7 +6,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 )
 
 const (
@@ -20,13 +21,13 @@ var errStreamingReadBufferTooLarge = errors.New("streaming source received an ov
 func BenchmarkCompileStreamingSource(b *testing.B) {
 	for _, size := range []int{4 << 10, 1 << 20, 16 << 20} {
 		b.Run(fmt.Sprintf("%dB", size), func(b *testing.B) {
-			source := xsd.Open("streaming-benchmark.xsd", func() (io.ReadCloser, error) {
+			src := source.Opener("streaming-benchmark.xsd", func() (io.ReadCloser, error) {
 				return io.NopCloser(newStreamingSchemaReader(size, 0, nil)), nil
 			})
 			b.SetBytes(int64(size))
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := xsd.Compile(source); err != nil {
+				if _, err := schema.Compile(schema.Options{}, []source.Source{src}); err != nil {
 					b.Fatal(err)
 				}
 			}
