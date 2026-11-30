@@ -13,7 +13,7 @@ import (
 func TestSchemaValueError(t *testing.T) {
 	t.Parallel()
 
-	unsupported := xsderrors.Unsupported(xsderrors.CodeUnsupportedRegex, "unsupported regex", nil)
+	unsupported := xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil)
 	located := xsderrors.WithLocation("constraint.xsd", 7, 11, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content work exhausted", nil))
 	wrappedUnsupported := fmt.Errorf("mixed content constraint: %w", unsupported)
 

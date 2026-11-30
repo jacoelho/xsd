@@ -48,8 +48,8 @@ func TestExpectedFailureRejectsInternalErrors(t *testing.T) {
 				{"structured cause", phase.withCause, phase.causeCode},
 				{"diagnostic aggregate", xsderrors.NewErrors(phase.semantic, invariant), phase.code},
 				{"joined errors", errors.Join(phase.semantic, invariant), phase.code},
-				{"unsupported cause", xsderrors.Unsupported(xsderrors.CodeUnsupportedRegex, "unsupported pattern", invariant), xsderrors.CodeUnsupportedRegex},
-				{"unsupported sibling", errors.Join(xsderrors.Unsupported(xsderrors.CodeUnsupportedRegex, "unsupported pattern", nil), invariant), xsderrors.CodeUnsupportedRegex},
+				{"unsupported cause", xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", invariant), xsderrors.CodeUnsupportedEntity},
+				{"unsupported sibling", errors.Join(xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil), invariant), xsderrors.CodeUnsupportedEntity},
 			} {
 				t.Run(failure.name, func(t *testing.T) {
 					for _, code := range []string{"", string(failure.code)} {
@@ -75,7 +75,7 @@ func TestExpectedFailurePreservesCorpusOutcomes(t *testing.T) {
 		{"malformed XML", xsderrors.Validation(xsderrors.CodeValidationXML, "malformed XML", errors.New("unexpected end")), xsderrors.CodeValidationXML},
 		{"schema limit", xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema limit", nil), xsderrors.CodeSchemaLimit},
 		{"validation limit", xsderrors.Validation(xsderrors.CodeValidationLimit, "validation limit", nil), xsderrors.CodeValidationLimit},
-		{"unsupported", xsderrors.Unsupported(xsderrors.CodeUnsupportedRegex, "unsupported pattern", nil), xsderrors.CodeUnsupportedRegex},
+		{"unsupported", xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil), xsderrors.CodeUnsupportedEntity},
 	} {
 		t.Run(outcome.name, func(t *testing.T) {
 			for _, code := range []string{"", string(outcome.code)} {

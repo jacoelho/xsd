@@ -46,7 +46,7 @@ func TestErrorsOwnChildrenAndFilterNil(t *testing.T) {
 	t.Parallel()
 
 	target := Validation(CodeValidationType, "bad type", nil)
-	unsupported := Unsupported(CodeUnsupportedRegex, "unsupported regex", nil)
+	unsupported := Unsupported(CodeUnsupportedEntity, "unsupported entity", nil)
 	input := []error{nil, target, unsupported, nil}
 	aggregate, ok := NewErrors(input...).(Errors) //nolint:errorlint // Constructor returns this exact immutable aggregate.
 	if !ok {
@@ -115,7 +115,7 @@ func TestTypedNilErrorsAreSkippedThroughWrappersAndJoins(t *testing.T) {
 
 	var typedNil *Errors
 	var typedNilError error = typedNil
-	unsupported := Unsupported(CodeUnsupportedRegex, "unsupported regex", nil)
+	unsupported := Unsupported(CodeUnsupportedEntity, "unsupported entity", nil)
 	wrappedNil := fmt.Errorf("wrapped: %w", typedNilError)
 	if IsUnsupported(wrappedNil) {
 		t.Fatal("IsUnsupported(wrapper around typed nil *Errors) = true")
@@ -156,7 +156,7 @@ func (e customDiagnosticError) As(target any) bool {
 func TestIsUnsupportedPreservesCustomAs(t *testing.T) {
 	t.Parallel()
 
-	diagnostic, ok := errors.AsType[*Error](Unsupported(CodeUnsupportedRegex, "unsupported regex", nil))
+	diagnostic, ok := errors.AsType[*Error](Unsupported(CodeUnsupportedEntity, "unsupported entity", nil))
 	if !ok {
 		t.Fatal("Unsupported() did not return a diagnostic")
 	}
@@ -169,7 +169,7 @@ func TestFlattenUsesCanonicalAggregateProjection(t *testing.T) {
 	t.Parallel()
 
 	first := Validation(CodeValidationType, "bad type", nil)
-	second := Unsupported(CodeUnsupportedRegex, "unsupported regex", nil)
+	second := Unsupported(CodeUnsupportedEntity, "unsupported entity", nil)
 	aggregate := NewErrors(first, second)
 	flat := Flatten(fmt.Errorf("outer: %w", aggregate))
 	if len(flat) != 2 || flat[0] != first || flat[1] != second { //nolint:errorlint // Child identity and order are the projection contract.
@@ -315,7 +315,6 @@ func TestDiagnosticCatalogAdmitsEachCodeOnlyInItsCategories(t *testing.T) {
 		"unsupported.entity":          {CategoryUnsupported},
 		"unsupported.non_utf8":        {CategoryUnsupported},
 		"unsupported.xs_redefine":     {CategoryUnsupported},
-		"unsupported.regex":           {CategoryUnsupported},
 		"unsupported.xml_version":     {CategoryUnsupported},
 		"unsupported.xsd_1_1":         {CategoryUnsupported},
 		"validation.xml":              {CategoryValidation},
@@ -364,7 +363,7 @@ func TestEveryConstructorKeepsCategoryCodeMessageAndCause(t *testing.T) {
 	}{
 		{"SchemaParse", func(m string, c error) error { return SchemaParse(CodeSchemaXML, m, c) }, CategorySchemaParse, "schema.xml"},
 		{"SchemaCompile", func(m string, c error) error { return SchemaCompile(CodeSchemaFacet, m, c) }, CategorySchemaCompile, "schema.facet"},
-		{"Unsupported", func(m string, c error) error { return Unsupported(CodeUnsupportedRegex, m, c) }, CategoryUnsupported, "unsupported.regex"},
+		{"Unsupported", func(m string, c error) error { return Unsupported(CodeUnsupportedEntity, m, c) }, CategoryUnsupported, "unsupported.entity"},
 		{"Validation", func(m string, c error) error { return Validation(CodeValidationType, m, c) }, CategoryValidation, "validation.type"},
 		{"Format", func(m string, c error) error { return Format(CodeFormatXML, m, c) }, CategoryFormat, "format.xml"},
 		{"InternalInvariant", InternalInvariant, CategoryInternal, "internal.invariant"},
@@ -443,7 +442,7 @@ func TestMismatchedConstructorKeepsMessageAndCauseInInternalInvariant(t *testing
 func TestIsUnsupportedReadsADiagnosticsOwnCategoryAndNotItsCause(t *testing.T) {
 	t.Parallel()
 
-	unsupported := Unsupported(CodeUnsupportedRegex, "unsupported regex", nil)
+	unsupported := Unsupported(CodeUnsupportedEntity, "unsupported entity", nil)
 	tests := []struct {
 		name string
 		err  error

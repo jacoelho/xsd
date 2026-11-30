@@ -67,7 +67,6 @@ const (
 	// wherever the element appears outside xs:appinfo and xs:documentation,
 	// whatever its placement, attributes or content.
 	CodeUnsupportedRedefine Code = "unsupported.xs_redefine"
-	CodeUnsupportedRegex    Code = "unsupported.regex"
 	// CodeUnsupportedXMLVersion reports an XML declaration whose well-formed
 	// version is not "1.0". A malformed version is an XML well-formedness error.
 	CodeUnsupportedXMLVersion Code = "unsupported.xml_version"
@@ -592,7 +591,6 @@ func catalogEntry(code Code) codeEntry {
 		CodeUnsupportedEntity,
 		CodeUnsupportedNonUTF8,
 		CodeUnsupportedRedefine,
-		CodeUnsupportedRegex,
 		CodeUnsupportedXMLVersion,
 		CodeUnsupportedXSD11:
 		return codeEntry{categories: unsupportedMember}
