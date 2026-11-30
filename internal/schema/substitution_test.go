@@ -34,8 +34,8 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 		t.Fatalf("BuildSubstitutionTable() error = %v", err)
 	}
 	var raw []ElementID
-	table.ForEachMember(0, func(member ElementID) bool {
-		raw = append(raw, member)
+	table.forEachEntryByName(0, func(entry substitutionEntry) bool {
+		raw = append(raw, entry.member)
 		return true
 	})
 	wantRaw := []ElementID{1, 2}
@@ -119,12 +119,12 @@ func TestSubstitutionMembersOfEveryHeadIterateInExpandedNameOrderWhateverTheName
 		3: {5},
 	} {
 		var got []ElementID
-		table.ForEachMember(head, func(member ElementID) bool {
-			got = append(got, member)
+		table.forEachEntryByName(head, func(entry substitutionEntry) bool {
+			got = append(got, entry.member)
 			return true
 		})
 		if !slices.Equal(got, want) {
-			t.Fatalf("ForEachMember(%d) = %v, want %v", head, got, want)
+			t.Fatalf("forEachEntryByName(%d) = %v, want %v", head, got, want)
 		}
 	}
 }
@@ -201,7 +201,7 @@ func TestBuildSubstitutionTableBoundsDerivationWorkByDirectEdges(t *testing.T) {
 		t.Fatalf("last member = %d,%v; want199,true", member, ok)
 	}
 	var rawCount int
-	table.ForEachMember(0, func(ElementID) bool { rawCount++; return true })
+	table.forEachEntryByName(0, func(substitutionEntry) bool { rawCount++; return true })
 	if rawCount != 199 {
 		t.Fatalf("first head has%d members,want199", rawCount)
 	}
@@ -349,8 +349,8 @@ func TestPublishedSubstitutionTableNamesPublishedMembersAndLeavesTheBuildTable(t
 		t.Fatalf("newSchemaProgram() error = %v", err)
 	}
 	var members []ElementID
-	reads.Substitutions.ForEachMember(0, func(id ElementID) bool {
-		members = append(members, id)
+	reads.Substitutions.forEachEntryByName(0, func(entry substitutionEntry) bool {
+		members = append(members, entry.member)
 		return true
 	})
 	if !slices.Equal(members, []ElementID{1}) {
@@ -370,12 +370,12 @@ func TestSubstitutionTableSkipsValidatedEmptySpan(t *testing.T) {
 		compareQName,
 	)
 	called := false
-	table.ForEachMember(0, func(ElementID) bool {
+	table.forEachEntryByName(0, func(substitutionEntry) bool {
 		called = true
 		return true
 	})
 	if called {
-		t.Fatal("ForEachMember() called callback for an empty span")
+		t.Fatal("forEachEntryByName() called callback for an empty span")
 	}
 	called = false
 	table.ForEachEntry(0, func(QName, ElementID) bool {

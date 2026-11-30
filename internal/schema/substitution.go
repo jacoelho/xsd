@@ -227,7 +227,8 @@ func (t substitutionTable) published(elements publishedElements) (substitutionTa
 }
 
 // forEachEntryByName iterates head's raw transitive entries in expanded-name
-// order until fn returns false.
+// order until fn returns false. Abstract and blocked members are yielded with
+// effective false, so a compilation check charges for them and skips them.
 func (t substitutionTable) forEachEntryByName(head ElementID, fn func(substitutionEntry) bool) {
 	span, ok := t.span(head)
 	if !ok || span.count == 0 {
@@ -238,15 +239,6 @@ func (t substitutionTable) forEachEntryByName(head ElementID, fn func(substituti
 			return
 		}
 	}
-}
-
-// ForEachMember iterates all raw transitive members for head in expanded-name
-// order until fn returns false. Abstract and blocked members remain visible to
-// compilation checks.
-func (t substitutionTable) ForEachMember(head ElementID, fn func(ElementID) bool) {
-	t.forEachEntryByName(head, func(entry substitutionEntry) bool {
-		return fn(entry.member)
-	})
 }
 
 // ForEachEntry iterates effective name/member entries for head until fn returns

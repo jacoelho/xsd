@@ -383,7 +383,7 @@ func (c *elementDeclarationConsistencyChecker) collectParticle(declarations *ele
 }
 
 // collectElementParticle collects element and the members of its actual
-// substitution group in expanded-name order (substitutionTable.ForEachMember),
+// substitution group in expanded-name order (substitutionTable.forEachEntryByName),
 // so the first conflict found, and the work spent before it, do not depend on
 // the order names were interned.
 func (c *elementDeclarationConsistencyChecker) collectElementParticle(declarations *elementDeclarationSet, element ElementID) error {
@@ -391,27 +391,23 @@ func (c *elementDeclarationConsistencyChecker) collectElementParticle(declaratio
 		return err
 	}
 	var err error
-	c.rt.Substitutions.ForEachMember(element, func(member ElementID) bool {
-		err = c.collectSubstitutionMember(declarations, element, member)
+	c.rt.Substitutions.forEachEntryByName(element, func(entry substitutionEntry) bool {
+		err = c.collectSubstitutionMember(declarations, entry)
 		return err == nil
 	})
 	return err
 }
 
-func (c *elementDeclarationConsistencyChecker) collectSubstitutionMember(declarations *elementDeclarationSet, head, member ElementID) error {
+func (c *elementDeclarationConsistencyChecker) collectSubstitutionMember(declarations *elementDeclarationSet, entry substitutionEntry) error {
 	// EDC includes the actual substitution group, but every raw member scan
 	// consumes work even when abstractness or blocking excludes that member.
 	if err := c.spend(); err != nil {
 		return err
 	}
-	name, ok := c.rt.ElementName(member)
-	if !ok {
-		return xsderrors.InternalInvariant("element declaration consistency references missing substitution member", nil)
-	}
-	if accepted, ok := c.rt.Substitutions.MemberByName(head, name); !ok || accepted != member {
+	if !entry.effective {
 		return nil
 	}
-	return c.collectElementDeclaration(declarations, member)
+	return c.collectElementDeclaration(declarations, entry.member)
 }
 
 func (c *elementDeclarationConsistencyChecker) collectElementDeclaration(declarations *elementDeclarationSet, element ElementID) error {
