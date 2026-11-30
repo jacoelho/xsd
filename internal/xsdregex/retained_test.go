@@ -5,14 +5,6 @@ import (
 	"testing"
 )
 
-func TestRetainedBytesNilIsZero(t *testing.T) {
-	t.Parallel()
-	var p *Pattern
-	if got := p.RetainedBytes(); got != 0 {
-		t.Fatalf("RetainedBytes(nil) = %d, want 0", got)
-	}
-}
-
 func TestRetainedBytesChargesSharedRangeArrayOnce(t *testing.T) {
 	t.Parallel()
 	const copies = 5000

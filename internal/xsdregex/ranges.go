@@ -171,11 +171,11 @@ func intersectSets(a, b rangeSet) rangeSet {
 	if len(a.ranges) == 0 || len(b.ranges) == 0 {
 		return rangeSet{}
 	}
-	ranges := make([]runeRange, 0, minInt(len(a.ranges), len(b.ranges)))
+	ranges := make([]runeRange, 0, min(len(a.ranges), len(b.ranges)))
 	i, j := 0, 0
 	for i < len(a.ranges) && j < len(b.ranges) {
-		lo := maxRune(a.ranges[i].lo, b.ranges[j].lo)
-		hi := minRune(a.ranges[i].hi, b.ranges[j].hi)
+		lo := max(a.ranges[i].lo, b.ranges[j].lo)
+		hi := min(a.ranges[i].hi, b.ranges[j].hi)
 		if lo <= hi {
 			ranges = append(ranges, runeRange{lo: lo, hi: hi})
 		}
@@ -237,34 +237,6 @@ func (s rangeSet) contains(r rune) bool {
 	return i < len(s.ranges) && s.ranges[i].lo <= r
 }
 
-func maxRune(a, b rune) rune {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func minRune(a, b rune) rune {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func isXMLChar(r rune) bool {
-	return r == 0x9 || r == 0xA || r == 0xD ||
-		(r >= 0x20 && r <= 0xD7FF) ||
-		(r >= 0xE000 && r <= 0xFFFD) ||
-		(r >= 0x10000 && r <= 0x10FFFF)
-}
-
 var xmlCharacters = setFromRanges([]runeRange{
 	{lo: 0x9, hi: 0xA},
 	{lo: 0xD, hi: 0xD},
@@ -272,17 +244,6 @@ var xmlCharacters = setFromRanges([]runeRange{
 	{lo: 0xE000, hi: 0xFFFD},
 	{lo: 0x10000, hi: 0x10FFFF},
 })
-
-// categorySet returns the characters of a general category or class. XSD
-// has no Cs: XML exposes characters, not UTF-16 code units.
-func categorySet(name string) (rangeSet, bool) {
-	set, ok := generalCategories[name]
-	return set, ok
-}
-
-func xsdDigitSet() rangeSet {
-	return decimalDigits
-}
 
 // decimalDigits is \d: the Nd characters of Unicode 3.1, not of
 // categoryUnicodeVersion (docs/spec/INTERPRETATIONS.md, I-054).
@@ -312,10 +273,6 @@ var decimalDigits = rangeSet{ranges: []runeRange{
 
 func xsdSpaceSet() rangeSet {
 	return setFromRanges([]runeRange{{lo: 0x9, hi: 0x9}, {lo: 0xA, hi: 0xA}, {lo: 0xD, hi: 0xD}, {lo: 0x20, hi: 0x20}})
-}
-
-func xsdWordSet() rangeSet {
-	return wordEscape
 }
 
 // wordEscape is \w: wordCharacters without U+023F, which Unicode 3.1 leaves

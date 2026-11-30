@@ -6,21 +6,18 @@ import (
 	"unicode/utf8"
 )
 
-// linearPattern matches a literal, or a concatenation of character sets and
-// their repeats that Compile builds no table for, by run lengths.
+// linearPattern matches a concatenation of character sets and their repeats
+// that Compile builds no table for, by run lengths.
 //
-// A literal keeps only literalText and matches by comparison. Otherwise a
-// fixed pattern (every atom has equal minimum and maximum counts) is matched
+// A fixed pattern (every atom has equal minimum and maximum counts) is matched
 // by one cursor over the atom sets; repetition counts never expand into
 // per-position instructions.
 type linearPattern struct {
-	literalText string
-	atoms       []linearAtom
+	atoms []linearAtom
 	// ascii holds the ASCII members of each atom's set, one entry per atom.
 	// It is nil when every set is one range, which a comparison tests.
-	ascii   []asciiSet
-	literal bool
-	fixed   bool
+	ascii []asciiSet
+	fixed bool
 }
 
 // asciiSet holds the members of a set below utf8.RuneSelf, one bit each.
@@ -54,8 +51,8 @@ func isASCII(r rune) bool {
 // spells the test out, because one method holding both branches exceeds the
 // compiler's inlining budget and would cost a call per rune.
 //
-// Rejected: the bits inside linearAtom, because a literal pattern retains
-// atoms it never matches with; inside rangeSet, because every NFA instruction
+// Rejected: the bits inside linearAtom, because an atom of one range, which a
+// comparison tests, would retain bits it never reads; inside rangeSet, because every NFA instruction
 // holds one and would grow by a third; built per match, because the work
 // charged per atom does not cover building them.
 type multiRangeSet struct {
@@ -130,12 +127,6 @@ func linearAtoms(root *node) ([]linearAtom, bool) {
 		return nil, false
 	}
 	return collector.atoms, true
-}
-
-// newLiteralPattern returns the matcher of the text that linearLiteral reads
-// from a pattern's atoms.
-func newLiteralPattern(literal string) *linearPattern {
-	return &linearPattern{literal: true, literalText: literal}
 }
 
 // newRunLengthPattern returns the matcher of atoms that are not a literal.
@@ -214,9 +205,6 @@ func linearLiteral(atoms []linearAtom) (string, bool) {
 // matchString and matchBytes run with budget already charged for the input
 // bytes; they charge the per-row work of the dynamic program on top of it.
 func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if p.literal {
-		return input == p.literalText, nil
-	}
 	if len(input) <= linearStackRunes || scratch == nil {
 		return p.matchLinearNoScratch(linearInput{stringInput: input}, budget)
 	}
@@ -225,9 +213,6 @@ func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *
 }
 
 func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if p.literal {
-		return string(input) == p.literalText, nil
-	}
 	if len(input) <= linearStackRunes || scratch == nil {
 		return p.matchLinearNoScratch(linearInput{bytesInput: input, isBytes: true}, budget)
 	}

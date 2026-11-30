@@ -44,7 +44,7 @@ func TestGeneralCategoriesPartitionTheXMLCharacters(t *testing.T) {
 }
 
 func mustCategory(name string) rangeSet {
-	set, ok := categorySet(name)
+	set, ok := generalCategories[name]
 	if !ok {
 		panic("missing XSD category " + name)
 	}

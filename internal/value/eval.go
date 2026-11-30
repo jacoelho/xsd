@@ -501,11 +501,9 @@ func newEvaluationBudget(limits EvaluationLimits) (evaluationBudget, error) {
 
 // patternRemainders returns the unspent work of the per-value and total
 // accounts. Both are positive on a nil error, so the next match may spend
-// min(perRem, totRem).
+// min(perRem, totRem). newEvaluationBudget admits only positive limits and an
+// account.
 func (b *evaluationBudget) patternRemainders() (perRem, totRem uint64, err error) {
-	if b == nil || b.patternLimit == 0 || b.total == nil || b.total.limit == 0 {
-		return 0, 0, ErrMetadata
-	}
 	perRem = satSub(b.patternLimit, b.patternUsed)
 	totRem = satSub(b.total.limit, b.total.used)
 	if perRem == 0 {

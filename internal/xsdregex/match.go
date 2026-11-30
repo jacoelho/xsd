@@ -460,25 +460,16 @@ func (r *nfaRunner) accepts() (bool, error) {
 	return false, nil
 }
 
-// matchString charges one unit per input byte before decoding or growing
-// scratch, so every path pays for the input it reads.
-func matchString(pattern *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-	budget := matchBudget{limit: options.MaxWork}
-	if err := budget.step(uint64(len(input))); err != nil {
-		return false, 0, err
-	}
-	matched, err := matchStringCharged(pattern, input, &budget, scratch)
-	return matched, budget.work, err
-}
-
-//nolint:dupl // String and []byte inputs keep separate loops so each decodes its own representation without conversion.
-func matchStringCharged(pattern *Pattern, input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if pattern.mode == modeDFA {
-		return pattern.dfa.matchString(input, budget)
-	}
-	if pattern.mode == modeLinear {
-		return pattern.linear.matchString(input, budget, scratch)
-	}
+// matchNFAString runs the thread matcher with budget already charged for the
+// input bytes. String and []byte inputs keep separate loops so each decodes
+// its own representation without conversion.
+//
+// Rejected: one loop generic over string and []byte. Generic code cannot name
+// the utf8 function of its input's type. Decoding from a string conversion
+// copies every rune of several bytes of a []byte input (+13% on
+// BenchmarkBitsetMatchUnicode/bytes); a decoder passed as an argument makes
+// the input escape, so a caller that holds a value on the stack allocates.
+func matchNFAString(pattern *Pattern, input string, budget *matchBudget, scratch *Scratch) (bool, error) {
 	var owned nfaScratch
 	threads := &owned
 	if scratch != nil {
@@ -502,23 +493,7 @@ func matchStringCharged(pattern *Pattern, input string, budget *matchBudget, scr
 	return runner.accepts()
 }
 
-func matchBytes(pattern *Pattern, input []byte, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-	budget := matchBudget{limit: options.MaxWork}
-	if err := budget.step(uint64(len(input))); err != nil {
-		return false, 0, err
-	}
-	matched, err := matchBytesCharged(pattern, input, &budget, scratch)
-	return matched, budget.work, err
-}
-
-//nolint:dupl // String and []byte inputs keep separate loops so each decodes its own representation without conversion.
-func matchBytesCharged(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if pattern.mode == modeDFA {
-		return pattern.dfa.matchBytes(input, budget)
-	}
-	if pattern.mode == modeLinear {
-		return pattern.linear.matchBytes(input, budget, scratch)
-	}
+func matchNFABytes(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
 	var owned nfaScratch
 	threads := &owned
 	if scratch != nil {
