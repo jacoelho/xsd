@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jacoelho/xsd/internal/format"
 )
 
 const testSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -179,18 +181,22 @@ func TestValidationAdapterFatalAssessmentFailuresRetainCache(t *testing.T) {
 
 func TestFormatXMLDataReportsTheFormatterMessage(t *testing.T) {
 	for _, test := range []struct {
-		name    string
-		xml     string
-		message string
+		name string
+		xml  string
 	}{
-		{name: "mismatched end tag", xml: `<root><v>1</root>`, message: `end element "root" does not match start element "v"`},
-		{name: "unclosed element", xml: "<root>\n", message: "XML document has unclosed elements"},
-		{name: "DTD after a comment", xml: "<!-- c -->\n<!DOCTYPE root><root/>", message: "DTD declarations are not supported"},
-		{name: "depth limit", xml: strings.Repeat("<a>", 4097), message: "MaxDepth=4096 exceeded: XML nesting depth limit exceeded"},
+		{name: "mismatched end tag", xml: `<root><v>1</root>`},
+		{name: "unclosed element", xml: "<root>\n"},
+		{name: "DTD after a comment", xml: "<!-- c -->\n<!DOCTYPE root><root/>"},
+		{name: "depth limit", xml: strings.Repeat("<a>", 4097)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			var formatted strings.Builder
+			formatErr := format.XMLWithOptions(&formatted, test.xml, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
+			if formatErr == nil {
+				t.Fatal("format.XMLWithOptions() succeeded")
+			}
 			got := formatXMLData(test.xml)
-			want := formatResponse{Status: statusError, Error: test.message}
+			want := formatResponse{Status: statusError, Error: formatErr.Error()}
 			if got != want {
 				t.Fatalf("formatXMLData() = %+v, want %+v", got, want)
 			}

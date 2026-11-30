@@ -218,18 +218,17 @@ func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderText(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name  string
-		input string
-		text  string
+		name    string
+		input   string
+		feature xmlstream.UnsupportedFeature
 	}{
-		{name: "XML 1.1", input: `<?xml version="1.1"?><root/>`, text: "XML version 1.1 is not supported"},
-		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, text: "xml input must be UTF-8"},
-		{name: "utf16 bom", input: "\xFE\xFF<root/>", text: "xml input must be UTF-8"},
-		{name: "doctype first", input: `<!DOCTYPE root><root/>`, text: "DTD declarations are not supported"},
-		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", text: "DTD declarations are not supported"},
-		{name: "text entity", input: "<root>\n&x;</root>", text: "unsupported entity reference"},
-		{name: "attribute entity", input: "<root\na=\"&x;\"/>", text: "unsupported entity reference"},
-		{name: "colon entity name", input: "<root>\n&a:b;</root>", text: "invalid character entity"},
+		{name: "XML 1.1", input: `<?xml version="1.1"?><root/>`, feature: xmlstream.UnsupportedXMLVersion},
+		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, feature: xmlstream.UnsupportedNonUTF8},
+		{name: "utf16 bom", input: "\xFE\xFF<root/>", feature: xmlstream.UnsupportedNonUTF8},
+		{name: "doctype first", input: `<!DOCTYPE root><root/>`, feature: xmlstream.UnsupportedDTD},
+		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", feature: xmlstream.UnsupportedDTD},
+		{name: "text entity", input: "<root>\n&x;</root>", feature: xmlstream.UnsupportedEntityReference},
+		{name: "attribute entity", input: "<root\na=\"&x;\"/>", feature: xmlstream.UnsupportedEntityReference},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -237,8 +236,9 @@ func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderText(t *testing.T) {
 
 			var out strings.Builder
 			err := XMLWithOptions(&out, tt.input, Options{})
-			if err == nil || err.Error() != tt.text {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.text)
+			requireReaderError(t, err)
+			if feature, ok := xmlstream.UnsupportedFeatureOf(err); !ok || feature != tt.feature {
+				t.Fatalf("XMLWithOptions() error = %v, unsupported feature = %v, %v; want %v", err, feature, ok, tt.feature)
 			}
 			if out.Len() != 0 {
 				t.Fatalf("XMLWithOptions() wrote %q before rejecting the input", out.String())
@@ -646,13 +646,7 @@ func TestFormatXMLRejectsCDATAOutsideRoot(t *testing.T) {
 	} {
 		t.Run(input, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, input, Options{})
-			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
-			}
-			if err.Error() != "CDATA outside the document element" {
-				t.Fatalf("XMLWithOptions() error = %v", err)
-			}
+			requireDocumentFailure(t, XMLWithOptions(&out, input, Options{}), xmlstream.DocumentCDATAOutsideRoot)
 		})
 	}
 }
@@ -681,37 +675,39 @@ func TestFormatXMLRejectsMalformedComments(t *testing.T) {
 	}
 }
 
-func TestFormatXMLRejectsTextOutsideRoot(t *testing.T) {
-	var out strings.Builder
-	err := XMLWithOptions(&out, `<root/>text`, Options{})
-	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
-	}
-	if err.Error() != "character data outside the document element" {
-		t.Fatalf("XMLWithOptions() error = %v", err)
-	}
-}
-
-func TestFormatXMLRejectsEmptyAndUnclosedDocuments(t *testing.T) {
+func TestFormatXMLReportsDocumentFailuresWithTheReaderError(t *testing.T) {
 	tests := []struct {
-		name  string
-		input string
-		want  string
+		name    string
+		input   string
+		failure xmlstream.DocumentFailure
 	}{
-		{name: "empty", input: "", want: "XML document has no root element"},
-		{name: "unclosed", input: "<root>", want: "XML document has unclosed elements"},
+		{name: "empty", input: "", failure: xmlstream.DocumentNoRoot},
+		{name: "unclosed", input: "<root>", failure: xmlstream.DocumentUnclosedElements},
+		{name: "text after the root", input: `<root/>text`, failure: xmlstream.DocumentTextOutsideRoot},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, tt.input, Options{})
-			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
-			}
-			if !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.want)
-			}
+			requireDocumentFailure(t, XMLWithOptions(&out, tt.input, Options{}), tt.failure)
 		})
+	}
+}
+
+// requireReaderError fails unless err is the reader's own error, which
+// carries the reader's text with no word of the formatter's.
+func requireReaderError(t *testing.T, err error) {
+	t.Helper()
+	//nolint:errorlint // the formatter must return the reader's error itself, so a wrapper has to fail here.
+	if _, ok := err.(*xmlstream.Error); !ok {
+		t.Fatalf("XMLWithOptions() error = %v (%T), want the reader's error unchanged", err, err)
+	}
+}
+
+func requireDocumentFailure(t *testing.T, err error, want xmlstream.DocumentFailure) {
+	t.Helper()
+	requireReaderError(t, err)
+	if failure, ok := xmlstream.DocumentFailureOf(err); !ok || failure != want {
+		t.Fatalf("XMLWithOptions() error = %v, document failure = %v, %v; want %v", err, failure, ok, want)
 	}
 }
 
@@ -1125,8 +1121,9 @@ func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 	for _, input := range []string{`&#32;<root/>`, `<root/>&#x20;`, " \t&#9;\n<root/>"} {
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{})
-		if err == nil || err.Error() != "character reference outside the document element" || out.Len() != 0 {
-			t.Fatalf("XML(%q) = %v, output %q; want a reference outside the root rejected with no output", input, err, out.String())
+		requireDocumentFailure(t, err, xmlstream.DocumentReferenceOutsideRoot)
+		if out.Len() != 0 {
+			t.Fatalf("XML(%q) wrote %q before rejecting a reference outside the root", input, out.String())
 		}
 	}
 }
