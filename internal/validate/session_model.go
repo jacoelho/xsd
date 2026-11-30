@@ -95,9 +95,13 @@ func (s *session) end(line, col int) error {
 	contentCaptured, stop := s.validateFrameEnd(f, line, col)
 	if errors.Is(stop, errSemanticStop) {
 		stop = nil
-	} else if stop == nil && s.doc.identity.active() {
+	} else if stop == nil && s.doc.identity.hasConstraints() {
 		result, identityErr := s.doc.identity.endElement(identityElementEnd{
 			Context:           s.startContext(line, col),
+			Element:           f.Element,
+			Mode:              f.Mode,
+			Nilled:            f.Nilled,
+			SimpleContent:     f.SimpleContent != xsdSchema.NoSimpleType,
 			ContentCaptured:   contentCaptured,
 			AssessmentInvalid: f.AssessmentInvalid,
 		}, s.recover)

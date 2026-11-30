@@ -422,13 +422,8 @@ func assertSessionDocumentStateReset(t *testing.T, s *session) {
 			t.Fatalf("retained-path namespace tail %d retains %q", i, namespace)
 		}
 	}
-	if len(s.doc.elements) != 0 || len(s.doc.identity.path) != 0 || len(s.doc.identity.elements) != 0 {
-		t.Fatalf(
-			"active document state remains: elements=%d identity elements=%d names=%d",
-			len(s.doc.elements),
-			len(s.doc.identity.elements),
-			len(s.doc.identity.path),
-		)
+	if len(s.doc.elements) != 0 || len(s.doc.identity.path) != 0 {
+		t.Fatalf("active document state remains: elements=%d names=%d", len(s.doc.elements), len(s.doc.identity.path))
 	}
 	if len(s.doc.errors) != 0 || len(s.doc.text) != 0 || len(s.doc.allBits) != 0 {
 		t.Fatalf("document buffers remain: errors=%d text=%d allBits=%d", len(s.doc.errors), len(s.doc.text), len(s.doc.allBits))

@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -84,34 +83,5 @@ func TestIdentitySkippedFieldsDoNotQualifyOrCount(t *testing.T) {
 			expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
 			expectXSDMessage(t, err, test.message)
 		})
-	}
-}
-
-func TestIdentitySkippedOwnerHasNoAttributeTargets(t *testing.T) {
-	t.Parallel()
-	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-<xs:element name="root"><xs:complexType><xs:sequence><xs:any processContents="skip"/></xs:sequence></xs:complexType>
-<xs:key name="k"><xs:selector xpath="."/><xs:field xpath="child/@xsi:nil"/></xs:key>
-</xs:element></xs:schema>`)
-	evaluation := newIdentityEvaluation(rt)
-	runtimeName := resolveKnownNameForTest(t, rt, "", "root")
-	id, ok := rt.GlobalElement(runtimeName)
-	if !ok {
-		t.Fatal("compiled schema is missing its root element")
-	}
-	if err := evaluation.startElement(identityElementStart{Name: runtimeName, Element: id, Mode: elementAssessed}); err != nil {
-		t.Fatal(err)
-	}
-	childName := resolveKnownNameForTest(t, rt, "", "child")
-	if err := evaluation.startElement(identityElementStart{Name: childName, Element: xsdSchema.NoElement, Mode: elementWildcardSkipped}); err != nil {
-		t.Fatal(err)
-	}
-	attributeName := resolveKnownNameForTest(t, rt, "http://www.w3.org/2001/XMLSchema-instance", "nil")
-	target, err := evaluation.prepareAttributeValue(attributeName, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.needsIdentity() {
-		t.Fatal("skipped owner's attribute prepared an identity field target")
 	}
 }

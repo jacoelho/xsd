@@ -106,14 +106,14 @@ func TestIdentityStateRecordIDREFSReusesStaging(t *testing.T) {
 			}}
 			value := strings.Repeat("id ", refs)
 			ctx := identityTestContext("/refs", 2, 3)
-			if err := evaluation.recordIdentityFields(ctx, "", value); err != nil {
+			if err := evaluation.recordIdentityFields(ctx, 0, "", value); err != nil {
 				t.Fatal(err)
 			}
 			evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
 
 			var recordErr error
 			allocs := testing.AllocsPerRun(100, func() {
-				recordErr = evaluation.recordIdentityFields(ctx, "", value)
+				recordErr = evaluation.recordIdentityFields(ctx, 0, "", value)
 				evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
 			})
 			if recordErr != nil {
@@ -260,10 +260,10 @@ func TestIdentityStateRejectsDuplicateIDWithoutMutating(t *testing.T) {
 
 	var evaluation identityEvaluation
 	ctx := identityTestContext("/first", 2, 3)
-	if err := evaluation.recordIdentityFields(ctx, "a", ""); err != nil {
+	if err := evaluation.recordIdentityFields(ctx, 0, "a", ""); err != nil {
 		t.Fatalf("recordValue(first) error = %v", err)
 	}
-	err := evaluation.recordIdentityFields(identityTestContext("/second", 4, 5), "a", "")
+	err := evaluation.recordIdentityFields(identityTestContext("/second", 4, 5), 0, "a", "")
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, `duplicate ID "a"; first seen at /first`)
 	if evaluation.entries != 1 {
@@ -277,7 +277,7 @@ func TestIdentityStateRejectsDuplicateIDWithoutMutating(t *testing.T) {
 	}
 
 	batch := identityEvaluation{limits: identityLimits{Entries: 1}}
-	err = batch.recordIdentityFields(identityTestContext("/batch", 6, 7), "a a", "")
+	err = batch.recordIdentityFields(identityTestContext("/batch", 6, 7), 0, "a a", "")
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, `duplicate ID "a"; first seen at /batch`)
 	if len(batch.ids) != 0 || batch.entries != 0 {
@@ -292,10 +292,10 @@ func TestIdentityStateResolvesIDREFAgainstLaterID(t *testing.T) {
 	t.Parallel()
 
 	var evaluation identityEvaluation
-	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), "", "a"); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "a"); err != nil {
 		t.Fatalf("recordValue(IDREF) error = %v", err)
 	}
-	if err := evaluation.recordIdentityFields(identityTestContext("/id", 4, 5), "a", ""); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/id", 4, 5), 0, "a", ""); err != nil {
 		t.Fatalf("recordValue(ID) error = %v", err)
 	}
 	err := evaluation.endDocument(identityTestPaths, func(err error) error {
@@ -312,7 +312,7 @@ func TestIdentityStateReportsMissingIDREFAtOriginalLocation(t *testing.T) {
 	t.Parallel()
 
 	var evaluation identityEvaluation
-	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), "", "missing"); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "missing"); err != nil {
 		t.Fatalf("recordValue(IDREF) error = %v", err)
 	}
 	var got error
@@ -333,13 +333,13 @@ func TestIdentityStateUsesXMLWhitespaceFields(t *testing.T) {
 	t.Parallel()
 
 	var evaluation identityEvaluation
-	if err := evaluation.recordIdentityFields(identityTestContext("/ids", 2, 3), "a\tb\nc", ""); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/ids", 2, 3), 0, "a\tb\nc", ""); err != nil {
 		t.Fatalf("recordValue(IDs) error = %v", err)
 	}
 	if len(evaluation.ids) != 3 {
 		t.Fatalf("ids = %d, want 3", len(evaluation.ids))
 	}
-	if err := evaluation.recordIdentityFields(identityTestContext("/refs", 4, 5), "", "a\u00a0b"); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/refs", 4, 5), 0, "", "a\u00a0b"); err != nil {
 		t.Fatalf("recordValue(IDRefs) error = %v", err)
 	}
 	var got error
@@ -414,10 +414,10 @@ func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	t.Parallel()
 
 	evaluation := identityEvaluation{limits: identityLimits{Entries: 1}}
-	if err := evaluation.recordIdentityFields(identityTestContext("/id", 2, 3), "a", ""); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/id", 2, 3), 0, "a", ""); err != nil {
 		t.Fatalf("recordValue(ID) error = %v", err)
 	}
-	err := evaluation.recordIdentityFields(identityTestContext("/ref", 4, 5), "", "b")
+	err := evaluation.recordIdentityFields(identityTestContext("/ref", 4, 5), 0, "", "b")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 	if len(evaluation.idrefs) != 0 {
 		t.Fatalf("idrefs = %d, want 0 after failed reserve", len(evaluation.idrefs))
@@ -430,7 +430,7 @@ func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	}
 
 	tooLong := identityEvaluation{limits: identityLimits{TupleBytes: 3}}
-	err = tooLong.recordIdentityFields(identityTestContext("/ref", 2, 3), "", "a abcd")
+	err = tooLong.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "a abcd")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 	if len(tooLong.idrefs) != 0 || tooLong.entries != 0 {
 		t.Fatalf("tuple limit mutated state: idrefs=%d entries=%d", len(tooLong.idrefs), tooLong.entries)
@@ -645,47 +645,45 @@ func TestEndIdentityCapture(t *testing.T) {
 
 	const elem xsdSchema.ElementID = 1
 	tests := []struct {
-		name    string
-		element identityElementState
-		end     identityElementEnd
-		want    endIdentityCaptureAction
+		name string
+		end  identityElementEnd
+		want endIdentityCaptureAction
 	}{
 		{
-			name:    "simple content already captured",
-			element: identityElementState{element: elem, nilled: true},
-			end:     identityElementEnd{ContentCaptured: true},
-			want:    endIdentityCaptureNone,
+			name: "simple content already captured",
+			end:  identityElementEnd{Element: elem, Nilled: true, ContentCaptured: true},
+			want: endIdentityCaptureNone,
 		},
 		{
-			name:    "nilled declared element with simple content",
-			element: identityElementState{element: elem, nilled: true, simpleContent: true},
-			want:    endIdentityCaptureNilledElement,
+			name: "nilled declared element with simple content",
+			end:  identityElementEnd{Element: elem, Nilled: true, SimpleContent: true},
+			want: endIdentityCaptureNilledElement,
 		},
 		{
-			name:    "nilled declared element with complex content",
-			element: identityElementState{element: elem, nilled: true},
-			want:    endIdentityCaptureComplexElement,
+			name: "nilled declared element with complex content",
+			end:  identityElementEnd{Element: elem, Nilled: true},
+			want: endIdentityCaptureComplexElement,
 		},
 		{
-			name:    "nilled undeclared element without simple content",
-			element: identityElementState{element: xsdSchema.NoElement, nilled: true},
-			want:    endIdentityCaptureComplexElement,
+			name: "nilled undeclared element without simple content",
+			end:  identityElementEnd{Element: xsdSchema.NoElement, Nilled: true},
+			want: endIdentityCaptureComplexElement,
 		},
 		{
-			name:    "complex element",
-			element: identityElementState{element: elem},
-			want:    endIdentityCaptureComplexElement,
+			name: "complex element",
+			end:  identityElementEnd{Element: elem},
+			want: endIdentityCaptureComplexElement,
 		},
 		{
-			name:    "simple element without captured field",
-			element: identityElementState{element: elem, simpleContent: true},
-			want:    endIdentityCaptureNone,
+			name: "simple element without captured field",
+			end:  identityElementEnd{Element: elem, SimpleContent: true},
+			want: endIdentityCaptureNone,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := endIdentityCapture(tt.element, tt.end)
+			got := endIdentityCapture(tt.end)
 			if got != tt.want {
 				t.Fatalf("endIdentityCapture() = %v, want %v", got, tt.want)
 			}

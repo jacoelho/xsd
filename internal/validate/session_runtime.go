@@ -506,16 +506,14 @@ func expandedInstancePath(mode elementMode, rn xsdSchema.RuntimeName) xmlPathMod
 }
 
 func (s *session) startFrameIdentity(rn xsdSchema.RuntimeName, f *frame, line, col int) error {
-	if !s.doc.identity.active() {
+	if !s.doc.identity.hasConstraints() {
 		return nil
 	}
 	return s.doc.identity.startElement(identityElementStart{
-		Name:          rn,
-		Element:       f.Element,
-		Mode:          f.Mode,
-		Context:       s.startContext(line, col),
-		Nilled:        f.Nilled,
-		SimpleContent: f.SimpleContent != xsdSchema.NoSimpleType,
+		Name:    rn,
+		Element: f.Element,
+		Mode:    f.Mode,
+		Context: s.startContext(line, col),
 	})
 }
 
@@ -525,6 +523,7 @@ func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.
 		if len(attrs) == 0 && start.selected.EmptyAttributesComplete {
 			return nil
 		}
+		s.doc.identity.beginAttributes()
 		return s.validateAttributes(start.selected.Type, attrs, line, col)
 	case elementWildcardSkipped:
 		return nil

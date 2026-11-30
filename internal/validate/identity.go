@@ -29,14 +29,14 @@ const (
 	endIdentityCaptureComplexElement
 )
 
-func endIdentityCapture(element identityElementState, in identityElementEnd) endIdentityCaptureAction {
+func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
 	if in.ContentCaptured {
 		return endIdentityCaptureNone
 	}
-	if !element.simpleContent {
+	if !in.SimpleContent {
 		return endIdentityCaptureComplexElement
 	}
-	if element.nilled && element.element != xsdSchema.NoElement {
+	if in.Nilled && in.Element != xsdSchema.NoElement {
 		return endIdentityCaptureNilledElement
 	}
 	return endIdentityCaptureNone

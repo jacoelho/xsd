@@ -108,16 +108,16 @@ func TestIdentityEvaluationCommitsValueAndClosesElement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commitValue() error = %v", err)
 	}
-	result, err := evaluation.endElement(identityElementEnd{Context: ctx, ContentCaptured: true}, failIdentityReport(t))
+	result, err := evaluation.endElement(identityElementEnd{Context: ctx, Element: fixture.elemID, Mode: elementAssessed, ContentCaptured: true}, failIdentityReport(t))
 	if err != nil {
 		t.Fatalf("endElement() error = %v", err)
 	}
 	if result.AssessmentInvalid {
 		t.Fatal("endElement() invalidated a valid identity scope")
 	}
-	if len(evaluation.path) != 0 || len(evaluation.elements) != 0 || len(evaluation.scopes) != 0 || len(evaluation.selections) != 0 {
-		t.Fatalf("endElement() retained lifecycle state: path=%d elements=%d scopes=%d selections=%d",
-			len(evaluation.path), len(evaluation.elements), len(evaluation.scopes), len(evaluation.selections))
+	if len(evaluation.path) != 0 || len(evaluation.scopes) != 0 || len(evaluation.selections) != 0 {
+		t.Fatalf("endElement() retained lifecycle state: path=%d scopes=%d selections=%d",
+			len(evaluation.path), len(evaluation.scopes), len(evaluation.selections))
 	}
 	err = evaluation.commitValue(target)
 	if err == nil {
@@ -143,7 +143,7 @@ func TestIdentityEvaluationResetInvalidatesBorrowedTarget(t *testing.T) {
 	} else {
 		expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 	}
-	if len(evaluation.path) != 0 || len(evaluation.elements) != 0 || evaluation.targetPhase != identityTargetInactive {
+	if len(evaluation.path) != 0 || evaluation.targetPhase != identityTargetInactive {
 		t.Fatal("reset() retained active evaluator lifecycle state")
 	}
 	err = evaluation.startElement(identityElementStart{
@@ -369,7 +369,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	startIdentityRetryElement(t, first, &evaluation, "row")
 	captureIdentityRetryAttribute(t, first, &evaluation, "a", "first-a")
 	captureIdentityRetryAttribute(t, first, &evaluation, "id", "shared-id")
-	if _, err := evaluation.endElement(identityElementEnd{Context: first}, failIdentityReport(t)); err != nil {
+	if _, err := evaluation.endElement(identityElementEnd{Context: first, Element: rowElementForTest(t, &evaluation), Mode: elementAssessed}, failIdentityReport(t)); err != nil {
 		t.Fatalf("endElement(first row) error = %v", err)
 	}
 
@@ -411,6 +411,15 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	if err := evaluation.finishSelections(second, 2, identitySelectionsOwnedByAncestorScope, failIdentityReport(t)); err != nil {
 		t.Fatalf("finishSelections(after retry) error = %v", err)
 	}
+}
+
+func rowElementForTest(tb testing.TB, evaluation *identityEvaluation) xsdSchema.ElementID {
+	tb.Helper()
+	element, ok := evaluation.rt.GlobalElement(resolveKnownNameForTest(tb, evaluation.rt, "", "row"))
+	if !ok {
+		tb.Fatal(`GlobalElement("row") failed`)
+	}
+	return element
 }
 
 func startIdentityRetryElement(tb testing.TB, ctx startContext, evaluation *identityEvaluation, local string) {
