@@ -73,7 +73,7 @@ func (c *xmlWellFormedChecker) start(line, col int) error {
 	if err != nil {
 		return err
 	}
-	c.doc.CommitStart(translated, struct{}{})
+	c.doc.CommitStart(translated)
 	return nil
 }
 

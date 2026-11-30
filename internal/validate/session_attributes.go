@@ -17,7 +17,7 @@ func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, 
 	if !ok {
 		return xsderrors.InternalInvariant("complex attribute use set is invalid", nil)
 	}
-	return s.validateAttributeSet(set, attrs, line, col)
+	return s.validateAttributeSet(&set, attrs, line, col)
 }
 
 func (s *session) attributeUseSetForType(typ schema.TypeID) (set schema.AttributeUseSetRead, present, valid bool) {
@@ -52,7 +52,7 @@ func (s *session) validateOwnedSimpleValue(id schema.SimpleTypeID, lexical strin
 	return s.rt.ValueProgram().Validate(id, lexical, s.simpleValueQNameResolver(input), needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 }
 
-func (s *session) validateAttributeSet(set schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
+func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
 	seen := newAttributeSeenWithScratch(set.UseCount(), &s.attributeSeen)
 	ctx := s.startContext(line, col)
 	for i := range attrs {
@@ -63,7 +63,7 @@ func (s *session) validateAttributeSet(set schema.AttributeUseSetRead, attrs []x
 	return s.validateRequiredAndDefaultAttributes(ctx, set, seen)
 }
 
-func (s *session) validateAttribute(ctx startContext, set schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
+func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
 	handled, err := s.validateReservedAttribute(attr, line, col)
 	if err != nil || handled {
 		if handled && set.RequiredSlots().Len() != 0 {
@@ -83,7 +83,7 @@ func (s *session) validateAttribute(ctx startContext, set schema.AttributeUseSet
 
 // Intrinsic XSI assessment bypasses declared value constraints, but physical
 // presence still satisfies required uses.
-func (s *session) markIntrinsicAttributePresent(set schema.AttributeUseSetRead, seen *attributeSeen, name xml.Name) {
+func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, name xml.Name) {
 	if !isXSIAttributeName(name) {
 		return
 	}
@@ -96,7 +96,7 @@ func (s *session) markIntrinsicAttributePresent(set schema.AttributeUseSetRead, 
 	}
 }
 
-func (s *session) validateDeclaredAttribute(ctx startContext, set schema.AttributeUseSetRead, seen *attributeSeen, rn schema.RuntimeName, attr *xmlstream.Attr) (bool, error) {
+func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, rn schema.RuntimeName, attr *xmlstream.Attr) (bool, error) {
 	q, known := rn.QName()
 	if !known {
 		return false, nil
@@ -106,10 +106,26 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set schema.Attribu
 		return false, nil
 	}
 	seen.mark(slot)
-	return true, s.recoverAssessment(s.validateDeclaredAttributeUse(ctx, &use, rn, attr))
+	identityTarget, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
+	if err != nil {
+		return true, s.recoverAssessment(err)
+	}
+	if use.TypeUnavailable() {
+		return true, s.recoverAssessment(s.rejectAttributeIdentityValue(identityTarget, attributeValidation(ctx, unavailableAttributeTypeMessage(rn))))
+	}
+	input := use.InputRequirements()
+	plan := attributeValuePlan{
+		typeID: use.TypeID(), target: identityTarget, input: input,
+		request: valueUse{target: identityTarget, input: input, fixed: use.HasFixedValue()}.attributeRequest(),
+	}
+	if use.HasFixedValue() {
+		fixed, _ := set.FixedValue(slot)
+		plan.fixed = &fixed
+	}
+	return true, s.recoverAssessment(s.assessAttributeValue(ctx, &plan, attr, rn))
 }
 
-func (s *session) validateUndeclaredAttribute(ctx startContext, set schema.AttributeUseSetRead, rn schema.RuntimeName, attr *xmlstream.Attr) error {
+func (s *session) validateUndeclaredAttribute(ctx startContext, set *schema.AttributeUseSetRead, rn schema.RuntimeName, attr *xmlstream.Attr) error {
 	handled, err := s.validateWildcardAttribute(ctx, set, rn, attr)
 	if err != nil {
 		return s.recoverUnassessedIdentityAttribute(rn, err)
@@ -171,33 +187,11 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 	return true, s.captureXSIAttributeIdentity(&evaluation, lexical)
 }
 
-func (s *session) validateDeclaredAttributeUse(
-	ctx startContext, use *schema.AttributeUseRead,
-	rn schema.RuntimeName,
-	attr *xmlstream.Attr,
-) error {
-	identityTarget, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
-	if targetErr != nil {
-		return targetErr
-	}
-	if err := s.validateAttributeTypeAvailable(ctx, use.TypeID(), rn); err != nil {
-		return s.rejectAttributeIdentityValue(identityTarget, err)
-	}
-	input, ok := s.rt.ValueProgram().InputRequirements(use.TypeID())
-	if !ok {
-		return s.rejectAttributeIdentityValue(identityTarget, xsderrors.InternalInvariant("attribute input metadata is invalid", nil))
-	}
-	fixed, hasFixed := use.FixedValue()
-	return s.assessAttributeValue(ctx, &attributeValuePlan{
-		typeID: use.TypeID(), target: identityTarget, input: input, fixed: fixed,
-		request: valueUse{target: identityTarget, input: input, fixed: hasFixed}.attributeRequest(),
-	}, attr, rn)
-}
-
 // attributeValuePlan is the assessment of one attribute value against its
 // declaration, whether an attribute use or an attribute wildcard admitted it.
 type attributeValuePlan struct {
-	fixed   schema.ValueConstraintRead
+	// fixed is the fixed value request.fixed compares with, nil without one.
+	fixed   *schema.ValueConstraintRead
 	target  identityValueTarget
 	typeID  schema.SimpleTypeID
 	input   value.InputRequirements
@@ -267,7 +261,7 @@ func (s *session) rejectAttributeIdentityValue(target identityValueTarget, reaso
 }
 
 func (s *session) validateWildcardAttribute(
-	ctx startContext, set schema.AttributeUseSetRead,
+	ctx startContext, set *schema.AttributeUseSetRead,
 	rn schema.RuntimeName,
 	attr *xmlstream.Attr,
 ) (bool, error) {
@@ -321,7 +315,7 @@ func (s *session) recoverUnassessedIdentityAttribute(rn schema.RuntimeName, err 
 // that use is absent from the instance, and the conflict is reported before
 // any value is recorded.
 func (s *session) validateKnownWildcardAttribute(
-	ctx startContext, set schema.AttributeUseSetRead,
+	ctx startContext, set *schema.AttributeUseSetRead,
 	decl schema.AttributeDeclRead,
 	rn schema.RuntimeName,
 	attr *xmlstream.Attr,
@@ -342,7 +336,7 @@ func (s *session) validateKnownWildcardAttribute(
 	}
 	fixed, hasFixed := decl.FixedValue()
 	return s.assessAttributeValue(ctx, &attributeValuePlan{
-		typeID: decl.TypeID(), target: identityTarget, input: input, fixed: fixed, wildcard: true,
+		typeID: decl.TypeID(), target: identityTarget, input: input, fixed: &fixed, wildcard: true,
 		request: valueUse{target: identityTarget, input: input, fixed: hasFixed}.attributeRequest(),
 	}, attr, rn)
 }
@@ -359,7 +353,7 @@ func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.Sim
 }
 
 func (s *session) validateRequiredAndDefaultAttributes(
-	ctx startContext, set schema.AttributeUseSetRead,
+	ctx startContext, set *schema.AttributeUseSetRead,
 	seen attributeSeen,
 ) error {
 	if err := s.validateRequiredAttributes(ctx, set, seen); err != nil {
@@ -368,7 +362,7 @@ func (s *session) validateRequiredAndDefaultAttributes(
 	return s.validateDefaultAttributes(ctx, set, seen)
 }
 
-func (s *session) validateRequiredAttributes(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen) error {
+func (s *session) validateRequiredAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
 	required := set.RequiredSlots()
 	for slotIndex := range required.Len() {
 		if err := s.recoverAssessment(requiredAttributeError(ctx, set, seen, required, slotIndex)); err != nil {
@@ -378,7 +372,7 @@ func (s *session) validateRequiredAttributes(ctx startContext, set schema.Attrib
 	return nil
 }
 
-func requiredAttributeError(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
+func requiredAttributeError(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
 	slot, ok := required.At(slotIndex)
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
@@ -393,7 +387,7 @@ func requiredAttributeError(ctx startContext, set schema.AttributeUseSetRead, se
 	return attributeValidation(ctx, requiredAttributeMessage(use.QuotedName()))
 }
 
-func (s *session) validateDefaultAttributes(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen) error {
+func (s *session) validateDefaultAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
 	valueConstraints := set.ValueConstraintSlots()
 	for slotIndex := range valueConstraints.Len() {
 		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, valueConstraints, slotIndex)); err != nil {
@@ -403,7 +397,7 @@ func (s *session) validateDefaultAttributes(ctx startContext, set schema.Attribu
 	return nil
 }
 
-func (s *session) validateDefaultAttribute(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen, valueConstraints schema.AttributeUseSlots, slotIndex int) error {
+func (s *session) validateDefaultAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, valueConstraints schema.AttributeUseSlots, slotIndex int) error {
 	slot, ok := valueConstraints.At(slotIndex)
 	if !ok {
 		return xsderrors.InternalInvariant("value constraint attribute slot is invalid", nil)

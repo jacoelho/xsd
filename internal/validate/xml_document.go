@@ -126,21 +126,26 @@ func (d *xmlDocument[P]) PrepareStart(
 	return preparedXMLStart{name: element, handle: handle}, nil
 }
 
-func (d *xmlDocument[P]) CommitStart(start preparedXMLStart, payload P) {
-	d.appendStart(start, xmlPathLexical, payload)
+// CommitStart opens start as the current element and returns its payload,
+// zero, for the caller to fill in place. The pointer is valid until the next
+// start or end.
+func (d *xmlDocument[P]) CommitStart(start preparedXMLStart) *P {
+	return d.appendStart(start, xmlPathLexical)
 }
 
-func (d *xmlDocument[P]) CommitExpandedStart(start preparedXMLStart, payload P) {
-	d.appendStart(start, xmlPathExpanded, payload)
+// CommitExpandedStart is CommitStart for an element whose path segment
+// renders its expanded name.
+func (d *xmlDocument[P]) CommitExpandedStart(start preparedXMLStart) *P {
+	return d.appendStart(start, xmlPathExpanded)
 }
 
-func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMode, payload P) {
-	d.elements = append(d.elements, xmlDocumentElement[P]{
-		payload:  payload,
-		name:     start.name,
-		handle:   start.handle,
-		pathMode: pathMode,
-	})
+func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMode) *P {
+	d.elements = append(d.elements, xmlDocumentElement[P]{})
+	element := &d.elements[len(d.elements)-1]
+	element.name = start.name
+	element.handle = start.handle
+	element.pathMode = pathMode
+	return &element.payload
 }
 
 func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader) error {

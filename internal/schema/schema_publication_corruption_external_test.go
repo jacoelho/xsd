@@ -1102,11 +1102,7 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	if constraint, present := def.AbsentValueConstraint(); !present || constraint.ApplicationText() != "" {
 		t.Fatalf("empty default = %+v, %v", constraint, present)
 	}
-	fixed, ok := read.UseAt(3)
-	if !ok {
-		t.Fatal("fixed use missing")
-	}
-	if constraint, present := fixed.FixedValue(); !present || constraint.ApplicationText() != "fixed" {
+	if constraint, present := read.FixedValue(3); !present || constraint.ApplicationText() != "fixed" {
 		t.Fatalf("fixed constraint = %+v, %v", constraint, present)
 	}
 	engine := validationRuntimeForTest(t, published)

@@ -76,7 +76,7 @@ func NewIdentityRecorderForTest(tb testing.TB) *IdentityRecorderForTest {
 // PushPath appends a path segment and its active identity frame.
 func (r *IdentityRecorderForTest) PushPath(local string) {
 	start := preparedXMLStart{name: xml.Name{Local: local}}
-	r.session.doc.CommitStart(start, frame{})
+	r.session.doc.CommitStart(start)
 	if err := r.session.doc.identity.startElement(identityElementStart{
 		Context: r.session.startContext(1, 1),
 		Name:    r.session.rt.ResolveName("", local),

@@ -184,7 +184,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	if err != nil {
 		return schemaProgram{}, err
 	}
-	reads.AttributeUseSets, err = newAttributeUseSetReads(&build.Names, sets, build.valueBuilder)
+	reads.AttributeUseSets, err = newAttributeUseSetReads(&build.Names, sets, build.valueBuilder, build.simpleTypeUnavailable)
 	if err != nil {
 		return schemaProgram{}, err
 	}

@@ -257,7 +257,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 	var s session
 	s.doc.elements = make([]xmlDocumentElement[frame], 0, maxRetainedSliceCap)
-	s.doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:stale", Local: "stale"}}, frame{})
+	s.doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:stale", Local: "stale"}})
 	_ = s.doc.retainPathAtDepth(1)
 
 	s.reset()
@@ -278,8 +278,8 @@ func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 
 func TestSessionPathStringRendersCurrentPath(t *testing.T) {
 	var s session
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}}, frame{})
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "row"}}, frame{})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "row"}})
 
 	if got := s.doc.PathString(); got != "/root/row" {
 		t.Fatalf("pathString() = %q, want /root/row", got)
@@ -288,11 +288,11 @@ func TestSessionPathStringRendersCurrentPath(t *testing.T) {
 
 func TestSessionPopPathReturnsParentPath(t *testing.T) {
 	var s session
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}}, frame{})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
 	if got := s.doc.PathString(); got != "/root" {
 		t.Fatalf("pathString() = %q, want /root", got)
 	}
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "child"}}, frame{})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "child"}})
 	if got := s.doc.PathString(); got != "/root/child" {
 		t.Fatalf("pathString() = %q, want /root/child", got)
 	}

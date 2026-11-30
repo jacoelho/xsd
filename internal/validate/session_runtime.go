@@ -359,13 +359,14 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	if err != nil {
 		return s.failPendingStart(se, start.mode, err)
 	}
-	schemaFrame := s.newSchemaFrame(&start, nilled)
+	var schemaFrame *frame
 	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
-		s.doc.CommitExpandedStart(se, schemaFrame)
+		schemaFrame = s.doc.CommitExpandedStart(se)
 	} else {
-		s.doc.CommitStart(se, schemaFrame)
+		schemaFrame = s.doc.CommitStart(se)
 	}
-	if err = s.startFrameIdentity(rn, &schemaFrame, line, col); err != nil {
+	s.fillSchemaFrame(schemaFrame, &start, nilled)
+	if err = s.startFrameIdentity(rn, schemaFrame, line, col); err != nil {
 		return s.failCommittedStart(line, col, err)
 	}
 	if err = s.validateStartAttributes(&start, attrs, line, col); err != nil {
@@ -379,7 +380,7 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 // callers pass elementWildcardSkipped.
 func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err error) error {
 	if errors.Is(err, errSemanticStop) {
-		s.doc.CommitStart(se, frame{})
+		s.doc.CommitStart(se)
 		return nil
 	}
 	return s.locatePendingStart(err, mode)
@@ -530,7 +531,7 @@ func (s *session) syntaxStart(line, col int) error {
 	if err != nil {
 		return err
 	}
-	s.doc.CommitStart(start, frame{})
+	s.doc.CommitStart(start)
 	return nil
 }
 
@@ -761,37 +762,32 @@ func (s *session) startContext(line, col int) startContext {
 	return s.doc.context(line, col)
 }
 
-func (s *session) newSchemaFrame(start *schemaStart, nilled bool) frame {
+// fillSchemaFrame fills f, the zero frame of the element start just
+// committed, in place.
+func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
+	bitBase := len(s.doc.allBits)
+	f.BitBase = bitBase
+	f.TextStart = len(s.doc.text)
+	f.Mode = start.mode
 	if start.mode != elementAssessed {
-		return frame{
-			Element:       schema.NoElement,
-			SimpleContent: schema.NoSimpleType,
-			BitBase:       len(s.doc.allBits),
-			TextStart:     len(s.doc.text),
-			Mode:          start.mode,
-		}
+		f.Element = schema.NoElement
+		f.SimpleContent = schema.NoSimpleType
+		return
 	}
 	read := &start.selected.Frame
-	bitLen := read.Content.AllBitLen()
-	bitBase := len(s.doc.allBits)
-	if bitLen > 0 {
+	if bitLen := read.Content.AllBitLen(); bitLen > 0 {
 		s.doc.allBits = slices.Grow(s.doc.allBits, bitLen)
 		s.doc.allBits = s.doc.allBits[:bitBase+bitLen]
 		clear(s.doc.allBits[bitBase:])
+		f.BitLen = bitLen
 	}
-	return frame{
-		Element:           start.element,
-		Type:              start.selected.Type,
-		BitBase:           bitBase,
-		BitLen:            bitLen,
-		Content:           read.Content.ContentState(),
-		TextContent:       read.TextContent,
-		SimpleContent:     read.SimpleContent,
-		TextStart:         len(s.doc.text),
-		Nilled:            nilled,
-		Mode:              elementAssessed,
-		AssessmentInvalid: start.invalid,
-	}
+	f.Element = start.element
+	f.Type = start.selected.Type
+	f.Content = read.Content.ContentState()
+	f.TextContent = read.TextContent
+	f.SimpleContent = read.SimpleContent
+	f.Nilled = nilled
+	f.AssessmentInvalid = start.invalid
 }
 
 func (s *session) chars(tok *xmlstream.Token) error {
