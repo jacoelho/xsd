@@ -204,3 +204,46 @@ func drainScripted(r *Reader, read scriptedRead, cfg Config) error {
 	}
 	return drainReader(r)
 }
+
+func TestCharacterReferenceLengthIsBoundedOnlyByTheTokenLimit(t *testing.T) {
+	const zeros = 5 << 20
+	input := "<r>&#" + strings.Repeat("0", zeros) + "65;</r>"
+	tests := []struct {
+		name     string
+		limit    int64
+		exceeded Limit
+	}{
+		{name: "limit above the reference", limit: 8 << 20},
+		{name: "limit below the reference", limit: 4 << 20, exceeded: LimitTokenBytes},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var reader Reader
+			t.Cleanup(reader.Detach)
+			if err := reader.Reset(strings.NewReader(input), Config{Limits: Limits{MaxTokenBytes: tt.limit}}); err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, &reader)
+			if _, _, err := reader.Start(); err != nil {
+				t.Fatal(err)
+			}
+			tok, err := reader.Next()
+			if tt.exceeded != 0 {
+				if !isLimit(err, tt.exceeded) {
+					t.Fatalf("Next() error = %v, want limit %v", err, tt.exceeded)
+				}
+				return
+			}
+			if err != nil || string(tok.Data) != "A" {
+				t.Fatalf("Next() = %q, %v; want the character A", tokenData(tok), err)
+			}
+		})
+	}
+}
+
+func tokenData(tok *Token) []byte {
+	if tok == nil {
+		return nil
+	}
+	return tok.Data
+}

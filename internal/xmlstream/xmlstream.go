@@ -618,7 +618,6 @@ func scanCharDataChunk(data []byte, cdataEnd int) (chunkEnd, nextCDataEnd int) {
 }
 
 const cdataEndTerm = "]]>"
-const maxEntityReferenceLength = 4 << 20
 
 func advanceCDataEnd(matched int, b byte) int {
 	switch matched {

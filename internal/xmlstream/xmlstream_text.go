@@ -67,9 +67,6 @@ func (p *parser) readEntity(dst *[]byte) error {
 		if b == ';' {
 			break
 		}
-		if len(p.entityBuf) == maxEntityReferenceLength {
-			return fmt.Errorf("invalid character entity")
-		}
 		if err := p.checkRetainedPeak(len(p.entityBuf) + 1); err != nil {
 			return err
 		}
