@@ -20,10 +20,11 @@ const (
 // omitted marks a tail left out of a displayed value.
 const omitted = "..."
 
-// stackValueBytes sizes the stack buffers a value is quoted into. A value of
-// ordinary length fits; a longer one grows on the heap, which costs less than
-// clearing a buffer of the full bound on every call.
-const stackValueBytes = 64
+// stackValueBytes sizes the stack buffers a value is quoted into: any value
+// that needs no escaping fits. One that needs escaping may grow on the heap,
+// which costs less than clearing a buffer of the full escaped bound on every
+// call.
+const stackValueBytes = maxValueBytes + len(`""`) + len(omitted)
 
 // Quote returns an owned, escaped representation. A suffix outside the quotes
 // marks an omitted tail. It never copies or retains more than maxValueBytes of
@@ -56,7 +57,7 @@ func ExpandedName(namespace, local string) string {
 	}
 	name = append(name, '}')
 	name = append(name, local[:localEnd]...)
-	var quotedBuffer [2*stackValueBytes + len(`""`)]byte
+	var quotedBuffer [2 * stackValueBytes]byte
 	quoted := strconv.AppendQuote(quotedBuffer[:0], string(name))
 	if localEnd < len(local) {
 		quoted = append(quoted, omitted...)
