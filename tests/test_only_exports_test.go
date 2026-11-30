@@ -36,10 +36,10 @@ var testOnlyExportAllowlist = map[string]string{
 }
 
 // TestInternalExportsHaveProductionUses fails when an exported package-level
-// identifier of an internal package, or an exported field of an exported
-// struct type one declares, is not part of the surface another package
-// consumes: one only tests use lets tests reach past the module's real
-// surface, and one only its own package uses is surface no consumer asked for.
+// identifier of an internal package, or an exported field of a struct type
+// one declares, is not part of the surface another package consumes: one only
+// tests use lets tests reach past the module's real surface, and one only its
+// own package uses is surface no consumer asked for.
 // The consumed surface is every identifier production code of another package
 // names, in the host build or the js/wasm build, and every type that the
 // signature, fields or methods of a consumed identifier mention, with the
@@ -57,24 +57,27 @@ var testOnlyExportAllowlist = map[string]string{
 // the field is not tagged "-", and the struct has no Marshal or Unmarshal
 // method of its own. A parameter that a function passes on to an encoder is
 // followed through the calls of that function's package. A struct tag
-// consumes nothing. A field of a struct type outside the consumed surface is
-// reported through its type alone, because no other package holds a value to
-// select it from.
+// consumes nothing. A field of a struct type the consumed surface does not
+// mention is not reported on its own, because no other package holds a value
+// to select it from: an exported type is reported itself, and an unexported
+// one is its package's own. A field of an unexported struct type that the
+// consumed surface does mention, as a result, a field, an alias or a method,
+// is checked like any other.
 //
 // A consumed field must also be read by production code of some package, its
 // own included, wherever the value came from: by a selector that is not only
 // stored to, by a conversion from its struct, by a comparison of its struct
 // with == or !=, or by an encoder. A composite literal, an assignment, an
-// increment and a conversion to its struct only store to it, so a field that
-// another package sets and nothing reads fails.
+// increment, a range clause and a conversion to its struct only store to it,
+// so a field that another package sets and nothing reads fails.
 //
-// Fields and methods of unexported types are not checked, nor are the fields
-// of a struct type written inside another type. A struct that reaches an
-// encoder through an interface-typed variable, field or result, a type
-// parameter or a function of another package, a struct assigned to an
-// unnamed struct type without a conversion, and a read by a map keyed on the
-// struct or by reflection other than the two encoders, are not recognised,
-// which can only report a field, never hide one.
+// Methods of unexported types are not checked, nor are the fields of a struct
+// type written inside another type. A struct that reaches an encoder through
+// an interface-typed variable, field or result, a type parameter or a
+// function of another package, a struct assigned to an unnamed struct type
+// without a conversion, and a read by a map keyed on the struct or by
+// reflection other than the two encoders, are not recognised, which can only
+// report a field, never hide one.
 func TestInternalExportsHaveProductionUses(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -150,6 +153,14 @@ type hidden struct{ Exported int }
 
 func (hidden) Method() int { return 5 }
 
+type leaked struct{ Read, OwnOnly int }
+
+func Leak() leaked { return leaked{} }
+
+func (leaked) Chain() chained { return chained{} }
+
+type chained struct{ Deep int }
+
 type Fields struct {
 	Selected   int
 	Keyed      int
@@ -209,7 +220,7 @@ func relay(v any) { relayOn(v) }
 
 func relayOn(v any) { _, _ = json.Marshal(v) }
 
-var _ = OwnOnly() + Fields{}.OwnOnly + Fields{}.OwnAndTest + Fields{}.Keyed + Positional{}.First + Positional{}.Second + Received{}.Read
+var _ = OwnOnly() + Fields{}.OwnOnly + Fields{}.OwnAndTest + Fields{}.Keyed + Positional{}.First + Positional{}.Second + Received{}.Read + leaked{}.OwnOnly
 `
 	const test = `package p
 
@@ -244,6 +255,7 @@ var (
 	_ = p.Received(sent{})
 	_ = p.Compared{Key: 1} == p.Compared{}
 	_ = p.Outer{}.Promoted
+	_ = p.Leak().Read
 	_ p.Encoded
 	_ p.SelfEncoded
 	_ p.Relayed
@@ -281,25 +293,27 @@ func store(f *p.Fields) {
 	check("m/q", parse("q.go", consumer))
 	got := uses.report(map[string]string{"m/internal/p.Gone": "reason"})
 	want := []string{
-		"p.go:63:2: m/internal/p.Encoded.Omitted is exported but has no use",
-		"p.go:34:2: m/internal/p.Fields.Assigned is exported but no production code reads it",
-		"p.go:35:2: m/internal/p.Fields.Counted is exported but no production code reads it",
-		"p.go:39:2: m/internal/p.Fields.OwnAndTest is exported but used only inside its package and by tests in m/internal/p",
-		"p.go:38:2: m/internal/p.Fields.OwnOnly is exported but used only inside its package",
-		"p.go:36:2: m/internal/p.Fields.Ranged is exported but no production code reads it",
-		"p.go:33:2: m/internal/p.Fields.SetOnly is exported but no production code reads it",
-		"p.go:37:2: m/internal/p.Fields.TestRead is exported but no production code reads it",
-		"p.go:40:2: m/internal/p.Fields.Unused is exported but has no use",
+		"p.go:71:2: m/internal/p.Encoded.Omitted is exported but has no use",
+		"p.go:42:2: m/internal/p.Fields.Assigned is exported but no production code reads it",
+		"p.go:43:2: m/internal/p.Fields.Counted is exported but no production code reads it",
+		"p.go:47:2: m/internal/p.Fields.OwnAndTest is exported but used only inside its package and by tests in m/internal/p",
+		"p.go:46:2: m/internal/p.Fields.OwnOnly is exported but used only inside its package",
+		"p.go:44:2: m/internal/p.Fields.Ranged is exported but no production code reads it",
+		"p.go:41:2: m/internal/p.Fields.SetOnly is exported but no production code reads it",
+		"p.go:45:2: m/internal/p.Fields.TestRead is exported but no production code reads it",
+		"p.go:48:2: m/internal/p.Fields.Unused is exported but has no use",
 		"p.go:19:6: m/internal/p.Hidden is exported but used only inside its package",
 		"p.go:8:6: m/internal/p.OwnOnly is exported but used only inside its package",
-		"p.go:52:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
-		"p.go:69:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
+		"p.go:60:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
+		"p.go:77:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
 		"p.go:21:16: m/internal/p.T.Field is exported but used only by tests in m/internal/p",
 		"p.go:23:10: m/internal/p.T.TestOnlyMethod is exported but used only by tests in m/internal/p",
-		"p.go:75:26: m/internal/p.TestEncoded.Value is exported but used only by tests in m/internal/p",
+		"p.go:83:26: m/internal/p.TestEncoded.Value is exported but used only by tests in m/internal/p",
 		"p.go:6:6: m/internal/p.TestOnly is exported but used only by tests in m/internal/p",
-		"p.go:77:6: m/internal/p.TestType is exported but used only by tests in m/internal/p",
+		"p.go:85:6: m/internal/p.TestType is exported but used only by tests in m/internal/p",
 		"p.go:7:6: m/internal/p.Unused is exported but has no use",
+		"p.go:36:22: m/internal/p.chained.Deep is exported but has no use",
+		"p.go:30:27: m/internal/p.leaked.OwnOnly is exported but used only inside its package",
 		"allowlist entry m/internal/p.Gone matches no export outside the consumed surface; remove it",
 	}
 	if !slices.Equal(got, want) {
@@ -524,8 +538,8 @@ func (u *exportUses) use(key, pkg string, anyPackage bool, site useSite) {
 	}
 }
 
-// declareFields records the exported fields of every exported struct type
-// that file declares at package level.
+// declareFields records the exported fields of every struct type that file
+// declares at package level.
 func (u *exportUses) declareFields(fset *token.FileSet, file *ast.File, info *types.Info) {
 	for _, decl := range file.Decls {
 		gen, ok := decl.(*ast.GenDecl)
@@ -541,7 +555,7 @@ func (u *exportUses) declareFields(fset *token.FileSet, file *ast.File, info *ty
 				continue
 			}
 			obj := info.Defs[ts.Name]
-			if obj == nil || !obj.Exported() || !internalPackage(obj.Pkg().Path()) {
+			if obj == nil || !internalPackage(obj.Pkg().Path()) {
 				continue
 			}
 			st, ok := obj.Type().Underlying().(*types.Struct)
@@ -834,8 +848,10 @@ func structOf(t types.Type) *types.Struct {
 	return nil
 }
 
-// consume marks every exported type of an internal package that t mentions as
+// consume marks every type of an internal package that t mentions as
 // consumed, with the types its exported fields and exported methods mention.
+// An unexported type is marked too: another package cannot name it, but holds
+// its values and reaches its exported fields and methods.
 func (u *exportUses) consume(t types.Type) {
 	if t == nil || u.walked[t] {
 		return
@@ -848,7 +864,7 @@ func (u *exportUses) consume(t types.Type) {
 		}
 		u.consume(types.Unalias(t))
 	case *types.Named:
-		if key, ok := internalTypeKey(t); ok {
+		if key, ok := packageTypeKey(t.Obj()); ok {
 			u.prod[key] = true
 			for method := range t.Methods() {
 				if method.Exported() {
@@ -971,7 +987,16 @@ func internalTypeKey(t types.Type) (string, bool) {
 	default:
 		return "", false
 	}
-	if obj.Pkg() == nil || !obj.Exported() || !internalPackage(obj.Pkg().Path()) || obj.Parent() != obj.Pkg().Scope() {
+	if !obj.Exported() {
+		return "", false
+	}
+	return packageTypeKey(obj)
+}
+
+// packageTypeKey identifies a type declared at package level in an internal
+// package, exported or not.
+func packageTypeKey(obj *types.TypeName) (string, bool) {
+	if obj.Pkg() == nil || !internalPackage(obj.Pkg().Path()) || obj.Parent() != obj.Pkg().Scope() {
 		return "", false
 	}
 	return obj.Pkg().Path() + "." + obj.Name(), true
