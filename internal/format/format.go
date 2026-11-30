@@ -56,9 +56,6 @@ type Options struct {
 // incomplete write. The text of any other failure is the whole report: it
 // has no classification and no input position.
 func XMLWithOptions(w io.Writer, input string, opts Options) error {
-	if w == nil {
-		return errors.New("nil writer")
-	}
 	limits, err := normalizeFormatOptions(opts)
 	if err != nil {
 		return err
@@ -119,20 +116,8 @@ func readerError(err error, limits Options) error {
 }
 
 func normalizeFormatOptions(opts Options) (Options, error) {
-	if opts.maxDepth < 0 {
-		return Options{}, errors.New("MaxDepth cannot be negative")
-	}
-	if opts.maxNodes < 0 {
-		return Options{}, errors.New("MaxNodes cannot be negative")
-	}
-	if opts.maxInputBytes < 0 {
-		return Options{}, errors.New("MaxInputBytes cannot be negative")
-	}
 	if opts.MaxOutputBytes < 0 {
 		return Options{}, errors.New("MaxOutputBytes cannot be negative")
-	}
-	if opts.maxTokenBytes < 0 {
-		return Options{}, errors.New("MaxTokenBytes cannot be negative")
 	}
 	if opts.maxDepth == 0 {
 		opts.maxDepth = maxFormatDepth

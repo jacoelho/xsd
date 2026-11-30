@@ -182,29 +182,11 @@ func writeSourceAttributeValue(w io.Writer, value string) error {
 	return writeString(w, value[start:])
 }
 
-//nolint:gocognit // CDATA and reference origins require distinct source spans.
+//nolint:gocognit // One scan decodes each reference and escapes the text between them.
 func writeSourceText(w io.Writer, input string, event formatEvent) error {
 	raw := input[event.start:event.end]
 	if event.textKind == xmlstream.CharacterDataCDATA {
-		first := strings.HasPrefix(raw, "<![CDATA[")
-		last := strings.HasSuffix(raw, "]]>")
-		if first {
-			if _, err := io.WriteString(w, "<![CDATA["); err != nil {
-				return err
-			}
-			raw = raw[len("<![CDATA["):]
-		}
-		if last {
-			raw = raw[:len(raw)-len("]]>")]
-		}
-		if err := writeNormalizedSource(w, raw); err != nil {
-			return err
-		}
-		if last {
-			_, err := io.WriteString(w, "]]>")
-			return err
-		}
-		return nil
+		return writeNormalizedSource(w, raw)
 	}
 	start := 0
 	for i := 0; i < len(raw); i++ {

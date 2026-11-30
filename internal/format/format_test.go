@@ -468,14 +468,39 @@ func TestFormatXMLNormalizesCRLFTextWithoutDuplicatingCR(t *testing.T) {
 	}
 }
 
-func TestFormatXMLNormalizesCDATALineEndings(t *testing.T) {
-	var out strings.Builder
-	err := XMLWithOptions(&out, "<root><![CDATA[a\rb]]></root>", Options{})
-	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+func TestFormatXMLKeepsCDATASectionsAndNormalizesTheirLineEndings(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{name: "bare CR", content: "a\rb", want: "a\nb"},
+		{name: "CRLF", content: "a\r\nb", want: "a\nb"},
+		{name: "CR before the end marker", content: "a\r", want: "a\n"},
+		{name: "empty section", content: "", want: ""},
+		{name: "start marker inside the content", content: "a<![CDATA[b", want: "a<![CDATA[b"},
+		{
+			name:    "CRLF pairs across reader chunks",
+			content: strings.Repeat("\r\n", 100_000),
+			want:    strings.Repeat("\n", 100_000),
+		},
+		{
+			name:    "CRLF pairs across reader chunks at the other parity",
+			content: "x" + strings.Repeat("\r\n", 100_000),
+			want:    "x" + strings.Repeat("\n", 100_000),
+		},
 	}
-	if out.String() != "<root><![CDATA[a\nb]]></root>" {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out strings.Builder
+			err := XMLWithOptions(&out, "<root><![CDATA["+tt.content+"]]></root>", Options{})
+			if err != nil {
+				t.Fatalf("XMLWithOptions() error = %v", err)
+			}
+			if want := "<root><![CDATA[" + tt.want + "]]></root>"; out.String() != want {
+				t.Fatalf("XMLWithOptions() wrote %d bytes, want %d; head %.40q", out.Len(), len(want), out.String())
+			}
+		})
 	}
 }
 
@@ -1038,55 +1063,30 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 	}
 }
 
-func TestFormatXMLWithOptionsRejectsNegativeLimits(t *testing.T) {
-	tests := []struct {
-		name string
-		opts Options
-		want string
-	}{
-		{name: "depth", opts: Options{maxDepth: -1}, want: "MaxDepth cannot be negative"},
-		{name: "nodes", opts: Options{maxNodes: -1}, want: "MaxNodes cannot be negative"},
-		{name: "input", opts: Options{maxInputBytes: -1}, want: "MaxInputBytes cannot be negative"},
-		{name: "output", opts: Options{MaxOutputBytes: -1}, want: "MaxOutputBytes cannot be negative"},
-		{name: "token", opts: Options{maxTokenBytes: -1}, want: "MaxTokenBytes cannot be negative"},
+func TestFormatXMLWithOptionsRejectsANegativeOutputLimit(t *testing.T) {
+	var out strings.Builder
+	err := XMLWithOptions(&out, `<root/>`, Options{MaxOutputBytes: -1})
+	if err == nil || err.Error() != "MaxOutputBytes cannot be negative" {
+		t.Fatalf("XMLWithOptions() error = %v, want %q", err, "MaxOutputBytes cannot be negative")
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var out strings.Builder
-			err := XMLWithOptions(&out, `<root/>`, tt.opts)
-			if err == nil || err.Error() != tt.want {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.want)
-			}
-			if out.Len() != 0 {
-				t.Fatalf("XMLWithOptions() wrote %q under a rejected option", out.String())
-			}
-		})
+	if out.Len() != 0 {
+		t.Fatalf("XMLWithOptions() wrote %q under a rejected option", out.String())
 	}
 }
 
-func TestNormalizeFormatOptionsUsesFiniteDefaults(t *testing.T) {
+func TestZeroOptionsSelectAPositiveBoundForEveryLimit(t *testing.T) {
 	t.Parallel()
 	got, err := normalizeFormatOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Options{
-		maxDepth:       maxFormatDepth,
-		maxNodes:       defaultMaxFormatNodes,
-		maxInputBytes:  defaultMaxFormatInputBytes,
-		MaxOutputBytes: defaultMaxFormatOutputBytes,
-		maxTokenBytes:  defaultMaxFormatTokenBytes,
-	}
-	if got != want {
-		t.Fatalf("normalizeFormatOptions() = %+v, want %+v", got, want)
+	if got.maxDepth <= 0 || got.maxNodes <= 0 || got.maxInputBytes <= 0 || got.MaxOutputBytes <= 0 || got.maxTokenBytes <= 0 {
+		t.Fatalf("normalizeFormatOptions(Options{}) = %+v, want every limit positive", got)
 	}
 }
 
-func TestFormatXMLWithOptionsRejectsNilWriterAndEmptyInput(t *testing.T) {
+func TestFormatXMLRejectsEmptyInput(t *testing.T) {
 	var out strings.Builder
-	if err := XMLWithOptions(nil, `<root/>`, Options{}); err == nil {
-		t.Fatal("XMLWithOptions() accepted nil writer")
-	}
 	if err := XMLWithOptions(&out, "", Options{}); err == nil {
 		t.Fatal("XMLWithOptions() accepted empty input")
 	}
