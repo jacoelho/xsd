@@ -1,6 +1,7 @@
 package tests_test
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
@@ -8,6 +9,65 @@ import (
 	"strings"
 	"testing"
 )
+
+// rootFacadeTestFiles lists the root test files that test the facade. Every
+// other root test file holds only benchmarks and their helpers; ARCHITECTURE.md
+// (Tests And Enforcement) owns the rule.
+var rootFacadeTestFiles = []string{
+	"compile_test.go",
+	"public_api_test.go",
+	"session_test.go",
+	"source_test.go",
+	"unsupported_classification_test.go",
+	"xsd_example_test.go",
+}
+
+func TestRootTestFilesTargetTheFacade(t *testing.T) {
+	root := repoRoot(t)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read root: %v", err)
+	}
+	listed := make(map[string]bool, len(rootFacadeTestFiles))
+	for _, name := range rootFacadeTestFiles {
+		listed[name] = false
+	}
+	fset := token.NewFileSet()
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if _, ok := listed[name]; ok {
+			listed[name] = true
+			continue
+		}
+		parsed, err := parser.ParseFile(fset, filepath.Join(root, name), nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse %s: %v", name, err)
+		}
+		var tests []string
+		for _, decl := range parsed.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil {
+				continue
+			}
+			for _, prefix := range []string{"Test", "Example", "Fuzz"} {
+				if strings.HasPrefix(fn.Name.Name, prefix) {
+					tests = append(tests, fn.Name.Name)
+				}
+			}
+		}
+		if len(tests) != 0 {
+			t.Errorf("%s is not a facade test file and holds %s: a root test targets the facade and lives in a file rootFacadeTestFiles lists; any other test is a corpus case or lives in the package it tests", name, strings.Join(tests, ", "))
+		}
+	}
+	for name, found := range listed {
+		if !found {
+			t.Errorf("rootFacadeTestFiles lists %s, which is not a root test file", name)
+		}
+	}
+}
 
 func TestRootTestsUsePublicPackage(t *testing.T) {
 	root := repoRoot(t)

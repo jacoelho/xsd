@@ -6,15 +6,19 @@ Use the smallest evidence surface that proves the changed contract:
 
 | Question | Primary evidence | Wider guard |
 | --- | --- | --- |
-| One package-owned rule or representation | Co-located package test, fuzz target, or benchmark | Callers of that package interface |
+| One package-owned rule or representation, including compile and validation diagnostics, option budgets, custom readers and session reuse | Co-located package test, fuzz target, or benchmark: `internal/schema` for compilation and sources, `internal/validate` for instance validation | Callers of that package interface |
 | A sequencing protocol inside document validation: the identity value target, the error limit, session reuse | The seeds of `FuzzValidateNeverPanics` in `internal/validate`, which fail on a result that is not made of located, non-internal diagnostics | `make fuzz-smoke` |
-| Public compile, validation, source, session, or diagnostic behavior | Root external-package tests and `external_api_smoke_test.go` | Full corpus and API-shape tests |
+| What the facade adds: nil handling, the explicit-source requirement, `Open`, `Bytes` copying, resolver adaptation, `Session` and `Engine` ownership and copy rules, the public classifiers | Root external-package tests and `external_api_smoke_test.go` | API-shape tests |
 | Harness-expressible XSD/XML conformance | Project-owned corpus cases, each minimal, covering every edge case | Full `TestHarness` and unsupported allowlist checks |
 | Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go`, `schema_private_state_test.go`, or `stream_boundary_test.go` | `go test ./...` |
 | Large streaming time or peak memory | Focused package benchmark first | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
 | WASM, worker, page, or local-server lifecycle | Owning `cmd/wasmxsd`, `web/js`, or `cmd/xsdweb` tests | Browser integration for browser routes |
 
-Behavior tests belong at the owning module's interface. Add a white-box test
+Behavior tests belong at the owning module's interface. A test in the root
+package targets the facade itself; every other test is a corpus case when the
+harness can express it, or lives in the package whose behavior it tests.
+`TestRootTestFilesTargetTheFacade` rejects a root test file that is neither a
+listed facade test file nor benchmarks only. Add a white-box test
 only when a private corruption or lifetime state cannot be exercised through
 that interface. A regression fixture should isolate one semantic rule and name
 the violated contract, not preserve incidental control flow.
@@ -260,7 +264,9 @@ then validate each listed instance against that schema. Expected values are
 A schema's or instance's optional `errorCode` checks the first structured diagnostic
 returned by the Go runner. Use it for default-option diagnostic precedence,
 including malformed XML after an earlier schema error. Custom readers, option
-budgets, error causes, and reuse of one session belong in public API tests.
+budgets, error causes, and reuse of one session belong in the tests of the
+package that owns them: `internal/schema` for compilation and `internal/validate`
+for validation.
 
 The Go runner rejects internal diagnostics anywhere in a compilation or
 validation error tree, including wrapped causes and aggregate branches. An

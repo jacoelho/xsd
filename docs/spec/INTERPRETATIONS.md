@@ -1009,7 +1009,8 @@ verdict does not depend on root order:
 `project/namespace-declarations-xml-locationless-roots`,
 `project/namespace-declarations-xlink-locationless-roots` and their `-reversed`
 twins compile one source set in both root orders,
-`TestNamespaceAttributeSourceResolution` in `schema_namespace_attributes_test.go`
+`TestNamespaceAttributeSourceResolution` in
+`internal/schema/schema_namespace_attributes_external_test.go`
 compiles it through a resolver, and load-order dependence is
 a rejected alternative in [ARCHITECTURE.md](../../ARCHITECTURE.md). Xerces-J
 2.12.2 (`XMLSchemaFactory.newSchema(Source[])`) loads roots in order and
