@@ -465,9 +465,6 @@ func TestReaderDepthAndParserLimitsAreTyped(t *testing.T) {
 			t.Fatalf("depth error = %T %v, want failureLimit/LimitDepth", err, err)
 		}
 	}
-	if reader.ns.depth() != 1 {
-		t.Fatalf("Depth after rejected child = %d, want 1", reader.ns.depth())
-	}
 	if err := reader.Reset(strings.NewReader(`<fresh/>`), Config{}); err != nil {
 		t.Fatal(err)
 	}

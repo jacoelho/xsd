@@ -146,8 +146,9 @@ func (s *session) validateTokens() error {
 			return s.finishTokenStream(err)
 		}
 		semantic := !s.doc.syntaxOnly
+		line, column := tok.Line, tok.Column
 		if err := s.validateToken(tok); err != nil && !errors.Is(err, errSemanticStop) {
-			return s.locateCurrent(err, tok.Line, tok.Column)
+			return s.locateCurrent(err, line, column)
 		}
 		if semantic && s.doc.syntaxOnly {
 			s.discardSemanticState()

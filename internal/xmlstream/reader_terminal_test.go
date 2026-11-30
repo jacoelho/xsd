@@ -1,6 +1,7 @@
 package xmlstream
 
 import (
+	"encoding/xml"
 	"strings"
 	"testing"
 )
@@ -63,6 +64,77 @@ func TestReaderIsTerminalAfterADocumentError(t *testing.T) {
 			}
 			if token := mustNextToken(t, &reader); token.Kind != KindStart || token.Start.Name.Local != "fresh" {
 				t.Fatalf("token after Reset = %+v, want the start of fresh", token)
+			}
+		})
+	}
+}
+
+func TestFailedReaderAnswersOnlyItsPosition(t *testing.T) {
+	for _, test := range []struct {
+		prepare      func(*testing.T, *Reader) (*Token, func() error)
+		name, input  string
+		line, column int
+	}{
+		{name: "Next", input: "<a xmlns:p=\"urn:p\">\n<b c></b></a>", line: 2, column: 5, prepare: func(t *testing.T, reader *Reader) (*Token, func() error) {
+			t.Helper()
+			_ = mustNextToken(t, reader)
+			if _, _, err := reader.Start(); err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, reader)
+			return nil, func() error {
+				_, err := reader.Next()
+				return err
+			}
+		}},
+		{name: "Start", input: "<a>\n<b xmlns:p=\"urn:p\" q:x=\"1\"/></a>", line: 2, column: 1, prepare: func(t *testing.T, reader *Reader) (*Token, func() error) {
+			t.Helper()
+			_ = mustNextToken(t, reader)
+			if _, _, err := reader.Start(); err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, reader)
+			return mustNextToken(t, reader), func() error {
+				_, _, err := reader.Start()
+				return err
+			}
+		}},
+		{name: "MatchEnd", input: "<a xmlns:p=\"urn:p\">\n</b>", line: 2, column: 1, prepare: func(t *testing.T, reader *Reader) (*Token, func() error) {
+			t.Helper()
+			_ = mustNextToken(t, reader)
+			frame, _, err := reader.Start()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, reader)
+			return mustNextToken(t, reader), func() error { return reader.MatchEnd(frame) }
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var reader Reader
+			defer reader.Detach()
+			if err := reader.Reset(strings.NewReader(test.input), Config{}); err != nil {
+				t.Fatal(err)
+			}
+			token, fail := test.prepare(t, &reader)
+			err := fail()
+			if err == nil || IsMisuse(err) {
+				t.Fatalf("document error = %v, want an error that is not misuse", err)
+			}
+			if uri, ok := reader.Lookup("p"); uri != "" || ok {
+				t.Errorf("Lookup(p) after a document error = %q, %v, want no binding", uri, ok)
+			}
+			if namespace, local := reader.StartSymbols(); namespace != 0 || local != 0 {
+				t.Errorf("StartSymbols after a document error = %d, %d, want none", namespace, local)
+			}
+			if token != nil {
+				var none xml.Name
+				if token.Start.Name != none || len(token.Start.Attr) != 0 || token.End.Name != none || token.Line != 0 || token.Column != 0 {
+					t.Errorf("token after a document error = %+v, want the zero token", *token)
+				}
+			}
+			if line, column := reader.ErrorPos(err); line != test.line || column != test.column {
+				t.Errorf("ErrorPos = %d:%d, want %d:%d", line, column, test.line, test.column)
 			}
 		})
 	}

@@ -67,9 +67,9 @@ const (
 )
 
 // readerPhase is the lifecycle of a Reader's input. A document error from
-// Next, Start or MatchEnd ends the input: the failed reader keeps its token
-// and position for the diagnostic and accepts no further token transition,
-// only Reset and Detach.
+// Next, Start or MatchEnd ends the input through fail: the failed reader
+// holds its position and nothing else of the document, and accepts no further
+// token transition, only Reset and Detach.
 type readerPhase uint8
 
 const (
@@ -95,13 +95,14 @@ type pendingEvent struct {
 // Reader owns one XML tokenizer, namespace stack, document topology, and the
 // current borrowed token. It is reusable only through Reset after the previous
 // input has reached EOF or has been detached. A document error from Next,
-// Start or MatchEnd ends the input: the token and position stay readable for
-// the diagnostic, and every later token transition is misuse until Reset or
-// Detach. The pointer returned by Next and
-// its fields are borrowed and must be treated as read-only. They remain valid
-// through Start, MatchEnd, and CommitEnd; the next Next, Reset, or
-// Detach invalidates them. Start and end operations use the current token
-// owned by the Reader rather than caller-supplied token copies.
+// Start or MatchEnd ends the input: the reader then answers ErrorPos and
+// DiagnosticPos, holds no token and no namespace binding, and every later
+// token transition is misuse until Reset or Detach. The pointer returned by
+// Next and its fields are borrowed and must be treated as read-only. They
+// remain valid through Start, MatchEnd, and CommitEnd; the next Next, Reset,
+// or Detach, or a document error, invalidates them. Start and end operations
+// use the current token owned by the Reader rather than caller-supplied token
+// copies.
 type Reader struct {
 	names           nameCache
 	values          cache
@@ -187,6 +188,16 @@ func (r *Reader) resetError(err error) error {
 	return err
 }
 
+// fail ends the input on a document error. It is the only transition into
+// readerFailed, so a failed reader has one shape whichever call failed.
+func (r *Reader) fail() {
+	r.phase = readerFailed
+	r.token = Token{}
+	r.pending = pendingEvent{}
+	r.lastStartSerial = 0
+	r.ns.Reset()
+}
+
 func (r *Reader) resetDocument() {
 	r.ns.Reset()
 	r.token = Token{}
@@ -220,7 +231,6 @@ func validateConfig(config Config) error {
 // state.
 func (r *Reader) Next() (*Token, error) {
 	if r.phase != readerActive {
-		r.token = Token{}
 		return nil, &Error{misuse: true, Cause: errReaderState}
 	}
 	if r.pending.kind == pendingStart {
@@ -233,13 +243,13 @@ func (r *Reader) Next() (*Token, error) {
 	r.parser.expectedEnd = r.ns.currentLexical()
 	err := r.parser.next(&r.token)
 	if err != nil {
-		// EOF and parser errors leave no borrowed token or parser-owned slices
-		// reachable through the Reader.
-		r.token = Token{}
 		if IsEOF(err) {
+			// EOF leaves no borrowed token or parser-owned slices reachable
+			// through the Reader.
+			r.token = Token{}
 			return nil, io.EOF
 		}
-		r.phase = readerFailed
+		r.fail()
 		if boundary, ok := ownError(err); ok {
 			return nil, boundary
 		}
@@ -248,8 +258,7 @@ func (r *Reader) Next() (*Token, error) {
 	}
 	r.lastLine, r.lastColumn = r.token.Line, r.token.Column
 	if err := r.acceptToken(&r.token); err != nil {
-		r.phase = readerFailed
-		r.token = Token{}
+		r.fail()
 		return nil, err
 	}
 	return &r.token, nil
@@ -309,7 +318,7 @@ func (r *Reader) Start() (Handle, xml.Name, error) {
 }
 
 func (r *Reader) failStart(cause error) error {
-	r.phase = readerFailed
+	r.fail()
 	return &Error{line: r.lastLine, column: r.lastColumn, Cause: cause}
 }
 
@@ -354,7 +363,7 @@ func (r *Reader) MatchEnd(opaque Handle) error {
 		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errInvalidFrame}
 	}
 	if err := r.ns.matchClosingName(current, lexicalOf(r.token.End.Name)); err != nil {
-		r.phase = readerFailed
+		r.fail()
 		return &Error{line: r.lastLine, column: r.lastColumn, Cause: err}
 	}
 	r.pending.matchedSerial = f.serial
@@ -423,7 +432,8 @@ func (r *Reader) ErrorPos(err error) (line, column int) {
 	return r.DiagnosticPos()
 }
 
-// Lookup resolves a namespace prefix in the current namespace frame.
+// Lookup resolves a namespace prefix in the current namespace frame. A
+// detached or failed reader resolves no prefix that a document declared.
 func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefix) }
 
 // Complete validates document topology at token-boundary EOF.

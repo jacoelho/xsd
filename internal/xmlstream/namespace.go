@@ -104,10 +104,7 @@ func lexicalOf(name xml.Name) lexicalName {
 // lexical attribute name with its expanded name. Namespace declaration
 // attributes use the reserved XMLNS namespace URI in that expanded
 // representation; their lexical xmlns sentinel is used only during admission.
-//
-// A failed admission leaves the bindings it appended and the names it
-// expanded: the document has ended, and the Reader that owns the stack
-// accepts only Reset and Detach, which clear both.
+// The caller resets the stack after a failed admission.
 func (s *stack) StartStream(start *StartElement, values *cache, raw []byte) (frame, xml.Name, error) {
 	lexical := lexicalOf(start.Name)
 	mark := len(s.bindings)
