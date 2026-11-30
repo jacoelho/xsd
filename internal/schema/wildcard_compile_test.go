@@ -24,8 +24,8 @@ func TestAdmittedWildcardDenotesItsNamespaces(t *testing.T) {
 	}{
 		{name: "absent namespace is any", absent: true, wantMode: wildcardAny, wantNoName: true},
 		{name: "other uses target namespace", namespace: "##other", target: "urn:t", wantMode: wildcardOther, wantOther: "urn:t"},
-		{name: "local", namespace: "##local", wantMode: wildcardLocal, wantNoName: true},
-		{name: "target namespace", namespace: "##targetNamespace", target: "urn:t", wantMode: wildcardTargetNamespace, wantNS: []string{"urn:t"}},
+		{name: "local", namespace: "##local", wantMode: wildcardList, wantNS: []string{""}},
+		{name: "target namespace", namespace: "##targetNamespace", target: "urn:t", wantMode: wildcardList, wantNS: []string{"urn:t"}},
 		{
 			name:      "list normalizes XML whitespace and duplicates",
 			namespace: "urn:b\t##local\nurn:a\rurn:b ##targetNamespace",

@@ -307,20 +307,11 @@ func (p *contentExpectationProjection) add(item ContentExpectation) {
 func compareContentExpectation(a, b ContentExpectation) int {
 	return cmp.Or(
 		compareExpandedName(a.Name, b.Name),
-		cmp.Compare(wildcardRendering(a.WildcardMode), wildcardRendering(b.WildcardMode)),
+		cmp.Compare(a.WildcardMode, b.WildcardMode),
 		compareNamespaceURI(a.ExcludedNamespace, b.ExcludedNamespace),
 		slices.CompareFunc(a.Namespaces, b.Namespaces, compareNamespaceURI),
 		compareFalseFirst(a.MoreNamespaces, b.MoreNamespaces),
 	)
-}
-
-// wildcardRendering maps a wildcard mode to the modes rendered alike: a
-// target-namespace wildcard is listed as the namespace list it holds.
-func wildcardRendering(mode wildcardMode) wildcardMode {
-	if mode == wildcardTargetNamespace {
-		return wildcardList
-	}
-	return mode
 }
 
 func compareFalseFirst(a, b bool) int {

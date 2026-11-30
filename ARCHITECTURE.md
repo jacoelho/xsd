@@ -390,7 +390,13 @@ forms, block and final sets, the schema defaults, a wildcard's namespace
 syntax and processContents mode, and the `schemaLocation` and `xml:base`
 references. No attribute value is parsed a second time. `##targetNamespace`
 stays symbolic in an admitted wildcard, because a chameleon document compiles
-once per target namespace it adopts. Each distinct pattern text is compiled once, at the
+once per target namespace it adopts. A compiled wildcard holds its namespace
+constraint in one of three forms (Structures §3.10.1): any, the negation of
+one namespace, or a sorted set in which the empty ID is the absent namespace.
+`##local`, `##targetNamespace` and a literal list that denote one set compile
+to the same record, so `wildcardNamespaceEqual` and every set operation
+compare sets, never spellings
+(`TestSpellingsOfOneWildcardNamespaceSetBehaveAlike`). Each distinct pattern text is compiled once, at the
 first facet that names it in document load order, and charged against
 `MaxSchemaPatternAnalysisSteps` and `MaxSchemaPatternRetainedBytes` before it
 is kept, so a breach of either is reported at that facet's start tag. A selector or field path is parsed once, at its start

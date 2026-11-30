@@ -434,7 +434,7 @@ func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
 		},
 		wildcards: map[WildcardID]wildcardRuntime{
-			1: {Mode: wildcardLocal},
+			1: {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))

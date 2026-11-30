@@ -37,10 +37,6 @@ func parseWildcardNamespaceSyntax(nsSpec string) (wildcardNamespaceSyntax, error
 		return wildcardNamespaceSyntax{mode: wildcardAny}, nil
 	case wildcardNamespaceOther:
 		return wildcardNamespaceSyntax{mode: wildcardOther}, nil
-	case wildcardNamespaceLocal:
-		return wildcardNamespaceSyntax{mode: wildcardLocal}, nil
-	case wildcardNamespaceTargetNamespace:
-		return wildcardNamespaceSyntax{mode: wildcardTargetNamespace}, nil
 	}
 	for part := range lex.XMLFieldsSeq(nsSpec) {
 		if err := checkWildcardNamespaceMember(part); err != nil {
@@ -56,19 +52,13 @@ func parseWildcardNamespaceSyntax(nsSpec string) (wildcardNamespaceSyntax, error
 func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, process ProcessContents, targetNS string) (wildcardRuntime, error) {
 	wildcard := wildcardRuntime{Mode: namespace.mode, Process: process}
 	switch namespace.mode {
-	case wildcardAny, wildcardLocal:
+	case wildcardAny:
 	case wildcardOther:
 		ns, err := internWildcardNamespace(names, targetNS)
 		if err != nil {
 			return wildcardRuntime{}, err
 		}
 		wildcard.OtherThan = ns
-	case wildcardTargetNamespace:
-		ns, err := internWildcardNamespace(names, targetNS)
-		if err != nil {
-			return wildcardRuntime{}, err
-		}
-		wildcard.Namespaces = []namespaceID{ns}
 	case wildcardList:
 		var namespaces []namespaceID
 		for part := range lex.XMLFieldsSeq(namespace.members) {

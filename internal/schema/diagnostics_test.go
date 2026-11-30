@@ -154,7 +154,7 @@ func TestContentExpectationsListAnAlternativeOnceHoweverManyParticlesRenderIt(t 
 	for range 8 {
 		projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardAny})
 	}
-	projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardTargetNamespace, Namespaces: []string{"urn:t"}})
+	projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardList, Namespaces: []string{"urn:t"}})
 	projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardList, Namespaces: []string{"urn:t"}})
 	projection.add(ContentExpectation{Name: ExpandedName{Local: "last"}})
 	projection.add(ContentExpectation{Name: ExpandedName{Local: "last"}})

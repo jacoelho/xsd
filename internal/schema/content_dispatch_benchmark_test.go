@@ -139,7 +139,7 @@ func contentDispatchBenchmarkFixture(b *testing.B, test contentDispatchBenchmark
 	row := compiledModelRow{Edges: edges}
 	switch test.shape {
 	case "wildcard-name", "wildcard-skip":
-		wildcards[0] = wildcardRuntime{Mode: wildcardLocal, Process: ProcessSkip}
+		wildcards[0] = wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: ProcessSkip}
 		row.Edges = append([]compiledModelEdge{{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1}}, edges...)
 		if test.shape == "wildcard-skip" {
 			inputName, want, wantKind = QName{}, NoElement, ContentMatchSkip

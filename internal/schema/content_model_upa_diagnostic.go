@@ -120,19 +120,15 @@ func upaOverlapsOnMember(rt *schemaBuild, overlap particleOverlap) bool {
 
 func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardRuntime) string {
 	finite, other := a, b
-	if !wildcardFinite(finite) {
+	if finite.Mode != wildcardList {
 		finite, other = b, a
 	}
-	if !wildcardFinite(finite) {
+	if finite.Mode != wildcardList {
 		return ""
-	}
-	namespaces := finite.Namespaces
-	if finite.Mode == wildcardLocal {
-		namespaces = []namespaceID{emptyNamespaceID}
 	}
 	found := false
 	var first string
-	for _, ns := range namespaces {
+	for _, ns := range finite.Namespaces {
 		uri := names.Namespace(ns)
 		if wildcardAllowsNamespace(other, ns) && (!found || compareNamespaceURI(uri, first) < 0) {
 			first, found = uri, true
@@ -142,13 +138,4 @@ func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardRuntime) string {
 		return ""
 	}
 	return " on namespace " + diagnostictext.Quote(first)
-}
-
-func wildcardFinite(wildcard wildcardRuntime) bool {
-	switch wildcard.Mode {
-	case wildcardLocal, wildcardTargetNamespace, wildcardList:
-		return true
-	case wildcardAny, wildcardOther:
-	}
-	return false
 }

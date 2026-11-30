@@ -362,7 +362,7 @@ func TestValidateAttributeWildcardProvenance(t *testing.T) {
 		unionID    WildcardID = 3
 	)
 	base := wildcardRuntime{Mode: wildcardAny, Process: ProcessLax}
-	declared := wildcardRuntime{Mode: wildcardTargetNamespace, Namespaces: []namespaceID{1}, Process: processStrict}
+	declared := wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict}
 	union, err := unionWildcard(declared, base, declared.Process, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("UnionWildcard() error = %v", err)
