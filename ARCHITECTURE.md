@@ -199,9 +199,12 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
 `internal/uriref` owns XSD 1.0 URI-reference validity after XLink escaping,
 fragment syntax, and raw-preserving RFC 2396 composition. `Reference.Raw` is the
 datatype value (`internal/value`) and custom-resolver spelling;
-`Reference.Escaped` serves only `internal/source` built-in fallback. Local
-source names and Unix paths never enter `Reference`; a scheme-bearing source
-name is parsed only as a URI base.
+`Reference.Escaped` is the spelling `internal/source` canonicalizes for source
+identity (`Key`) and for the built-in fallback, so the characters XLink
+escaping encodes decide which source names are one identity
+(`TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling`). Local source names and
+Unix paths never enter `Reference`; a scheme-bearing source name is parsed as
+a URI base and for its key.
 
 `Check`, which admits anyURI literals for `internal/value` and
 `internal/schema`, accepts exactly the references `Parse` accepts, including

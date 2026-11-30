@@ -36,3 +36,38 @@ func TestAReferenceSpelledAsASourceNameResolvesToItsKey(t *testing.T) {
 		})
 	}
 }
+
+func TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling(t *testing.T) {
+	t.Parallel()
+	shapes := []struct{ name, before, after string }{
+		{name: "opaque", before: "urn:doc:a", after: "b"},
+		{name: "path", before: "http://example.com/a", after: "b.xsd"},
+		{name: "query", before: "http://example.com/s.xsd?v=a", after: "b"},
+	}
+	for _, tc := range []struct{ class, raw, encoded string }{
+		{class: "control", raw: "\x01", encoded: "%01"},
+		{class: "space", raw: " ", encoded: "%20"},
+		{class: "delete", raw: "\x7f", encoded: "%7F"},
+		{class: "less than", raw: "<", encoded: "%3C"},
+		{class: "greater than", raw: ">", encoded: "%3E"},
+		{class: "double quote", raw: `"`, encoded: "%22"},
+		{class: "left brace", raw: "{", encoded: "%7B"},
+		{class: "right brace", raw: "}", encoded: "%7D"},
+		{class: "vertical bar", raw: "|", encoded: "%7C"},
+		{class: "backslash", raw: `\`, encoded: "%5C"},
+		{class: "caret", raw: "^", encoded: "%5E"},
+		{class: "backquote", raw: "`", encoded: "%60"},
+		{class: "non-ASCII", raw: "é", encoded: "%C3%A9"},
+	} {
+		for _, shape := range shapes {
+			t.Run(tc.class+"/"+shape.name, func(t *testing.T) {
+				t.Parallel()
+				raw := shape.before + tc.raw + shape.after
+				encoded := shape.before + tc.encoded + shape.after
+				if got, want := Key(raw), Key(encoded); got != want {
+					t.Fatalf("Key(%q) = %q, Key(%q) = %q, want one key", raw, got, encoded, want)
+				}
+			})
+		}
+	}
+}
