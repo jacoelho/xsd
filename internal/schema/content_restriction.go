@@ -1,9 +1,6 @@
 package schema
 
-import (
-	"errors"
-	"fmt"
-)
+import "errors"
 
 // contentRestrictionMismatchError reports a restriction relation that is valid
 // to evaluate but not a subset of its base.
@@ -23,11 +20,10 @@ func isContentRestrictionMismatch(err error) bool {
 }
 
 type contentRestrictionValidator struct {
-	rt          *schemaBuild
-	analysis    *contentModelAnalysis
-	modelStates map[contentModelID]uint8
-	wildcards   map[contentModelID]bool
-	work        *contentModelWorkState
+	rt        *schemaBuild
+	analysis  *contentModelAnalysis
+	wildcards map[contentModelID]bool
+	work      *contentModelWorkState
 }
 
 // contentModelWork charges bounded content-model analysis work.
@@ -78,11 +74,10 @@ func newContentRestrictionValidator(
 	analysis *contentModelAnalysis,
 ) contentRestrictionValidator {
 	return contentRestrictionValidator{
-		rt:          rt,
-		analysis:    analysis,
-		modelStates: make(map[contentModelID]uint8),
-		wildcards:   make(map[contentModelID]bool),
-		work:        &contentModelWorkState{spend: work},
+		rt:        rt,
+		analysis:  analysis,
+		wildcards: make(map[contentModelID]bool),
+		work:      &contentModelWorkState{spend: work},
 	}
 }
 
@@ -108,7 +103,7 @@ func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedI
 	if baseID == noContentModel || derivedID == noContentModel {
 		return nil
 	}
-	_, derived, err := v.restrictionModels(baseID, derivedID)
+	derived, err := v.requireContentModel(derivedID)
 	if err != nil {
 		return err
 	}
@@ -120,26 +115,6 @@ func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedI
 	}
 	one := occurrence{Min: 1, Max: 1}
 	return v.compareNormalizedRestriction(modelParticle(baseID, one), modelParticle(derivedID, one))
-}
-
-func (v contentRestrictionValidator) restrictionModels(
-	baseID, derivedID contentModelID,
-) (base, derived contentModelNode, err error) {
-	if validationErr := v.validateContentModelGraph(baseID); validationErr != nil {
-		return contentModelNode{}, contentModelNode{}, validationErr
-	}
-	if validationErr := v.validateContentModelGraph(derivedID); validationErr != nil {
-		return contentModelNode{}, contentModelNode{}, validationErr
-	}
-	base, err = v.requireContentModel(baseID)
-	if err != nil {
-		return contentModelNode{}, contentModelNode{}, err
-	}
-	derived, err = v.requireContentModel(derivedID)
-	if err != nil {
-		return contentModelNode{}, contentModelNode{}, err
-	}
-	return base, derived, nil
 }
 
 // validateEmptyContentRestriction decides an empty derived {content type} by
@@ -157,6 +132,13 @@ func (v contentRestrictionValidator) validateEmptyContentRestriction(baseID cont
 }
 
 func (v contentRestrictionValidator) validateFallbackContentRestriction(base, derived contentModelNode) error {
+	for _, kind := range [...]modelKind{base.Kind, derived.Kind} {
+		switch kind {
+		case modelEmpty, modelSequence, modelChoice, modelAll:
+		default:
+			return newBuildDefect("content restriction references invalid model kind")
+		}
+	}
 	derivedContainsWildcard, err := v.modelContainsWildcard(derived)
 	if err != nil {
 		return err
@@ -169,79 +151,6 @@ func (v contentRestrictionValidator) validateFallbackContentRestriction(base, de
 		return contentRestrictionMismatch("wildcard restriction is not subset of base")
 	}
 	return contentRestrictionMismatch("content restriction is not subset of base")
-}
-
-func (v contentRestrictionValidator) validateContentModelGraph(id contentModelID) error {
-	states := v.modelStates
-	if states == nil {
-		states = make(map[contentModelID]uint8)
-	}
-	return v.validateContentModelGraphWithStates(id, states)
-}
-
-func (v contentRestrictionValidator) validateContentModelGraphWithStates(id contentModelID, states map[contentModelID]uint8) error {
-	if err := v.charge(); err != nil {
-		return err
-	}
-	const (
-		modelChecking uint8 = iota + 1
-		modelChecked
-	)
-	switch states[id] {
-	case modelChecking:
-		return newBuildDefect("content restriction references cyclic content model")
-	case modelChecked:
-		return nil
-	}
-	model, err := v.requireContentModel(id)
-	if err != nil {
-		return err
-	}
-	if shapeErr := validateContentModelShape(model); shapeErr != nil {
-		return fmt.Errorf("content restriction references invalid content model: %w", shapeErr)
-	}
-	states[id] = modelChecking
-	for _, particle := range model.Particles {
-		if err := v.charge(); err != nil {
-			return err
-		}
-		if err := v.validateContentRestrictionGraphParticle(particle, states); err != nil {
-			return err
-		}
-	}
-	states[id] = modelChecked
-	return nil
-}
-
-func (v contentRestrictionValidator) validateContentRestrictionGraphParticle(
-	particle contentParticle,
-	states map[contentModelID]uint8,
-) error {
-	switch particle.Kind {
-	case particleModel:
-		return v.validateContentModelGraphWithStates(particle.Model, states)
-	case particleElement:
-		return v.validateContentRestrictionGraphElement(particle.Element)
-	case particleWildcard:
-		_, err := v.requireWildcard(particle.Wildcard)
-		return err
-	default:
-		return newBuildDefect("content restriction references invalid particle kind")
-	}
-}
-
-func (v contentRestrictionValidator) validateContentRestrictionGraphElement(id ElementID) error {
-	if _, err := v.requireElementName(id); err != nil {
-		return err
-	}
-	declaration, err := v.elementRestriction(id)
-	if err != nil {
-		return err
-	}
-	if declaration.Scope == declarationScopeInvalid {
-		return newBuildDefect("content restriction references element declaration with invalid scope")
-	}
-	return nil
 }
 
 func (v contentRestrictionValidator) validateKnownGroupRestriction(base, derived contentModelNode, baseOrder, derivedOrder restrictionChoiceOrder) (bool, error) {
@@ -535,7 +444,7 @@ func (v contentRestrictionValidator) compareParticleRestriction(base, derived co
 	case particleModel:
 		return v.validateParticleRestrictsModel(base, derived)
 	default:
-		return nil
+		return newBuildDefect("content restriction references invalid particle kind")
 	}
 }
 
@@ -668,8 +577,9 @@ func (v contentRestrictionValidator) validateParticleRestrictsWildcard(base, der
 		return v.validateWildcardRestrictsWildcard(base, derived)
 	case particleModel:
 		return v.validateModelRestrictsWildcard(base, derived)
+	default:
+		return newBuildDefect("content restriction references invalid particle kind")
 	}
-	return nil
 }
 
 // validateElementRestrictsWildcard applies NSCompat.

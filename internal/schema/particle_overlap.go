@@ -141,6 +141,8 @@ func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange
 		if err != nil {
 			return countRange{}, err
 		}
+	default:
+		return countRange{}, newBuildDefect("content model count analysis references invalid particle kind")
 	}
 	return term.repeated(p.Occurs), nil
 }
@@ -187,8 +189,9 @@ func (a *contentModelAnalysis) modelTermCountRange(model contentModelNode) (coun
 		return a.sequenceCountRange(model.Particles)
 	case modelChoice:
 		return a.choiceCountRange(model.Particles)
+	default:
+		return countRange{}, newBuildDefect("content model count analysis references invalid model kind")
 	}
-	return countRange{}, nil
 }
 
 func (a *contentModelAnalysis) sequenceCountRange(particles []contentParticle) (countRange, error) {
@@ -292,7 +295,7 @@ func (a *contentModelAnalysis) wildcardOverlap(left, right contentParticle) (par
 	leftWildcard, leftOK := wildcardByID(a.rt.Wildcards, left.Wildcard)
 	rightWildcard, rightOK := wildcardByID(a.rt.Wildcards, right.Wildcard)
 	if !leftOK || !rightOK {
-		return particleOverlap{}, false, nil
+		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
 	}
 	overlap, err := wildcardsOverlap(leftWildcard, rightWildcard, a.work)
 	return particleOverlap{left: left, right: right}, overlap, err
@@ -321,8 +324,7 @@ func (a *contentModelAnalysis) modelStartOverlap(id contentModelID, particle con
 	case modelEmpty:
 		return particleOverlap{}, false, nil
 	default:
-		overlaps := false
-		return particleOverlap{}, overlaps, nil
+		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references invalid model kind")
 	}
 	for _, child := range model.Particles {
 		match, err := a.modelStartParticleOverlap(model.Kind, child, particle)
@@ -358,8 +360,8 @@ func (a *contentModelAnalysis) modelStartParticleOverlap(
 }
 
 func (a *contentModelAnalysis) elementOverlap(id ElementID, particle contentParticle) (QName, bool, error) {
-	accepted, ok, err := a.acceptedNames(id)
-	if err != nil || !ok {
+	accepted, err := a.acceptedNames(id)
+	if err != nil {
 		return QName{}, false, err
 	}
 	switch particle.Kind {
@@ -373,8 +375,8 @@ func (a *contentModelAnalysis) elementOverlap(id ElementID, particle contentPart
 }
 
 func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedNames, id ElementID) (QName, bool, error) {
-	other, ok, err := a.acceptedNames(id)
-	if err != nil || !ok {
+	other, err := a.acceptedNames(id)
+	if err != nil {
 		return QName{}, false, err
 	}
 	for _, name := range accepted.ordered {
@@ -391,7 +393,7 @@ func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedN
 func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAcceptedNames, id WildcardID) (QName, bool, error) {
 	wildcard, ok := wildcardByID(a.rt.Wildcards, id)
 	if !ok {
-		return QName{}, false, nil
+		return QName{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
 	}
 	for _, name := range accepted.ordered {
 		if err := spendContentModelWork(a.work); err != nil {
@@ -404,16 +406,16 @@ func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAccepted
 	return QName{}, false, nil
 }
 
-func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedNames, bool, error) {
+func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedNames, error) {
 	if accepted, ok := a.names[id]; ok {
-		return accepted, true, nil
+		return accepted, nil
 	}
 	name, ok := a.rt.ElementName(id)
 	if !ok {
-		return particleAcceptedNames{}, false, nil
+		return particleAcceptedNames{}, newBuildDefect("content model overlap analysis references missing element")
 	}
 	if err := spendContentModelWork(a.work); err != nil {
-		return particleAcceptedNames{}, false, err
+		return particleAcceptedNames{}, err
 	}
 	accepted := particleAcceptedNames{
 		ordered: []QName{name},
@@ -422,7 +424,7 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 	collector := particleAcceptedNameCollector{analysis: a, accepted: &accepted}
 	a.rt.Substitutions.forEachEntryByName(id, collector.collect)
 	if collector.err != nil {
-		return particleAcceptedNames{}, false, collector.err
+		return particleAcceptedNames{}, collector.err
 	}
 	members := accepted.ordered[1:]
 	at, _ := slices.BinarySearchFunc(members, name, func(member, head QName) int {
@@ -431,7 +433,7 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 	copy(accepted.ordered, members[:at])
 	accepted.ordered[at] = name
 	a.names[id] = accepted
-	return accepted, true, nil
+	return accepted, nil
 }
 
 type particleAcceptedNameCollector struct {

@@ -38,7 +38,7 @@ func TestContentModelByID(t *testing.T) {
 	}
 }
 
-func TestValidateContentModelShape(t *testing.T) {
+func TestValidateContentModelTableRejectsInvalidShapes(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -69,9 +69,10 @@ func TestValidateContentModelShape(t *testing.T) {
 		{
 			name: "all",
 			in: contentModelNode{
-				Kind:      modelAll,
-				Occurs:    occurrence{Min: 0, Max: 1},
-				Particles: []contentParticle{elementParticle(1, occurrence{Min: 0, Max: 1})},
+				Kind:            modelAll,
+				Occurs:          occurrence{Min: 0, Max: 1},
+				Particles:       []contentParticle{elementParticle(1, occurrence{Min: 0, Max: 1})},
+				NonUnitParticle: true,
 			},
 		},
 		{
@@ -111,15 +112,16 @@ func TestValidateContentModelShape(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateContentModelShape(tt.in)
+			err := validateContentModelTable([]contentModelNode{tt.in}, contentModelRefLimits{ElementCount: 2}, unlimitedContentModelWork)
 			if tt.wantErr == "" {
 				if err != nil {
-					t.Fatalf("ValidateContentModelShape() error = %v", err)
+					t.Fatalf("validateContentModelTable() error = %v", err)
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("ValidateContentModelShape() error = %v, want %q", err, tt.wantErr)
+			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+			if !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("validateContentModelTable() error = %v, want %q", err, tt.wantErr)
 			}
 		})
 	}
@@ -525,6 +527,102 @@ func TestContentRestrictionRejectsRepeatedUnitChoiceBranchWithTail(t *testing.T)
 	rt := contentRestrictionRuntimeWith(models)
 	if err := validateContentRestriction(rt.build(), baseID, derivedID, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt.build())); !isContentRestrictionMismatch(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want repeated element/unit branch mismatch", err)
+	}
+}
+
+func TestContentRestrictionReportsCorruptTablesAsBuildDefects(t *testing.T) {
+	t.Parallel()
+
+	one := occurrence{Min: 1, Max: 1}
+	sequence := func(particles ...contentParticle) contentModelNode {
+		return contentModelNode{Kind: modelSequence, Occurs: one, Particles: particles}
+	}
+	unknownParticle := contentParticle{Kind: particleKind(200), Occurs: one, Element: NoElement, Model: noContentModel, Wildcard: NoWildcard}
+	unknownModel := contentModelNode{Kind: modelKind(200), Occurs: one, Particles: []contentParticle{elementParticle(1, one), elementParticle(2, one)}}
+	for name, models := range map[string][]contentModelNode{
+		"base particle of unknown kind":     {sequence(unknownParticle), sequence(elementParticle(1, one))},
+		"derived particle of unknown kind":  {sequence(elementParticle(1, one)), sequence(unknownParticle)},
+		"base wildcard outside the table":   {sequence(wildcardParticle(7, one)), sequence(elementParticle(1, one))},
+		"base element outside the table":    {sequence(elementParticle(9, one)), sequence(elementParticle(1, one))},
+		"derived element outside the table": {sequence(elementParticle(1, one)), sequence(elementParticle(9, one))},
+		"base model of unknown kind":        {unknownModel, sequence(elementParticle(1, one))},
+		"derived model of unknown kind":     {sequence(elementParticle(1, one), elementParticle(2, one)), unknownModel},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rt := contentRestrictionRuntimeWith(models).build()
+			err := validateContentRestriction(rt, 0, 1, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt))
+			if !isBuildDefect(err) {
+				t.Fatalf("validateContentRestriction() error = %v, want a build defect", err)
+			}
+		})
+	}
+}
+
+func TestContentModelRuleDecidersReportCorruptTablesAsInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	one := occurrence{Min: 1, Max: 1}
+	unknownParticle := contentParticle{Kind: particleKind(200), Occurs: one, Element: NoElement, Model: noContentModel, Wildcard: NoWildcard}
+	unknownModel := []contentModelNode{{Kind: modelKind(200), Occurs: one}}
+	analysisOf := func(models []contentModelNode) *contentModelAnalysis {
+		return unlimitedContentModelAnalysis(contentRestrictionRuntimeWith(models).build())
+	}
+	restrictionOf := func(models []contentModelNode) contentRestrictionValidator {
+		rt := contentRestrictionRuntimeWith(models).build()
+		return newContentRestrictionValidator(rt, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt))
+	}
+	automatonCompiler := func(models []contentModelNode) *contentModelCompiler {
+		rt := contentRestrictionRuntimeWith(models).build()
+		work := newWorkBudget(contentModelWorkBudget, 100)
+		c := newContentModelCompiler(rt, 32, &work, testDependencyWork(), unlimitedContentModelAnalysis(rt))
+		return &c
+	}
+	for name, check := range map[string]func() error{
+		"xs:all holding a model group": func() error {
+			nested := []contentModelNode{{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, one)}}}
+			_, err := automatonCompiler(nested).compileAllModel(contentModelNode{Kind: modelAll, Occurs: one, Particles: []contentParticle{modelParticle(0, one)}})
+			return err
+		},
+		"automaton over an xs:all group": func() error {
+			_, err := (&dfaBuilder{c: automatonCompiler(nil)}).groupNode(0, contentModelNode{Kind: modelAll, Occurs: one})
+			return err
+		},
+		"overlap of wildcards outside the table": func() error {
+			_, _, err := analysisOf(nil).Overlap(wildcardParticle(0, one), wildcardParticle(1, one))
+			return err
+		},
+		"overlap with an element outside the table": func() error {
+			_, _, err := analysisOf(nil).Overlap(elementParticle(1, one), elementParticle(9, one))
+			return err
+		},
+		"overlap of an element with a wildcard outside the table": func() error {
+			_, _, err := analysisOf(nil).Overlap(elementParticle(1, one), wildcardParticle(0, one))
+			return err
+		},
+		"overlap starting at a model of unknown kind": func() error {
+			_, _, err := analysisOf(unknownModel).Overlap(modelParticle(0, one), elementParticle(1, one))
+			return err
+		},
+		"count range of a particle of unknown kind": func() error {
+			_, err := analysisOf(nil).ParticleCountRange(unknownParticle)
+			return err
+		},
+		"count range of a model of unknown kind": func() error {
+			_, err := analysisOf(unknownModel).ModelCountRange(0)
+			return err
+		},
+		"restriction of a particle of unknown kind": func() error {
+			return restrictionOf(nil).compareParticleRestriction(unknownParticle, elementParticle(1, one))
+		},
+		"restriction of a wildcard by a particle of unknown kind": func() error {
+			return restrictionOf(nil).compareParticleRestriction(wildcardParticle(0, one), unknownParticle)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			expectDiagnostic(t, compileRuleError(xsderrors.CodeSchemaContentModel, "", check()), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+		})
 	}
 }
 

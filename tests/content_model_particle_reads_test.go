@@ -29,11 +29,10 @@ import (
 // taken by index or passed through a parameter or field. Storing a container
 // of lists as an element of another container is a read.
 var particleListReaders = map[string]string{
-	"chargedParticles":          "the charged accessor",
-	"appendModelParticles":      "the table writer that charges each particle it appends",
-	"compiler.appendModel":      "the table writer",
-	"compiler.completeModel":    "the table writer",
-	"validateContentModelShape": "called by the restriction graph check before its charged loop over the same particles",
+	"chargedParticles":       "the charged accessor",
+	"appendModelParticles":   "the table writer that charges each particle it appends",
+	"compiler.appendModel":   "the table writer",
+	"compiler.completeModel": "the table writer",
 
 	"normalizeSingleParticleModel":                              "reads the one particle that its caller executionModel yielded and charged",
 	"elementDeclarationConsistencyChecker.collectModel":         "callee collectParticles charges each particle, once per model",
@@ -52,13 +51,12 @@ var particleListReaders = map[string]string{
 	"restrictionNormalizer.replaceChild": "callee copyPrefix charges the whole list",
 	"restrictionNormalizer.appendChild":  "charges each spliced member and kept particle it appends; the normalized list it appends onto grows only by particles so charged",
 
-	"contentRestrictionValidator.modelContainsWildcard":               "callee particleContainsWildcard charges each particle",
-	"contentRestrictionValidator.validateChoiceRestriction":           "compareParticleRestriction charges each base particle compared, and validateChoiceSpans charges the base list",
-	"contentRestrictionValidator.validateContentModelGraphWithStates": "charges each particle, once per model per restriction",
-	"contentRestrictionValidator.validateMappedGroupRestriction":      "callees findMappedGroupParticle and validateUnmappedGroupParticles read only unmapped base particles, each charged by compareParticleRestriction or ParticleEmptiable",
-	"contentRestrictionValidator.validateModelRestrictsWildcard":      "callee compareParticleRestriction charges each member",
-	"contentRestrictionValidator.validateOrderedGroupRestriction":     "orderedGroupRestrictionMatcher charges each base particle it reads through compareParticleRestriction or ParticleEmptiable",
-	"contentRestrictionValidator.validateSequenceRestrictsChoice":     "compareParticleRestriction charges each base particle compared",
+	"contentRestrictionValidator.modelContainsWildcard":           "callee particleContainsWildcard charges each particle",
+	"contentRestrictionValidator.validateChoiceRestriction":       "compareParticleRestriction charges each base particle compared, and validateChoiceSpans charges the base list",
+	"contentRestrictionValidator.validateMappedGroupRestriction":  "callees findMappedGroupParticle and validateUnmappedGroupParticles read only unmapped base particles, each charged by compareParticleRestriction or ParticleEmptiable",
+	"contentRestrictionValidator.validateModelRestrictsWildcard":  "callee compareParticleRestriction charges each member",
+	"contentRestrictionValidator.validateOrderedGroupRestriction": "orderedGroupRestrictionMatcher charges each base particle it reads through compareParticleRestriction or ParticleEmptiable",
+	"contentRestrictionValidator.validateSequenceRestrictsChoice": "compareParticleRestriction charges each base particle compared",
 
 	"contentModelAnalysis.lastParticles":       "charges each sequence member through cachedParticleEmptiable; caller continuationsOf charges each choice member, once per model",
 	"contentModelAnalysis.startParticles":      "charges each particle it returns",

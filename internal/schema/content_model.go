@@ -149,20 +149,6 @@ func wildcardParticle(id WildcardID, occurs occurrence) contentParticle {
 	return contentParticle{Kind: particleWildcard, Occurs: occurs, Element: NoElement, Model: noContentModel, Wildcard: id}
 }
 
-// validateContentModelShape validates content-model metadata that does not
-// require cross-table ID lookup.
-func validateContentModelShape(model contentModelNode) error {
-	if err := validateContentModelKindShape(model); err != nil {
-		return err
-	}
-	for _, particle := range model.Particles {
-		if err := validateParticleShape(particle); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func validateContentModelKindShape(model contentModelNode) error {
 	switch model.Kind {
 	case modelEmpty:

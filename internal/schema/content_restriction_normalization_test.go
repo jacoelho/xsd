@@ -137,21 +137,15 @@ func TestContentRestrictionEmptyAgainstEmptiableChoice(t *testing.T) {
 	t.Parallel()
 	one := occurrence{Min: 1, Max: 1}
 	for _, test := range []struct {
-		name      string
-		epsilon   bool
-		malformed bool
+		name    string
+		epsilon bool
 	}{
 		{name: "empty branch", epsilon: true},
 		{name: "required branch only"},
-		{name: "malformed base", epsilon: true, malformed: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			element := ElementID(1)
-			if test.malformed {
-				element = 99
-			}
-			children := []contentParticle{elementParticle(element, one)}
+			children := []contentParticle{elementParticle(1, one)}
 			if test.epsilon {
 				children = append(children, modelParticle(0, one))
 			}
@@ -163,10 +157,6 @@ func TestContentRestrictionEmptyAgainstEmptiableChoice(t *testing.T) {
 			rt := fixture.build()
 			err := validateContentRestriction(rt, 1, 2, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt))
 			switch {
-			case test.malformed:
-				if !isBuildDefect(err) {
-					t.Fatalf("restriction error = %v, want graph invariant", err)
-				}
 			case !test.epsilon:
 				if !isContentRestrictionMismatch(err) {
 					t.Fatalf("restriction error = %v, want nonemptiable base mismatch", err)

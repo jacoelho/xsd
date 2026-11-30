@@ -1400,7 +1400,7 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 	required := false
 	for _, p := range model.Particles {
 		if p.Kind == particleModel {
-			return compiledModel{}, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all cannot contain model group particles", nil)
+			return compiledModel{}, xsderrors.InternalInvariant("xs:all content model holds a model group particle", nil)
 		}
 		if p.Occurs.Min > 0 {
 			required = true
@@ -1704,7 +1704,7 @@ func (b *dfaBuilder) groupNode(id contentModelID, model contentModelNode) (dfaNo
 			return dfaNode{}, err
 		}
 	case modelAll:
-		return dfaNode{}, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in DFA content models", nil)
+		return dfaNode{}, xsderrors.InternalInvariant("xs:all content model is nested in a model group", nil)
 	default:
 		return dfaNode{}, xsderrors.InternalInvariant("content model has unknown kind", nil)
 	}
