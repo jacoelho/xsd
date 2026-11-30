@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unsafe"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -86,21 +85,16 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 						write:       func(p []byte) (int, error) { return delegate(string(p)) },
 						writeString: delegate,
 					}
-					var bounded *maxBytesWriter
+					bounded := newMaxBytesWriter(underlying, tt.max, limitErr)
 					var n int
 					var err error
 					if method == "Write" {
-						bounded = &maxBytesWriter{w: underlying, max: tt.max, err: limitErr}
 						n, err = bounded.Write([]byte(tt.input))
 						if underlying.writes != 1 || underlying.strings != 0 {
 							t.Fatalf("delegate calls = Write %d, WriteString %d", underlying.writes, underlying.strings)
 						}
 					} else {
-						w := &maxBytesStringWriter{
-							w: underlying, max: tt.max, err: limitErr,
-						}
-						bounded = &w.maxBytesWriter
-						n, err = w.WriteString(tt.input)
+						n, err = bounded.WriteString(tt.input)
 						if underlying.writes != 0 || underlying.strings != 1 {
 							t.Fatalf("delegate calls = Write %d, WriteString %d", underlying.writes, underlying.strings)
 						}
@@ -132,9 +126,7 @@ func TestMaxBytesWriterExhaustionAndEmptyWrites(t *testing.T) {
 
 	limitErr := errors.New("limit")
 	var out strings.Builder
-	w := &maxBytesStringWriter{
-		w: &out, max: 1, err: limitErr,
-	}
+	w := newMaxBytesWriter(&out, 1, limitErr)
 	if n, err := w.WriteString("a"); n != 1 || err != nil {
 		t.Fatalf("first WriteString() = %d, %v", n, err)
 	}
@@ -152,34 +144,16 @@ func TestMaxBytesWriterExhaustionAndEmptyWrites(t *testing.T) {
 	}
 }
 
-func TestNewMaxBytesWriterSelectsStringWriterCapability(t *testing.T) {
+func TestMaxBytesWriterWritesStringsToAWriterWithoutWriteString(t *testing.T) {
 	t.Parallel()
-
-	var direct strings.Builder
-	withStringWriter := newMaxBytesWriter(&direct, 3, errors.New("limit"))
-	if _, ok := withStringWriter.(io.StringWriter); !ok {
-		t.Fatal("StringWriter delegate lost WriteString capability")
-	}
 
 	var out strings.Builder
-	writer := formatWriterFunc(out.Write)
-	writerOnly := newMaxBytesWriter(writer, 3, errors.New("limit"))
-	if _, ok := writerOnly.(io.StringWriter); ok {
-		t.Fatal("writer-only delegate gained WriteString capability")
-	}
-	if n, err := io.WriteString(writerOnly, "abc"); n != 3 || err != nil {
-		t.Fatalf("io.WriteString() = %d, %v", n, err)
+	w := newMaxBytesWriter(formatWriterFunc(out.Write), 3, errors.New("limit"))
+	if n, err := w.WriteString("abc"); n != 3 || err != nil {
+		t.Fatalf("WriteString() = %d, %v", n, err)
 	}
 	if out.String() != "abc" {
-		t.Fatalf("fallback output = %q", out.String())
-	}
-}
-
-func TestMaxBytesStringWriterDoesNotAddRetainedState(t *testing.T) {
-	t.Parallel()
-
-	if got, want := unsafe.Sizeof(maxBytesStringWriter{}), unsafe.Sizeof(maxBytesWriter{}); got > want {
-		t.Fatalf("StringWriter wrapper size = %d, base writer = %d", got, want)
+		t.Fatalf("output = %q, want abc", out.String())
 	}
 }
 
@@ -202,12 +176,8 @@ func TestMaxBytesWriterAccountsActualBytesBeforeNextLimit(t *testing.T) {
 	if n, err := io.WriteString(w, "cd"); n != 1 || !errors.Is(err, limitErr) {
 		t.Fatalf("second io.WriteString() = %d, %v", n, err)
 	}
-	bounded, ok := w.(*maxBytesWriter)
-	if !ok {
-		t.Fatalf("writer-only wrapper type = %T", w)
-	}
-	if bounded.n != 2 {
-		t.Fatalf("recorded bytes = %d, want 2", bounded.n)
+	if w.n != 2 {
+		t.Fatalf("recorded bytes = %d, want 2", w.n)
 	}
 }
 
