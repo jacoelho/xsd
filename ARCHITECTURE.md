@@ -813,7 +813,13 @@ instance validation, and formatting share one `Reader` contract:
   `exhaustive` lint in each consumer instead of degrading to a syntax error.
 - The reader owns the closed limit classification (`Limit`, `LimitOf`:
   input bytes, token bytes, attributes, depth); there is no separate
-  depth kind. Negative limits and an unknown comment mode are configuration
+  depth kind. The reader bounds the attribute records of one start tag by
+  the token limit whether or not a consumer sets `Limits.MaxAttrs`:
+  `attributeBound` derives one bound when the reader is reset, and a start
+  tag past it reports the limit that set it, `LimitAttrs` for the
+  consumer's count and `LimitTokenBytes` otherwise, so a consumer that
+  sets no attribute limit, as `internal/format` does, still holds bounded
+  records. Negative limits and an unknown comment mode are configuration
   misuse (`IsMisuse`), checked once when the reader is reset, not
   exceeded limits or document syntax. Schema, instance, and format consumers map every `Limit` to
   their own option name in one exhaustive switch (`schemaReaderLimitError`,

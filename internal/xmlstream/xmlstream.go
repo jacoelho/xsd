@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -133,31 +134,52 @@ type parser struct {
 	directive         []byte
 	br                byteStream
 	cdataChunkOffset  int
-	maxAttrs          int
-	maxTokenBytes     int64
-	retainedBytes     int64
-	cdataMatched      int
-	reference         referenceContent
-	cdataOffset       int
-	pendingEndOffset  int
+	// maxAttrs is the attribute bound of one start tag, from attributeBound.
+	maxAttrs         int
+	maxTokenBytes    int64
+	retainedBytes    int64
+	cdataMatched     int
+	reference        referenceContent
+	cdataOffset      int
+	pendingEndOffset int
 	// nameSymbol is the local symbol of the name readName last returned, and
 	// startSymbol that of the start tag being read.
 	nameSymbol             uint32
 	startSymbol            uint32
 	inCDATA                bool
 	atStart                bool
+	tokenBoundsAttrs       bool
 	commentMode            CommentMode
 	emitPI                 bool
 	lazyAttrValue          bool
 	skipOrdinaryAttrValues bool
 }
 
+const (
+	// attrRecordBytes is what the reader holds for one attribute of a start
+	// tag beyond its charged name and value bytes: the Attr, its value end
+	// offset and retained flag, its resolved name, and its duplicate-set
+	// entry.
+	attrRecordBytes = 176
+	// unchargedAttrRecords is the number of attributes every token limit
+	// admits. Their records are fixed reader state, as the read window is, so
+	// a limit below one record still measures lexical bytes and admits an
+	// ordinary start tag.
+	unchargedAttrRecords = 16
+)
+
 // Limits bounds parser-owned input and token state. Zero disables a limit;
 // production callers are responsible for supplying normalized finite values.
 type Limits struct {
 	MaxInputBytes int64
+	// MaxTokenBytes bounds the name, value and payload bytes of one token.
+	// It also bounds the attribute records of one start tag, at 176 bytes
+	// each: a start tag with more than 16 attributes and more than
+	// MaxTokenBytes/176 exceeds it, whatever MaxAttrs allows.
 	MaxTokenBytes int64
-	MaxAttrs      int
+	// MaxAttrs is the consumer's bound on the attributes of one start tag.
+	// The reader's memory for them is bounded by MaxTokenBytes without it.
+	MaxAttrs int
 	// MaxDepth bounds admitted element nesting. Zero leaves the bound
 	// disabled; production callers should provide a finite value.
 	MaxDepth int
@@ -207,7 +229,7 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 	p.pendingEndOffset = 0
 	p.resetBuffers()
 	p.br.reset(r, limits.MaxInputBytes)
-	p.maxAttrs = limits.MaxAttrs
+	p.maxAttrs, p.tokenBoundsAttrs = attributeBound(limits)
 	p.maxTokenBytes = limits.MaxTokenBytes
 	p.retainedBytes = 0
 	p.cdataMatched = 0
@@ -225,6 +247,24 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 		return err
 	}
 	return nil
+}
+
+// attributeBound returns the most attributes one start tag may carry and
+// whether MaxTokenBytes rather than MaxAttrs sets that bound. Deriving it
+// from the token limit keeps the records of one start tag within that limit
+// for every configuration, whether or not the consumer sets MaxAttrs.
+func attributeBound(limits Limits) (bound int, byTokenBytes bool) {
+	bound = math.MaxInt
+	if limits.MaxAttrs > 0 {
+		bound = limits.MaxAttrs
+	}
+	if limits.MaxTokenBytes > 0 {
+		records := max(limits.MaxTokenBytes/attrRecordBytes, unchargedAttrRecords)
+		if records < int64(bound) {
+			return int(records), true
+		}
+	}
+	return bound, false
 }
 
 // resetBuffers clears parser scratch and drops capacities above the bounded
@@ -260,6 +300,7 @@ func (p *parser) detach() {
 	p.cdataMatched = 0
 	p.retainedBytes = 0
 	p.maxAttrs = 0
+	p.tokenBoundsAttrs = false
 	p.maxTokenBytes = 0
 	p.commentMode = CommentModeDiscard
 	p.emitPI = false
@@ -871,7 +912,10 @@ func (p *parser) readStartAttribute(first byte) error {
 		return err
 	}
 	symbol := p.nameSymbol
-	if p.maxAttrs > 0 && len(p.attrs)+1 > p.maxAttrs {
+	if len(p.attrs) >= p.maxAttrs {
+		if p.tokenBoundsAttrs {
+			return errXMLTokenLimit
+		}
 		return errXMLAttributeLimit
 	}
 	quote, err := p.readAttributeQuote()

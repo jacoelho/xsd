@@ -24,7 +24,7 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | --- | ---: | --- |
 | `MaxSchemaDepth` | `256` | Max nested schema XML elements. |
 | `MaxSchemaAttributes` | `256` | Max attributes on one schema XML element. |
-| `MaxSchemaTokenBytes` | `4 MiB` | Max bytes the schema XML reader holds for one token (names, attribute values, PI and text payload, construction scratch), measured lexically, and max character data accumulated in one element across text tokens. It also scales literal evaluation work. |
+| `MaxSchemaTokenBytes` | `4 MiB` | Max bytes the schema XML reader holds for one token (names, attribute values, PI and text payload, construction scratch), measured lexically, and max character data accumulated in one element across text tokens. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxSchemaTokenBytes`/176 exceeds this limit, so a value below 45,056 bytes admits fewer attributes than the default `MaxSchemaAttributes`. It also scales literal evaluation work. |
 | `MaxSchemaSourceBytes` | `64 MiB` | Max bytes read from each schema source. |
 | `MaxSchemaSources` | `1024` | Max explicit source descriptors, and, separately, max distinct schema documents loaded (explicit and resolver-loaded together). An unavailable include/import target loads nothing and is not counted; the document that exceeds the count is opened and closed without being read. |
 | `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes read from schema sources. Each document is charged when first loaded; an opener source reached again is reopened and charged again; a file source is read once; an in-memory source is compared by digest without charge. |
@@ -332,9 +332,9 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. |
 | `MaxIdentityTupleBytes` | `4 KiB` | Max canonical text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's canonical value length plus one byte between fields. This measures values, not stored bytes; stored keys add per-field framing. |
 | `MaxInstanceDepth` | `256` | Max nested XML elements. |
-| `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. |
+| `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. `MaxInstanceTokenBytes` bounds them too, at 23,831 with its default, so a higher value here needs a higher token limit. |
 | `MaxInstanceTextBytes` | `4 MiB` | Max retained character data bytes. |
-| `MaxInstanceTokenBytes` | `4 MiB` | Max parser-owned bytes for one XML token, including retained payload and active construction scratch. |
+| `MaxInstanceTokenBytes` | `4 MiB` | Max parser-owned bytes for one XML token, including retained payload and active construction scratch. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxInstanceTokenBytes`/176 exceeds this limit, whatever `MaxInstanceAttributes` allows. |
 | `MaxInstanceBytes` | `64 MiB` | Max aggregate raw XML bytes read, including a UTF-8 BOM and XML declaration. |
 | `MaxInstanceValueWork` | `4_194_502_132_335` | Max cumulative lexical work per simple-value evaluation. Independent of schema compilation limits. |
 | `MaxInstancePatternWork` | `536_870_912` | Max regular-expression matching work per simple value, across all pattern facets, list items and union members. |

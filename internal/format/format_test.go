@@ -1046,6 +1046,22 @@ func TestFormatXMLWithOptionsRejectsInputBytesAfterSniff(t *testing.T) {
 	}
 }
 
+func TestFormatBoundsTheAttributesOfOneStartTagByTheTokenLimit(t *testing.T) {
+	var out strings.Builder
+	input := "<a" + strings.Repeat(` x=""`, 100_000) + "/>"
+	err := XMLWithOptions(&out, input, Options{})
+	diagnostic, ok := errors.AsType[*Error](err)
+	if !ok || diagnostic.Kind != LimitExceeded {
+		t.Fatalf("XMLWithOptions() error = %v, want %q", err, LimitExceeded)
+	}
+	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitTokenBytes {
+		t.Fatalf("XMLWithOptions() error = %v, want the token limit", err)
+	}
+	if !strings.Contains(err.Error(), "MaxTokenBytes") {
+		t.Fatalf("XMLWithOptions() error = %v, want it to name MaxTokenBytes", err)
+	}
+}
+
 func TestFormatReaderLimitsNameOptions(t *testing.T) {
 	tests := []struct {
 		name   string

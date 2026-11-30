@@ -1,11 +1,13 @@
 package xmlstream
 
 import (
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
 	"testing"
+	"unsafe"
 )
 
 func isLimit(err error, want Limit) bool {
@@ -52,6 +54,62 @@ func TestLimitClassification(t *testing.T) {
 				t.Fatalf("position = %d:%d, want within the one-line document", boundary.line, boundary.column)
 			}
 		})
+	}
+}
+
+func TestReaderBoundsAttributeRecordsByTokenBytes(t *testing.T) {
+	startTag := func(attrs int) string {
+		var b strings.Builder
+		b.WriteString("<a")
+		for i := range attrs {
+			fmt.Fprintf(&b, ` a%d="1"`, i)
+		}
+		b.WriteString("/>")
+		return b.String()
+	}
+	tests := []struct {
+		name     string
+		attrs    int
+		limits   Limits
+		exceeded Limit
+	}{
+		{name: "at the token bound", attrs: 20, limits: Limits{MaxTokenBytes: 20 * 176}},
+		{name: "above the token bound", attrs: 21, limits: Limits{MaxTokenBytes: 20 * 176}, exceeded: LimitTokenBytes},
+		{name: "one byte short of the twentieth record", attrs: 20, limits: Limits{MaxTokenBytes: 20*176 - 1}, exceeded: LimitTokenBytes},
+		{name: "sixteen attributes under a limit below one record", attrs: 16, limits: Limits{MaxTokenBytes: 175}},
+		{name: "seventeen attributes under a limit below one record", attrs: 17, limits: Limits{MaxTokenBytes: 175}, exceeded: LimitTokenBytes},
+		{name: "attribute limit below the token bound", attrs: 6, limits: Limits{MaxTokenBytes: 20 * 176, MaxAttrs: 5}, exceeded: LimitAttrs},
+		{name: "attribute limit equal to the token bound", attrs: 21, limits: Limits{MaxTokenBytes: 20 * 176, MaxAttrs: 20}, exceeded: LimitAttrs},
+		{name: "attribute limit above the token bound", attrs: 21, limits: Limits{MaxTokenBytes: 20 * 176, MaxAttrs: 40}, exceeded: LimitTokenBytes},
+		{name: "no token limit", attrs: 5000, limits: Limits{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var reader Reader
+			if err := reader.Reset(strings.NewReader(startTag(tt.attrs)), Config{Limits: tt.limits}); err != nil {
+				t.Fatal(err)
+			}
+			tok, err := reader.Next()
+			if tt.exceeded == 0 {
+				if err != nil {
+					t.Fatalf("Next() error = %v, want the start token", err)
+				}
+				if got := len(tok.Start.Attr); got != tt.attrs {
+					t.Fatalf("start token has %d attributes, want %d", got, tt.attrs)
+				}
+				return
+			}
+			if !isLimit(err, tt.exceeded) {
+				t.Fatalf("Next() error = %v, want limit %v", err, tt.exceeded)
+			}
+		})
+	}
+}
+
+func TestAttrRecordBytesCoversTheRecordsOfOneAttribute(t *testing.T) {
+	held := unsafe.Sizeof(Attr{}) + unsafe.Sizeof(int(0)) + unsafe.Sizeof(false) + 2*unsafe.Sizeof(xml.Name{})
+	if attrRecordBytes < held {
+		t.Fatalf("attrRecordBytes = %d, below the %d bytes of records one attribute holds", attrRecordBytes, held)
 	}
 }
 
