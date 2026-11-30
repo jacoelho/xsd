@@ -13,12 +13,11 @@ func TestListEnumerationRetainsCompleteValueOrNoItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(listID, TypeSpec{
+	err = CompleteText(builder, listID, TypeText{
 		Base:     NoType,
 		ListItem: builtinString,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{
+		Facets: FacetText{Enumeration: []LiteralText{{
 			Lexical: "a",
-			Type:    NoType,
 		}}},
 	})
 	if err != nil {
@@ -72,10 +71,10 @@ func TestListEnumerationStillValidatesItemsPastRetentionBound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(itemID, TypeSpec{
+	err = CompleteText(builder, itemID, TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
-		Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -84,10 +83,10 @@ func TestListEnumerationStillValidatesItemsPastRetentionBound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(listID, TypeSpec{
+	err = CompleteText(builder, listID, TypeText{
 		Base:     NoType,
 		ListItem: itemID,
-		Facets:   FacetSpec{Enumeration: []LiteralSpec{{Lexical: "a", Type: NoType}}},
+		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: "a"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -108,11 +107,11 @@ func TestUnionListMemberFirstSuccessCannotFallThroughAfterOuterEnumeration(t *te
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(unionID, TypeSpec{
+	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
 		Union:    []TypeID{listID, builtinInt},
-		Facets:   FacetSpec{Enumeration: []LiteralSpec{{Lexical: "1", Type: NoType}}},
+		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: "1"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -132,11 +131,11 @@ func TestUnionOuterScalarEnumerationDoesNotFallThroughListFirstSuccess(t *testin
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(unionID, TypeSpec{
+	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
 		Union:    []TypeID{listID, builtinInt},
-		Facets:   FacetSpec{Enumeration: []LiteralSpec{{Lexical: "1", Type: NoType}}},
+		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: "1"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +155,7 @@ func TestUnionFallsBackAfterListEnumerationFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(unionID, TypeSpec{
+	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
 		Union:    []TypeID{listID, builtinInt},
@@ -183,11 +182,11 @@ func TestUnionScalarEnumerationAcceptsFallbackAfterListEnumerationFailure(t *tes
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(unionID, TypeSpec{
+	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
 		Union:    []TypeID{listID, builtinInt},
-		Facets:   FacetSpec{Enumeration: []LiteralSpec{{Lexical: "2", Type: NoType}}},
+		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: "2"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +206,7 @@ func TestUnionScalarEnumerationAcceptsFallbackAfterListEnumerationFailure(t *tes
 
 func listWithPatternAndEnumeration(t *testing.T, patternSource, enumeration string) (*Builder, TypeID) {
 	t.Helper()
-	literal := &LiteralSpec{Lexical: enumeration, Type: NoType}
+	literal := &LiteralText{Lexical: enumeration}
 	return listWithPatternSpec(t, patternSource, literal)
 }
 
@@ -216,7 +215,7 @@ func listWithPattern(t *testing.T, patternSource string) (*Builder, TypeID) {
 	return listWithPatternSpec(t, patternSource, nil)
 }
 
-func listWithPatternSpec(t *testing.T, patternSource string, literal *LiteralSpec) (*Builder, TypeID) {
+func listWithPatternSpec(t *testing.T, patternSource string, literal *LiteralText) (*Builder, TypeID) {
 	t.Helper()
 	pattern, err := xsdregex.Compile(patternSource)
 	if err != nil {
@@ -227,23 +226,23 @@ func listWithPatternSpec(t *testing.T, patternSource string, literal *LiteralSpe
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(itemID, TypeSpec{
+	err = CompleteText(builder, itemID, TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
-		Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var facets FacetSpec
+	var facets FacetText
 	if literal != nil {
-		facets.Enumeration = []LiteralSpec{*literal}
+		facets.Enumeration = []LiteralText{*literal}
 	}
 	listID, err := builder.Reserve()
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(listID, TypeSpec{
+	err = CompleteText(builder, listID, TypeText{
 		Base:     NoType,
 		ListItem: itemID,
 		Facets:   facets,

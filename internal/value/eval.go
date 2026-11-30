@@ -211,10 +211,10 @@ func (p *Program) ValidateAdmitted(id TypeID, lexical string, resolver Resolver,
 }
 
 // Validate parses one value against the completed portion of an incremental
-// builder. It is intended for compiler literals and constraints before SealKeeping;
+// builder. It is intended for compiler constraints before SealKeeping;
 // published callers use Program.Validate. Every call charges the builder's
-// aggregate pattern account (BuilderOptions.MaxTotalPatternWork), as Complete
-// does; the builder has no uncharged evaluation.
+// aggregate pattern account (BuilderOptions.MaxTotalPatternWork); the builder
+// has no uncharged evaluation.
 func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs Needs) (Value, error) {
 	budget, err := b.literalBudget()
 	if err != nil {
@@ -225,49 +225,82 @@ func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs N
 	})
 }
 
-// AdmitBoundLiteral returns an error unless lexical may be the {value} of the
-// ordered-bound facet named by facet in a restriction of base: it must be in
-// the value space of base, or a minExclusive or maxExclusive may instead equal
-// the effective same facet of base (Datatypes §4.3.8.1, §4.3.9.1). The base's
-// length, digit, pattern and enumeration facets are checked first. The literal
-// is then ordered against the bounds of base as an instance value is.
-// Restatement equality is value equality, so a duration equal to the base
-// facet only in order is an ordinary literal. A restatement is checked only
-// against the patterns of base and its bounds other than the exclusive bounds
-// of the restated side. The valid-restriction clauses, which order xs:time
-// bounds of one side by their unwrapped time (compareDerivationBounds), and
-// the fixed-facet checks belong to Complete. facet must be one of
+// AdmitEnumeration returns lexical as an enumeration literal of a restriction
+// of base. It must be a value of base, every facet of base included, as an
+// instance value is; resolver supplies its QName and NOTATION context. Each
+// call is one top-level evaluation and charges the builder's aggregate pattern
+// account, as Validate does.
+func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolver) (EnumerationLiteral, error) {
+	budget, err := b.literalBudget()
+	if err != nil {
+		return EnumerationLiteral{}, err
+	}
+	literal := EnumerationLiteral{admission: b.admission(base), lexicalBytes: len(lexical)}
+	_, err = b.program.eval(base, lexical, evalOptions{
+		resolver:           resolver,
+		needs:              NeedCanonical | NeedIdentity,
+		retainAllListItems: true,
+		enforceFacets:      true,
+		scratch:            &b.scratch,
+		work:               &budget,
+	}, &literal.value)
+	if err != nil {
+		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &literal.value, err)
+	}
+	return literal, nil
+}
+
+// AdmitBound returns lexical as the {value} of the ordered-bound facet named
+// by facet in a restriction of base. It must be in the value space of base,
+// or a minExclusive or maxExclusive may instead equal the effective same
+// facet of base (Datatypes §4.3.8.1, §4.3.9.1). The base's length, digit,
+// pattern and enumeration facets are checked first. The literal is then
+// ordered against the bounds of base as an instance value is. Restatement
+// equality is value equality, so a duration equal to the base facet only in
+// order is an ordinary literal. A restatement is checked only against the
+// patterns of base and its bounds other than the exclusive bounds of the
+// restated side. The valid-restriction clauses, which order xs:time bounds of
+// one side by their unwrapped time (compareDerivationBounds), and the
+// fixed-facet checks belong to Complete. facet must be one of
 // FacetMinInclusive, FacetMaxInclusive, FacetMinExclusive or
-// FacetMaxExclusive; any other mask returns ErrMetadata. Each call charges the
-// builder's aggregate pattern account, as Validate does.
-func (b *Builder) AdmitBoundLiteral(base TypeID, facet FacetMask, lexical string) error {
+// FacetMaxExclusive; any other mask returns ErrMetadata, and a base without
+// ordered facets fails with ErrFacet. Each call is one top-level evaluation
+// and charges the builder's aggregate pattern account, as Validate does.
+func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (BoundLiteral, error) {
 	if facet != FacetMinInclusive && facet != FacetMinExclusive && facet != FacetMaxInclusive && facet != FacetMaxExclusive {
-		return ErrMetadata
+		return BoundLiteral{}, ErrMetadata
 	}
 	budget, err := b.literalBudget()
 	if err != nil {
-		return err
+		return BoundLiteral{}, err
 	}
 	p := b.program
 	t, ok := p.typeDef(base)
 	if !ok {
-		return ErrMetadata
+		return BoundLiteral{}, ErrMetadata
+	}
+	if facet&allowedFacetMask(t.variety, t.primitive) == 0 {
+		return BoundLiteral{}, facetFailure(msgOrderedAtomicRequired)
 	}
 	var v parsedValue
 	normalized, err := p.eval(base, lexical, evalOptions{scratch: &b.scratch, work: &budget}, &v)
 	if err != nil {
-		return describeValueFailure(p, base, lexical, &v, err)
+		return BoundLiteral{}, describeValueFailure(p, base, lexical, &v, err)
 	}
 	admission := newBoundAdmission(&t.facets, facet, &v.atom)
-	if err := admission.applyNonBound(&v, normalized, &b.scratch, &budget); err != nil {
+	if err = admission.applyNonBound(&v, normalized, &b.scratch, &budget); err != nil {
 		checked := typeWithFacets(t, admission.nonBoundFacets())
-		return describeTypeValueFailure(p, base, &checked, lexical, &v, err)
+		return BoundLiteral{}, describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
-	if err := admission.applyBounds(&v); err != nil {
+	if err = admission.applyBounds(&v); err != nil {
 		checked := typeWithFacets(t, admission.boundFacets())
-		return describeTypeValueFailure(p, base, &checked, lexical, &v, err)
+		return BoundLiteral{}, describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
-	return nil
+	bound, err := newBoundValue(v.atom, normalized)
+	if err != nil {
+		return BoundLiteral{}, err
+	}
+	return BoundLiteral{bound: &bound, admission: b.admission(base), lexicalBytes: len(lexical), facet: facet}, nil
 }
 
 // boundSide names the lower or upper bounds of a type.
@@ -534,14 +567,6 @@ func (b *evaluationBudget) matchBytes(p *xsdregex.Pattern, lexical []byte, s *xs
 	grant := min(perRem, totRem)
 	matched, work, err := p.MatchBytesWithScratch(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
 	return b.settle(matched, work, err, perRem, totRem, grant)
-}
-
-// beginPatternValue starts a fresh per-value pattern budget for the next
-// top-level literal while traversal work and the total account keep
-// accumulating. Compiler facet batches share traversal work across one type's
-// literals, but MaxSchemaPatternWork is a per-literal contract.
-func (b *evaluationBudget) beginPatternValue() {
-	b.patternUsed = 0
 }
 
 func (b *evaluationBudget) settle(matched bool, work uint64, err error, perRem, totRem, grant uint64) (bool, error) {

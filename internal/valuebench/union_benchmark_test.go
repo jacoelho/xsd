@@ -13,7 +13,7 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(booleanID, value.TypeSpec{
+	err = completeText(builder, booleanID, typeText{
 		Base:     value.BuiltinType(value.PrimitiveBoolean),
 		ListItem: value.NoType,
 	})
@@ -24,8 +24,8 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(stringID, value.TypeSpec{
-		Facets:   value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
+	err = completeText(builder, stringID, typeText{
+		Facets:   facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
 		Base:     value.BuiltinType(value.PrimitiveString),
 		ListItem: value.NoType,
 	})
@@ -36,7 +36,7 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(unionID, value.TypeSpec{
+	err = completeText(builder, unionID, typeText{
 		Base:     value.NoType,
 		ListItem: value.NoType,
 		Union:    []value.TypeID{booleanID, stringID},
@@ -68,28 +68,26 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 	}
 	for _, fixture := range []struct {
 		name, input string
-		first       value.TypeSpec
+		first       typeText
 	}{
-		{name: "Enumeration", input: "waiting", first: value.TypeSpec{
+		{name: "Enumeration", input: "waiting", first: typeText{
 			Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-			Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Enumeration: []value.LiteralSpec{{Lexical: "ready", Type: value.NoType}}},
+			Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Enumeration: []literalText{{Lexical: "ready"}}},
 		}},
-		{name: "Pattern", input: "other", first: value.TypeSpec{
+		{name: "Pattern", input: "other", first: typeText{
 			Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-			Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: [][]*value.Pattern{{pattern}}},
+			Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: [][]*value.Pattern{{pattern}}},
 		}},
-		{name: "IntegerBound", input: "9", first: value.TypeSpec{
+		{name: "IntegerBound", input: "9", first: typeText{
 			Base: integerID, ListItem: value.NoType,
-			Facets: value.FacetSpec{MinInclusive: value.BoundFacet{
-				LiteralSpec: value.LiteralSpec{Lexical: "10", Type: value.NoType}, Present: true,
-			}},
+			Facets: facetText{MinInclusive: boundText{Lexical: "10", Present: true}},
 		}},
-		{name: "ListItem", input: "1 other", first: value.TypeSpec{
+		{name: "ListItem", input: "1 other", first: typeText{
 			Base: value.NoType, ListItem: integerID,
 		}},
-		{name: "ListLength", input: "1 2 3", first: value.TypeSpec{
+		{name: "ListLength", input: "1 2 3", first: typeText{
 			Base: value.NoType, ListItem: integerID,
-			Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}},
+			Facets: facetText{Length: value.CardinalityFacet{Value: 2, Present: true}},
 		}},
 	} {
 		b.Run(fixture.name, func(b *testing.B) {
@@ -98,7 +96,7 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 			if reserveErr != nil {
 				b.Fatal(reserveErr)
 			}
-			if completeErr := builder.Complete(firstID, fixture.first); completeErr != nil {
+			if completeErr := completeText(builder, firstID, fixture.first); completeErr != nil {
 				b.Fatal(completeErr)
 			}
 			stringID := value.BuiltinType(value.PrimitiveString)
@@ -106,7 +104,7 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 			if reserveErr != nil {
 				b.Fatal(reserveErr)
 			}
-			if completeErr := builder.Complete(unionID, value.TypeSpec{
+			if completeErr := completeText(builder, unionID, typeText{
 				Base: value.NoType, ListItem: value.NoType,
 				Union: []value.TypeID{firstID, stringID},
 			}); completeErr != nil {

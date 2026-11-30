@@ -156,9 +156,8 @@ func TestMaxSchemaPatternWorkIsPerLiteral(t *testing.T) {
 }
 
 // Every compile-time evaluation is charged to the aggregate. Each of the five
-// enumeration literals costs T1 = 2,000 per evaluation and is evaluated at
-// least once, so 5*T1-1 fails. A facet literal is charged by its base-type
-// check and again by facet compilation, so 2*5*T1 is the documented ceiling.
+// enumeration literals costs T1 = 2,000 and is evaluated exactly once, when
+// it is admitted against its base, so 5*T1 compiles and 5*T1-1 fails.
 func TestMaxSchemaTotalPatternWorkSumsLiterals(t *testing.T) {
 	var enumerations strings.Builder
 	for _, r := range "abcde" {
@@ -175,8 +174,8 @@ func TestMaxSchemaTotalPatternWorkSumsLiterals(t *testing.T) {
 		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: t1, MaxSchemaTotalPatternWork: total}, xsd.Bytes("enum.xsd", schema))
 		return err
 	}
-	if err := compile(2 * t1 * evaluations); err != nil {
-		t.Fatalf("total of 2*%d*T1: %v", evaluations, err)
+	if err := compile(t1 * evaluations); err != nil {
+		t.Fatalf("total of %d*T1: %v", evaluations, err)
 	}
 	requireDiagnostic(t, compile(t1*evaluations-1), xsderrors.CodeSchemaLimit, "MaxSchemaTotalPatternWork="+strconv.Itoa(t1*evaluations-1))
 }

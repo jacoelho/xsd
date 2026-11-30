@@ -48,7 +48,7 @@ func TestBuilderValueValidationUsesFreshConstructionBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(id, TypeSpec{
+	if err := CompleteText(builder, id, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
@@ -60,81 +60,6 @@ func TestBuilderValueValidationUsesFreshConstructionBudget(t *testing.T) {
 	}
 	if _, err := builder.Validate(id, "xx", Resolver{}, 0); !errors.Is(err, ErrLimit) {
 		t.Fatalf("Validate() above construction work limit = %v, want ErrLimit", err)
-	}
-}
-
-func TestBuilderFacetBatchSharesConstructionBudget(t *testing.T) {
-	makeSpec := func() TypeSpec {
-		return TypeSpec{
-			Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-			Facets: FacetSpec{
-				MinInclusive: BoundFacet{
-					LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType},
-					Present:     true,
-				},
-				Enumeration: []LiteralSpec{{Lexical: "1", Type: NoType}},
-			},
-		}
-	}
-
-	for _, test := range []struct {
-		name  string
-		limit uint64
-		want  error
-	}{
-		{name: "below", limit: 3, want: ErrLimit},
-		{name: "at", limit: 4},
-		{name: "above", limit: 5},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: test.limit})
-			reservedID, reserveErr := builder.Reserve()
-			if reserveErr != nil {
-				t.Fatalf("Reserve() error = %v", reserveErr)
-			}
-			err := builder.Complete(reservedID, makeSpec())
-			if test.want != nil {
-				if !errors.Is(err, test.want) {
-					t.Fatalf("Complete() error = %v, want %v", err, test.want)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("Complete() error = %v", err)
-			}
-			if _, sealErr := sealAll(builder); sealErr != nil {
-				t.Fatalf("SealKeeping() after successful completion = %v", sealErr)
-			}
-		})
-	}
-}
-
-func TestBuilderCompleteGetsFreshFacetBudgetAfterFailure(t *testing.T) {
-	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: 4})
-	id, err := builder.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	first := TypeSpec{
-		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-		Facets: FacetSpec{
-			MinInclusive: BoundFacet{
-				LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType},
-				Present:     true,
-			},
-			Enumeration: []LiteralSpec{{Lexical: "1", Type: NoType}, {Lexical: "2", Type: NoType}},
-		},
-	}
-	if err := builder.Complete(id, first); !errors.Is(err, ErrLimit) {
-		t.Fatalf("first Complete() error = %v, want ErrLimit", err)
-	}
-	second := first
-	second.Facets.Enumeration = second.Facets.Enumeration[:1]
-	if err := builder.Complete(id, second); err != nil {
-		t.Fatalf("retry Complete() error = %v", err)
-	}
-	if _, err := sealAll(builder); err != nil {
-		t.Fatalf("SealKeeping() after retry error = %v", err)
 	}
 }
 
@@ -195,7 +120,7 @@ func TestBorrowedRawListBudgetRouting(t *testing.T) {
 	if reserveErr != nil {
 		t.Fatal(reserveErr)
 	}
-	if completeErr := builder.Complete(unionID, TypeSpec{
+	if completeErr := CompleteText(builder, unionID, TypeText{
 		Union: []TypeID{listID, BuiltinType(PrimitiveString)},
 		Base:  NoType, ListItem: NoType,
 	}); completeErr != nil {

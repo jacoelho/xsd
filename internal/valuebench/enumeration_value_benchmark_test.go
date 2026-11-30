@@ -34,10 +34,10 @@ var enumerationValueKinds = []enumerationValueKind{
 // an unindexed scan dominates.
 var enumerationValueSizes = []int{4, 7, 8, 16, 32, 2048, 8192}
 
-func enumerationValueLiterals(kind enumerationValueKind, size int) []value.LiteralSpec {
-	literals := make([]value.LiteralSpec, size)
+func enumerationValueLiterals(kind enumerationValueKind, size int) []literalText {
+	literals := make([]literalText, size)
 	for i := range literals {
-		literals[i] = value.LiteralSpec{Lexical: kind.literal(i), Type: value.NoType}
+		literals[i] = literalText{Lexical: kind.literal(i)}
 	}
 	return literals
 }
@@ -52,26 +52,26 @@ func enumerationValueProgram(tb testing.TB, kind enumerationValueKind, size, ste
 		tb.Fatalf("builtinTypeID(%q) missing", kind.base)
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	complete := func(spec value.TypeSpec) value.TypeID {
+	complete := func(spec typeText) value.TypeID {
 		id, err := builder.Reserve()
 		if err != nil {
 			tb.Fatalf("Reserve() error = %v", err)
 		}
-		if err := builder.Complete(id, spec); err != nil {
+		if err := completeText(builder, id, spec); err != nil {
 			tb.Fatalf("%s n=%d: %v", kind.name, size, err)
 		}
 		return id
 	}
-	base := value.TypeSpec{Base: builtin, ListItem: value.NoType}
+	base := typeText{Base: builtin, ListItem: value.NoType}
 	if kind.list {
-		base = value.TypeSpec{
+		base = typeText{
 			ListItem: builtin, Base: value.NoType,
 		}
-		base = value.TypeSpec{Base: complete(base), ListItem: value.NoType}
+		base = typeText{Base: complete(base), ListItem: value.NoType}
 	}
 	literals := enumerationValueLiterals(kind, size)
 	restricted := base
-	restricted.Facets = value.FacetSpec{Enumeration: literals}
+	restricted.Facets = facetText{Enumeration: literals}
 	id := complete(restricted)
 	for range steps - 1 {
 		restricted.Base = id
@@ -143,18 +143,18 @@ func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
 		b.Fatal(`builtinTypeID("QName") missing`)
 	}
 	for _, size := range []int{16, 2048} {
-		literals := make([]value.LiteralSpec, size)
+		literals := make([]literalText, size)
 		for i := range literals {
-			literals[i] = value.LiteralSpec{Lexical: fmt.Sprintf("a:l%d", i), Type: value.NoType, Resolver: resolver}
+			literals[i] = literalText{Lexical: fmt.Sprintf("a:l%d", i), Resolver: resolver}
 		}
 		builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 		id, err := builder.Reserve()
 		if err != nil {
 			b.Fatalf("Reserve() error = %v", err)
 		}
-		if err = builder.Complete(id, value.TypeSpec{
+		if err = completeText(builder, id, typeText{
 			Base: builtin, ListItem: value.NoType,
-			Facets: value.FacetSpec{Enumeration: literals},
+			Facets: facetText{Enumeration: literals},
 		}); err != nil {
 			b.Fatalf("QName n=%d: %v", size, err)
 		}

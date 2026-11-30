@@ -52,17 +52,14 @@ func (p *Program) InputRequirements(id TypeID) (InputRequirements, bool) {
 	return t.inputs, true
 }
 
-// InputRequirements returns the scalar requirements for an available builder
-// type, including provisional metadata during resolver callbacks.
+// InputRequirements returns the scalar requirements of a completed builder
+// type.
 func (b *Builder) InputRequirements(id TypeID) (InputRequirements, bool) {
-	if b == nil || b.program == nil || b.program.sealed {
-		return InputRequirements{}, false
-	}
-	t, ok := b.program.typeDef(id)
+	t, ok := b.completedTypeDef(id)
 	if !ok {
 		return InputRequirements{}, false
 	}
-	return inputRequirements(t), true
+	return t.inputs, true
 }
 
 func inputRequirements(t *typeDef) InputRequirements {
@@ -79,13 +76,9 @@ func inputRequirements(t *typeDef) InputRequirements {
 	}
 }
 
-// TypeView returns metadata for an available incremental type, including
-// provisional metadata during resolver callbacks.
+// TypeView returns the metadata of a completed builder type.
 func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
-	if b == nil || b.program == nil || b.program.sealed {
-		return TypeView{}, false
-	}
-	t, ok := b.program.typeDef(id)
+	t, ok := b.completedTypeDef(id)
 	if !ok {
 		return TypeView{}, false
 	}
@@ -180,15 +173,11 @@ func (b *Builder) ConstructorUses(id TypeID) (ConstructorUses, bool) {
 	}
 }
 
+// completedTypeDef returns the definition of a builtin or committed type of
+// an unsealed builder.
 func (b *Builder) completedTypeDef(id TypeID) (*typeDef, bool) {
-	if b == nil || b.program == nil || b.program.sealed {
+	if !b.mutable() {
 		return nil, false
-	}
-	if id >= BuiltinTypeCount {
-		i, ok := userTypeIndex(id, len(b.program.complete))
-		if !ok || b.program.complete[i] != completionCommitted {
-			return nil, false
-		}
 	}
 	return b.program.typeDef(id)
 }

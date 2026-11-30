@@ -4,22 +4,22 @@ import "testing"
 
 func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	define := func(spec TypeSpec) TypeID {
+	define := func(spec TypeText) TypeID {
 		t.Helper()
 		id, err := builder.Reserve()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := builder.Complete(id, spec); err != nil {
+		if err := CompleteText(builder, id, spec); err != nil {
 			t.Fatal(err)
 		}
 		return id
 	}
-	plainString := define(TypeSpec{Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}}, Base: builtinString, ListItem: NoType})
-	boundedString := define(TypeSpec{Base: builtinString, ListItem: NoType,
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, MaxLength: CardinalityFacet{Present: true, Value: 3}}})
-	refList := define(TypeSpec{Base: NoType, ListItem: builtinIDREF})
-	qnameUnion := define(TypeSpec{Base: NoType, ListItem: NoType, Union: []TypeID{builtinString, builtinQName}})
+	plainString := define(TypeText{Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}}, Base: builtinString, ListItem: NoType})
+	boundedString := define(TypeText{Base: builtinString, ListItem: NoType,
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, MaxLength: CardinalityFacet{Present: true, Value: 3}}})
+	refList := define(TypeText{Base: NoType, ListItem: builtinIDREF})
+	qnameUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinString, builtinQName}})
 	program, err := sealAll(builder)
 	if err != nil {
 		t.Fatal(err)

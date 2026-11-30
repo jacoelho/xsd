@@ -13,7 +13,7 @@ func TestUnionUsesSelectedMemberWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(union, TypeSpec{
+	err = CompleteText(b, union, TypeText{
 		Union:    []TypeID{builtinInt, builtinString},
 		Base:     NoType,
 		ListItem: NoType,
@@ -61,11 +61,11 @@ func TestUnionPatternUsesSelectedMemberWhitespaceWithoutProjection(t *testing.T)
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(union, TypeSpec{
+	err = CompleteText(b, union, TypeText{
 		Union:    []TypeID{builtinToken, builtinString},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -89,13 +89,12 @@ func TestUnionEnumerationUsesSelectedMemberValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(union, TypeSpec{
+	err = CompleteText(b, union, TypeText{
 		Union:    []TypeID{builtinString, builtinInt},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{
+		Facets: FacetText{Enumeration: []LiteralText{{
 			Lexical: "  x  ",
-			Type:    NoType,
 		}}},
 	})
 	if err != nil {
@@ -190,7 +189,7 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 				if listErr != nil {
 					t.Fatalf("Reserve() error = %v", listErr)
 				}
-				listErr = b.Complete(list, TypeSpec{
+				listErr = CompleteText(b, list, TypeText{
 					Base:     NoType,
 					ListItem: builtinString,
 				})
@@ -203,11 +202,11 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = b.Complete(union, TypeSpec{
+			err = CompleteText(b, union, TypeText{
 				Union:    test.members,
 				Base:     NoType,
 				ListItem: NoType,
-				Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+				Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -258,7 +257,7 @@ func TestNestedUnionPatternUsesTerminalMemberWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(inner, TypeSpec{
+	err = CompleteText(b, inner, TypeText{
 		Union:    []TypeID{builtinToken, builtinString},
 		Base:     NoType,
 		ListItem: NoType,
@@ -270,11 +269,11 @@ func TestNestedUnionPatternUsesTerminalMemberWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(outer, TypeSpec{
+	err = CompleteText(b, outer, TypeText{
 		Union:    []TypeID{inner, builtinString},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)

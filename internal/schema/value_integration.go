@@ -119,15 +119,21 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 
 func (c *compiler) validateValue(id SimpleTypeID, lexical string, resolve value.QNameResolver, needs value.Needs) (value.Value, []resolvedValueName, error) {
 	recorder := valueConstraintResolver{resolve: resolve}
-	resolver := value.Resolver{Notation: func(namespace, local string) bool {
+	var recorded value.QNameResolver
+	if resolve != nil {
+		recorded = recorder.resolveQName
+	}
+	validated, err := c.rt.valueBuilder.Validate(id, lexical, c.valueResolver(recorded), needs)
+	return validated, recorder.names, err
+}
+
+// valueResolver is the name context of a schema literal: resolve reads the
+// namespace scope of the literal, and a notation is one the schema declares.
+func (c *compiler) valueResolver(resolve value.QNameResolver) value.Resolver {
+	return value.Resolver{QName: resolve, Notation: func(namespace, local string) bool {
 		q, ok := c.rt.lookupQName(namespace, local)
 		return ok && c.rt.notationDeclared(q)
 	}}
-	if resolve != nil {
-		resolver.QName = recorder.resolveQName
-	}
-	validated, err := c.rt.valueBuilder.Validate(id, lexical, resolver, needs)
-	return validated, recorder.names, err
 }
 
 // ValueProgram returns the immutable value program used by validation.

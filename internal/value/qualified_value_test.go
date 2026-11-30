@@ -12,7 +12,7 @@ func TestValueQualifiedNamesFollowAcceptedMembers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(union, TypeSpec{
+	err = CompleteText(b, union, TypeText{
 		Union: []TypeID{builtinBoolean, builtinQName}, Base: NoType, ListItem: NoType,
 	})
 	if err != nil {
@@ -22,7 +22,7 @@ func TestValueQualifiedNamesFollowAcceptedMembers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(list, TypeSpec{
+	err = CompleteText(b, list, TypeText{
 		Base: NoType, ListItem: union,
 	})
 	if err != nil {
@@ -105,7 +105,7 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 		t.Fatal(err)
 	}
 	members := []TypeID{BuiltinType(PrimitiveNotation), BuiltinType(PrimitiveQName)}
-	err = b.Complete(union, TypeSpec{
+	err = CompleteText(b, union, TypeText{
 		Union: members,
 		Base:  NoType, ListItem: NoType,
 	})
@@ -116,9 +116,9 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = b.Complete(restricted, TypeSpec{
+	err = CompleteText(b, restricted, TypeText{
 		Base: union, ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "p:item", Type: NoType, Resolver: declared}}},
+		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "p:item", Resolver: declared}}},
 	})
 	if err != nil {
 		t.Fatal(err)

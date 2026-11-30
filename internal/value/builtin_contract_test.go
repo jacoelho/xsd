@@ -136,13 +136,13 @@ func TestForwardBaseRetainsFacets(t *testing.T) {
 	if reserveErr != nil {
 		t.Fatal(reserveErr)
 	}
-	if err := builder.Complete(base, value.TypeSpec{
+	if err := value.CompleteText(builder, base, value.TypeText{
 		Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
-		Facets: value.FacetSpec{MinInclusive: value.BoundFacet{Present: true, LiteralSpec: value.LiteralSpec{Lexical: "10", Type: value.NoType}}},
+		Facets: value.FacetText{MinInclusive: value.BoundText{Lexical: "10", Present: true}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(derived, value.TypeSpec{Base: base, ListItem: value.NoType}); err != nil {
+	if err := value.CompleteText(builder, derived, value.TypeText{Base: base, ListItem: value.NoType}); err != nil {
 		t.Fatal(err)
 	}
 	program, err := sealAll(builder)
@@ -202,7 +202,7 @@ func TestBuiltinEntityUnionFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(id, value.TypeSpec{Union: []value.TypeID{entity, stringID}, Base: value.NoType, ListItem: value.NoType}); err != nil {
+	if err = value.CompleteText(builder, id, value.TypeText{Union: []value.TypeID{entity, stringID}, Base: value.NoType, ListItem: value.NoType}); err != nil {
 		t.Fatal(err)
 	}
 	program, err := sealAll(builder)

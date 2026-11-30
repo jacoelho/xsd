@@ -20,7 +20,7 @@ func TestUnionWithoutAcceptingMemberReportsUnsupportedEntity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := builder.Complete(id, value.TypeSpec{Union: members, Base: value.NoType, ListItem: value.NoType}); err != nil {
+		if err := value.CompleteText(builder, id, value.TypeText{Union: members, Base: value.NoType, ListItem: value.NoType}); err != nil {
 			t.Fatal(err)
 		}
 		return id

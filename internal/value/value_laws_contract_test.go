@@ -368,17 +368,17 @@ func newValueLaws(t *testing.T, table valueLawTable) valueLaws {
 // restricted returns a sealed program holding one restriction of the table's
 // builtin by facets. A facet set the builder rejects fails the test: every law
 // builds types the declared relations make valid.
-func (l valueLaws) restricted(description string, facets value.FacetSpec) (*value.Program, value.TypeID) {
+func (l valueLaws) restricted(description string, facets value.FacetText) (*value.Program, value.TypeID) {
 	l.t.Helper()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	spec := value.TypeSpec{
+	spec := value.TypeText{
 		Base: l.builtin, ListItem: value.NoType, Facets: facets,
 	}
-	if completeErr := builder.Complete(id, spec); completeErr != nil {
+	if completeErr := value.CompleteText(builder, id, spec); completeErr != nil {
 		l.t.Fatalf("%s restricted by %s: Complete = %v", l.table.builtin, description, completeErr)
 	}
 	program, err := sealAll(builder)
@@ -442,11 +442,11 @@ func (l valueLaws) enumeration(literal, lexical string, rel valueRelation) {
 		name   string
 		copies int
 	}{{"scanned", 1}, {"indexed", 8}} {
-		literals := make([]value.LiteralSpec, shape.copies)
+		literals := make([]value.LiteralText, shape.copies)
 		for i := range literals {
-			literals[i] = value.LiteralSpec{Lexical: literal, Type: value.NoType, Resolver: lawResolver()}
+			literals[i] = value.LiteralText{Lexical: literal, Resolver: lawResolver()}
 		}
-		program, id := l.restricted("enumeration "+literal, value.FacetSpec{Enumeration: literals})
+		program, id := l.restricted("enumeration "+literal, value.FacetText{Enumeration: literals})
 		if got := l.accepts(program, id, lexical); got != member {
 			l.t.Errorf("%s enumeration {%q} accepts %q = %v, want %v", shape.name, literal, lexical, got, member)
 		}
@@ -459,16 +459,16 @@ func (l valueLaws) enumeration(literal, lexical string, rel valueRelation) {
 // bounds checks lexical against each bound facet spelled with bound.
 func (l valueLaws) bounds(bound, lexical string, want boundsAccept) {
 	l.t.Helper()
-	literal := value.BoundFacet{Lexical: bound, Type: value.NoType, Present: true}
+	literal := value.BoundText{Lexical: bound, Present: true}
 	for _, facet := range []struct {
 		name  string
-		spec  value.FacetSpec
+		spec  value.FacetText
 		wants bool
 	}{
-		{"minInclusive", value.FacetSpec{MinInclusive: literal}, want.minInclusive},
-		{"maxInclusive", value.FacetSpec{MaxInclusive: literal}, want.maxInclusive},
-		{"minExclusive", value.FacetSpec{MinExclusive: literal}, want.minExclusive},
-		{"maxExclusive", value.FacetSpec{MaxExclusive: literal}, want.maxExclusive},
+		{"minInclusive", value.FacetText{MinInclusive: literal}, want.minInclusive},
+		{"maxInclusive", value.FacetText{MaxInclusive: literal}, want.maxInclusive},
+		{"minExclusive", value.FacetText{MinExclusive: literal}, want.minExclusive},
+		{"maxExclusive", value.FacetText{MaxExclusive: literal}, want.maxExclusive},
 	} {
 		program, id := l.restricted(facet.name+" "+bound, facet.spec)
 		if got := l.accepts(program, id, lexical); got != facet.wants {
@@ -476,7 +476,7 @@ func (l valueLaws) bounds(bound, lexical string, want boundsAccept) {
 		}
 	}
 	if want.minInclusive && want.maxInclusive {
-		program, id := l.restricted("minInclusive and maxInclusive "+bound, value.FacetSpec{MinInclusive: literal, MaxInclusive: literal})
+		program, id := l.restricted("minInclusive and maxInclusive "+bound, value.FacetText{MinInclusive: literal, MaxInclusive: literal})
 		if !l.accepts(program, id, lexical) {
 			l.t.Errorf("minInclusive %q with maxInclusive %q rejects %q, want accepted", bound, bound, lexical)
 		}
@@ -728,36 +728,36 @@ func newValueLawGrid(t *testing.T, table valueLawTable) *valueLawGrid {
 		t.Fatalf("unknown builtin %q", table.builtin)
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	restrict := func(description string, facets value.FacetSpec) value.TypeID {
+	restrict := func(description string, facets value.FacetText) value.TypeID {
 		id, err := builder.Reserve()
 		if err != nil {
 			t.Fatal(err)
 		}
-		spec := value.TypeSpec{
+		spec := value.TypeText{
 			Base: builtin, ListItem: value.NoType, Facets: facets,
 		}
-		if err := builder.Complete(id, spec); err != nil {
+		if err := value.CompleteText(builder, id, spec); err != nil {
 			t.Fatalf("%s restricted by %s: Complete = %v", table.builtin, description, err)
 		}
 		return id
 	}
 	for _, form := range g.forms {
 		if !table.noEnumeration {
-			literal := value.LiteralSpec{Lexical: form, Type: value.NoType, Resolver: lawResolver()}
-			g.scanned = append(g.scanned, restrict("enumeration "+form, value.FacetSpec{Enumeration: []value.LiteralSpec{literal}}))
-			repeated := make([]value.LiteralSpec, 8)
+			literal := value.LiteralText{Lexical: form, Resolver: lawResolver()}
+			g.scanned = append(g.scanned, restrict("enumeration "+form, value.FacetText{Enumeration: []value.LiteralText{literal}}))
+			repeated := make([]value.LiteralText, 8)
 			for i := range repeated {
 				repeated[i] = literal
 			}
-			g.indexed = append(g.indexed, restrict("indexed enumeration "+form, value.FacetSpec{Enumeration: repeated}))
+			g.indexed = append(g.indexed, restrict("indexed enumeration "+form, value.FacetText{Enumeration: repeated}))
 		}
 		if table.ordered {
-			bound := value.BoundFacet{Lexical: form, Type: value.NoType, Present: true}
+			bound := value.BoundText{Lexical: form, Present: true}
 			g.bounds = append(g.bounds, [4]value.TypeID{
-				restrict("minInclusive "+form, value.FacetSpec{MinInclusive: bound}),
-				restrict("maxInclusive "+form, value.FacetSpec{MaxInclusive: bound}),
-				restrict("minExclusive "+form, value.FacetSpec{MinExclusive: bound}),
-				restrict("maxExclusive "+form, value.FacetSpec{MaxExclusive: bound}),
+				restrict("minInclusive "+form, value.FacetText{MinInclusive: bound}),
+				restrict("maxInclusive "+form, value.FacetText{MaxInclusive: bound}),
+				restrict("minExclusive "+form, value.FacetText{MinExclusive: bound}),
+				restrict("maxExclusive "+form, value.FacetText{MaxExclusive: bound}),
 			})
 		}
 	}

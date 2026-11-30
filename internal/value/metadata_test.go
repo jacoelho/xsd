@@ -94,10 +94,10 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertUnavailable(builder, id)
-	spec := TypeSpec{
+	spec := TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 	}
-	if completeErr := builder.Complete(id, spec); completeErr != nil {
+	if completeErr := CompleteText(builder, id, spec); completeErr != nil {
 		t.Fatal(completeErr)
 	}
 	requirements, requirementsValid := builder.InputRequirements(id)
@@ -122,7 +122,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	if capacityErr := builder.ReserveCapacity(2); !errors.Is(capacityErr, ErrMetadata) {
 		t.Fatalf("ReserveCapacity after SealKeeping = %v; want ErrMetadata", capacityErr)
 	}
-	if completionErr := builder.Complete(id, spec); !errors.Is(completionErr, ErrMetadata) {
+	if completionErr := CompleteText(builder, id, spec); !errors.Is(completionErr, ErrMetadata) {
 		t.Fatalf("Complete after SealKeeping = %v; want ErrMetadata", completionErr)
 	}
 	if _, validationErr := builder.Validate(id, "x", Resolver{}, NeedCanonical); !errors.Is(validationErr, ErrMetadata) {
@@ -161,7 +161,7 @@ func TestBuilderTypeViewOwnsUnionCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if completeErr := builder.Complete(id, TypeSpec{
+	if completeErr := CompleteText(builder, id, TypeText{
 		Base: NoType, ListItem: NoType,
 		Union: []TypeID{builtinBoolean, builtinDecimal},
 	}); completeErr != nil {
@@ -191,11 +191,11 @@ func TestBuilderTypeViewReportsEffectiveEnumeration(t *testing.T) {
 	base := BuiltinType(PrimitiveString)
 	for _, test := range []struct {
 		name   string
-		facets FacetSpec
+		facets FacetText
 		want   bool
 	}{
 		{name: "absent"},
-		{name: "own", facets: FacetSpec{Enumeration: []LiteralSpec{{Type: NoType, Lexical: "value"}}}, want: true},
+		{name: "own", facets: FacetText{Enumeration: []LiteralText{{Lexical: "value"}}}, want: true},
 		{name: "inherited", want: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -203,7 +203,7 @@ func TestBuilderTypeViewReportsEffectiveEnumeration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := builder.Complete(id, TypeSpec{
+			if err := CompleteText(builder, id, TypeText{
 				Base: base, ListItem: NoType, Facets: test.facets,
 			}); err != nil {
 				t.Fatal(err)
@@ -243,7 +243,7 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 	tb.Helper()
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	types := make(map[string]TypeID)
-	for name, spec := range map[string]TypeSpec{
+	for name, spec := range map[string]TypeText{
 		"derived": {
 			Base:     builtinString,
 			ListItem: NoType,
@@ -259,8 +259,7 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 		"facet": {
 			Base:     BuiltinType(PrimitiveString),
 			ListItem: NoType,
-			Facets: FacetSpec{Enumeration: []LiteralSpec{{
-				Type:    NoType,
+			Facets: FacetText{Enumeration: []LiteralText{{
 				Lexical: "value",
 			}}},
 		},
@@ -278,7 +277,7 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 		if err != nil {
 			tb.Fatalf("Reserve() error = %v", err)
 		}
-		err = builder.Complete(id, spec)
+		err = CompleteText(builder, id, spec)
 		if err != nil {
 			tb.Fatalf("Add(%s) error = %v", name, err)
 		}
@@ -289,7 +288,7 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 	if err != nil {
 		tb.Fatalf("Reserve() error = %v", err)
 	}
-	if err = builder.Complete(inherited, TypeSpec{
+	if err = CompleteText(builder, inherited, TypeText{
 		Base: types["facet"], ListItem: NoType,
 	}); err != nil {
 		tb.Fatalf("Add(inherited facet) error = %v", err)
@@ -307,11 +306,11 @@ func TestBuilderUnionHasFacetsRequiresCompletionAndIncludesInheritance(t *testin
 	base := NoType
 	for _, test := range []struct {
 		name   string
-		facets FacetSpec
+		facets FacetText
 		want   bool
 	}{
 		{name: "plain"},
-		{name: "enumeration", facets: FacetSpec{Enumeration: []LiteralSpec{{Type: NoType, Lexical: "1"}}}, want: true},
+		{name: "enumeration", facets: FacetText{Enumeration: []LiteralText{{Lexical: "1"}}}, want: true},
 		{name: "inherited", want: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -322,11 +321,11 @@ func TestBuilderUnionHasFacetsRequiresCompletionAndIncludesInheritance(t *testin
 			if constrained, available := builder.UnionHasFacets(id); available || constrained {
 				t.Fatalf("reserved union facets = %v, %v, want false, false", constrained, available)
 			}
-			spec := TypeSpec{Base: base, ListItem: NoType, Facets: test.facets}
+			spec := TypeText{Base: base, ListItem: NoType, Facets: test.facets}
 			if base == NoType {
 				spec.Union = []TypeID{builtinInteger}
 			}
-			if err := builder.Complete(id, spec); err != nil {
+			if err := CompleteText(builder, id, spec); err != nil {
 				t.Fatal(err)
 			}
 			if constrained, available := builder.UnionHasFacets(id); !available || constrained != test.want {

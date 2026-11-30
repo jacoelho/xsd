@@ -29,7 +29,7 @@ type borrowedFacet struct {
 	name  string
 	slot  string
 	copy  string
-	apply func(testing.TB, *value.FacetSpec)
+	apply func(testing.TB, *value.FacetText)
 }
 
 // borrowedBuiltin is a builtin restricted by each of its facets and by each
@@ -41,56 +41,56 @@ type borrowedBuiltin struct {
 	facets []borrowedFacet
 }
 
-func restrictCardinality(name, slot, reason string, n uint32, field func(*value.FacetSpec) *value.CardinalityFacet) borrowedFacet {
-	return borrowedFacet{name: fmt.Sprintf("%s=%d", name, n), slot: slot, copy: reason, apply: func(_ testing.TB, f *value.FacetSpec) {
+func restrictCardinality(name, slot, reason string, n uint32, field func(*value.FacetText) *value.CardinalityFacet) borrowedFacet {
+	return borrowedFacet{name: fmt.Sprintf("%s=%d", name, n), slot: slot, copy: reason, apply: func(_ testing.TB, f *value.FacetText) {
 		*field(f) = value.CardinalityFacet{Value: n, Present: true}
 	}}
 }
 
 func restrictMinLength(n uint32, reason string) borrowedFacet {
-	return restrictCardinality("minLength", "length", reason, n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.MinLength })
+	return restrictCardinality("minLength", "length", reason, n, func(f *value.FacetText) *value.CardinalityFacet { return &f.MinLength })
 }
 
 func restrictMaxLength(n uint32, reason string) borrowedFacet {
-	return restrictCardinality("maxLength", "length", reason, n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.MaxLength })
+	return restrictCardinality("maxLength", "length", reason, n, func(f *value.FacetText) *value.CardinalityFacet { return &f.MaxLength })
 }
 
 func restrictLength(n uint32, reason string) borrowedFacet {
-	return restrictCardinality("length", "length", reason, n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.Length })
+	return restrictCardinality("length", "length", reason, n, func(f *value.FacetText) *value.CardinalityFacet { return &f.Length })
 }
 
 func restrictTotalDigits(n uint32) borrowedFacet {
-	return restrictCardinality("totalDigits", "totalDigits", "", n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.TotalDigits })
+	return restrictCardinality("totalDigits", "totalDigits", "", n, func(f *value.FacetText) *value.CardinalityFacet { return &f.TotalDigits })
 }
 
 func restrictFractionDigits(n uint32) borrowedFacet {
-	return restrictCardinality("fractionDigits", "fractionDigits", "", n, func(f *value.FacetSpec) *value.CardinalityFacet { return &f.FractionDigits })
+	return restrictCardinality("fractionDigits", "fractionDigits", "", n, func(f *value.FacetText) *value.CardinalityFacet { return &f.FractionDigits })
 }
 
-func restrictBound(name, slot, lexical, reason string, field func(*value.FacetSpec) *value.BoundFacet) borrowedFacet {
-	return borrowedFacet{name: name + "=" + lexical, slot: slot, copy: reason, apply: func(_ testing.TB, f *value.FacetSpec) {
-		*field(f) = value.BoundFacet{Lexical: lexical, Type: value.NoType, Resolver: lawResolver(), Present: true}
+func restrictBound(name, slot, lexical, reason string, field func(*value.FacetText) *value.BoundText) borrowedFacet {
+	return borrowedFacet{name: name + "=" + lexical, slot: slot, copy: reason, apply: func(_ testing.TB, f *value.FacetText) {
+		*field(f) = value.BoundText{Lexical: lexical, Present: true}
 	}}
 }
 
 func restrictMinInclusive(lexical, reason string) borrowedFacet {
-	return restrictBound("minInclusive", "lower", lexical, reason, func(f *value.FacetSpec) *value.BoundFacet { return &f.MinInclusive })
+	return restrictBound("minInclusive", "lower", lexical, reason, func(f *value.FacetText) *value.BoundText { return &f.MinInclusive })
 }
 
 func restrictMaxInclusive(lexical, reason string) borrowedFacet {
-	return restrictBound("maxInclusive", "upper", lexical, reason, func(f *value.FacetSpec) *value.BoundFacet { return &f.MaxInclusive })
+	return restrictBound("maxInclusive", "upper", lexical, reason, func(f *value.FacetText) *value.BoundText { return &f.MaxInclusive })
 }
 
 func restrictMinExclusive(lexical string) borrowedFacet {
-	return restrictBound("minExclusive", "lower", lexical, copyExclusive, func(f *value.FacetSpec) *value.BoundFacet { return &f.MinExclusive })
+	return restrictBound("minExclusive", "lower", lexical, copyExclusive, func(f *value.FacetText) *value.BoundText { return &f.MinExclusive })
 }
 
 func restrictMaxExclusive(lexical string) borrowedFacet {
-	return restrictBound("maxExclusive", "upper", lexical, copyExclusive, func(f *value.FacetSpec) *value.BoundFacet { return &f.MaxExclusive })
+	return restrictBound("maxExclusive", "upper", lexical, copyExclusive, func(f *value.FacetText) *value.BoundText { return &f.MaxExclusive })
 }
 
 func restrictPattern(expr string) borrowedFacet {
-	return borrowedFacet{name: "pattern=" + expr, slot: "pattern", apply: func(tb testing.TB, f *value.FacetSpec) {
+	return borrowedFacet{name: "pattern=" + expr, slot: "pattern", apply: func(tb testing.TB, f *value.FacetText) {
 		tb.Helper()
 		pattern, err := xsdregex.Compile(expr)
 		if err != nil {
@@ -101,9 +101,9 @@ func restrictPattern(expr string) borrowedFacet {
 }
 
 func restrictEnumeration(reason string, lexicals ...string) borrowedFacet {
-	return borrowedFacet{name: "enumeration=" + strings.Join(lexicals, "|"), slot: "enumeration", copy: reason, apply: func(_ testing.TB, f *value.FacetSpec) {
+	return borrowedFacet{name: "enumeration=" + strings.Join(lexicals, "|"), slot: "enumeration", copy: reason, apply: func(_ testing.TB, f *value.FacetText) {
 		for _, lexical := range lexicals {
-			f.Enumeration = append(f.Enumeration, value.LiteralSpec{Lexical: lexical, Type: value.NoType, Resolver: lawResolver()})
+			f.Enumeration = append(f.Enumeration, value.LiteralText{Lexical: lexical, Resolver: lawResolver()})
 		}
 	}}
 }
@@ -283,7 +283,7 @@ func restrictBuiltin(t *testing.T, builder *value.Builder, name string, steps ..
 		t.Fatalf("builtin %s has no type view", name)
 	}
 	for _, step := range steps {
-		var facets value.FacetSpec
+		var facets value.FacetText
 		for _, facet := range step {
 			facet.apply(t, &facets)
 		}
@@ -291,7 +291,7 @@ func restrictBuiltin(t *testing.T, builder *value.Builder, name string, steps ..
 		if err != nil {
 			t.Fatal(err)
 		}
-		if completeErr := builder.Complete(id, value.TypeSpec{
+		if completeErr := value.CompleteText(builder, id, value.TypeText{
 			Base: base, ListItem: value.NoType, Facets: facets,
 		}); completeErr != nil {
 			t.Fatalf("restriction of %s: Complete = %v", name, completeErr)
@@ -502,7 +502,7 @@ func TestBorrowedUnionEntryAgreesWithStringEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if completeErr := builder.Complete(union, value.TypeSpec{
+	if completeErr := value.CompleteText(builder, union, value.TypeText{
 		Union: members,
 		Base:  value.NoType, ListItem: value.NoType,
 	}); completeErr != nil {

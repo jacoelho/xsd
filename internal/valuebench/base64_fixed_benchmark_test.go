@@ -50,7 +50,7 @@ func BenchmarkAuditBase64FixedEquality(b *testing.B) {
 func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 	for _, payloadSize := range []int{8, 512} {
 		for _, groupSize := range []int{8, 512} {
-			literals := auditBase64LiteralSpecs(payloadSize, groupSize)
+			literals := auditBase64LiteralTexts(payloadSize, groupSize)
 			b.Run(fmt.Sprintf("bytes=%d/group=%d", payloadSize, groupSize), func(b *testing.B) {
 				b.Helper()
 				b.ReportAllocs()
@@ -60,9 +60,9 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 				if err != nil {
 					b.Fatalf("Reserve() error = %v", err)
 				}
-				err = warmupBuilder.Complete(warmupID, value.TypeSpec{
+				err = completeText(warmupBuilder, warmupID, typeText{
 					Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
-					Facets: value.FacetSpec{Enumeration: literals},
+					Facets: facetText{Enumeration: literals},
 				})
 				if err != nil {
 					b.Fatal(err)
@@ -81,9 +81,9 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 					if err != nil {
 						b.Fatalf("Reserve() error = %v", err)
 					}
-					err = builder.Complete(id, value.TypeSpec{
+					err = completeText(builder, id, typeText{
 						Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
-						Facets: value.FacetSpec{Enumeration: literals},
+						Facets: facetText{Enumeration: literals},
 					})
 					if err != nil || id == value.NoType {
 						b.Fatalf("enumeration construction: id=%d err=%v", id, err)
@@ -119,12 +119,11 @@ func validateBase64BenchmarkValue(program *value.Program, id value.TypeID, input
 	return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 }
 
-func auditBase64LiteralSpecs(payloadSize, groupSize int) []value.LiteralSpec {
-	literals := make([]value.LiteralSpec, groupSize)
+func auditBase64LiteralTexts(payloadSize, groupSize int) []literalText {
+	literals := make([]literalText, groupSize)
 	for i := range literals {
-		literals[i] = value.LiteralSpec{
+		literals[i] = literalText{
 			Lexical: auditBase64Value(payloadSize, i),
-			Type:    value.NoType,
 		}
 	}
 	return literals

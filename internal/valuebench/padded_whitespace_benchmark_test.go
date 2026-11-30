@@ -105,7 +105,7 @@ func rejectionReason(err error) string {
 // with and without one trailing space.
 func BenchmarkListTrailingSpace(b *testing.B) {
 	const items = 32 << 10
-	program, id := benchmarkListProgram(b, value.FacetSpec{})
+	program, id := benchmarkListProgram(b, facetText{})
 	exact := strings.TrimSuffix(strings.Repeat("a ", items), " ")
 	shapes := []struct{ name, text string }{
 		{name: "exact", text: exact},

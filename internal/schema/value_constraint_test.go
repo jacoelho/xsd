@@ -144,88 +144,6 @@ func TestValueConstraintRead(t *testing.T) {
 	}
 }
 
-func TestValueConstraintNameReplay(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name        string
-		wantNewErr  string
-		entries     []resolvedValueName
-		resolve     []string
-		wantResolve []resolvedValueName
-	}{
-		{
-			name: "empty",
-		},
-		{
-			name:        "valid prefixed",
-			entries:     []resolvedValueName{{Lexical: "p:item", NS: "urn:test", Local: "item"}},
-			resolve:     []string{"p:item"},
-			wantResolve: []resolvedValueName{{NS: "urn:test", Local: "item"}},
-		},
-		{
-			name:        "valid unprefixed",
-			entries:     []resolvedValueName{{Lexical: "item", NS: "", Local: "item"}},
-			resolve:     []string{"item"},
-			wantResolve: []resolvedValueName{{NS: "", Local: "item"}},
-		},
-		{
-			name:        "duplicate same resolution",
-			entries:     []resolvedValueName{{Lexical: "p:item", NS: "urn:test", Local: "item"}, {Lexical: "p:item", NS: "urn:test", Local: "item"}},
-			resolve:     []string{"p:item"},
-			wantResolve: []resolvedValueName{{NS: "urn:test", Local: "item"}},
-		},
-		{
-			name:       "duplicate conflicting resolution",
-			entries:    []resolvedValueName{{Lexical: "p:item", NS: "urn:a", Local: "item"}, {Lexical: "p:item", NS: "urn:b", Local: "item"}},
-			wantNewErr: "resolved name proof is not deterministic",
-		},
-		{
-			name:       "local mismatch",
-			entries:    []resolvedValueName{{Lexical: "p:item", NS: "urn:test", Local: "other"}},
-			wantNewErr: "resolved name proof is not deterministic",
-		},
-		{
-			name:       "invalid lexical QName",
-			entries:    []resolvedValueName{{Lexical: "p:item:extra", NS: "urn:test", Local: "item"}},
-			wantNewErr: "resolved name proof is not deterministic",
-		},
-		{
-			name:    "resolve missing lexical",
-			entries: []resolvedValueName{{Lexical: "p:item", NS: "urn:test", Local: "item"}},
-			resolve: []string{"p:other", "p:item"},
-			wantResolve: []resolvedValueName{
-				{},
-				{NS: "urn:test", Local: "item"},
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			replay, err := newValueConstraintNameReplay(tt.entries)
-			if tt.wantNewErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantNewErr) {
-					t.Fatalf("NewValueConstraintNameReplay() error = %v, want %q", err, tt.wantNewErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("NewValueConstraintNameReplay() error = %v", err)
-			}
-			for i, lexical := range tt.resolve {
-				name, ok := replay.ResolveQName(lexical)
-				want := tt.wantResolve[i]
-				wantOK := want.NS != "" || want.Local != ""
-				if name.Namespace != want.NS || name.Local != want.Local || ok != wantOK {
-					t.Fatalf("ResolveQName(%q) = %q, %q, %v; want %q, %q, %v", lexical, name.Namespace, name.Local, ok, want.NS, want.Local, wantOK)
-				}
-			}
-		})
-	}
-}
-
 func TestFixedValueConstraintEqual(t *testing.T) {
 	t.Parallel()
 
@@ -306,16 +224,17 @@ func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 	t.Helper()
 	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	bare := value.BuiltinType(value.PrimitiveNotation)
+	item, err := b.AdmitEnumeration(bare, "p:item", value.Resolver{
+		QName: func(string) (value.ExpandedName, bool) {
+			return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
+		},
+		Notation: func(string, string) bool { return true },
+	})
+	if err != nil {
+		t.Fatalf("AdmitEnumeration: %v", err)
+	}
 	enumerated := completeConstraintFixtureType(t, b, value.TypeSpec{
-		Base: bare, ListItem: value.NoType, Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{{
-			Type: value.NoType, Lexical: "p:item",
-			Resolver: value.Resolver{
-				QName: func(string) (value.ExpandedName, bool) {
-					return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
-				},
-				Notation: func(string, string) bool { return true },
-			},
-		}}},
+		Base: bare, ListItem: value.NoType, Facets: value.FacetSpec{Enumeration: []value.EnumerationLiteral{item}},
 	})
 	return notationConstraintTypes{build: &schemaBuild{valueBuilder: b, SimpleTypes: make([]simpleType, int(enumerated)+1)}, enumerated: enumerated}
 }

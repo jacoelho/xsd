@@ -7,25 +7,25 @@ import (
 	"unsafe"
 )
 
-func decimalRestriction(base TypeID, facets FacetSpec) TypeSpec {
-	return TypeSpec{
+func decimalRestriction(base TypeID, facets FacetText) TypeText {
+	return TypeText{
 		Base:     base,
 		ListItem: NoType,
 		Facets:   facets,
 	}
 }
 
-func decimalBound(lexical string) BoundFacet {
-	return BoundFacet{Present: true, Lexical: lexical, Type: NoType}
+func decimalBound(lexical string) BoundText {
+	return BoundText{Present: true, Lexical: lexical}
 }
 
-func completeNext(t *testing.T, b *Builder, spec TypeSpec) (TypeID, error) {
+func completeNext(t *testing.T, b *Builder, spec TypeText) (TypeID, error) {
 	t.Helper()
 	id, err := b.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return id, b.Complete(id, spec)
+	return id, CompleteText(b, id, spec)
 }
 
 func retainedFacetCapacity(b *Builder) (total uint64, shape error) {
@@ -87,14 +87,14 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 		}
 		return id
 	}
-	base := check(completeNext(t, b, decimalRestriction(BuiltinType(PrimitiveDecimal), FacetSpec{})))
+	base := check(completeNext(t, b, decimalRestriction(BuiltinType(PrimitiveDecimal), FacetText{})))
 	for i := range 200 {
-		base = check(completeNext(t, b, decimalRestriction(base, FacetSpec{MinInclusive: decimalBound(strconv.Itoa(i))})))
+		base = check(completeNext(t, b, decimalRestriction(base, FacetText{MinInclusive: decimalBound(strconv.Itoa(i))})))
 	}
 	end := base
 	tips := make([]TypeID, 50)
 	for i := range tips {
-		tips[i] = check(completeNext(t, b, decimalRestriction(end, FacetSpec{MaxInclusive: decimalBound("1000")})))
+		tips[i] = check(completeNext(t, b, decimalRestriction(end, FacetText{MaxInclusive: decimalBound("1000")})))
 	}
 	endLower := b.program.types[end-BuiltinTypeCount].facets.lower
 	for _, tip := range tips {
@@ -112,27 +112,31 @@ func TestBuilderRejectsInheritedFacetsOverStorageBudget(t *testing.T) {
 	base := BuiltinType(PrimitiveDecimal)
 	for i := range 40 {
 		var err error
-		if base, err = completeNext(t, b, decimalRestriction(base, FacetSpec{MinInclusive: decimalBound(strconv.Itoa(i))})); err != nil {
+		if base, err = completeNext(t, b, decimalRestriction(base, FacetText{MinInclusive: decimalBound(strconv.Itoa(i))})); err != nil {
 			t.Fatal(err)
 		}
 	}
-	next := decimalRestriction(base, FacetSpec{MinInclusive: decimalBound("40")})
+	next := decimalRestriction(base, FacetText{MinInclusive: decimalBound("40")})
 	id, err := b.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	own, _ := typeSpecStorage(next, len(next.Union))
+	admitted, err := AdmitText(b, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, _ := typeSpecStorage(admitted, len(admitted.Union))
 	b.maxStorage = b.storageUsed + (own - typeStorageBase) + 40*boundValueBytes - 1
 	before := b.storageUsed
-	err = b.Complete(id, next)
+	err = b.Complete(id, admitted)
 	if !errors.Is(err, ErrStorageLimit) || !errors.Is(err, ErrLimit) {
 		t.Fatalf("Complete over budget = %v, want ErrStorageLimit wrapping ErrLimit", err)
 	}
 	if b.storageUsed != before {
 		t.Fatalf("storageUsed = %d after failed Complete, want %d", b.storageUsed, before)
 	}
-	small := decimalRestriction(BuiltinType(PrimitiveDecimal), FacetSpec{})
-	if err := b.Complete(id, small); err != nil {
+	small := decimalRestriction(BuiltinType(PrimitiveDecimal), FacetText{})
+	if err := CompleteText(b, id, small); err != nil {
 		t.Fatalf("small type after rejection = %v", err)
 	}
 }

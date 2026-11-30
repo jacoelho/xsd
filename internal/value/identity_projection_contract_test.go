@@ -24,7 +24,7 @@ func TestCompositeValueIdentityProjections(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = builder.Complete(union, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{member, integer}})
+			err = value.CompleteText(builder, union, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{member, integer}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,7 +51,7 @@ func TestListIdentityUsesSharedFraming(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)})
+	err = value.CompleteText(builder, id, value.TypeText{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,11 +75,11 @@ func TestIdentityPayloadsSurviveLaterEvaluation(t *testing.T) {
 		t.Fatal(err)
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	item := completeCanonicalProjectionType(t, builder, value.TypeSpec{
+	item := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-		Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}},
+		Facets: value.FacetText{Patterns: [][]*value.Pattern{{pattern}}},
 	})
-	list := completeCanonicalProjectionType(t, builder, value.TypeSpec{
+	list := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: item,
 	})
 	program, err := sealAll(builder)
@@ -131,21 +131,21 @@ func TestEmptyListIdentityThroughUnions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(list, value.TypeSpec{Base: value.NoType, ListItem: stringType}); err != nil {
+	if err = value.CompleteText(builder, list, value.TypeText{Base: value.NoType, ListItem: stringType}); err != nil {
 		t.Fatal(err)
 	}
 	inner, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(inner, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{list, stringType}}); err != nil {
+	if err = value.CompleteText(builder, inner, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{list, stringType}}); err != nil {
 		t.Fatal(err)
 	}
 	outer, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(outer, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{inner, stringType}}); err != nil {
+	if err = value.CompleteText(builder, outer, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{inner, stringType}}); err != nil {
 		t.Fatal(err)
 	}
 	program, err := sealAll(builder)
@@ -245,7 +245,7 @@ func TestCanonicalProjectionClearsRejectedUnionMember(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	first := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveFloat, boundFacet("2")))
 	stringType := value.BuiltinType(value.PrimitiveString)
-	union := completeCanonicalProjectionType(t, builder, value.TypeSpec{
+	union := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: value.NoType,
 		Union: []value.TypeID{first, stringType},
 	})
@@ -274,9 +274,9 @@ func TestCanonicalProjectionClearsRejectedUnionMember(t *testing.T) {
 
 func TestCanonicalProjectionRetainsFloatListEnumeration(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	id := completeCanonicalProjectionType(t, builder, value.TypeSpec{
+	id := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveFloat),
-		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: "1 2", Type: value.NoType}}},
+		Facets: value.FacetText{Enumeration: []value.LiteralText{{Lexical: "1 2"}}},
 	})
 	program, err := sealAll(builder)
 	if err != nil {
@@ -296,13 +296,13 @@ func TestCanonicalProjectionRetainsFloatListEnumeration(t *testing.T) {
 	}
 }
 
-func completeCanonicalProjectionType(t *testing.T, builder *value.Builder, spec value.TypeSpec) value.TypeID {
+func completeCanonicalProjectionType(t *testing.T, builder *value.Builder, spec value.TypeText) value.TypeID {
 	t.Helper()
 	id, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(id, spec); err != nil {
+	if err := value.CompleteText(builder, id, spec); err != nil {
 		t.Fatal(err)
 	}
 	return id

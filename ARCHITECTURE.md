@@ -497,16 +497,22 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   the compiler did not reach, after checking that no kept type's base, list
   item or union member is dropped. Those references between committed types
   form no cycle, so `internal/schema` walks them without a cycle guard:
-  `Complete` commits a type only after the types it names, a resolver
-  callback cannot change the builder, and `Truncate` refuses to remove a type
-  that a remaining type names. Enumeration and
+  `Complete` commits a type only after the types it names, and `Truncate`
+  refuses to remove a type that a remaining type names. A facet literal
+  reaches `Complete` only as the value the builder admitted against the
+  restriction base, so `FacetSpec` holds no text and only a restriction can
+  declare a bound or an enumeration. `Builder.AdmitEnumeration` admits a value
+  of the base, every facet of the base included; enumeration and
   value-constraint literals (`Builder.Validate`) and instance values have the
-  same value semantics. A bound literal is admitted by
-  `Builder.AdmitBoundLiteral`: base value-space membership, or, for a
-  `minExclusive` or `maxExclusive` equal to the base's effective same facet,
-  only the base's patterns and other bounds; the base's non-bound facets are
-  checked before its bounds. The compiler admits it while
-  reading the facet, so the diagnostic names the literal; the
+  same value semantics. `Builder.AdmitBound` admits base value-space
+  membership, or, for a `minExclusive` or `maxExclusive` equal to the base's
+  effective same facet, only the base's patterns and other bounds; the base's
+  non-bound facets are checked before its bounds. `Complete` accepts a literal
+  only from its own builder, for the base it restricts and, for a bound, the
+  facet that holds it (`ErrMetadata` otherwise), and a `Truncate` invalidates
+  the literals admitted against user types before it. `Complete` therefore
+  evaluates no text and runs no caller code. The compiler admits a literal
+  while reading the facet, so the diagnostic names the literal; the
   valid-restriction clauses against inherited bounds and the
   lower-versus-upper and fixed-facet checks belong to `Builder.Complete`'s
   restriction derivation, located at the simple type.
@@ -577,9 +583,8 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `MaxInstancePatternWork` at instance time and `MaxSchemaPatternWork` for
   compiler literals. One per-value budget is shared by every pattern group,
   list item and union attempt of a top-level evaluation; each bound,
-  enumeration, fixed or default literal is its own top-level evaluation, even
-  where one type's facet literals share traversal work. It bounds one value,
-  not a document. `EvaluationLimits.PatternTotal` points to a caller-owned
+  enumeration, fixed or default literal is its own top-level evaluation. It
+  bounds one value, not a document. `EvaluationLimits.PatternTotal` points to a caller-owned
   `value.PatternAccount` that sums pattern work over many evaluations. The
   validate session owns the per-document account (limit
   `MaxInstanceTotalPatternWork`) and resets it at every `session.validate`
@@ -587,14 +592,13 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   owns the per-compilation account, configured by `internal/schema` through
   `BuilderOptions.MaxTotalPatternWork` (`MaxSchemaTotalPatternWork`). Every
   compile-time evaluation through `Builder.Validate`,
-  `Builder.AdmitBoundLiteral` or `Builder.Complete` charges it, including a
-  facet literal's base-type check. There is no uncharged evaluation path, so `MaxSchemaTotalPatternWork` bounds all
+  `Builder.AdmitEnumeration` or `Builder.AdmitBound` charges it. There is no
+  uncharged evaluation path, so `MaxSchemaTotalPatternWork` bounds all
   compile-time pattern matching. The builder also owns the matcher storage
   (`value.Scratch`) of those evaluations, sized by the largest pattern matched
   and discarded with the builder, so a literal allocates none of its own. A
-  facet literal can be charged for its
-  base-type check and again when facet compilation re-evaluates it; a value
-  constraint is charged once. Publication audits element and attribute value
+  facet literal and a value constraint are each evaluated and charged once.
+  Publication audits element and attribute value
   constraints structurally (shape, QName context, resolved-name proof
   membership) and never re-evaluates them. The
   account is passed by pointer from its owner at each call and never
@@ -629,7 +633,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   when no identity constraint asked for a value. Static metadata cannot
   replace them.
 - **QName resolution.** `ExpandedName` is both the `QNameResolver` result and
-  the QName/NOTATION payload. Compilation, facet-literal proof replay, and document
+  the QName/NOTATION payload. Compilation and document
   assessment supply resolvers under that one contract. Value revalidates the
   result and owns the NOTATION declaration check.
 - **Equality.** Equality uses the value space (`Value.Equal`, `IdentityKey`).
@@ -1773,24 +1777,20 @@ graph preserves these ownership rules:
   facet fields, was rejected: the builder had to check each copy against its
   own record, and a compiler defect in a copy surfaced as a schema facet
   error.
-- Letting a resolver callback complete other types while `Builder.Complete`
-  runs was rejected: no compiler path needs it, and a type completed that way
-  could name a provisional record that a failed completion then replaced, so
-  the references could form a cycle and every walk over them needed its own
-  detector.
+- Giving `Builder.Complete` the text of a facet literal that a separate call
+  had admitted was rejected: `Complete` parsed the text again without the
+  facets of the base, so a literal was in its base's value space only while
+  every compiler path made the first call; each literal's patterns were
+  matched and charged twice; and the second evaluation needed a replayed name
+  resolver, resolver callbacks inside `Complete`, a provisional type record
+  for them to read and a guard against a callback changing the builder. The
+  admitted literal costs one allocation per bound.
 - Folding bound-literal admission into `Builder.Complete` was rejected:
   bound and enumeration literal errors are located at their facet element,
   while Complete's errors name no facet and are located at the simple type, so
   keeping that location would need a facet-identifying error and relocation in
   the schema compiler, and enumeration literals keep the same
-  admit-then-complete shape. The cost is a second parse of each bound literal
-  at compile time.
-- Carrying the bound that `Builder.AdmitBoundLiteral` parsed to
-  `Builder.Complete`, so each bound literal is parsed once, was rejected: the
-  second parse allocates nothing, while a compiled bound carried in
-  `BoundFacet` costs an allocation per bound and enlarges the `FacetSpec` of
-  every simple type when held by pointer, and multiplies that size when held
-  inline.
+  admit-then-complete shape.
 - Making the day a timezone moves an `xs:time` to part of its value was
   rejected: it contradicts the equality Xerces-J applies in enumerations,
   fixed values and identity constraints, where `00:30:00+14:00` is

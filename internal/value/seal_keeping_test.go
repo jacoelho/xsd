@@ -21,32 +21,32 @@ func newKeepingFixture(t *testing.T) keepingFixture {
 	}
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	str := BuiltinType(PrimitiveString)
-	add := func(spec TypeSpec) TypeID {
+	add := func(spec TypeText) TypeID {
 		t.Helper()
 		id, err := b.Reserve()
 		if err != nil {
 			t.Fatalf("Reserve() error = %v", err)
 		}
-		if err := b.Complete(id, spec); err != nil {
+		if err := CompleteText(b, id, spec); err != nil {
 			t.Fatalf("Complete(%d) error = %v", id, err)
 		}
 		return id
 	}
 	f := keepingFixture{builder: b}
-	f.pattern = add(TypeSpec{Base: str, ListItem: NoType, Facets: FacetSpec{
+	f.pattern = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{
 		Patterns:    [][]*Pattern{{pattern}},
-		Enumeration: []LiteralSpec{{Lexical: "ab", Type: NoType}, {Lexical: "cd", Type: NoType}},
+		Enumeration: []LiteralText{{Lexical: "ab"}, {Lexical: "cd"}},
 	}})
-	f.base = add(TypeSpec{Base: str, ListItem: NoType, Facets: FacetSpec{
+	f.base = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{
 		MaxLength: CardinalityFacet{Value: 3, Present: true},
 	}})
-	f.derived = add(TypeSpec{Base: f.base, ListItem: NoType, Facets: FacetSpec{
+	f.derived = add(TypeText{Base: f.base, ListItem: NoType, Facets: FacetText{
 		MinLength: CardinalityFacet{Value: 2, Present: true},
 	}})
-	f.item = add(TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
-	f.list = add(TypeSpec{ListItem: f.item, Base: NoType})
-	f.member = add(TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
-	f.union = add(TypeSpec{Union: []TypeID{f.member, str}, Base: NoType, ListItem: NoType})
+	f.item = add(TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.list = add(TypeText{ListItem: f.item, Base: NoType})
+	f.member = add(TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.union = add(TypeText{Union: []TypeID{f.member, str}, Base: NoType, ListItem: NoType})
 	return f
 }
 

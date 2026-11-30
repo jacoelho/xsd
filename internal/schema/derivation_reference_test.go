@@ -122,7 +122,7 @@ func (referenceTypeGraph) spec(typ referenceSimpleType) value.TypeSpec {
 		}
 	}
 	if typ.declares || (typ.variety == value.Union && typ.hasFacets && typ.base == 0) {
-		spec.Facets.Enumeration = []value.LiteralSpec{{Lexical: "x", Type: value.NoType}}
+		spec.Facets = fixtureFacetStep()
 	}
 	return spec
 }

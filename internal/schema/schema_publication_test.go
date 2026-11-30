@@ -258,7 +258,7 @@ func forbiddenPublishedSchemaType(typ reflect.Type) bool {
 	}
 	if typ.PkgPath() == valuePackagePath {
 		switch typ.Name() {
-		case "BoundFacet", "Builder", "FacetSpec", "LiteralSpec", "Resolver", "TypeSpec":
+		case "BoundLiteral", "Builder", "EnumerationLiteral", "FacetSpec", "Resolver", "TypeSpec":
 			return true
 		}
 	}

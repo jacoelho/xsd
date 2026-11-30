@@ -15,9 +15,9 @@ func BenchmarkPublishedRawStringEnumeration(b *testing.B) {
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, value.TypeSpec{
+	err = completeText(builder, id, typeText{
 		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: "ready"}, {Lexical: "waiting"}}},
+		Facets: facetText{Enumeration: []literalText{{Lexical: "ready"}, {Lexical: "waiting"}}},
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -92,16 +92,16 @@ func admittedNumericFixtures() [3]admittedNumericFixture {
 	}
 }
 
-func admittedNumericSpec(f admittedNumericFixture) value.TypeSpec {
+func admittedNumericSpec(f admittedNumericFixture) typeText {
 	base := value.BuiltinType(value.PrimitiveDecimal)
 	if f.builtin == value.BuiltinInteger {
 		base, _ = builtinTypeID("integer")
 	}
-	return value.TypeSpec{
+	return typeText{
 		Base: base, ListItem: value.NoType,
-		Facets: value.FacetSpec{
-			MinInclusive: value.BoundFacet{LiteralSpec: value.LiteralSpec{Lexical: f.min, Type: value.NoType}, Present: true},
-			MaxInclusive: value.BoundFacet{LiteralSpec: value.LiteralSpec{Lexical: f.max, Type: value.NoType}, Present: true},
+		Facets: facetText{
+			MinInclusive: boundText{Lexical: f.min, Present: true},
+			MaxInclusive: boundText{Lexical: f.max, Present: true},
 		},
 	}
 }
@@ -114,7 +114,7 @@ func BenchmarkAdmittedNumericBounds(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			if completeErr := builder.Complete(id, admittedNumericSpec(fixture)); completeErr != nil {
+			if completeErr := completeText(builder, id, admittedNumericSpec(fixture)); completeErr != nil {
 				b.Fatal(completeErr)
 			}
 			program, err := sealAll(builder)
@@ -141,7 +141,7 @@ func BenchmarkAdmittedNumericBounds(b *testing.B) {
 func BenchmarkColdNumericBoundConstruction(b *testing.B) {
 	fixtures := admittedNumericFixtures()
 	selected := [2]admittedNumericFixture{fixtures[0], fixtures[2]}
-	specs := [2]value.TypeSpec{admittedNumericSpec(selected[0]), admittedNumericSpec(selected[1])}
+	specs := [2]typeText{admittedNumericSpec(selected[0]), admittedNumericSpec(selected[1])}
 	program, ids, err := buildAdmittedNumericPair(specs)
 	if err != nil {
 		b.Fatal(err)
@@ -163,7 +163,7 @@ func BenchmarkColdNumericBoundConstruction(b *testing.B) {
 	check()
 }
 
-func buildAdmittedNumericPair(specs [2]value.TypeSpec) (*value.Program, [2]value.TypeID, error) {
+func buildAdmittedNumericPair(specs [2]typeText) (*value.Program, [2]value.TypeID, error) {
 	var ids [2]value.TypeID
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	for i, spec := range specs {
@@ -172,7 +172,7 @@ func buildAdmittedNumericPair(specs [2]value.TypeSpec) (*value.Program, [2]value
 			return nil, ids, err
 		}
 		ids[i] = id
-		if completeErr := builder.Complete(id, spec); completeErr != nil {
+		if completeErr := completeText(builder, id, spec); completeErr != nil {
 			return nil, ids, completeErr
 		}
 	}
@@ -208,9 +208,9 @@ func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	bound := value.BoundFacet{Lexical: "0", Type: value.NoType, Present: true}
-	err = builder.Complete(id, value.TypeSpec{Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
-		Facets: value.FacetSpec{MinInclusive: bound, MaxInclusive: bound}})
+	bound := boundText{Lexical: "0", Present: true}
+	err = completeText(builder, id, typeText{Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+		Facets: facetText{MinInclusive: bound, MaxInclusive: bound}})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -264,17 +264,17 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			var facets value.FacetSpec
+			var facets facetText
 			if test.min != "" {
-				facets.MinInclusive = value.BoundFacet{Lexical: test.min, Type: value.NoType, Present: true}
+				facets.MinInclusive = boundText{Lexical: test.min, Present: true}
 			}
 			if test.max != "" {
-				facets.MaxInclusive = value.BoundFacet{Lexical: test.max, Type: value.NoType, Present: true}
+				facets.MaxInclusive = boundText{Lexical: test.max, Present: true}
 			}
 			if test.fraction {
 				facets.FractionDigits = value.CardinalityFacet{Value: 1, Present: true}
 			}
-			if completeErr := builder.Complete(id, value.TypeSpec{
+			if completeErr := completeText(builder, id, typeText{
 				Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType, Facets: facets,
 			}); completeErr != nil {
 				b.Fatal(completeErr)

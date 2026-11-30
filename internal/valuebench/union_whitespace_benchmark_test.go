@@ -34,8 +34,8 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 				if err != nil {
 					b.Fatalf("Reserve() error = %v", err)
 				}
-				err = builder.Complete(collapsed, value.TypeSpec{
-					Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: whitespace, Present: true}},
+				err = completeText(builder, collapsed, typeText{
+					Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: whitespace, Present: true}},
 					Base:   value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
 				})
 				if err != nil {
@@ -43,7 +43,7 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 				}
 				members = []value.TypeID{collapsed, value.BuiltinType(value.PrimitiveString)}
 			}
-			var facets value.FacetSpec
+			var facets facetText
 			if test.pattern != "" {
 				pattern, err := xsdregex.Compile(test.pattern)
 				if err != nil {
@@ -55,7 +55,7 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 			if err != nil {
 				b.Fatalf("Reserve() error = %v", err)
 			}
-			err = builder.Complete(id, value.TypeSpec{
+			err = completeText(builder, id, typeText{
 				Union: members,
 				Base:  value.NoType, ListItem: value.NoType,
 				Facets: facets,

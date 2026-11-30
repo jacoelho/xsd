@@ -15,7 +15,7 @@ import (
 // here, so each kind records its expected path only as a comment.
 type enumerationKind struct {
 	name string
-	spec func(literals []value.LiteralSpec) value.TypeSpec
+	spec func(literals []literalText) typeText
 	// collapse reports whether a value padded with spaces still matches.
 	collapse bool
 	// covered lists sizes BenchmarkAuditStringEnumerationValidation measures.
@@ -36,10 +36,10 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 		{
 			// Raw path: preserved string with only the enumeration facet.
 			name: "string_preserve",
-			spec: func(literals []value.LiteralSpec) value.TypeSpec {
-				return value.TypeSpec{
+			spec: func(literals []literalText) typeText {
+				return typeText{
 					Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-					Facets: value.FacetSpec{Enumeration: literals},
+					Facets: facetText{Enumeration: literals},
 				}
 			},
 			covered: []int{8, 32, 1024},
@@ -47,10 +47,10 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 		{
 			// Typed path: collapse whitespace.
 			name: "token",
-			spec: func(literals []value.LiteralSpec) value.TypeSpec {
-				return value.TypeSpec{
+			spec: func(literals []literalText) typeText {
+				return typeText{
 					Base: token, ListItem: value.NoType,
-					Facets: value.FacetSpec{Enumeration: literals},
+					Facets: facetText{Enumeration: literals},
 				}
 			},
 			collapse: true,
@@ -58,10 +58,10 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 		{
 			// Raw path: preserved string with a second facet beside the enumeration.
 			name: "string_maxlen",
-			spec: func(literals []value.LiteralSpec) value.TypeSpec {
-				return value.TypeSpec{
+			spec: func(literals []literalText) typeText {
+				return typeText{
 					Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-					Facets: value.FacetSpec{
+					Facets: facetText{
 						Enumeration: literals,
 						MaxLength:   value.CardinalityFacet{Value: 64, Present: true},
 					},
@@ -71,10 +71,10 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 		{
 			// Typed path: a non-string primitive.
 			name: "anyuri",
-			spec: func(literals []value.LiteralSpec) value.TypeSpec {
-				return value.TypeSpec{
+			spec: func(literals []literalText) typeText {
+				return typeText{
 					Base: anyURI, ListItem: value.NoType,
-					Facets: value.FacetSpec{Enumeration: literals},
+					Facets: facetText{Enumeration: literals},
 				}
 			},
 			collapse: true,
@@ -116,7 +116,7 @@ func BenchmarkEnumerationKindValidation(b *testing.B) {
 func BenchmarkEnumerationKindCompile(b *testing.B) {
 	for _, kind := range enumerationKinds(b) {
 		for _, size := range enumerationKindSizes {
-			spec := kind.spec(auditStringLiteralSpecs(auditStringEnumerationLiterals(size, "short")))
+			spec := kind.spec(auditStringLiteralTexts(auditStringEnumerationLiterals(size, "short")))
 			b.Run(fmt.Sprintf("%s/n_%d", kind.name, size), func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
@@ -125,7 +125,7 @@ func BenchmarkEnumerationKindCompile(b *testing.B) {
 					if err != nil {
 						b.Fatalf("Reserve() error = %v", err)
 					}
-					if err := builder.Complete(id, spec); err != nil {
+					if err := completeText(builder, id, spec); err != nil {
 						b.Fatal(err)
 					}
 					if _, err := sealAll(builder); err != nil {
@@ -145,7 +145,7 @@ func enumerationKindProgram(tb testing.TB, kind enumerationKind, size int) (*val
 	if err != nil {
 		tb.Fatalf("Reserve() error = %v", err)
 	}
-	if err = builder.Complete(id, kind.spec(auditStringLiteralSpecs(values))); err != nil {
+	if err = completeText(builder, id, kind.spec(auditStringLiteralTexts(values))); err != nil {
 		tb.Fatalf("%s n=%d: %v", kind.name, size, err)
 	}
 	program, err := sealAll(builder)

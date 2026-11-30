@@ -19,8 +19,8 @@ func TestOrderedFacetsRejectIncomparableValues(t *testing.T) {
 	} {
 		for _, facet := range []string{"minInclusive", "minExclusive", "maxInclusive", "maxExclusive"} {
 			t.Run(test.name+"/"+facet, func(t *testing.T) {
-				literal := value.BoundFacet{Present: true, Lexical: test.bound, Type: value.NoType}
-				var facets value.FacetSpec
+				literal := value.BoundText{Present: true, Lexical: test.bound}
+				var facets value.FacetText
 				switch facet {
 				case "minInclusive":
 					facets.MinInclusive = literal
@@ -36,7 +36,7 @@ func TestOrderedFacetsRejectIncomparableValues(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Reserve() error = %v", err)
 				}
-				err = builder.Complete(id, atomicFacetType(test.primitive, facets))
+				err = value.CompleteText(builder, id, atomicFacetType(test.primitive, facets))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -69,8 +69,8 @@ func TestOrderedMixedTimezoneBoundsDefiniteOrder(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	var ids [4]value.TypeID
 	for i, test := range cases {
-		bound := value.BoundFacet{Lexical: test.bound, Type: value.NoType, Present: true}
-		var facets value.FacetSpec
+		bound := value.BoundText{Lexical: test.bound, Present: true}
+		var facets value.FacetText
 		if test.lower {
 			facets.MinInclusive = bound
 		} else {
@@ -80,7 +80,7 @@ func TestOrderedMixedTimezoneBoundsDefiniteOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if completionErr := builder.Complete(id, atomicFacetType(value.PrimitiveDateTime, facets)); completionErr != nil {
+		if completionErr := value.CompleteText(builder, id, atomicFacetType(value.PrimitiveDateTime, facets)); completionErr != nil {
 			t.Fatal(completionErr)
 		}
 		ids[i] = id

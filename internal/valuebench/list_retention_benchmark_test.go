@@ -14,12 +14,12 @@ func BenchmarkProgramListRetention(b *testing.B) {
 		b.Run(fmt.Sprintf("%dKiB", size>>10), func(b *testing.B) {
 			input := strings.Repeat("a ", size/2)
 			b.Run("plain", func(b *testing.B) {
-				program, id := benchmarkListProgram(b, value.FacetSpec{})
+				program, id := benchmarkListProgram(b, facetText{})
 				benchmarkListRetention(b, program, id, input, nil)
 			})
 			b.Run("direct-singleton-enum", func(b *testing.B) {
-				program, id := benchmarkListProgram(b, value.FacetSpec{
-					Enumeration: []value.LiteralSpec{{Lexical: "a", Type: value.NoType}},
+				program, id := benchmarkListProgram(b, facetText{
+					Enumeration: []literalText{{Lexical: "a"}},
 				})
 				benchmarkListRetention(b, program, id, input, value.ErrFacet)
 			})
@@ -31,10 +31,10 @@ func BenchmarkProgramListRetention(b *testing.B) {
 	}
 }
 
-func benchmarkListProgram(b *testing.B, facets value.FacetSpec) (*value.Program, value.TypeID) {
+func benchmarkListProgram(b *testing.B, facets facetText) (*value.Program, value.TypeID) {
 	b.Helper()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	spec := value.TypeSpec{
+	spec := typeText{
 		Base:     value.NoType,
 		ListItem: value.BuiltinType(value.PrimitiveString),
 		Facets:   facets,
@@ -43,7 +43,7 @@ func benchmarkListProgram(b *testing.B, facets value.FacetSpec) (*value.Program,
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, spec)
+	err = completeText(builder, id, spec)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(listID, value.TypeSpec{
+	err = completeText(builder, listID, typeText{
 		Base:     value.NoType,
 		ListItem: value.BuiltinType(value.PrimitiveString),
 	})
@@ -72,7 +72,7 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(innerID, value.TypeSpec{
+	err = completeText(builder, innerID, typeText{
 		Base:     value.NoType,
 		ListItem: value.NoType,
 		Union:    []value.TypeID{listID, value.BuiltinType(value.PrimitiveString)},
@@ -84,13 +84,12 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(outerID, value.TypeSpec{
+	err = completeText(builder, outerID, typeText{
 		Base:     value.NoType,
 		ListItem: value.NoType,
 		Union:    []value.TypeID{innerID},
-		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{{
+		Facets: facetText{Enumeration: []literalText{{
 			Lexical: "a",
-			Type:    value.NoType,
 		}}},
 	})
 	if err != nil {

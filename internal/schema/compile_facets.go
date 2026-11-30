@@ -11,7 +11,7 @@ import (
 
 // compileFacetChildren admits source facet syntax and records one local facet
 // step in the draft's value specification. value.Builder admits each bound and enumeration literal
-// against the base (AdmitBoundLiteral, Validate); effective inheritance, bound
+// against the base (AdmitBound, AdmitEnumeration); effective inheritance, bound
 // ordering, and fixed-facet derivation are owned by value.Builder.Complete.
 func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft, base SimpleTypeID) error {
 	state := compiledFacetState{unavailable: c.rt.simpleTypeUnavailable[base]}
@@ -42,7 +42,7 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 }
 
 type compiledFacetState struct {
-	valueEnumeration []value.LiteralSpec
+	valueEnumeration []value.EnumerationLiteral
 	valuePatterns    []*value.Pattern
 	stepFacets       value.FacetMask
 	// unavailable marks a base lost to optional-import recovery. Bound and
@@ -161,10 +161,11 @@ func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, bas
 	if state.unavailable {
 		return nil
 	}
-	if err := c.rt.valueBuilder.AdmitBoundLiteral(base, facet.flag, facet.value); err != nil {
+	literal, err := c.rt.valueBuilder.AdmitBound(base, facet.flag, facet.value)
+	if err != nil {
 		return withSchemaCompileLocation(child, c.facetValueError(facet.value, err))
 	}
-	setValueBoundFacet(&st.spec.Facets, facet, value.LiteralSpec{Lexical: facet.value, Type: base})
+	setValueBoundFacet(&st.spec.Facets, facet, literal)
 	return nil
 }
 
@@ -193,8 +194,7 @@ func setValueCardinalityFacet(f *value.FacetSpec, flag value.FacetMask, size uin
 	}
 }
 
-func setValueBoundFacet(f *value.FacetSpec, facet facetInput, literal value.LiteralSpec) {
-	bound := value.BoundFacet{LiteralSpec: literal, Present: true}
+func setValueBoundFacet(f *value.FacetSpec, facet facetInput, bound value.BoundLiteral) {
 	switch facet.flag {
 	case value.FacetMinInclusive:
 		f.MinInclusive = bound
@@ -212,25 +212,10 @@ func setValueBoundFacet(f *value.FacetSpec, facet facetInput, literal value.Lite
 	}
 }
 
-func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, resolve value.QNameResolver) (value.LiteralSpec, error) {
-	_, names, err := c.validateValue(base, lexical, resolve, value.NeedCanonical|value.NeedIdentity)
+func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, resolve value.QNameResolver) (value.EnumerationLiteral, error) {
+	literal, err := c.rt.valueBuilder.AdmitEnumeration(base, lexical, c.valueResolver(resolve))
 	if err != nil {
-		return value.LiteralSpec{}, c.facetValueError(lexical, err)
-	}
-	literal := value.LiteralSpec{
-		Lexical: lexical,
-		Type:    base,
-		Resolver: value.Resolver{Notation: func(namespace, local string) bool {
-			q, ok := c.rt.lookupQName(namespace, local)
-			return ok && c.rt.notationDeclared(q)
-		}},
-	}
-	if len(names) != 0 {
-		replay, replayErr := newValueConstraintNameReplay(names)
-		if replayErr != nil {
-			return value.LiteralSpec{}, c.facetValueError(lexical, replayErr)
-		}
-		literal.Resolver.QName = replay.ResolveQName
+		return value.EnumerationLiteral{}, c.facetValueError(lexical, err)
 	}
 	return literal, nil
 }

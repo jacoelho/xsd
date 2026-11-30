@@ -30,46 +30,46 @@ func TestDocumentIdentityProjectionAcrossShapes(t *testing.T) {
 	}
 	id, idref, idrefs := builtin("ID"), builtin("IDREF"), builtin("IDREFS")
 	integer, str := builtin("int"), builtin("string")
-	restrictAtomic := func(base value.TypeID, facets value.FacetSpec) value.TypeID {
-		return completeCanonicalProjectionType(t, builder, value.TypeSpec{
+	restrictAtomic := func(base value.TypeID, facets value.FacetText) value.TypeID {
+		return completeCanonicalProjectionType(t, builder, value.TypeText{
 			Base: base, ListItem: value.NoType, Facets: facets,
 		})
 	}
 	listOf := func(item value.TypeID) value.TypeID {
-		return completeCanonicalProjectionType(t, builder, value.TypeSpec{
+		return completeCanonicalProjectionType(t, builder, value.TypeText{
 			Base: value.NoType, ListItem: item,
 		})
 	}
 	unionOf := func(members ...value.TypeID) value.TypeID {
-		return completeCanonicalProjectionType(t, builder, value.TypeSpec{
+		return completeCanonicalProjectionType(t, builder, value.TypeText{
 			Base: value.NoType, ListItem: value.NoType, Union: members,
 		})
 	}
-	restrictedID := restrictAtomic(id, value.FacetSpec{})
-	restrictedIDREF := restrictAtomic(idref, value.FacetSpec{})
-	patternID := restrictAtomic(id, value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}})
-	pairOfIDREFS := completeCanonicalProjectionType(t, builder, value.TypeSpec{
+	restrictedID := restrictAtomic(id, value.FacetText{})
+	restrictedIDREF := restrictAtomic(idref, value.FacetText{})
+	patternID := restrictAtomic(id, value.FacetText{Patterns: [][]*value.Pattern{{pattern}}})
+	pairOfIDREFS := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: idrefs, ListItem: value.NoType,
-		Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}},
+		Facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}},
 	})
 	idUnion := unionOf(patternID, idref)
 	refList := listOf(idref)
 	idList := listOf(id)
-	singleIDList := completeCanonicalProjectionType(t, builder, value.TypeSpec{
+	singleIDList := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: idList, ListItem: value.NoType,
-		Facets: value.FacetSpec{MaxLength: value.CardinalityFacet{Value: 1, Present: true}},
+		Facets: value.FacetText{MaxLength: value.CardinalityFacet{Value: 1, Present: true}},
 	})
 	shapes := map[string]value.TypeID{
 		"union(patternID,IDREF)": idUnion,
-		"restriction of union(patternID,IDREF)": completeCanonicalProjectionType(t, builder, value.TypeSpec{
-			Base: idUnion, ListItem: value.NoType, Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{unionPattern}}},
+		"restriction of union(patternID,IDREF)": completeCanonicalProjectionType(t, builder, value.TypeText{
+			Base: idUnion, ListItem: value.NoType, Facets: value.FacetText{Patterns: [][]*value.Pattern{{unionPattern}}},
 		}),
 		// A member rejected after collecting item projections must not leak them.
 		"union(IDREFS length 2,string)":           unionOf(pairOfIDREFS, str),
 		"union(maxLength 1 list(ID),list(IDREF))": unionOf(singleIDList, refList),
-		"restriction of list(IDREF)": completeCanonicalProjectionType(t, builder, value.TypeSpec{
+		"restriction of list(IDREF)": completeCanonicalProjectionType(t, builder, value.TypeText{
 			Base: refList, ListItem: value.NoType,
-			Facets: value.FacetSpec{MaxLength: value.CardinalityFacet{Value: 3, Present: true}},
+			Facets: value.FacetText{MaxLength: value.CardinalityFacet{Value: 3, Present: true}},
 		}),
 		"ID":                             id,
 		"restriction of ID":              restrictedID,

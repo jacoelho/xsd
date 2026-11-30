@@ -107,9 +107,6 @@ const (
 	msgUnionLengthForbidden  = "length facets are not valid on union types"
 	msgInvalidOrderedBounds  = "ordered facet bounds are invalid"
 	msgTypeMetadata          = "type %d: %w"
-	msgBoundValue            = "bound %q: %w"
-	msgIncompatibleBound     = "bound %q has an incompatible value type"
-	msgEnumerationValue      = "enumeration %q: %w"
 )
 
 // Effective facets and restrictions retain ErrFacet classification.
@@ -138,7 +135,6 @@ const (
 	errLengthRequiresBaseMaxLength    facetError    = "length requires an inherited maxLength with the same value"
 	errLowerBoundLoosensBase          facetError    = "lower ordered facet cannot loosen base restriction"
 	errUpperBoundLoosensBase          facetError    = "upper ordered facet cannot loosen base restriction"
-	errEnumerationLoosensBase         facetError    = "enumeration facet cannot loosen base restriction"
 	errFixedWhitespaceChanges         facetError    = "fixed whiteSpace facet cannot change"
 	errFixedCardinalityChanges        facetError    = "fixed cardinality facet cannot change"
 	errFixedOrderedChanges            facetError    = "fixed ordered facet cannot change"

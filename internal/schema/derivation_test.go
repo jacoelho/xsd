@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/xsdregex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -562,12 +563,22 @@ func fixtureSimpleTypeSpec(d simpleTypeDerivation) value.TypeSpec {
 			spec.Union = d.Union
 		}
 		if d.UnionHasFacets {
-			spec.Facets.Enumeration = []value.LiteralSpec{{Lexical: "x", Type: value.NoType}}
+			spec.Facets = fixtureFacetStep()
 		}
 	case value.List:
 		panic("list fixture types are not supported")
 	}
 	return spec
+}
+
+// fixtureFacetStep is a facet step every variety admits, for a type that
+// only has to declare one.
+func fixtureFacetStep() value.FacetSpec {
+	pattern, err := xsdregex.Compile("x")
+	if err != nil {
+		panic(err)
+	}
+	return value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}}
 }
 
 func fixtureComplexTypes(in []complexTypeDerivation) []complexTypeMetadata {

@@ -23,10 +23,10 @@ func BenchmarkSimplePatternVariableNoMatchGroupScratch(b *testing.B) {
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, value.TypeSpec{
+	err = completeText(builder, id, typeText{
 		Base:     value.BuiltinType(value.PrimitiveString),
 		ListItem: value.NoType,
-		Facets:   value.FacetSpec{Patterns: [][]*value.Pattern{patterns}},
+		Facets:   facetText{Patterns: [][]*value.Pattern{patterns}},
 	})
 	if err != nil {
 		b.Fatal(err)

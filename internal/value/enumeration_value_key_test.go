@@ -16,7 +16,7 @@ type valueSpacePair struct {
 
 type valueSpaceKind struct {
 	name   string
-	specs  func(t *testing.T) []TypeSpec // base chain; the last spec receives the enumeration
+	specs  func(t *testing.T) []TypeText // base chain; the last spec receives the enumeration
 	filler func(i int) string            // distinct values equal to no pair member
 	pairs  []valueSpacePair
 }
@@ -39,14 +39,14 @@ var valueSpaceResolver = Resolver{
 }
 
 // builtinRestriction is a restriction of a builtin.
-func builtinRestriction(local string) func(*testing.T) []TypeSpec {
-	return func(t *testing.T) []TypeSpec {
+func builtinRestriction(local string) func(*testing.T) []TypeText {
+	return func(t *testing.T) []TypeText {
 		t.Helper()
 		base, ok := builtinTypeID(local)
 		if !ok {
 			t.Fatalf("no builtin %s", local)
 		}
-		return []TypeSpec{{Base: base, ListItem: NoType}}
+		return []TypeText{{Base: base, ListItem: NoType}}
 	}
 }
 
@@ -54,9 +54,9 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 	t.Helper()
 	decimal, _ := builtinTypeID("decimal")
 	dateTime, _ := builtinTypeID("dateTime")
-	listOf := func(item TypeID) func(*testing.T) []TypeSpec {
-		return func(*testing.T) []TypeSpec {
-			return []TypeSpec{{
+	listOf := func(item TypeID) func(*testing.T) []TypeText {
+		return func(*testing.T) []TypeText {
+			return []TypeText{{
 				ListItem: item, Base: NoType,
 			}}
 		}
@@ -146,10 +146,10 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 		}},
 		// Distinct kinds whose value fields coincide: only the kind separates
 		// their keys.
-		{name: "temporal union", specs: func(*testing.T) []TypeSpec {
+		{name: "temporal union", specs: func(*testing.T) []TypeText {
 			gYear, _ := builtinTypeID("gYear")
 			date, _ := builtinTypeID("date")
-			return []TypeSpec{{
+			return []TypeText{{
 				Union: []TypeID{dateTime, date, gYear},
 				Base:  NoType, ListItem: NoType,
 			}}
@@ -158,17 +158,17 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 		}},
 		// Mixed with decimal, base64 groups are value-keyed rather than
 		// text-keyed.
-		{name: "base64 union", specs: func(*testing.T) []TypeSpec {
+		{name: "base64 union", specs: func(*testing.T) []TypeText {
 			base64, _ := builtinTypeID("base64Binary")
-			return []TypeSpec{{
+			return []TypeText{{
 				Union: []TypeID{decimal, base64},
 				Base:  NoType, ListItem: NoType,
 			}}
 		}, filler: func(i int) string { return fmt.Sprintf("%d.5", i) }, pairs: []valueSpacePair{
 			{"AQID", "AQ ID", true}, {"AQID", "AQIE", false}, {"1.0", "1", true}, {"QUJD", "QUJ D", true},
 		}},
-		{name: "union", specs: func(*testing.T) []TypeSpec {
-			return []TypeSpec{{
+		{name: "union", specs: func(*testing.T) []TypeText {
+			return []TypeText{{
 				Union: []TypeID{dateTime, decimal, builtinString},
 				Base:  NoType, ListItem: NoType,
 			}}
@@ -257,9 +257,9 @@ func valueSpaceEnumeration(t *testing.T, kind valueSpaceKind, literals []string)
 		specs = append(specs, restricted)
 	}
 	restricted = specs[len(specs)-1]
-	restricted.Facets.Enumeration = make([]LiteralSpec, len(literals))
+	restricted.Facets.Enumeration = make([]LiteralText, len(literals))
 	for i, literal := range literals {
-		restricted.Facets.Enumeration[i] = LiteralSpec{Lexical: literal, Type: NoType, Resolver: valueSpaceResolver}
+		restricted.Facets.Enumeration[i] = LiteralText{Lexical: literal, Resolver: valueSpaceResolver}
 	}
 	specs[len(specs)-1] = restricted
 	program, ids := testEnumerationChain(t, specs...)
@@ -308,9 +308,9 @@ func TestEnumerationValueKeyLookupAllocatesNothingForLongKeys(t *testing.T) {
 		return ExpandedName{Namespace: namespace, Local: local}, true
 	}}
 	specs := builtinRestriction("QName")(t)
-	literals := make([]LiteralSpec, enumerationIndexMinLiterals+1)
+	literals := make([]LiteralText, enumerationIndexMinLiterals+1)
 	for i := range literals {
-		literals[i] = LiteralSpec{Lexical: fmt.Sprintf("a:l%d", i), Type: NoType, Resolver: resolver}
+		literals[i] = LiteralText{Lexical: fmt.Sprintf("a:l%d", i), Resolver: resolver}
 	}
 	specs[0].Facets.Enumeration = literals
 	program, ids := testEnumerationChain(t, specs...)

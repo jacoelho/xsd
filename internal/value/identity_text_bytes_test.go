@@ -16,11 +16,11 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 		}
 		return id
 	}
-	complete := func(spec value.TypeSpec) value.TypeID {
+	complete := func(spec value.TypeText) value.TypeID {
 		return completeCanonicalProjectionType(t, builder, spec)
 	}
 	listOf := func(item string) value.TypeID {
-		return complete(value.TypeSpec{Base: value.NoType, ListItem: builtin(item)})
+		return complete(value.TypeText{Base: value.NoType, ListItem: builtin(item)})
 	}
 	type shape struct {
 		name     string
@@ -69,7 +69,7 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 	}
 	shapes = append(shapes, shape{
 		name: "union(list(int),string)",
-		id: complete(value.TypeSpec{
+		id: complete(value.TypeText{
 			Base: value.NoType, ListItem: value.NoType,
 			Union: []value.TypeID{listOf("int"), builtin("string")},
 		}),

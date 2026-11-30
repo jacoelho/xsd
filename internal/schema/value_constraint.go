@@ -206,56 +206,6 @@ type resolvedValueName struct {
 	Local   string
 }
 
-// valueConstraintNameReplay replays QName resolution proofs captured while
-// validating a value constraint.
-type valueConstraintNameReplay struct {
-	entries []resolvedValueName
-	used    []bool
-}
-
-// newValueConstraintNameReplay validates resolved QName proof entries and
-// returns replay state for datatype validation.
-func newValueConstraintNameReplay(entries []resolvedValueName) (valueConstraintNameReplay, error) {
-	seen := make(map[string]resolvedValueName, len(entries))
-	for _, entry := range entries {
-		parts, valid := resolvedValueNameLexicalParts(entry.Lexical)
-		if !valid || entry.Local != parts.Local {
-			return valueConstraintNameReplay{}, newBuildDefect("resolved name proof is not deterministic")
-		}
-		prev, ok := seen[entry.Lexical]
-		if !ok {
-			seen[entry.Lexical] = entry
-			continue
-		}
-		if prev.NS != entry.NS || prev.Local != entry.Local {
-			return valueConstraintNameReplay{}, newBuildDefect("resolved name proof is not deterministic")
-		}
-	}
-	return valueConstraintNameReplay{
-		entries: entries,
-		used:    make([]bool, len(entries)),
-	}, nil
-}
-
-// ResolveQName replays one captured QName resolution.
-func (r *valueConstraintNameReplay) ResolveQName(lexical string) (value.ExpandedName, bool) {
-	parts, ok := resolvedValueNameLexicalParts(lexical)
-	if !ok {
-		return value.ExpandedName{}, false
-	}
-	for i, resolved := range r.entries {
-		if r.used[i] || resolved.Lexical != lexical {
-			continue
-		}
-		if resolved.Local != parts.Local {
-			return value.ExpandedName{}, false
-		}
-		r.used[i] = true
-		return value.ExpandedName{Namespace: resolved.NS, Local: resolved.Local}, true
-	}
-	return value.ExpandedName{}, false
-}
-
 func resolvedValueNameLexicalParts(lexical string) (lex.QName, bool) {
 	return lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
 }

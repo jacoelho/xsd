@@ -123,7 +123,7 @@ func BenchmarkAuditBase64NonEnumeration(b *testing.B) {
 func BenchmarkAuditStringEnumerationCompile(b *testing.B) {
 	for _, size := range []int{32, 512, 1024} {
 		for _, shape := range []string{"short", "commonprefix"} {
-			literals := auditStringLiteralSpecs(auditStringEnumerationLiterals(size, shape))
+			literals := auditStringLiteralTexts(auditStringEnumerationLiterals(size, shape))
 			b.Run(fmt.Sprintf("n=%d/%s", size, shape), func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
@@ -132,9 +132,9 @@ func BenchmarkAuditStringEnumerationCompile(b *testing.B) {
 					if reserveErr != nil {
 						b.Fatalf("Reserve() error = %v", reserveErr)
 					}
-					if err := builder.Complete(reservedID, value.TypeSpec{
+					if err := completeText(builder, reservedID, typeText{
 						Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-						Facets: value.FacetSpec{Enumeration: literals},
+						Facets: facetText{Enumeration: literals},
 					}); err != nil {
 						b.Fatal(err)
 					}
@@ -155,9 +155,9 @@ func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*valu
 	if err != nil {
 		tb.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, value.TypeSpec{
+	err = completeText(builder, id, typeText{
 		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-		Facets: value.FacetSpec{Enumeration: auditStringLiteralSpecs(values)},
+		Facets: facetText{Enumeration: auditStringLiteralTexts(values)},
 	})
 	if err != nil {
 		tb.Fatal(err)
@@ -172,19 +172,19 @@ func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*valu
 func auditBase64EnumerationProgram(tb testing.TB, payloadSize, groupSize int) (*value.Program, value.TypeID, []string) {
 	tb.Helper()
 	values := make([]string, groupSize)
-	literals := make([]value.LiteralSpec, groupSize)
+	literals := make([]literalText, groupSize)
 	for i := range values {
 		values[i] = auditBase64Value(payloadSize, i)
-		literals[i] = value.LiteralSpec{Lexical: values[i], Type: value.NoType}
+		literals[i] = literalText{Lexical: values[i]}
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		tb.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, value.TypeSpec{
+	err = completeText(builder, id, typeText{
 		Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
-		Facets: value.FacetSpec{Enumeration: literals},
+		Facets: facetText{Enumeration: literals},
 	})
 	if err != nil {
 		tb.Fatal(err)
@@ -211,10 +211,10 @@ func auditStringEnumerationLiterals(size int, shape string) []string {
 	return values
 }
 
-func auditStringLiteralSpecs(values []string) []value.LiteralSpec {
-	literals := make([]value.LiteralSpec, len(values))
+func auditStringLiteralTexts(values []string) []literalText {
+	literals := make([]literalText, len(values))
 	for i, lexical := range values {
-		literals[i] = value.LiteralSpec{Lexical: lexical, Type: value.NoType}
+		literals[i] = literalText{Lexical: lexical}
 	}
 	return literals
 }

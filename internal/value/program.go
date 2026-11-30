@@ -18,32 +18,47 @@ type Pattern = xsdregex.Pattern
 // non-negative facet value.
 type CardinalityFacet = facetCardinalityValue
 
-// LiteralSpec is a source lexical value used by a bound or enumeration facet.
-// Type selects the value space that owns the literal. NoType means the
-// containing type. Resolver is used once while completing the type and is not
-// retained in the sealed program.
-type LiteralSpec struct {
-	Resolver Resolver
-	Lexical  string
-	Type     TypeID
+// EnumerationLiteral is an enumeration facet value that a Builder admitted
+// against a restriction base (Builder.AdmitEnumeration). Only Complete of a
+// restriction of that base, on that builder, accepts it. The zero value was
+// admitted against nothing.
+type EnumerationLiteral struct {
+	admission    literalAdmission
+	value        parsedValue
+	lexicalBytes int
 }
 
-// BoundFacet is an optional ordered facet literal.
-type BoundFacet struct {
-	LiteralSpec
+// BoundLiteral is an ordered-bound facet value that a Builder admitted
+// against a restriction base for one facet (Builder.AdmitBound). Only
+// Complete of a restriction of that base, on that builder, accepts it, and
+// only in the field of that facet. The zero value is an absent bound.
+type BoundLiteral struct {
+	bound        *boundValue
+	admission    literalAdmission
+	lexicalBytes int
+	facet        FacetMask
+}
 
-	Present bool
+// literalAdmission records which builder admitted a facet literal, against
+// which base, and how many Truncate calls the builder had run: a later
+// Truncate may have given the ID of a user base to another type.
+type literalAdmission struct {
+	builder     *Builder
+	base        TypeID
+	truncations uint32
 }
 
 // FacetSpec is the temporary source form of a type's facets. Patterns in one
-// group are ORed; groups inherited from a base type are ANDed.
+// group are ORed; groups inherited from a base type are ANDed. Bounds and
+// enumeration values are literals the builder admitted against the
+// restriction base, so only a restriction can hold them.
 type FacetSpec struct {
 	Patterns       [][]*Pattern
-	Enumeration    []LiteralSpec
-	MinInclusive   BoundFacet
-	MaxExclusive   BoundFacet
-	MinExclusive   BoundFacet
-	MaxInclusive   BoundFacet
+	Enumeration    []EnumerationLiteral
+	MinInclusive   BoundLiteral
+	MaxExclusive   BoundLiteral
+	MinExclusive   BoundLiteral
+	MaxInclusive   BoundLiteral
 	MinLength      CardinalityFacet
 	FractionDigits CardinalityFacet
 	TotalDigits    CardinalityFacet
@@ -105,8 +120,8 @@ const (
 //
 // The base, list item and union members of a committed type are committed
 // types, and those references form no cycle: Complete commits a type only
-// after the types it names, nothing changes the builder while a Complete
-// runs, and Truncate removes no type a remaining type names.
+// after the types it names, and Truncate removes no type a remaining type
+// names.
 type Builder struct {
 	program *Program
 	// forwardReferrer[i] is the lowest ID among the committed types below
@@ -117,7 +132,8 @@ type Builder struct {
 	// scratch is the matcher storage of every evaluation the builder runs, so
 	// a literal allocates none of its own.
 	scratch Scratch
-	// patternTotal is the only compile-time pattern account; Validate and Complete charge every evaluation to it.
+	// patternTotal is the only compile-time pattern account; every literal
+	// evaluation is charged to it.
 	patternTotal        PatternAccount
 	maxStorage          uint64
 	storageUsed         uint64
@@ -126,16 +142,14 @@ type Builder struct {
 	prepaidSlots        int
 	// issued counts every user-type ID Reserve has issued, including IDs
 	// Truncate removed, so removal never raises the MaxTypes headroom.
-	issued   uint64
-	maxTypes uint32
-	// completing is set while Complete runs its resolver callbacks.
-	completing bool
+	issued      uint64
+	maxTypes    uint32
+	truncations uint32
 }
 
-// mutable reports whether b accepts changes: it is unsealed and no Complete
-// is running.
+// mutable reports whether b accepts changes: it is unsealed.
 func (b *Builder) mutable() bool {
-	return b != nil && b.program != nil && !b.program.sealed && !b.completing
+	return b != nil && b.program != nil && !b.program.sealed
 }
 
 // NewBuilder creates a value-program builder. All XSD simple builtins occupy
@@ -171,7 +185,7 @@ func NewBuilder(options BuilderOptions) *Builder {
 // Reserve allocates one user-type ID, stable until a Truncate at or below it.
 // The slot remains incomplete until Complete succeeds; builtins occupy the
 // fixed prefix below this ID. Reserve fails with ErrMetadata on a sealed
-// builder and while a Complete runs.
+// builder.
 func (b *Builder) Reserve() (TypeID, error) {
 	if !b.mutable() {
 		return NoType, ErrMetadata
@@ -199,8 +213,9 @@ func (b *Builder) Reserve() (TypeID, error) {
 // which moves to ID next; NoType keeps none. Reserve then issues the ID after
 // the last remaining type. Truncate refunds no charge: the slot, storage,
 // construction and pattern charges of the removed types stay spent, and they
-// still count against MaxTypes. Truncate fails with ErrMetadata on a sealed
-// builder, while a Complete runs, when next is a builtin ID or past the user
+// still count against MaxTypes. Every literal admitted against a user type
+// before a Truncate is refused by Complete after it. Truncate fails with
+// ErrMetadata on a sealed builder, when next is a builtin ID or past the user
 // types the builder holds, when a removed slot or keep is not committed, since
 // a reserved slot has a caller still completing it, when keep is below next
 // or past the user types, when keep's base, list item or a union member is
@@ -231,6 +246,7 @@ func (b *Builder) Truncate(next, keep TypeID) error {
 	b.program.types = b.program.types[:last]
 	b.program.complete = b.program.complete[:last]
 	b.forwardReferrer = b.forwardReferrer[:last]
+	b.truncations++
 	return nil
 }
 
@@ -294,17 +310,14 @@ func (b *Builder) ReserveCapacity(userTypes int) error {
 }
 
 // Complete validates and installs one reserved type. Its base, list item and
-// union members must already be committed, allowing literals to be validated
-// before sealing.
-//
-// The storage charge is taken before facet literals run resolver callbacks.
-// Those callbacks may inspect this provisional record but not change the
-// builder: Reserve, ReserveCapacity, Complete, Truncate and SealKeeping fail
-// with ErrMetadata until Complete returns. If Complete fails or panics, it
-// refunds its charge and returns the slot to reserved, where it is
-// unavailable to lookups and may be completed again.
+// union members must already be committed, and this builder must have
+// admitted each bound and enumeration literal against spec.Base, a bound for
+// the facet that holds it; otherwise Complete returns ErrMetadata. Complete
+// evaluates no text and runs no caller code. When it fails, the slot stays
+// reserved, where it is unavailable to lookups and may be completed again, and
+// no storage is charged.
 func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
-	i, err := b.prepareType(id, spec)
+	i, depth, err := b.prepareType(id, spec)
 	if err != nil {
 		return err
 	}
@@ -319,36 +332,21 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	if d.variety == Atomic && d.carriers == carriesID|carriesIDREF {
 		return ErrMetadata
 	}
-	d.dependencyDepth = b.program.types[i].dependencyDepth
-	b.program.types[i] = d
-	// Make the current record visible while compiling self-typed facet
-	// literals. Facets are not installed until compileFacets returns.
-	b.program.complete[i] = completionInProgress
-	b.completing = true
-	b.storageUsed += charge
-	defer func() {
-		b.completing = false
-		if b.program.complete[i] != completionCommitted {
-			b.program.types[i] = typeDef{}
-			b.program.complete[i] = completionReserved
-			b.storageUsed -= charge
-		}
-	}()
-	inherited, err := b.program.compileFacets(id, spec.Facets, b.constructionLimits(), &b.scratch)
+	d.dependencyDepth = depth
+	inherited, err := b.program.compileFacets(&d, spec.Facets)
 	if err != nil {
 		return err
 	}
-	if inherited > b.maxStorage-b.storageUsed {
+	if inherited > b.maxStorage-b.storageUsed-charge {
 		return ErrStorageLimit
 	}
-	b.storageUsed += inherited
-	charge += inherited
-	committed := &b.program.types[i]
-	committed.needsQName = b.program.typeNeedsQName(committed)
-	committed.needsQNameKnown = true
-	committed.inputs = inputRequirements(committed)
+	d.needsQName = b.program.typeNeedsQName(&d)
+	d.needsQNameKnown = true
+	d.inputs = inputRequirements(&d)
+	b.program.types[i] = d
 	b.program.complete[i] = completionCommitted
-	b.recordForwardReferences(id, committed)
+	b.storageUsed += charge + inherited
+	b.recordForwardReferences(id, &b.program.types[i])
 	return nil
 }
 
@@ -366,24 +364,64 @@ func (b *Builder) recordForwardReferences(id TypeID, t *typeDef) {
 	}
 }
 
-func (b *Builder) prepareType(id TypeID, spec TypeSpec) (int, error) {
-	i, err := b.reservedTypeIndex(id)
+// prepareType returns the slot of reserved type id and the dependency depth
+// of spec.
+func (b *Builder) prepareType(id TypeID, spec TypeSpec) (slot int, depth uint16, err error) {
+	slot, err = b.reservedTypeIndex(id)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	if !validTypeSpecForm(spec) {
-		return 0, ErrMetadata
+	if !validTypeSpecForm(spec) || !b.admittedLiterals(spec) {
+		return 0, 0, ErrMetadata
 	}
-	coreDepth, err := b.admitCoreDependencies(spec)
+	depth, err = b.admitCoreDependencies(spec)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	var checkedDepth uint16
-	if err := b.recordFacetDependencyDepth(id, spec, &checkedDepth); err != nil {
-		return 0, err
+	return slot, depth, nil
+}
+
+// admission is the record of a literal b admits against base now.
+func (b *Builder) admission(base TypeID) literalAdmission {
+	return literalAdmission{builder: b, base: base, truncations: b.truncations}
+}
+
+// admitted reports whether a is an admission by b against base that still
+// names the type it was admitted against.
+func (b *Builder) admitted(a literalAdmission, base TypeID) bool {
+	return a.builder == b && a.base == base && (base < BuiltinTypeCount || a.truncations == b.truncations)
+}
+
+// admittedLiterals reports whether b admitted every literal of spec against
+// spec.Base, each bound for the facet that holds it.
+func (b *Builder) admittedLiterals(spec TypeSpec) bool {
+	for _, bound := range spec.Facets.bounds() {
+		if bound.literal.bound != nil && (bound.literal.facet != bound.facet || !b.admitted(bound.literal.admission, spec.Base)) {
+			return false
+		}
 	}
-	b.program.types[i].dependencyDepth = coreDepth
-	return i, nil
+	for i := range spec.Facets.Enumeration {
+		if !b.admitted(spec.Facets.Enumeration[i].admission, spec.Base) {
+			return false
+		}
+	}
+	return true
+}
+
+// facetBound is one bound field of a FacetSpec with the facet it declares.
+type facetBound struct {
+	literal BoundLiteral
+	facet   FacetMask
+}
+
+// bounds returns the four bound fields of f, lower bounds first.
+func (f *FacetSpec) bounds() [4]facetBound {
+	return [4]facetBound{
+		{literal: f.MinInclusive, facet: FacetMinInclusive},
+		{literal: f.MinExclusive, facet: FacetMinExclusive},
+		{literal: f.MaxInclusive, facet: FacetMaxInclusive},
+		{literal: f.MaxExclusive, facet: FacetMaxExclusive},
+	}
 }
 
 // constructionLimits returns the limits of every builder evaluation, all
@@ -414,9 +452,7 @@ func (b *Builder) reservedTypeIndex(id TypeID) (int, error) {
 
 // Admit all core references before checking depth: a later malformed member
 // takes metadata-error priority over an earlier deep member. A self reference
-// fails as metadata because the slot is still reserved. Facet-literal
-// references are depth-checked separately and do not raise the stored core
-// depth.
+// fails as metadata because the slot is still reserved.
 func (b *Builder) admitCoreDependencies(spec TypeSpec) (uint16, error) {
 	depth, err := b.coreReferenceDepth(spec.Base)
 	if err != nil {
@@ -480,8 +516,8 @@ func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {
 // has not removed, and keep[i] marks the type with ID BuiltinTypeCount+i.
 // A type that is not kept keeps its ID but no definition, and validating it
 // returns ErrMetadata. Builtins are always kept, and keep is not retained.
-// SealKeeping fails without consuming the builder while a Complete runs,
-// while any slot is reserved (naming the slot), when keep does
+// SealKeeping fails without consuming the builder while any slot is reserved
+// (naming the slot), when keep does
 // not have one entry per user type, and when a kept type's base, list item or
 // union member is not kept, since evaluation and diagnostics read them.
 func (b *Builder) SealKeeping(keep []bool) (*Program, error) {
@@ -553,50 +589,12 @@ func (b *Builder) verifyComplete() error {
 	return nil
 }
 
-func (b *Builder) recordFacetDependencyDepth(id TypeID, spec TypeSpec, depth *uint16) error {
-	for _, bound := range []BoundFacet{spec.Facets.MinInclusive, spec.Facets.MaxInclusive, spec.Facets.MinExclusive, spec.Facets.MaxExclusive} {
-		if bound.Present {
-			if err := b.recordDependencyDepth(id, bound.Type, depth); err != nil {
-				return err
-			}
-		}
-	}
-	for _, literal := range spec.Facets.Enumeration {
-		if err := b.recordDependencyDepth(id, literal.Type, depth); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (b *Builder) recordDependencyDepth(id, ref TypeID, depth *uint16) error {
-	if ref == NoType || ref < BuiltinTypeCount || ref == id {
-		return nil
-	}
-	t, ok := b.program.typeDef(ref)
-	if !ok {
-		return ErrMetadata
-	}
-	if t.dependencyDepth >= b.program.maxDepth-1 {
-		return ErrLimit
-	}
-	candidate := t.dependencyDepth + 1
-	if candidate > *depth {
-		*depth = candidate
-	}
-	return nil
-}
-
 // completionState exists only during construction; SealKeeping drops the table once
-// every slot is committed. Reserved slots are invisible to lookups. The one
-// slot Complete is working on is in progress: it is visible to evaluation,
-// InputRequirements and typeView (provisional metadata), while queries
-// documented as "completed" require a committed slot.
+// every slot is committed. Reserved slots are invisible to lookups.
 type completionState uint8
 
 const (
 	completionReserved completionState = iota
-	completionInProgress
 	completionCommitted
 )
 
@@ -642,13 +640,9 @@ func typeSpecStorage(spec TypeSpec, members int) (uint64, bool) {
 	if !estimate.addLiterals(spec.Facets.Enumeration) {
 		return 0, false
 	}
-	for _, bound := range []BoundFacet{
-		spec.Facets.MinInclusive,
-		spec.Facets.MaxInclusive,
-		spec.Facets.MinExclusive,
-		spec.Facets.MaxExclusive,
-	} {
-		if bound.Present && !estimate.addCount(uint64(len(bound.Lexical)), 2) {
+	for _, bound := range spec.Facets.bounds() {
+		//nolint:gosec // lexicalBytes is a string length and never negative
+		if bound.literal.bound != nil && !estimate.addCount(uint64(bound.literal.lexicalBytes), 2) {
 			return 0, false
 		}
 	}
@@ -688,9 +682,10 @@ func (e *storageEstimate) addCount(count, size uint64) bool {
 	return e.add(count * size)
 }
 
-func (e *storageEstimate) addLiterals(literals []LiteralSpec) bool {
-	for _, literal := range literals {
-		if !e.add(32) || !e.addCount(uint64(len(literal.Lexical)), 2) {
+func (e *storageEstimate) addLiterals(literals []EnumerationLiteral) bool {
+	for i := range literals {
+		//nolint:gosec // lexicalBytes is a string length and never negative
+		if !e.add(32) || !e.addCount(uint64(literals[i].lexicalBytes), 2) {
 			return false
 		}
 	}
@@ -848,16 +843,10 @@ func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
 	return c
 }
 
-// compileFacets installs the effective facet program of id and returns the
-// storage retained for entries inherited from its base. It evaluates all bound
-// and enumeration literals of the type under one fresh construction work
-// budget, and each literal starts its own pattern budget.
-func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLimits, scratch *Scratch) (uint64, error) {
-	budget, err := newEvaluationBudget(limits)
-	if err != nil {
-		return 0, err
-	}
-	t := &p.types[id-BuiltinTypeCount]
+// compileFacets installs the effective facet program of t, the type being
+// completed, and returns the storage retained for entries inherited from its
+// base.
+func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
 	declared := declaredFacets(source)
 	own := newFacetProgram(source, declared)
 	if !validFacetSpec(source, declared) {
@@ -866,9 +855,8 @@ func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLi
 	if sourceErr := validateFacetSource(*t, source, declared, own); sourceErr != nil {
 		return 0, sourceErr
 	}
-	if batchErr := p.compileFacetBatch(id, t, source, &own, literalEvaluation{budget: &budget, scratch: scratch}); batchErr != nil {
-		return 0, batchErr
-	}
+	compileBounds(source, &own)
+	compileEnumeration(source, &own)
 	facets, inherited, err := p.inheritFacets(t, own)
 	if err != nil {
 		return 0, err
@@ -899,20 +887,6 @@ func (p *Program) inheritFacets(t *typeDef, own facetProgram) (facetProgram, uin
 	return facets, inherited, nil
 }
 
-// literalEvaluation is the work budget and matcher storage that the facet
-// literals of one type share.
-type literalEvaluation struct {
-	budget  *evaluationBudget
-	scratch *Scratch
-}
-
-func (p *Program) compileFacetBatch(id TypeID, t *typeDef, source FacetSpec, own *facetProgram, literals literalEvaluation) error {
-	if err := p.compileBounds(id, t, source, own, literals); err != nil {
-		return err
-	}
-	return p.compileEnumeration(id, source, own, literals)
-}
-
 // newFacetProgram starts the facet program of the declared facets. The
 // whitespace mode lives on the type, so the program's presence mask leaves
 // whiteSpace out and a type constrained only by whitespace has no facets to
@@ -930,93 +904,38 @@ func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 	}
 }
 
-func (p *Program) compileBounds(id TypeID, t *typeDef, source FacetSpec, own *facetProgram, literals literalEvaluation) error {
-	entries := []struct {
-		src       BoundFacet
-		lower     bool
-		exclusive bool
-	}{
-		{src: source.MinInclusive, lower: true},
-		{src: source.MinExclusive, lower: true, exclusive: true},
-		{src: source.MaxInclusive},
-		{src: source.MaxExclusive, exclusive: true},
-	}
-	for _, entry := range entries {
-		if !entry.src.Present {
+func compileBounds(source FacetSpec, own *facetProgram) {
+	for _, entry := range source.bounds() {
+		if entry.literal.bound == nil {
 			continue
 		}
-		bound, err := p.compileBound(id, t, entry.src, literals)
-		if err != nil {
-			return err
-		}
-		bound.exclusive = entry.exclusive
-		if entry.lower {
+		bound := *entry.literal.bound
+		bound.exclusive = entry.facet&(FacetMinExclusive|FacetMaxExclusive) != 0
+		if entry.facet&(FacetMinInclusive|FacetMinExclusive) != 0 {
 			own.lower = append(own.lower, bound)
 		} else {
 			own.upper = append(own.upper, bound)
 		}
 	}
-	return nil
 }
 
-func (p *Program) compileBound(id TypeID, t *typeDef, source BoundFacet, literals literalEvaluation) (boundValue, error) {
-	literalType := source.Type
-	if literalType == NoType {
-		literalType = id
-	}
-	var v parsedValue
-	literals.budget.beginPatternValue()
-	normalized, err := p.eval(literalType, source.Lexical, evalOptions{
-		resolver:      source.Resolver,
-		enforceFacets: false,
-		scratch:       literals.scratch,
-		work:          literals.budget,
-	}, &v)
-	if err != nil {
-		return boundValue{}, fmt.Errorf(msgBoundValue, source.Lexical, err)
-	}
-	if t.variety != Atomic || v.isList || v.atom.kind != t.primitive {
-		return boundValue{}, fmt.Errorf(msgIncompatibleBound, source.Lexical)
-	}
-	return newBoundValue(v.atom, normalized)
-}
-
-func (p *Program) compileEnumeration(id TypeID, source FacetSpec, own *facetProgram, literals literalEvaluation) error {
+// compileEnumeration retains the admitted literals of source as one group:
+// typed list items for value-space comparison and canonical text for failure
+// diagnostics.
+func compileEnumeration(source FacetSpec, own *facetProgram) {
 	if len(source.Enumeration) == 0 {
-		return nil
+		return
 	}
-	group := make([]parsedValue, 0, len(source.Enumeration))
-	for _, entry := range source.Enumeration {
-		literalType := entry.Type
-		if literalType == NoType {
-			literalType = id
-		}
-		// Enumeration literals retain typed list items for value-space
-		// comparison and canonical text for failure diagnostics. Their
-		// projections are construction data, not validation results. The
-		// containing type's facets are skipped until its effective program is
-		// installed; evalUnion and evalListField still enforce child facets.
-		var v parsedValue
-		literals.budget.beginPatternValue()
-		_, err := p.eval(literalType, entry.Lexical, evalOptions{
-			resolver:           entry.Resolver,
-			needs:              NeedCanonical | NeedIdentity,
-			retainAllListItems: true,
-			enforceFacets:      false,
-			scratch:            literals.scratch,
-			work:               literals.budget,
-		}, &v)
-		if err != nil {
-			return fmt.Errorf(msgEnumerationValue, entry.Lexical, err)
-		}
-		group = append(group, v)
+	group := make([]parsedValue, len(source.Enumeration))
+	for i := range source.Enumeration {
+		v := &source.Enumeration[i].value
+		group[i] = *v
 		if v.isList && v.count > own.enumItemLimit {
 			own.enumItemLimit = v.count
 		}
-		own.enumBase64 = own.enumBase64 || parsedValueContainsBase64(&v)
+		own.enumBase64 = own.enumBase64 || parsedValueContainsBase64(v)
 	}
 	own.enumGroups = append(own.enumGroups, newEnumerationGroup(group))
-	return nil
 }
 
 func mergeFacetPrograms(base, own facetProgram) facetProgram {
@@ -1102,10 +1021,10 @@ func declaredFacets(f FacetSpec) FacetMask {
 		{FacetMaxLength, f.MaxLength.Present},
 		{FacetTotalDigits, f.TotalDigits.Present},
 		{FacetFractionDigits, f.FractionDigits.Present},
-		{FacetMinInclusive, f.MinInclusive.Present},
-		{FacetMaxInclusive, f.MaxInclusive.Present},
-		{FacetMinExclusive, f.MinExclusive.Present},
-		{FacetMaxExclusive, f.MaxExclusive.Present},
+		{FacetMinInclusive, f.MinInclusive.bound != nil},
+		{FacetMaxInclusive, f.MaxInclusive.bound != nil},
+		{FacetMinExclusive, f.MinExclusive.bound != nil},
+		{FacetMaxExclusive, f.MaxExclusive.bound != nil},
 		{FacetEnumeration, len(f.Enumeration) != 0},
 		{FacetPattern, len(f.Patterns) != 0},
 		{FacetWhiteSpace, f.Whitespace.Present},
