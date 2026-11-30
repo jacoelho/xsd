@@ -151,7 +151,7 @@ func TestTemporalNormalizedFractionOrdering(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := value.CompareTemporalValues(leftDateTime.Temporal(), rightDateTime.Temporal()); got != test.want {
+			if got := value.CompareTemporalValues(value.DateTimeTemporal(leftDateTime), value.DateTimeTemporal(rightDateTime)); got != test.want {
 				t.Fatalf("CompareTemporalValues() = %v, want %v", got, test.want)
 			}
 		})

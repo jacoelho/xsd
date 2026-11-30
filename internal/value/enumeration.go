@@ -102,7 +102,7 @@ func enumerationTextKind(literals []EnumerationLiteral) (PrimitiveKind, bool) {
 // group with literals of another kind.
 func textLiteralValueKey(kind PrimitiveKind, canonical string) string {
 	var buf [enumerationKeyBuffer]byte
-	atom := atomicValue{kind: kind, lexical: lexicalValue{Canonical: canonical, canonicalReady: true}}
+	atom := atomicValue{kind: kind, lexical: lexicalValue{canonical: canonical, canonicalReady: true}}
 	return string(appendAtomicEnumerationKey(buf[:0], &atom))
 }
 
@@ -133,7 +133,7 @@ func matchEnumerationGroups(groups []enumerationGroup, value *parsedValue) int {
 }
 
 func (g *enumerationGroup) containsTextValue(value *parsedValue) bool {
-	return !value.isList && value.atom.kind == g.textKind && g.containsText(value.atom.lexical.Canonical)
+	return !value.isList && value.atom.kind == g.textKind && g.containsText(value.atom.lexical.canonical)
 }
 
 func (g *enumerationGroup) containsText(key string) bool {

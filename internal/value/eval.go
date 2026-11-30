@@ -97,8 +97,8 @@ type atomicValue struct {
 }
 
 type lexicalValue struct {
-	Canonical string
-	Length    uint32
+	canonical string
+	length    uint32
 	// canonicalReady distinguishes compact base64 text from admitted lexical text.
 	canonicalReady bool
 }
@@ -1182,7 +1182,7 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 	if err := parseAtomic(value, t, normalized, options.resolver, parseNeeds); err != nil {
 		return err
 	}
-	if parseNeeds.Has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == BuiltinInteger) {
+	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == BuiltinInteger) {
 		value.canonical = atomicCanonical(t.builtin, &value.atom, normalized)
 	}
 	return nil
@@ -1445,7 +1445,7 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 	switch kind {
 	case PrimitiveString, PrimitiveAnyURI:
 		v, err := parseTextValue(kind, normalized, needs)
-		out.atom.lexical = lexicalValue{Canonical: v.Canonical, Length: v.Length}
+		out.atom.lexical = lexicalValue{canonical: v.canonical, length: v.length}
 		return err
 	case PrimitiveBoolean:
 		v, err := ParseBooleanValue(normalized)
@@ -1453,16 +1453,16 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 		return err
 	case PrimitiveDecimal:
 		v, err := parseDecimalValue(normalized)
-		if needs.Has(primitiveNeedCanonical) && err == nil {
-			v.Canonical = v.CanonicalText()
-			v.IntegerCanonical = v.IntegerCanonicalText()
+		if needs.has(primitiveNeedCanonical) && err == nil {
+			v.canonical = v.canonicalText()
+			v.integerCanonical = v.integerCanonicalText()
 		}
 		out.atom.decimal = v
 		return err
 	case PrimitiveFloat, PrimitiveDouble:
 		v, err := parseFloatValue(kind, normalized, needs)
-		out.atom.float = v.Value
-		out.canonical = v.Canonical
+		out.atom.float = v.value
+		out.canonical = v.canonical
 		return err
 	case PrimitiveDuration:
 		v, err := parseDurationValue(normalized)
@@ -1481,9 +1481,9 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.Temporal()
-		if needs.Has(primitiveNeedCanonical) {
-			out.canonical = v.CanonicalText()
+		out.atom.temporal = v.temporal()
+		if needs.has(primitiveNeedCanonical) {
+			out.canonical = v.canonicalText()
 		}
 		return nil
 	case PrimitiveDateTime:
@@ -1491,9 +1491,9 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.Temporal()
-		if needs.Has(primitiveNeedCanonical) {
-			out.canonical = v.CanonicalText()
+		out.atom.temporal = v.temporal()
+		if needs.has(primitiveNeedCanonical) {
+			out.canonical = v.canonicalText()
 		}
 		return nil
 	case primitiveTime:
@@ -1551,27 +1551,27 @@ func qnameFailure(normalized string) error {
 
 func atomicCanonical(builtin BuiltinKind, atom *atomicValue, source string) string {
 	if builtin == BuiltinInteger {
-		return atom.decimal.IntegerCanonicalText()
+		return atom.decimal.integerCanonicalText()
 	}
 	switch atom.kind {
 	case PrimitiveString, PrimitiveAnyURI, PrimitiveHexBinary, PrimitiveBase64Binary:
-		return atom.lexical.Canonical
+		return atom.lexical.canonical
 	case PrimitiveBoolean:
 		if atom.boolean {
 			return booleanCanonicalTrue
 		}
 		return booleanCanonicalFalse
 	case PrimitiveDecimal:
-		return atom.decimal.CanonicalText()
+		return atom.decimal.canonicalText()
 	case PrimitiveDuration:
 		// XSD 1.0 has no canonical duration lexical form. Keep the
 		// whitespace-normalized source as the lexical projection while the
 		// duration coordinates remain the value-space identity.
 		return source
 	case primitiveTime:
-		return atom.time.CanonicalText()
+		return atom.time.canonicalText()
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
-		return atom.g.CanonicalText()
+		return atom.g.canonicalText()
 	case PrimitiveQName, PrimitiveNotation:
 		return formatExpandedName(atom.expandedName.Namespace, atom.expandedName.Local)
 	case primitiveDate, PrimitiveDateTime, PrimitiveFloat, PrimitiveDouble:
@@ -1597,7 +1597,7 @@ func valueIdentityCanonical(v *parsedValue) string {
 	if v.atom.kind == PrimitiveDecimal {
 		// Integer-derived builtins share the decimal value space; their
 		// integer presentation must not change equality with xs:decimal.
-		return v.atom.decimal.CanonicalText()
+		return v.atom.decimal.canonicalText()
 	}
 	//nolint:exhaustive // Only g* values need a separate value-space identity projection.
 	switch v.atom.kind {
@@ -1676,7 +1676,7 @@ func prepareBase64Canonical(binary *lexicalValue) {
 	if binary.canonicalReady {
 		return
 	}
-	binary.Canonical = removeXMLWhitespace(binary.Canonical)
+	binary.canonical = removeXMLWhitespace(binary.canonical)
 	binary.canonicalReady = true
 }
 
@@ -1735,7 +1735,7 @@ func applyLengthFacet(f *facetProgram, value *parsedValue) error {
 	}
 	length := value.count
 	if !value.isList {
-		length = value.atom.lexical.Length
+		length = value.atom.lexical.length
 	}
 	if lengthFacetViolation(f, length) {
 		return errLengthFacet
@@ -1756,7 +1756,7 @@ func applyDigitFacets(f *facetProgram, value *parsedValue) error {
 	if value.atom.kind != PrimitiveDecimal {
 		return ErrMetadata
 	}
-	if digitFacetViolation(f, value.atom.decimal.TotalDigits, value.atom.decimal.FractionDigits) {
+	if digitFacetViolation(f, value.atom.decimal.totalDigits, value.atom.decimal.fractionDigits) {
 		return errDigitFacet
 	}
 	return nil

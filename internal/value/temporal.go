@@ -107,13 +107,13 @@ func parseDateValue(s string) (dateValue, error) {
 	return dateValue{point: point, hasTZ: tz.present}, nil
 }
 
-// Temporal returns the ordered facet value for v.
-func (v dateValue) Temporal() temporalValue {
+// temporal returns the ordered facet value for v.
+func (v dateValue) temporal() temporalValue {
 	return temporalValue{instant: v.point, hasTZ: v.hasTZ}
 }
 
-// CanonicalText returns the XML Schema canonical lexical form for v.
-func (v dateValue) CanonicalText() string {
+// canonicalText returns the XML Schema canonical lexical form for v.
+func (v dateValue) canonicalText() string {
 	if !v.hasTZ {
 		return fmt.Sprintf("%s-%02d-%02d", formatYear(v.point.year), v.point.month, v.point.day)
 	}
@@ -148,13 +148,13 @@ func parseDateTimeValue(s string) (dateTimeValue, error) {
 	return dateTimeValue{instant: point, hasTZ: tm.tz.present}, nil
 }
 
-// Temporal returns the ordered facet value for v.
-func (v dateTimeValue) Temporal() temporalValue {
+// temporal returns the ordered facet value for v.
+func (v dateTimeValue) temporal() temporalValue {
 	return temporalValue(v)
 }
 
-// CanonicalText returns the XML Schema canonical lexical form for v.
-func (v dateTimeValue) CanonicalText() string {
+// canonicalText returns the XML Schema canonical lexical form for v.
+func (v dateTimeValue) canonicalText() string {
 	out := formatXSDDateTimePoint(v.instant)
 	if v.hasTZ {
 		out += "Z"
@@ -222,8 +222,8 @@ func parseTimeOnDay(s string) (timeValue, int, error) {
 	return timeValue{second: second, frac: tm.frac, hasTZ: tm.tz.present}, days, nil
 }
 
-// CanonicalText returns the XML Schema canonical lexical form for v.
-func (v timeValue) CanonicalText() string {
+// canonicalText returns the XML Schema canonical lexical form for v.
+func (v timeValue) canonicalText() string {
 	hour := v.second / 3600
 	minute := v.second / 60 % 60
 	second := v.second % 60

@@ -36,8 +36,8 @@ func parseGValue(kind PrimitiveKind, s string) (gValue, error) {
 	}
 }
 
-// CanonicalText returns the XML Schema canonical lexical form for v.
-func (v gValue) CanonicalText() string {
+// canonicalText returns the XML Schema canonical lexical form for v.
+func (v gValue) canonicalText() string {
 	switch v.kind {
 	case primitiveGYearMonth:
 		return fmt.Sprintf("%s-%02d%s", formatYear(v.year), v.month, formatTimezoneSuffix(v.tz))

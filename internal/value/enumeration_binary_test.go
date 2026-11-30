@@ -183,14 +183,14 @@ func TestBase64CanonicalReadiness(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Canonical != tc.canonical || got.Length != tc.length || !got.canonicalReady {
+			if got.canonical != tc.canonical || got.length != tc.length || !got.canonicalReady {
 				t.Fatalf("ParseBinaryValue() = %#v, want canonical=%q length=%d ready", got, tc.canonical, tc.length)
 			}
 			unprojected, err := parseBinaryValue(PrimitiveBase64Binary, tc.raw, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if unprojected.Canonical != tc.raw || unprojected.Length != tc.length || unprojected.canonicalReady {
+			if unprojected.canonical != tc.raw || unprojected.length != tc.length || unprojected.canonicalReady {
 				t.Fatalf("unprojected ParseBinaryValue() = %#v, want original spelling and not ready", unprojected)
 			}
 		})
@@ -247,11 +247,11 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 	left := parsedValue{atom: atomicValue{
 		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: " YQ=="},
+		lexical: lexicalValue{canonical: " YQ=="},
 	}}
 	right := parsedValue{atom: atomicValue{
 		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: "YQ=="},
+		lexical: lexicalValue{canonical: "YQ=="},
 	}}
 	if !equalAtomic(&left.atom, &right.atom) {
 		t.Fatal("equivalent unready base64 values were not equal")
@@ -264,7 +264,7 @@ func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	value := parsedValue{atom: atomicValue{
 		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: " YQ=="},
+		lexical: lexicalValue{canonical: " YQ=="},
 	}}
 	literal := EnumerationLiteral{canonical: "YQ==", textKind: PrimitiveBase64Binary, text: true, containsBase64: true}
 	facets := facetProgram{
@@ -274,7 +274,7 @@ func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	if err := applyEnumerationFacets(&facets, &value); err != nil {
 		t.Fatal(err)
 	}
-	if !value.atom.lexical.canonicalReady || value.atom.lexical.Canonical != "YQ==" {
+	if !value.atom.lexical.canonicalReady || value.atom.lexical.canonical != "YQ==" {
 		t.Fatalf("prepared document value = %#v, want compact ready value", value.atom.lexical)
 	}
 }
@@ -625,7 +625,7 @@ func TestBase64PaddingAdmissionContract(t *testing.T) {
 				if parseErr == nil || parseErr.Error() != tc.message {
 					t.Fatalf("ParseBinaryValue error = %v, want %q", parseErr, tc.message)
 				}
-			} else if parseErr != nil || parsed.Canonical != tc.canonical || parsed.Length != tc.length {
+			} else if parseErr != nil || parsed.canonical != tc.canonical || parsed.length != tc.length {
 				t.Fatalf("ParseBinaryValue = %#v, %v; want canonical %q, length %d", parsed, parseErr, tc.canonical, tc.length)
 			}
 			for _, needs := range []Needs{0, NeedCanonical | NeedIdentity} {

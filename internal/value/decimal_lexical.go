@@ -64,7 +64,7 @@ func rawNumericBoundAllowed(bound *boundValue, kind rawEvaluationKind) bool {
 	}
 	decimal := &bound.value.decimal
 	if kind == rawPlanInteger {
-		return decimal.IntegerLexical && decimal.fracStart == decimal.fracTrimEnd
+		return decimal.integerLexical && decimal.fracStart == decimal.fracTrimEnd
 	}
 	return !decimal.negative
 }

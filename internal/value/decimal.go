@@ -9,18 +9,18 @@ const decimalZeroCanonical = "0.0"
 
 // decimalValue is the parsed xs:decimal value-space representation.
 type decimalValue struct {
-	Canonical        string
-	IntegerCanonical string
+	canonical        string
+	integerCanonical string
 	text             string
 	start            int
 	intEnd           int
 	intTrimStart     int
 	fracStart        int
 	fracTrimEnd      int
-	IntegerLexical   bool
+	integerLexical   bool
 	negative         bool
-	TotalDigits      uint32
-	FractionDigits   uint32
+	totalDigits      uint32
+	fractionDigits   uint32
 }
 
 // parseDecimalCanonical parses an xs:decimal lexical value and precomputes both
@@ -30,8 +30,8 @@ func parseDecimalCanonical(s string) (decimalValue, error) {
 	if err != nil {
 		return decimalValue{}, err
 	}
-	out.Canonical = out.CanonicalText()
-	out.IntegerCanonical = out.IntegerCanonicalText()
+	out.canonical = out.canonicalText()
+	out.integerCanonical = out.integerCanonicalText()
 	return out, nil
 }
 
@@ -54,10 +54,10 @@ func parseDecimalValue(s string) (decimalValue, error) {
 		intTrimStart:   digits.intTrimStart,
 		fracStart:      scan.fracStart,
 		fracTrimEnd:    digits.fracTrimEnd,
-		IntegerLexical: !scan.dot,
+		integerLexical: !scan.dot,
 		negative:       scan.negative && digits.nonZero(scan),
-		TotalDigits:    total,
-		FractionDigits: fraction,
+		totalDigits:    total,
+		fractionDigits: fraction,
 	}
 	return out, nil
 }
@@ -93,10 +93,10 @@ func (d decimalDigits) counts(scan decimalTextScan) (total, fraction uint32, err
 	return total, fraction, err
 }
 
-// CanonicalText returns the xs:decimal canonical lexical value.
-func (d decimalValue) CanonicalText() string {
-	if d.Canonical != "" {
-		return d.Canonical
+// canonicalText returns the xs:decimal canonical lexical value.
+func (d decimalValue) canonicalText() string {
+	if d.canonical != "" {
+		return d.canonical
 	}
 	if d.text == "" {
 		return decimalZeroCanonical
@@ -150,11 +150,11 @@ func (d decimalValue) canonicalTextWithZeroPart(intDigits, fracDigits int) strin
 	return b.String()
 }
 
-// IntegerCanonicalText returns the xs:integer canonical lexical value for an
+// integerCanonicalText returns the xs:integer canonical lexical value for an
 // already-validated integer-family decimal value.
-func (d decimalValue) IntegerCanonicalText() string {
-	if d.IntegerCanonical != "" {
-		return d.IntegerCanonical
+func (d decimalValue) integerCanonicalText() string {
+	if d.integerCanonical != "" {
+		return d.integerCanonical
 	}
 	if d.text == "" {
 		return "0"
@@ -180,15 +180,15 @@ func (d decimalValue) fracDigits() int {
 	return d.fracTrimEnd - d.fracStart
 }
 
-// IsNegative reports whether the decimal value is less than zero.
-func (d decimalValue) IsNegative() bool {
+// isNegative reports whether the decimal value is less than zero.
+func (d decimalValue) isNegative() bool {
 	return d.negative
 }
 
 // compareDecimalValues compares two xs:decimal value-space values.
 func compareDecimalValues(a, b decimalValue) int {
-	aNeg := a.IsNegative()
-	bNeg := b.IsNegative()
+	aNeg := a.isNegative()
+	bNeg := b.isNegative()
 	if aNeg != bNeg {
 		if aNeg {
 			return -1

@@ -334,7 +334,7 @@ func digitDiagnostic[T byteText](f *facetProgram, lexical T, parsed *parsedValue
 // from borrowed text has no parsed form, so its collapsed text is measured.
 func diagnosticDigits[T byteText](lexical T, parsed *parsedValue) (total, fraction uint32, ok bool) {
 	if parsed != nil {
-		return parsed.atom.decimal.TotalDigits, parsed.atom.decimal.FractionDigits, true
+		return parsed.atom.decimal.totalDigits, parsed.atom.decimal.fractionDigits, true
 	}
 	text := lex.TrimXMLWhitespaceBytes([]byte(lexical))
 	scan, err := scanDecimalText(text)
@@ -379,7 +379,7 @@ func diagnosticLength[T byteText](t *typeDef, lexical T, parsed *parsedValue) (u
 		if t.primitive == PrimitiveHexBinary || t.primitive == PrimitiveBase64Binary {
 			unit = "bytes"
 		}
-		return uint64(parsed.atom.lexical.Length), unit
+		return uint64(parsed.atom.lexical.length), unit
 	}
 	// A value rejected from borrowed text was measured in its normal form.
 	text := []byte(lexical)
@@ -587,9 +587,9 @@ func diagnosticBoundValue(builtin BuiltinKind, atom *atomicValue) string {
 		bits, _ := floatBits(atom.kind)
 		return diagnostictext.Quote(formatFloatCanonical(atom.float, bits))
 	case primitiveDate:
-		return diagnostictext.Quote((dateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).CanonicalText())
+		return diagnostictext.Quote((dateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).canonicalText())
 	case PrimitiveDateTime:
-		return diagnostictext.Quote(dateTimeValue(atom.temporal).CanonicalText())
+		return diagnostictext.Quote(dateTimeValue(atom.temporal).canonicalText())
 	case PrimitiveDuration:
 		return diagnosticDuration(atom.duration)
 	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, primitiveTime,

@@ -55,8 +55,8 @@ func TestParseFloatCanonicalProjection(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ParseFloatValue(%q): %v", tc.lexical, err)
 			}
-			if got.Canonical != tc.want {
-				t.Fatalf("canonical(%q) = %q, want %q", tc.lexical, got.Canonical, tc.want)
+			if got.canonical != tc.want {
+				t.Fatalf("canonical(%q) = %q, want %q", tc.lexical, got.canonical, tc.want)
 			}
 		})
 	}

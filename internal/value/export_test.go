@@ -26,3 +26,7 @@ var (
 	ParseDateTimeValue    = parseDateTimeValue
 	ParseTimeValue        = parseTimeValue
 )
+
+// DateTimeTemporal returns the ordered value of v, which ParseDateTimeValue
+// returned.
+func DateTimeTemporal(v dateTimeValue) temporalValue { return v.temporal() }

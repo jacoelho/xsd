@@ -19,8 +19,8 @@ const (
 // partial. floatRelation ranks equal exactly the values equalFloatValues
 // equates.
 type floatValue struct {
-	Canonical string
-	Value     float64
+	canonical string
+	value     float64
 }
 
 // parseFloatValue parses normalized as an XML Schema float/double primitive value.
@@ -33,9 +33,9 @@ func parseFloatValue(kind PrimitiveKind, normalized string, needs primitiveValue
 	if err != nil {
 		return floatValue{}, err
 	}
-	out := floatValue{Value: value}
-	if needs.Has(primitiveNeedCanonical) {
-		out.Canonical = formatFloatCanonical(value, bits)
+	out := floatValue{value: value}
+	if needs.has(primitiveNeedCanonical) {
+		out.canonical = formatFloatCanonical(value, bits)
 	}
 	return out, nil
 }

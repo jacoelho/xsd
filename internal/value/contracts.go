@@ -166,8 +166,8 @@ const (
 	primitiveNeedIdentity
 )
 
-// Has reports whether n includes any primitive projection of want.
-func (n primitiveValueNeed) Has(want primitiveValueNeed) bool { return n&want != 0 }
+// has reports whether n includes any primitive projection of want.
+func (n primitiveValueNeed) has(want primitiveValueNeed) bool { return n&want != 0 }
 
 // ExpandedName is the namespace URI and local-name pair returned by QName
 // resolution. It is also the value-space payload retained for QName and

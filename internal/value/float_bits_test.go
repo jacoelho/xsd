@@ -54,8 +54,8 @@ func TestParseFloatValueRoundsToTheNearestValueOfItsWidth(t *testing.T) {
 	}
 	for _, kind := range []PrimitiveKind{PrimitiveFloat, PrimitiveDouble} {
 		parsed, err := parseFloatValue(kind, "NaN", 0)
-		if err != nil || !math.IsNaN(parsed.Value) {
-			t.Errorf("parseFloatValue(%v, NaN) = %v, %v, want NaN", kind, parsed.Value, err)
+		if err != nil || !math.IsNaN(parsed.value) {
+			t.Errorf("parseFloatValue(%v, NaN) = %v, %v, want NaN", kind, parsed.value, err)
 		}
 	}
 }
@@ -67,8 +67,8 @@ func checkParsedFloatBits(t *testing.T, kind PrimitiveKind, input string, want f
 		t.Errorf("parseFloatValue(%v, %q): %v", kind, input, err)
 		return
 	}
-	if math.Float64bits(parsed.Value) != math.Float64bits(want) {
-		t.Errorf("parseFloatValue(%v, %q) = %x, want %x", kind, input, math.Float64bits(parsed.Value), math.Float64bits(want))
+	if math.Float64bits(parsed.value) != math.Float64bits(want) {
+		t.Errorf("parseFloatValue(%v, %q) = %x, want %x", kind, input, math.Float64bits(parsed.value), math.Float64bits(want))
 	}
 }
 

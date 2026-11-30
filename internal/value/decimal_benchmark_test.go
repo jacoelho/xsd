@@ -54,7 +54,7 @@ func BenchmarkCanonicalMagnitude(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
-			if got.IsNegative() != test.negative || got.CanonicalText() != test.canonical || test.integer != "" && got.IntegerCanonicalText() != test.integer {
+			if got.isNegative() != test.negative || got.canonicalText() != test.canonical || test.integer != "" && got.integerCanonicalText() != test.integer {
 				b.Fatal("parsed projections")
 			}
 		})
@@ -62,7 +62,7 @@ func BenchmarkCanonicalMagnitude(b *testing.B) {
 	b.Run("CanonicalNegativeFraction", func(b *testing.B) {
 		got := parse(b, "-.5000")
 		for b.Loop() {
-			if got.CanonicalText() != "-0.5" {
+			if got.canonicalText() != "-0.5" {
 				b.Fatal("fraction canonicalization")
 			}
 		}
