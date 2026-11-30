@@ -65,7 +65,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 			if !ok {
 				t.Fatalf("substitutionMembershipDiagnostic() error = %T %v, want *xsderrors.Error", err, err)
 			}
-			if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaReference {
+			if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaReference {
 				t.Fatalf("diagnostic = %s/%s, want schema compile reference", xerr.Category(), xerr.Code())
 			}
 			if xerr.Message() != tt.message {

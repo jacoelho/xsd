@@ -33,11 +33,10 @@ type Category string
 
 // Error categories.
 const (
-	CategorySchemaParse   Category = "schema_parse"
-	CategorySchemaCompile Category = "schema_compile"
-	CategoryUnsupported   Category = "unsupported"
-	CategoryValidation    Category = "validation"
-	CategoryInternal      Category = "internal"
+	CategorySchema      Category = "schema"
+	CategoryUnsupported Category = "unsupported"
+	CategoryValidation  Category = "validation"
+	CategoryInternal    Category = "internal"
 )
 
 // Code is a stable machine-readable error code.
@@ -523,57 +522,28 @@ func isUnsupportedWrapper(err error) bool {
 }
 
 // ValidCategoryCode reports whether code belongs to category in the public
-// diagnostic catalog. CodeSchemaRead, CodeSchemaRoot and CodeSchemaLimit
-// belong to both schema categories; every other code belongs to exactly one
-// category.
+// diagnostic catalog. Every code belongs to exactly one category.
 func ValidCategoryCode(category Category, code Code) bool {
-	member := categoryMember(category)
-	return member != 0 && catalogEntry(code).categories&member != 0
+	return category != "" && catalogEntry(code).category == category
 }
 
-type categorySet uint8
-
-const (
-	schemaParseMember categorySet = 1 << iota
-	schemaCompileMember
-	unsupportedMember
-	validationMember
-	internalMember
-)
-
-func categoryMember(category Category) categorySet {
-	switch category {
-	case CategorySchemaParse:
-		return schemaParseMember
-	case CategorySchemaCompile:
-		return schemaCompileMember
-	case CategoryUnsupported:
-		return unsupportedMember
-	case CategoryValidation:
-		return validationMember
-	case CategoryInternal:
-		return internalMember
-	}
-	return 0
-}
-
-// codeEntry is the catalog row of one code: the categories it belongs to and
-// whether it is semantic evidence of document invalidity.
+// codeEntry is the catalog row of one code: its category and whether it is
+// semantic evidence of document invalidity.
 type codeEntry struct {
-	categories categorySet
+	category   Category
 	conclusive bool
 }
 
 // catalogEntry is the only list of codes besides their declarations, so a
-// code cannot be added without its categories and disposition. An unknown
-// code belongs to no category.
+// code cannot be added without its category and disposition. An unknown code
+// belongs to no category.
 func catalogEntry(code Code) codeEntry {
 	switch code {
-	case CodeSchemaRead, CodeSchemaRoot, CodeSchemaLimit:
-		return codeEntry{categories: schemaParseMember | schemaCompileMember}
-	case CodeSchemaXML:
-		return codeEntry{categories: schemaParseMember}
-	case CodeSchemaDuplicate,
+	case CodeSchemaRead,
+		CodeSchemaRoot,
+		CodeSchemaLimit,
+		CodeSchemaXML,
+		CodeSchemaDuplicate,
 		CodeSchemaReference,
 		CodeSchemaFacet,
 		CodeSchemaOccurrence,
@@ -581,7 +551,7 @@ func catalogEntry(code Code) codeEntry {
 		CodeSchemaNoSources,
 		CodeSchemaInvalidAttribute,
 		CodeSchemaIdentity:
-		return codeEntry{categories: schemaCompileMember}
+		return codeEntry{category: CategorySchema}
 	case CodeUnsupportedDTD,
 		CodeUnsupportedExternal,
 		CodeUnsupportedEntity,
@@ -589,7 +559,7 @@ func catalogEntry(code Code) codeEntry {
 		CodeUnsupportedRedefine,
 		CodeUnsupportedXMLVersion,
 		CodeUnsupportedXSD11:
-		return codeEntry{categories: unsupportedMember}
+		return codeEntry{category: CategoryUnsupported}
 	case CodeValidationRoot,
 		CodeValidationElement,
 		CodeValidationAttribute,
@@ -599,15 +569,15 @@ func catalogEntry(code Code) codeEntry {
 		CodeValidationContent,
 		CodeValidationNil,
 		CodeValidationIdentity:
-		return codeEntry{categories: validationMember, conclusive: true}
+		return codeEntry{category: CategoryValidation, conclusive: true}
 	case CodeValidationXML,
 		CodeValidationRead,
 		CodeValidationOption,
 		CodeValidationSession,
 		CodeValidationLimit:
-		return codeEntry{categories: validationMember}
+		return codeEntry{category: CategoryValidation}
 	case CodeInternalInvariant:
-		return codeEntry{categories: internalMember}
+		return codeEntry{category: CategoryInternal}
 	}
 	return codeEntry{}
 }
@@ -626,14 +596,10 @@ func newDiagnostic(category Category, code Code, msg string, cause error) error 
 	return &Error{cause: cause, category: category, code: code, message: msg}
 }
 
-// SchemaParse returns a schema parsing diagnostic.
-func SchemaParse(code Code, msg string, cause error) error {
-	return newDiagnostic(CategorySchemaParse, code, msg, cause)
-}
-
-// SchemaCompile returns a schema compilation diagnostic.
-func SchemaCompile(code Code, msg string, cause error) error {
-	return newDiagnostic(CategorySchemaCompile, code, msg, cause)
+// Schema returns a diagnostic for a schema that cannot be read, parsed or
+// compiled.
+func Schema(code Code, msg string, cause error) error {
+	return newDiagnostic(CategorySchema, code, msg, cause)
 }
 
 // WithLocation attaches missing source location fields to a direct diagnostic.

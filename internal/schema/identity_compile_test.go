@@ -66,7 +66,7 @@ func TestAnIdentityConstraintNameIsAvailableOnlyUntilItIsDeclared(t *testing.T) 
 	if !ok {
 		t.Fatalf("checkIdentityConstraintNameAvailable(declared) error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaDuplicate {
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaDuplicate {
 		t.Fatalf("diagnostic = %s/%s, want schema compile duplicate", diag.Category(), diag.Code())
 	}
 	if diag.Message() != `duplicate identity constraint "{urn:p}k"` {
@@ -100,7 +100,7 @@ func TestAKeyrefReferResolvesToTheConstraintDeclaredWithItsExpandedName(t *testi
 	if !ok {
 		t.Fatalf("resolveIdentityConstraintRefer({urn:q}k) error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaReference {
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaReference {
 		t.Fatalf("diagnostic = %s/%s, want schema compile reference", diag.Category(), diag.Code())
 	}
 }
@@ -144,7 +144,7 @@ func TestValidateIdentityReferences(t *testing.T) {
 				{Kind: IdentityKeyRef, Refer: 0, Fields: []identityField{field}},
 				{Kind: IdentityKeyRef, Refer: 1, Fields: []identityField{field}},
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -153,7 +153,7 @@ func TestValidateIdentityReferences(t *testing.T) {
 				{Kind: IdentityKey, Fields: []identityField{field}},
 				{Kind: IdentityKeyRef, Refer: 0, Fields: twoFields},
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{

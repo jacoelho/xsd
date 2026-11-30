@@ -183,7 +183,7 @@ func expectInvalidAttributeMessage(t *testing.T, err error, message string) {
 	if !ok {
 		t.Fatalf("error = %T %[1]v, want xsderrors.Error", err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaInvalidAttribute || diag.Message() != message {
-		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute, message)
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaInvalidAttribute || diag.Message() != message {
+		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute, message)
 	}
 }

@@ -41,7 +41,7 @@ func TestOrdinaryAttributeWildcardRestrictionProcessing(t *testing.T) {
 					mustValidate(t, engine, `<r/>`)
 					return
 				}
-				expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+				expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 				if engine != nil {
 					t.Fatal("Compile() returned an engine for weakened wildcard processing")
 				}

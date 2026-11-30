@@ -106,7 +106,7 @@ func minimumCompileLimit(t *testing.T, document string, limit func(int) xsdSchem
 		if err == nil {
 			return true
 		}
-		expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+		expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 		return false
 	}
 	low, high := 1, 1<<24

@@ -283,7 +283,7 @@ func TestContentModelTableAuditChargesEachModelAndParticleOnce(t *testing.T) {
 		t.Fatalf("validateContentModelTable() with %d units = %v", tableWork, err)
 	}
 	short := newWorkBudget(contentModelWorkBudget, tableWork-1)
-	expectDiagnostic(t, validateContentModelTable(models, refs, short.spend), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, validateContentModelTable(models, refs, short.spend), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestValidateContentModelTableHandlesDeepChain(t *testing.T) {

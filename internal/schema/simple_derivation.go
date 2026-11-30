@@ -5,7 +5,7 @@ import "github.com/jacoelho/xsd/xsderrors"
 // checkSimpleRestrictionBase rejects direct restriction of xs:anySimpleType.
 func checkSimpleRestrictionBase(baseID, anySimpleType SimpleTypeID) error {
 	if baseID == anySimpleType {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "simple type cannot restrict xs:anySimpleType", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaReference, "simple type cannot restrict xs:anySimpleType", nil)
 	}
 	return nil
 }
@@ -18,11 +18,11 @@ func checkSimpleTypeFinalAllows(final, derivation DerivationMask) error {
 	if err == nil || isBuildDefect(err) {
 		return compileRuleError(xsderrors.CodeSchemaReference, "", err)
 	}
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, simpleTypeFinalMessage(derivation), nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaReference, simpleTypeFinalMessage(derivation), nil)
 }
 
 func simpleListItemListReachError() error {
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "list item type cannot be a list type", nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "list item type cannot be a list type", nil)
 }
 
 // DerivationMask is a bitmask; validateSimpleTypeFinalAllows admits only these

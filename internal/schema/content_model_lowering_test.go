@@ -75,7 +75,7 @@ func TestAppendParticle(t *testing.T) {
 			}
 			err := appendParticle(testDependencyWork(), tt.models, &model, particle(tt.occurs))
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				return
 			}
 			if tt.wantErr != "" {
@@ -147,7 +147,7 @@ func TestValidateModelGroupChildAdmission(t *testing.T) {
 
 			err := validateModelGroupChildAdmission(tt.parent, tt.child)
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				return
 			}
 			if err != nil {
@@ -195,8 +195,8 @@ func expectSchemaContentModelMessage(t *testing.T, err error, message string) {
 	if !ok {
 		t.Fatalf("error = %T %[1]v, want xsderrors.Error", err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaContentModel || diag.Message() != message {
-		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel, message)
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaContentModel || diag.Message() != message {
+		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel, message)
 	}
 }
 
@@ -249,7 +249,7 @@ func cloneContentModels(models []contentModelNode) []contentModelNode {
 func (s *contentModelLoweringFixture) addModel(model contentModelNode) (contentModelID, error) {
 	id, err := nextContentModelID(len(s.models))
 	if err != nil {
-		return noContentModel, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model limit exceeded", nil)
+		return noContentModel, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model limit exceeded", nil)
 	}
 	s.models = append(s.models, cloneContentModel(model))
 	return id, nil

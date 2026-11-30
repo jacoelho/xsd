@@ -76,8 +76,8 @@ func compileAllocated(t *testing.T, schema string) (uint64, error) {
 func expectSchemaCompileCode(t *testing.T, err error, code xsderrors.Code) {
 	t.Helper()
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != code {
-		t.Fatalf("Compile() error = %v, want %s/%s", err, xsderrors.CategorySchemaCompile, code)
+	if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != code {
+		t.Fatalf("Compile() error = %v, want %s/%s", err, xsderrors.CategorySchema, code)
 	}
 }
 
@@ -132,7 +132,7 @@ func TestContentModelReadsShareStoredParticles(t *testing.T) {
 		alloc, err := compileAllocated(t, groupReferencesSchema(17, 1000, "choice"))
 		if err != nil {
 			// Identical alternatives violate UPA before any limit is reached.
-			if x, ok := errors.AsType[*xsderrors.Error](err); !ok || x.Category() != xsderrors.CategorySchemaCompile {
+			if x, ok := errors.AsType[*xsderrors.Error](err); !ok || x.Category() != xsderrors.CategorySchema {
 				t.Fatalf("unexpected error %v", err)
 			}
 		}

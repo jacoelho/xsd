@@ -511,7 +511,7 @@ func rejectInvalidSchemaTextTyped(n *schemaNode) error {
 	}
 	if n.HasNonWhitespaceText() {
 		path, line, column := n.textLocation()
-		return xsderrors.WithLocation(path, line, column, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:"+diagnostictext.Quote(n.local)+" cannot contain text", nil))
+		return xsderrors.WithLocation(path, line, column, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:"+diagnostictext.Quote(n.local)+" cannot contain text", nil))
 	}
 	return nil
 }

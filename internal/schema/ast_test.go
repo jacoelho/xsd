@@ -470,8 +470,8 @@ func TestSchemaQNameAdmissionRejectsInvalidReferences(t *testing.T) {
 					t.Fatal("failed QName admission published a document")
 				}
 				diagnostic, ok := errors.AsType[*xsderrors.Error](parseErr)
-				if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != failure.message || diagnostic.Path() != "admission.xsd" || diagnostic.Line() != 2 || diagnostic.Column() != 3 {
-					t.Fatalf("QName admission error = %v, want schema_compile/schema_reference %q at admission.xsd:2:3", parseErr, failure.message)
+				if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != failure.message || diagnostic.Path() != "admission.xsd" || diagnostic.Line() != 2 || diagnostic.Column() != 3 {
+					t.Fatalf("QName admission error = %v, want schema/schema.reference %q at admission.xsd:2:3", parseErr, failure.message)
 				}
 			})
 		}

@@ -150,7 +150,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("| a")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -159,7 +159,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("| @a")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -168,7 +168,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("./")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -177,7 +177,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("a//a")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -186,7 +186,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector(".//")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -195,7 +195,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("./ /.")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -204,7 +204,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("./")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -213,7 +213,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("child::")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -222,7 +222,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("child :: .")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -231,7 +231,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("child::.")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -240,7 +240,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("attribute::")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -249,7 +249,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("@*")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -258,7 +258,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("t: *")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 		},
 		{
@@ -267,7 +267,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("@p:*")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 		},
 	}
@@ -299,7 +299,7 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 func (f *identityXPathFixture) ResolveIdentityPrefix(prefix string) (string, error) {
 	ns, ok := f.prefixes[prefix]
 	if !ok {
-		return "", xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(prefix), nil)
+		return "", xsderrors.Schema(xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(prefix), nil)
 	}
 	return ns, nil
 }

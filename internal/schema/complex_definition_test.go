@@ -40,7 +40,7 @@ func TestComplexDefinitionCompletionConsumesDependencyBudget(t *testing.T) {
 				}
 				return
 			}
-			expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+			expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 			var diag *xsderrors.Error
 			if !errors.As(err, &diag) || diag.Path() != "schema.xsd" || diag.Line() == 0 || diag.Column() == 0 {
 				t.Fatalf("completion diagnostic lacks source location: %v", err)

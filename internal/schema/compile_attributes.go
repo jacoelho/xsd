@@ -320,7 +320,7 @@ func (b *attributeUseCompilation) validateRequiredInheritedUses(set attributeUse
 	}
 	for _, use := range b.inherited {
 		if _, present := set.Index[use.Name]; use.Required && !present {
-			return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "complex restriction omits required base attribute", nil)
+			return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "complex restriction omits required base attribute", nil)
 		}
 	}
 	return nil
@@ -348,7 +348,7 @@ func (b *attributeUseCompilation) mergeUse(use attributeUse) error {
 		if sameAttributeUseComponent(use, b.uses[index]) {
 			return nil
 		}
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 	}
 	if err := b.validateInheritedUse(use); err != nil {
 		return err
@@ -383,13 +383,13 @@ func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
 	index, inherited := b.inheritedIndex[use.Name]
 	if b.wildcards.mode != derivationKindRestriction {
 		if inherited && !sameAttributeUseComponent(use, b.inherited[index]) {
-			return xsderrors.SchemaCompile(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
+			return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 		}
 		return nil
 	}
 	if !inherited {
 		if !b.inheritedWildcardAllows(use.Name) {
-			return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "new restricted attribute is not allowed by base wildcard", nil)
+			return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "new restricted attribute is not allowed by base wildcard", nil)
 		}
 		return nil
 	}
@@ -444,7 +444,7 @@ func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, ov
 
 func (c *compiler) allocateAttributeUseID() (uint32, error) {
 	if c.attributeUseCount == ^uint32(0) {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "attribute use identity limit exceeded", nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "attribute use identity limit exceeded", nil)
 	}
 	c.attributeUseCount++
 	return c.attributeUseCount, nil

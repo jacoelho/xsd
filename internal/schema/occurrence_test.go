@@ -118,7 +118,7 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 
 			got, err := admitOccurrenceTag(vocab.XSDElemElement, vocab.XSDElemSequence, tt.attrs, tt.limits)
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				if !strings.Contains(err.Error(), tt.wantText) {
 					t.Fatalf("occurrence admission error = %v, want text %q", err, tt.wantText)
 				}
@@ -172,7 +172,7 @@ func TestOccurrenceAdmissionOfAllGroupAndMember(t *testing.T) {
 
 			got, err := admitOccurrenceTag(tt.element, tt.parent, tt.attrs, tt.limits)
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				if !strings.Contains(err.Error(), tt.wantText) {
 					t.Fatalf("occurrence admission error = %v, want text %q", err, tt.wantText)
 				}
@@ -258,7 +258,7 @@ func TestValidateAllModelOccurrence(t *testing.T) {
 
 			err := validateAllModelOccurrence(tt.occurs)
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				if !strings.Contains(err.Error(), "xs:all occurrence must be zero or one") {
 					t.Fatalf("ValidateAllModelOccurrence() error = %v", err)
 				}
@@ -341,7 +341,7 @@ func TestOccurrenceOverflowIsLexicallyValid(t *testing.T) {
 func assertOccurrenceDiagnostic(tb testing.TB, err error, message string) {
 	tb.Helper()
 	d, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || d.Category() != xsderrors.CategorySchemaCompile || d.Code() != xsderrors.CodeSchemaOccurrence || d.Message() != message {
+	if !ok || d.Category() != xsderrors.CategorySchema || d.Code() != xsderrors.CodeSchemaOccurrence || d.Message() != message {
 		tb.Fatalf("diagnostic = %v, want schema.occurrence %q", err, message)
 	}
 }

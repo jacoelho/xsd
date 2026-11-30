@@ -39,7 +39,7 @@ func TestAttributeWildcardBuilderRejectsRestrictionWithoutBase(t *testing.T) {
 	}
 
 	_, err := builder.finish(store)
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 }
 
 func TestAttributeWildcardBuilderRejectsRestrictionOutsideBase(t *testing.T) {
@@ -54,7 +54,7 @@ func TestAttributeWildcardBuilderRejectsRestrictionOutsideBase(t *testing.T) {
 	}
 
 	_, err := builder.finish(store)
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 }
 
 func TestAttributeWildcardBuilderExtensionUnionsDeclaredWithInherited(t *testing.T) {

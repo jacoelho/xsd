@@ -36,7 +36,7 @@ func TestAttributeProhibitionDependencyBudget(t *testing.T) {
 						if engine != nil {
 							t.Fatal("failed compilation published an engine")
 						}
-						expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+						expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 						return
 					}
 					if err != nil || engine == nil {
@@ -67,7 +67,7 @@ func TestAttributeDirectiveDiagnosticPrecedence(t *testing.T) {
 			if engine != nil {
 				t.Fatal("failed compilation published an engine")
 			}
-			expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || diagnostic.Message() != test.message || diagnostic.Path() != path || diagnostic.Line() != 3 || diagnostic.Column() != 5 {
 				t.Fatalf("diagnostic = %v, want %q at %s:3:5", err, test.message, path)

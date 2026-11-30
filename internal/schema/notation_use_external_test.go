@@ -35,7 +35,7 @@ func TestNotationTypeUseRequiresEffectiveEnumeration(t *testing.T) {
 					}
 					return
 				}
-				expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaFacet)
+				expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaFacet)
 				if compiled != nil {
 					t.Fatal("Compile() published a bare NOTATION use")
 				}

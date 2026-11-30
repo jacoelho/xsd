@@ -11,7 +11,7 @@ const dfaEndPos = -1
 
 func checkedSchemaUint32(n int, msg string) (uint32, error) {
 	if n < 0 || uint64(n) > math.MaxUint32 {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, msg, nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, msg, nil)
 	}
 	return uint32(n), nil
 }
@@ -453,14 +453,14 @@ func (c *elementDeclarationConsistencyChecker) addElementDeclaration(
 		return xsderrors.InternalInvariant("element declaration consistency check references missing element type", nil)
 	}
 	if previousType != typ {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
 	}
 	named, err := c.hasNamedType(typ)
 	if err != nil {
 		return err
 	}
 	if !named {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
 	}
 	return nil
 }
@@ -972,7 +972,7 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		return true, nil
 	}
 	if a.rows >= c.maxContentModelStates {
-		return false, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return false, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	a.rows++
 	return true, nil
@@ -1400,7 +1400,7 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 	required := false
 	for _, p := range model.Particles {
 		if p.Kind == particleModel {
-			return compiledModel{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all cannot contain model group particles", nil)
+			return compiledModel{}, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all cannot contain model group particles", nil)
 		}
 		if p.Occurs.Min > 0 {
 			required = true
@@ -1646,7 +1646,7 @@ func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 		return id, nil
 	}
 	if len(b.states) >= b.limit {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	id, err := checkedSchemaUint32(len(b.states), "content model DFA state limit exceeded")
 	if err != nil {
@@ -1704,7 +1704,7 @@ func (b *dfaBuilder) groupNode(id contentModelID, model contentModelNode) (dfaNo
 			return dfaNode{}, err
 		}
 	case modelAll:
-		return dfaNode{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in DFA content models", nil)
+		return dfaNode{}, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in DFA content models", nil)
 	default:
 		return dfaNode{}, xsderrors.InternalInvariant("content model has unknown kind", nil)
 	}

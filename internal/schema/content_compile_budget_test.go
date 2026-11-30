@@ -79,7 +79,7 @@ func TestCompileRootContentModelChargesOnlyAutomatonTablesWhenDirectCompilationD
 				t.Fatalf("compileRootContentModel() at its table's %d records error = %v", want, err)
 			}
 			_, err = compile(want - 1)
-			expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+			expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 		})
 	}
 }
@@ -182,7 +182,7 @@ func TestCheckContentModelsUPAChargesSharedModelForEachRoot(t *testing.T) {
 				}
 			}
 			if tt.err {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 				return
 			}
 			if err != nil {
@@ -212,7 +212,7 @@ func expectChargeLimit(t *testing.T, limit int, run func(limit int) (int, error)
 		t.Fatalf("check at limit %d error = %v, want none", limit, err)
 	}
 	_, err := run(limit - 1)
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestCheckContentModelsUPAChargesNothingForContinuationsOfTheLastSequenceMember(t *testing.T) {
@@ -377,6 +377,6 @@ func TestDFAFollowStateLookupChargesCacheHits(t *testing.T) {
 			t.Fatalf("first row() error = %v", err)
 		}
 		_, err := b.row([]dfaStateEntry{{Pos: 0}})
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	})
 }

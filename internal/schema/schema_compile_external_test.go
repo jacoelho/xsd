@@ -508,31 +508,31 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
   <xs:annotation id="b"/>
   <xs:annotation id="b"/>
   <xs:annotation id="a"/>
-</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 4, column: 3, category: xsderrors.CategorySchemaCompile},
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 4, column: 3, category: xsderrors.CategorySchema},
 		{name: "normalized IDs collide", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation id="  a&#x9; "/>
   <xs:annotation id="a"/>
-</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchemaCompile},
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchema},
 		{name: "repeated ID wins over later malformed XML", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation id="a"/>
   <xs:annotation id="a"/>
   <xs:annotation></xs:element>
-</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchemaCompile, messageContains: "duplicate schema id"},
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchema, messageContains: "duplicate schema id"},
 		{name: "repeated ID wins over later unsupported feature", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation id="a"/>
   <xs:annotation id="a"/>
   <xs:override schemaLocation="absent.xsd"/>
-</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchemaCompile, messageContains: "duplicate schema id"},
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchema, messageContains: "duplicate schema id"},
 		{name: "repeated ID wins over later empty ID", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation id="a"/>
   <xs:annotation id="a"/>
   <xs:annotation id=""/>
-</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchemaCompile, messageContains: "duplicate schema id"},
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchema, messageContains: "duplicate schema id"},
 		{name: "earlier empty ID wins over repeated ID", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation id="a"/>
   <xs:annotation id=""/>
   <xs:annotation id="a"/>
-</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchemaCompile, messageContains: "must be NCName"},
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 3, column: 3, category: xsderrors.CategorySchema, messageContains: "must be NCName"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -544,7 +544,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			category := test.category
 			if category == "" {
-				category = xsderrors.CategorySchemaCompile
+				category = xsderrors.CategorySchema
 			}
 			if !ok || diagnostic.Category() != category || diagnostic.Code() != test.code {
 				t.Fatalf("Compile() error = %v, want %s/%s", err, category, test.code)
@@ -682,7 +682,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 		{
 			name:     "source name required",
 			sources:  func() []source.Source { return []source.Source{source.Bytes("", validSchema)} },
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaRead,
 			message:  "schema source name is required",
 		},
@@ -691,7 +691,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 			sources: func() []source.Source {
 				return []source.Source{source.Opener("broken.xsd", func() (io.ReadCloser, error) { return nil, readFailure })}
 			},
-			category: xsderrors.CategorySchemaParse,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaRead,
 			message:  `read schema "broken.xsd"`,
 		},
@@ -700,7 +700,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 			sources: func() []source.Source {
 				return []source.Source{source.Bytes("schema.xsd", []byte("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n  <xs:include/>\n</xs:schema>"))}
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 			message:  "include missing schemaLocation",
 			line:     2,
@@ -710,7 +710,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 			sources: func() []source.Source {
 				return []source.Source{source.Bytes("schema.xsd", []byte("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n  <xs:import/>\n</xs:schema>"))}
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 			message:  "import without namespace requires enclosing schema targetNamespace",
 			line:     2,
@@ -720,7 +720,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 			sources: func() []source.Source {
 				return []source.Source{source.Bytes("schema.xsd", []byte("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:a\">\n  <xs:import namespace=\"\"/>\n</xs:schema>"))}
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaInvalidAttribute,
 			message:  "import namespace cannot be empty",
 			line:     2,
@@ -730,7 +730,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 			sources: func() []source.Source {
 				return []source.Source{source.Bytes("schema.xsd", []byte("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:a\">\n  <xs:import namespace=\"urn:a\"/>\n</xs:schema>"))}
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 			message:  "import namespace cannot match enclosing schema targetNamespace",
 			line:     2,
@@ -741,7 +741,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 				schema := "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:a\">\n  <xs:import namespace=\"urn:b\" schemaLocation=\"other.xsd\"/>\n</xs:schema>"
 				return []source.Source{source.Bytes("schema.xsd", []byte(schema)).WithResolver(resolved("other.xsd", `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:c"/>`))}
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 			message:  "import namespace does not match imported schema targetNamespace",
 			line:     2,
@@ -752,7 +752,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 				schema := "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:a\">\n  <xs:include schemaLocation=\"other.xsd\"/>\n</xs:schema>"
 				return []source.Source{source.Bytes("schema.xsd", []byte(schema)).WithResolver(resolved("other.xsd", `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:b"/>`))}
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 			message:  "included schema targetNamespace does not match including schema",
 			line:     2,
@@ -763,7 +763,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 				schema := "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:b=\"urn:b\" targetNamespace=\"urn:a\">\n  <xs:element name=\"root\" type=\"b:Missing\"/>\n</xs:schema>"
 				return []source.Source{source.Bytes("schema.xsd", []byte(schema))}
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 			message:  `namespace is not imported: "urn:b"`,
 			line:     2,
@@ -1997,7 +1997,7 @@ func TestResolvedSourceNameAndResolverErrorsRemainStructured(t *testing.T) {
 			resolver: func(_, _ string) (source.Source, error) {
 				return source.Source{}, errors.New("resolver failed")
 			},
-			category: xsderrors.CategorySchemaParse,
+			category: xsderrors.CategorySchema,
 			message:  `resolve schema "child.xsd"`,
 		},
 	}
@@ -2428,8 +2428,8 @@ func expectSchemaCompileLine(t *testing.T, err error, line int) {
 	if !ok {
 		t.Fatalf("error type = %T, want *xsderrors.Error", err)
 	}
-	if x.Category() != xsderrors.CategorySchemaCompile {
-		t.Fatalf("error category = %s, want %s", x.Category(), xsderrors.CategorySchemaCompile)
+	if x.Category() != xsderrors.CategorySchema {
+		t.Fatalf("error category = %s, want %s", x.Category(), xsderrors.CategorySchema)
 	}
 	if x.Line() != line || x.Column() == 0 {
 		t.Fatalf("error location = %d:%d, want line %d and non-zero column", x.Line(), x.Column(), line)
@@ -3394,21 +3394,21 @@ func TestUnsupportedFeaturesAreExplicit(t *testing.T) {
 func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 	deepSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>ok</xs:documentation></xs:annotation></xs:schema>`
 	_, err := compileSources(xsdSchema.Options{MaxSchemaDepth: 2}, []source.Source{source.Bytes("schema.xsd", []byte(deepSchema))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if _, boundaryErr := compileSources(xsdSchema.Options{MaxSchemaDepth: 3}, []source.Source{source.Bytes("schema.xsd", []byte(deepSchema))}); boundaryErr != nil {
 		t.Fatalf("Compile() depth boundary error = %v", boundaryErr)
 	}
 
 	attrSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:test"><xs:element name="root"/></xs:schema>`
 	_, err = compileSources(xsdSchema.Options{MaxSchemaAttributes: 1}, []source.Source{source.Bytes("schema.xsd", []byte(attrSchema))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if _, boundaryErr := compileSources(xsdSchema.Options{MaxSchemaAttributes: 2}, []source.Source{source.Bytes("schema.xsd", []byte(attrSchema))}); boundaryErr != nil {
 		t.Fatalf("Compile() attribute boundary error = %v", boundaryErr)
 	}
 
 	textSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>` + strings.Repeat("x", 129) + `</xs:documentation></xs:annotation></xs:schema>`
 	_, err = compileSources(xsdSchema.Options{MaxSchemaTokenBytes: 128}, []source.Source{source.Bytes("schema.xsd", []byte(textSchema))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	t.Run("token forms", func(t *testing.T) {
 		const head = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"`
@@ -3430,7 +3430,7 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				opts := xsdSchema.Options{MaxSchemaTokenBytes: 128}
 				_, tokenErr := compileSources(opts, []source.Source{source.Bytes("big.xsd", []byte(build(200)))})
-				expectCategoryCode(t, tokenErr, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaLimit)
+				expectCategoryCode(t, tokenErr, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 				if !strings.Contains(tokenErr.Error(), "MaxSchemaTokenBytes=128") {
 					t.Fatalf("error %q does not name MaxSchemaTokenBytes=128", tokenErr)
 				}
@@ -3454,7 +3454,7 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 				compiled, compileErr := compileSources(xsdSchema.Options{MaxSchemaTokenBytes: 128}, []source.Source{source.Bytes("opaque-cumulative.xsd", []byte(input))})
 				if test.wantLimit {
 					diagnostic, ok := errors.AsType[*xsderrors.Error](compileErr)
-					if compiled != nil || !ok || diagnostic.Category() != xsderrors.CategorySchemaParse || diagnostic.Code() != xsderrors.CodeSchemaLimit || diagnostic.Path() != "opaque-cumulative.xsd" || diagnostic.Line() != 1 || diagnostic.Column() != 158 {
+					if compiled != nil || !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit || diagnostic.Path() != "opaque-cumulative.xsd" || diagnostic.Line() != 1 || diagnostic.Column() != 158 {
 						t.Fatalf("Compile() = %v, %v; want schema parse/limit at opaque-cumulative.xsd:1:158", compiled, compileErr)
 					}
 					return
@@ -3469,7 +3469,7 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 
 	nodeSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:appinfo><payload/></xs:appinfo></xs:annotation></xs:schema>`
 	_, err = compileSources(xsdSchema.Options{MaxSchemaInstantiatedNodes: 3}, []source.Source{source.Bytes("schema.xsd", []byte(nodeSchema))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestSchemaParserDoesNotRetainOpaqueAnnotationPayload(t *testing.T) {
@@ -3494,7 +3494,7 @@ func TestCompileOptionsSchemaSourceByteLimit(t *testing.T) {
 	}
 
 	_, err := compileSources(xsdSchema.Options{MaxSchemaSourceBytes: int64(len(schema) - 1)}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
@@ -3551,7 +3551,7 @@ func TestCompileOptionsRejectNegativeLimits(t *testing.T) {
 	}
 	for _, opts := range tests {
 		_, err := compileSources(opts, []source.Source{schemaSource})
-		expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+		expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	}
 }
 
@@ -3985,7 +3985,7 @@ func TestGlobalAttributeTypeRequiresSimpleType(t *testing.T) {
 </xs:schema>`
 	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("kind.xsd", []byte(invalid))})
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != `unknown simple type "C"` {
+	if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != `unknown simple type "C"` {
 		t.Fatalf("Compile(complex attribute type) = %v; want schema reference error for unknown simple type C", err)
 	}
 	if diagnostic.Path() != "kind.xsd" || diagnostic.Line() != 4 || diagnostic.Column() != 5 {
@@ -4012,7 +4012,7 @@ func TestCompileReportsIDReferenceValueConstraintOnAttributeUse(t *testing.T) {
   <xs:element name="r"><xs:complexType><xs:attribute ref="a" fixed="x"/></xs:complexType></xs:element>
 </xs:schema>`
 	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("id-reference.xsd", []byte(schema))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 	diagnostic, _ := errors.AsType[*xsderrors.Error](err)
 	if diagnostic.Line() != 3 || !strings.Contains(err.Error(), "ID-typed attribute use stores value constraint") {
 		t.Fatalf("Compile() error = %v, want ID-typed attribute use at line 3", err)

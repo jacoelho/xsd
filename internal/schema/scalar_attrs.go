@@ -58,7 +58,7 @@ type optionalURI struct {
 func parseBooleanValue(name, value string) (bool, error) {
 	parsed, err := valuepkg.ParseBooleanValue(lex.TrimXMLWhitespaceString(value))
 	if err != nil {
-		return false, xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid boolean attribute "+diagnostictext.Quote(name), nil)
+		return false, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid boolean attribute "+diagnostictext.Quote(name), nil)
 	}
 	return parsed, nil
 }
@@ -92,6 +92,6 @@ func parseForm(value, invalidPrefix string) (bool, error) {
 	case vocab.XSDValueUnqualified:
 		return false, nil
 	default:
-		return false, xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, invalidPrefix+diagnostictext.Quote(value), nil)
+		return false, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, invalidPrefix+diagnostictext.Quote(value), nil)
 	}
 }

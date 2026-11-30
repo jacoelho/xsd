@@ -14,7 +14,7 @@ func TestSchemaValueError(t *testing.T) {
 	t.Parallel()
 
 	unsupported := xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil)
-	located := xsderrors.WithLocation("constraint.xsd", 7, 11, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content work exhausted", nil))
+	located := xsderrors.WithLocation("constraint.xsd", 7, 11, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content work exhausted", nil))
 	wrappedUnsupported := fmt.Errorf("mixed content constraint: %w", unsupported)
 
 	tests := []struct {
@@ -57,7 +57,7 @@ func TestSchemaValueError(t *testing.T) {
 				if !errors.Is(got, tt.err) {
 					t.Fatalf("schemaValueError() = %v, want it to wrap %v", got, tt.err)
 				}
-			} else if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != tt.code {
+			} else if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != tt.code {
 				t.Fatalf("diagnostic = %s/%s, want schema compile %s", xerr.Category(), xerr.Code(), tt.code)
 			}
 			if !strings.Contains(xerr.Error(), tt.contains) {
@@ -76,7 +76,7 @@ func TestCompileRuleErrorReportsBuildDefectsAsInternalInvariants(t *testing.T) {
 
 	defect := newBuildDefect("attribute wildcard restriction references invalid wildcard")
 	metadata := fmt.Errorf("type 9: %w", value.ErrMetadata)
-	located := xsderrors.WithLocation("a.xsd", 3, 4, xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "missing type", nil))
+	located := xsderrors.WithLocation("a.xsd", 3, 4, xsderrors.Schema(xsderrors.CodeSchemaReference, "missing type", nil))
 	tests := []struct {
 		name        string
 		subject     string

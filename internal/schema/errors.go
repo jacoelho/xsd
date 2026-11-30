@@ -14,10 +14,10 @@ type schemaLocated interface {
 
 func schemaCompileAt(n schemaLocated, code xsderrors.Code, msg string) error {
 	if n == nil {
-		return xsderrors.SchemaCompile(code, msg, nil)
+		return xsderrors.Schema(code, msg, nil)
 	}
 	path, line, column := n.schemaLocation()
-	return xsderrors.WithLocation(path, line, column, xsderrors.SchemaCompile(code, msg, nil))
+	return xsderrors.WithLocation(path, line, column, xsderrors.Schema(code, msg, nil))
 }
 
 // wrapUnlessLimit adds context to err, except that a schema.limit diagnostic is
@@ -72,9 +72,9 @@ func compileRuleError(code xsderrors.Code, subject string, err error) error {
 		return err
 	}
 	if subject == "" {
-		return xsderrors.SchemaCompile(code, err.Error(), nil)
+		return xsderrors.Schema(code, err.Error(), nil)
 	}
-	return xsderrors.SchemaCompile(code, subject+": "+err.Error(), nil)
+	return xsderrors.Schema(code, subject+": "+err.Error(), nil)
 }
 
 // untypedFailure guards the compile and publication entries. Every failure
@@ -123,5 +123,5 @@ func unsupportedAtSchemaNode(n schemaLocated, code xsderrors.Code, msg string) e
 }
 
 func schemaParseAt(line, col int, code xsderrors.Code, msg string, cause error) error {
-	return xsderrors.WithLocation("", line, col, xsderrors.SchemaParse(code, msg, cause))
+	return xsderrors.WithLocation("", line, col, xsderrors.Schema(code, msg, cause))
 }

@@ -69,7 +69,7 @@ func TestSchemaReaderLimitsNameOptions(t *testing.T) {
 				t.Fatalf("at-limit schema: %v", err)
 			}
 			_, err := xsd.CompileWithOptions(tt.opts, xsd.Bytes("schema.xsd", []byte(tt.invalid)))
-			expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaLimit)
+			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 			if !strings.Contains(err.Error(), tt.option) {
 				t.Fatalf("error %q does not name %s", err, tt.option)
 			}
@@ -84,7 +84,7 @@ func compileSchemaAt(src string, limit int64) error {
 
 func requireSchemaTokenLimit(t *testing.T, err error, limit int64) {
 	t.Helper()
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	want := "MaxSchemaTokenBytes=" + strconv.FormatInt(limit, 10) + " exceeded"
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("error %q does not contain %q", err, want)

@@ -174,5 +174,5 @@ func TestCompileAppliesStateLimitOnlyToComplexTypeContent(t *testing.T) {
 	if err := compile(`<xs:sequence><xs:element name="a"/></xs:sequence>`); err != nil {
 		t.Fatalf("Compile(group no type uses) error = %v", err)
 	}
-	expectCategoryCode(t, compile(`<xs:group ref="repeat"/>`), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, compile(`<xs:group ref="repeat"/>`), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }

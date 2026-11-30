@@ -100,13 +100,13 @@ func schemaValueError(limits Limits, code xsderrors.Code, subject string, err er
 	case isBuildDefect(err):
 		return xsderrors.InternalInvariant(subject, err)
 	case errors.Is(err, value.ErrPatternTotalLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": MaxSchemaTotalPatternWork="+strconv.FormatUint(limits.MaxSchemaTotalPatternWork, 10)+" exceeded", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": MaxSchemaTotalPatternWork="+strconv.FormatUint(limits.MaxSchemaTotalPatternWork, 10)+" exceeded", nil)
 	case errors.Is(err, value.ErrPatternLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": MaxSchemaPatternWork="+strconv.FormatUint(limits.MaxSchemaPatternWork, 10)+" exceeded", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": MaxSchemaPatternWork="+strconv.FormatUint(limits.MaxSchemaPatternWork, 10)+" exceeded", nil)
 	case errors.Is(err, value.ErrStorageLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": value storage budget from MaxSchemaTotalBytes="+strconv.FormatInt(limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaInstantiatedNodes="+strconv.FormatInt(int64(limits.MaxSchemaInstantiatedNodes), 10)+" exceeded", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": value storage budget from MaxSchemaTotalBytes="+strconv.FormatInt(limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaInstantiatedNodes="+strconv.FormatInt(int64(limits.MaxSchemaInstantiatedNodes), 10)+" exceeded", nil)
 	case errors.Is(err, value.ErrLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": "+err.Error(), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": "+err.Error(), nil)
 	}
 	return compileRuleError(code, subject, err)
 }

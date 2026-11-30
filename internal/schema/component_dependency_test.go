@@ -24,7 +24,7 @@ func TestComponentDependencyWorkBoundsAcyclicChains(t *testing.T) {
 				Options{MaxSchemaDependencySteps: 8},
 				[]source.Source{source.Bytes(kind+".xsd", []byte(schema))},
 			)
-			expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+			expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 		})
 	}
 }
@@ -34,7 +34,7 @@ func TestComponentDependencyDepthRejectsDeepAcyclicChains(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			schema := componentChainSchema(kind, maxComponentDependencyDepth+1)
 			_, err := compileSources(Options{}, []source.Source{source.Bytes(kind+".xsd", []byte(schema))})
-			expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+			expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 			if !strings.Contains(err.Error(), "component dependency depth") {
 				t.Fatalf("Compile() error = %v, want component-depth limit", err)
 			}
@@ -57,7 +57,7 @@ func TestComponentCyclePrecedesDependencyLimit(t *testing.T) {
 		Options{MaxSchemaDependencySteps: 16},
 		[]source.Source{source.Bytes("cycle.xsd", []byte(schema))},
 	)
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaReference)
 }
 
 func TestSchemaGraphAndComponentsShareDependencyBudget(t *testing.T) {
@@ -85,7 +85,7 @@ func TestSchemaGraphAndComponentsShareDependencyBudget(t *testing.T) {
 		}),
 	)
 	_, err := compileSources(Options{MaxSchemaDependencySteps: budget}, []source.Source{root})
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func componentChainSchema(kind string, count int) string {
@@ -182,7 +182,7 @@ func minimumDependencySteps(t *testing.T, schema string) int {
 		if err == nil {
 			return budget
 		}
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	}
 	t.Fatal("schema did not compile within 1024 dependency steps")
 	return 0

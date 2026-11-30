@@ -1442,11 +1442,11 @@ func TestInvalidOccurrenceIsSchemaCompileError(t *testing.T) {
 
 func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
 	_, err := compileSources(xsdSchema.Options{MaxSchemaNames: 1}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="a" maxOccurs="11"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
 	_, err = compileSources(xsdSchema.Options{MaxFiniteOccurs: 10}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	boundary := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="a" maxOccurs="10"/><xs:element name="b" maxOccurs="unbounded"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
 	_, err = compileSources(xsdSchema.Options{MaxFiniteOccurs: 10}, []source.Source{source.Bytes("schema.xsd", []byte(boundary))})
@@ -1455,15 +1455,15 @@ func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
 	}
 
 	_, err = compileSources(xsdSchema.Options{MaxContentModelStates: 1}, []source.Source{source.Bytes("schema.xsd", []byte(boundary))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	directSequence := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="a"/><xs:element name="b"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
 	_, err = compileSources(xsdSchema.Options{MaxContentModelStates: 1}, []source.Source{source.Bytes("schema.xsd", []byte(directSequence))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	directChoice := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:choice><xs:element name="a"/><xs:element name="b"/></xs:choice></xs:complexType></xs:element></xs:schema>`
 	_, err = compileSources(xsdSchema.Options{MaxContentModelStates: 1}, []source.Source{source.Bytes("schema.xsd", []byte(directChoice))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	_, err = compileSources(xsdSchema.Options{MaxContentModelStates: 32}, []source.Source{source.Bytes("schema.xsd", []byte(boundary))})
 	if err != nil {
@@ -1478,7 +1478,7 @@ func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
 		t.Fatalf("Compile() shared content-model graph error = %v", err)
 	}
 	_, err = compileSources(xsdSchema.Options{MaxContentModelAnalysisSteps: 4}, []source.Source{source.Bytes("schema.xsd", []byte(sharedModels))})
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestNestedChoiceModelGroup(t *testing.T) {
@@ -1870,7 +1870,7 @@ func TestLargeFiniteNestedRepeatReturnsSchemaLimit(t *testing.T) {
   </xs:element>
 </xs:schema>`))})
 
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func repeatedA(n int) string {

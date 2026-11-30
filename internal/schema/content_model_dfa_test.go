@@ -175,7 +175,7 @@ func TestCheckContentModelsUPARejectsChoiceOverlap(t *testing.T) {
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 	analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
 	err = newContentModelUPACheck(rt.build(), 1, &work, testDependencyWork(), analysis).checkModel(0, namedComplexTypeLabel(name))
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 }
 
 func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
@@ -244,7 +244,7 @@ func TestCheckElementDeclarationsConsistentRejectsSameNameDifferentType(t *testi
 		},
 	}
 	err := checkElementDeclarationsConsistent(rt.build(), rt.models[0])
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 }
 
 func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) {
@@ -479,7 +479,7 @@ func TestDeterministicRowCapsTransitionGroupBeforeStateLookup(t *testing.T) {
 		calledStateID = true
 		return 0, nil
 	})
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if calledStateID {
 		t.Fatal("deterministicRow called stateID after transition group exceeded limit")
 	}
@@ -530,7 +530,7 @@ func TestDeterministicRowChargesRejectedGuards(t *testing.T) {
 		[]dfaConfig{{}},
 		func([]dfaConfig) (uint32, error) { return 0, nil },
 	)
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func mustDeterministicModelCompilation(t *testing.T, b *dfaBuilder) *deterministicModelCompilation {
@@ -559,7 +559,7 @@ func TestNormalizeFollowsChargesFollowEntryGuards(t *testing.T) {
 	work := newWorkBudget(contentModelWorkBudget, 3)
 	b := &dfaBuilder{c: &contentModelCompiler{work: &work, retained: testDependencyWork()}, follow: follow}
 	err = b.normalizeFollows()
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
@@ -598,7 +598,7 @@ func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
 			}
 			continue
 		}
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	}
 }
 

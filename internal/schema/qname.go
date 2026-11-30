@@ -13,7 +13,7 @@ func parseQNameParts(lexical string) (lex.QName, error) {
 	lexical = lex.TrimXMLWhitespaceString(lexical)
 	parts, ok := lex.SplitQName(lexical)
 	if !ok {
-		return lex.QName{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
+		return lex.QName{}, xsderrors.Schema(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
 	}
 	return parts, nil
 }

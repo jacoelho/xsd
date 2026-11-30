@@ -66,7 +66,7 @@ func (b *workBudget) exceeded() error {
 		option = "MaxSchemaPatternAnalysisSteps"
 	case dependencyWorkBudget:
 	}
-	return xsderrors.SchemaCompile(
+	return xsderrors.Schema(
 		xsderrors.CodeSchemaLimit,
 		"compiler work exceeds "+option+" (limit "+strconv.Itoa(b.limit)+")",
 		nil,

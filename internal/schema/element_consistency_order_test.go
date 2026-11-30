@@ -30,7 +30,7 @@ func TestElementConsistencyNestedMergeIsDeterministic(t *testing.T) {
 			return nil
 		})
 		err := checker.checkModel(model)
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 		return err.Error(), steps
 	}
 	message, steps := check()

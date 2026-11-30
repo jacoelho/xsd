@@ -11,7 +11,7 @@ func TestDiagnosticAccessorsAndLocationAreImmutable(t *testing.T) {
 	t.Parallel()
 
 	cause := errors.New("cause")
-	original := requireDiagnostic(t, SchemaParse(CodeSchemaXML, "invalid schema XML", cause))
+	original := requireDiagnostic(t, Schema(CodeSchemaXML, "invalid schema XML", cause))
 	located := requireDiagnostic(t, WithLocation("schema.xsd", 3, 4, original))
 	if located == original {
 		t.Fatal("WithLocation() mutated the original diagnostic")
@@ -19,7 +19,7 @@ func TestDiagnosticAccessorsAndLocationAreImmutable(t *testing.T) {
 	if original.Path() != "" || original.Line() != 0 || original.Column() != 0 {
 		t.Fatalf("original location changed to %q %d:%d", original.Path(), original.Line(), original.Column())
 	}
-	if located.Category() != CategorySchemaParse || located.Code() != CodeSchemaXML ||
+	if located.Category() != CategorySchema || located.Code() != CodeSchemaXML ||
 		located.Path() != "schema.xsd" || located.Line() != 3 || located.Column() != 4 ||
 		located.Message() != "invalid schema XML" || !errors.Is(located.Cause(), cause) {
 		t.Fatalf("located diagnostic = %#v", located)
@@ -32,7 +32,7 @@ func TestDiagnosticAccessorsAndLocationAreImmutable(t *testing.T) {
 func TestWithLocationPreservesWrappersAndExistingFields(t *testing.T) {
 	t.Parallel()
 
-	original := WithLocation("original.xsd", 1, 2, SchemaCompile(CodeSchemaReference, "missing type", nil))
+	original := WithLocation("original.xsd", 1, 2, Schema(CodeSchemaReference, "missing type", nil))
 	if got := WithLocation("replacement.xsd", 3, 4, original); got != original { //nolint:errorlint // Identity is the no-op contract.
 		t.Fatal("WithLocation() replaced an already located diagnostic")
 	}
@@ -272,7 +272,7 @@ func TestIsConclusiveValidationTruthTable(t *testing.T) {
 		{name: "limit diagnostic", err: limit},
 		{name: "unsupported diagnostic", err: unsupported},
 		{name: "internal diagnostic", err: InternalInvariant("broken invariant", nil)},
-		{name: "schema diagnostic", err: SchemaCompile(CodeSchemaReference, "missing type", nil)},
+		{name: "schema diagnostic", err: Schema(CodeSchemaReference, "missing type", nil)},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -284,31 +284,29 @@ func TestIsConclusiveValidationTruthTable(t *testing.T) {
 	}
 }
 
-func TestDiagnosticCatalogAdmitsEachCodeOnlyInItsCategories(t *testing.T) {
+func TestDiagnosticCatalogAdmitsEachCodeOnlyInItsCategory(t *testing.T) {
 	t.Parallel()
 
 	categories := []Category{
-		CategorySchemaParse,
-		CategorySchemaCompile,
+		CategorySchema,
 		CategoryUnsupported,
 		CategoryValidation,
 		CategoryInternal,
 		"unknown",
 	}
-	parseAndCompile := []Category{CategorySchemaParse, CategorySchemaCompile}
 	catalog := map[Code][]Category{
-		"schema.read":                 parseAndCompile,
-		"schema.xml":                  {CategorySchemaParse},
-		"schema.root":                 parseAndCompile,
-		"schema.duplicate":            {CategorySchemaCompile},
-		"schema.reference":            {CategorySchemaCompile},
-		"schema.facet":                {CategorySchemaCompile},
-		"schema.occurrence":           {CategorySchemaCompile},
-		"schema.content_model":        {CategorySchemaCompile},
-		"schema.no_sources":           {CategorySchemaCompile},
-		"schema.invalid_attribute":    {CategorySchemaCompile},
-		"schema.identity":             {CategorySchemaCompile},
-		"schema.limit":                parseAndCompile,
+		"schema.read":                 {CategorySchema},
+		"schema.xml":                  {CategorySchema},
+		"schema.root":                 {CategorySchema},
+		"schema.duplicate":            {CategorySchema},
+		"schema.reference":            {CategorySchema},
+		"schema.facet":                {CategorySchema},
+		"schema.occurrence":           {CategorySchema},
+		"schema.content_model":        {CategorySchema},
+		"schema.no_sources":           {CategorySchema},
+		"schema.invalid_attribute":    {CategorySchema},
+		"schema.identity":             {CategorySchema},
+		"schema.limit":                {CategorySchema},
 		"unsupported.dtd":             {CategoryUnsupported},
 		"unsupported.external_entity": {CategoryUnsupported},
 		"unsupported.entity":          {CategoryUnsupported},
@@ -357,8 +355,7 @@ func TestEveryConstructorKeepsCategoryCodeMessageAndCause(t *testing.T) {
 		category Category
 		code     Code
 	}{
-		{"SchemaParse", func(m string, c error) error { return SchemaParse(CodeSchemaXML, m, c) }, CategorySchemaParse, "schema.xml"},
-		{"SchemaCompile", func(m string, c error) error { return SchemaCompile(CodeSchemaFacet, m, c) }, CategorySchemaCompile, "schema.facet"},
+		{"Schema", func(m string, c error) error { return Schema(CodeSchemaXML, m, c) }, CategorySchema, "schema.xml"},
 		{"Unsupported", func(m string, c error) error { return Unsupported(CodeUnsupportedEntity, m, c) }, CategoryUnsupported, "unsupported.entity"},
 		{"Validation", func(m string, c error) error { return Validation(CodeValidationType, m, c) }, CategoryValidation, "validation.type"},
 		{"InternalInvariant", InternalInvariant, CategoryInternal, "internal.invariant"},
@@ -411,11 +408,6 @@ func TestMismatchedConstructorKeepsMessageAndCauseInInternalInvariant(t *testing
 			err:         Unsupported(CodeSchemaXML, "", cause),
 			wantMessage: `diagnostic code "schema.xml" does not belong to category "unsupported"`,
 		},
-		{
-			name:        "schema-parse-only code in compile",
-			err:         SchemaCompile(CodeSchemaXML, "caller message", cause),
-			wantMessage: `diagnostic code "schema.xml" does not belong to category "schema_compile": caller message`,
-		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -444,15 +436,15 @@ func TestIsUnsupportedReadsADiagnosticsOwnCategoryAndNotItsCause(t *testing.T) {
 		want bool
 	}{
 		{"unsupported", unsupported, true},
-		{"schema parse", SchemaParse(CodeSchemaXML, "bad XML", nil), false},
-		{"schema compile", SchemaCompile(CodeSchemaFacet, "bad facet", nil), false},
+		{"schema parse", Schema(CodeSchemaXML, "bad XML", nil), false},
+		{"schema compile", Schema(CodeSchemaFacet, "bad facet", nil), false},
 		{"validation", Validation(CodeValidationType, "bad type", nil), false},
 		{"internal invariant", InternalInvariant("broken", nil), false},
-		{"plain cause", SchemaCompile(CodeSchemaFacet, "bad facet", errors.New("plain")), false},
+		{"plain cause", Schema(CodeSchemaFacet, "bad facet", errors.New("plain")), false},
 		{"wrapped unsupported", fmt.Errorf("outer: %w", unsupported), true},
-		{"unsupported with schema cause", Unsupported(CodeUnsupportedDTD, "DTD", SchemaCompile(CodeSchemaFacet, "bad facet", nil)), true},
-		{"wrapped schema parse with unsupported cause", fmt.Errorf("outer: %w", SchemaParse(CodeSchemaXML, "bad XML", unsupported)), false},
-		{"schema read with wrapped unsupported cause", SchemaParse(CodeSchemaRead, "read schema", fmt.Errorf("upstream: %w", unsupported)), false},
+		{"unsupported with schema cause", Unsupported(CodeUnsupportedDTD, "DTD", Schema(CodeSchemaFacet, "bad facet", nil)), true},
+		{"wrapped schema parse with unsupported cause", fmt.Errorf("outer: %w", Schema(CodeSchemaXML, "bad XML", unsupported)), false},
+		{"schema read with wrapped unsupported cause", Schema(CodeSchemaRead, "read schema", fmt.Errorf("upstream: %w", unsupported)), false},
 		{"validation read with unsupported cause", Validation(CodeValidationRead, "read instance document", unsupported), false},
 		{"internal invariant with unsupported cause", InternalInvariant("broken", unsupported), false},
 		{"mismatched unsupported pair", Unsupported(CodeSchemaXML, "wrong category", nil), false},

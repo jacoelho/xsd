@@ -34,7 +34,7 @@ func TestPublishSchemaChargesContentModelAuditWork(t *testing.T) {
 
 	build := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="child"/></xs:sequence></xs:complexType></xs:element></xs:schema>`)
 	want := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="child"/></xs:sequence></xs:complexType></xs:element></xs:schema>`)
-	budgetExceeded := xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content work exceeded", nil)
+	budgetExceeded := xsderrors.Schema(xsderrors.CodeSchemaLimit, "content work exceeded", nil)
 	remaining := 1
 	published, err := xsdSchema.PublishSchema(build, func(steps int) error {
 		remaining -= steps

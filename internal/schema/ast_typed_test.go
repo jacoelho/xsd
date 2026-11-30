@@ -367,8 +367,8 @@ func TestSchemaEndAdmissionDiagnosticPrecedence(t *testing.T) {
 			if !ok {
 				t.Fatalf("parseSchemaDocument() error = %T %[1]v, want structured diagnostic", err)
 			}
-			if issue.Category() != xsderrors.CategorySchemaCompile || issue.Code() != tt.wantCode || issue.Message() != tt.wantMsg {
-				t.Fatalf("diagnostic = {%s %s %q}, want {%s %s %q}", issue.Category(), issue.Code(), issue.Message(), xsderrors.CategorySchemaCompile, tt.wantCode, tt.wantMsg)
+			if issue.Category() != xsderrors.CategorySchema || issue.Code() != tt.wantCode || issue.Message() != tt.wantMsg {
+				t.Fatalf("diagnostic = {%s %s %q}, want {%s %s %q}", issue.Category(), issue.Code(), issue.Message(), xsderrors.CategorySchema, tt.wantCode, tt.wantMsg)
 			}
 			if issue.Path() != "admission.xsd" || issue.Line() != tt.wantLine || issue.Column() != tt.wantCol {
 				t.Fatalf("location = {%q %d %d}, want {%q %d %d}", issue.Path(), issue.Line(), issue.Column(), "admission.xsd", tt.wantLine, tt.wantCol)
@@ -411,8 +411,8 @@ func TestDocumentationLanguageOutsideAnnotation(t *testing.T) {
 			if !ok {
 				t.Fatalf("Compile() error = %T %[1]v, want structured diagnostic", err)
 			}
-			if issue.Category() != xsderrors.CategorySchemaCompile || issue.Code() != tt.wantCode || issue.Message() != tt.wantMsg {
-				t.Fatalf("diagnostic = {%s %s %q}, want {%s %s %q}", issue.Category(), issue.Code(), issue.Message(), xsderrors.CategorySchemaCompile, tt.wantCode, tt.wantMsg)
+			if issue.Category() != xsderrors.CategorySchema || issue.Code() != tt.wantCode || issue.Message() != tt.wantMsg {
+				t.Fatalf("diagnostic = {%s %s %q}, want {%s %s %q}", issue.Category(), issue.Code(), issue.Message(), xsderrors.CategorySchema, tt.wantCode, tt.wantMsg)
 			}
 			if issue.Path() != "language.xsd" || issue.Line() != 3 || issue.Column() != 5 {
 				t.Fatalf("location = {%q %d %d}, want {%q 3 5}", issue.Path(), issue.Line(), issue.Column(), "language.xsd")
@@ -498,7 +498,7 @@ func TestAnnotationOnlyAsFirstChildReportedWhenItStarts(t *testing.T) {
 			t.Parallel()
 			fixture := schemaStartFixture{name: tt.name, body: tt.body, wantMsg: tt.wantMsg, wantLine: tt.wantLine, wantCol: tt.wantCol}
 			if tt.wantMsg != "" {
-				fixture.wantCat, fixture.wantCode = xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel
+				fixture.wantCat, fixture.wantCode = xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel
 			}
 			_, err := parseSchemaStartFixture(t, fixture)
 			assertSchemaStartFixture(t, err, fixture)

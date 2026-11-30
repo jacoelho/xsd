@@ -21,7 +21,7 @@ func TestPublicRegexNodeLimitReportsLimitWithLocation(t *testing.T) {
 	if !ok {
 		t.Fatalf("Compile() error = %v, want schema diagnostic", err)
 	}
-	if diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+	if diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 		t.Fatalf("Compile() diagnostic = %s/%s, want schema-compile/schema-limit", diagnostic.Category(), diagnostic.Code())
 	}
 	if diagnostic.Path() != "regex-node-limit.xsd" || diagnostic.Line() != 2 || diagnostic.Column() == 0 {

@@ -189,8 +189,7 @@ func validateInstance(t *testing.T, dir string, engine *xsd.Engine, unsupported 
 // compileLocatedCategories are the categories of every compile diagnostic the
 // harness can produce: each is about schema document content.
 var compileLocatedCategories = []xsderrors.Category{
-	xsderrors.CategorySchemaParse,
-	xsderrors.CategorySchemaCompile,
+	xsderrors.CategorySchema,
 	xsderrors.CategoryUnsupported,
 }
 

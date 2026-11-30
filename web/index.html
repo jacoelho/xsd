@@ -1044,7 +1044,7 @@
 
     function errorSource(err) {
       if (err.source) return err.source;
-      return err.category === "schema_parse" || err.category === "schema_compile" ? "xsd" : "xml";
+      return err.category === "schema" ? "xsd" : "xml";
     }
 
     function errorSummary(err) {

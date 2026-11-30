@@ -709,7 +709,7 @@ func TestTargetReferencePlanningChargesOnlyResolvedEdges(t *testing.T) {
 			plan, err := graph.plan()
 			if steps == 1 {
 				xerr, ok := errors.AsType[*xsderrors.Error](err)
-				if !ok || xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaLimit {
+				if !ok || xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaLimit {
 					t.Fatalf("plan() error = %v, want schema dependency limit 1", err)
 				}
 				if len(plan.documents) != 0 {

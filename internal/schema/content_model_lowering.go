@@ -42,7 +42,7 @@ func modelKindForLocal(local string) (modelKind, error) {
 	case vocab.XSDElemAll:
 		return modelAll, nil
 	default:
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "unsupported model "+diagnostictext.Quote(local), nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "unsupported model "+diagnostictext.Quote(local), nil)
 	}
 }
 
@@ -55,10 +55,10 @@ func modelChildAdmissionForModelKind(kind modelKind) modelChildAdmission {
 // admission rules.
 func validateModelGroupChildAdmission(parent modelKind, child modelChildAdmission) error {
 	if parent == modelAll && child.Kind != modelChildElement {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)
 	}
 	if child.Kind == modelChildModel && child.ModelKind == modelAll {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in model groups", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in model groups", nil)
 	}
 	return nil
 }
@@ -154,15 +154,15 @@ func contentTypeParticle(rt *schemaBuild, add addContentModelFunc, id contentMod
 // the synthetic empty sequence of clause 2.1.4.
 func validateExtensionSequenceTerms(rt *schemaBuild, base contentModelID, effective effectiveContent) error {
 	if effective.model != noContentModel && rt.Models[effective.model].Kind == modelAll {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "complexContent extension cannot use xs:all", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot use xs:all", nil)
 	}
 	if rt.Models[base].Kind != modelAll {
 		return nil
 	}
 	if effective.model == noContentModel {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "mixed complexContent extension with empty content cannot extend an xs:all base: its content type is a sequence of the xs:all group and an empty sequence", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "mixed complexContent extension with empty content cannot extend an xs:all base: its content type is a sequence of the xs:all group and an empty sequence", nil)
 	}
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to xs:all base", nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to xs:all base", nil)
 }
 
 // compileModelParticle lowers id, the root of a base type's {content type},

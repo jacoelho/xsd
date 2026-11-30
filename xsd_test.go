@@ -33,7 +33,7 @@ func TestCompileRequiresExplicitSchemaSource(t *testing.T) {
 			if engine != nil {
 				t.Fatal("compile returned an engine without a schema source")
 			}
-			expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaNoSources)
+			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaNoSources)
 		})
 	}
 }
@@ -57,7 +57,7 @@ func TestCompileOptionsFacadeForwardsEveryField(t *testing.T) {
 			}
 			value.SetInt(-1)
 			_, err := xsd.CompileWithOptions(opts)
-			expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 			if !strings.Contains(err.Error(), field.Name) {
 				t.Fatalf("CompileWithOptions() error = %v, want option name %s", err, field.Name)
 			}
@@ -71,7 +71,7 @@ func TestCompileOptionsFacadeForwardsEveryField(t *testing.T) {
 
 	const rejectedOccursSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="item" maxOccurs="2"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
 	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxFiniteOccurs: 1}, xsd.Bytes("schema.xsd", []byte(rejectedOccursSchema)))
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if !strings.Contains(err.Error(), "maxOccurs exceeds configured limit") {
 		t.Fatalf("CompileWithOptions(MaxFiniteOccurs exceeded) error = %v, want maxOccurs diagnostic", err)
 	}
@@ -119,7 +119,7 @@ func TestNameLimitBreachOnAnXPathNameIsASchemaLimitAtItsSelectorOrFieldWhenTheCo
 		if limit > 10_000 {
 			t.Fatalf("CompileWithOptions(MaxSchemaNames: %d) error = %v, want success below 10000 names", limit, err)
 		}
-		expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+		expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 		d, _ := errors.AsType[*xsderrors.Error](err)
 		if d.Line() != 0 {
 			located = append(located, location{d.Line(), d.Column()})
@@ -168,7 +168,7 @@ func TestIdentityXPathSyntaxErrorTakesPrecedenceOverANameLimitBreachOnAnyPathNam
 					continue
 				}
 				reachedXPath = true
-				if d.Category() != xsderrors.CategorySchemaCompile || d.Code() != tt.want {
+				if d.Category() != xsderrors.CategorySchema || d.Code() != tt.want {
 					t.Fatalf("CompileWithOptions(MaxSchemaNames: %d) error = %v, want %s for the invalid XPath", limit, err, tt.want)
 				}
 			}
@@ -338,7 +338,7 @@ func TestOpenDefersAndBoundsSchemaReadUntilCompile(t *testing.T) {
 		t.Fatalf("Open() consumed %d bytes before compilation", reads)
 	}
 	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaSourceBytes: 8}, src)
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if reads != 9 {
 		t.Fatalf("CompileWithOptions() consumed %d bytes, want limit plus one", reads)
 	}
@@ -351,7 +351,7 @@ func TestOpenRejectsRepeatedEmptyReadsAndCloses(t *testing.T) {
 	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaSourceBytes: 1},
 		xsd.Open("schema.xsd", func() (io.ReadCloser, error) { return reader, nil }))
 
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaRead)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaRead)
 	if reader.reads > 100 || !reader.closed {
 		t.Fatalf("reader = %d empty reads, closed %v; want bounded and closed", reader.reads, reader.closed)
 	}
@@ -380,7 +380,7 @@ func TestOpenOwnsReadersReturnedWithoutError(t *testing.T) {
 		_, err := xsd.Compile(xsd.Open("schema.xsd", func() (io.ReadCloser, error) {
 			return reader, openErr //nolint:nilnil // A reader returned with an open error must be ignored.
 		}))
-		expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaRead)
+		expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaRead)
 		if !errors.Is(err, openErr) || errors.Is(err, closeErr) || reader.closed {
 			t.Fatalf("Compile() = %v, closed %v; want open cause only and reader ignored", err, reader.closed)
 		}
@@ -1125,7 +1125,7 @@ func TestNilReadersReturnStructuredErrors(t *testing.T) {
 	_, err = xsd.Compile(xsd.Open("schema.xsd", func() (io.ReadCloser, error) {
 		return nil, errors.New("schema open failed")
 	}))
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaRead)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaRead)
 	if !strings.Contains(err.Error(), "schema open failed") {
 		t.Fatalf("Compile() error = %v, want open error", err)
 	}
@@ -1133,7 +1133,7 @@ func TestNilReadersReturnStructuredErrors(t *testing.T) {
 	_, err = xsd.Compile(xsd.Open("schema.xsd", func() (io.ReadCloser, error) {
 		return nil, nil //nolint:nilnil // The opener contract rejects a nil reader without an error.
 	}))
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaRead)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaRead)
 	if !strings.Contains(err.Error(), "schema opener returned a nil reader") {
 		t.Fatalf("Compile() error = %v, want nil reader rejection", err)
 	}

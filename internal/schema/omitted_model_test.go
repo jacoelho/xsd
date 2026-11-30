@@ -27,7 +27,7 @@ func TestOmittedCompositorAdmissionConsumesDependencyBudget(t *testing.T) {
 			}
 			_, _, err := c.compileModel(component.ctx, component.sourceNode(), modelRoot, noComplexType)
 			if exhausted {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 				var diagnostic *xsderrors.Error
 				if !errors.As(err, &diagnostic) || diagnostic.Path() != "compositor.xsd" || diagnostic.Line() == 0 || diagnostic.Column() == 0 {
 					t.Fatalf("admission diagnostic lacks source location: %v", err)
@@ -68,7 +68,7 @@ func TestOmittedCompositorFailedAdmissionLeavesNoWork(t *testing.T) {
 	available := c.dependencyWork
 	c.dependencyWork = newWorkBudget(dependencyWorkBudget, 0)
 	id, _, err := c.compileModel(component.ctx, component.sourceNode(), modelRoot, noComplexType)
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if id != noContentModel {
 		t.Fatalf("failed admission returned model %d", id)
 	}
@@ -82,7 +82,7 @@ func TestOmittedCompositorFailedAdmissionLeavesNoWork(t *testing.T) {
 		t.Fatalf("retrying admission with available budget = %v, %v", id, err)
 	}
 	err = c.completeComponentDefinitions()
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaFacet)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaFacet)
 }
 
 func TestCompilerPublicationRequiresCompletedOmittedDescendants(t *testing.T) {

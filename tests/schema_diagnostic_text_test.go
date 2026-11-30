@@ -58,7 +58,7 @@ type node struct{ name string; items []string }
 func (n node) label() string { return "" }
 
 func schemaParseAt(line, col int, code xsderrors.Code, msg string, cause error) error {
-	return xsderrors.SchemaParse(code, msg, cause)
+	return xsderrors.Schema(code, msg, cause)
 }
 
 func formatName(s string) string { return diagnostictext.Quote(s) }
@@ -69,29 +69,29 @@ func formatName(s string) string { return diagnostictext.Quote(s) }
 		body string
 		bad  bool
 	}{
-		{"constant", `func f() error { return xsderrors.SchemaCompile("c", "fixed" + "text", nil) }`, false},
-		{"quoted", `func f(raw string) error { return xsderrors.SchemaCompile("c", "bad "+diagnostictext.Quote(raw), nil) }`, false},
-		{"int", `func f(n int) error { return xsderrors.SchemaCompile("c", "bad "+strconv.Itoa(n), nil) }`, false},
-		{"error text", `func f(err error) error { return xsderrors.SchemaCompile("c", err.Error(), nil) }`, false},
-		{"label method", `func f(n node) error { return xsderrors.SchemaCompile("c", "bad "+n.label(), nil) }`, false},
-		{"allowlisted local", `func f(raw string) error { l := formatName(raw); return xsderrors.SchemaCompile("c", "bad "+l, nil) }`, false},
-		{"allowlisted sprintf", `func f(raw string, n int) error { return xsderrors.SchemaCompile("c", fmt.Sprintf("bad %s %d", diagnostictext.Quote(raw), n), nil) }`, false},
+		{"constant", `func f() error { return xsderrors.Schema("c", "fixed" + "text", nil) }`, false},
+		{"quoted", `func f(raw string) error { return xsderrors.Schema("c", "bad "+diagnostictext.Quote(raw), nil) }`, false},
+		{"int", `func f(n int) error { return xsderrors.Schema("c", "bad "+strconv.Itoa(n), nil) }`, false},
+		{"error text", `func f(err error) error { return xsderrors.Schema("c", err.Error(), nil) }`, false},
+		{"label method", `func f(n node) error { return xsderrors.Schema("c", "bad "+n.label(), nil) }`, false},
+		{"allowlisted local", `func f(raw string) error { l := formatName(raw); return xsderrors.Schema("c", "bad "+l, nil) }`, false},
+		{"allowlisted sprintf", `func f(raw string, n int) error { return xsderrors.Schema("c", fmt.Sprintf("bad %s %d", diagnostictext.Quote(raw), n), nil) }`, false},
 		{"parse sink quoted", `func f(raw string) error { return schemaParseAt(1, 1, "c", "bad "+diagnostictext.Quote(raw), nil) }`, false},
-		{"wrapper caller quoted", `func wrap(m string) error { return xsderrors.SchemaCompile("c", m, nil) }
+		{"wrapper caller quoted", `func wrap(m string) error { return xsderrors.Schema("c", m, nil) }
 func f(raw string) error { return wrap(diagnostictext.Quote(raw)) }`, false},
-		{"raw identifier", `func f(id string) error { return xsderrors.SchemaCompile("c", "a"+id, nil) }
+		{"raw identifier", `func f(id string) error { return xsderrors.Schema("c", "a"+id, nil) }
 func g(n node) error { return f(n.name) }`, true},
-		{"raw field", `func f(n node) error { return xsderrors.SchemaCompile("c", "a"+n.name, nil) }`, true},
-		{"raw sprintf", `func f(n node) error { return xsderrors.SchemaCompile("c", fmt.Sprintf("bad %s", n.name), nil) }`, true},
+		{"raw field", `func f(n node) error { return xsderrors.Schema("c", "a"+n.name, nil) }`, true},
+		{"raw sprintf", `func f(n node) error { return xsderrors.Schema("c", fmt.Sprintf("bad %s", n.name), nil) }`, true},
 		{"raw errorf", `func f(n node) error { return fmt.Errorf("bad %s", n.name) }`, true},
-		{"variable built", `func f(n node) error { msg := "bad " + n.name; return xsderrors.SchemaCompile("c", msg, nil) }`, true},
-		{"reassigned local", `func f(n node) error { l := formatName(n.name); l += n.name; return xsderrors.SchemaCompile("c", l, nil) }`, true},
-		{"trim bypass", `func f(n node) error { return xsderrors.SchemaCompile("c", "bad "+strings.TrimSpace(n.name), nil) }`, true},
-		{"conversion bypass", `func f(b []byte) error { return xsderrors.SchemaCompile("c", string(b), nil) }`, true},
-		{"wrapper caller raw", `func wrap(m string) error { return xsderrors.SchemaCompile("c", m, nil) }
+		{"variable built", `func f(n node) error { msg := "bad " + n.name; return xsderrors.Schema("c", msg, nil) }`, true},
+		{"reassigned local", `func f(n node) error { l := formatName(n.name); l += n.name; return xsderrors.Schema("c", l, nil) }`, true},
+		{"trim bypass", `func f(n node) error { return xsderrors.Schema("c", "bad "+strings.TrimSpace(n.name), nil) }`, true},
+		{"conversion bypass", `func f(b []byte) error { return xsderrors.Schema("c", string(b), nil) }`, true},
+		{"wrapper caller raw", `func wrap(m string) error { return xsderrors.Schema("c", m, nil) }
 func f(n node) error { return wrap("bad " + n.name) }`, true},
 		{"raw parse at", `func f(n node) error { return schemaParseAt(1, 1, "c", "bad "+n.name, nil) }`, true},
-		{"wrapper caller quoted by local", `func wrap(m string) error { return xsderrors.SchemaCompile("c", m, nil) }
+		{"wrapper caller quoted by local", `func wrap(m string) error { return xsderrors.Schema("c", m, nil) }
 func f(n node) error { q := diagnostictext.Quote(n.name); return wrap("bad " + q) }`, false},
 	}
 	for _, tt := range tests {
@@ -303,7 +303,7 @@ func (l *diagnosticLint) sinkArgs(call *ast.CallExpr) map[int]bool {
 	}
 	path, name := fn.Pkg().Path(), fn.Name()
 	switch {
-	case path == xsderrorsImport && (name == "SchemaCompile" || name == "SchemaParse"):
+	case path == xsderrorsImport && name == "Schema":
 		return map[int]bool{1: true}
 	case path == "fmt" && name == "Errorf":
 		out := make(map[int]bool)

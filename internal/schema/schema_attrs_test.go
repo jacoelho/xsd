@@ -40,7 +40,7 @@ func testRawNodeWithLocalAttrs(local string, attrs []string) *schemaSyntaxNode {
 func TestReferenceAttributesRejectedAtStartInDocumentOrder(t *testing.T) {
 	t.Parallel()
 	invalid := func(name, body, msg string, line, col int) schemaStartFixture {
-		return schemaStartFixture{name: name, body: body, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: msg, wantLine: line, wantCol: col}
+		return schemaStartFixture{name: name, body: body, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: msg, wantLine: line, wantCol: col}
 	}
 	for _, fixture := range []schemaStartFixture{
 		{name: "element ref accepts occurrence attrs", body: `  <xs:complexType name="T">
@@ -257,8 +257,8 @@ func TestSchemaAttributeValueSyntax(t *testing.T) {
 			if !ok {
 				t.Fatalf("error = %T %[1]v, want structured diagnostic", err)
 			}
-			if diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != tt.wantCode || diagnostic.Message() != tt.wantMsg {
-				t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diagnostic.Category(), diagnostic.Code(), diagnostic.Message(), xsderrors.CategorySchemaCompile, tt.wantCode, tt.wantMsg)
+			if diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != tt.wantCode || diagnostic.Message() != tt.wantMsg {
+				t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diagnostic.Category(), diagnostic.Code(), diagnostic.Message(), xsderrors.CategorySchema, tt.wantCode, tt.wantMsg)
 			}
 		})
 	}

@@ -44,7 +44,7 @@ func TestDerivationBudgetExhaustionKeepsSchemaLimitDiagnostic(t *testing.T) {
 				if engine != nil {
 					t.Fatal("failed compilation returned an engine")
 				}
-				expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+				expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 				diagnostic, _ := errors.AsType[*xsderrors.Error](err)
 				if diagnostic.Path() != "derivation.xsd" || diagnostic.Line() <= 0 {
 					t.Fatalf("limit %d: failure located at %q:%d, want derivation.xsd with a line: %v", limit, diagnostic.Path(), diagnostic.Line(), err)
@@ -81,7 +81,7 @@ func TestModelGroupDependencyBudgetPreservesReferenceLocation(t *testing.T) {
 			t.Fatal("failed compile published an engine")
 		}
 		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+		if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 			t.Fatalf("bounded compile returned %v, want schema-limit failure", err)
 		}
 		if diagnostic.Path() == path && diagnostic.Line() == 4 && diagnostic.Column() == 5 {
@@ -123,7 +123,7 @@ func expectNamedLimit(t *testing.T, err error, limit string) {
 	if err == nil {
 		t.Fatal("compilation succeeded, want schema.limit")
 	}
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if !strings.Contains(err.Error(), limit) {
 		t.Fatalf("error %q does not name %s", err, limit)
 	}
@@ -352,7 +352,7 @@ func TestDependencyBudgetFailuresNameTheirDocument(t *testing.T) {
 					return
 				}
 				diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-				if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+				if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 					t.Fatalf("limit %d: error = %v, want schema-limit diagnostic", limit, err)
 				}
 				if !slices.Contains(fixture.paths, diagnostic.Path()) || diagnostic.Line() <= 0 {

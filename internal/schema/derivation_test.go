@@ -460,7 +460,7 @@ func TestDerivationTraversalWorkFailureCanBeRetried(t *testing.T) {
 				t.Fatalf("failed traversal published result: mask=%v found=%v", mask, found)
 			}
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+			if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 				t.Fatalf("nested work failure diagnostic: %v", err)
 			}
 			if !reflect.DeepEqual(build.SimpleTypes, simple) || !slices.Equal(build.ComplexTypes, complexTypes) {

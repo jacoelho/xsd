@@ -172,7 +172,7 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 
 func TestContentRestrictionLookupsReturnTheWorkFailureWhenTheBudgetIsSpent(t *testing.T) {
 	t.Parallel()
-	limit := xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model work exhausted", nil)
+	limit := xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model work exhausted", nil)
 	v := newContentRestrictionValidator(&schemaBuild{}, func(int) error { return limit }, nil)
 	for name, err := range map[string]error{
 		"content model": func() error { _, err := v.requireContentModel(0); return err }(),
@@ -200,11 +200,11 @@ func TestUntypedFailureBecomesInternalInvariantAndDiagnosticsPassThrough(t *test
 			t.Fatalf("untypedFailure(%v) = %v, want it as the cause", untyped, got)
 		}
 	}
-	limit := fmt.Errorf("located: %w", xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "budget", nil))
+	limit := fmt.Errorf("located: %w", xsderrors.Schema(xsderrors.CodeSchemaLimit, "budget", nil))
 	if got := untypedFailure(limit); !errors.Is(got, limit) {
 		t.Fatalf("diagnostic = %v, want it unchanged", got)
 	}
-	expectDiagnostic(t, untypedFailure(limit), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, untypedFailure(limit), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestPublishReportsAPlainWorkFailureAsInternalInvariant(t *testing.T) {
@@ -226,14 +226,14 @@ func TestPublishReportsAPlainWorkFailureAsInternalInvariant(t *testing.T) {
 
 func TestAuditErrorKeepsLimitsAndInvariantsAndMakesEverythingElseAnInvariant(t *testing.T) {
 	t.Parallel()
-	limit := xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "budget", nil)
+	limit := xsderrors.Schema(xsderrors.CodeSchemaLimit, "budget", nil)
 	invariant := xsderrors.InternalInvariant("broken", nil)
-	expectDiagnostic(t, auditError("", limit), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, auditError("", limit), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if got := auditError("", invariant); !errors.Is(got, invariant) || errors.Unwrap(got) != nil {
 		t.Fatalf("invariant = %v, want it unchanged", got)
 	}
 	for _, err := range []error{
-		xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "element declarations inconsistent", nil),
+		xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations inconsistent", nil),
 		errors.New("restriction is not a subset"),
 		newBuildDefect("invalid ID"),
 	} {
@@ -399,9 +399,9 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 		code     xsderrors.Code
 	}{
 		{"complex final mask outside its domain", checkComplexTypeFinalAllows(invalidMaskBit, derivationKindExtension), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, derivationKindExtension), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, derivationKindExtension), xsderrors.CategorySchema, xsderrors.CodeSchemaReference},
 		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction), xsderrors.CategorySchema, xsderrors.CodeSchemaReference},
 		{"NOTATION use of a type outside the type table", c.admitNotationTypeUse(nil, SimpleTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"substitution forest with a cycle", c.substitutionTableError(forestCycle, nil), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"identity constraint kind of another element", identityKindErr, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},

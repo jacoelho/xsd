@@ -33,7 +33,7 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 		MaxExclusive: state.stepFacets&valuepkg.FacetMaxExclusive != 0,
 	}
 	if err := validateOrderedFacetStep(step); err != nil {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaFacet, err.Error(), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaFacet, err.Error(), nil)
 	}
 	if state.unavailable {
 		state.apply(st)
@@ -247,10 +247,10 @@ func schemaRegexError(err error) error {
 		return nil
 	}
 	if xsdregex.IsLimit(err) {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "pattern exceeds fixed compile limit: "+err.Error(), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "pattern exceeds fixed compile limit: "+err.Error(), nil)
 	}
 	if xsdregex.IsInternal(err) {
 		return xsderrors.InternalInvariant("pattern compilation failed", err)
 	}
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaFacet, "invalid pattern: "+err.Error(), nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaFacet, "invalid pattern: "+err.Error(), nil)
 }

@@ -27,12 +27,12 @@ func CompileMappedSources[T any](opts Options, sources []T, sourceOf func(T) sou
 		return nil, err
 	}
 	if len(sources) == 0 {
-		return nil, xsderrors.SchemaCompile(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil)
+		return nil, xsderrors.Schema(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil)
 	}
 	// Bounds the caller's explicit list; documents, explicit and
 	// resolver-loaded, are counted when the loader registers them.
 	if len(sources) > limits.MaxSchemaSources {
-		return nil, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil)
+		return nil, xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil)
 	}
 	if sourceOf == nil {
 		return nil, xsderrors.InternalInvariant("schema source mapper is nil", nil)
@@ -53,7 +53,7 @@ func mapSchemaSources[T any](sources []T, sourceOf func(T) source.Source) ([]sou
 	for i, input := range sources {
 		owned[i] = sourceOf(input)
 		if owned[i].Name() == "" {
-			return nil, xsderrors.SchemaCompile(xsderrors.CodeSchemaRead, "schema source name is required", nil)
+			return nil, xsderrors.Schema(xsderrors.CodeSchemaRead, "schema source name is required", nil)
 		}
 	}
 	return owned, nil
@@ -230,7 +230,7 @@ type componentScope struct {
 // function, so the depth is restored when the component's work returns.
 func (c *compiler) enterComponent(n *schemaNode) (componentScope, error) {
 	if c.componentDepth >= maxComponentDependencyDepth {
-		err := xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema component dependency depth limit exceeded", nil)
+		err := xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema component dependency depth limit exceeded", nil)
 		if n != nil {
 			err = withSchemaCompileLocation(n, err)
 		}
@@ -481,7 +481,7 @@ func contentRestrictionCompileError(err error) error {
 	case err == nil:
 		return nil
 	case isContentRestrictionMismatch(err):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, err.Error(), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, err.Error(), nil)
 	case errors.As(err, &diagnostic):
 		return err
 	default:
@@ -860,7 +860,7 @@ func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
 	}
 	c.compiler.unionMemberEntries += added
 	if !ok {
-		return withSchemaCompileLocation(node, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
+		return withSchemaCompileLocation(node, xsderrors.Schema(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
 	}
 	reachesList, err := c.compiler.simpleListItemReachesList(id)
 	if err != nil {
@@ -872,7 +872,7 @@ func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
 
 func (c *compiler) chargeSimpleUnionMemberEntries(node *schemaNode, count int) error {
 	if count > c.limits.MaxSimpleUnionMemberEntries-c.unionMemberEntries {
-		return withSchemaCompileLocation(node, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
+		return withSchemaCompileLocation(node, xsderrors.Schema(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
 	}
 	c.unionMemberEntries += count
 	return nil

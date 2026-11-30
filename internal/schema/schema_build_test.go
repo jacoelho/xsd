@@ -291,7 +291,7 @@ func TestCachedGlobalLookupConsumesDependencyBudget(t *testing.T) {
 			}
 			_, err = test.lookup(c, q)
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+			if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 				t.Fatalf("cached lookup after budget spent = %v; want schema dependency limit", err)
 			}
 		})
