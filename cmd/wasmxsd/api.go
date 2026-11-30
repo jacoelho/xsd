@@ -180,9 +180,6 @@ func errorToOutput(err error, source string) errorOutput {
 }
 
 func xsdErrorMessage(err *xsderrors.Error) string {
-	if err == nil {
-		return ""
-	}
 	msg := err.Message()
 	if err.Cause() != nil {
 		if msg != "" {
