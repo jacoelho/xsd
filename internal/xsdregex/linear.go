@@ -206,7 +206,7 @@ func linearLiteral(atoms []linearAtom) (string, bool) {
 // bytes; they charge the per-row work of the dynamic program on top of it.
 func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
 	if len(input) <= linearStackRunes {
-		return p.matchLinearNoScratch(linearInput{stringInput: input}, budget)
+		return p.matchShortInput(linearInput{stringInput: input}, budget)
 	}
 	runes := scratch.linear.decodeString(input)
 	return p.matchPreparedRunes(runes, budget, scratch.linear.rows(len(runes)))
@@ -214,7 +214,7 @@ func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *
 
 func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
 	if len(input) <= linearStackRunes {
-		return p.matchLinearNoScratch(linearInput{bytesInput: input, isBytes: true}, budget)
+		return p.matchShortInput(linearInput{bytesInput: input, isBytes: true}, budget)
 	}
 	runes := scratch.linear.decodeBytes(input)
 	return p.matchPreparedRunes(runes, budget, scratch.linear.rows(len(runes)))
@@ -231,7 +231,7 @@ type linearInput struct {
 	isBytes     bool
 }
 
-func (p *linearPattern) matchLinearNoScratch(input linearInput, budget *matchBudget) (bool, error) {
+func (p *linearPattern) matchShortInput(input linearInput, budget *matchBudget) (bool, error) {
 	var runes [linearStackRunes]rune
 	decodedCount := decodeLinearInput(input, runes[:])
 	var states [linearStackStates]bool

@@ -211,8 +211,8 @@ func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaR
 	if len(pattern.states) == 0 || pattern.start < 0 || pattern.start >= len(pattern.states) {
 		return nfaRunner{}, &patternError{Kind: errorInternal, Offset: -1, What: "invalid compiled pattern"}
 	}
-	if err := prepareRunnerScratch(pattern, threads); err != nil {
-		return nfaRunner{}, err
+	if pattern.mode != modeBitset {
+		threads.prepare(pattern)
 	}
 	runner := nfaRunner{
 		pattern: pattern,
@@ -227,17 +227,6 @@ func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaR
 		runner.popCost = countedPopCost
 	}
 	return runner, nil
-}
-
-func prepareRunnerScratch(pattern *Pattern, threads *nfaScratch) error {
-	if pattern.mode == modeBitset {
-		return nil
-	}
-	if threads == nil {
-		return &patternError{Kind: errorInternal, Offset: -1, What: "missing matcher scratch"}
-	}
-	threads.prepare(pattern)
-	return nil
 }
 
 // sizeMarkers reslices markers to n slots, keeping the backing array when it

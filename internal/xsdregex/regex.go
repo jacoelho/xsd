@@ -26,7 +26,7 @@ const (
 	// errorLimit indicates that an explicit resource limit was exceeded.
 	errorLimit
 	// errorInternal indicates a state Compile never builds: a defect of this
-	// package or of its caller, never of the pattern or the input.
+	// package, never of the pattern or the input.
 	errorInternal
 )
 
@@ -41,10 +41,7 @@ type patternError struct {
 // never carries text taken from the pattern: Offset locates the failure.
 type reason string
 
-const (
-	nilPatternError     = "nil pattern"
-	matchWorkLimitError = "match work limit exceeded"
-)
+const matchWorkLimitError = "match work limit exceeded"
 
 func (e *patternError) Error() string {
 	if e.Offset >= 0 {
@@ -59,9 +56,9 @@ func IsLimit(err error) bool {
 	return errors.As(err, &e) && e.Kind == errorLimit
 }
 
-// IsInternal reports whether err is a defect of this package or of its
-// caller, such as a nil Pattern, and not a property of the pattern text or
-// the input. A match fails only with a limit or an internal error.
+// IsInternal reports whether err is a defect of this package and not a
+// property of the pattern text or the input. A match fails only with a limit
+// or an internal error.
 func IsInternal(err error) bool {
 	var e *patternError
 	return errors.As(err, &e) && e.Kind == errorInternal
@@ -256,9 +253,6 @@ func (p *Pattern) Source() string {
 // meaningful only when err is nil. Equal inputs report equal work. Every
 // matcher pays one unit per input byte before it decodes or grows scratch.
 func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	if p == nil {
-		return false, 0, &patternError{Kind: errorInternal, Offset: -1, What: nilPatternError}
-	}
 	if options.MaxWork == 0 {
 		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
@@ -283,9 +277,6 @@ func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scr
 // scratch, which must not be nil. Callers must validate the byte stream before
 // matching. work has the meaning documented on MatchStringWithScratch.
 func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	if p == nil {
-		return false, 0, &patternError{Kind: errorInternal, Offset: -1, What: nilPatternError}
-	}
 	if options.MaxWork == 0 {
 		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
