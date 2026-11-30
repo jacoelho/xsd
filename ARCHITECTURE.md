@@ -884,8 +884,12 @@ instance validation, and formatting share one `Reader` contract:
   reading as empty.
   `Attr.RawValue` is a borrowed, current-token-only view guarded by
   `tests/stream_boundary_test.go`.
-- Comment mode is chosen per consumer: validation uses `CommentModeDiscard`,
-  schema parsing `CommentModeBoundedDiscard`, formatting `CommentModeEmit`.
+- One mode, `CommentPIMode`, decides what a reader does with comments and
+  processing instructions, chosen per consumer: validation uses
+  `CommentPISkip`, schema parsing `CommentPICharge`, formatting
+  `CommentPIEmit`. A comment or processing instruction token carries its
+  kind, position and source span and no payload; the formatter renders it
+  from the span.
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
   owns and once for each namespace binding, keeps it beside the spelling or

@@ -318,9 +318,9 @@ func TestReaderSkippedProcessingInstructionErrors(t *testing.T) {
 
 func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 	input := "<r><?p " + strings.Repeat("?xé", 20000) + "?></r>"
-	for _, emit := range []bool{false, true} {
+	for _, mode := range []CommentPIMode{CommentPISkip, CommentPICharge, CommentPIEmit} {
 		var reader Reader
-		if err := reader.Reset(strings.NewReader(input), Config{EmitPI: emit, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
+		if err := reader.Reset(strings.NewReader(input), Config{CommentPI: mode, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
 			t.Fatal(err)
 		}
 		_ = mustNextToken(t, &reader)
@@ -329,9 +329,9 @@ func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		token, err := reader.Next()
-		if emit {
+		if mode != CommentPISkip {
 			if token != nil || !isLimit(err, LimitTokenBytes) {
-				t.Fatalf("emitted PI = %v, %v, want token limit", token, err)
+				t.Fatalf("charged PI = %v, %v, want token limit", token, err)
 			}
 			continue
 		}

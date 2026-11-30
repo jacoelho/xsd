@@ -58,10 +58,9 @@ const (
 type Token struct {
 	End   EndElement
 	Start StartElement
-	// Data is character data, or a processing instruction's target. Content
-	// is a comment's text or a processing instruction's body.
-	Data    []byte
-	Content []byte
+	// Data is character data. A comment or processing instruction token
+	// carries only its kind, position and source span.
+	Data []byte
 	// StartOffset and EndOffset delimit the token's source bytes in the
 	// parser input. They are byte offsets in [StartOffset, EndOffset].
 	StartOffset int
@@ -87,11 +86,7 @@ func (t *Token) begin(kind TokenKind, line, column int) {
 	case KindCharData:
 		t.Data = nil
 		t.TextKind = CharacterDataInvalid
-	case KindPI:
-		t.Data = nil
-		t.Content = nil
-	case KindComment:
-		t.Content = nil
+	case KindPI, KindComment:
 	}
 	t.StartOffset = 0
 	t.EndOffset = 0
@@ -106,7 +101,7 @@ var (
 	errXMLInputLimit              = errors.New("XML input byte limit exceeded")
 	errXMLTokenLimit              = errors.New("XML token byte limit exceeded")
 	errXMLDepthLimit              = errors.New("XML nesting depth limit exceeded")
-	errXMLCommentMode             = errors.New("XML comment mode is invalid")
+	errXMLCommentPIMode           = errors.New("XML comment and processing instruction mode is invalid")
 	errXMLNegativeLimit           = errors.New("XML parser limit cannot be negative")
 )
 
@@ -149,8 +144,7 @@ type parser struct {
 	inCDATA                bool
 	atStart                bool
 	tokenBoundsAttrs       bool
-	commentMode            CommentMode
-	emitPI                 bool
+	commentPI              CommentPIMode
 	lazyAttrValue          bool
 	skipOrdinaryAttrValues bool
 }
@@ -188,26 +182,25 @@ type Limits struct {
 	MaxRetained int
 }
 
-// CommentMode controls whether comments are discarded or exposed as tokens.
-// Discard mode validates XML syntax without retaining comment payload bytes;
-// bounded discard additionally applies MaxTokenBytes to normalized payload;
-// emit mode applies that bound and exposes the payload in the borrowed token.
-type CommentMode uint8
+// CommentPIMode says what a reader does with the comments and processing
+// instructions of a document other than the XML declaration. Every mode
+// checks their syntax and characters.
+type CommentPIMode uint8
 
 const (
-	// CommentModeDiscard validates comments without retaining or charging payload bytes.
-	CommentModeDiscard CommentMode = iota
-	// CommentModeBoundedDiscard validates and charges normalized comment payload bytes without retaining them.
-	CommentModeBoundedDiscard
-	// CommentModeEmit validates, charges, and exposes comments as borrowed tokens.
-	CommentModeEmit
+	// CommentPISkip reads them without charging their bytes or returning a
+	// token.
+	CommentPISkip CommentPIMode = iota
+	// CommentPICharge also charges their normalized bytes to MaxTokenBytes.
+	CommentPICharge
+	// CommentPIEmit charges them and returns a token for each.
+	CommentPIEmit
 )
 
 // Config defines one parser input lifecycle. Modes cannot change after reset.
 type Config struct {
 	Limits         Limits
-	CommentMode    CommentMode
-	EmitPI         bool
+	CommentPI      CommentPIMode
 	LazyAttrValues bool
 	// SkipOrdinaryAttrValues validates ordinary attribute values but does not
 	// retain their decoded bytes. Namespace declarations and xml:space remain
@@ -238,8 +231,7 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 	p.reference = referenceContent{}
 	p.inCDATA = false
 	p.atStart = true
-	p.commentMode = config.CommentMode
-	p.emitPI = config.EmitPI
+	p.commentPI = config.CommentPI
 	p.lazyAttrValue = config.LazyAttrValues
 	p.skipOrdinaryAttrValues = config.SkipOrdinaryAttrValues
 	if err := p.prepareXMLProlog(); err != nil {
@@ -302,8 +294,7 @@ func (p *parser) detach() {
 	p.maxAttrs = 0
 	p.tokenBoundsAttrs = false
 	p.maxTokenBytes = 0
-	p.commentMode = CommentModeDiscard
-	p.emitPI = false
+	p.commentPI = CommentPISkip
 	p.lazyAttrValue = false
 	p.skipOrdinaryAttrValues = false
 }
@@ -707,15 +698,14 @@ func (p *parser) readCommentMarkup(dst *Token, line, col int) (bool, error) {
 	if next != '-' {
 		return false, fmt.Errorf("invalid XML comment")
 	}
-	if p.commentMode != CommentModeEmit {
-		return true, p.skipComment()
+	if err := p.scanComment(); err != nil {
+		return false, err
 	}
-	p.directive = p.directive[:0]
-	data, err := p.readComment(p.directive)
-	p.directive = data
+	if p.commentPI != CommentPIEmit {
+		return true, nil
+	}
 	dst.begin(KindComment, line, col)
-	dst.Content = data
-	return false, err
+	return false, nil
 }
 
 func (p *parser) readCDATAMarkup(dst *Token, line, col int) (bool, error) {
@@ -1192,74 +1182,59 @@ func attributeValueChunkLen(chunk []byte, quote byte) int {
 	return len(chunk)
 }
 
-func (p *parser) readComment(dst []byte) ([]byte, error) {
-	if err := p.scanComment(&dst); err != nil {
-		return nil, err
-	}
-	return dst, nil
-}
-
-func (p *parser) skipComment() error {
-	return p.scanComment(nil)
-}
-
-func (p *parser) scanComment(dst *[]byte) error {
+// scanComment reads a comment after its opening delimiter. It charges the
+// normalized text unless the mode is CommentPISkip.
+//
+//nolint:gocognit // Delimiter state and XML character admission belong to one scan.
+func (p *parser) scanComment() error {
 	prevDash := false
 	for {
 		b, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in comment", err)
 		}
-		done, err := p.consumeCommentByte(dst, b, &prevDash)
-		if err != nil {
-			return err
-		}
-		if done {
-			return nil
+		switch {
+		case b == '-' && prevDash:
+			return p.finishCommentAfterDoubleDash()
+		case b == '-':
+			prevDash = true
+		default:
+			if prevDash {
+				if err := p.chargeMarkupByte(); err != nil {
+					return err
+				}
+			}
+			prevDash = false
+			if err := p.scanMarkupRune(b); err != nil {
+				return err
+			}
 		}
 	}
 }
 
-func (p *parser) consumeCommentByte(dst *[]byte, b byte, prevDash *bool) (bool, error) {
-	switch {
-	case b == '-' && *prevDash:
-		return true, p.finishCommentAfterDoubleDash()
-	case b == '-':
-		*prevDash = true
-		return false, nil
-	default:
-		if err := p.appendPendingCommentDash(dst, prevDash); err != nil {
-			return false, err
-		}
-		return false, p.appendCommentRune(dst, b)
-	}
-}
-
-func (p *parser) appendPendingCommentDash(dst *[]byte, pending *bool) error {
-	if !*pending {
-		return nil
-	}
-	*pending = false
-	if dst == nil && p.commentMode != CommentModeBoundedDiscard {
-		return nil
-	}
-	return p.appendTokenByte(dst, '-')
-}
-
-func (p *parser) appendCommentRune(dst *[]byte, first byte) error {
+// scanMarkupRune admits the rune of a comment or processing instruction that
+// starts with first, reading a line break as one line feed, and charges its
+// bytes unless the mode is CommentPISkip.
+func (p *parser) scanMarkupRune(first byte) error {
 	if first == '\r' {
 		if err := p.consumeLineFeed(); err != nil {
 			return err
 		}
-		if dst == nil && p.commentMode != CommentModeBoundedDiscard {
-			return nil
-		}
-		return p.appendTokenByte(dst, '\n')
+		first = '\n'
 	}
-	if dst == nil && p.commentMode != CommentModeBoundedDiscard {
+	if p.commentPI == CommentPISkip {
 		return p.consumeXMLRune(first)
 	}
-	return p.appendXMLRune(dst, first)
+	return p.appendXMLRune(nil, first)
+}
+
+// chargeMarkupByte charges a delimiter character that turned out to be text
+// of a comment or processing instruction, unless the mode is CommentPISkip.
+func (p *parser) chargeMarkupByte() error {
+	if p.commentPI == CommentPISkip {
+		return nil
+	}
+	return p.chargeTokenBytes(1)
 }
 
 func (p *parser) finishCommentAfterDoubleDash() error {
@@ -1323,11 +1298,10 @@ func (p *parser) finishPIWithoutContent(dst *Token, position processingInstructi
 	if next != '>' {
 		return false, fmt.Errorf("processing instruction target must be followed by whitespace or ?>")
 	}
-	if !p.emitPI {
+	if p.commentPI != CommentPIEmit {
 		return true, nil
 	}
 	dst.begin(KindPI, line, col)
-	dst.Data = p.nameBuf
 	return false, nil
 }
 
@@ -1339,18 +1313,13 @@ func (p *parser) finishPIWithContent(dst *Token, position processingInstructionP
 	if isXMLDecl {
 		return true, p.readXMLDeclContent()
 	}
-	if !p.emitPI {
-		return true, p.skipPIContent()
-	}
-	p.directive = p.directive[:0]
-	data, err := p.readPIContent(p.directive)
-	if err != nil {
+	if err := p.scanPIContent(); err != nil {
 		return false, err
 	}
-	p.directive = data
+	if p.commentPI != CommentPIEmit {
+		return true, nil
+	}
 	dst.begin(KindPI, line, col)
-	dst.Data = p.nameBuf
-	dst.Content = data
 	return false, nil
 }
 
@@ -1364,28 +1333,33 @@ func (p *parser) readXMLDeclContent() error {
 	return validateXMLDeclContent(p.directive)
 }
 
+// scanPIContent reads the content of a processing instruction that is not
+// the XML declaration, through its closing delimiter. It charges the
+// normalized content unless the mode is CommentPISkip.
+//
 //nolint:gocognit // Delimiter state and XML character admission belong to one scan.
-func (p *parser) skipPIContent() error {
+func (p *parser) scanPIContent() error {
 	pendingQuestion := false
 	for {
 		b, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in processing instruction", err)
 		}
-		if b >= utf8.RuneSelf {
-			pendingQuestion = false
-			if err := p.consumeXMLRune(b); err != nil {
+		if pendingQuestion {
+			if b == '>' {
+				return nil
+			}
+			if err := p.chargeMarkupByte(); err != nil {
 				return err
 			}
-			continue
-		}
-		if !lex.IsXMLChar(rune(b)) {
-			return fmt.Errorf("invalid XML character")
-		}
-		if pendingQuestion && b == '>' {
-			return nil
 		}
 		pendingQuestion = b == '?'
+		if pendingQuestion {
+			continue
+		}
+		if err := p.scanMarkupRune(b); err != nil {
+			return err
+		}
 	}
 }
 

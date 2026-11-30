@@ -32,11 +32,11 @@ func BenchmarkParserReferences(b *testing.B) {
 }
 
 func BenchmarkParserLazyWideAttributes(b *testing.B) {
-	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0xe98b3c97c304f556), Config{LazyAttrValues: true}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0x2185a41a5dedbd36), Config{LazyAttrValues: true}, parserBenchmarkRawAttributes)
 }
 
 func BenchmarkParserLazyWideAttributesMaterialized(b *testing.B) {
-	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0xe98b3c97c304f556), Config{LazyAttrValues: true}, parserBenchmarkMaterializedAttributes)
+	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0x2185a41a5dedbd36), Config{LazyAttrValues: true}, parserBenchmarkMaterializedAttributes)
 }
 
 func benchmarkParserWideAttributesDocument() string {
@@ -56,7 +56,7 @@ func benchmarkParserWideAttributesDocument() string {
 
 func BenchmarkParserCharacterData(b *testing.B) {
 	text := `<root>` + strings.Repeat("abcdefgh", 8<<10) + `</root>`
-	benchmarkParserDocument(b, text, newParserBenchmarkOracle(3, 65_540, 0x069139cfad00a11b), Config{}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, text, newParserBenchmarkOracle(3, 65_540, 0x2cbe7918f319025b), Config{}, parserBenchmarkRawAttributes)
 }
 
 func BenchmarkParserSmallLiteral(b *testing.B) {
@@ -83,7 +83,7 @@ func benchmarkParserDerivedDocument(b *testing.B, text string) {
 
 func BenchmarkParserMixedSmallTokens(b *testing.B) {
 	text := `<root>` + strings.Repeat(`<e a="v">x</e>`, 4_000) + `</root>`
-	benchmarkParserDocument(b, text, newParserBenchmarkOracle(12_002, 12_004, 0xf020b93837f5e1c), Config{LazyAttrValues: true}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, text, newParserBenchmarkOracle(12_002, 12_004, 0x1dc874d72c6b7c7c), Config{LazyAttrValues: true}, parserBenchmarkRawAttributes)
 }
 
 func BenchmarkParserTinySelfClosing(b *testing.B) {
@@ -209,7 +209,7 @@ func BenchmarkParserCDATABufferBoundary(b *testing.B) {
 	if !slices.Equal(chunks, cdataBoundaryChunks) {
 		b.Fatalf("CDATA chunks = %v, want %v", chunks, cdataBoundaryChunks)
 	}
-	benchmarkParserDocument(b, text, newParserBenchmarkOracle(4, 65_540, 0xfd95ace67cb7de45), Config{}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, text, newParserBenchmarkOracle(4, 65_540, 0x462916495b6ef625), Config{}, parserBenchmarkRawAttributes)
 }
 
 const (
@@ -263,12 +263,11 @@ func (d *parserBenchmarkDigest) addToken(token Token, reader *Reader, attributeM
 	}
 	d.addName(token.End.Name)
 	d.addBytes(token.Data)
-	d.addBytes(token.Content)
 }
 
 func (s *parserBenchmarkSample) addToken(token Token, reader *Reader, attributeMode parserBenchmarkAttributeMode) {
 	s.tokens++
-	s.payload += len(token.Data) + len(token.Content) + len(token.Start.Name.Space) + len(token.Start.Name.Local)
+	s.payload += len(token.Data) + len(token.Start.Name.Space) + len(token.Start.Name.Local)
 	for i := range token.Start.Attr {
 		if raw, ok := token.Start.Attr[i].RawValue(); ok && attributeMode == parserBenchmarkRawAttributes {
 			s.payload += len(raw)

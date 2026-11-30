@@ -21,7 +21,7 @@ func TestDOCTYPERejectedAtDeclarationStart(t *testing.T) {
 			t.Parallel()
 			var reader Reader
 			defer reader.Detach()
-			if err := reader.Reset(strings.NewReader(test.input), Config{EmitPI: true}); err != nil {
+			if err := reader.Reset(strings.NewReader(test.input), Config{CommentPI: CommentPIEmit}); err != nil {
 				t.Fatal(err)
 			}
 			err := drainReader(&reader)
@@ -42,7 +42,7 @@ func TestDOCTYPERejectionReturnsNoToken(t *testing.T) {
 	t.Parallel()
 	var reader Reader
 	defer reader.Detach()
-	if err := reader.Reset(strings.NewReader("\n<?p x?><!DOCTYPE r><r/>"), Config{EmitPI: true}); err != nil {
+	if err := reader.Reset(strings.NewReader("\n<?p x?><!DOCTYPE r><r/>"), Config{CommentPI: CommentPIEmit}); err != nil {
 		t.Fatal(err)
 	}
 	for tok := mustNextToken(t, &reader); tok.Kind != KindPI; tok = mustNextToken(t, &reader) {

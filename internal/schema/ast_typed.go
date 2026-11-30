@@ -125,8 +125,7 @@ func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits Li
 			MaxAttrs:      limits.MaxSchemaAttributes,
 			MaxDepth:      limits.MaxSchemaDepth,
 		},
-		CommentMode: xmlstream.CommentModeBoundedDiscard,
-		EmitPI:      true,
+		CommentPI: xmlstream.CommentPICharge,
 	}); err != nil {
 		return nil, xsderrors.WithLocation(name, 0, 0, schemaStreamError(parser, err, limits))
 	}
@@ -173,10 +172,8 @@ func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 			node.text.line, node.text.column = s.parser.ContentPos()
 		}
 		return nil
-	case xmlstream.KindComment:
-		return xsderrors.InternalInvariant("schema parser received a comment token despite comment discard mode", nil)
-	case xmlstream.KindPI:
-		return nil
+	case xmlstream.KindComment, xmlstream.KindPI:
+		return xsderrors.InternalInvariant("schema parser received a comment or processing instruction token it did not ask for", nil)
 	}
 	return nil
 }

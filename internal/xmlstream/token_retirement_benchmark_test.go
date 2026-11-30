@@ -25,16 +25,16 @@ const (
 )
 
 type retirementBenchSample struct {
-	starts, ends, pis, comments                        int
-	textBytes, targetBytes, directiveBytes, attributes int
+	starts, ends, pis, comments int
+	textBytes, attributes       int
 }
 
 type retirementBenchEvent struct {
-	name            xml.Name
-	data, directive string
-	attrs           []xml.Attr
-	kind            TokenKind
-	origin          CharacterDataKind
+	name   xml.Name
+	data   string
+	attrs  []xml.Attr
+	kind   TokenKind
+	origin CharacterDataKind
 }
 
 type retirementBenchFixture struct {
@@ -133,26 +133,22 @@ func (f retirementBenchFixture) drain(reader *Reader, input *strings.Reader, che
 			sample.textBytes += len(token.Data)
 		case KindPI:
 			sample.pis++
-			sample.targetBytes += len(token.Data)
-			sample.directiveBytes += len(token.Content)
 		case KindComment:
 			sample.comments++
-			sample.directiveBytes += len(token.Content)
 		}
 	}
 }
 
 func retirementBenchTokenZero(token *Token) bool {
 	return token.Kind == KindStart && token.Start.Name == (xml.Name{}) && token.Start.Attr == nil &&
-		token.End.Name == (xml.Name{}) && token.Data == nil && token.Content == nil &&
+		token.End.Name == (xml.Name{}) && token.Data == nil &&
 		token.TextKind == CharacterDataInvalid && token.StartOffset == 0 && token.EndOffset == 0 && token.Line == 0 && token.Column == 0
 }
 
 func (f retirementBenchFixture) checkToken(reader *Reader, token *Token, eventIndex, textOffset int) error {
 	if token.Kind != KindStart && (token.Start.Name != (xml.Name{}) || token.Start.Attr != nil) ||
 		token.Kind != KindEnd && token.End.Name != (xml.Name{}) ||
-		token.Kind != KindCharData && token.Kind != KindPI && token.Data != nil ||
-		token.Kind != KindPI && token.Kind != KindComment && token.Content != nil ||
+		token.Kind != KindCharData && token.Data != nil ||
 		token.Kind != KindCharData && token.TextKind != CharacterDataInvalid {
 		return errors.New("inactive token payload was retained")
 	}
@@ -163,16 +159,13 @@ func (f retirementBenchFixture) checkToken(reader *Reader, token *Token, eventIn
 				return errors.New("text payload or origin differs from the independent literal")
 			}
 		}
-		if token.Kind == KindPI && (!bytes.Equal(token.Data, []byte("p")) || !bytes.Equal(token.Content, []byte("body"))) {
-			return errors.New("failure prefix PI differs from its literal")
-		}
 		return nil
 	}
 	if eventIndex >= len(f.events) {
 		return errors.New("unexpected extra publication")
 	}
 	want := f.events[eventIndex]
-	if token.Kind != want.kind || !bytes.Equal(token.Data, []byte(want.data)) || !bytes.Equal(token.Content, []byte(want.directive)) || token.TextKind != want.origin {
+	if token.Kind != want.kind || !bytes.Equal(token.Data, []byte(want.data)) || token.TextKind != want.origin {
 		return fmt.Errorf("publication %d payload differs from literal expectation", eventIndex)
 	}
 	if token.Kind == KindStart {
@@ -237,17 +230,17 @@ func retirementPublicationFixture() retirementBenchFixture {
 	return retirementBenchFixture{
 		document: `<?pre p?><p:r xmlns:p="urn:p" a="v"><p:c b="w"/>text<?target body?><?empty?><!--note--><![CDATA[cdata]]>ref&amp;<empty/></p:r>`,
 		text:     "textcdataref&",
-		config:   Config{EmitPI: true, CommentMode: CommentModeEmit, LazyAttrValues: true},
-		want:     retirementBenchSample{starts: 3, ends: 3, pis: 3, comments: 1, textBytes: 13, targetBytes: 14, directiveBytes: 9, attributes: 3},
+		config:   Config{CommentPI: CommentPIEmit, LazyAttrValues: true},
+		want:     retirementBenchSample{starts: 3, ends: 3, pis: 3, comments: 1, textBytes: 13, attributes: 3},
 		events: []retirementBenchEvent{
-			{kind: KindPI, data: "pre", directive: "p"},
+			{kind: KindPI},
 			{kind: KindStart, name: xml.Name{Space: "p", Local: "r"}, attrs: []xml.Attr{{Name: xml.Name{Space: "xmlns", Local: "p"}, Value: "urn:p"}, {Name: xml.Name{Local: "a"}, Value: "v"}}},
 			{kind: KindStart, name: xml.Name{Space: "p", Local: "c"}, attrs: []xml.Attr{{Name: xml.Name{Local: "b"}, Value: "w"}}},
 			{kind: KindEnd, name: xml.Name{Space: "p", Local: "c"}},
 			{kind: KindCharData, data: "text", origin: CharacterDataText},
-			{kind: KindPI, data: "target", directive: "body"},
-			{kind: KindPI, data: "empty"},
-			{kind: KindComment, directive: "note"},
+			{kind: KindPI},
+			{kind: KindPI},
+			{kind: KindComment},
 			{kind: KindCharData, data: "cdata", origin: CharacterDataCDATA},
 			{kind: KindCharData, data: "ref&", origin: CharacterDataReference},
 			{kind: KindStart, name: xml.Name{Local: "empty"}},
@@ -301,15 +294,15 @@ func BenchmarkReaderTokenRetirement(b *testing.B) {
 	})
 	b.Run("syntax_reset", func(b *testing.B) {
 		benchmarkRetirementReader(b, retirementBenchFixture{
-			document: `<?p body?><r a="`, config: Config{EmitPI: true}, scenario: retirementBenchFailure, failure: failureDocument,
-			want: retirementBenchSample{starts: 1, ends: 1, pis: 1, targetBytes: 1, directiveBytes: 4},
+			document: `<?p body?><r a="`, config: Config{CommentPI: CommentPIEmit}, scenario: retirementBenchFailure, failure: failureDocument,
+			want: retirementBenchSample{starts: 1, ends: 1, pis: 1},
 		})
 	})
 	b.Run("token_limit_reset", func(b *testing.B) {
 		benchmarkRetirementReader(b, retirementBenchFixture{
-			document: `<?p body?><r>123456789</r>`, config: Config{EmitPI: true, Limits: Limits{MaxTokenBytes: 8}},
+			document: `<?p body?><r>123456789</r>`, config: Config{CommentPI: CommentPIEmit, Limits: Limits{MaxTokenBytes: 8}},
 			scenario: retirementBenchFailure, failure: failureLimit,
-			want: retirementBenchSample{starts: 2, ends: 1, pis: 1, targetBytes: 1, directiveBytes: 4},
+			want: retirementBenchSample{starts: 2, ends: 1, pis: 1},
 		})
 	})
 }
@@ -322,13 +315,13 @@ func BenchmarkParserTokenRetirement(b *testing.B) {
 		defer reader.Detach()
 		operation := func() error {
 			input.Reset(`<?p body?><!DOCTYPE r>`)
-			if err := reader.resetParser(&input, Config{EmitPI: true}); err != nil {
+			if err := reader.resetParser(&input, Config{CommentPI: CommentPIEmit}); err != nil {
 				return err
 			}
 			if err := reader.parser.next(&token); err != nil {
 				return err
 			}
-			if token.Kind != KindPI || !bytes.Equal(token.Data, []byte("p")) || !bytes.Equal(token.Content, []byte("body")) {
+			if token.Kind != KindPI {
 				return errors.New("raw first publication differs from literal PI")
 			}
 			err := reader.parser.next(&token)

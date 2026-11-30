@@ -236,12 +236,12 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 }
 
 func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
-	for _, config := range []Config{{}, {CommentMode: CommentModeEmit}} {
+	for _, config := range []Config{{}, {CommentPI: CommentPIEmit}} {
 		var reader Reader
 		if err := reader.Reset(strings.NewReader(`<!--comment--><?xml version="1.0"?><root/>`), config); err != nil {
 			t.Fatal(err)
 		}
-		if config.CommentMode == CommentModeEmit {
+		if config.CommentPI == CommentPIEmit {
 			tok, err := reader.Next()
 			if err != nil {
 				t.Fatal(err)
@@ -273,8 +273,8 @@ func TestReaderBoundedDiscardChargesCommentPayloadWithoutRetainingIt(t *testing.
 		t.Run(test.name, func(t *testing.T) {
 			var reader Reader
 			if err := reader.Reset(strings.NewReader(test.input), Config{
-				CommentMode: CommentModeBoundedDiscard,
-				Limits:      Limits{MaxTokenBytes: test.limit},
+				CommentPI: CommentPICharge,
+				Limits:    Limits{MaxTokenBytes: test.limit},
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -316,7 +316,7 @@ func TestReaderDiscardCommentModeDoesNotRetainOrChargePayload(t *testing.T) {
 
 func TestReaderRejectsUnknownCommentModeAsMisuse(t *testing.T) {
 	var reader Reader
-	err := reader.Reset(strings.NewReader(`<r/>`), Config{CommentMode: CommentModeEmit + 1})
+	err := reader.Reset(strings.NewReader(`<r/>`), Config{CommentPI: CommentPIEmit + 1})
 	if !IsMisuse(err) {
 		t.Fatalf("Reset() error = %v, want misuse", err)
 	}
