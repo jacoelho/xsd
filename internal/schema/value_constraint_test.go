@@ -307,8 +307,7 @@ func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 	b := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	bare := valuepkg.BuiltinType(valuepkg.PrimitiveNotation)
 	enumerated := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{
-		Base: bare, ListItem: valuepkg.NoType, Primitive: valuepkg.PrimitiveNotation,
-		Facets: valuepkg.FacetSpec{Present: valuepkg.FacetEnumeration, Enumeration: []valuepkg.LiteralSpec{{
+		Base: bare, ListItem: valuepkg.NoType, Facets: valuepkg.FacetSpec{Enumeration: []valuepkg.LiteralSpec{{
 			Type: valuepkg.NoType, Lexical: "p:item",
 			Resolver: valuepkg.Resolver{
 				QName: func(string) (valuepkg.ExpandedName, bool) {
@@ -326,8 +325,8 @@ func TestValidateValueConstraintShape(t *testing.T) {
 	b := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
 	unionID := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-		Variety: valuepkg.Union, Union: []valuepkg.TypeID{stringID}})
-	shared := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Variety: valuepkg.Union, Union: []valuepkg.TypeID{unionID, unionID}})
+		Union: []valuepkg.TypeID{stringID}})
+	shared := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{unionID, unionID}})
 	rt := &schemaBuild{valueBuilder: b}
 	needs := valuepkg.NeedCanonical | valuepkg.NeedIdentity
 	valid := valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, valuepkg.PrimitiveString, "value")}
@@ -479,7 +478,7 @@ func TestValueConstraintNestedSharedUnionKeepsExactOwner(t *testing.T) {
 	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
 	makeUnion := func(members ...valuepkg.TypeID) valuepkg.TypeID {
-		return completeConstraintFixtureType(t, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Variety: valuepkg.Union, Union: members})
+		return completeConstraintFixtureType(t, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: members})
 	}
 	shared := makeUnion(stringID)
 	left := makeUnion(shared)

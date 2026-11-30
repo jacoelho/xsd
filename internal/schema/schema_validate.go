@@ -426,14 +426,19 @@ func missingSimpleTypeID(rt *schemaValidation) (SimpleTypeID, error) {
 	return missingID, nil
 }
 
-// completedAsIntrinsic reports whether the value record of id has the
-// structure of the facet-free, member-free intrinsic specification want and
+// completedAsIntrinsic reports whether the value record of id is the list or
+// the restriction the member-free intrinsic specification want defines, with
 // no enumeration. TypeView exposes no other facet, so the audit cannot see one.
 func completedAsIntrinsic(builder *value.Builder, id SimpleTypeID, want value.TypeSpec) bool {
 	view, ok := builder.TypeView(id)
-	return ok && len(view.Union) == 0 && len(want.Union) == 0 && !view.HasEnumeration &&
-		view.Base == want.Base && view.ListItem == want.ListItem && view.Variety == want.Variety &&
-		view.Primitive == want.Primitive && view.Whitespace == want.Whitespace && view.Builtin == want.Builtin
+	if !ok || len(view.Union) != 0 || len(want.Union) != 0 || view.HasEnumeration {
+		return false
+	}
+	if want.ListItem != value.NoType {
+		return view.Variety == value.List && view.ListItem == want.ListItem
+	}
+	whitespace := want.Facets.Whitespace
+	return view.Base == want.Base && (!whitespace.Present || view.Whitespace == whitespace.Mode)
 }
 
 func validateMissingSimpleTypeReferences(rt *schemaValidation, missingID SimpleTypeID) error {

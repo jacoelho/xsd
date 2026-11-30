@@ -39,12 +39,8 @@ func TestSchemaTypeInfoClassifiesUnavailableSimpleDependencies(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(availableList, value.TypeSpec{
-		Variety:           value.List,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.BuiltinType(value.PrimitiveString),
+		Base:     value.NoType,
+		ListItem: value.BuiltinType(value.PrimitiveString),
 	})
 	if err != nil {
 		t.Fatalf("value.Builder.Complete() error = %v", err)

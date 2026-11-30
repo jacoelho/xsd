@@ -10,23 +10,15 @@ import (
 
 func minimalBuilderTypeSpec() TypeSpec {
 	return TypeSpec{
-		Variety:           Atomic,
-		Primitive:         PrimitiveString,
-		Whitespace:        WhitespacePreserve,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Base:     BuiltinType(PrimitiveString),
+		ListItem: NoType,
 	}
 }
 
 func metadataBuilderTypeSpec() TypeSpec {
 	return TypeSpec{
-		Variety:           Atomic,
-		Primitive:         PrimitiveString,
-		Whitespace:        WhitespacePreserve,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Base:     BuiltinType(PrimitiveString),
+		ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{
 			Lexical: "value",
 			Type:    NoType,
@@ -168,7 +160,7 @@ func TestBuilderReserveCompleteChargesMetadataOnce(t *testing.T) {
 	t.Parallel()
 
 	spec := metadataBuilderTypeSpec()
-	storage, ok := typeSpecStorage(spec)
+	storage, ok := typeSpecStorage(spec, len(spec.Union))
 	if !ok || storage <= typeStorageBase {
 		t.Fatalf("metadata type storage = %d, %v; want more than slot base", storage, ok)
 	}
@@ -200,7 +192,7 @@ func TestBuilderCompletedTypesWithPreallocationChargeMetadataOnce(t *testing.T) 
 	t.Parallel()
 
 	spec := metadataBuilderTypeSpec()
-	storage, ok := typeSpecStorage(spec)
+	storage, ok := typeSpecStorage(spec, len(spec.Union))
 	if !ok {
 		t.Fatal("metadata type storage overflowed")
 	}
@@ -227,8 +219,8 @@ func TestBuilderCompleteFailureCanRetryWithoutExtraCharge(t *testing.T) {
 
 	valid := metadataBuilderTypeSpec()
 	invalid := valid
-	invalid.Facets = FacetSpec{Present: FacetEnumeration}
-	storage, ok := typeSpecStorage(valid)
+	invalid.Facets = FacetSpec{Fixed: FacetEnumeration}
+	storage, ok := typeSpecStorage(valid, len(valid.Union))
 	if !ok {
 		t.Fatal("metadata type storage overflowed")
 	}
@@ -325,7 +317,7 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if err := builder.Complete(neighbor, minimalBuilderTypeSpec()); err != nil {
 		t.Fatal(err)
 	}
-	derivedSpec := TypeSpec{Variety: Atomic, Primitive: PrimitiveDecimal, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: base, ListItem: NoType}
+	derivedSpec := TypeSpec{Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: base, ListItem: NoType}
 	if err := builder.Complete(derived, derivedSpec); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("Complete before base = %v, want ErrMetadata", err)
 	}
@@ -344,7 +336,7 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if got, err := builder.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical, nil); err != nil || got.CanonicalText() != "unchanged" {
 		t.Fatalf("completed neighbor after failed SealKeeping = %q, %v", got.CanonicalText(), err)
 	}
-	baseSpec := TypeSpec{Variety: Atomic, Primitive: PrimitiveDecimal, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType, Facets: FacetSpec{MinInclusive: BoundFacet{Present: true, LiteralSpec: LiteralSpec{Lexical: "10", Type: NoType}}}}
+	baseSpec := TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: FacetSpec{MinInclusive: BoundFacet{Present: true, LiteralSpec: LiteralSpec{Lexical: "10", Type: NoType}}}}
 	if err := builder.Complete(base, baseSpec); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +368,7 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if replacementErr != nil {
 		t.Fatal(replacementErr)
 	}
-	spec := TypeSpec{Variety: Union, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType, Union: []TypeID{builtinBoolean, builtinDecimal}, Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}, Enumeration: []LiteralSpec{{Lexical: "true", Type: NoType}}}}
+	spec := TypeSpec{Base: NoType, ListItem: NoType, Union: []TypeID{builtinBoolean, builtinDecimal}, Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}, Enumeration: []LiteralSpec{{Lexical: "true", Type: NoType}}}}
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, reserveErr := builder.Reserve()
 	if reserveErr != nil {
@@ -433,8 +425,7 @@ func TestProgramBoundLiteralTypeAdmissionAndRetry(t *testing.T) {
 				return id
 			}
 			list := complete(TypeSpec{
-				Variety: List, Primitive: PrimitiveString, ListItem: BuiltinType(PrimitiveDecimal), Base: NoType,
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true,
+				ListItem: BuiltinType(PrimitiveDecimal), Base: NoType,
 			})
 			literalTypes := map[string]TypeID{
 				"decimal": BuiltinType(PrimitiveDecimal),
@@ -450,8 +441,7 @@ func TestProgramBoundLiteralTypeAdmissionAndRetry(t *testing.T) {
 				{"decimal-first", []TypeID{BuiltinType(PrimitiveDecimal), BuiltinType(PrimitiveString)}},
 			} {
 				literalTypes[union.name] = complete(TypeSpec{
-					Variety: Union, Primitive: PrimitiveString, Union: union.members, Base: NoType, ListItem: NoType,
-					Whitespace: WhitespaceCollapse, WhitespacePresent: true,
+					Union: union.members, Base: NoType, ListItem: NoType,
 				})
 			}
 			id, reserveErr := b.Reserve()
@@ -459,8 +449,7 @@ func TestProgramBoundLiteralTypeAdmissionAndRetry(t *testing.T) {
 				t.Fatal(reserveErr)
 			}
 			spec := TypeSpec{
-				Variety: Atomic, Primitive: PrimitiveDecimal, Base: NoType, ListItem: NoType,
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true,
+				Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 				Facets: FacetSpec{MinInclusive: BoundFacet{
 					LiteralSpec: LiteralSpec{Lexical: "1", Type: literalTypes[tc.literal]}, Present: true,
 				}},

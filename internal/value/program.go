@@ -49,21 +49,27 @@ type FacetSpec struct {
 	TotalDigits    CardinalityFacet
 	MaxLength      CardinalityFacet
 	Length         CardinalityFacet
-	Present        FacetMask
+	Whitespace     WhitespaceFacet
 	Fixed          FacetMask
 }
 
-// TypeSpec is temporary source metadata consumed by Builder.Complete.
+// WhitespaceFacet is an optional whiteSpace facet.
+type WhitespaceFacet struct {
+	Mode    WhitespaceMode
+	Present bool
+}
+
+// TypeSpec defines one simple type for Builder.Complete in exactly one of
+// three forms: a restriction of Base, a list of ListItem, or a union of
+// Union. The type fields of the other forms are NoType and Union is empty. A
+// restriction takes its variety, primitive, builtin kind, list item, union
+// members and whitespace from its base; Facets constrain the defined type in
+// every form.
 type TypeSpec struct {
-	Union             []TypeID
-	Facets            FacetSpec
-	Base              TypeID
-	ListItem          TypeID
-	Variety           Variety
-	Primitive         PrimitiveKind
-	Whitespace        WhitespaceMode
-	WhitespacePresent bool
-	Builtin           BuiltinKind
+	Union    []TypeID
+	Facets   FacetSpec
+	Base     TypeID
+	ListItem TypeID
 }
 
 // BuilderOptions bounds construction. Zero fields use package defaults.
@@ -302,7 +308,10 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	if err != nil {
 		return err
 	}
-	d := b.program.normalize(spec)
+	d, ok := b.program.normalize(spec)
+	if !ok {
+		return ErrMetadata
+	}
 	if d.variety == Atomic && d.carriers == carriesID|carriesIDREF {
 		return ErrMetadata
 	}
@@ -358,10 +367,7 @@ func (b *Builder) prepareType(id TypeID, spec TypeSpec) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if shapeErr := validateTypeSpecShape(spec); shapeErr != nil {
-		return 0, shapeErr
-	}
-	if !validVarietyRefs(spec) {
+	if !validTypeSpecForm(spec) {
 		return 0, ErrMetadata
 	}
 	coreDepth, err := b.admitCoreDependencies(spec)
@@ -446,7 +452,11 @@ func (b *Builder) coreReferenceDepth(ref TypeID) (uint16, error) {
 }
 
 func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {
-	storage, ok := typeSpecStorage(spec)
+	members := len(spec.Union)
+	if base, ok := b.program.typeDef(spec.Base); ok {
+		members = len(base.union)
+	}
+	storage, ok := typeSpecStorage(spec, members)
 	if !ok || storage > b.maxStorage {
 		return 0, ErrStorageLimit
 	}
@@ -613,13 +623,16 @@ func userTypeIndex(id TypeID, n int) (int, bool) {
 	return int(i), i < uint64(n)
 }
 
-func typeSpecStorage(spec TypeSpec) (uint64, bool) {
+// typeSpecStorage estimates the storage of a type with the given number of
+// union members, its own or those a restriction copies from its base.
+func typeSpecStorage(spec TypeSpec, members int) (uint64, bool) {
 	// This is a conservative admission estimate for copied source metadata and
 	// the immutable facet records produced by SealKeeping. It intentionally charges
 	// lexical and pattern bytes twice because both source and sealed records
 	// may retain them during construction.
 	estimate := storageEstimate{total: 512}
-	if !estimate.addCount(uint64(len(spec.Union)), 4) {
+	//nolint:gosec // members is a slice length and never negative
+	if !estimate.addCount(uint64(members), 4) {
 		return 0, false
 	}
 	if !estimate.addLiterals(spec.Facets.Enumeration) {
@@ -771,21 +784,34 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 	return &p.types[i], true
 }
 
-func (p *Program) normalize(spec TypeSpec) typeDef {
-	d := typeDef{
-		variety:    spec.Variety,
-		primitive:  spec.Primitive,
-		whitespace: spec.Whitespace,
-		builtin:    spec.Builtin,
-		base:       spec.Base,
-		listItem:   spec.ListItem,
-		union:      append([]TypeID(nil), spec.Union...),
+// normalize returns the definition spec describes. A list or union is a
+// restriction of anySimpleType that chooses its variety; any other
+// restriction keeps the value structure of its base.
+func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
+	var d typeDef
+	switch {
+	case spec.ListItem != NoType:
+		d = typeDef{variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
+	case len(spec.Union) != 0:
+		d = typeDef{
+			variety: Union, primitive: PrimitiveString, whitespace: WhitespaceCollapse,
+			base: AnySimpleTypeID, listItem: NoType, union: slices.Clone(spec.Union),
+		}
+	default:
+		base, ok := p.typeDef(spec.Base)
+		if !ok {
+			return typeDef{}, false
+		}
+		d = typeDef{
+			variety: base.variety, primitive: base.primitive, whitespace: base.whitespace, builtin: base.builtin,
+			base: spec.Base, listItem: base.listItem, union: slices.Clone(base.union),
+		}
 	}
-	if !spec.WhitespacePresent {
-		d.whitespace = p.inheritedWhitespace(spec.Base, d.whitespace)
+	if spec.Facets.Whitespace.Present {
+		d.whitespace = spec.Facets.Whitespace.Mode
 	}
 	d.carriers = p.inheritedCarriers(&d)
-	return d
+	return d, true
 }
 
 // identityCarriers is the single type-level ID-ness predicate (I-016): a type
@@ -818,13 +844,6 @@ func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
 	return c
 }
 
-func (p *Program) inheritedWhitespace(base TypeID, fallback WhitespaceMode) WhitespaceMode {
-	if parent, ok := p.typeDef(base); ok {
-		return parent.whitespace
-	}
-	return fallback
-}
-
 // compileFacets installs the effective facet program of id and returns the
 // storage retained for entries inherited from its base. It evaluates all bound
 // and enumeration literals of the type under one fresh construction work
@@ -835,12 +854,12 @@ func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLi
 		return 0, err
 	}
 	t := &p.types[id-BuiltinTypeCount]
-	mask, missing := facetMask(source)
-	own := newFacetProgram(source, mask)
-	if presenceErr := validateFacetPresence(source, mask, missing); presenceErr != nil {
-		return 0, presenceErr
+	declared := declaredFacets(source)
+	own := newFacetProgram(source, declared)
+	if !validFacetSpec(source, declared) {
+		return 0, ErrMetadata
 	}
-	if sourceErr := validateFacetSource(*t, source, own, missing); sourceErr != nil {
+	if sourceErr := validateFacetSource(*t, source, declared, own); sourceErr != nil {
 		return 0, sourceErr
 	}
 	if batchErr := p.compileFacetBatch(id, t, source, &own, &budget); batchErr != nil {
@@ -861,9 +880,6 @@ func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLi
 // inheritFacets returns the effective facet program of t and the storage
 // retained for entries inherited from its base.
 func (p *Program) inheritFacets(t *typeDef, own facetProgram) (facetProgram, uint64, error) {
-	if t.base == NoType {
-		return clipFacetSides(own), 0, nil
-	}
 	base, ok := p.typeDef(t.base)
 	if !ok {
 		return facetProgram{}, 0, ErrMetadata
@@ -886,9 +902,13 @@ func (p *Program) compileFacetBatch(id TypeID, t *typeDef, source FacetSpec, own
 	return p.compileEnumeration(id, source, own, budget)
 }
 
-func newFacetProgram(source FacetSpec, mask FacetMask) facetProgram {
+// newFacetProgram starts the facet program of the declared facets. The
+// whitespace mode lives on the type, so the program's presence mask leaves
+// whiteSpace out and a type constrained only by whitespace has no facets to
+// check.
+func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 	return facetProgram{
-		present:        mask,
+		present:        declared &^ FacetWhiteSpace,
 		fixed:          source.Fixed,
 		length:         source.Length,
 		minLength:      source.MinLength,
@@ -987,7 +1007,7 @@ func (p *Program) compileEnumeration(id TypeID, source FacetSpec, own *facetProg
 }
 
 func mergeFacetPrograms(base, own facetProgram) facetProgram {
-	if own.present == 0 {
+	if own.present == 0 && own.fixed == 0 {
 		return base
 	}
 	out := base
@@ -1020,16 +1040,6 @@ func concatExact[T any](base, own []T) []T {
 	copy(out, base)
 	copy(out[len(base):], own)
 	return out
-}
-
-// clipFacetSides copies each retained side to exact length, since the
-// appends that built them leave capacity beyond the length.
-func clipFacetSides(f facetProgram) facetProgram {
-	f.lower = concatExact(nil, f.lower)
-	f.upper = concatExact(nil, f.upper)
-	f.enumGroups = concatExact(nil, f.enumGroups)
-	f.patterns = concatExact(nil, f.patterns)
-	return f
 }
 
 const (
@@ -1067,12 +1077,9 @@ func overrideCardinality(base, own CardinalityFacet) CardinalityFacet {
 	return base
 }
 
-func facetMask(f FacetSpec) (mask, missing FacetMask) {
-	// whiteSpace is stored on TypeSpec rather than as a numeric value. A fixed
-	// whiteSpace declaration therefore has no source value to infer presence
-	// from, but its fixed bit still identifies the facet family.
-	mask = f.Present | (f.Fixed & FacetWhiteSpace)
-	var supplied FacetMask
+// declaredFacets returns the facets f declares.
+func declaredFacets(f FacetSpec) FacetMask {
+	var declared FacetMask
 	for _, entry := range []struct {
 		flag    FacetMask
 		present bool
@@ -1088,23 +1095,17 @@ func facetMask(f FacetSpec) (mask, missing FacetMask) {
 		{FacetMaxExclusive, f.MaxExclusive.Present},
 		{FacetEnumeration, len(f.Enumeration) != 0},
 		{FacetPattern, len(f.Patterns) != 0},
+		{FacetWhiteSpace, f.Whitespace.Present},
 	} {
 		if entry.present {
-			supplied |= entry.flag
+			declared |= entry.flag
 		}
 	}
-	mask |= supplied
-	return mask, mask &^ (supplied | FacetWhiteSpace)
+	return declared
 }
 
-func validateFacetPresence(f FacetSpec, mask, missing FacetMask) error {
-	if f.Fixed&^mask != 0 || missing&(FacetEnumeration|FacetPattern) != 0 {
-		return ErrMetadata
-	}
-	if !validPatternGroups(f.Patterns) || missing&orderedFacetMask != 0 {
-		return ErrMetadata
-	}
-	return nil
+func validFacetSpec(f FacetSpec, declared FacetMask) bool {
+	return f.Fixed&^declared == 0 && validPatternGroups(f.Patterns) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
 }
 
 func validPatternGroups(groups [][]*Pattern) bool {
@@ -1177,27 +1178,19 @@ func validBoundPair(lower, upper boundValue) bool {
 	return ok && (relation == orderedFacetLess || relation == orderedFacetEqual && lower.exclusive == upper.exclusive)
 }
 
-func validateTypeSpecShape(spec TypeSpec) error {
-	if !spec.Whitespace.valid() || spec.Variety > Union || spec.Builtin > builtinEntity {
-		return ErrMetadata
+// validTypeSpecForm reports whether spec has exactly one of its three forms.
+func validTypeSpecForm(spec TypeSpec) bool {
+	forms := 0
+	if spec.Base != NoType {
+		forms++
 	}
-	if spec.Variety == Atomic && !validPrimitiveKind(spec.Primitive) {
-		return ErrMetadata
+	if spec.ListItem != NoType {
+		forms++
 	}
-	return nil
-}
-
-func validVarietyRefs(spec TypeSpec) bool {
-	if spec.Variety == List && spec.ListItem == NoType || spec.Variety == Union && len(spec.Union) == 0 {
-		return false
+	if len(spec.Union) != 0 {
+		forms++
 	}
-	if spec.Variety == Atomic && (spec.ListItem != NoType || len(spec.Union) != 0) {
-		return false
-	}
-	if spec.Variety == List && len(spec.Union) != 0 {
-		return false
-	}
-	return spec.Variety != Union || spec.ListItem == NoType
+	return forms == 1
 }
 
 func clonePatterns(in [][]*Pattern) [][]*Pattern {

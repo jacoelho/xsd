@@ -62,17 +62,12 @@ func enumerationValueProgram(tb testing.TB, kind enumerationValueKind, size, ste
 		}
 		return id
 	}
-	base := valuepkg.TypeSpec{Variety: valuepkg.Atomic, Primitive: primitiveOf(kind.base), Base: builtin, ListItem: valuepkg.NoType}
-	if kind.base == "integer" {
-		base.Builtin = valuepkg.BuiltinInteger
-	}
+	base := valuepkg.TypeSpec{Base: builtin, ListItem: valuepkg.NoType}
 	if kind.list {
 		base = valuepkg.TypeSpec{
-			Variety: valuepkg.List, ListItem: builtin, Base: valuepkg.NoType,
-			Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
+			ListItem: builtin, Base: valuepkg.NoType,
 		}
-		listID := complete(base)
-		base.Base = listID
+		base = valuepkg.TypeSpec{Base: complete(base), ListItem: valuepkg.NoType}
 	}
 	literals := enumerationValueLiterals(kind, size)
 	restricted := base
@@ -132,17 +127,6 @@ func BenchmarkEnumerationValueKindDerivedCompile(b *testing.B) {
 	}
 }
 
-func primitiveOf(local string) valuepkg.PrimitiveKind {
-	switch local {
-	case "dateTime":
-		return valuepkg.PrimitiveDateTime
-	case "hexBinary":
-		return valuepkg.PrimitiveHexBinary
-	default:
-		return valuepkg.PrimitiveDecimal
-	}
-}
-
 // BenchmarkEnumerationValueKeyLongQName measures value-keyed hits whose probe
 // key exceeds the runtime's 32-byte string-conversion buffer.
 func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
@@ -169,7 +153,7 @@ func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
 			b.Fatalf("Reserve() error = %v", err)
 		}
 		if err = builder.Complete(id, valuepkg.TypeSpec{
-			Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveQName, Base: builtin, ListItem: valuepkg.NoType,
+			Base: builtin, ListItem: valuepkg.NoType,
 			Facets: valuepkg.FacetSpec{Enumeration: literals},
 		}); err != nil {
 			b.Fatalf("QName n=%d: %v", size, err)

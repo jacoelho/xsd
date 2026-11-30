@@ -23,9 +23,7 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(patternID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
@@ -36,9 +34,7 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(lengthID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Length: CardinalityFacet{Value: 64, Present: true}},
 	})
 	if err != nil {
@@ -109,9 +105,7 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "ready"}, {Lexical: ""}}},
 	})
 	if err != nil {
@@ -218,8 +212,7 @@ func TestValidateNMTokensListItemDepth(t *testing.T) {
 				t.Fatalf("Reserve() error = %v", err)
 			}
 			err = b.Complete(custom, TypeSpec{
-				Variety: List, ListItem: builtinNMTOKEN, Base: NoType,
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true,
+				ListItem: builtinNMTOKEN, Base: NoType,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -271,8 +264,7 @@ func TestValidateNMTokensUnionItemDepth(t *testing.T) {
 					t.Fatalf("Reserve() error = %v", err)
 				}
 				err = b.Complete(list, TypeSpec{
-					Variety: List, ListItem: builtinNMTOKEN, Base: NoType,
-					Whitespace: WhitespaceCollapse, WhitespacePresent: true,
+					ListItem: builtinNMTOKEN, Base: NoType,
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -283,9 +275,8 @@ func TestValidateNMTokensUnionItemDepth(t *testing.T) {
 				t.Fatalf("Reserve() error = %v", err)
 			}
 			err = b.Complete(id, TypeSpec{
-				Variety: Union, Union: []TypeID{list, builtinString},
-				Base: NoType, ListItem: NoType,
-				Whitespace: WhitespacePreserve, WhitespacePresent: true,
+				Union: []TypeID{list, builtinString},
+				Base:  NoType, ListItem: NoType,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -361,9 +352,7 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(boundedID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveDecimal, Builtin: BuiltinInteger,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: builtinInteger, ListItem: NoType,
 		Facets: FacetSpec{
 			MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "-100", Type: NoType}, Present: true},
 			MaxInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "100", Type: NoType}, Present: true},
@@ -430,9 +419,7 @@ func TestValidateBytesInheritedStringEnumerationUsesEveryGroup(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(base, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{
 			{Lexical: "a", Type: NoType}, {Lexical: "b", Type: NoType},
 		}},
@@ -445,10 +432,8 @@ func TestValidateBytesInheritedStringEnumerationUsesEveryGroup(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(derived, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
 		Base: base, ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "b", Type: NoType}}},
+		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, Enumeration: []LiteralSpec{{Lexical: "b", Type: NoType}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -472,9 +457,7 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveDecimal,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 		Facets: FacetSpec{FractionDigits: CardinalityFacet{Value: 0, Present: true}},
 	})
 	if err != nil {
@@ -513,7 +496,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(item, TypeSpec{Variety: Atomic, Primitive: PrimitiveString, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType})
+	err = b.Complete(item, TypeSpec{Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: BuiltinType(PrimitiveString), ListItem: NoType})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -521,7 +504,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(list, TypeSpec{Variety: List, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: item})
+	err = b.Complete(list, TypeSpec{Base: NoType, ListItem: item})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,12 +525,8 @@ func TestValidateBytesDecimalInclusiveBoundsAvoidStringMaterialization(t *testin
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety:           Atomic,
-		Primitive:         PrimitiveDecimal,
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Base:     BuiltinType(PrimitiveDecimal),
+		ListItem: NoType,
 		Facets: FacetSpec{
 			MinInclusive: BoundFacet{
 				LiteralSpec: LiteralSpec{Lexical: "0", Type: NoType},
@@ -591,9 +570,8 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety: Union, Union: []TypeID{builtinBoolean, builtinID, builtinString},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{builtinBoolean, builtinID, builtinString},
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -640,9 +618,8 @@ func TestValidateBytesUnionChargesFailedAttempts(t *testing.T) {
 			t.Fatalf("Reserve() error = %v", err)
 		}
 		err = b.Complete(id, TypeSpec{
-			Variety: Union, Union: []TypeID{builtinBoolean, builtinString},
-			Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-			Base: NoType, ListItem: NoType,
+			Union: []TypeID{builtinBoolean, builtinString},
+			Base:  NoType, ListItem: NoType,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -665,9 +642,8 @@ func TestValidateBytesFallbackRetainsRawWork(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety: Union, Union: []TypeID{builtinBoolean, builtinQName},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{builtinBoolean, builtinQName},
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -693,10 +669,8 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 			t.Fatalf("Reserve() error = %v", err)
 		}
 		err = b.Complete(id, TypeSpec{
-			Variety: Atomic, Primitive: PrimitiveString,
-			Whitespace: whitespace, WhitespacePresent: true,
-			Base: NoType, ListItem: NoType,
-			Facets: FacetSpec{
+			Base: BuiltinType(PrimitiveString), ListItem: NoType,
+			Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: whitespace, Present: true},
 				Length:   CardinalityFacet{Value: 2, Present: true},
 				Patterns: [][]*Pattern{{pattern}},
 			},
@@ -733,9 +707,7 @@ func TestValidateBytesChecksCustomIntegerLexicalSpace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveDecimal, Builtin: BuiltinInteger,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: builtinInteger, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -761,9 +733,8 @@ func TestValidateBytesUnionProjectsSelectedIDMember(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety: Union, Union: []TypeID{builtinID},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{builtinID},
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -785,9 +756,8 @@ func TestValidateBytesUnionRetainsIDREFSelectionAndProjection(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(id, TypeSpec{
-		Variety: Union, Union: []TypeID{builtinIDREF, builtinString},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{builtinIDREF, builtinString},
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -831,9 +801,12 @@ func TestAdmittedNumericBoundNormalization(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			base := BuiltinType(PrimitiveDecimal)
+			if test.builtin == BuiltinInteger {
+				base = builtinInteger
+			}
 			if completeErr := builder.Complete(id, TypeSpec{
-				Variety: Atomic, Primitive: PrimitiveDecimal, Builtin: test.builtin,
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType,
+				Base: base, ListItem: NoType,
 				Facets: FacetSpec{
 					MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: test.lower, Type: NoType}, Present: true},
 					MaxInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: test.upper, Type: NoType}, Present: true},
@@ -857,8 +830,7 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec := TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveDecimal,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 		Facets: FacetSpec{
 			MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType}, Present: true},
 			MaxInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "10", Type: NoType}, Present: true},
@@ -881,7 +853,7 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec.Base = NoType
+	spec.Base = BuiltinType(PrimitiveDecimal)
 	spec.Facets = FacetSpec{MinExclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType}, Present: true}}
 	if completeErr := builder.Complete(exclusive, spec); completeErr != nil {
 		t.Fatal(completeErr)
@@ -922,9 +894,7 @@ func assertNumericByteCases(t *testing.T, program *Program, id TypeID, cases []n
 func TestPresentZeroNumericBoundAndRecovery(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	spec := TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveDecimal,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 	}
 	unbounded, err := builder.Reserve()
 	if err != nil {
@@ -986,9 +956,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 				facets.FractionDigits = CardinalityFacet{Value: 1, Present: true}
 			}
 			if completeErr := builder.Complete(id, TypeSpec{
-				Variety: Atomic, Primitive: PrimitiveDecimal,
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-				Base: NoType, ListItem: NoType, Facets: facets,
+				Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: facets,
 			}); completeErr != nil {
 				t.Fatal(completeErr)
 			}
@@ -997,9 +965,8 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 				t.Fatal(err)
 			}
 			if completeErr := builder.Complete(union, TypeSpec{
-				Variety: Union, Union: []TypeID{id, BuiltinType(PrimitiveString)},
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-				Base: NoType, ListItem: NoType,
+				Union: []TypeID{id, BuiltinType(PrimitiveString)},
+				Base:  NoType, ListItem: NoType,
 			}); completeErr != nil {
 				t.Fatal(completeErr)
 			}

@@ -40,8 +40,7 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completionErr := builder.Complete(custom, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveQName, Whitespace: WhitespaceCollapse,
-		WhitespacePresent: true, Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
 	}); completionErr != nil {
 		t.Fatal(completionErr)
 	}

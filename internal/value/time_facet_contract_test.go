@@ -70,13 +70,9 @@ func TestTimeFacetDerivationAllowsContainedUnknownTimezoneBound(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", reserveErr)
 	}
 	err = builder.Complete(reservedID, value.TypeSpec{
-		Variety:           value.Atomic,
-		Primitive:         value.PrimitiveTime,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              base,
-		ListItem:          value.NoType,
-		Facets: value.FacetSpec{MaxInclusive: value.BoundFacet{
+		Base:     base,
+		ListItem: value.NoType,
+		Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, MaxInclusive: value.BoundFacet{
 			LiteralSpec: value.LiteralSpec{Lexical: "00:00:00", Type: value.NoType},
 			Present:     true,
 		}},

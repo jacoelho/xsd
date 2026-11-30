@@ -54,13 +54,11 @@ type compiledFacetState struct {
 func (s *compiledFacetState) apply(st *simpleTypeDraft) {
 	if len(s.valueEnumeration) != 0 {
 		st.spec.Facets.Enumeration = slices.Clone(s.valueEnumeration)
-		st.spec.Facets.Present |= valuepkg.FacetEnumeration
 	}
 	if len(s.valuePatterns) != 0 {
 		// Patterns declared by one restriction step form one OR group. The
 		// value builder intersects groups inherited through the base chain.
 		st.spec.Facets.Patterns = append(st.spec.Facets.Patterns, slices.Clone(s.valuePatterns))
-		st.spec.Facets.Present |= valuepkg.FacetPattern
 	}
 }
 
@@ -85,7 +83,7 @@ func validateFacetChildSource(child *schemaNode, st *simpleTypeDraft) (valuepkg.
 		return 0, err
 	}
 	mask, err := validateFacetSource(facetSource{
-		Local: child.local, Variety: st.spec.Variety, Primitive: st.spec.Primitive,
+		Local: child.local, Variety: st.restricted.Variety, Primitive: st.restricted.Primitive,
 	})
 	if err != nil {
 		return 0, withSchemaCompileLocation(child, err)
@@ -171,15 +169,13 @@ func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, bas
 }
 
 func compileWhitespaceFacet(st *simpleTypeDraft, facet facetInput) {
-	st.spec.Whitespace = facet.parsed.whitespace
-	st.spec.WhitespacePresent = true
+	st.spec.Facets.Whitespace = valuepkg.WhitespaceFacet{Mode: facet.parsed.whitespace, Present: true}
 	if facet.fixed {
 		st.spec.Facets.Fixed |= valuepkg.FacetWhiteSpace
 	}
 }
 
 func setValueCardinalityFacet(f *valuepkg.FacetSpec, flag valuepkg.FacetMask, size uint32) {
-	f.Present |= flag
 	cardinality := valuepkg.CardinalityFacet{Value: size, Present: true}
 	switch flag {
 	case valuepkg.FacetLength:
@@ -211,7 +207,6 @@ func setValueBoundFacet(f *valuepkg.FacetSpec, facet facetInput, literal valuepk
 	case valuepkg.FacetLength, valuepkg.FacetMinLength, valuepkg.FacetMaxLength, valuepkg.FacetTotalDigits, valuepkg.FacetFractionDigits,
 		valuepkg.FacetEnumeration, valuepkg.FacetPattern, valuepkg.FacetWhiteSpace:
 	}
-	f.Present |= facet.flag
 	if facet.fixed {
 		f.Fixed |= facet.flag
 	}

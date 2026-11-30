@@ -16,9 +16,7 @@ func BenchmarkPublishedRawStringEnumeration(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-		Whitespace: valuepkg.WhitespacePreserve, WhitespacePresent: true,
-		Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+		Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{Enumeration: []valuepkg.LiteralSpec{{Lexical: "ready"}, {Lexical: "waiting"}}},
 	})
 	if err != nil {
@@ -95,9 +93,12 @@ func admittedNumericFixtures() [3]admittedNumericFixture {
 }
 
 func admittedNumericSpec(f admittedNumericFixture) valuepkg.TypeSpec {
+	base := valuepkg.BuiltinType(valuepkg.PrimitiveDecimal)
+	if f.builtin == valuepkg.BuiltinInteger {
+		base, _ = builtinTypeID("integer")
+	}
 	return valuepkg.TypeSpec{
-		Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal, Builtin: f.builtin,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true, Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+		Base: base, ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{
 			MinInclusive: valuepkg.BoundFacet{LiteralSpec: valuepkg.LiteralSpec{Lexical: f.min, Type: valuepkg.NoType}, Present: true},
 			MaxInclusive: valuepkg.BoundFacet{LiteralSpec: valuepkg.LiteralSpec{Lexical: f.max, Type: valuepkg.NoType}, Present: true},
@@ -208,8 +209,7 @@ func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
 		b.Fatal(err)
 	}
 	bound := valuepkg.BoundFacet{Lexical: "0", Type: valuepkg.NoType, Present: true}
-	err = builder.Complete(id, valuepkg.TypeSpec{Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true, Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+	err = builder.Complete(id, valuepkg.TypeSpec{Base: valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{MinInclusive: bound, MaxInclusive: bound}})
 	if err != nil {
 		b.Fatal(err)
@@ -275,9 +275,7 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 				facets.FractionDigits = valuepkg.CardinalityFacet{Value: 1, Present: true}
 			}
 			if completeErr := builder.Complete(id, valuepkg.TypeSpec{
-				Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal,
-				Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-				Base: valuepkg.NoType, ListItem: valuepkg.NoType, Facets: facets,
+				Base: valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), ListItem: valuepkg.NoType, Facets: facets,
 			}); completeErr != nil {
 				b.Fatal(completeErr)
 			}

@@ -24,13 +24,9 @@ func BenchmarkSimplePatternVariableNoMatchGroupScratch(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespacePreserve,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
-		Facets:            valuepkg.FacetSpec{Patterns: [][]*valuepkg.Pattern{patterns}},
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
+		Facets:   valuepkg.FacetSpec{Patterns: [][]*valuepkg.Pattern{patterns}},
 	})
 	if err != nil {
 		b.Fatal(err)

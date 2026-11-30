@@ -456,6 +456,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
 
 - **Construction.** The schema compiler drives `Builder` (`Reserve`,
   `Complete`, `SealKeeping`) and supplies its construction limits.
+  `Complete` takes a restriction of a base, a list of an item or a union of
+  members, each with its facets; a restriction gets its variety, primitive,
+  builtin kind, item, members and whitespace from the base, and a facet is
+  declared exactly when its field holds one, so the compiler cannot state
+  structure or presence that disagrees with the builder's.
   `SealKeeping` keeps every type's ID but drops the definition of each type
   the compiler did not reach, after checking that no kept type's base, list
   item or union member is dropped. Those references between committed types
@@ -1649,6 +1654,11 @@ graph preserves these ownership rules:
   projections, and canonical spelling can select a different union member.
   A second equality API, lexical shortcut or identity-key cache would
   duplicate value-owned policy.
+- A `Complete` input that also carried the variety, primitive, builtin kind,
+  item and members of a restriction, with a facet presence mask beside the
+  facet fields, was rejected: the builder had to check each copy against its
+  own record, and a compiler defect in a copy surfaced as a schema facet
+  error.
 - Letting a resolver callback complete other types while `Builder.Complete`
   runs was rejected: no compiler path needs it, and a type completed that way
   could name a provisional record that a failed completion then replaced, so

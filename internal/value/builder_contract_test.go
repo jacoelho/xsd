@@ -2,7 +2,6 @@ package value_test
 
 import (
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -21,12 +20,8 @@ func TestBuilderCompleteChargesFacetLiteralEvaluationWork(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", reserveErr)
 	}
 	if err := builder.Complete(reservedID, value.TypeSpec{
-		Variety:           value.Atomic,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespacePreserve,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.NoType,
+		Base:     value.BuiltinType(value.PrimitiveString),
+		ListItem: value.NoType,
 		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{
 			{Lexical: "x", Type: value.NoType},
 		}},
@@ -67,8 +62,7 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 				t.Fatal(err)
 			}
 			atomic := value.TypeSpec{
-				Variety: value.Atomic, Primitive: value.PrimitiveString,
-				Base: value.NoType, ListItem: value.NoType,
+				Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
 			}
 			if completionErr := builder.Complete(completed, atomic); completionErr != nil {
 				t.Fatal(completionErr)
@@ -90,10 +84,7 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 			case "incomplete":
 				ref = incomplete
 			}
-			spec := value.TypeSpec{
-				Variety: test.variety, Primitive: value.PrimitiveString,
-				Base: value.NoType, ListItem: value.NoType,
-			}
+			spec := value.TypeSpec{Base: value.NoType, ListItem: value.NoType}
 			switch test.variety {
 			case value.Atomic:
 				spec.Base = ref
@@ -272,20 +263,5 @@ func TestBuilderMetadataProvisionalFailureAndRetryContract(t *testing.T) {
 	}
 	if _, err := program.Validate(id, "p:item", resolved, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
 		t.Fatalf("sealed retried QName validation = %v", err)
-	}
-}
-
-func TestBuilderRejectsMissingFacetPayloads(t *testing.T) {
-	for _, facet := range []value.FacetMask{value.FacetEnumeration, value.FacetPattern, value.FacetMinInclusive, value.FacetTotalDigits} {
-		t.Run(fmt.Sprint(facet), func(t *testing.T) {
-			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-			id, err := builder.Reserve()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := builder.Complete(id, atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{Present: facet})); !errors.Is(err, value.ErrMetadata) {
-				t.Fatalf("Complete missing facet payload = %v, want ErrMetadata", err)
-			}
-		})
 	}
 }

@@ -371,17 +371,12 @@ func newValueLaws(t *testing.T, table valueLawTable) valueLaws {
 func (l valueLaws) restricted(description string, facets value.FacetSpec) (*value.Program, value.TypeID) {
 	l.t.Helper()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	base, ok := builder.TypeView(l.builtin)
-	if !ok {
-		l.t.Fatalf("builtin %s has no type view", l.table.builtin)
-	}
 	id, err := builder.Reserve()
 	if err != nil {
 		l.t.Fatal(err)
 	}
 	spec := value.TypeSpec{
-		Variety: value.Atomic, Primitive: base.Primitive, Builtin: base.Builtin,
-		Whitespace: base.Whitespace, Base: l.builtin, ListItem: value.NoType, Facets: facets,
+		Base: l.builtin, ListItem: value.NoType, Facets: facets,
 	}
 	if completeErr := builder.Complete(id, spec); completeErr != nil {
 		l.t.Fatalf("%s restricted by %s: Complete = %v", l.table.builtin, description, completeErr)
@@ -733,18 +728,13 @@ func newValueLawGrid(t *testing.T, table valueLawTable) *valueLawGrid {
 		t.Fatalf("unknown builtin %q", table.builtin)
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	base, ok := builder.TypeView(builtin)
-	if !ok {
-		t.Fatalf("builtin %s has no type view", table.builtin)
-	}
 	restrict := func(description string, facets value.FacetSpec) value.TypeID {
 		id, err := builder.Reserve()
 		if err != nil {
 			t.Fatal(err)
 		}
 		spec := value.TypeSpec{
-			Variety: value.Atomic, Primitive: base.Primitive, Builtin: base.Builtin,
-			Whitespace: base.Whitespace, Base: builtin, ListItem: value.NoType, Facets: facets,
+			Base: builtin, ListItem: value.NoType, Facets: facets,
 		}
 		if err := builder.Complete(id, spec); err != nil {
 			t.Fatalf("%s restricted by %s: Complete = %v", table.builtin, description, err)

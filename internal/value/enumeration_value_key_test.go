@@ -38,8 +38,7 @@ var valueSpaceResolver = Resolver{
 	Notation: func(string, string) bool { return true },
 }
 
-// builtinRestriction is an atomic restriction of a builtin with the builtin's
-// own semantic fields.
+// builtinRestriction is a restriction of a builtin.
 func builtinRestriction(local string) func(*testing.T) []TypeSpec {
 	return func(t *testing.T) []TypeSpec {
 		t.Helper()
@@ -47,19 +46,7 @@ func builtinRestriction(local string) func(*testing.T) []TypeSpec {
 		if !ok {
 			t.Fatalf("no builtin %s", local)
 		}
-		def, ok := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).program.typeDef(base)
-		if !ok {
-			t.Fatalf("no builtin definition %s", local)
-		}
-		listItem := NoType
-		if def.variety == List {
-			listItem = def.listItem
-		}
-		return []TypeSpec{{
-			Variety: def.variety, Primitive: def.primitive, Builtin: def.builtin,
-			Whitespace: def.whitespace, WhitespacePresent: true,
-			Base: base, ListItem: listItem,
-		}}
+		return []TypeSpec{{Base: base, ListItem: NoType}}
 	}
 }
 
@@ -70,8 +57,7 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 	listOf := func(item TypeID) func(*testing.T) []TypeSpec {
 		return func(*testing.T) []TypeSpec {
 			return []TypeSpec{{
-				Variety: List, ListItem: item, Base: NoType,
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true,
+				ListItem: item, Base: NoType,
 			}}
 		}
 	}
@@ -164,8 +150,8 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 			gYear, _ := builtinTypeID("gYear")
 			date, _ := builtinTypeID("date")
 			return []TypeSpec{{
-				Variety: Union, Primitive: PrimitiveString, Union: []TypeID{dateTime, date, gYear},
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType,
+				Union: []TypeID{dateTime, date, gYear},
+				Base:  NoType, ListItem: NoType,
 			}}
 		}, filler: func(i int) string { return fmt.Sprintf("19%02d", i) }, pairs: []valueSpacePair{
 			{"2000-01-01T00:00:00", "2000-01-01", false}, {"2000-01-01", "2000", false}, {"2000-01-01Z", "2000-01-01+00:00", true},
@@ -175,16 +161,16 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 		{name: "base64 union", specs: func(*testing.T) []TypeSpec {
 			base64, _ := builtinTypeID("base64Binary")
 			return []TypeSpec{{
-				Variety: Union, Primitive: PrimitiveString, Union: []TypeID{decimal, base64},
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType,
+				Union: []TypeID{decimal, base64},
+				Base:  NoType, ListItem: NoType,
 			}}
 		}, filler: func(i int) string { return fmt.Sprintf("%d.5", i) }, pairs: []valueSpacePair{
 			{"AQID", "AQ ID", true}, {"AQID", "AQIE", false}, {"1.0", "1", true}, {"QUJD", "QUJ D", true},
 		}},
 		{name: "union", specs: func(*testing.T) []TypeSpec {
 			return []TypeSpec{{
-				Variety: Union, Primitive: PrimitiveString, Union: []TypeID{dateTime, decimal, builtinString},
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType,
+				Union: []TypeID{dateTime, decimal, builtinString},
+				Base:  NoType, ListItem: NoType,
 			}}
 		}, filler: func(i int) string { return fmt.Sprintf("s%d", i) }, pairs: []valueSpacePair{
 			{"2000.0", "2000", true}, {"2000-01-01T00:00:00Z", "2000-01-01T01:00:00+01:00", true},
@@ -266,7 +252,7 @@ func valueSpaceEnumeration(t *testing.T, kind valueSpaceKind, literals []string)
 	t.Helper()
 	specs := kind.specs(t)
 	restricted := specs[len(specs)-1]
-	if len(specs) == 1 && restricted.Variety != Atomic {
+	if len(specs) == 1 && restricted.Base == NoType {
 		// A list or union declared here is the base; the enumeration restricts it.
 		specs = append(specs, restricted)
 	}

@@ -18,7 +18,7 @@ func TestBuilderRejectsEveryMutationWhileATypeIsBeingCompleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	referencingFirst := value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Variety: value.Union, Union: []value.TypeID{first}}
+	referencingFirst := value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{first}}
 	called := false
 	spec := constructionQNameSpec(func(lexical string) (value.ExpandedName, bool) {
 		called = true
@@ -118,10 +118,10 @@ func TestBuilderTruncateRejectsARemainingTypeNamingARemovedType(t *testing.T) {
 			return spec
 		},
 		"list item": func(removed value.TypeID) value.TypeSpec {
-			return value.TypeSpec{Base: value.NoType, ListItem: removed, Variety: value.List}
+			return value.TypeSpec{Base: value.NoType, ListItem: removed}
 		},
 		"union member": func(removed value.TypeID) value.TypeSpec {
-			return value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Variety: value.Union, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), removed}}
+			return value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), removed}}
 		},
 	}
 	for name, referencing := range references {

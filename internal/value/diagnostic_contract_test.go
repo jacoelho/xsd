@@ -45,15 +45,17 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			spec := atomicFacetType(test.primitive, test.facets)
-			if test.integer {
-				spec.Builtin = value.BuiltinInteger
-			}
-			if test.primitive == value.PrimitiveString {
-				spec.Whitespace = value.WhitespacePreserve
-			}
-			if test.list {
-				spec.Variety, spec.ListItem = value.List, value.BuiltinType(value.PrimitiveString)
-				spec.Whitespace = value.WhitespaceCollapse
+			switch {
+			case test.list:
+				spec = value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: test.facets}
+			case test.integer:
+				integer, ok := builtinTypeID("integer")
+				if !ok {
+					t.Fatal("no builtin integer")
+				}
+				spec.Base = integer
+			case test.primitive == value.PrimitiveString:
+				spec.Facets.Whitespace = value.WhitespaceFacet{}
 			}
 			program, id := enumerationDiagnosticProgram(t, spec)
 			for _, api := range []string{"string", "bytes", "admitted"} {
@@ -81,7 +83,7 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 		t.Fatal("missing integer builtin")
 	}
 	boundedInteger := atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{MinInclusive: value.BoundFacet{LiteralSpec: value.LiteralSpec{Lexical: "10", Type: value.NoType}, Present: true}})
-	boundedInteger.Builtin = value.BuiltinInteger
+	boundedInteger.Base = integer
 	for _, test := range []struct {
 		name, input, firstAccepted string
 		first                      value.TypeSpec
@@ -89,14 +91,14 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 		{name: "enumeration", input: "waiting", firstAccepted: "ready", first: atomicFacetType(value.PrimitiveString, value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: "ready", Type: value.NoType}}})},
 		{name: "pattern", input: "other", firstAccepted: "123", first: atomicFacetType(value.PrimitiveString, value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}})},
 		{name: "bound", input: "9", firstAccepted: "10", first: boundedInteger},
-		{name: "list item", input: "1 other", firstAccepted: "1 2", first: value.TypeSpec{Variety: value.List, Base: value.NoType, ListItem: integer, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true}},
-		{name: "list length", input: "1 2 3", firstAccepted: "1 2", first: value.TypeSpec{Variety: value.List, Base: value.NoType, ListItem: integer, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}}},
+		{name: "list item", input: "1 other", firstAccepted: "1 2", first: value.TypeSpec{Base: value.NoType, ListItem: integer}},
+		{name: "list length", input: "1 2 3", firstAccepted: "1 2", first: value.TypeSpec{Base: value.NoType, ListItem: integer, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 			first := completeCanonicalProjectionType(t, builder, test.first)
 			fallback := value.BuiltinType(value.PrimitiveString)
-			union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Variety: value.Union, Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{first, fallback}})
+			union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{first, fallback}})
 			program, sealErr := sealAll(builder)
 			if sealErr != nil {
 				t.Fatal(sealErr)
@@ -123,8 +125,8 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	integer, _ := builtinTypeID("integer")
-	union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Variety: value.Union, Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), integer}})
-	list := completeCanonicalProjectionType(t, builder, value.TypeSpec{Variety: value.List, Base: value.NoType, ListItem: integer, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true})
+	union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), integer}})
+	list := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: integer})
 	program, err := sealAll(builder)
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +158,7 @@ func TestConstrainedUnionDiagnostic(t *testing.T) {
 		return completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: literal, Type: value.NoType}}}))
 	}
 	ready, waiting := member("ready"), member("waiting")
-	union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Variety: value.Union, Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{ready, waiting}})
+	union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{ready, waiting}})
 	program, err := sealAll(builder)
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +187,7 @@ func TestConstrainedUnionDiagnostic(t *testing.T) {
 func TestListItemFacetDiagnostic(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	item := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetSpec{Length: value.CardinalityFacet{Value: 1, Present: true}}))
-	list := completeCanonicalProjectionType(t, builder, value.TypeSpec{Variety: value.List, Base: value.NoType, ListItem: item, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}})
+	list := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: item, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}})
 	program, err := sealAll(builder)
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +234,6 @@ func TestBoundLiteralMeetsBaseNonBoundFacetsBeforeBaseBounds(t *testing.T) {
 	base := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{
 		Patterns:     [][]*value.Pattern{{pattern}},
 		MaxInclusive: value.BoundFacet{Lexical: "5", Type: value.NoType, Present: true},
-		Present:      value.FacetPattern | value.FacetMaxInclusive,
 	}))
 	const want = `value "9" does not satisfy pattern groups ["[0-5]"]`
 	err = builder.AdmitBoundLiteral(base, value.FacetMaxInclusive, "9")
@@ -248,11 +249,9 @@ func TestOrderedBoundDiagnosticNamesNearestFailedBound(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	outer := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{
 		MinExclusive: bound("0"), MaxExclusive: bound("20"),
-		Present: value.FacetMinExclusive | value.FacetMaxExclusive,
 	}))
 	innerSpec := atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{
 		MinExclusive: bound("5"), MaxExclusive: bound("10"),
-		Present: value.FacetMinExclusive | value.FacetMaxExclusive,
 	})
 	innerSpec.Base = outer
 	inner := completeCanonicalProjectionType(t, builder, innerSpec)

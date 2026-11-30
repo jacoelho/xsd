@@ -26,10 +26,8 @@ func patternItemType(t *testing.T, builder *value.Builder) value.TypeID {
 		t.Fatal(err)
 	}
 	if err := builder.Complete(id, value.TypeSpec{
-		Variety: value.Atomic, Primitive: value.PrimitiveString,
-		Whitespace: value.WhitespacePreserve, WhitespacePresent: true,
 		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-		Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}, Present: value.FacetPattern},
+		Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}, Patterns: [][]*value.Pattern{{pattern}}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,8 +60,6 @@ func TestBuilderCompleteChargesAggregatePatternAccount(t *testing.T) {
 			t.Fatal(err)
 		}
 		if listErr := builder.Complete(list, value.TypeSpec{
-			Variety: value.List, Primitive: value.PrimitiveString,
-			Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
 			Base: value.NoType, ListItem: item,
 		}); listErr != nil {
 			t.Fatal(listErr)
@@ -73,12 +69,9 @@ func TestBuilderCompleteChargesAggregatePatternAccount(t *testing.T) {
 			t.Fatal(err)
 		}
 		return builder.Complete(derived, value.TypeSpec{
-			Variety: value.List, Primitive: value.PrimitiveString,
-			Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
-			Base: list, ListItem: item,
+			Base: list, ListItem: value.NoType,
 			Facets: value.FacetSpec{
 				Enumeration: []value.LiteralSpec{{Lexical: strings.Repeat("a", 1_000), Type: list}},
-				Present:     value.FacetEnumeration,
 			},
 		})
 	}

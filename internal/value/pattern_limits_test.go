@@ -115,9 +115,8 @@ func TestProgramValidatePatternWorkIsPerValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completeErr := builder.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString, Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Facets: FacetSpec{Patterns: [][]*Pattern{{compilePattern(t, `[a-z]+`)}}},
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Patterns: [][]*Pattern{{compilePattern(t, `[a-z]+`)}}},
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}

@@ -51,14 +51,13 @@ func TestEnumerationDiagnostic(t *testing.T) {
 				return value.ExpandedName{Namespace: "urn:test", Local: strings.TrimPrefix(lexical, "p:")}, true
 			}}
 			spec := atomicFacetType(test.primitive, value.FacetSpec{})
-			if test.token {
-				spec.Base, spec.WhitespacePresent = tokenType, false
-			} else if test.primitive == value.PrimitiveString {
-				spec.Whitespace = value.WhitespacePreserve
-			}
-			if test.list {
-				spec.Variety, spec.ListItem = value.List, value.BuiltinType(value.PrimitiveString)
-				spec.Whitespace = value.WhitespaceCollapse
+			switch {
+			case test.list:
+				spec = value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString)}
+			case test.token:
+				spec = value.TypeSpec{Base: tokenType, ListItem: value.NoType}
+			case test.primitive == value.PrimitiveString:
+				spec.Facets.Whitespace = value.WhitespaceFacet{}
 			}
 			for _, literal := range test.literals {
 				spec.Facets.Enumeration = append(spec.Facets.Enumeration, value.LiteralSpec{Lexical: literal, Type: value.NoType, Resolver: resolver})
@@ -89,7 +88,7 @@ func TestEnumerationDiagnostic(t *testing.T) {
 
 func TestEnumerationDiagnosticOwnsBorrowedInput(t *testing.T) {
 	spec := atomicFacetType(value.PrimitiveString, value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: "ok", Type: value.NoType}}})
-	spec.Whitespace = value.WhitespacePreserve
+	spec.Facets.Whitespace = value.WhitespaceFacet{}
 	program, id := enumerationDiagnosticProgram(t, spec)
 	raw := []byte("bad")
 	var scratch value.Scratch

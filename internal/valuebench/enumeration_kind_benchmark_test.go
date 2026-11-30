@@ -38,9 +38,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "string_preserve",
 			spec: func(literals []valuepkg.LiteralSpec) valuepkg.TypeSpec {
 				return valuepkg.TypeSpec{
-					Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-					Whitespace: valuepkg.WhitespacePreserve, WhitespacePresent: true,
-					Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+					Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
 					Facets: valuepkg.FacetSpec{Enumeration: literals},
 				}
 			},
@@ -51,9 +49,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "token",
 			spec: func(literals []valuepkg.LiteralSpec) valuepkg.TypeSpec {
 				return valuepkg.TypeSpec{
-					Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-					Whitespace: valuepkg.WhitespaceCollapse,
-					Base:       token, ListItem: valuepkg.NoType,
+					Base: token, ListItem: valuepkg.NoType,
 					Facets: valuepkg.FacetSpec{Enumeration: literals},
 				}
 			},
@@ -64,9 +60,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "string_maxlen",
 			spec: func(literals []valuepkg.LiteralSpec) valuepkg.TypeSpec {
 				return valuepkg.TypeSpec{
-					Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-					Whitespace: valuepkg.WhitespacePreserve, WhitespacePresent: true,
-					Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+					Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
 					Facets: valuepkg.FacetSpec{
 						Enumeration: literals,
 						MaxLength:   valuepkg.CardinalityFacet{Value: 64, Present: true},
@@ -79,9 +73,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "anyuri",
 			spec: func(literals []valuepkg.LiteralSpec) valuepkg.TypeSpec {
 				return valuepkg.TypeSpec{
-					Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveAnyURI,
-					Whitespace: valuepkg.WhitespaceCollapse,
-					Base:       anyURI, ListItem: valuepkg.NoType,
+					Base: anyURI, ListItem: valuepkg.NoType,
 					Facets: valuepkg.FacetSpec{Enumeration: literals},
 				}
 			},

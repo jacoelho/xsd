@@ -9,13 +9,9 @@ import (
 
 func decimalRestriction(base TypeID, facets FacetSpec) TypeSpec {
 	return TypeSpec{
-		Variety:           Atomic,
-		Primitive:         PrimitiveDecimal,
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              base,
-		ListItem:          NoType,
-		Facets:            facets,
+		Base:     base,
+		ListItem: NoType,
+		Facets:   facets,
 	}
 }
 
@@ -91,7 +87,7 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 		}
 		return id
 	}
-	base := check(completeNext(t, b, decimalRestriction(NoType, FacetSpec{})))
+	base := check(completeNext(t, b, decimalRestriction(BuiltinType(PrimitiveDecimal), FacetSpec{})))
 	for i := range 200 {
 		base = check(completeNext(t, b, decimalRestriction(base, FacetSpec{MinInclusive: decimalBound(strconv.Itoa(i))})))
 	}
@@ -113,7 +109,7 @@ func TestBuilderRejectsInheritedFacetsOverStorageBudget(t *testing.T) {
 	t.Parallel()
 
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 1 << 30})
-	base := NoType
+	base := BuiltinType(PrimitiveDecimal)
 	for i := range 40 {
 		var err error
 		if base, err = completeNext(t, b, decimalRestriction(base, FacetSpec{MinInclusive: decimalBound(strconv.Itoa(i))})); err != nil {
@@ -125,7 +121,7 @@ func TestBuilderRejectsInheritedFacetsOverStorageBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	own, _ := typeSpecStorage(next)
+	own, _ := typeSpecStorage(next, len(next.Union))
 	b.maxStorage = b.storageUsed + (own - typeStorageBase) + 40*boundValueBytes - 1
 	before := b.storageUsed
 	err = b.Complete(id, next)
@@ -135,7 +131,7 @@ func TestBuilderRejectsInheritedFacetsOverStorageBudget(t *testing.T) {
 	if b.storageUsed != before {
 		t.Fatalf("storageUsed = %d after failed Complete, want %d", b.storageUsed, before)
 	}
-	small := decimalRestriction(NoType, FacetSpec{})
+	small := decimalRestriction(BuiltinType(PrimitiveDecimal), FacetSpec{})
 	if err := b.Complete(id, small); err != nil {
 		t.Fatalf("small type after rejection = %v", err)
 	}

@@ -42,11 +42,7 @@ func builtinXSIAttributeType(local string) (SimpleTypeID, bool) {
 }
 
 func builtinSchemaLocationTypeSpec() value.TypeSpec {
-	return value.TypeSpec{
-		Variety: value.List, Primitive: value.PrimitiveString,
-		Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
-		Base: value.AnySimpleTypeID, ListItem: value.BuiltinType(value.PrimitiveAnyURI),
-	}
+	return value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)}
 }
 
 // builtinAnyTypeLocalName returns the fixed local name for xs:anyType.

@@ -830,7 +830,7 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 // have a text-level check only where the value space is the text (string
 // lengths and preserved-string enumerations) or decimal digits.
 func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
-	supported := FacetWhiteSpace | FacetPattern
+	supported := FacetPattern
 	switch kind {
 	case rawPlanString:
 		supported |= FacetLength | FacetMinLength | FacetMaxLength

@@ -110,20 +110,13 @@ func realType(t TypeID) TypeID {
 }
 
 func (referenceTypeGraph) spec(typ referenceSimpleType) valuepkg.TypeSpec {
-	spec := valuepkg.TypeSpec{
-		Variety:           typ.variety,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              realSimple(typ.base),
-		ListItem:          valuepkg.NoType,
-	}
-	switch typ.variety {
-	case valuepkg.Atomic:
-		spec.Whitespace = valuepkg.WhitespacePreserve
-	case valuepkg.List:
+	spec := valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType}
+	switch {
+	case typ.base != 0 || typ.variety == valuepkg.Atomic:
+		spec.Base = realSimple(typ.base)
+	case typ.variety == valuepkg.List:
 		spec.ListItem = realSimple(typ.listItem)
-	case valuepkg.Union:
+	case typ.variety == valuepkg.Union:
 		for _, member := range typ.members {
 			spec.Union = append(spec.Union, realSimple(member))
 		}

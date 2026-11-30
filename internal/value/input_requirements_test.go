@@ -15,11 +15,11 @@ func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 		}
 		return id
 	}
-	plainString := define(TypeSpec{Variety: Atomic, Primitive: PrimitiveString, Whitespace: WhitespacePreserve, WhitespacePresent: true, Base: builtinString, ListItem: NoType})
-	boundedString := define(TypeSpec{Variety: Atomic, Primitive: PrimitiveString, Whitespace: WhitespacePreserve, WhitespacePresent: true, Base: builtinString, ListItem: NoType,
-		Facets: FacetSpec{MaxLength: CardinalityFacet{Present: true, Value: 3}}})
-	refList := define(TypeSpec{Variety: List, Primitive: PrimitiveString, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: AnySimpleTypeID, ListItem: builtinIDREF})
-	qnameUnion := define(TypeSpec{Variety: Union, Base: AnySimpleTypeID, ListItem: NoType, Union: []TypeID{builtinString, builtinQName}})
+	plainString := define(TypeSpec{Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}}, Base: builtinString, ListItem: NoType})
+	boundedString := define(TypeSpec{Base: builtinString, ListItem: NoType,
+		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, MaxLength: CardinalityFacet{Present: true, Value: 3}}})
+	refList := define(TypeSpec{Base: NoType, ListItem: builtinIDREF})
+	qnameUnion := define(TypeSpec{Base: NoType, ListItem: NoType, Union: []TypeID{builtinString, builtinQName}})
 	program, err := sealAll(builder)
 	if err != nil {
 		t.Fatal(err)

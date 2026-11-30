@@ -663,8 +663,8 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 	if err = withSchemaCompileLocation(n, c.compileFacetChildren(n, &st, baseID)); err != nil {
 		return simpleTypeDraft{}, err
 	}
-	if st.spec.Variety == value.Union {
-		if err = c.chargeSimpleUnionMemberEntries(n, len(st.spec.Union)); err != nil {
+	if st.restricted.Variety == value.Union {
+		if err = c.chargeSimpleUnionMemberEntries(n, len(st.restricted.Union)); err != nil {
 			return simpleTypeDraft{}, err
 		}
 	}
@@ -727,11 +727,7 @@ func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName
 	}
 	return simpleTypeDraft{
 		decl: simpleType{Name: name},
-		spec: value.TypeSpec{
-			Variety: value.List, Primitive: value.PrimitiveString,
-			Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
-			Base: value.AnySimpleTypeID, ListItem: item,
-		},
+		spec: value.TypeSpec{Base: value.NoType, ListItem: item},
 	}, nil
 }
 
@@ -783,11 +779,7 @@ func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QNam
 		ctx:      ctx,
 		typeDef: simpleTypeDraft{
 			decl: simpleType{Name: name},
-			spec: value.TypeSpec{
-				Variety: value.Union, Primitive: value.PrimitiveString,
-				Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
-				Base: value.AnySimpleTypeID, ListItem: value.NoType,
-			},
+			spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType},
 		},
 		seen: make(map[SimpleTypeID]struct{}),
 	}

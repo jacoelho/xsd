@@ -20,12 +20,8 @@ func BenchmarkProgramDecimalBound(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveDecimal,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveDecimal),
+		ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{
 			MinInclusive: valuepkg.BoundFacet{LiteralSpec: valuepkg.LiteralSpec{Lexical: "1.5", Type: valuepkg.NoType}, Present: true},
 		},
@@ -47,12 +43,9 @@ func BenchmarkProgramList(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(item, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Facets:   valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -62,11 +55,8 @@ func BenchmarkProgramList(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety:           valuepkg.List,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          item,
+		Base:     valuepkg.NoType,
+		ListItem: item,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -85,12 +75,9 @@ func BenchmarkProgramUnion(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(stringID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Facets:   valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -100,12 +87,8 @@ func BenchmarkProgramUnion(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(decimalID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveDecimal,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveDecimal),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -115,12 +98,9 @@ func BenchmarkProgramUnion(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(unionID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Union,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
-		Union:             []valuepkg.TypeID{stringID, decimalID},
+		Base:     valuepkg.NoType,
+		ListItem: valuepkg.NoType,
+		Union:    []valuepkg.TypeID{stringID, decimalID},
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -140,12 +120,8 @@ func benchmarkProgramPrimitive(b *testing.B) (*valuepkg.Program, valuepkg.TypeID
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespacePreserve,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -170,11 +146,8 @@ func benchmarkProgramValidate(b *testing.B, p *valuepkg.Program, id valuepkg.Typ
 // BenchmarkFacetPolicyRejectedAdmission measures four independent failed completions per operation.
 func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
 	atomic := func(primitive valuepkg.PrimitiveKind, facets valuepkg.FacetSpec) valuepkg.TypeSpec {
-		return valuepkg.TypeSpec{
-			Variety: valuepkg.Atomic, Primitive: primitive,
-			Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-			Base: valuepkg.NoType, ListItem: valuepkg.NoType, Facets: facets,
-		}
+		facets.Whitespace = valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}
+		return valuepkg.TypeSpec{Base: valuepkg.BuiltinType(primitive), ListItem: valuepkg.NoType, Facets: facets}
 	}
 	cases := []struct {
 		spec    valuepkg.TypeSpec
@@ -194,11 +167,9 @@ func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
 		},
 		{
 			spec: valuepkg.TypeSpec{
-				Variety: valuepkg.Union, Primitive: valuepkg.PrimitiveString,
-				Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
 				Base: valuepkg.NoType, ListItem: valuepkg.NoType,
 				Union:  []valuepkg.TypeID{valuepkg.BuiltinType(valuepkg.PrimitiveString)},
-				Facets: valuepkg.FacetSpec{Present: valuepkg.FacetWhiteSpace},
+				Facets: valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
 			},
 			message: "facet is not allowed for simple type",
 		},
@@ -313,8 +284,7 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 	}
 	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	decimal := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{
-		Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal, Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
+		Base: valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{MinInclusive: valuepkg.BoundFacet{Lexical: "2", Type: valuepkg.NoType, Present: true}},
 	})
 	var lists, unions []floatPolicyRow
@@ -325,8 +295,8 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 		{valuepkg.PrimitiveFloat, "\x03\x1e"}, {valuepkg.PrimitiveDouble, "\x04\x1e"},
 	} {
 		item := valuepkg.BuiltinType(entry.kind)
-		list := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Variety: valuepkg.List, Base: valuepkg.NoType, ListItem: item, Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true})
-		union := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Variety: valuepkg.Union, Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{decimal, item}, Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true})
+		list := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: item})
+		union := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{decimal, item}})
 		lists = append(lists, floatPolicyRow{id: list, input: "1 1.5", canonical: "1.0E0 1.5E0", identity: valuepkg.ListIdentityKey([]string{entry.prefix + "1.0E0", entry.prefix + "1.5E0"})})
 		unions = append(unions, floatPolicyRow{id: union, input: "1.5", canonical: "1.5E0", identity: entry.prefix + "1.5E0"})
 	}
@@ -426,9 +396,10 @@ type admittedOrderedFixture struct {
 }
 
 func admittedOrderedSpec(primitive valuepkg.PrimitiveKind, base valuepkg.TypeID, facets valuepkg.FacetSpec) valuepkg.TypeSpec {
-	return valuepkg.TypeSpec{Variety: valuepkg.Atomic, Primitive: primitive,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-		Base: base, ListItem: valuepkg.NoType, Facets: facets}
+	if base == valuepkg.NoType {
+		base = valuepkg.BuiltinType(primitive)
+	}
+	return valuepkg.TypeSpec{Base: base, ListItem: valuepkg.NoType, Facets: facets}
 }
 
 //nolint:revive // Fixedness is facet input data in this fixture.

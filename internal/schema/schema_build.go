@@ -89,8 +89,8 @@ func (rt *schemaBuild) appendFlattenedUnionMember(
 }
 
 // derivedSimpleType starts a restriction step of the completed type id: its
-// declaration facts from the build and its value structure, without facets
-// or an explicit whitespace, from the value builder.
+// declaration facts from the build, and the value structure the restriction
+// inherits, which the value builder derives again from the base.
 func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	view, ok := rt.valueBuilder.TypeView(id)
 	if !ok || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
@@ -100,16 +100,9 @@ func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTyp
 	decl.Name = name
 	decl.Final = 0
 	return simpleTypeDraft{
-		decl: decl,
-		spec: value.TypeSpec{
-			Union:      view.Union,
-			Base:       id,
-			ListItem:   view.ListItem,
-			Variety:    view.Variety,
-			Primitive:  view.Primitive,
-			Whitespace: view.Whitespace,
-			Builtin:    view.Builtin,
-		},
+		decl:       decl,
+		restricted: view,
+		spec:       value.TypeSpec{Base: id, ListItem: value.NoType},
 	}, nil
 }
 
@@ -419,7 +412,7 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 	unavailable := func(id SimpleTypeID) bool {
 		return validSimpleTypeID(id, len(c.rt.simpleTypeUnavailable)) && c.rt.simpleTypeUnavailable[id]
 	}
-	if unavailable(spec.Base) || (spec.Variety == value.List && unavailable(spec.ListItem)) {
+	if unavailable(spec.Base) || unavailable(spec.ListItem) {
 		return true
 	}
 	return slices.ContainsFunc(spec.Union, unavailable)

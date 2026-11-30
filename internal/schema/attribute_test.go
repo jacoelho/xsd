@@ -992,12 +992,10 @@ func attributeUseSetIDFixture(t *testing.T) (*schemaBuild, []namedSimpleType) {
 		t.Fatal("missing builtin ID")
 	}
 	list := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{
-		Base: valuepkg.AnySimpleTypeID, ListItem: id, Variety: valuepkg.List,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
+		Base: valuepkg.NoType, ListItem: id,
 	})
 	union := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{
-		Base: valuepkg.NoType, ListItem: valuepkg.NoType, Variety: valuepkg.Union,
-		Union: []valuepkg.TypeID{valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), id},
+		Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), id},
 	})
 	build := &schemaBuild{valueBuilder: b, SimpleTypes: make([]simpleType, int(max(list, union))+1)}
 	return build, []namedSimpleType{{name: "ID", id: id}, {name: "list of ID", id: list}, {name: "union with ID", id: union}}

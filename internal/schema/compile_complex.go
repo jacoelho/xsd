@@ -742,8 +742,8 @@ func (c *compiler) compileSimpleContentFacetRestriction(parent *schemaNode, base
 	if err = c.compileFacetChildren(parent, &st, baseID); err != nil {
 		return NoSimpleType, withSchemaCompileLocation(first, err)
 	}
-	if st.spec.Variety == valuepkg.Union {
-		if chargeErr := c.chargeSimpleUnionMemberEntries(first, len(st.spec.Union)); chargeErr != nil {
+	if st.restricted.Variety == valuepkg.Union {
+		if chargeErr := c.chargeSimpleUnionMemberEntries(first, len(st.restricted.Union)); chargeErr != nil {
 			return NoSimpleType, chargeErr
 		}
 	}

@@ -551,23 +551,15 @@ func restrictionFixtureTypes() map[SimpleTypeID]simpleTypeDerivation {
 }
 
 func fixtureSimpleTypeSpec(d simpleTypeDerivation) valuepkg.TypeSpec {
-	spec := valuepkg.TypeSpec{
-		Variety:   d.Variety,
-		Primitive: valuepkg.PrimitiveString,
-		Base:      d.Base,
-		ListItem:  valuepkg.NoType,
-	}
+	spec := valuepkg.TypeSpec{Base: d.Base, ListItem: valuepkg.NoType}
 	switch d.Variety {
 	case valuepkg.Atomic:
-		spec.Whitespace = valuepkg.WhitespacePreserve
 		if spec.Base == NoSimpleType {
 			spec.Base = valuepkg.BuiltinType(valuepkg.PrimitiveString)
 		}
 	case valuepkg.Union:
-		spec.Whitespace, spec.WhitespacePresent = valuepkg.WhitespaceCollapse, true
-		spec.Union = d.Union
 		if spec.Base == NoSimpleType {
-			spec.Base = valuepkg.AnySimpleTypeID
+			spec.Union = d.Union
 		}
 		if d.UnionHasFacets {
 			spec.Facets.Enumeration = []valuepkg.LiteralSpec{{Lexical: "x", Type: valuepkg.NoType}}
