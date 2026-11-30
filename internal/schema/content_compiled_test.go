@@ -704,9 +704,13 @@ func publishedContentSchema(s contentSchemaFixture) *Schema {
 			maxWildcard = int(id)
 		}
 	}
+	names, err := newNameTable(0, nil, nil)
+	if err != nil {
+		panic(err)
+	}
 	wildcards := make([]WildcardView, maxWildcard+1)
 	for id, wildcard := range s.wildcards {
-		wildcards[id] = newWildcardView(nil, &wildcard)
+		wildcards[id] = newWildcardView(&names, &wildcard)
 	}
 
 	return &Schema{program: schemaProgram{
