@@ -30,18 +30,19 @@ func TestFormatAndValidateReportNoRootAtSamePosition(t *testing.T) {
 				t.Fatal("Validate: want structured error")
 			}
 			var out strings.Builder
-			formatErr, ok := errors.AsType[*xsderrors.Error](format.XMLWithOptions(&out, test.doc, format.Options{}))
+			formatted := format.XMLWithOptions(&out, test.doc, format.Options{})
+			formatErr, ok := errors.AsType[*format.Error](formatted)
 			if !ok {
-				t.Fatal("format.XMLWithOptions: want structured error")
+				t.Fatal("format.XMLWithOptions: want *format.Error")
 			}
-			if validateErr.Line() != formatErr.Line() || validateErr.Column() != formatErr.Column() {
-				t.Errorf("validate at %d:%d, format at %d:%d", validateErr.Line(), validateErr.Column(), formatErr.Line(), formatErr.Column())
+			if validateErr.Line() != formatErr.Line || validateErr.Column() != formatErr.Column {
+				t.Errorf("validate at %d:%d, format at %d:%d", validateErr.Line(), validateErr.Column(), formatErr.Line, formatErr.Column)
 			}
-			if formatErr.Line() != test.line {
-				t.Errorf("format line = %d, want %d", formatErr.Line(), test.line)
+			if formatErr.Line != test.line {
+				t.Errorf("format line = %d, want %d", formatErr.Line, test.line)
 			}
-			if !strings.Contains(formatErr.Error(), test.message) || strings.Contains(formatErr.Error(), "empty") {
-				t.Errorf("format message = %q, want %q", formatErr.Error(), test.message)
+			if !strings.Contains(formatted.Error(), test.message) || strings.Contains(formatted.Error(), "empty") {
+				t.Errorf("format message = %q, want %q", formatted.Error(), test.message)
 			}
 		})
 	}

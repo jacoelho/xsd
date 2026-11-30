@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 type shortNilWriter struct{}
@@ -214,39 +213,25 @@ func TestFormatXMLPreservesWhitespaceOnlyText(t *testing.T) {
 	}
 }
 
-func TestFormatXMLRejectsXML11WithoutInternalCause(t *testing.T) {
-	t.Parallel()
-
-	var out strings.Builder
-	err := XMLWithOptions(&out, `<?xml version="1.1"?><root/>`, Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Code() != xsderrors.CodeUnsupportedXMLVersion {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, xsderrors.CodeUnsupportedXMLVersion)
-	}
-	if diagnostic.Cause() != nil {
-		t.Fatalf("XMLWithOptions() XML 1.1 cause = %T, want nil", diagnostic.Cause())
-	}
-}
-
-// TestFormatXMLRejectsUnsupportedFeatures pins one code per unsupported
-// feature whether the reader detects it at Reset or at a later token.
-func TestFormatXMLRejectsUnsupportedFeatures(t *testing.T) {
+func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderTextAndPosition(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name   string
 		input  string
-		code   xsderrors.Code
+		kind   ErrorKind
+		text   string
 		line   int
 		column int
 	}{
-		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, code: xsderrors.CodeUnsupportedNonUTF8, line: 1, column: 1},
-		{name: "utf16 bom", input: "\xFE\xFF<root/>", code: xsderrors.CodeUnsupportedNonUTF8, line: 1, column: 1},
-		{name: "doctype first", input: `<!DOCTYPE root><root/>`, code: xsderrors.CodeUnsupportedDTD, line: 1, column: 1},
-		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", code: xsderrors.CodeUnsupportedDTD, line: 2, column: 1},
-		{name: "text entity", input: "<root>\n&x;</root>", code: xsderrors.CodeUnsupportedExternal, line: 2, column: 3},
-		{name: "attribute entity", input: "<root\na=\"&x;\"/>", code: xsderrors.CodeUnsupportedExternal, line: 2, column: 6},
-		{name: "colon entity name", input: "<root>\n&a:b;</root>", code: xsderrors.CodeFormatXML, line: 2, column: 5},
+		{name: "XML 1.1", input: `<?xml version="1.1"?><root/>`, kind: Unsupported, text: "XML version 1.1 is not supported", line: 1, column: 1},
+		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, kind: Unsupported, text: "xml input must be UTF-8", line: 1, column: 1},
+		{name: "utf16 bom", input: "\xFE\xFF<root/>", kind: Unsupported, text: "xml input must be UTF-8", line: 1, column: 1},
+		{name: "doctype first", input: `<!DOCTYPE root><root/>`, kind: Unsupported, text: "DTD declarations are not supported", line: 1, column: 1},
+		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", kind: Unsupported, text: "DTD declarations are not supported", line: 2, column: 1},
+		{name: "text entity", input: "<root>\n&x;</root>", kind: Unsupported, text: "unsupported entity reference", line: 2, column: 3},
+		{name: "attribute entity", input: "<root\na=\"&x;\"/>", kind: Unsupported, text: "unsupported entity reference", line: 2, column: 6},
+		{name: "colon entity name", input: "<root>\n&a:b;</root>", kind: Malformed, text: "invalid character entity", line: 2, column: 5},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -254,12 +239,15 @@ func TestFormatXMLRejectsUnsupportedFeatures(t *testing.T) {
 
 			var out strings.Builder
 			err := XMLWithOptions(&out, tt.input, Options{})
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Code() != tt.code {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.code)
+			failure, ok := errors.AsType[*Error](err)
+			if !ok || failure.Kind != tt.kind || err.Error() != tt.text {
+				t.Fatalf("XMLWithOptions() error = %v, want %s %q", err, tt.kind, tt.text)
 			}
-			if diagnostic.Line() != tt.line || diagnostic.Column() != tt.column {
-				t.Fatalf("XMLWithOptions() location = %d:%d, want %d:%d", diagnostic.Line(), diagnostic.Column(), tt.line, tt.column)
+			if failure.Line != tt.line || failure.Column != tt.column {
+				t.Fatalf("XMLWithOptions() location = %d:%d, want %d:%d", failure.Line, failure.Column, tt.line, tt.column)
+			}
+			if out.Len() != 0 {
+				t.Fatalf("XMLWithOptions() wrote %q before rejecting the input", out.String())
 			}
 		})
 	}
@@ -272,11 +260,11 @@ func TestFormatXMLLocatesLineStartFailuresAtColumnOne(t *testing.T) {
 		name  string
 		input string
 		opts  Options
-		code  xsderrors.Code
+		code  ErrorKind
 	}{
-		{name: "text outside root", input: "<r/>\nx", code: xsderrors.CodeFormatXML},
-		{name: "unclosed element", input: "<root>\n", code: xsderrors.CodeFormatXML},
-		{name: "input limit in prolog", input: "<!--a-->\n<r/>", opts: Options{MaxInputBytes: 9}, code: xsderrors.CodeFormatLimit},
+		{name: "text outside root", input: "<r/>\nx", code: Malformed},
+		{name: "unclosed element", input: "<root>\n", code: Malformed},
+		{name: "input limit in prolog", input: "<!--a-->\n<r/>", opts: Options{MaxInputBytes: 9}, code: LimitExceeded},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -284,12 +272,12 @@ func TestFormatXMLLocatesLineStartFailuresAtColumnOne(t *testing.T) {
 
 			var out strings.Builder
 			err := XMLWithOptions(&out, tt.input, tt.opts)
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Code() != tt.code {
+			diagnostic, ok := errors.AsType[*Error](err)
+			if !ok || diagnostic.Kind != tt.code {
 				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.code)
 			}
-			if diagnostic.Line() != 2 || diagnostic.Column() != 1 {
-				t.Fatalf("XMLWithOptions() location = %d:%d, want 2:1", diagnostic.Line(), diagnostic.Column())
+			if diagnostic.Line != 2 || diagnostic.Column != 1 {
+				t.Fatalf("XMLWithOptions() location = %d:%d, want 2:1", diagnostic.Line, diagnostic.Column)
 			}
 		})
 	}
@@ -768,12 +756,12 @@ func TestFormatXMLLocatesEmptyDocumentAtFirstLineAndColumn(t *testing.T) {
 
 	var out strings.Builder
 	err := XMLWithOptions(&out, "", Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Code() != xsderrors.CodeFormatXML {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, xsderrors.CodeFormatXML)
+	diagnostic, ok := errors.AsType[*Error](err)
+	if !ok || diagnostic.Kind != Malformed {
+		t.Fatalf("XMLWithOptions() error = %v, want %q", err, Malformed)
 	}
-	if diagnostic.Line() != 1 || diagnostic.Column() != 1 {
-		t.Fatalf("XMLWithOptions() location = %d:%d, want 1:1", diagnostic.Line(), diagnostic.Column())
+	if diagnostic.Line != 1 || diagnostic.Column != 1 {
+		t.Fatalf("XMLWithOptions() location = %d:%d, want 1:1", diagnostic.Line, diagnostic.Column)
 	}
 }
 
@@ -784,9 +772,9 @@ func TestFormatXMLRejectsTruncatedTrailingMarkup(t *testing.T) {
 			t.Parallel()
 			var out strings.Builder
 			err := XMLWithOptions(&out, `<root/>`+suffix, Options{})
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Code() != xsderrors.CodeFormatXML {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, xsderrors.CodeFormatXML)
+			diagnostic, ok := errors.AsType[*Error](err)
+			if !ok || diagnostic.Kind != Malformed {
+				t.Fatalf("XMLWithOptions() error = %v, want %q", err, Malformed)
 			}
 			if out.Len() != 0 {
 				t.Fatalf("XMLWithOptions() wrote %q before rejecting input", out.String())
@@ -812,11 +800,11 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{MaxNodes: 4})
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+		diagnostic, ok := errors.AsType[*Error](err)
 		if !ok || diagnostic == nil {
 			t.Fatalf("error = %T %v, want format limit diagnostic", err, err)
 		}
-		if diagnostic.Category() != xsderrors.CategoryFormat || diagnostic.Code() != xsderrors.CodeFormatLimit || diagnostic.Line() != 1 || diagnostic.Column() != 18 {
+		if diagnostic.Kind != LimitExceeded || diagnostic.Line != 1 || diagnostic.Column != 18 {
 			t.Fatalf("diagnostic = %v, want format limit at 1:18", diagnostic)
 		}
 		cause := errors.Unwrap(diagnostic)
@@ -858,8 +846,8 @@ func TestFormatXMLWithOptionsRejectsOutputBytesAfterPartialWrite(t *testing.T) {
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic == nil {
-		t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
+	if diagnostic, ok := errors.AsType[*Error](err); !ok || diagnostic == nil {
+		t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
 	}
 	if !errors.Is(err, errFormatOutputLimit) {
 		t.Fatalf("XMLWithOptions() error = %v, want %v", err, errFormatOutputLimit)
@@ -880,12 +868,12 @@ func TestFormatXMLReportsEveryOutputLimitWithoutLocation(t *testing.T) {
 	for limit := int64(1); limit < int64(full.Len()); limit++ {
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit})
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic.Code() != xsderrors.CodeFormatLimit {
-			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, xsderrors.CodeFormatLimit)
+		diagnostic, ok := errors.AsType[*Error](err)
+		if !ok || diagnostic.Kind != LimitExceeded {
+			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, LimitExceeded)
 		}
-		if diagnostic.Line() != 0 || diagnostic.Column() != 0 {
-			t.Fatalf("MaxOutputBytes=%d: location = %d:%d, want none", limit, diagnostic.Line(), diagnostic.Column())
+		if diagnostic.Line != 0 || diagnostic.Column != 0 {
+			t.Fatalf("MaxOutputBytes=%d: location = %d:%d, want none", limit, diagnostic.Line, diagnostic.Column)
 		}
 	}
 }
@@ -912,8 +900,8 @@ func TestFormatRenderReportsUnreadableTapeAsInternalInvariant(t *testing.T) {
 				tape:  []formatEvent{{start: 0, end: 3, kind: xmlstream.KindStart}, tt.event},
 			}
 			err := f.format()
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Category() != xsderrors.CategoryInternal {
+			diagnostic, ok := errors.AsType[*Error](err)
+			if !ok || diagnostic.Kind != Internal {
 				t.Fatalf("format() error = %v, want an internal invariant", err)
 			}
 		})
@@ -1031,8 +1019,8 @@ func TestFormatXMLReturnsEveryWriterFailureUnchanged(t *testing.T) {
 				if !errors.Is(err, writeErr) {
 					t.Fatalf("XMLWithOptions() failing write %d of %d: error = %v, want %v", n, counter.calls, err, writeErr)
 				}
-				if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok {
-					t.Fatalf("XMLWithOptions() failing write %d of %d: diagnostic %q, want the writer error", n, counter.calls, diagnostic.Code())
+				if diagnostic, ok := errors.AsType[*Error](err); ok {
+					t.Fatalf("XMLWithOptions() failing write %d of %d: diagnostic %q, want the writer error", n, counter.calls, diagnostic.Kind)
 				}
 			}
 		})
@@ -1046,12 +1034,12 @@ func TestFormatXMLWithOptionsRejectsInputBytesAfterSniff(t *testing.T) {
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
-	var xerr *xsderrors.Error
+	var xerr *Error
 	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
+		t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
 	}
-	if xerr.Code() != xsderrors.CodeFormatLimit {
-		t.Fatalf("XMLWithOptions() code = %q, want %q", xerr.Code(), xsderrors.CodeFormatLimit)
+	if xerr.Kind != LimitExceeded {
+		t.Fatalf("XMLWithOptions() code = %q, want %q", xerr.Kind, LimitExceeded)
 	}
 	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitInputBytes {
 		t.Fatalf("XMLWithOptions() error = %v, want input limit", err)
@@ -1073,9 +1061,9 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := XMLWithOptions(io.Discard, tt.input, tt.opts)
-			var xerr *xsderrors.Error
-			if !errors.As(err, &xerr) || xerr.Code() != xsderrors.CodeFormatLimit {
-				t.Fatalf("XMLWithOptions() error = %v, want %s", err, xsderrors.CodeFormatLimit)
+			var xerr *Error
+			if !errors.As(err, &xerr) || xerr.Kind != LimitExceeded {
+				t.Fatalf("XMLWithOptions() error = %v, want %s", err, LimitExceeded)
 			}
 			if !strings.Contains(err.Error(), tt.option) {
 				t.Fatalf("error %q does not name %s", err, tt.option)
@@ -1102,8 +1090,8 @@ func TestFormatXMLWithOptionsRejectsNegativeLimits(t *testing.T) {
 			if err == nil {
 				t.Fatal("XMLWithOptions() succeeded")
 			}
-			if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic == nil {
-				t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
+			if diagnostic, ok := errors.AsType[*Error](err); !ok || diagnostic == nil {
+				t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
 			}
 		})
 	}
@@ -1163,12 +1151,12 @@ func TestFormatXMLReportsLine(t *testing.T) {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
 
-	var xerr *xsderrors.Error
+	var xerr *Error
 	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
+		t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
 	}
-	if xerr.Line() != 2 {
-		t.Fatalf("Line = %d, want 2", xerr.Line())
+	if xerr.Line != 2 {
+		t.Fatalf("Line = %d, want 2", xerr.Line)
 	}
 }
 
@@ -1176,12 +1164,12 @@ func TestFormatXMLUsesBufferedCharacterFailurePosition(t *testing.T) {
 	t.Parallel()
 	var out strings.Builder
 	err := XMLWithOptions(&out, "<root>\nabcdefgh\x01</root>", Options{})
-	var xerr *xsderrors.Error
+	var xerr *Error
 	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error = %T %v, want *xsderrors.Error", err, err)
+		t.Fatalf("XMLWithOptions() error = %T %v, want *Error", err, err)
 	}
-	if xerr.Line() != 2 || xerr.Column() != 9 {
-		t.Fatalf("XMLWithOptions() location = %d:%d, want 2:9", xerr.Line(), xerr.Column())
+	if xerr.Line != 2 || xerr.Column != 9 {
+		t.Fatalf("XMLWithOptions() location = %d:%d, want 2:9", xerr.Line, xerr.Column)
 	}
 }
 
@@ -1236,9 +1224,9 @@ func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 	for _, input := range []string{`&#32;<root/>`, `<root/>&#x20;`, " \t&#9;\n<root/>"} {
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{})
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic.Code() != xsderrors.CodeFormatXML || out.Len() != 0 {
-			t.Fatalf("XML(%q) = %v, output %q; want format.xml and no output", input, err, out.String())
+		diagnostic, ok := errors.AsType[*Error](err)
+		if !ok || diagnostic.Kind != Malformed || out.Len() != 0 {
+			t.Fatalf("XML(%q) = %v, output %q; want malformed and no output", input, err, out.String())
 		}
 	}
 }
@@ -1255,9 +1243,9 @@ func TestFormatXMLPreservesInnerReferences(t *testing.T) {
 func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 	var out strings.Builder
 	err := XMLWithOptions(&out, `<r>&;</r>`, Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Code() != xsderrors.CodeFormatXML {
-		t.Fatalf("XMLWithOptions() error = %v, want format.xml", err)
+	diagnostic, ok := errors.AsType[*Error](err)
+	if !ok || diagnostic.Kind != Malformed {
+		t.Fatalf("XMLWithOptions() error = %v, want malformed", err)
 	}
 	if err == nil {
 		t.Fatal("XMLWithOptions() accepted empty entity reference")
@@ -1267,26 +1255,22 @@ func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 	}
 }
 
-func TestFormatUnreachableReaderStatesKeepTheReaderError(t *testing.T) {
+func TestFormatReportsAnAttributeLimitAsInternalAndKeepsTheReaderError(t *testing.T) {
 	t.Parallel()
 
 	cause := errors.New("reader error")
-	for name, err := range map[string]error{
-		"unknown unsupported feature": unsupportedFormatFeature(xmlstream.UnsupportedFeature(255), cause),
-		"attribute limit":             formatReaderLimitErr(xmlstream.LimitAttrs, 1, 1, cause, Options{}),
-	} {
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic.Code() != xsderrors.CodeInternalInvariant || !errors.Is(err, cause) {
-			t.Errorf("%s: error = %v, want an internal invariant wrapping the reader error", name, err)
-		}
+	err := formatReaderLimitErr(xmlstream.LimitAttrs, 1, 1, cause, Options{})
+	failure, ok := errors.AsType[*Error](err)
+	if !ok || failure.Kind != Internal || !errors.Is(err, cause) {
+		t.Errorf("error = %v, want an internal failure wrapping the reader error", err)
 	}
 }
 
 func TestReaderErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
 	var reader xmlstream.Reader
 	err := readerError(&reader, reader.Complete(), Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Category() != xsderrors.CategoryInternal || diagnostic.Code() != xsderrors.CodeInternalInvariant {
-		t.Fatalf("error = %v, want internal.invariant", err)
+	diagnostic, ok := errors.AsType[*Error](err)
+	if !ok || diagnostic.Kind != Internal {
+		t.Fatalf("error = %v, want an internal failure", err)
 	}
 }

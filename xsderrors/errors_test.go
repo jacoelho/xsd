@@ -292,7 +292,6 @@ func TestDiagnosticCatalogAdmitsEachCodeOnlyInItsCategories(t *testing.T) {
 		CategorySchemaCompile,
 		CategoryUnsupported,
 		CategoryValidation,
-		CategoryFormat,
 		CategoryInternal,
 		"unknown",
 	}
@@ -331,9 +330,6 @@ func TestDiagnosticCatalogAdmitsEachCodeOnlyInItsCategories(t *testing.T) {
 		"validation.option":           {CategoryValidation},
 		"validation.session":          {CategoryValidation},
 		"validation.limit":            {CategoryValidation},
-		"format.xml":                  {CategoryFormat},
-		"format.option":               {CategoryFormat},
-		"format.limit":                {CategoryFormat},
 		"internal.invariant":          {CategoryInternal},
 		"unknown.code":                nil,
 		"":                            nil,
@@ -365,7 +361,6 @@ func TestEveryConstructorKeepsCategoryCodeMessageAndCause(t *testing.T) {
 		{"SchemaCompile", func(m string, c error) error { return SchemaCompile(CodeSchemaFacet, m, c) }, CategorySchemaCompile, "schema.facet"},
 		{"Unsupported", func(m string, c error) error { return Unsupported(CodeUnsupportedEntity, m, c) }, CategoryUnsupported, "unsupported.entity"},
 		{"Validation", func(m string, c error) error { return Validation(CodeValidationType, m, c) }, CategoryValidation, "validation.type"},
-		{"Format", func(m string, c error) error { return Format(CodeFormatXML, m, c) }, CategoryFormat, "format.xml"},
 		{"InternalInvariant", InternalInvariant, CategoryInternal, "internal.invariant"},
 	}
 	for _, test := range tests {
@@ -408,13 +403,13 @@ func TestMismatchedConstructorKeepsMessageAndCauseInInternalInvariant(t *testing
 	}{
 		{
 			name:        "with message",
-			err:         Validation(CodeFormatXML, "caller message", cause),
-			wantMessage: `diagnostic code "format.xml" does not belong to category "validation": caller message`,
+			err:         Validation(CodeUnsupportedDTD, "caller message", cause),
+			wantMessage: `diagnostic code "unsupported.dtd" does not belong to category "validation": caller message`,
 		},
 		{
 			name:        "without message",
-			err:         Format(CodeSchemaXML, "", cause),
-			wantMessage: `diagnostic code "schema.xml" does not belong to category "format"`,
+			err:         Unsupported(CodeSchemaXML, "", cause),
+			wantMessage: `diagnostic code "schema.xml" does not belong to category "unsupported"`,
 		},
 		{
 			name:        "schema-parse-only code in compile",
@@ -452,7 +447,6 @@ func TestIsUnsupportedReadsADiagnosticsOwnCategoryAndNotItsCause(t *testing.T) {
 		{"schema parse", SchemaParse(CodeSchemaXML, "bad XML", nil), false},
 		{"schema compile", SchemaCompile(CodeSchemaFacet, "bad facet", nil), false},
 		{"validation", Validation(CodeValidationType, "bad type", nil), false},
-		{"format", Format(CodeFormatXML, "bad XML", nil), false},
 		{"internal invariant", InternalInvariant("broken", nil), false},
 		{"plain cause", SchemaCompile(CodeSchemaFacet, "bad facet", errors.New("plain")), false},
 		{"wrapped unsupported", fmt.Errorf("outer: %w", unsupported), true},

@@ -70,10 +70,10 @@ func formatXMLData(input string) formatResponse {
 	var out strings.Builder
 	err := format.XMLWithOptions(&out, input, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
 	if err != nil {
-		resp := formatFailure(errorMessage(err), 0, 0)
-		if xerr, ok := errors.AsType[*xsderrors.Error](err); ok {
-			resp.Line = xerr.Line()
-			resp.Column = xerr.Column()
+		resp := formatFailure(err.Error(), 0, 0)
+		if failure, ok := errors.AsType[*format.Error](err); ok {
+			resp.Line = failure.Line
+			resp.Column = failure.Column
 		}
 		return resp
 	}
@@ -202,13 +202,6 @@ func xsdErrorMessage(err *xsderrors.Error) string {
 		return err.Error()
 	}
 	return msg
-}
-
-func errorMessage(err error) string {
-	if xerr, ok := errors.AsType[*xsderrors.Error](err); ok {
-		return xsdErrorMessage(xerr)
-	}
-	return err.Error()
 }
 
 func byteLimit(n int64) string {

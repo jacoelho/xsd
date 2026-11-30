@@ -3,11 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
-
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const testSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -180,22 +177,24 @@ func TestValidationAdapterFatalAssessmentFailuresRetainCache(t *testing.T) {
 	}
 }
 
-func TestFormatErrorMessageKeepsMessageAndCause(t *testing.T) {
-	cause := errors.New("unexpected EOF")
+func TestFormatXMLDataReportsTheFormatterMessageAndPosition(t *testing.T) {
 	for _, test := range []struct {
-		name string
-		err  error
-		want string
+		name    string
+		xml     string
+		message string
+		line    int
+		column  int
 	}{
-		{name: "message and cause", err: xsderrors.Format(xsderrors.CodeFormatXML, "attribute value", cause), want: "attribute value: unexpected EOF"},
-		{name: "cause only", err: xsderrors.Format(xsderrors.CodeFormatXML, "", cause), want: "unexpected EOF"},
-		{name: "message only", err: xsderrors.Format(xsderrors.CodeFormatOption, "invalid indent", nil), want: "invalid indent"},
-		{name: "wrapped diagnostic", err: fmt.Errorf("format: %w", xsderrors.Format(xsderrors.CodeFormatXML, "attribute value", cause)), want: "attribute value: unexpected EOF"},
-		{name: "plain error", err: cause, want: "unexpected EOF"},
+		{name: "mismatched end tag", xml: `<root><v>1</root>`, message: `end element "root" does not match start element "v"`, line: 1, column: 11},
+		{name: "unclosed element", xml: "<root>\n", message: "unexpected EOF before end element </root>", line: 2, column: 1},
+		{name: "DTD after a comment", xml: "<!-- c -->\n<!DOCTYPE root><root/>", message: "DTD declarations are not supported", line: 2, column: 1},
+		{name: "depth limit", xml: strings.Repeat("<a>", 4097), message: "MaxDepth=4096 exceeded: XML nesting depth limit exceeded", line: 1, column: 12289},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := errorMessage(test.err); got != test.want {
-				t.Fatalf("errorMessage(%v) = %q, want %q", test.err, got, test.want)
+			got := formatXMLData(test.xml)
+			want := formatResponse{Status: statusError, Error: test.message, Line: test.line, Column: test.column}
+			if got != want {
+				t.Fatalf("formatXMLData() = %+v, want %+v", got, want)
 			}
 		})
 	}

@@ -770,10 +770,11 @@ Cross-module contracts:
 
 ### `internal/format`
 
-`internal/format` owns repository-internal XML formatting and its finite
-input, token, node, depth, and output bounds. It consumes `internal/xmlstream`,
-is called by `cmd/wasmxsd`, and exposes no root-package API. Success means the
-complete document was written.
+`internal/format` owns repository-internal XML formatting, its finite
+input, token, node, depth, and output bounds, and its failure vocabulary: one
+`format.Error` with a kind, a position and the failure text. It consumes
+`internal/xmlstream`, imports no `xsderrors`, is called by `cmd/wasmxsd`, and
+exposes no root-package API. Success means the complete document was written.
 
 ### `internal/xmlstream`
 
@@ -972,13 +973,18 @@ Formatting flow:
    acquire or buffer a reader's complete contents.
 2. One `internal/xmlstream` reader validates the complete input and records
    bounded source spans and layout decisions; malformed input writes nothing.
+   A reader failure becomes a `format.Error` at the reader's position: a
+   reader limit is `LimitExceeded` and names its option, an unsupported
+   feature is `Unsupported` with the reader's text, anything else is
+   `Malformed`.
 3. Rendering replays those spans from the caller's immutable string and never
    reports malformed input. Output failures are owned by `maxBytesWriter`: it
    returns the writer's error, `io.ErrShortWrite` (joined with that error when
    there is one) for an incomplete or invalid count, or the output limit,
-   which `XMLWithOptions` reports as `format.limit`. Tape spans rendering
-   cannot read are owned by `invalidSpan`. Writer failures may leave partial
-   output; the WASM adapter discards its output builder on any error.
+   which `XMLWithOptions` reports as `LimitExceeded` without a position. Tape
+   spans rendering cannot read are owned by `invalidSpan`. Writer failures may
+   leave partial output; the WASM adapter discards its output builder on any
+   error and copies the failure text and position into its format response.
 4. Formatting does not belong in the root public `xsd` package.
 
 Diagnostics flow:
@@ -1052,7 +1058,10 @@ Diagnostics flow:
    diagnostics and wrapper preservation in its package documentation. Unsupported DTD diagnostics retain the positioned
    stream cause as their sole message source.
 3. `xsderrors.WithLocation` is the only path/line/column decorator. Root `xsd`
-   and formatter packages do not duplicate diagnostic types or codes.
+   does not duplicate diagnostic types or codes. The catalog lists only what
+   compile and validation can return: every code is named by production code
+   behind the facade, and `internal/format`, which the facade does not import,
+   reports its failures in its own type.
 4. Missing document roots and forbidden outside-root character data use
    `CodeValidationXML`; a failing or nil caller reader uses the inconclusive
    `CodeValidationRead`. `CodeValidationRoot` and `CodeValidationText` describe
@@ -1206,6 +1215,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/root_public_shape_test.go` and `tests/external_api_smoke_test.go` | External callers use only the supported public packages and interface |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `tests/schema_build_boundary_test.go` | Compiler topology mutation has one owner |
+| `tests/diagnostic_code_producers_test.go` | Every `xsderrors.Code` constant is named by production code of a package the root facade depends on, other than `xsderrors`, type-checked for the host platform, so the public catalog holds no code that is dead or that belongs to a package the facade does not reach. It checks that a code is named, not that the naming site builds a diagnostic: a code that is only compared passes |
 | `tests/internal_invariant_cause_test.go` | In every package that imports `xsderrors`, type-checked for the host platform, no operand of an error type reaches an `xsderrors.InternalInvariant` message, directly, through a call such as `err.Error()` or `fmt.Sprintf`, through concatenation, or through a variable assigned in the same package; parameters are not followed into callers, so the error is passed as the cause |
 | `tests/schema_audit_classifier_test.go` and `internal/schema/build_defect_test.go` | The publication audit (`schema_validate.go`, `schema_publish.go`, the content-model table audit, NOTATION use and published simple-type reachability) builds no internal invariant with a cause and returns a callee's failure as it is only when the callee is another audit function or returns only diagnostics, so every other callee failure goes through `auditError`; no audit function calls a rule decider on the guard's list (content-model analysis, Element Declarations Consistent, Particle Valid (Restriction), Unique Particle Attribution, type derivation, attribute-use restriction, wildcard union, intersection and subset), which does not see a decider that is not listed; corrupt build state (particle or identity kind, out-of-range base or substitution head, a derivation cycle, short availability table, DFA counter slots, final masks outside their domain, NOTATION use of an unknown type) is reported as `internal.invariant` at publication or by the compile rule check, carrying the build defect where a defect-returning check sees it first; a plain error reaching the publication entry is `internal.invariant` |
 | `tests/published_element_id_conversion_test.go` | In the non-test files of `internal/schema`, only `newCompiledParticleRead` and the `noPublishedElement` constant produce a `publishedElementID` by conversion, constant expression, arithmetic, increment, decrement, arithmetic assignment or generic instantiation with that type, each function and each constant or variable specification checked separately. It does not see the zero value (a variable declared without a value, or a composite literal omitting the field), a conversion inside a generic function's body, or reflection and unsafe, so it bounds rather than proves which IDs a table holds. Tests convert freely to build corrupt tables. It does not check that the translation itself is correct; `internal/schema/unreached_element_declarations_external_test.go` compares validation against the schema without unreached declarations |
@@ -2008,6 +2018,13 @@ graph preserves these ownership rules:
 - Trusting a writer's nil error after an incomplete write was rejected because
   formatter success must imply complete XML output; the bounded writer checks
   every delegated write in one place.
+- Reporting formatter failures as `xsderrors` diagnostics, with a format
+  category and format codes in the public catalog, was rejected: the facade
+  does not import the formatter, so the catalog promised codes no public
+  operation returns and every change to the formatter's failure classes was a
+  change to the public API. A per-feature code for unsupported input was
+  rejected with it: the formatter decides nothing by feature, so the reader's
+  text is the message and a feature the reader adds needs no formatter edit.
 
 ### Public API, Browser And Tooling
 

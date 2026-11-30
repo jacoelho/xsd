@@ -37,7 +37,6 @@ const (
 	CategorySchemaCompile Category = "schema_compile"
 	CategoryUnsupported   Category = "unsupported"
 	CategoryValidation    Category = "validation"
-	CategoryFormat        Category = "format"
 	CategoryInternal      Category = "internal"
 )
 
@@ -101,14 +100,11 @@ const (
 	// read. It is inconclusive, never a validity result.
 	CodeValidationSession Code = "validation.session"
 	CodeValidationLimit   Code = "validation.limit"
-	CodeFormatXML         Code = "format.xml"
-	CodeFormatOption      Code = "format.option"
-	CodeFormatLimit       Code = "format.limit"
 	CodeInternalInvariant Code = "internal.invariant"
 )
 
-// Error is an immutable structured diagnostic returned by compile, validation,
-// and formatting operations.
+// Error is an immutable structured diagnostic returned by compile and
+// validation operations.
 //
 // Rejected: compatibility fields, aliases, and parallel constructors, because
 // they would preserve two representations and two location paths for the
@@ -539,7 +535,6 @@ const (
 	schemaCompileMember
 	unsupportedMember
 	validationMember
-	formatMember
 	internalMember
 )
 
@@ -553,8 +548,6 @@ func categoryMember(category Category) categorySet {
 		return unsupportedMember
 	case CategoryValidation:
 		return validationMember
-	case CategoryFormat:
-		return formatMember
 	case CategoryInternal:
 		return internalMember
 	}
@@ -610,8 +603,6 @@ func catalogEntry(code Code) codeEntry {
 		CodeValidationSession,
 		CodeValidationLimit:
 		return codeEntry{categories: validationMember}
-	case CodeFormatXML, CodeFormatOption, CodeFormatLimit:
-		return codeEntry{categories: formatMember}
 	case CodeInternalInvariant:
 		return codeEntry{categories: internalMember}
 	}
@@ -678,11 +669,6 @@ func Unsupported(code Code, msg string, cause error) error {
 // Validation returns a document validation diagnostic.
 func Validation(code Code, msg string, cause error) error {
 	return newDiagnostic(CategoryValidation, code, msg, cause)
-}
-
-// Format returns an XML formatting diagnostic.
-func Format(code Code, msg string, cause error) error {
-	return newDiagnostic(CategoryFormat, code, msg, cause)
 }
 
 // InternalInvariant returns an internal invariant diagnostic, which reports a

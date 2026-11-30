@@ -7,13 +7,12 @@ import (
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/xmlstream"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // invalidSpan reports a tape span that analysis should have rejected. Rendering
 // replays input the reader already accepted, so it never reports malformed XML.
 func invalidSpan(msg string) error {
-	return xsderrors.InternalInvariant("format: "+msg, nil)
+	return internalError("format: "+msg, nil)
 }
 
 func sourceNameSpan(input string, start, end int) (nameStart, nameEnd int) {
