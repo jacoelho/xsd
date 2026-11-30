@@ -202,10 +202,9 @@ type Resolver struct {
 }
 
 // Scratch is caller-owned reusable matcher state. It may be reused
-// sequentially, but not concurrently, across Validate calls.
-type Scratch struct {
-	pattern xsdregex.Scratch
-}
+// sequentially, but not concurrently, across Validate calls. A nil *Scratch
+// keeps matcher storage local to each match.
+type Scratch = xsdregex.Scratch
 
 // PatternAccount is caller-owned pattern work shared by many top-level
 // evaluations. Program.Validate mutates it through the pointer in
@@ -243,13 +242,6 @@ type EvaluationLimits struct {
 	PatternTotal *PatternAccount
 	Work         uint64
 	PatternWork  uint64
-}
-
-// Reset releases the matcher storage sized by a value longer than
-// maxRetainedRunes runes and keeps the storage sized by a pattern, as
-// xsdregex.Scratch.Reset documents.
-func (s *Scratch) Reset(maxRetainedRunes int) {
-	s.pattern.Reset(maxRetainedRunes)
 }
 
 // orderedFacetRelation compares one value against another. Incomparable is

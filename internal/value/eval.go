@@ -752,11 +752,7 @@ func applyPatternFacetsBytes(patterns [][]*Pattern, lexical []byte, scratch *Scr
 
 func matchPatternGroupBytes(group []*Pattern, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	for _, pattern := range group {
-		matcherScratch := (*xsdregex.Scratch)(nil)
-		if scratch != nil {
-			matcherScratch = &scratch.pattern
-		}
-		matched, err := budget.matchBytes(pattern, lexical, matcherScratch)
+		matched, err := budget.matchBytes(pattern, lexical, scratch)
 		if err != nil {
 			return false, err
 		}
@@ -1840,11 +1836,7 @@ func applyPatternFacets(patterns [][]*Pattern, normalized string, scratch *Scrat
 
 func matchPatternGroupString(group []*Pattern, lexical string, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	for _, pattern := range group {
-		matcherScratch := (*xsdregex.Scratch)(nil)
-		if scratch != nil {
-			matcherScratch = &scratch.pattern
-		}
-		matched, err := budget.matchString(pattern, lexical, matcherScratch)
+		matched, err := budget.matchString(pattern, lexical, scratch)
 		if err != nil {
 			return false, err
 		}
