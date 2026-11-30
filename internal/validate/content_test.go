@@ -10,10 +10,6 @@ import (
 func TestChildPolicies(t *testing.T) {
 	t.Parallel()
 
-	if got := childFramePolicy(&frame{Nilled: true}); got.issue.code != xsderrors.CodeValidationNil {
-		t.Fatalf("childFramePolicy(nilled) = %+v", got)
-	}
-
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	name := rt.ResolveName("", "child")
 	simpleType, complexType := builtinTypeForTest(t, rt, "string"), builtinTypeForTest(t, rt, "anyType")

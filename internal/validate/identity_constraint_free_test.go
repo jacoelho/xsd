@@ -35,7 +35,7 @@ func TestIDREFWithoutIdentityConstraintsRunsTheDocumentFinalCheck(t *testing.T) 
 		t.Fatalf("endElement() error = %v", err)
 	}
 	var got error
-	if err := evaluation.endDocument(identityTestPaths, func(err error) error {
+	if err := evaluation.checkIDRefs(identityTestPaths, func(err error) error {
 		got = err
 		return nil
 	}); err != nil {

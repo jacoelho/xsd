@@ -48,6 +48,12 @@ const (
 	optionMaxInstanceDepth            = "MaxInstanceDepth"
 	optionMaxInstancePatternWork      = "MaxInstancePatternWork"
 	optionMaxInstanceTotalPatternWork = "MaxInstanceTotalPatternWork"
+	optionMaxInstanceValueWork        = "MaxInstanceValueWork"
+	optionMaxInstanceTextBytes        = "MaxInstanceTextBytes"
+	optionMaxIdentityScopes           = "MaxIdentityScopes"
+	optionMaxIdentityEntries          = "MaxIdentityEntries"
+	optionMaxIdentityTupleBytes       = "MaxIdentityTupleBytes"
+	optionMaxErrors                   = "MaxErrors"
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
@@ -235,24 +241,25 @@ func duplicateIDMessage(lexical, path string) string {
 	return "duplicate ID " + diagnostictext.Quote(lexical) + "; first seen at " + path
 }
 
-func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) validationIssue {
+func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
 	scratch := s.contentScratch(parent)
 	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.ExpectedNextChild)
 	if !valid {
-		return validationIssue{code: xsderrors.CodeInternalInvariant, message: msgContentExpectationMetadata}
+		return validationIssue{}, xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
 	}
 	if expected.Len() == 0 && !expected.More {
-		return unexpectedChildIssue(name)
+		return unexpectedChildIssue(name), nil
 	}
-	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(expected)}
+	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(expected)}, nil
 }
-func (s *session) incompleteContentIssue(parent *frame) validationIssue {
+
+func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
 	scratch := s.contentScratch(parent)
 	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.MissingRequiredContent)
 	if !valid {
-		return validationIssue{code: xsderrors.CodeInternalInvariant, message: msgContentExpectationMetadata}
+		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
 	}
-	return validationIssue{code: xsderrors.CodeValidationContent, message: "content is incomplete; expected next child " + contentExpectationMessage(expected)}
+	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(expected))
 }
 
 func attributeValidation(ctx startContext, msg string) error {
@@ -272,7 +279,7 @@ func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits
 		return validation(ctx, xsderrors.CodeValidationLimit, msgSimpleValueLimit+": "+optionMaxInstancePatternWork+"="+strconv.FormatUint(eval.PatternWork, 10))
 	}
 	if errors.Is(err, value.ErrLimit) {
-		return validation(ctx, xsderrors.CodeValidationLimit, msgSimpleValueLimit+": MaxInstanceValueWork="+strconv.FormatUint(eval.Work, 10))
+		return validation(ctx, xsderrors.CodeValidationLimit, msgSimpleValueLimit+": "+optionMaxInstanceValueWork+"="+strconv.FormatUint(eval.Work, 10))
 	}
 	if xsderrors.IsUnsupported(err) {
 		// WithLocation fills a direct diagnostic only, so a wrapper or
@@ -296,13 +303,6 @@ func optionError(msg string) error {
 	return xsderrors.Validation(xsderrors.CodeValidationOption, msg, nil)
 }
 
-func validationFromIssue(ctx startContext, issue validationIssue) error {
-	if issue.code == xsderrors.CodeInternalInvariant {
-		return xsderrors.InternalInvariant(issue.message, nil)
-	}
-	return validation(ctx, issue.code, issue.message)
-}
-
 func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {
 	if name, ok := rt.DiagnosticElementName(id); ok {
 		return "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + " is abstract; use a concrete substitution-group member"
@@ -324,17 +324,17 @@ func unavailableElementTypeMessage(rt *schema.Schema, id schema.TypeID) string {
 }
 
 // readerLimitOption maps every reader limit to the instance option that
-// configured it.
-func readerLimitOption(limit xmlstream.Limit, limits Limits) (option string, configured int64) {
+// configured it, and reports false for a limit the reader does not define.
+func readerLimitOption(limit xmlstream.Limit, limits Limits) (option string, configured int64, ok bool) {
 	switch limit {
 	case xmlstream.LimitInputBytes:
-		return optionMaxInstanceBytes, limits.InstanceBytes
+		return optionMaxInstanceBytes, limits.InstanceBytes, true
 	case xmlstream.LimitTokenBytes:
-		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes
+		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes, true
 	case xmlstream.LimitAttrs:
-		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes)
+		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes), true
 	case xmlstream.LimitDepth:
-		return optionMaxInstanceDepth, int64(limits.InstanceDepth)
+		return optionMaxInstanceDepth, int64(limits.InstanceDepth), true
 	}
-	return "", 0
+	return "", 0, false
 }

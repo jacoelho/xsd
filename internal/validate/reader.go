@@ -14,7 +14,7 @@ import (
 // taken for this package's own failure whatever its chain carries. Order:
 // reader misuse (internal.invariant), reader limits ('<option>=<n> exceeded' at ctx), unsupported features,
 // caller-reader failures (validation.read, including a nil reader; exclusive),
-// outside-root sentinels, end-of-document sentinels, and finally well-formedness failures.
+// document-structure failures (xmlstream.DocumentFailureOf), and finally well-formedness failures.
 // resetInstanceReader locates prologue failures at path "/" and the reader
 // position (line 1 column 1 when none); a nil reader stays unlocated.
 func streamError(ctx startContext, err error, limits Limits) error {
@@ -23,7 +23,10 @@ func streamError(ctx startContext, err error, limits Limits) error {
 	}
 	line, col, path := ctx.Line, ctx.Column, ctx.PathString()
 	if limit, ok := xmlstream.LimitOf(err); ok {
-		option, configured := readerLimitOption(limit, limits)
+		option, configured, known := readerLimitOption(limit, limits)
+		if !known {
+			return xsderrors.InternalInvariant("unknown xmlstream limit", err)
+		}
 		return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationLimit, option+"="+strconv.FormatInt(configured, 10)+" exceeded", err))
 	}
 	if feature, ok := xmlstream.UnsupportedFeatureOf(err); ok {
@@ -38,7 +41,7 @@ func streamError(ctx startContext, err error, limits Limits) error {
 	if failure, ok := xmlstream.DocumentFailureOf(err); ok {
 		return xsderrors.WithLocation(path, line, col, documentFailureDiagnostic(failure, err))
 	}
-	return validationReaderCause(xsderrors.CodeValidationXML, line, col, path, err)
+	return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationXML, "", err))
 }
 
 // documentFailureDiagnostic returns the diagnostic of a document-structure
@@ -74,10 +77,6 @@ func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error)
 		return xsderrors.Unsupported(xsderrors.CodeUnsupportedExternal, msgExternalEntity, err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
-}
-
-func validationReaderCause(code xsderrors.Code, line, col int, path string, err error) error {
-	return xsderrors.WithLocation(path, line, col, xsderrors.Validation(code, "", err))
 }
 
 // resetInstanceReader starts reader on one instance document under the

@@ -6,7 +6,6 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -122,11 +121,12 @@ func (e *xsiEvaluation) atom(typ schema.SimpleTypeID, lexical string, needs valu
 }
 
 func (e *xsiEvaluation) failure(lexical string, err error) error {
-	switch e.name.Local {
-	case vocab.XSIAttrNil:
+	switch xsiAttributeOf(e.name) {
+	case xsiNilAttribute:
 		return simpleValueError(e.ctx, xsderrors.CodeValidationAttribute, msgInvalidXSINil, err, e.eval)
-	case vocab.XSIAttrType:
+	case xsiTypeAttribute:
 		return simpleValueError(e.ctx, xsderrors.CodeValidationAttribute, msgInvalidXSIType, err, e.eval)
+	case notXSIAttribute, xsiSchemaLocationAttribute, xsiNoNamespaceSchemaLocationAttribute:
 	}
 	if terminalErr := terminalValueError(e.ctx, err, e.eval); terminalErr != nil {
 		return terminalErr

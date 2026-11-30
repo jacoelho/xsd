@@ -1,8 +1,6 @@
 package validate
 
 import (
-	"errors"
-
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -15,11 +13,10 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 		*start = wildcardSkippedSchemaStart()
 		return nil
 	}
-	policy := childFramePolicy(parent)
-	if policy.issue.valid() {
-		return s.recoverableChildIssue(rn, line, col, policy.issue, start)
+	if parent.Nilled {
+		return s.recoverableChildIssue(rn, line, col, nilledContentIssue(), start)
 	}
-	if issue := childContentPolicy(parent.Type, parent.SimpleContent, parent.Content, rn); issue.valid() {
+	if issue := childContentPolicy(parent.Type, parent.SimpleContent, parent.Content, rn); issue.present() {
 		return s.recoverableChildIssue(rn, line, col, issue, start)
 	}
 	scratch := s.contentScratch(parent)
@@ -29,7 +26,11 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 	}, &scratch)
 	switch kind {
 	case schema.ContentMatchNone:
-		return s.recoverableChildIssue(rn, line, col, s.unexpectedContentIssue(parent, rn), start)
+		issue, err := s.unexpectedContentIssue(parent, rn)
+		if err != nil {
+			return err
+		}
+		return s.recoverableChildIssue(rn, line, col, issue, start)
 	case schema.ContentMatchStrictMissing:
 		return s.recoverableChildIssue(rn, line, col, strictMissingChildIssue(rn), start)
 	case schema.ContentMatchSkip:
@@ -54,7 +55,7 @@ func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int, is
 	if err := s.laxSchemaStart(rn, start); err != nil {
 		return err
 	}
-	return validationFromIssue(s.startContext(line, col), issue)
+	return validation(s.startContext(line, col), issue.code, issue.message)
 }
 
 // laxSchemaStart selects lax assessment (cvc-assess-elt) for an element no
@@ -72,20 +73,18 @@ func (s *session) laxSchemaStart(rn schema.RuntimeName, start *schemaStart) erro
 }
 
 func (s *session) end(line, col int) error {
+	if s.doc.syntaxOnly {
+		return s.doc.SyntaxEnd(&s.reader, s.limits, line, col)
+	}
 	if err := s.doc.ValidateEnd(&s.reader); err != nil {
 		return s.doc.EndError(err, line, col, s.limits)
-	}
-	if s.doc.syntaxOnly {
-		return s.doc.CommitEnd(&s.reader)
 	}
 	f, ok := s.doc.Current()
 	if !ok {
 		return xsderrors.InternalInvariant("end element has no schema frame", nil)
 	}
 	contentCaptured, stop := s.validateFrameEnd(f, line, col)
-	if errors.Is(stop, errSemanticStop) {
-		stop = nil
-	} else if stop == nil && s.doc.identity.hasConstraints() {
+	if stop == nil && s.doc.identity.hasConstraints() {
 		stop = s.doc.identity.endElement(identityElementEnd{
 			Context:           s.startContext(line, col),
 			Element:           f.Element,
@@ -96,9 +95,6 @@ func (s *session) end(line, col int) error {
 			ContentCaptured:   contentCaptured,
 			AssessmentInvalid: f.AssessmentInvalid,
 		}, s.recover)
-		if errors.Is(stop, errSemanticStop) {
-			stop = nil
-		}
 	}
 	s.doc.allBits = s.doc.allBits[:f.BitBase]
 	s.doc.text = s.doc.text[:f.TextStart]
@@ -143,7 +139,7 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 	case schema.ContentCompletionComplete:
 		return nil
 	case schema.ContentCompletionIncomplete:
-		return validationFromIssue(s.startContext(line, col), s.incompleteContentIssue(f))
+		return s.incompleteContentError(s.startContext(line, col), f)
 	case schema.ContentCompletionInvalid:
 	}
 	return xsderrors.InternalInvariant("content model state is invalid", nil)

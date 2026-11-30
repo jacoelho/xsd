@@ -807,9 +807,13 @@ Cross-module contracts:
   `session.start`, so a start renders one path segment before and after it
   joins the XML stack. The exception is a fatal failure before selection: it renders
   the lexical segment and ends the document.
-  `failCommittedStart` and `validateTokens` locate every remaining
-  unlocated diagnostic, document-end diagnostics use the reader position, and
-  diagnostics are located before they are joined. Every validation or
+  `validateTokens` locates every remaining unlocated diagnostic on the
+  current element, document-end diagnostics use the reader position, and
+  diagnostics are located before they are joined. The error limit ends
+  semantic assessment in one place: `session.recover` returns the stop, each
+  assessment step returns it unchanged, and `validateTokens` ends it there
+  (`finishValidation` for the IDREF check at the end of the document);
+  `failPendingStart` only commits the pending element first. Every validation or
   unsupported diagnostic produced while reading a document therefore carries a
   path and line; the corpus harness and the validation fuzz target assert it.
   `FuzzValidateNeverPanics` also fails on a result leaf that is not a
@@ -2008,9 +2012,12 @@ graph preserves these ownership rules:
   sequential path without blocking concurrent calls.
 - Reporting a zero or nil `Engine` or `Session` as `internal.invariant` was
   rejected: only a caller can produce one, and `internal.invariant` reports a
-  defect of this module. Panicking on it was rejected too, because every other
-  failure of a validation call is a returned diagnostic. It is
-  `validation.session`, the code for a receiver that cannot run the call.
+  defect of this module. Panicking on it was rejected too, because every
+  failure a caller can cause is a returned diagnostic: the panics of this
+  module report a corrupt document path, which the path renderers of
+  `xmlDocument` cannot return as an error and only this module's own code
+  can produce. It is `validation.session`, the code for a receiver that
+  cannot run the call.
 - A published start record per element declaration was rejected. Spiked on
   the same base and with the same attribute rule as the computed read, it
   validated `BenchmarkLargePaymentsValidation` 1.8% faster, but raised

@@ -217,7 +217,7 @@ func (s *identityState) recycled(maxRetainedIDs, maxRetainedSlices int) identity
 // reserveEntry reserves one identity entry against global identity limits.
 func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) error {
 	if s.entries >= limits.Entries {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", "MaxIdentityEntries", int64(s.entries)+1, int64(limits.Entries)))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", optionMaxIdentityEntries, int64(s.entries)+1, int64(limits.Entries)))
 	}
 	s.entries++
 	return nil
@@ -225,7 +225,7 @@ func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) er
 
 // checkIDRefs reports unresolved IDREFs through report.
 func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) error {
-	if s == nil || len(s.idrefs) == 0 {
+	if len(s.idrefs) == 0 {
 		return nil
 	}
 	for _, ref := range s.idrefs {
@@ -246,7 +246,7 @@ func (s *identityState) startScope(ctx startContext, constraints schema.Identity
 	}
 	declared := s.declaredScopeCount()
 	if declared >= maxScopes {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity scope", "MaxIdentityScopes", int64(declared)+1, int64(maxScopes)))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity scope", optionMaxIdentityScopes, int64(declared)+1, int64(maxScopes)))
 	}
 	s.scopes = append(s.scopes, identityScope{
 		depth:          depth,
@@ -272,7 +272,7 @@ func (s *identityState) startElementScope(ctx startContext, rt *schema.Schema, e
 // after enforcing the pending-selection and field-value bounds.
 func (s *identityState) startSelection(ctx startContext, scope, depth int, constraint schema.IdentityConstraintID, fieldCount, maxEntries int) error {
 	if len(s.selections) >= maxEntries || fieldCount > maxEntries-len(s.fieldValues) {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity pending selection or field entry", "MaxIdentityEntries", max(int64(len(s.selections))+1, int64(len(s.fieldValues))+int64(fieldCount)), int64(maxEntries)))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity pending selection or field entry", optionMaxIdentityEntries, max(int64(len(s.selections))+1, int64(len(s.fieldValues))+int64(fieldCount)), int64(maxEntries)))
 	}
 	if len(s.selections) != 0 && s.selections[len(s.selections)-1].depth > depth {
 		return xsderrors.InternalInvariant("identity selections are not ordered by depth", nil)
@@ -373,9 +373,6 @@ func (s *identityState) captureField(fieldIndex int, captured identityFieldValue
 func (s *identityState) markNillableKeyFields(rt *schema.Schema, matches []identityFieldMatch) error {
 	if len(matches) == 0 {
 		return nil
-	}
-	if rt == nil {
-		return xsderrors.InternalInvariant("identity runtime is missing", nil)
 	}
 	if err := s.validateFieldMatches(matches); err != nil {
 		return err
@@ -597,7 +594,7 @@ func (s *identityState) publishIdentityTuple(ctx startContext, rt *schema.Schema
 	case schema.IdentityUnique, schema.IdentityKey:
 		return s.publishIdentityKey(ctx, rt, publication.scope, publication.selection, publication.key, limits)
 	case schema.IdentityKeyRef:
-		return s.publishIdentityKeyRef(ctx, publication.scope, publication.refer, publication.selection, publication.key, limits)
+		return s.appendIdentityKeyRef(ctx, publication.scope, identityTupleRef{refer: publication.refer, key: publication.key}, publication.selection, limits)
 	default:
 		return nil
 	}
@@ -626,10 +623,6 @@ func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, 
 	}
 	table[key] = identityTableEntry{path: sel.retainedPath(ctx), node: sel.node, originDepth: scope.depth}
 	return nil
-}
-
-func (s *identityState) publishIdentityKeyRef(ctx startContext, scope *identityScope, refer schema.IdentityConstraintID, sel identitySelection, key string, limits identityLimits) error {
-	return s.appendIdentityKeyRef(ctx, scope, identityTupleRef{refer: refer, key: key}, sel, limits)
 }
 
 // appendIdentityKeyRef retains ref, located at sel, for resolution when its
@@ -694,7 +687,7 @@ func (s *identityState) truncateFieldValues() {
 // measures an identity entry by the canonical text of its values.
 func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLimits) error {
 	if textBytes > limits.TupleBytes {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", "MaxIdentityTupleBytes", textBytes, limits.TupleBytes))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", optionMaxIdentityTupleBytes, textBytes, limits.TupleBytes))
 	}
 	return nil
 }

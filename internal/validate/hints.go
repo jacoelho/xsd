@@ -1,9 +1,6 @@
 package validate
 
 import (
-	"encoding/xml"
-
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -29,10 +26,4 @@ func (e *xsiEvaluation) checkSchemaLocationHint(lexical string) error {
 	}
 	_, err = e.value(typ, lexical, 0)
 	return err
-}
-
-// isSchemaLocationHintName reports whether name is an XSI schema-location hint.
-func isSchemaLocationHintName(name xml.Name) bool {
-	return name.Space == vocab.XSINamespaceURI &&
-		(name.Local == vocab.XSIAttrSchemaLocation || name.Local == vocab.XSIAttrNoNamespaceSchemaLocation)
 }

@@ -182,6 +182,25 @@ func (d *xmlDocument[P]) CommitEnd(reader *xmlstream.Reader) error {
 	return nil
 }
 
+// SyntaxStart admits an element start that nothing assesses and pushes it
+// with a zero payload.
+func (d *xmlDocument[P]) SyntaxStart(reader *xmlstream.Reader, limits Limits, line, col int) error {
+	start, err := d.PrepareStart(reader, limits, line, col)
+	if err != nil {
+		return err
+	}
+	d.CommitStart(start)
+	return nil
+}
+
+// SyntaxEnd checks and pops the end of an element that nothing assesses.
+func (d *xmlDocument[P]) SyntaxEnd(reader *xmlstream.Reader, limits Limits, line, col int) error {
+	if err := d.ValidateEnd(reader); err != nil {
+		return d.EndError(err, line, col, limits)
+	}
+	return d.CommitEnd(reader)
+}
+
 // truncatePathText drops cached path text for elements at or above depth.
 func (d *xmlDocument[P]) truncatePathText(depth int) {
 	if d.pathTextDepth <= depth {
@@ -195,22 +214,15 @@ func (d *xmlDocument[P]) truncatePathText(depth int) {
 	d.pathText = d.pathText[:d.elements[depth-1].pathEnd]
 }
 
-// Complete returns the reader's document-end failure unchanged; its owner
-// maps it with the reader position.
-func (*xmlDocument[P]) Complete(reader *xmlstream.Reader) error {
-	return reader.Complete()
-}
-
+// Reset rebuilds the document for the next one. Fields named in the literal
+// keep bounded capacity; every other field is zero.
 func (d *xmlDocument[P]) Reset(maxRetainedCap int) {
-	if cap(d.elements) > maxRetainedCap {
-		d.elements = nil
-	} else {
-		clear(d.elements)
-		d.elements = d.elements[:0]
-	}
-	d.pathText = ""
-	d.pathTextDepth = 0
 	d.retainedPaths.reset(maxRetainedCap)
+	*d = xmlDocument[P]{
+		elements:      resetRetainedReferences(d.elements, maxRetainedCap),
+		retainedPaths: d.retainedPaths,
+		pathScratch:   d.pathScratch,
+	}
 }
 
 func (d *xmlDocument[P]) Depth() int {

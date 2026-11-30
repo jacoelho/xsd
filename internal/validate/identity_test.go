@@ -298,7 +298,7 @@ func TestIdentityStateResolvesIDREFAgainstLaterID(t *testing.T) {
 	if err := evaluation.recordIdentityFields(identityTestContext("/id", 4, 5), 0, "a", ""); err != nil {
 		t.Fatalf("recordIdentityFields(ID) error = %v", err)
 	}
-	err := evaluation.endDocument(identityTestPaths, func(err error) error {
+	err := evaluation.checkIDRefs(identityTestPaths, func(err error) error {
 		t.Fatalf("checkIDRefs reported resolved ref: %v", err)
 		return nil
 	})
@@ -316,7 +316,7 @@ func TestIdentityStateReportsMissingIDREFAtOriginalLocation(t *testing.T) {
 		t.Fatalf("recordIdentityFields(IDREF) error = %v", err)
 	}
 	var got error
-	err := evaluation.endDocument(identityTestPaths, func(err error) error {
+	err := evaluation.checkIDRefs(identityTestPaths, func(err error) error {
 		got = err
 		return nil
 	})
@@ -343,7 +343,7 @@ func TestIdentityStateUsesXMLWhitespaceFields(t *testing.T) {
 		t.Fatalf("recordIdentityFields(IDRefs) error = %v", err)
 	}
 	var got error
-	if err := evaluation.endDocument(identityTestPaths, func(err error) error {
+	if err := evaluation.checkIDRefs(identityTestPaths, func(err error) error {
 		got = err
 		return nil
 	}); err != nil {

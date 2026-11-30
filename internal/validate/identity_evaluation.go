@@ -119,23 +119,11 @@ type identityDocument struct {
 }
 
 func newIdentityEvaluation(rt *schema.Schema) identityEvaluation {
-	dispatch := schema.IdentityDispatchRead{}
-	if rt != nil {
-		dispatch = rt.IdentityDispatch()
-	}
 	return identityEvaluation{
 		rt:                 rt,
-		dispatch:           dispatch,
+		dispatch:           rt.IdentityDispatch(),
 		constraintsEnabled: rt.HasIdentityConstraints(),
 	}
-}
-
-func (e *identityEvaluation) ensureIdentityProgram(id schema.IdentityConstraintID) (identityConstraintProgram, error) {
-	program, ok := e.dispatch.Program(id)
-	if !ok {
-		return identityConstraintProgram{}, internalIdentityMetadataError("identity constraint metadata is invalid")
-	}
-	return program, nil
 }
 
 func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
@@ -148,8 +136,8 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		if !ok {
 			return xsderrors.InternalInvariant("identity scope metadata is invalid", nil)
 		}
-		if _, err := e.ensureIdentityProgram(id); err != nil {
-			return err
+		if _, ok := e.dispatch.Program(id); !ok {
+			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
 		if e.activeByConstraint == nil {
 			e.activeByConstraint = make(map[schema.IdentityConstraintID][]identityActiveScope)
@@ -187,9 +175,6 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 // Keyrefs are checked before tables complete. A failed close leaves the scope
 // registered with its tables uncompleted and its storage live until reset.
 func (e *identityEvaluation) closeScopes(depth int, paths pathSource, report func(error) error) (bool, error) {
-	if e == nil {
-		return false, nil
-	}
 	invalid := false
 	for len(e.scopes) > 0 && e.scopes[len(e.scopes)-1].depth == depth {
 		index := len(e.scopes) - 1
@@ -264,7 +249,7 @@ func (e *identityEvaluation) appendScopeSelfSelectorHits(hits []identitySelector
 		}
 		program, ok := e.dispatch.Program(id)
 		if !ok {
-			return hits, internalIdentityMetadataError("identity constraint metadata is invalid")
+			return hits, xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
 		if program.SelectsSelf() {
 			hits = append(hits, identitySelectorHit{scope: scope, order: order, constraint: id})
@@ -475,7 +460,7 @@ func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldNa
 		program, ok := e.dispatch.Program(sel.constraint)
 		if !ok {
 			e.clearIdentityFieldMatches(matches)
-			return nil, internalIdentityMetadataError("identity attribute dispatch metadata is invalid")
+			return nil, xsderrors.InternalInvariant("identity attribute dispatch metadata is invalid", nil)
 		}
 		var exact schema.IdentityCompiledFieldProgramReads
 		if name.known {
@@ -527,7 +512,7 @@ func recycledActiveScopes(active map[schema.IdentityConstraintID][]identityActiv
 }
 
 func (e *identityEvaluation) hasConstraints() bool {
-	return e != nil && e.constraintsEnabled
+	return e.constraintsEnabled
 }
 
 // beginAttributes starts the attribute pass of one element start.
@@ -858,7 +843,7 @@ func (e *identityEvaluation) stageIdentityRefs(ctx startContext, idrefs string) 
 func (e *identityEvaluation) stageIdentityField(ctx startContext, lexical string) error {
 	staged := len(e.fieldStaging.values)
 	if e.entries >= e.limits.Entries || staged >= e.limits.Entries-e.entries {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", "MaxIdentityEntries", int64(e.entries)+int64(staged)+1, int64(e.limits.Entries)))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", optionMaxIdentityEntries, int64(e.entries)+int64(staged)+1, int64(e.limits.Entries)))
 	}
 	if err := checkIdentityTextBytes(ctx, int64(len(lexical)), e.limits); err != nil {
 		return err
@@ -1051,14 +1036,7 @@ func reportIdentityError(err error, report func(error) error) error {
 	if err == nil {
 		return nil
 	}
-	if report == nil {
-		return err
-	}
 	return report(err)
-}
-
-func (e *identityEvaluation) endDocument(paths pathSource, report func(error) error) error {
-	return e.checkIDRefs(paths, report)
 }
 
 func (e *identityEvaluation) popElement() {

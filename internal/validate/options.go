@@ -88,13 +88,13 @@ func (l Limits) readerConfig() xmlstream.Config {
 func NormalizeOptions(opts Options) (Limits, error) {
 	var negative error
 	limits := Limits{
-		Errors:                   signedLimit(&negative, "MaxErrors", opts.MaxErrors, defaultMaxErrors),
-		IdentityScopes:           signedLimit(&negative, "MaxIdentityScopes", opts.MaxIdentityScopes, defaultMaxIdentityScopes),
-		IdentityEntries:          signedLimit(&negative, "MaxIdentityEntries", opts.MaxIdentityEntries, defaultMaxIdentityEntries),
-		IdentityTupleBytes:       signedLimit(&negative, "MaxIdentityTupleBytes", opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
-		InstanceDepth:            signedLimit(&negative, "MaxInstanceDepth", opts.MaxInstanceDepth, defaultMaxInstanceDepth),
+		Errors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
+		IdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
+		IdentityEntries:          signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries),
+		IdentityTupleBytes:       signedLimit(&negative, optionMaxIdentityTupleBytes, opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
+		InstanceDepth:            signedLimit(&negative, optionMaxInstanceDepth, opts.MaxInstanceDepth, defaultMaxInstanceDepth),
 		InstanceAttributes:       signedLimit(&negative, optionMaxInstanceAttributes, opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),
-		InstanceTextBytes:        signedLimit(&negative, "MaxInstanceTextBytes", opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
+		InstanceTextBytes:        signedLimit(&negative, optionMaxInstanceTextBytes, opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
 		InstanceTokenBytes:       signedLimit(&negative, optionMaxInstanceTokenBytes, opts.MaxInstanceTokenBytes, defaultMaxInstanceTokenBytes),
 		InstanceBytes:            signedLimit(&negative, optionMaxInstanceBytes, opts.MaxInstanceBytes, defaultMaxInstanceBytes),
 		InstanceValueWork:        unsignedLimit(opts.MaxInstanceValueWork, defaultMaxInstanceValueWork),

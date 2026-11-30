@@ -2,8 +2,6 @@ package validate
 
 import (
 	"testing"
-
-	"github.com/jacoelho/xsd/internal/schema"
 )
 
 func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
@@ -29,7 +27,7 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 		}
 		var scope identityScope
 		ctx := identityTestContext("/new", 5, 6)
-		if err := state.publishIdentityKeyRef(ctx, &scope, 7, identitySelection{depth: 1}, "new", testIdentityLimits); err != nil {
+		if err := state.appendIdentityKeyRef(ctx, &scope, identityTupleRef{refer: 7, key: "new"}, identitySelection{depth: 1}, testIdentityLimits); err != nil {
 			t.Fatal(err)
 		}
 		if state.idleRefs != nil || len(scope.refs) != 1 || &scope.refs[0] != &refs[0] {
@@ -61,7 +59,7 @@ func TestIdentityTupleRefIdleStoragePrefersLargerAndPreservesAdmission(t *testin
 	}
 	state.entries = 1
 	var scope identityScope
-	if err := state.publishIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, schema.IdentityConstraintID(1), identitySelection{}, "rejected", identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
+	if err := state.appendIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, identityTupleRef{refer: 1, key: "rejected"}, identitySelection{}, identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 		t.Fatal("identity admission exceeded configured limit")
 	}
 	if scope.refs != nil || cap(state.idleRefs) != 8 {

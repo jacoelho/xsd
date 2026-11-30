@@ -10,19 +10,8 @@ type validationIssue struct {
 	message string
 }
 
-func (i validationIssue) valid() bool {
+func (i validationIssue) present() bool {
 	return i.code != ""
-}
-
-type childStartPolicy struct {
-	issue validationIssue
-}
-
-func childFramePolicy(parent *frame) childStartPolicy {
-	if parent.Nilled {
-		return childStartPolicy{issue: nilledContentIssue()}
-	}
-	return childStartPolicy{}
 }
 
 func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID, state schema.ContentState, name schema.RuntimeName) validationIssue {

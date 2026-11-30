@@ -10,7 +10,6 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -82,9 +81,9 @@ type session struct {
 }
 
 // documentState is the mutable state of one document validation. XML syntax
-// and content-model frames live in one xmlDocument stack; identity constraint
-// selector matching is owned by session_identity.go; attribute validation by
-// session_attributes.go.
+// and content-model frames live in one xmlDocument stack; identity evaluation
+// is owned by identity_evaluation.go, simple-content assessment by
+// session_identity.go and attribute validation by session_attributes.go.
 //
 // session.reset rebuilds the whole struct with a composite literal, so any
 // field not named there is zeroed between documents; listing a field in
@@ -128,36 +127,29 @@ const (
 func (s *session) validate(r io.Reader) error {
 	// The reader owns borrowed token lifetimes; detach before any caller guard is released.
 	defer s.reader.Detach()
-	if s.rt == nil {
-		return xsderrors.InternalInvariant("validation session has no schema", nil)
-	}
 	// Every entry starts a fresh document account, including after a document
 	// that failed mid-stream.
 	s.patternTotal.Reset(s.limits.InstanceTotalPatternWork)
-	if err := s.resetParser(r); err != nil {
+	if err := resetInstanceReader(&s.reader, r, s.limits); err != nil {
 		return err
 	}
 	return s.validateTokens()
 }
 
-func (s *session) resetParser(r io.Reader) error {
-	return resetInstanceReader(&s.reader, r, s.limits)
-}
-
+// validateTokens is where a semantic stop (MaxErrors reached) ends: the
+// token that reached the limit is complete, semantic state is discarded, and
+// the remaining tokens are read for XML admission only.
 func (s *session) validateTokens() error {
 	for {
 		tok, err := s.reader.Next()
 		if err != nil {
 			return s.finishTokenStream(err)
 		}
-		mode := tokenValidationSemantic
-		if s.doc.syntaxOnly {
-			mode = tokenValidationSyntaxOnly
-		}
-		if err := s.validateToken(tok, mode); err != nil {
+		semantic := !s.doc.syntaxOnly
+		if err := s.validateToken(tok); err != nil && !errors.Is(err, errSemanticStop) {
 			return s.locateCurrent(err, tok.Line, tok.Column)
 		}
-		if mode == tokenValidationSemantic && s.doc.syntaxOnly {
+		if semantic && s.doc.syntaxOnly {
 			s.discardSemanticState()
 		}
 	}
@@ -170,37 +162,18 @@ func (s *session) finishTokenStream(err error) error {
 	return s.parseError(err)
 }
 
-type tokenValidationMode uint8
-
-const (
-	tokenValidationSemantic tokenValidationMode = iota
-	tokenValidationSyntaxOnly
-)
-
-func (s *session) validateToken(tok *xmlstream.Token, mode tokenValidationMode) error {
+func (s *session) validateToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
 		return s.start(tok.Line, tok.Column, tok.Start.Attr)
 	case xmlstream.KindEnd:
 		return s.end(tok.Line, tok.Column)
 	case xmlstream.KindCharData:
-		return s.validateCharacterToken(tok, mode)
+		return s.recoverAssessment(s.chars(tok))
 	case xmlstream.KindComment, xmlstream.KindPI:
 		return nil
 	}
 	return nil
-}
-
-func (s *session) validateCharacterToken(tok *xmlstream.Token, mode tokenValidationMode) error {
-	err := s.chars(tok)
-	if err == nil || mode == tokenValidationSyntaxOnly {
-		return err
-	}
-	err = s.recoverAssessment(err)
-	if errors.Is(err, errSemanticStop) {
-		return nil
-	}
-	return err
 }
 
 func (s *session) parseError(err error) error {
@@ -209,7 +182,7 @@ func (s *session) parseError(err error) error {
 }
 
 func (s *session) finishValidation() error {
-	if err := s.doc.Complete(&s.reader); err != nil {
+	if err := s.reader.Complete(); err != nil {
 		return s.parseError(err)
 	}
 	if !s.doc.syntaxOnly {
@@ -344,11 +317,11 @@ func (s *session) discardSemanticState() {
 // changed. A semantic stop (MaxErrors reached) keeps the element on the XML
 // stack for the syntax-only remainder; validateTokens then discards semantic
 // state. A failure that still lacks a location is located on the admitted
-// start before the element joins the XML stack and on the current element
-// afterwards.
+// start before the element joins the XML stack, and by validateTokens on the
+// current element afterwards.
 func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	if s.doc.syntaxOnly {
-		return s.syntaxStart(line, col)
+		return s.doc.SyntaxStart(&s.reader, s.limits, line, col)
 	}
 	se, err := s.doc.PrepareStart(&s.reader, s.limits, line, col)
 	if err != nil {
@@ -375,30 +348,21 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	}
 	s.fillSchemaFrame(schemaFrame, &start, nilled)
 	if err = s.startFrameIdentity(rn, schemaFrame, line, col); err != nil {
-		return s.failCommittedStart(line, col, err)
+		return err
 	}
-	if err = s.validateStartAttributes(&start, attrs, line, col); err != nil {
-		return s.failCommittedStart(line, col, err)
-	}
-	return nil
+	return s.validateStartAttributes(&start, attrs, line, col)
 }
 
 // failPendingStart handles a failure before the element joins the XML stack.
 // mode is the assessment mode selected for the start; before selection
-// callers pass elementWildcardSkipped.
+// callers pass elementWildcardSkipped. A semantic stop commits the element,
+// which the syntax-only remainder must find on the XML stack.
 func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err error) error {
 	if errors.Is(err, errSemanticStop) {
 		s.doc.CommitStart(se)
-		return nil
+		return err
 	}
 	return s.locatePendingStart(err, mode)
-}
-
-func (s *session) failCommittedStart(line, col int, err error) error {
-	if errors.Is(err, errSemanticStop) {
-		return nil
-	}
-	return s.locateCurrent(err, line, col)
 }
 
 func (s *session) assessElementStart(
@@ -416,10 +380,11 @@ func (s *session) assessElementStart(
 	selected := &start.selected
 	if !flags.Nil && !flags.Type {
 		issue := elementEffectiveTypeIssue(selected.Type, selected.Info)
-		if !issue.valid() {
+		if !issue.present() {
 			return false, nil
 		}
-		err := validationFromIssue(startContext{}, elementStartDiagnosticIssue(s.rt, start, issue))
+		issue = elementStartDiagnosticIssue(s.rt, start, issue)
+		err := validation(startContext{}, issue.code, issue.message)
 		return false, s.recoverElementStartAssessment(start, err)
 	}
 	state := elementEffectiveState{declaration: start.declaration, typeID: selected.Type, typeInfo: selected.Info}
@@ -469,15 +434,15 @@ func (s *session) assessXSIElementStart(
 func (s *session) xsiStartValues(attrs []xmlstream.Attr) (nilValue, typeValue string, err error) {
 	for i := range attrs {
 		a := &attrs[i]
-		kind := xsiStartValueFor(a.Name)
-		if kind == xsiStartNoValue {
+		xsi := xsiAttributeOf(a.Name)
+		if xsi != xsiNilAttribute && xsi != xsiTypeAttribute {
 			continue
 		}
 		lexical, err := s.attributeValue(a)
 		if err != nil {
 			return "", "", err
 		}
-		if kind == xsiStartNilValue {
+		if xsi == xsiNilAttribute {
 			nilValue = lexical
 		} else {
 			typeValue = lexical
@@ -488,10 +453,11 @@ func (s *session) xsiStartValues(attrs []xmlstream.Attr) (nilValue, typeValue st
 
 func (s *session) completeElementStartAssessment(start *schemaStart, state elementEffectiveState) (bool, error) {
 	issue := state.issue()
-	if !issue.valid() {
+	if !issue.present() {
 		return state.nilled(), nil
 	}
-	err := validationFromIssue(startContext{}, elementStartDiagnosticIssue(s.rt, start, issue))
+	issue = elementStartDiagnosticIssue(s.rt, start, issue)
+	err := validation(startContext{}, issue.code, issue.message)
 	return state.nilled(), s.recoverElementStartAssessment(start, err)
 }
 
@@ -538,15 +504,6 @@ func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.
 	}
 }
 
-func (s *session) syntaxStart(line, col int) error {
-	start, err := s.doc.PrepareStart(&s.reader, s.limits, line, col)
-	if err != nil {
-		return err
-	}
-	s.doc.CommitStart(start)
-	return nil
-}
-
 func (s *session) initialElementAssessment(start *schemaStart) error {
 	if !start.selected.Info.Unavailable {
 		if start.declaration.present && start.declaration.abstract {
@@ -566,28 +523,6 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	*start = schemaStart{element: schema.NoElement, selected: s.rt.AnyTypeStart(), mode: elementAssessed, typeOrigin: start.typeOrigin}
 	err := xsderrors.Validation(xsderrors.CodeValidationElement, message, nil)
 	return s.recoverElementStartAssessment(start, err)
-}
-
-type xsiStartValue uint8
-
-const (
-	xsiStartNoValue xsiStartValue = iota
-	xsiStartNilValue
-	xsiStartTypeValue
-)
-
-func xsiStartValueFor(name xml.Name) xsiStartValue {
-	if name.Space != vocab.XSINamespaceURI {
-		return xsiStartNoValue
-	}
-	switch name.Local {
-	case vocab.XSIAttrNil:
-		return xsiStartNilValue
-	case vocab.XSIAttrType:
-		return xsiStartTypeValue
-	default:
-		return xsiStartNoValue
-	}
 }
 
 type xsiTypeAssessment struct {
@@ -725,7 +660,7 @@ func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags
 // xsiTypeIndex returns the index of the xsi:type attribute, or -1.
 func xsiTypeIndex(attrs []xmlstream.Attr) int {
 	for i := range attrs {
-		if isXSITypeName(attrs[i].Name) {
+		if xsiAttributeOf(attrs[i].Name) == xsiTypeAttribute {
 			return i
 		}
 	}
@@ -824,7 +759,7 @@ func (s *session) chars(tok *xmlstream.Token) error {
 		}
 	}
 	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(tok.Data)) {
-		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", "MaxInstanceTextBytes", int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
+		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", optionMaxInstanceTextBytes, int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
 	}
 	s.doc.text = append(s.doc.text, tok.Data...)
 	return nil

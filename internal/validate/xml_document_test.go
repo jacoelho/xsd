@@ -185,7 +185,7 @@ func (d *emptyXMLDocument) Complete() error {
 		}
 		return validation(d.context(0, 0), xsderrors.CodeValidationXML, "unclosed element")
 	}
-	return d.xmlDocument.Complete(&d.reader)
+	return d.reader.Complete()
 }
 
 func (d *emptyXMLDocument) Reset(maxRetainedCap int) {

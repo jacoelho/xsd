@@ -7,12 +7,37 @@ import (
 	"github.com/jacoelho/xsd/internal/vocab"
 )
 
-func isXSIAttributeName(name xml.Name) bool {
-	return name.Space == vocab.XSINamespaceURI &&
-		(name.Local == vocab.XSIAttrType ||
-			name.Local == vocab.XSIAttrNil ||
-			name.Local == vocab.XSIAttrSchemaLocation ||
-			name.Local == vocab.XSIAttrNoNamespaceSchemaLocation)
+// xsiAttribute is the role the XSI namespace gives an attribute name.
+type xsiAttribute uint8
+
+const (
+	notXSIAttribute xsiAttribute = iota
+	xsiNilAttribute
+	xsiTypeAttribute
+	xsiSchemaLocationAttribute
+	xsiNoNamespaceSchemaLocationAttribute
+)
+
+func xsiAttributeOf(name xml.Name) xsiAttribute {
+	if name.Space != vocab.XSINamespaceURI {
+		return notXSIAttribute
+	}
+	switch name.Local {
+	case vocab.XSIAttrNil:
+		return xsiNilAttribute
+	case vocab.XSIAttrType:
+		return xsiTypeAttribute
+	case vocab.XSIAttrSchemaLocation:
+		return xsiSchemaLocationAttribute
+	case vocab.XSIAttrNoNamespaceSchemaLocation:
+		return xsiNoNamespaceSchemaLocationAttribute
+	default:
+		return notXSIAttribute
+	}
+}
+
+func (a xsiAttribute) schemaLocationHint() bool {
+	return a == xsiSchemaLocationAttribute || a == xsiNoNamespaceSchemaLocationAttribute
 }
 
 // attributeSeen tracks declared attributes seen on one element.

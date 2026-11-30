@@ -1,12 +1,9 @@
 package validate
 
 import (
-	"encoding/xml"
-
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -96,7 +93,7 @@ type elementEffectiveState struct {
 }
 
 func (state elementEffectiveState) issue() validationIssue {
-	if issue := elementEffectiveTypeIssue(state.typeID, state.typeInfo); issue.valid() {
+	if issue := elementEffectiveTypeIssue(state.typeID, state.typeInfo); issue.present() {
 		return issue
 	}
 	if state.nil.specified && state.declaration.present && !state.declaration.nillable {
@@ -180,11 +177,6 @@ func resolveXSIType(
 	return schema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
 }
 
-// isXSITypeName reports whether name is the xsi:type attribute.
-func isXSITypeName(name xml.Name) bool {
-	return name.Space == vocab.XSINamespaceURI && name.Local == vocab.XSIAttrType
-}
-
 type xsiStartAttributeFlags struct {
 	Type bool
 	Nil  bool
@@ -193,14 +185,12 @@ type xsiStartAttributeFlags struct {
 func xsiStartAttributeFlagsFor(attrs []xmlstream.Attr) xsiStartAttributeFlags {
 	var flags xsiStartAttributeFlags
 	for i := range attrs {
-		if attrs[i].Name.Space != vocab.XSINamespaceURI {
-			continue
-		}
-		switch attrs[i].Name.Local {
-		case vocab.XSIAttrType:
+		switch xsiAttributeOf(attrs[i].Name) {
+		case xsiTypeAttribute:
 			flags.Type = true
-		case vocab.XSIAttrNil:
+		case xsiNilAttribute:
 			flags.Nil = true
+		case notXSIAttribute, xsiSchemaLocationAttribute, xsiNoNamespaceSchemaLocationAttribute:
 		}
 	}
 	return flags

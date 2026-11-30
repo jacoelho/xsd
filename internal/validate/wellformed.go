@@ -47,7 +47,7 @@ func (c *xmlWellFormedChecker) checkTokens() error {
 
 func (c *xmlWellFormedChecker) finishTokenStream(err error) error {
 	if xmlstream.IsEOF(err) {
-		if completeErr := c.doc.Complete(&c.reader); completeErr != nil {
+		if completeErr := c.reader.Complete(); completeErr != nil {
 			return c.streamError(completeErr)
 		}
 		return nil
@@ -58,30 +58,14 @@ func (c *xmlWellFormedChecker) finishTokenStream(err error) error {
 func (c *xmlWellFormedChecker) checkToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
-		return c.start(tok.Line, tok.Column)
+		return c.doc.SyntaxStart(&c.reader, c.limits, tok.Line, tok.Column)
 	case xmlstream.KindEnd:
-		return c.end(tok.Line, tok.Column)
+		return c.doc.SyntaxEnd(&c.reader, c.limits, tok.Line, tok.Column)
 	case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
 		return nil
 	default:
 	}
 	return nil
-}
-
-func (c *xmlWellFormedChecker) start(line, col int) error {
-	translated, err := c.doc.PrepareStart(&c.reader, c.limits, line, col)
-	if err != nil {
-		return err
-	}
-	c.doc.CommitStart(translated)
-	return nil
-}
-
-func (c *xmlWellFormedChecker) end(line, col int) error {
-	if err := c.doc.ValidateEnd(&c.reader); err != nil {
-		return c.doc.EndError(err, line, col, c.limits)
-	}
-	return c.doc.CommitEnd(&c.reader)
 }
 
 func (c *xmlWellFormedChecker) streamError(err error) error {

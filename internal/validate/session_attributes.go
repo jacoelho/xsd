@@ -10,7 +10,7 @@ import (
 )
 
 func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, line, col int) error {
-	set, isComplex, ok := s.attributeUseSetForType(typ)
+	set, isComplex, ok := s.rt.AttributeUseSetForType(typ)
 	if !isComplex {
 		return s.validateSimpleTypeAttributes(attrs, line, col)
 	}
@@ -18,14 +18,6 @@ func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, 
 		return xsderrors.InternalInvariant("complex attribute use set is invalid", nil)
 	}
 	return s.validateAttributeSet(&set, attrs, line, col)
-}
-
-func (s *session) attributeUseSetForType(typ schema.TypeID) (set schema.AttributeUseSetRead, present, valid bool) {
-	return s.rt.AttributeUseSetForType(typ)
-}
-
-func (s *session) attributeDecl(id schema.AttributeID) (schema.AttributeDeclRead, bool) {
-	return s.rt.AttributeDecl(id)
 }
 
 // attributeValue reads attr through the instance reader. The session never
@@ -60,7 +52,10 @@ func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []
 			return err
 		}
 	}
-	return s.validateRequiredAndDefaultAttributes(ctx, set, seen)
+	if err := s.validateRequiredAttributes(ctx, set, seen); err != nil {
+		return err
+	}
+	return s.validateDefaultAttributes(ctx, set, seen)
 }
 
 func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
@@ -86,7 +81,7 @@ func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSe
 // Intrinsic XSI assessment bypasses declared value constraints, but physical
 // presence still satisfies required uses.
 func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, name xml.Name) {
-	if !isXSIAttributeName(name) {
+	if xsiAttributeOf(name) == notXSIAttribute {
 		return
 	}
 	q, known := s.runtimeName(name).QName()
@@ -168,7 +163,8 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 	if xmlstream.IsExpandedNamespaceName(name) {
 		return true, nil
 	}
-	if !isXSIAttributeName(name) {
+	xsi := xsiAttributeOf(name)
+	if xsi == notXSIAttribute {
 		return false, nil
 	}
 	lexical, err := s.attributeValue(attr)
@@ -183,7 +179,7 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 		eval:     s.limits.evaluation(&s.patternTotal),
 		scratch:  &s.valueScratch,
 	}
-	if isSchemaLocationHintName(name) {
+	if xsi.schemaLocationHint() {
 		if err := s.recoverAssessment(evaluation.checkSchemaLocationHint(lexical)); err != nil {
 			return true, err
 		}
@@ -286,7 +282,7 @@ func (s *session) validateWildcardAttribute(
 	case attributeWildcardLaxMissing:
 		return true, s.captureUnknownIdentityAttribute(ctx, rn)
 	case attributeWildcardDeclared:
-		decl, ok := s.attributeDecl(match.attribute)
+		decl, ok := s.rt.AttributeDecl(match.attribute)
 		if !ok {
 			return true, xsderrors.InternalInvariant("attribute wildcard matched invalid declaration", nil)
 		}
@@ -357,16 +353,6 @@ func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.Sim
 		return attributeValidation(ctx, unavailableAttributeTypeMessage(rn))
 	}
 	return nil
-}
-
-func (s *session) validateRequiredAndDefaultAttributes(
-	ctx startContext, set *schema.AttributeUseSetRead,
-	seen attributeSeen,
-) error {
-	if err := s.validateRequiredAttributes(ctx, set, seen); err != nil {
-		return err
-	}
-	return s.validateDefaultAttributes(ctx, set, seen)
 }
 
 func (s *session) validateRequiredAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {

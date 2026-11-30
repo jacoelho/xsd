@@ -156,22 +156,10 @@ func (*session) validateNonSimpleFixedContent(
 	if f.HasChild {
 		return validation(ctx, xsderrors.CodeValidationElement, fixedChildContentMessage(fixed.CanonicalText()))
 	}
-	if len(rawText) != 0 && !bytesEqualString(rawText, fixed.ApplicationText()) {
+	if len(rawText) != 0 && string(rawText) != fixed.ApplicationText() {
 		return validation(ctx, xsderrors.CodeValidationElement, fixedElementMessage(rawText, fixed.ApplicationText()))
 	}
 	return nil
-}
-
-func bytesEqualString(raw []byte, text string) bool {
-	if len(raw) != len(text) {
-		return false
-	}
-	for i, b := range raw {
-		if b != text[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *session) recordElementSimpleContent(
@@ -185,7 +173,7 @@ func (s *session) recordElementSimpleContent(
 }
 
 func (s *session) checkIDRefs() error {
-	return s.doc.identity.endDocument(&s.doc.xmlDocument, func(err error) error {
+	return s.doc.identity.checkIDRefs(&s.doc.xmlDocument, func(err error) error {
 		return s.recover(err)
 	})
 }
