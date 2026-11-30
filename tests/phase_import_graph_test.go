@@ -28,11 +28,13 @@ type listedPackage struct {
 
 const module = "github.com/jacoelho/xsd"
 
-// importRow is the project packages one package imports. A test-only package
-// has no non-test file, and its row is the imports of its tests.
+// importRow is the project packages one package imports: imports by its
+// non-test files, which its tests may import as well, and testImports by its
+// tests alone. A test-only package has no non-test file.
 type importRow struct {
-	imports  map[string]bool
-	testOnly bool
+	imports     map[string]bool
+	testImports map[string]bool
+	testOnly    bool
 }
 
 func TestModuleImportAllowlist(t *testing.T) {
@@ -53,7 +55,8 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/internal/diagnostictext": {},
 		module + "/internal/schema": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/source", "internal/uriref", "internal/vocab",
-			"internal/value", "internal/xmlstream", "internal/xsdregex", "xsderrors"),
+			"internal/value", "internal/xmlstream", "internal/xsdregex", "xsderrors").
+			withTestImports("internal/validate"),
 		module + "/internal/format": allowProjectImports(
 			"internal/lex", "internal/vocab", "internal/xmlstream"),
 		module + "/internal/lex":        {},
@@ -63,7 +66,8 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/internal/uriref":     {},
 		module + "/internal/validate": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/schema",
-			"internal/value", "internal/vocab", "internal/xmlstream", "xsderrors"),
+			"internal/value", "internal/vocab", "internal/xmlstream", "xsderrors").
+			withTestImports("internal/source"),
 		module + "/internal/vocab":     {},
 		module + "/internal/xmlstream": allowProjectImports("internal/diagnostictext", "internal/lex", "internal/vocab"),
 		module + "/internal/xsdregex":  allowProjectImports("internal/lex"),
@@ -81,12 +85,17 @@ func TestModuleImportAllowlist(t *testing.T) {
 }
 
 // checkImportAllowlist reports each package without a row, each project import
-// outside its package's row, each non-test file of a test-only package, each
-// row no package has, and each row entry that no build of its package imports.
-// packages holds one record for each build of a package.
+// of a non-test file outside its package's row, each project import of a test
+// file, internal or external, that is neither in the row nor among the row's
+// test imports, each non-test file of a test-only package, each row no package
+// has, and each row entry that no build of its package imports: an import
+// entry by a non-test file, a test-import entry by a test of a package whose
+// non-test files may not import it. packages holds one record for each build
+// of a package.
 func checkImportAllowlist(rows map[string]importRow, packages []listedPackage) []string {
 	var problems []string
 	imported := make(map[string]map[string]bool)
+	testImported := make(map[string]map[string]bool)
 	for _, pkg := range packages {
 		row, ok := rows[pkg.ImportPath]
 		if !ok {
@@ -95,21 +104,27 @@ func checkImportAllowlist(rows map[string]importRow, packages []listedPackage) [
 		}
 		if imported[pkg.ImportPath] == nil {
 			imported[pkg.ImportPath] = make(map[string]bool)
+			testImported[pkg.ImportPath] = make(map[string]bool)
 		}
-		imports := pkg.Imports
-		if row.testOnly {
-			if len(pkg.GoFiles) != 0 {
-				problems = append(problems, pkg.ImportPath+" is test-only and has non-test files "+strings.Join(pkg.GoFiles, ", "))
-			}
-			imports = slices.Concat(pkg.TestImports, pkg.XTestImports)
+		if row.testOnly && len(pkg.GoFiles) != 0 {
+			problems = append(problems, pkg.ImportPath+" is test-only and has non-test files "+strings.Join(pkg.GoFiles, ", "))
 		}
-		for _, imp := range imports {
-			if imp == pkg.ImportPath || imp != module && !strings.HasPrefix(imp, module+"/") {
+		for _, imp := range pkg.Imports {
+			if !otherProjectPackage(pkg.ImportPath, imp) {
 				continue
 			}
 			imported[pkg.ImportPath][imp] = true
 			if !row.imports[imp] {
 				problems = append(problems, pkg.ImportPath+" imports "+imp+" outside its row")
+			}
+		}
+		for _, imp := range slices.Concat(pkg.TestImports, pkg.XTestImports) {
+			if !otherProjectPackage(pkg.ImportPath, imp) || row.imports[imp] {
+				continue
+			}
+			testImported[pkg.ImportPath][imp] = true
+			if !row.testImports[imp] {
+				problems = append(problems, "tests of "+pkg.ImportPath+" import "+imp+" outside its row")
 			}
 		}
 	}
@@ -124,9 +139,18 @@ func checkImportAllowlist(rows map[string]importRow, packages []listedPackage) [
 				problems = append(problems, path+" does not import "+imp+", which its row allows")
 			}
 		}
+		for imp := range row.testImports {
+			if !testImported[path][imp] {
+				problems = append(problems, "tests of "+path+" do not import "+imp+", which its row allows to tests alone")
+			}
+		}
 	}
 	slices.Sort(problems)
 	return slices.Compact(problems)
+}
+
+func otherProjectPackage(pkg, imp string) bool {
+	return imp != pkg && (imp == module || strings.HasPrefix(imp, module+"/"))
 }
 
 func TestCheckImportAllowlist(t *testing.T) {
@@ -135,14 +159,14 @@ func TestCheckImportAllowlist(t *testing.T) {
 	rows := map[string]importRow{
 		m:                 allowProjectImports("internal/a", "xsderrors"),
 		m + "/xsderrors":  {},
-		m + "/internal/a": {},
+		m + "/internal/a": allowProjectImports().withTestImports("xsderrors"),
 		m + "/internal/b": testOnlyImports("internal/a"),
 		m + "/cmd/c":      allowProjectImports("", "internal/a"),
 	}
 	conforming := []listedPackage{
-		{ImportPath: m, Imports: []string{"fmt", m + "/internal/a", m + "/xsderrors"}},
+		{ImportPath: m, Imports: []string{"fmt", m + "/internal/a", m + "/xsderrors"}, XTestImports: []string{m, m + "/xsderrors"}},
 		{ImportPath: m + "/xsderrors", Imports: []string{"errors"}},
-		{ImportPath: m + "/internal/a"},
+		{ImportPath: m + "/internal/a", TestImports: []string{m + "/xsderrors"}},
 		{ImportPath: m + "/internal/b", TestImports: []string{m + "/internal/a"}, XTestImports: []string{m + "/internal/b"}},
 		{ImportPath: m + "/cmd/c", Imports: []string{m}},
 		{ImportPath: m + "/cmd/c", Imports: []string{m + "/internal/a"}},
@@ -190,7 +214,26 @@ func TestCheckImportAllowlist(t *testing.T) {
 				TestImports:  []string{m + "/internal/a"},
 				XTestImports: []string{m + "/xsderrors"},
 			}),
-			want: []string{m + "/internal/b imports " + m + "/xsderrors outside its row"},
+			want: []string{"tests of " + m + "/internal/b import " + m + "/xsderrors outside its row"},
+		},
+		{
+			name:     "tests of a library package import a package outside its row",
+			packages: replaced(listedPackage{ImportPath: m + "/xsderrors", Imports: []string{"errors"}, TestImports: []string{m}}),
+			want:     []string{"tests of " + m + "/xsderrors import " + m + " outside its row"},
+		},
+		{
+			name: "non-test file imports a package its row allows to tests alone",
+			packages: replaced(listedPackage{
+				ImportPath:  m + "/internal/a",
+				Imports:     []string{m + "/xsderrors"},
+				TestImports: []string{m + "/xsderrors"},
+			}),
+			want: []string{m + "/internal/a imports " + m + "/xsderrors outside its row"},
+		},
+		{
+			name:     "test-import entry no test imports",
+			packages: replaced(listedPackage{ImportPath: m + "/internal/a"}),
+			want:     []string{"tests of " + m + "/internal/a do not import " + m + "/xsderrors, which its row allows to tests alone"},
 		},
 		{
 			name:     "package without a row",
@@ -412,17 +455,24 @@ func productionLibraryGoFiles(t *testing.T) []string {
 // allowProjectImports returns the row of module-relative paths; the empty path
 // is the root package.
 func allowProjectImports(paths ...string) importRow {
-	imports := make(map[string]bool, len(paths))
-	for _, path := range paths {
-		imports[strings.TrimSuffix(module+"/"+path, "/")] = true
-	}
-	return importRow{imports: imports}
+	return importRow{imports: projectPackages(paths)}
+}
+
+func (r importRow) withTestImports(paths ...string) importRow {
+	r.testImports = projectPackages(paths)
+	return r
 }
 
 func testOnlyImports(paths ...string) importRow {
-	row := allowProjectImports(paths...)
-	row.testOnly = true
-	return row
+	return importRow{testOnly: true}.withTestImports(paths...)
+}
+
+func projectPackages(paths []string) map[string]bool {
+	packages := make(map[string]bool, len(paths))
+	for _, path := range paths {
+		packages[strings.TrimSuffix(module+"/"+path, "/")] = true
+	}
+	return packages
 }
 
 func TestInternalPhasePackageImportGraph(t *testing.T) {
