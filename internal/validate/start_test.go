@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/schema"
@@ -186,6 +187,16 @@ func expectXSDCode(t *testing.T, err error, code xsderrors.Code) {
 		t.Fatalf("error code = %s, want %s", x.Code(), code)
 	}
 }
+
+// emptySchemaForTest returns a schema that declares nothing, for tests of
+// state whose diagnostics name no declaration.
+var emptySchemaForTest = sync.OnceValue(func() *schema.Schema {
+	rt, err := compileSources([]source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`))})
+	if err != nil {
+		panic(err)
+	}
+	return rt
+})
 
 func compileRuntimeForTest(t *testing.T, xsdText string) *schema.Schema {
 	t.Helper()

@@ -88,12 +88,12 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	for index := range 2 {
 		child := identityScope{depth: 3}
 		selection := identitySelection{constraint: constraint, node: uint64(index + 10), depth: 4}
-		if err := evaluation.publishIdentityKey(identityTestContext("/root/branch/row", 1, 1), nil, &child, selection, "conflict", testIdentityLimits); err != nil {
+		if err := evaluation.publishIdentityKey(identityTestContext("/root/branch/row", 1, 1), emptySchemaForTest(), &child, selection, "conflict", testIdentityLimits); err != nil {
 			t.Fatal(err)
 		}
 		if index == 0 {
 			selection.node = 20
-			if err := evaluation.publishIdentityKey(identityTestContext("/root/branch/other", 1, 1), nil, &child, selection, "kept", testIdentityLimits); err != nil {
+			if err := evaluation.publishIdentityKey(identityTestContext("/root/branch/other", 1, 1), emptySchemaForTest(), &child, selection, "kept", testIdentityLimits); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -134,13 +134,13 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	requireHits("after successful close", 2, 0)
 	requireRegistrations("after successful close", 1)
 	other := identityScope{depth: 2}
-	if err := evaluation.publishIdentityKey(identityTestContext("/root/other/row", 1, 1), nil, &other, identitySelection{constraint: constraint, node: 30, depth: 3}, "conflict", testIdentityLimits); err != nil {
+	if err := evaluation.publishIdentityKey(identityTestContext("/root/other/row", 1, 1), emptySchemaForTest(), &other, identitySelection{constraint: constraint, node: 30, depth: 3}, "conflict", testIdentityLimits); err != nil {
 		t.Fatal(err)
 	}
 	mergeIdentityTables(&evaluation.scopes[0], &other)
 	parent := &evaluation.scopes[0]
 	parent.refs = []identityTupleRef{{refer: constraint, key: "conflict"}, {refer: constraint, key: "kept"}}
-	if err := validateIdentityScopeRefs(nil, parent, identityTestPaths, failIdentityReport(t)); err != nil {
+	if err := validateIdentityScopeRefs(emptySchemaForTest(), parent, identityTestPaths, failIdentityReport(t)); err != nil {
 		t.Fatalf("parent references after completed-child removal: %v", err)
 	}
 }
@@ -189,7 +189,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			evaluation.scopes = []identityScope{{depth: 1}, {depth: 2}}
 			publish := func(scope *identityScope, id schema.IdentityConstraintID, key string, node uint64) {
 				t.Helper()
-				if err := evaluation.publishIdentityKey(identityTestContext("/row", 1, 1), nil, scope, identitySelection{constraint: id, node: node}, key, testIdentityLimits); err != nil {
+				if err := evaluation.publishIdentityKey(identityTestContext("/row", 1, 1), emptySchemaForTest(), scope, identitySelection{constraint: id, node: node}, key, testIdentityLimits); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -232,7 +232,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			for id := schema.IdentityConstraintID(2); id < 5; id++ {
 				parent.refs = append(parent.refs, identityTupleRef{refer: id, key: "local"})
 			}
-			if err := validateIdentityScopeRefs(nil, parent, identityTestPaths, failIdentityReport(t)); err != nil {
+			if err := validateIdentityScopeRefs(emptySchemaForTest(), parent, identityTestPaths, failIdentityReport(t)); err != nil {
 				t.Fatalf("completed table references: %v", err)
 			}
 		})

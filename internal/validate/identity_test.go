@@ -580,14 +580,14 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, id, 1)
 
-	err := state.captureFields(identityTestContext("/row/id", 6, 7), nil, []identityFieldMatch{{Selection: 1, Field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
+	err := state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{Selection: 1, Field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
 	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 
-	err = state.captureFields(identityTestContext("/row/id", 6, 7), nil, []identityFieldMatch{{Selection: 0, Field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
+	err = state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{Selection: 0, Field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
 	if err != nil {
 		t.Fatalf("captureFields(first) error = %v", err)
 	}
-	err = state.captureFields(identityTestContext("/row", 8, 9), nil, []identityFieldMatch{{Selection: 0, Field: 0}}, identityFieldValue{value: "b", state: identityFieldPresent})
+	err = state.captureFields(identityTestContext("/row", 8, 9), emptySchemaForTest(), []identityFieldMatch{{Selection: 0, Field: 0}}, identityFieldValue{value: "b", state: identityFieldPresent})
 	expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
 	expectXSDMessage(t, err, "identity constraint, field 1: selects multiple nodes; at most one is allowed")
 	expectXSDLocation(t, err, "/row", 8, 9)
@@ -597,7 +597,7 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	if !state.scopes[0].invalid {
 		t.Fatal("duplicate field match did not invalidate its owning scope")
 	}
-	if err := state.finishSelectionWithConstraint(identityTestContext("/row", 10, 11), nil,
+	if err := state.finishSelectionWithConstraint(identityTestContext("/row", 10, 11), emptySchemaForTest(),
 		schema.IdentityUnique,
 		schema.NoIdentityConstraint,
 		state.selections[0],
@@ -618,7 +618,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
 
-	err := state.rejectFieldsWithoutSimpleValue(identityTestContext("/root/item", 6, 7), nil,
+	err := state.rejectFieldsWithoutSimpleValue(identityTestContext("/root/item", 6, 7), emptySchemaForTest(),
 		[]identityFieldMatch{{Selection: 0, Field: 0}},
 	)
 	expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
@@ -630,7 +630,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	if !state.scopes[0].invalid {
 		t.Fatal("rejected field node did not invalidate its owning scope")
 	}
-	if err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 8, 9), nil,
+	if err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 8, 9), emptySchemaForTest(),
 		schema.IdentityKey,
 		schema.NoIdentityConstraint,
 		state.selections[0],
@@ -910,7 +910,7 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 			t.Fatal(err)
 		}
 
-		err := state.publishIdentityKey(identityTestContext("/root", 2, 3), nil,
+		err := state.publishIdentityKey(identityTestContext("/root", 2, 3), emptySchemaForTest(),
 			&state.scopes[0],
 			identitySelection{constraint: keyID, depth: 1, node: 1},
 			"x",
@@ -1052,7 +1052,7 @@ func finishSelectionsForTest(
 		if !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
-		if err := s.finishSelectionWithConstraint(ctx, nil, info.Kind, info.Refer, sel, testIdentityLimits); err != nil {
+		if err := s.finishSelectionWithConstraint(ctx, emptySchemaForTest(), info.Kind, info.Refer, sel, testIdentityLimits); err != nil {
 			clear(s.selectionFields(sel))
 			if recoverErr := report(err); recoverErr != nil {
 				dst = append(dst, orig[i+1:]...)
@@ -1072,7 +1072,7 @@ func finishSelectionsForTest(
 }
 
 func closeIdentityScopesForTest(s *identityState, depth int, report func(error) error) (bool, error) {
-	evaluation := identityEvaluation{identityState: *s}
+	evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: *s}
 	invalid, err := evaluation.closeScopes(depth, identityTestPaths, report)
 	*s = evaluation.identityState
 	return invalid, err
@@ -1133,7 +1133,7 @@ func scopeIdentityConstraintsForTest(tb testing.TB, ids ...schema.IdentityConstr
 
 func captureIdentityField(t *testing.T, state *identityState, selection int, lexical string) {
 	t.Helper()
-	err := state.captureFields(identityTestContext("/field", 1, 1), nil, []identityFieldMatch{{Selection: selection, Field: 0}}, identityFieldValue{value: lexical, state: identityFieldPresent})
+	err := state.captureFields(identityTestContext("/field", 1, 1), emptySchemaForTest(), []identityFieldMatch{{Selection: selection, Field: 0}}, identityFieldValue{value: lexical, state: identityFieldPresent})
 	if err != nil {
 		t.Fatalf("captureFields(selection=%d) error = %v", selection, err)
 	}

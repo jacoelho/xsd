@@ -40,7 +40,7 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 		if len(state.scopes) != 0 || len(state.idleRefs) != 0 || cap(state.idleRefs) != 4096 || refs[0] != (identityTupleRef{}) {
 			t.Fatal("reset did not reclaim and clear the active reference storage")
 		}
-		evaluation := identityEvaluation{identityState: state}
+		evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: state}
 		evaluation.discard()
 		if evaluation.idleRefs != nil {
 			t.Fatal("semantic discard retained idle reference storage")

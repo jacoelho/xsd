@@ -49,9 +49,6 @@ func (rt *Schema) diagnosticName(name QName) (ExpandedName, bool) {
 
 // DiagnosticElementName returns the expanded declaration name on failure.
 func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, bool) {
-	if rt == nil {
-		return ExpandedName{}, false
-	}
 	name, ok := rt.program.Elements.name(id)
 	if !ok {
 		return ExpandedName{}, false
@@ -61,7 +58,7 @@ func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, bool) {
 
 // DiagnosticIdentityName returns the expanded declaration name on failure.
 func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName, bool) {
-	if rt == nil || !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
+	if !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
 		return ExpandedName{}, false
 	}
 	return rt.diagnosticName(rt.program.DiagnosticNames.identities[id])
@@ -70,9 +67,6 @@ func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName,
 // DiagnosticTypeName returns a global type's expanded name. A non-global type,
 // anonymous or intrinsic, has no diagnostic name.
 func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
-	if rt == nil {
-		return ExpandedName{}, false
-	}
 	if simple, ok := id.Simple(); ok {
 		if !validSimpleTypeID(simple, len(rt.program.DiagnosticNames.simpleTypes)) {
 			return ExpandedName{}, false
