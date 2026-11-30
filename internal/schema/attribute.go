@@ -11,29 +11,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// attributeWildcardDerivation identifies how an attribute wildcard was derived.
-type attributeWildcardDerivation uint8
-
-const (
-	// attributeWildcardNone records a locally declared or absent wildcard.
-	attributeWildcardNone attributeWildcardDerivation = iota
-	// attributeWildcardRestriction records wildcard derivation by restriction.
-	attributeWildcardRestriction
-	// attributeWildcardExtension records wildcard derivation by extension.
-	attributeWildcardExtension
-)
-
-// validAttributeWildcardDerivation reports whether kind is a known attribute
-// wildcard derivation kind.
-func validAttributeWildcardDerivation(kind attributeWildcardDerivation) bool {
-	switch kind {
-	case attributeWildcardNone, attributeWildcardRestriction, attributeWildcardExtension:
-		return true
-	default:
-		return false
-	}
-}
-
 // attributeUseSet is the runtime record for one attribute-use set.
 type attributeUseSet struct {
 	Index            map[QName]uint32
@@ -41,7 +18,7 @@ type attributeUseSet struct {
 	Wildcard         WildcardID
 	WildcardBase     WildcardID
 	WildcardDeclared WildcardID
-	WildcardDerive   attributeWildcardDerivation
+	WildcardDerive   derivationKind
 }
 
 // attributeUse is the construction record for one attribute use. Copies retain
@@ -383,7 +360,7 @@ func validateAttributeUseRestriction(
 func validateAttributeUseSetRestriction(
 	rt *schemaBuild,
 	base, derived attributeUseSet,
-	binding attributeWildcardBinding,
+	provenance derivationKind,
 ) error {
 	if err := validateBaseAttributeUseRestrictions(rt, base.Uses, derived); err != nil {
 		return err
@@ -391,19 +368,8 @@ func validateAttributeUseSetRestriction(
 	if err := validateNewRestrictedAttributeUses(rt, base, derived.Uses); err != nil {
 		return err
 	}
-	return validateRestrictedAttributeWildcard(base, derived, binding)
+	return validateRestrictedAttributeWildcard(base, derived, provenance)
 }
-
-// attributeWildcardBinding identifies whether restriction wildcard provenance
-// is required for an explicit derivation.
-type attributeWildcardBinding uint8
-
-const (
-	// attributeWildcardUnbound omits explicit wildcard provenance binding.
-	attributeWildcardUnbound attributeWildcardBinding = iota
-	// attributeWildcardBound requires explicit wildcard provenance binding.
-	attributeWildcardBound
-)
 
 func validateBaseAttributeUseRestrictions(
 	rt *schemaBuild,
@@ -444,21 +410,18 @@ func validateNewRestrictedAttributeUses(
 	return nil
 }
 
-func validateRestrictedAttributeWildcard(
-	base, derived attributeUseSet,
-	binding attributeWildcardBinding,
-) error {
-	switch binding {
-	case attributeWildcardUnbound:
-		if derived.WildcardDerive != attributeWildcardNone {
+// validateRestrictedAttributeWildcard checks a restricting use set against
+// the wildcard provenance its owning type requires: restriction for an
+// explicit derivation, which binds the wildcard to the base, and none for the
+// implicit restriction of the ur-type.
+func validateRestrictedAttributeWildcard(base, derived attributeUseSet, provenance derivationKind) error {
+	if provenance == derivationKindNone {
+		if derived.WildcardDerive != derivationKindNone {
 			return newBuildDefect("implicit complex type stores derived attribute wildcard provenance")
 		}
 		return nil
-	case attributeWildcardBound:
-		return validateAttributeWildcardDerivation(base, derived, attributeWildcardRestriction)
-	default:
-		return newBuildDefect("attribute wildcard binding is invalid")
 	}
+	return validateAttributeWildcardDerivation(base, derived, provenance)
 }
 
 // The index is not trusted here: the record audit validates it separately.
@@ -516,7 +479,7 @@ func validateAttributeUseRuntime(
 // names is checked with every set by validateAttributeUseSetRuntime.
 func validateAttributeWildcardDerivation(
 	base, derived attributeUseSet,
-	expected attributeWildcardDerivation,
+	expected derivationKind,
 ) error {
 	if derived.WildcardDerive != expected {
 		return newBuildDefect("attribute wildcard derivation does not match owning type")
@@ -539,17 +502,17 @@ func validateAttributeWildcardProvenance(rt *schemaBuild, state attributeUseSet)
 	if err := validateAttributeWildcardID(rt, state.WildcardDeclared, "attribute use set references invalid declared wildcard"); err != nil {
 		return err
 	}
-	if !validAttributeWildcardDerivation(state.WildcardDerive) {
+	if !validDerivationKind(state.WildcardDerive) {
 		return newBuildDefect("attribute use set has invalid wildcard derivation")
 	}
 	switch state.WildcardDerive {
-	case attributeWildcardNone:
+	case derivationKindNone:
 		if state.WildcardBase != NoWildcard || state.Wildcard != state.WildcardDeclared {
 			return newBuildDefect("attribute wildcard does not match declared wildcard")
 		}
-	case attributeWildcardRestriction:
+	case derivationKindRestriction:
 		return validateAttributeWildcardRestriction(rt, state)
-	case attributeWildcardExtension:
+	case derivationKindExtension:
 		return validateAttributeWildcardExtension(rt, state)
 	}
 	return nil

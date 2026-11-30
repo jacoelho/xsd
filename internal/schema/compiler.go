@@ -640,7 +640,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 	if err = checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
 	}
-	if err = checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction, simpleTypeFinalBaseRestriction); err != nil {
+	if err = checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
 	}
 	st, err := c.rt.derivedSimpleType(baseID, name)
@@ -719,7 +719,7 @@ func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName
 }
 
 func (c *compiler) admitListItemType(n *schemaNode, item SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), derivationList, simpleTypeFinalListItem); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), derivationList); err != nil {
 		return withSchemaCompileLocation(n, err)
 	}
 	reachesList, err := c.simpleListItemReachesList(item)
@@ -820,7 +820,7 @@ func (c *simpleUnionCompilation) addAnonymous(node *schemaNode) error {
 }
 
 func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), derivationUnion, simpleTypeFinalUnionMember); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), derivationUnion); err != nil {
 		return withSchemaCompileLocation(node, err)
 	}
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {

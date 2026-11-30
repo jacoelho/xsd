@@ -5,11 +5,15 @@ import (
 	"fmt"
 )
 
-// derivationKind identifies how a complex type derives from its base.
+// derivationKind is the derivation method wherever one is named: how a
+// complex type derives from its base, which of xs:extension and
+// xs:restriction a content container holds, and how an attribute use set and
+// its wildcard combine with inherited ones.
 type derivationKind uint8
 
 const (
-	// derivationKindNone is used only for xs:anyType.
+	// derivationKindNone is xs:anyType's own derivation and a use set that
+	// inherits nothing.
 	derivationKindNone derivationKind = iota
 	// derivationKindRestriction records derivation by restriction.
 	derivationKindRestriction
@@ -17,7 +21,7 @@ const (
 	derivationKindExtension
 )
 
-// validDerivationKind reports whether kind is a known complex-type derivation kind.
+// validDerivationKind reports whether kind is a known derivation kind.
 func validDerivationKind(kind derivationKind) bool {
 	switch kind {
 	case derivationKindNone, derivationKindRestriction, derivationKindExtension:

@@ -71,7 +71,7 @@ func TestPublishReportsCorruptBuildStateAsInternalInvariant(t *testing.T) {
 			name: "attribute wildcard derivation out of range",
 			corrupt: func(t *testing.T, rt *schemaBuild) {
 				t.Helper()
-				rt.AttributeUseSets[rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Attrs].WildcardDerive = attributeWildcardDerivation(200)
+				rt.AttributeUseSets[rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Attrs].WildcardDerive = derivationKind(200)
 			},
 			defect: true,
 		},
@@ -406,10 +406,10 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 		category xsderrors.Category
 		code     xsderrors.Code
 	}{
-		{"complex final mask outside its domain", checkComplexTypeFinalAllows(invalidMaskBit, DerivationExtension, complexTypeFinalBaseExtension), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, DerivationExtension, complexTypeFinalBaseExtension), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
-		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction, simpleTypeFinalBaseRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction, simpleTypeFinalBaseRestriction), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"complex final mask outside its domain", checkComplexTypeFinalAllows(invalidMaskBit, derivationKindExtension), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, derivationKindExtension), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
 		{"NOTATION use of a type outside the type table", c.admitNotationTypeUse(nil, SimpleTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"substitution forest with a cycle", c.substitutionTableError(forestCycle, nil), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"identity constraint kind of another element", identityKindErr, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},

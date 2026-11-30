@@ -12,7 +12,7 @@ import (
 
 type contentDerivationSource struct {
 	node *schemaNode
-	kind contentDerivationKind
+	kind derivationKind
 }
 
 // contentDerivationOf selects the extension or restriction child of n, an
@@ -22,9 +22,9 @@ func contentDerivationOf(n *schemaNode, container string) (contentDerivationSour
 	for child := range n.xsdChildren() {
 		switch child.local {
 		case extensionChild:
-			return contentDerivationSource{node: child, kind: contentDerivationExtension}, nil
+			return contentDerivationSource{node: child, kind: derivationKindExtension}, nil
 		case restrictionChild:
-			return contentDerivationSource{node: child, kind: contentDerivationRestriction}, nil
+			return contentDerivationSource{node: child, kind: derivationKindRestriction}, nil
 		}
 	}
 	return contentDerivationSource{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant(container+" child order admitted no derivation", nil))

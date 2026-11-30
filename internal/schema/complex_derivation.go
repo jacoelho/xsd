@@ -4,27 +4,18 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// complexTypeFinalRole identifies the schema component role that is applying a
-// complex-type final derivation rule.
-type complexTypeFinalRole uint8
-
-const (
-	// complexTypeFinalBaseExtension checks a complexContent/simpleContent
-	// extension base complex type.
-	complexTypeFinalBaseExtension complexTypeFinalRole = iota
-	// complexTypeFinalBaseRestriction checks a complexContent/simpleContent
-	// restriction base complex type.
-	complexTypeFinalBaseRestriction
-)
-
-// checkComplexTypeFinalAllows maps runtime complex-type final-mask rejection
-// into the compile diagnostic for the schema role being derived.
-func checkComplexTypeFinalAllows(final, derivation DerivationMask, role complexTypeFinalRole) error {
-	err := validateComplexTypeFinalAllows(final, derivation)
+// checkComplexTypeFinalAllows reports a base complex type whose final blocks
+// derivation, the extension or restriction being compiled.
+func checkComplexTypeFinalAllows(final DerivationMask, derivation derivationKind) error {
+	err := validateComplexTypeFinalAllows(final, derivationKindMask(derivation))
 	if err == nil || isBuildDefect(err) {
 		return compileRuleError(xsderrors.CodeSchemaReference, "", err)
 	}
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, complexTypeFinalRoleMessage(role), nil)
+	message := "base complex type final blocks restriction"
+	if derivation == derivationKindExtension {
+		message = "base complex type final blocks extension"
+	}
+	return xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, message, nil)
 }
 
 // checkSimpleBaseComplexExtensionFinalAllows maps runtime final-mask rejection
@@ -47,8 +38,8 @@ func checkComplexContentRestrictionBase(base complexTypeMetadata) error {
 
 // checkSimpleContentSimpleBase rejects xs:simpleContent restriction from an
 // xs:simpleType base.
-func checkSimpleContentSimpleBase(kind contentDerivationKind) error {
-	if kind == contentDerivationRestriction {
+func checkSimpleContentSimpleBase(kind derivationKind) error {
+	if kind == derivationKindRestriction {
 		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "simpleContent restriction base must be complex type", nil)
 	}
 	return nil
@@ -65,13 +56,9 @@ func simpleContentComplexBaseMissingError() error {
 func checkSimpleContentDerivationBase(
 	analysis *contentModelAnalysis,
 	base complexTypeMetadata,
-	derivation contentDerivationKind,
+	derivation derivationKind,
 ) error {
-	runtimeDerivation := derivationKindExtension
-	if derivation == contentDerivationRestriction {
-		runtimeDerivation = derivationKindRestriction
-	}
-	allowed, err := simpleContentDerivationBaseAllowed(analysis, base, runtimeDerivation)
+	allowed, err := simpleContentDerivationBaseAllowed(analysis, base, derivation)
 	if err != nil {
 		return contentRestrictionCompileError(err)
 	}
@@ -105,24 +92,9 @@ func checkSimpleContentRestrictionTextType(
 
 // checkComplexContentMixedDerivationBase maps runtime mixed-base admission into
 // the schema diagnostic for xs:complexContent derivation.
-func checkComplexContentMixedDerivationBase(base complexTypeMetadata, derivation contentDerivationKind, content complexContentVariety) error {
-	runtimeDerivation := derivationKindRestriction
-	if derivation == contentDerivationExtension {
-		runtimeDerivation = derivationKindExtension
-	}
-	if err := validateComplexContentMixedDerivationBase(base, runtimeDerivation, content); err != nil {
+func checkComplexContentMixedDerivationBase(base complexTypeMetadata, derivation derivationKind, content complexContentVariety) error {
+	if err := validateComplexContentMixedDerivationBase(base, derivation, content); err != nil {
 		return compileRuleError(xsderrors.CodeSchemaContentModel, "", err)
 	}
 	return nil
-}
-
-func complexTypeFinalRoleMessage(role complexTypeFinalRole) string {
-	switch role {
-	case complexTypeFinalBaseExtension:
-		return "base complex type final blocks extension"
-	case complexTypeFinalBaseRestriction:
-		return "base complex type final blocks restriction"
-	default:
-		return "base complex type final blocks derivation"
-	}
 }

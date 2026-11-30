@@ -15,7 +15,7 @@ func TestAttributeWildcardBuilderRestriction(t *testing.T) {
 	base := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: processStrict})
 	subset := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
 
-	builder := newAttributeWildcardBuilder(base, attributeMergeRestriction)
+	builder := newAttributeWildcardBuilder(base, derivationKindRestriction)
 	if err := builder.addAnyAttribute(store, subset); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
 	}
@@ -33,7 +33,7 @@ func TestAttributeWildcardBuilderRejectsRestrictionWithoutBase(t *testing.T) {
 
 	store := newAttributeWildcardStore()
 	declared := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: processStrict})
-	builder := newAttributeWildcardBuilder(NoWildcard, attributeMergeRestriction)
+	builder := newAttributeWildcardBuilder(NoWildcard, derivationKindRestriction)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
 	}
@@ -48,7 +48,7 @@ func TestAttributeWildcardBuilderRejectsRestrictionOutsideBase(t *testing.T) {
 	store := newAttributeWildcardStore()
 	base := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
 	declared := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: ProcessLax})
-	builder := newAttributeWildcardBuilder(base, attributeMergeRestriction)
+	builder := newAttributeWildcardBuilder(base, derivationKindRestriction)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
 	}
@@ -63,7 +63,7 @@ func TestAttributeWildcardBuilderExtensionUnionsDeclaredWithInherited(t *testing
 	store := newAttributeWildcardStore()
 	inherited := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
 	declared := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{2}, Process: ProcessSkip})
-	builder := newAttributeWildcardBuilder(inherited, attributeMergeExtension)
+	builder := newAttributeWildcardBuilder(inherited, derivationKindExtension)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
 	}
@@ -90,7 +90,7 @@ func TestAttributeWildcardBuilderIntersectsGroupWithDeclaredProcess(t *testing.T
 	store := newAttributeWildcardStore()
 	declared := store.mustAdd(wildcardRuntime{Mode: wildcardAny, Process: ProcessLax})
 	group := store.mustAdd(wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
-	builder := newAttributeWildcardBuilder(NoWildcard, attributeMergeDirect)
+	builder := newAttributeWildcardBuilder(NoWildcard, derivationKindNone)
 	if err := builder.addAnyAttribute(store, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
 	}
@@ -104,36 +104,6 @@ func TestAttributeWildcardBuilderIntersectsGroupWithDeclaredProcess(t *testing.T
 	}
 	if wildcard.Mode != wildcardList || wildcard.Process != ProcessLax {
 		t.Fatalf("intersection wildcard = %#v, want list with declared process", wildcard)
-	}
-}
-
-func TestAttributeWildcardDerivation(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		mode    attributeMergeMode
-		want    attributeWildcardDerivation
-		wantErr bool
-	}{
-		{name: "direct", mode: attributeMergeDirect, want: attributeWildcardNone},
-		{name: "extension", mode: attributeMergeExtension, want: attributeWildcardExtension},
-		{name: "restriction", mode: attributeMergeRestriction, want: attributeWildcardRestriction},
-		{name: "invalid", mode: attributeMergeInvalid, wantErr: true},
-		{name: "unknown", mode: attributeMergeMode(255), wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got, err := schemaAttributeWildcardDerivation(tt.mode)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("AttributeWildcardDerivation() error = %v, wantErr %v", err, tt.wantErr)
-			}
-			if got != tt.want {
-				t.Fatalf("AttributeWildcardDerivation() = %d, want %d", got, tt.want)
-			}
-		})
 	}
 }
 
@@ -197,7 +167,7 @@ func TestAttributeWildcardIntersectionStorageFailureAllowsRetry(t *testing.T) {
 				{Mode: wildcardList, Namespaces: []namespaceID{1, 2}, Process: processStrict},
 				{Mode: wildcardList, Namespaces: []namespaceID{2, 3}, Process: ProcessLax},
 			}}
-			builder := newAttributeWildcardBuilder(NoWildcard, attributeMergeDirect)
+			builder := newAttributeWildcardBuilder(NoWildcard, derivationKindNone)
 			if err := builder.addAnyAttribute(store, 0); err != nil {
 				t.Fatal(err)
 			}
@@ -234,7 +204,7 @@ func TestAttributeWildcardExtensionStorageFailureAllowsRetry(t *testing.T) {
 		{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
 		{Mode: wildcardList, Namespaces: []namespaceID{2}, Process: ProcessLax},
 	}}
-	builder := newAttributeWildcardBuilder(0, attributeMergeExtension)
+	builder := newAttributeWildcardBuilder(0, derivationKindExtension)
 	if err := builder.addAnyAttribute(store, 1); err != nil {
 		t.Fatal(err)
 	}

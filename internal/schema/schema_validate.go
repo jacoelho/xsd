@@ -28,7 +28,7 @@ const memoizedRestrictionUses = 64
 
 type attributeUseRestriction struct {
 	base, derived attributeUseSetID
-	binding       attributeWildcardBinding
+	provenance    derivationKind
 }
 
 func validateSchema(rt *schemaValidation) error {
@@ -693,7 +693,7 @@ func validateSimpleBaseComplexDerivation(rt *schemaValidation, baseID SimpleType
 	if err := validateComplexTypeSimpleBaseExtensionRuntime(rt.build, baseID, ct); err != nil {
 		return auditError("", err)
 	}
-	return checkDerivedAttributeWildcard(attributeUseSet{Wildcard: NoWildcard, WildcardBase: NoWildcard, WildcardDeclared: NoWildcard}, rt.build.AttributeUseSets[ct.Attrs], attributeWildcardExtension)
+	return checkDerivedAttributeWildcard(attributeUseSet{Wildcard: NoWildcard, WildcardBase: NoWildcard, WildcardDeclared: NoWildcard}, rt.build.AttributeUseSets[ct.Attrs], derivationKindExtension)
 }
 
 func validateComplexExtensionRuntime(rt *schemaValidation, ct complexTypeMetadata) error {
@@ -732,11 +732,11 @@ func validateComplexRestrictionRuntime(rt *schemaValidation, ct complexTypeMetad
 			return auditError("", err)
 		}
 	}
-	binding := attributeWildcardUnbound
+	provenance := derivationKindNone
 	if ct.ExplicitDerivation {
-		binding = attributeWildcardBound
+		provenance = derivationKindRestriction
 	}
-	return validateAttributeUsesRestrict(rt, base.Attrs, ct.Attrs, binding)
+	return validateAttributeUsesRestrict(rt, base.Attrs, ct.Attrs, provenance)
 }
 
 func complexBaseRuntime(rt *schemaValidation, ct complexTypeMetadata) (complexTypeMetadata, error) {
@@ -753,13 +753,13 @@ func validateAttributeUsesExtend(rt *schemaValidation, baseID, derivedID attribu
 	if err := validateAttributeUseSetExtension(base, derived); err != nil {
 		return auditError("", err)
 	}
-	return checkDerivedAttributeWildcard(base, derived, attributeWildcardExtension)
+	return checkDerivedAttributeWildcard(base, derived, derivationKindExtension)
 }
 
-func validateAttributeUsesRestrict(rt *schemaValidation, baseID, derivedID attributeUseSetID, binding attributeWildcardBinding) error {
+func validateAttributeUsesRestrict(rt *schemaValidation, baseID, derivedID attributeUseSetID, provenance derivationKind) error {
 	base := rt.build.AttributeUseSets[baseID]
 	derived := rt.build.AttributeUseSets[derivedID]
-	key := attributeUseRestriction{base: baseID, derived: derivedID, binding: binding}
+	key := attributeUseRestriction{base: baseID, derived: derivedID, provenance: provenance}
 	memoized := len(base.Uses) == 0 && len(derived.Uses) >= memoizedRestrictionUses
 	if _, checked := rt.restrictedAttributeUses[key]; memoized && checked {
 		return nil
@@ -768,7 +768,7 @@ func validateAttributeUsesRestrict(rt *schemaValidation, baseID, derivedID attri
 		rt.build,
 		base,
 		derived,
-		binding,
+		provenance,
 	); err != nil {
 		return auditError("", err)
 	}
@@ -800,7 +800,7 @@ func validateAttributeUseSetRuntime(rt *schemaValidation, _ attributeUseSetID, s
 	return nil
 }
 
-func checkDerivedAttributeWildcard(base, derived attributeUseSet, expected attributeWildcardDerivation) error {
+func checkDerivedAttributeWildcard(base, derived attributeUseSet, expected derivationKind) error {
 	if err := validateAttributeWildcardDerivation(base, derived, expected); err != nil {
 		return auditError("", err)
 	}

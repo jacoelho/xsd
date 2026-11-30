@@ -146,7 +146,7 @@ func schemaQNameResolver(n *schemaNode) valuepkg.QNameResolver {
 	}
 }
 
-func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode attributeMergeMode) (attributeUseSetID, error) {
+func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) (attributeUseSetID, error) {
 	if id, ok, err := c.compileDirectAttributeGroupUse(ctx, parent, inherited, inheritedWildcard, mode); ok {
 		return id, err
 	}
@@ -154,11 +154,11 @@ func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNo
 	if err := compilation.addChildren(parent); err != nil {
 		return noAttributeUseSet, err
 	}
-	return compilation.finish(parent, inheritedWildcard, mode)
+	return compilation.finish(parent)
 }
 
-func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode attributeMergeMode) (attributeUseSetID, bool, error) {
-	if mode != attributeMergeDirect || len(inherited) != 0 || inheritedWildcard != NoWildcard {
+func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) (attributeUseSetID, bool, error) {
+	if mode != derivationKindNone || len(inherited) != 0 || inheritedWildcard != NoWildcard {
 		return noAttributeUseSet, false, nil
 	}
 	child, ok := soleAttributeGroupChild(parent)
@@ -189,19 +189,17 @@ func soleAttributeGroupChild(parent *schemaNode) (*schemaNode, bool) {
 // attributeUseCompilation keeps source directives separate from actual uses;
 // inherited uses remain immutable until the completed set is assembled.
 type attributeUseCompilation struct {
-	compiler          *compiler
-	ctx               *schemaSetDocument
-	seen              map[QName]uint32
-	inheritedIndex    map[QName]int
-	prohibited        map[QName]struct{}
-	uses              []attributeUse
-	inherited         []attributeUse
-	wildcards         attributeWildcardBuilder
-	inheritedWildcard WildcardID
-	mode              attributeMergeMode
+	compiler       *compiler
+	ctx            *schemaSetDocument
+	seen           map[QName]uint32
+	inheritedIndex map[QName]int
+	prohibited     map[QName]struct{}
+	uses           []attributeUse
+	inherited      []attributeUse
+	wildcards      attributeWildcardBuilder
 }
 
-func newAttributeUseCompilation(ctx *schemaSetDocument, c *compiler, inherited []attributeUse, inheritedWildcard WildcardID, mode attributeMergeMode) attributeUseCompilation {
+func newAttributeUseCompilation(ctx *schemaSetDocument, c *compiler, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) attributeUseCompilation {
 	var inheritedIndex map[QName]int
 	if len(inherited) != 0 {
 		inheritedIndex = make(map[QName]int, len(inherited))
@@ -210,13 +208,11 @@ func newAttributeUseCompilation(ctx *schemaSetDocument, c *compiler, inherited [
 		inheritedIndex[inherited[i].Name] = i
 	}
 	return attributeUseCompilation{
-		compiler:          c,
-		ctx:               ctx,
-		inheritedIndex:    inheritedIndex,
-		inherited:         inherited,
-		wildcards:         newAttributeWildcardBuilder(inheritedWildcard, mode),
-		inheritedWildcard: inheritedWildcard,
-		mode:              mode,
+		compiler:       c,
+		ctx:            ctx,
+		inheritedIndex: inheritedIndex,
+		inherited:      inherited,
+		wildcards:      newAttributeWildcardBuilder(inheritedWildcard, mode),
 	}
 }
 
@@ -291,13 +287,9 @@ func (b *attributeUseCompilation) addWildcard(child *schemaNode) error {
 	return nil
 }
 
-func (b *attributeUseCompilation) finish(parent *schemaNode, inheritedWildcard WildcardID, mode attributeMergeMode) (attributeUseSetID, error) {
+func (b *attributeUseCompilation) finish(parent *schemaNode) (attributeUseSetID, error) {
 	declaredWildcard := b.wildcards.declared()
 	wildcard, err := b.wildcards.finish(b.compiler)
-	if err != nil {
-		return noAttributeUseSet, withSchemaCompileLocation(parent, err)
-	}
-	derivation, err := schemaAttributeWildcardDerivation(mode)
 	if err != nil {
 		return noAttributeUseSet, withSchemaCompileLocation(parent, err)
 	}
@@ -315,8 +307,8 @@ func (b *attributeUseCompilation) finish(parent *schemaNode, inheritedWildcard W
 	}
 	set := attributeUseSet{
 		Uses: finalUses, Index: b.seen,
-		Wildcard: wildcard, WildcardBase: inheritedWildcard,
-		WildcardDeclared: declaredWildcard, WildcardDerive: derivation,
+		Wildcard: wildcard, WildcardBase: b.wildcards.inheritedWildcard,
+		WildcardDeclared: declaredWildcard, WildcardDerive: b.wildcards.mode,
 	}
 	if err = b.validateRequiredInheritedUses(set); err != nil {
 		return noAttributeUseSet, withSchemaCompileLocation(parent, err)
@@ -328,7 +320,7 @@ func (b *attributeUseCompilation) finish(parent *schemaNode, inheritedWildcard W
 }
 
 func (b *attributeUseCompilation) validateRequiredInheritedUses(set attributeUseSet) error {
-	if b.mode != attributeMergeRestriction {
+	if b.wildcards.mode != derivationKindRestriction {
 		return nil
 	}
 	for _, use := range b.inherited {
@@ -354,11 +346,8 @@ func (b *attributeUseCompilation) finalUses() []attributeUse {
 }
 
 func (b *attributeUseCompilation) mergeUse(use attributeUse) error {
-	if b.mode == attributeMergeInvalid {
-		return xsderrors.InternalInvariant("invalid attribute merge mode", nil)
-	}
-	if b.mode > attributeMergeRestriction {
-		return xsderrors.InternalInvariant("unknown attribute merge mode", nil)
+	if !validDerivationKind(b.wildcards.mode) {
+		return xsderrors.InternalInvariant("unknown attribute derivation", nil)
 	}
 	if index, ok := b.seen[use.Name]; ok {
 		if sameAttributeUseComponent(use, b.uses[index]) {
@@ -382,7 +371,7 @@ func (b *attributeUseCompilation) mergeUse(use attributeUse) error {
 }
 
 func (b *attributeUseCompilation) addProhibition(name QName) {
-	if b.mode != attributeMergeRestriction {
+	if b.wildcards.mode != derivationKindRestriction {
 		return
 	}
 	if b.prohibited == nil {
@@ -397,7 +386,7 @@ func sameAttributeUseComponent(first, second attributeUse) bool {
 
 func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
 	index, inherited := b.inheritedIndex[use.Name]
-	if b.mode != attributeMergeRestriction {
+	if b.wildcards.mode != derivationKindRestriction {
 		if inherited && !sameAttributeUseComponent(use, b.inherited[index]) {
 			return xsderrors.SchemaCompile(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 		}
@@ -420,10 +409,10 @@ func (b *attributeUseCompilation) validateRestrictedUse(base, use attributeUse) 
 }
 
 func (b *attributeUseCompilation) inheritedWildcardAllows(name QName) bool {
-	if b.inheritedWildcard == NoWildcard {
+	if b.wildcards.inheritedWildcard == NoWildcard {
 		return false
 	}
-	wildcard, ok := wildcardByID(b.compiler.rt.Wildcards, b.inheritedWildcard)
+	wildcard, ok := wildcardByID(b.compiler.rt.Wildcards, b.wildcards.inheritedWildcard)
 	return ok && wildcardAllowsNamespace(wildcard, name.Namespace)
 }
 
@@ -665,7 +654,7 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	defer scope.leave(&err)
 	c.compilingAttrGrp[q] = true
 	defer delete(c.compilingAttrGrp, q)
-	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), nil, NoWildcard, attributeMergeDirect)
+	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), nil, NoWildcard, derivationKindNone)
 	if err != nil {
 		return noAttributeUseSet, err
 	}

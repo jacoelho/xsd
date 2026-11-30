@@ -8,23 +8,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestAttributeWildcardDerivationValidity(t *testing.T) {
-	t.Parallel()
-
-	for _, kind := range []attributeWildcardDerivation{
-		attributeWildcardNone,
-		attributeWildcardRestriction,
-		attributeWildcardExtension,
-	} {
-		if !validAttributeWildcardDerivation(kind) {
-			t.Fatalf("ValidAttributeWildcardDerivation(%d) = false", kind)
-		}
-	}
-	if validAttributeWildcardDerivation(attributeWildcardDerivation(99)) {
-		t.Fatal("invalid attribute wildcard derivation was accepted")
-	}
-}
-
 func TestAttributeUseRead(t *testing.T) {
 	t.Parallel()
 
@@ -380,67 +363,67 @@ func TestValidateAttributeWildcardProvenance(t *testing.T) {
 	}{
 		{
 			name:  "none matches declared wildcard",
-			state: attributeWildcardUseSet(declaredID, NoWildcard, declaredID, attributeWildcardNone),
+			state: attributeWildcardUseSet(declaredID, NoWildcard, declaredID, derivationKindNone),
 		},
 		{
 			name:    "none rejects base provenance",
-			state:   attributeWildcardUseSet(declaredID, baseID, declaredID, attributeWildcardNone),
+			state:   attributeWildcardUseSet(declaredID, baseID, declaredID, derivationKindNone),
 			wantErr: "attribute wildcard does not match declared wildcard",
 		},
 		{
 			name:  "restriction keeps declared subset",
-			state: attributeWildcardUseSet(declaredID, baseID, declaredID, attributeWildcardRestriction),
+			state: attributeWildcardUseSet(declaredID, baseID, declaredID, derivationKindRestriction),
 		},
 		{
 			name:    "restriction rejects non-subset",
-			state:   attributeWildcardUseSet(baseID, declaredID, baseID, attributeWildcardRestriction),
+			state:   attributeWildcardUseSet(baseID, declaredID, baseID, derivationKindRestriction),
 			wantErr: "attribute wildcard restriction does not match provenance",
 		},
 		{
 			name:    "restriction rejects missing base",
-			state:   attributeWildcardUseSet(declaredID, NoWildcard, declaredID, attributeWildcardRestriction),
+			state:   attributeWildcardUseSet(declaredID, NoWildcard, declaredID, derivationKindRestriction),
 			wantErr: "attribute wildcard restriction has no base wildcard",
 		},
 		{
 			name:    "restriction rejects undeclared wildcard",
-			state:   attributeWildcardUseSet(declaredID, NoWildcard, NoWildcard, attributeWildcardRestriction),
+			state:   attributeWildcardUseSet(declaredID, NoWildcard, NoWildcard, derivationKindRestriction),
 			wantErr: "attribute wildcard restriction stores undeclared wildcard",
 		},
 		{
 			name:  "extension inherits base when no declared wildcard",
-			state: attributeWildcardUseSet(baseID, baseID, NoWildcard, attributeWildcardExtension),
+			state: attributeWildcardUseSet(baseID, baseID, NoWildcard, derivationKindExtension),
 		},
 		{
 			name:  "extension uses declared wildcard when no base wildcard",
-			state: attributeWildcardUseSet(declaredID, NoWildcard, declaredID, attributeWildcardExtension),
+			state: attributeWildcardUseSet(declaredID, NoWildcard, declaredID, derivationKindExtension),
 		},
 		{
 			name:  "extension validates stored union",
-			state: attributeWildcardUseSet(unionID, baseID, declaredID, attributeWildcardExtension),
+			state: attributeWildcardUseSet(unionID, baseID, declaredID, derivationKindExtension),
 		},
 		{
 			name:    "extension rejects wrong union",
-			state:   attributeWildcardUseSet(declaredID, baseID, declaredID, attributeWildcardExtension),
+			state:   attributeWildcardUseSet(declaredID, baseID, declaredID, derivationKindExtension),
 			wantErr: "attribute wildcard extension does not match provenance",
 		},
 		{
 			name:    "invalid wildcard id",
-			state:   attributeWildcardUseSet(WildcardID(99), NoWildcard, NoWildcard, attributeWildcardNone),
+			state:   attributeWildcardUseSet(WildcardID(99), NoWildcard, NoWildcard, derivationKindNone),
 			wantErr: "attribute use set references invalid wildcard",
 		},
 		{
 			name:    "invalid base id",
-			state:   attributeWildcardUseSet(NoWildcard, WildcardID(99), NoWildcard, attributeWildcardNone),
+			state:   attributeWildcardUseSet(NoWildcard, WildcardID(99), NoWildcard, derivationKindNone),
 			wantErr: "attribute use set references invalid base wildcard",
 		},
 		{
 			name:    "invalid declared id",
-			state:   attributeWildcardUseSet(NoWildcard, NoWildcard, WildcardID(99), attributeWildcardNone),
+			state:   attributeWildcardUseSet(NoWildcard, NoWildcard, WildcardID(99), derivationKindNone),
 			wantErr: "attribute use set references invalid declared wildcard",
 		},
 		{
 			name:    "invalid derivation",
-			state:   attributeWildcardUseSet(NoWildcard, NoWildcard, NoWildcard, attributeWildcardDerivation(99)),
+			state:   attributeWildcardUseSet(NoWildcard, NoWildcard, NoWildcard, derivationKind(99)),
 			wantErr: "attribute use set has invalid wildcard derivation",
 		},
 	}
@@ -466,17 +449,17 @@ func TestValidateAttributeWildcardDerivation(t *testing.T) {
 	t.Parallel()
 
 	const baseID WildcardID = 1
-	base := attributeWildcardUseSet(baseID, NoWildcard, NoWildcard, attributeWildcardNone)
-	derived := attributeWildcardUseSet(baseID, baseID, NoWildcard, attributeWildcardExtension)
-	if err := validateAttributeWildcardDerivation(base, derived, attributeWildcardExtension); err != nil {
+	base := attributeWildcardUseSet(baseID, NoWildcard, NoWildcard, derivationKindNone)
+	derived := attributeWildcardUseSet(baseID, baseID, NoWildcard, derivationKindExtension)
+	if err := validateAttributeWildcardDerivation(base, derived, derivationKindExtension); err != nil {
 		t.Fatalf("ValidateAttributeWildcardDerivation() error = %v", err)
 	}
-	if err := validateAttributeWildcardDerivation(base, derived, attributeWildcardRestriction); err == nil ||
+	if err := validateAttributeWildcardDerivation(base, derived, derivationKindRestriction); err == nil ||
 		!strings.Contains(err.Error(), "attribute wildcard derivation does not match owning type") {
 		t.Fatalf("ValidateAttributeWildcardDerivation() wrong derivation error = %v", err)
 	}
 	derived.WildcardBase = NoWildcard
-	if err := validateAttributeWildcardDerivation(base, derived, attributeWildcardExtension); err == nil ||
+	if err := validateAttributeWildcardDerivation(base, derived, derivationKindExtension); err == nil ||
 		!strings.Contains(err.Error(), "attribute wildcard base does not match owning type") {
 		t.Fatalf("ValidateAttributeWildcardDerivation() wrong base error = %v", err)
 	}
@@ -705,7 +688,7 @@ func TestValidateAttributeUseSetRestriction(t *testing.T) {
 		Wildcard:         derivedWildcard,
 		WildcardBase:     baseWildcard,
 		WildcardDeclared: derivedWildcard,
-		WildcardDerive:   attributeWildcardRestriction,
+		WildcardDerive:   derivationKindRestriction,
 	}
 	tests := []struct {
 		name         string
@@ -713,7 +696,7 @@ func TestValidateAttributeUseSetRestriction(t *testing.T) {
 		derived      []attributeUse
 		baseState    attributeUseSet
 		derivedState attributeUseSet
-		binding      attributeWildcardBinding
+		provenance   derivationKind
 	}{
 		{
 			name:         "valid restriction without wildcard binding",
@@ -726,7 +709,7 @@ func TestValidateAttributeUseSetRestriction(t *testing.T) {
 			derived:      derived,
 			baseState:    baseState,
 			derivedState: derivedState,
-			binding:      attributeWildcardBound,
+			provenance:   derivationKindRestriction,
 		},
 		{
 			name: "missing required base use",
@@ -772,16 +755,8 @@ func TestValidateAttributeUseSetRestriction(t *testing.T) {
 			derived:      derived,
 			baseState:    baseState,
 			derivedState: attributeUseSet{Wildcard: derivedWildcard, WildcardBase: baseWildcard, WildcardDeclared: derivedWildcard},
-			binding:      attributeWildcardBound,
+			provenance:   derivationKindRestriction,
 			wantErr:      "attribute wildcard derivation does not match owning type",
-		},
-		{
-			name:         "invalid wildcard binding",
-			derived:      derived,
-			baseState:    baseState,
-			derivedState: derivedState,
-			binding:      attributeWildcardBinding(99),
-			wantErr:      "attribute wildcard binding is invalid",
 		},
 	}
 	for _, tt := range tests {
@@ -794,7 +769,7 @@ func TestValidateAttributeUseSetRestriction(t *testing.T) {
 			derivedSet := tt.derivedState
 			derivedSet.Uses = tt.derived
 			derivedSet.Index = attributeUseIndexForTest(t, tt.derived)
-			err := validateAttributeUseSetRestriction(rt.build(), baseSet, derivedSet, tt.binding)
+			err := validateAttributeUseSetRestriction(rt.build(), baseSet, derivedSet, tt.provenance)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("ValidateAttributeUseSetRestriction() error = %v", err)
@@ -1001,7 +976,7 @@ func attributeUseSetIDFixture(t *testing.T) (*schemaBuild, []namedSimpleType) {
 	return build, []namedSimpleType{{name: "ID", id: id}, {name: "list of ID", id: list}, {name: "union with ID", id: union}}
 }
 
-func attributeWildcardUseSet(wildcard, base, declared WildcardID, derivation attributeWildcardDerivation) attributeUseSet {
+func attributeWildcardUseSet(wildcard, base, declared WildcardID, derivation derivationKind) attributeUseSet {
 	return attributeUseSet{
 		Wildcard:         wildcard,
 		WildcardBase:     base,

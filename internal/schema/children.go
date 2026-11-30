@@ -103,19 +103,6 @@ func checkedChildOrder(order childOrder) childOrder {
 	return order
 }
 
-// contentDerivationKind identifies the xs:extension/xs:restriction choice in a
-// simpleContent or complexContent container.
-type contentDerivationKind uint8
-
-const (
-	// contentDerivationNone represents a missing or invalid derivation child.
-	contentDerivationNone contentDerivationKind = iota
-	// contentDerivationExtension represents an xs:extension derivation child.
-	contentDerivationExtension
-	// contentDerivationRestriction represents an xs:restriction derivation child.
-	contentDerivationRestriction
-)
-
 var simpleTypeChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{

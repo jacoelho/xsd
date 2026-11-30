@@ -33,28 +33,24 @@ func TestCheckSimpleTypeFinalAllows(t *testing.T) {
 		name       string
 		final      DerivationMask
 		derivation DerivationMask
-		role       simpleTypeFinalRole
 		msg        string
 	}{
 		{
 			name:       "restriction",
 			final:      DerivationRestriction,
 			derivation: DerivationRestriction,
-			role:       simpleTypeFinalBaseRestriction,
 			msg:        "base simple type final blocks restriction",
 		},
 		{
 			name:       "list",
 			final:      derivationList,
 			derivation: derivationList,
-			role:       simpleTypeFinalListItem,
 			msg:        "item simple type final blocks list",
 		},
 		{
 			name:       "union",
 			final:      derivationUnion,
 			derivation: derivationUnion,
-			role:       simpleTypeFinalUnionMember,
 			msg:        "member simple type final blocks union",
 		},
 	}
@@ -62,10 +58,10 @@ func TestCheckSimpleTypeFinalAllows(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if err := checkSimpleTypeFinalAllows(0, tt.derivation, tt.role); err != nil {
+			if err := checkSimpleTypeFinalAllows(0, tt.derivation); err != nil {
 				t.Fatalf("CheckSimpleTypeFinalAllows(allowed) error = %v", err)
 			}
-			err := checkSimpleTypeFinalAllows(tt.final, tt.derivation, tt.role)
+			err := checkSimpleTypeFinalAllows(tt.final, tt.derivation)
 			expectCompileDiagnostic(t, err, xsderrors.CodeSchemaReference, tt.msg)
 		})
 	}

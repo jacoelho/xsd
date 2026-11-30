@@ -349,7 +349,7 @@ func (c *compiler) compileDirectComplexType(ctx *schemaSetDocument, owner comple
 		return complexTypeMetadata{}, err
 	}
 	ct.ContentKind = content.variety
-	attrs, err := c.compileAttributeUses(ctx, n, nil, NoWildcard, attributeMergeDirect)
+	attrs, err := c.compileAttributeUses(ctx, n, nil, NoWildcard, derivationKindNone)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -373,12 +373,12 @@ func (c *compiler) compileComplexContent(ctx *schemaSetDocument, owner complexTy
 	return c.compileComplexContentDerivation(ctx, owner, source.node, source.kind, ct, mixedKind)
 }
 
-func (c *compiler) compileComplexContentDerivation(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, kind contentDerivationKind, ct complexTypeMetadata, mixedKind complexContentVariety) (complexTypeMetadata, error) {
+func (c *compiler) compileComplexContentDerivation(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, kind derivationKind, ct complexTypeMetadata, mixedKind complexContentVariety) (complexTypeMetadata, error) {
 	baseID, base, err := c.complexContentBase(ctx, child)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	extension := kind == contentDerivationExtension
+	extension := kind == derivationKindExtension
 	if err := validateMixedDerivationAt(child, base, kind, mixedKind); err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -412,7 +412,7 @@ func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *sch
 
 func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID ComplexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
 	base := c.rt.complexType(baseID)
-	if err := checkComplexTypeFinalAllows(base.Final, DerivationExtension, complexTypeFinalBaseExtension); err != nil {
+	if err := checkComplexTypeFinalAllows(base.Final, derivationKindExtension); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
 	ct.Derivation = derivationKindExtension
@@ -433,7 +433,7 @@ func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner 
 	}
 	ct.Content, ct.ContentKind = content.model, content.variety
 	baseUses, baseWildcard := c.rt.attributeUsesAndWildcardForCompilation(base.Attrs)
-	attrs, err := c.compileAttributeUses(ctx, child, baseUses, baseWildcard, attributeMergeExtension)
+	attrs, err := c.compileAttributeUses(ctx, child, baseUses, baseWildcard, derivationKindExtension)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -517,7 +517,7 @@ func (c *compiler) extensionContentType(owner ComplexTypeID, base complexTypeMet
 	return effectiveContent{model: id, variety: effective.variety}, nil
 }
 
-func validateMixedDerivationAt(child *schemaNode, base complexTypeMetadata, derivation contentDerivationKind, mixedKind complexContentVariety) error {
+func validateMixedDerivationAt(child *schemaNode, base complexTypeMetadata, derivation derivationKind, mixedKind complexContentVariety) error {
 	if err := checkComplexContentMixedDerivationBase(base, derivation, mixedKind); err != nil {
 		return withSchemaCompileLocation(child, err)
 	}
@@ -525,7 +525,7 @@ func validateMixedDerivationAt(child *schemaNode, base complexTypeMetadata, deri
 }
 
 func (c *compiler) compileComplexContentRestriction(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct, base complexTypeMetadata, mixedKind complexContentVariety) (complexTypeMetadata, error) {
-	if err := checkComplexTypeFinalAllows(base.Final, DerivationRestriction, complexTypeFinalBaseRestriction); err != nil {
+	if err := checkComplexTypeFinalAllows(base.Final, derivationKindRestriction); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
 	if err := checkComplexContentRestrictionBase(base); err != nil {
@@ -543,7 +543,7 @@ func (c *compiler) compileComplexContentRestriction(ctx *schemaSetDocument, owne
 		return complexTypeMetadata{}, err
 	}
 	baseUses, baseWildcard := c.rt.attributeUsesAndWildcardForCompilation(base.Attrs)
-	attrs, err := c.compileAttributeUses(ctx, child, baseUses, baseWildcard, attributeMergeRestriction)
+	attrs, err := c.compileAttributeUses(ctx, child, baseUses, baseWildcard, derivationKindRestriction)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -580,7 +580,7 @@ func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexType
 		return complexTypeMetadata{}, err
 	}
 	inheritedUses, inheritedWildcard := c.rt.attributeUsesAndWildcardForCompilation(ct.Attrs)
-	attrs, err := c.compileAttributeUses(ctx, source.child, inheritedUses, inheritedWildcard, derivation.mergeMode)
+	attrs, err := c.compileAttributeUses(ctx, source.child, inheritedUses, inheritedWildcard, derivation.kind)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -602,13 +602,12 @@ func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexType
 type simpleContentSource struct {
 	child *schemaNode
 	base  QName
-	kind  contentDerivationKind
+	kind  derivationKind
 }
 
 type simpleContentDerivation struct {
-	textType  SimpleTypeID
-	mergeMode attributeMergeMode
-	kind      derivationKind
+	textType SimpleTypeID
+	kind     derivationKind
 }
 
 func (c *compiler) resolveSimpleContentSource(ctx *schemaSetDocument, n *schemaNode) (simpleContentSource, error) {
@@ -629,22 +628,14 @@ func (c *compiler) resolveSimpleContentSource(ctx *schemaSetDocument, n *schemaN
 }
 
 func (c *compiler) compileSimpleContentDerivation(ctx *schemaSetDocument, source simpleContentSource, textType SimpleTypeID) (simpleContentDerivation, error) {
-	if source.kind != contentDerivationRestriction {
-		return simpleContentDerivation{
-			textType:  textType,
-			mergeMode: attributeMergeExtension,
-			kind:      derivationKindExtension,
-		}, nil
+	if source.kind != derivationKindRestriction {
+		return simpleContentDerivation{textType: textType, kind: source.kind}, nil
 	}
 	restricted, err := c.compileSimpleContentRestrictionType(ctx, source.child, textType)
-	return simpleContentDerivation{
-		textType:  restricted,
-		mergeMode: attributeMergeRestriction,
-		kind:      derivationKindRestriction,
-	}, err
+	return simpleContentDerivation{textType: restricted, kind: source.kind}, err
 }
 
-func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind contentDerivationKind, baseQName QName, ct complexTypeMetadata) (complexTypeMetadata, SimpleTypeID, error) {
+func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind derivationKind, baseQName QName, ct complexTypeMetadata) (complexTypeMetadata, SimpleTypeID, error) {
 	if err := checkSimpleContentSimpleBase(kind); err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
@@ -659,7 +650,7 @@ func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind conten
 	return ct, simpleID, nil
 }
 
-func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind contentDerivationKind, baseQName QName, ct complexTypeMetadata) (complexTypeMetadata, SimpleTypeID, error) {
+func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind derivationKind, baseQName QName, ct complexTypeMetadata) (complexTypeMetadata, SimpleTypeID, error) {
 	if !c.complexTypeQNameKnown(baseQName) {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, simpleContentComplexBaseMissingError())
 	}
@@ -671,17 +662,8 @@ func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind conte
 	if err := checkSimpleContentDerivationBase(c.contentAnalysis, base, kind); err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
-	switch kind {
-	case contentDerivationNone:
-		return complexTypeMetadata{}, NoSimpleType, xsderrors.InternalInvariant("simpleContent complex base derivation missing", nil)
-	case contentDerivationExtension:
-		if err := checkComplexTypeFinalAllows(base.Final, DerivationExtension, complexTypeFinalBaseExtension); err != nil {
-			return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
-		}
-	case contentDerivationRestriction:
-		if err := checkComplexTypeFinalAllows(base.Final, DerivationRestriction, complexTypeFinalBaseRestriction); err != nil {
-			return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
-		}
+	if err := checkComplexTypeFinalAllows(base.Final, kind); err != nil {
+		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
 	ct.Base = complexRef(baseComplex)
 	ct.Attrs = base.Attrs
@@ -719,7 +701,7 @@ func (c *compiler) compileSimpleContentFacetRestriction(parent *schemaNode, base
 	if err := checkSimpleRestrictionBase(baseID, valuepkg.AnySimpleTypeID); err != nil {
 		return NoSimpleType, withSchemaCompileLocation(first, err)
 	}
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction, simpleTypeFinalBaseRestriction); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
 		return NoSimpleType, withSchemaCompileLocation(first, err)
 	}
 	st, err := c.rt.derivedSimpleType(baseID, noQName())
