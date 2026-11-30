@@ -2,7 +2,6 @@
 package format
 
 import (
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -113,25 +112,6 @@ func readerError(err error, limits Options) error {
 	if limit, ok := xmlstream.LimitOf(err); ok {
 		return formatReaderLimitErr(limit, err, limits)
 	}
-	if failure, ok := xmlstream.DocumentFailureOf(err); ok {
-		return documentFailureError(failure, err)
-	}
-	return err
-}
-
-func documentFailureError(failure xmlstream.DocumentFailure, err error) error {
-	switch failure {
-	case xmlstream.DocumentNoRoot:
-		return errors.New("XML document has no root element")
-	case xmlstream.DocumentCDATAOutsideRoot:
-		return errors.New("CDATA section outside root element")
-	case xmlstream.DocumentReferenceOutsideRoot:
-		return errors.New("reference outside root element")
-	case xmlstream.DocumentTextOutsideRoot:
-		return errors.New("text outside root element")
-	case xmlstream.DocumentMultipleRoots, xmlstream.DocumentUnclosedElements:
-		return err
-	}
 	return err
 }
 
@@ -238,12 +218,11 @@ func (w *maxBytesWriter) record(want, n int, err, limitErr error) (int, error) {
 // formatAnalysis is the only formatter stage that counts processed nodes and
 // drives Reader admission. Rendering consumes only its complete tape.
 type formatAnalysis struct {
-	reader   *xmlstream.Reader
-	stack    []analysisFrame
-	tape     []formatEvent
-	nodes    int
-	maxNodes int
-	limits   Options
+	reader *xmlstream.Reader
+	stack  []analysisFrame
+	tape   []formatEvent
+	nodes  int
+	limits Options
 }
 
 type formatEvent struct {
@@ -260,7 +239,6 @@ type formatEvent struct {
 
 type analysisFrame struct {
 	handle              xmlstream.Handle
-	name                xml.Name
 	startEvent          int
 	preserve            bool
 	hasElement          bool
@@ -286,7 +264,7 @@ func analyze(input string, limits Options) ([]formatEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := formatAnalysis{reader: reader, limits: limits, maxNodes: limits.MaxNodes}
+	a := formatAnalysis{reader: reader, limits: limits}
 	if err := a.format(); err != nil {
 		reader.Detach()
 		return nil, err
@@ -299,7 +277,10 @@ func (a *formatAnalysis) format() error {
 	for {
 		tok, err := a.reader.Next()
 		if xmlstream.IsEOF(err) {
-			return a.finishEOF()
+			if completeErr := a.reader.Complete(); completeErr != nil {
+				return a.readerError(completeErr)
+			}
+			return nil
 		}
 		if err != nil {
 			return a.readerError(err)
@@ -308,17 +289,6 @@ func (a *formatAnalysis) format() error {
 			return err
 		}
 	}
-}
-
-func (a *formatAnalysis) finishEOF() error {
-	err := a.reader.Complete()
-	if err == nil {
-		return nil
-	}
-	if failure, _ := xmlstream.DocumentFailureOf(err); failure == xmlstream.DocumentUnclosedElements && len(a.stack) > 0 {
-		return fmt.Errorf("unexpected EOF before end element </%s>", xmlQName(a.stack[len(a.stack)-1].name))
-	}
-	return a.readerError(err)
 }
 
 //nolint:gocognit // This dispatch owns one state transition per validated XML token.
@@ -380,7 +350,6 @@ func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
 	}
 	a.stack = append(a.stack, analysisFrame{
 		handle:     handle,
-		name:       tok.Start.Name,
 		startEvent: startEvent,
 		preserve:   preserve,
 	})
@@ -421,7 +390,7 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 }
 
 func (a *formatAnalysis) appendNode() error {
-	if a.maxNodes > 0 && a.nodes+1 > a.maxNodes {
+	if a.nodes+1 > a.limits.MaxNodes {
 		return errors.New("XML node limit exceeded")
 	}
 	a.nodes++
@@ -622,11 +591,4 @@ func xmlAttributeEscape(b byte) string {
 	default:
 		return ""
 	}
-}
-
-func xmlQName(name xml.Name) string {
-	if name.Space == "" {
-		return name.Local
-	}
-	return name.Space + ":" + name.Local
 }

@@ -184,7 +184,7 @@ func TestFormatXMLDataReportsTheFormatterMessage(t *testing.T) {
 		message string
 	}{
 		{name: "mismatched end tag", xml: `<root><v>1</root>`, message: `end element "root" does not match start element "v"`},
-		{name: "unclosed element", xml: "<root>\n", message: "unexpected EOF before end element </root>"},
+		{name: "unclosed element", xml: "<root>\n", message: "XML document has unclosed elements"},
 		{name: "DTD after a comment", xml: "<!-- c -->\n<!DOCTYPE root><root/>", message: "DTD declarations are not supported"},
 		{name: "depth limit", xml: strings.Repeat("<a>", 4097), message: "MaxDepth=4096 exceeded: XML nesting depth limit exceeded"},
 	} {

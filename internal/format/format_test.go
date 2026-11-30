@@ -649,7 +649,7 @@ func TestFormatXMLRejectsCDATAOutsideRoot(t *testing.T) {
 			if err == nil {
 				t.Fatal("XMLWithOptions() succeeded")
 			}
-			if !strings.Contains(err.Error(), "CDATA section outside root element") {
+			if err.Error() != "CDATA outside the document element" {
 				t.Fatalf("XMLWithOptions() error = %v", err)
 			}
 		})
@@ -686,7 +686,7 @@ func TestFormatXMLRejectsTextOutsideRoot(t *testing.T) {
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
-	if !strings.Contains(err.Error(), "text outside root element") {
+	if err.Error() != "character data outside the document element" {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
 }
@@ -698,7 +698,7 @@ func TestFormatXMLRejectsEmptyAndUnclosedDocuments(t *testing.T) {
 		want  string
 	}{
 		{name: "empty", input: "", want: "XML document has no root element"},
-		{name: "unclosed", input: "<root>", want: "unexpected EOF before end element </root>"},
+		{name: "unclosed", input: "<root>", want: "XML document has unclosed elements"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1124,7 +1124,7 @@ func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 	for _, input := range []string{`&#32;<root/>`, `<root/>&#x20;`, " \t&#9;\n<root/>"} {
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{})
-		if err == nil || !strings.Contains(err.Error(), "reference outside") || out.Len() != 0 {
+		if err == nil || err.Error() != "character reference outside the document element" || out.Len() != 0 {
 			t.Fatalf("XML(%q) = %v, output %q; want a reference outside the root rejected with no output", input, err, out.String())
 		}
 	}
