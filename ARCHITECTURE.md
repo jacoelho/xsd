@@ -578,7 +578,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   compile-time evaluation through `Builder.Validate`,
   `Builder.AdmitBoundLiteral` or `Builder.Complete` charges it, including a
   facet literal's base-type check. There is no uncharged evaluation path, so `MaxSchemaTotalPatternWork` bounds all
-  compile-time pattern matching. A facet literal can be charged for its
+  compile-time pattern matching. The builder also owns the matcher storage
+  (`value.Scratch`) of those evaluations, sized by the largest pattern matched
+  and discarded with the builder, so a literal allocates none of its own. A
+  facet literal can be charged for its
   base-type check and again when facet compilation re-evaluates it; a value
   constraint is charged once. Publication audits element and attribute value
   constraints structurally (shape, QName context, resolved-name proof

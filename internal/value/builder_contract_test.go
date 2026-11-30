@@ -103,7 +103,7 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 				if err := builder.Complete(target, atomic); err != nil {
 					t.Fatalf("Complete() retry error = %v", err)
 				}
-				got, err := builder.Validate(target, "x", value.Resolver{}, value.NeedCanonical, nil)
+				got, err := builder.Validate(target, "x", value.Resolver{}, value.NeedCanonical)
 				if err != nil || got.CanonicalText() != "x" {
 					t.Fatalf("Validate() after retry = %q, %v, want x, nil", got.CanonicalText(), err)
 				}

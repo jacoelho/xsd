@@ -133,7 +133,7 @@ func (c *compiler) validateValue(id SimpleTypeID, lexical string, resolve value.
 	if resolve != nil {
 		resolver.QName = recorder.resolveQName
 	}
-	validated, err := c.ensureValueBuilder().Validate(id, lexical, resolver, needs, nil)
+	validated, err := c.ensureValueBuilder().Validate(id, lexical, resolver, needs)
 	return validated, recorder.names, err
 }
 

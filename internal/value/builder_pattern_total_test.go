@@ -40,10 +40,10 @@ func TestBuilderValidateChargesAggregatePatternAccount(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: patternTotalUnit})
 	id := patternItemType(t, builder)
 	input := strings.Repeat("a", 1_000)
-	if _, err := builder.Validate(id, input, value.Resolver{}, 0, nil); err != nil {
+	if _, err := builder.Validate(id, input, value.Resolver{}, 0); err != nil {
 		t.Fatalf("first Validate() error = %v", err)
 	}
-	_, err := builder.Validate(id, input, value.Resolver{}, 0, nil)
+	_, err := builder.Validate(id, input, value.Resolver{}, 0)
 	if !errors.Is(err, value.ErrPatternTotalLimit) || errors.Is(err, value.ErrPatternLimit) {
 		t.Fatalf("second Validate() error = %v, want ErrPatternTotalLimit and not ErrPatternLimit", err)
 	}

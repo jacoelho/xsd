@@ -706,7 +706,7 @@ func TestIncrementalBuilderValidatesCompletedTypesBeforeSeal(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = b.Validate(base, "2", Resolver{}, NeedCanonical, nil); err != nil {
+	if _, err = b.Validate(base, "2", Resolver{}, NeedCanonical); err != nil {
 		t.Fatalf("Validate completed base = %v", err)
 	}
 	if err = b.Complete(derived, TypeSpec{
@@ -715,7 +715,7 @@ func TestIncrementalBuilderValidatesCompletedTypesBeforeSeal(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = b.Validate(derived, "2", Resolver{}, 0, nil); err != nil {
+	if _, err = b.Validate(derived, "2", Resolver{}, 0); err != nil {
 		t.Fatalf("Validate completed derived = %v", err)
 	}
 	p, err := sealAll(b)

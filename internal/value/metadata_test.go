@@ -108,7 +108,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	if !viewValid || view.Variety != Atomic || view.Primitive != PrimitiveString || view.Whitespace != WhitespacePreserve {
 		t.Fatalf("completed TypeView() = %#v, %v; want atomic string with preserved whitespace", view, viewValid)
 	}
-	if _, validateErr := builder.Validate(id, "value", Resolver{}, 0, nil); validateErr != nil {
+	if _, validateErr := builder.Validate(id, "value", Resolver{}, 0); validateErr != nil {
 		t.Fatalf("builder Validate() = %v", validateErr)
 	}
 	program, err := sealAll(builder)
@@ -125,7 +125,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	if completionErr := builder.Complete(id, spec); !errors.Is(completionErr, ErrMetadata) {
 		t.Fatalf("Complete after SealKeeping = %v; want ErrMetadata", completionErr)
 	}
-	if _, validationErr := builder.Validate(id, "x", Resolver{}, NeedCanonical, nil); !errors.Is(validationErr, ErrMetadata) {
+	if _, validationErr := builder.Validate(id, "x", Resolver{}, NeedCanonical); !errors.Is(validationErr, ErrMetadata) {
 		t.Fatalf("Builder Validate after SealKeeping = %v; want ErrMetadata", validationErr)
 	}
 	if repeated, sealErr := sealAll(builder); repeated != nil || !errors.Is(sealErr, ErrMetadata) {

@@ -327,13 +327,13 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if _, available := builder.InputRequirements(derived); available {
 		t.Fatal("failed completion made input requirements available")
 	}
-	if _, err := builder.Validate(derived, "10", Resolver{}, 0, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := builder.Validate(derived, "10", Resolver{}, 0); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("Validate incomplete type = %v, want ErrMetadata", err)
 	}
 	if _, err := sealAll(builder); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("SealKeeping incomplete builder = %v, want ErrMetadata", err)
 	}
-	if got, err := builder.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical, nil); err != nil || got.CanonicalText() != "unchanged" {
+	if got, err := builder.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "unchanged" {
 		t.Fatalf("completed neighbor after failed SealKeeping = %q, %v", got.CanonicalText(), err)
 	}
 	baseSpec := TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: FacetSpec{MinInclusive: BoundFacet{Present: true, LiteralSpec: LiteralSpec{Lexical: "10", Type: NoType}}}}
@@ -380,10 +380,10 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	spec.Union[0] = builtinDecimal
 	spec.Facets.Patterns[0][0] = replacement
 	spec.Facets.Enumeration[0].Lexical = "false"
-	if got, err := builder.Validate(id, "true", Resolver{}, NeedCanonical, nil); err != nil || got.CanonicalText() != "true" {
+	if got, err := builder.Validate(id, "true", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("builder original value = canonical %q error %v, want true", got.CanonicalText(), err)
 	}
-	if _, err := builder.Validate(id, "false", Resolver{}, 0, nil); !errors.Is(err, ErrFacet) {
+	if _, err := builder.Validate(id, "false", Resolver{}, 0); !errors.Is(err, ErrFacet) {
 		t.Fatalf("builder replacement value = %v, want ErrFacet", err)
 	}
 	program, err := sealAll(builder)

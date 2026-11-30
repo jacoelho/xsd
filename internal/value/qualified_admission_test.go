@@ -156,7 +156,7 @@ func TestQualifiedValueExternalAdmissionPrecedesResolution(t *testing.T) {
 				resolver := Resolver{QName: func(string) (ExpandedName, bool) { calls++; return ExpandedName{Local: "item"}, true }}
 				var err error
 				if builderAPI {
-					_, err = builder.Validate(builtinQName, input.text, resolver, 0, nil)
+					_, err = builder.Validate(builtinQName, input.text, resolver, 0)
 				} else {
 					p, sealErr := sealAll(builder)
 					if sealErr != nil {
@@ -188,7 +188,7 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 			return ExpandedName{Namespace: "urn:test", Local: "item"}, true
 		}}
 		for range 2 {
-			got, err := builder.Validate(builtinQName, "p:item", resolver, 0, nil)
+			got, err := builder.Validate(builtinQName, "p:item", resolver, 0)
 			if work == 6 {
 				if !errors.Is(err, ErrLimit) {
 					t.Fatalf("builder below boundary = %v, want ErrLimit", err)

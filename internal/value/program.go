@@ -100,7 +100,8 @@ const (
 )
 
 // Builder completes dependency-ordered type definitions. It is single-owner and is discarded
-// after SealKeeping; no source specs or resolver closures enter Program.
+// after SealKeeping; no source specs, resolver closures or matcher storage
+// enter Program.
 //
 // The base, list item and union members of a committed type are committed
 // types, and those references form no cycle: Complete commits a type only
@@ -119,6 +120,9 @@ type Builder struct {
 	maxPatternWork      uint64
 	// patternTotal is the only compile-time pattern account; Validate and Complete charge every evaluation to it.
 	patternTotal PatternAccount
+	// scratch is the matcher storage of every evaluation the builder runs, so
+	// a literal allocates none of its own.
+	scratch      Scratch
 	prepaidSlots int
 	// issued counts every user-type ID Reserve has issued, including IDs
 	// Truncate removed, so removal never raises the MaxTypes headroom.
@@ -330,7 +334,7 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 			b.storageUsed -= charge
 		}
 	}()
-	inherited, err := b.program.compileFacets(id, spec.Facets, b.constructionLimits())
+	inherited, err := b.program.compileFacets(id, spec.Facets, b.constructionLimits(), &b.scratch)
 	if err != nil {
 		return err
 	}
@@ -848,7 +852,7 @@ func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
 // storage retained for entries inherited from its base. It evaluates all bound
 // and enumeration literals of the type under one fresh construction work
 // budget, and each literal starts its own pattern budget.
-func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLimits) (uint64, error) {
+func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLimits, scratch *Scratch) (uint64, error) {
 	budget, err := newEvaluationBudget(limits)
 	if err != nil {
 		return 0, err
@@ -862,7 +866,7 @@ func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLi
 	if sourceErr := validateFacetSource(*t, source, declared, own); sourceErr != nil {
 		return 0, sourceErr
 	}
-	if batchErr := p.compileFacetBatch(id, t, source, &own, &budget); batchErr != nil {
+	if batchErr := p.compileFacetBatch(id, t, source, &own, literalEvaluation{budget: &budget, scratch: scratch}); batchErr != nil {
 		return 0, batchErr
 	}
 	facets, inherited, err := p.inheritFacets(t, own)
@@ -895,11 +899,18 @@ func (p *Program) inheritFacets(t *typeDef, own facetProgram) (facetProgram, uin
 	return facets, inherited, nil
 }
 
-func (p *Program) compileFacetBatch(id TypeID, t *typeDef, source FacetSpec, own *facetProgram, budget *evaluationBudget) error {
-	if err := p.compileBounds(id, t, source, own, budget); err != nil {
+// literalEvaluation is the work budget and matcher storage that the facet
+// literals of one type share.
+type literalEvaluation struct {
+	budget  *evaluationBudget
+	scratch *Scratch
+}
+
+func (p *Program) compileFacetBatch(id TypeID, t *typeDef, source FacetSpec, own *facetProgram, literals literalEvaluation) error {
+	if err := p.compileBounds(id, t, source, own, literals); err != nil {
 		return err
 	}
-	return p.compileEnumeration(id, source, own, budget)
+	return p.compileEnumeration(id, source, own, literals)
 }
 
 // newFacetProgram starts the facet program of the declared facets. The
@@ -919,7 +930,7 @@ func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 	}
 }
 
-func (p *Program) compileBounds(id TypeID, t *typeDef, source FacetSpec, own *facetProgram, budget *evaluationBudget) error {
+func (p *Program) compileBounds(id TypeID, t *typeDef, source FacetSpec, own *facetProgram, literals literalEvaluation) error {
 	entries := []struct {
 		src       BoundFacet
 		lower     bool
@@ -934,7 +945,7 @@ func (p *Program) compileBounds(id TypeID, t *typeDef, source FacetSpec, own *fa
 		if !entry.src.Present {
 			continue
 		}
-		bound, err := p.compileBound(id, t, entry.src, budget)
+		bound, err := p.compileBound(id, t, entry.src, literals)
 		if err != nil {
 			return err
 		}
@@ -948,17 +959,18 @@ func (p *Program) compileBounds(id TypeID, t *typeDef, source FacetSpec, own *fa
 	return nil
 }
 
-func (p *Program) compileBound(id TypeID, t *typeDef, source BoundFacet, budget *evaluationBudget) (boundValue, error) {
+func (p *Program) compileBound(id TypeID, t *typeDef, source BoundFacet, literals literalEvaluation) (boundValue, error) {
 	literalType := source.Type
 	if literalType == NoType {
 		literalType = id
 	}
 	var v parsedValue
-	budget.beginPatternValue()
+	literals.budget.beginPatternValue()
 	normalized, err := p.eval(literalType, source.Lexical, evalOptions{
 		resolver:      source.Resolver,
 		enforceFacets: false,
-		work:          budget,
+		scratch:       literals.scratch,
+		work:          literals.budget,
 	}, &v)
 	if err != nil {
 		return boundValue{}, fmt.Errorf(msgBoundValue, source.Lexical, err)
@@ -969,7 +981,7 @@ func (p *Program) compileBound(id TypeID, t *typeDef, source BoundFacet, budget 
 	return newBoundValue(v.atom, normalized)
 }
 
-func (p *Program) compileEnumeration(id TypeID, source FacetSpec, own *facetProgram, budget *evaluationBudget) error {
+func (p *Program) compileEnumeration(id TypeID, source FacetSpec, own *facetProgram, literals literalEvaluation) error {
 	if len(source.Enumeration) == 0 {
 		return nil
 	}
@@ -985,13 +997,14 @@ func (p *Program) compileEnumeration(id TypeID, source FacetSpec, own *facetProg
 		// containing type's facets are skipped until its effective program is
 		// installed; evalUnion and evalListField still enforce child facets.
 		var v parsedValue
-		budget.beginPatternValue()
+		literals.budget.beginPatternValue()
 		_, err := p.eval(literalType, entry.Lexical, evalOptions{
 			resolver:           entry.Resolver,
 			needs:              NeedCanonical | NeedIdentity,
 			retainAllListItems: true,
 			enforceFacets:      false,
-			work:               budget,
+			scratch:            literals.scratch,
+			work:               literals.budget,
 		}, &v)
 		if err != nil {
 			return fmt.Errorf(msgEnumerationValue, entry.Lexical, err)

@@ -260,7 +260,7 @@ func TestEvaluationRequiresPatternAccount(t *testing.T) {
 
 func TestBuilderWithoutTotalPatternWorkRejectsLiterals(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 20})
-	if _, err := builder.Validate(builtinString, "x", Resolver{}, 0, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := builder.Validate(builtinString, "x", Resolver{}, 0); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("error = %v, want ErrMetadata", err)
 	}
 }

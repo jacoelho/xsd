@@ -528,7 +528,7 @@ func buildValueConstraint(t *testing.T, build *xsdSchema.SchemaBuild, id xsdSche
 			return ok && build.Notations[q]
 		},
 	}
-	validated, err := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(id, lexical, resolver, valuepkg.NeedCanonical|valuepkg.NeedIdentity, nil)
+	validated, err := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(id, lexical, resolver, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
 	if err != nil {
 		t.Fatalf("validate %q: %v", lexical, err)
 	}
@@ -627,7 +627,7 @@ func TestFreezeRejectsInconsistentValueConstraints(t *testing.T) {
 			if mismatch == "canonical" {
 				vc.Canonical = "other"
 			} else {
-				validated, err := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(valuepkg.BuiltinType(valuepkg.PrimitiveBoolean), "true", valuepkg.Resolver{}, valuepkg.NeedCanonical|valuepkg.NeedIdentity, nil)
+				validated, err := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(valuepkg.BuiltinType(valuepkg.PrimitiveBoolean), "true", valuepkg.Resolver{}, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
 				if err != nil {
 					t.Fatal(err)
 				}

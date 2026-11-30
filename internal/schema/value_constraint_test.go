@@ -330,7 +330,7 @@ func TestValidateValueConstraintShape(t *testing.T) {
 	rt := &schemaBuild{valueBuilder: b}
 	needs := valuepkg.NeedCanonical | valuepkg.NeedIdentity
 	valid := valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, valuepkg.PrimitiveString, "value")}
-	unionValue, err := b.Validate(unionID, "value", valuepkg.Resolver{}, needs, nil)
+	unionValue, err := b.Validate(unionID, "value", valuepkg.Resolver{}, needs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +484,7 @@ func TestValueConstraintNestedSharedUnionKeepsExactOwner(t *testing.T) {
 	left := makeUnion(shared)
 	right := makeUnion(shared)
 	outer := makeUnion(left, right)
-	cached, err := builder.Validate(outer, "owner-value", valuepkg.Resolver{}, valuepkg.NeedCanonical|valuepkg.NeedIdentity, nil)
+	cached, err := builder.Validate(outer, "owner-value", valuepkg.Resolver{}, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
 	if err != nil {
 		t.Fatal(err)
 	}

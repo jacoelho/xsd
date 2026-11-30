@@ -54,11 +54,11 @@ func TestBuilderValueValidationUsesFreshConstructionBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	for call := range 2 {
-		if _, err := builder.Validate(id, "x", Resolver{}, 0, nil); err != nil {
+		if _, err := builder.Validate(id, "x", Resolver{}, 0); err != nil {
 			t.Fatalf("Validate() call %d = %v", call+1, err)
 		}
 	}
-	if _, err := builder.Validate(id, "xx", Resolver{}, 0, nil); !errors.Is(err, ErrLimit) {
+	if _, err := builder.Validate(id, "xx", Resolver{}, 0); !errors.Is(err, ErrLimit) {
 		t.Fatalf("Validate() above construction work limit = %v, want ErrLimit", err)
 	}
 }

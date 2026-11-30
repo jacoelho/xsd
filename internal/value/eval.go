@@ -215,13 +215,13 @@ func (p *Program) ValidateAdmitted(id TypeID, lexical string, resolver Resolver,
 // published callers use Program.Validate. Every call charges the builder's
 // aggregate pattern account (BuilderOptions.MaxTotalPatternWork), as Complete
 // does; the builder has no uncharged evaluation.
-func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs Needs, scratch *Scratch) (Value, error) {
+func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs Needs) (Value, error) {
 	budget, err := b.literalBudget()
 	if err != nil {
 		return Value{}, err
 	}
 	return b.program.validateValueWithBudget(id, lexical, &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: scratch, budget: &budget,
+		resolver: resolver, needs: needs, scratch: &b.scratch, budget: &budget,
 	})
 }
 
@@ -254,12 +254,12 @@ func (b *Builder) AdmitBoundLiteral(base TypeID, facet FacetMask, lexical string
 		return ErrMetadata
 	}
 	var v parsedValue
-	normalized, err := p.eval(base, lexical, evalOptions{work: &budget}, &v)
+	normalized, err := p.eval(base, lexical, evalOptions{scratch: &b.scratch, work: &budget}, &v)
 	if err != nil {
 		return describeValueFailure(p, base, lexical, &v, err)
 	}
 	admission := newBoundAdmission(&t.facets, facet, &v.atom)
-	if err := admission.applyNonBound(&v, normalized, &budget); err != nil {
+	if err := admission.applyNonBound(&v, normalized, &b.scratch, &budget); err != nil {
 		checked := typeWithFacets(t, admission.nonBoundFacets())
 		return describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
@@ -302,11 +302,11 @@ func newBoundAdmission(base *facetProgram, facet FacetMask, literal *atomicValue
 	return admission
 }
 
-func (a boundAdmission) applyNonBound(v *parsedValue, normalized string, budget *evaluationBudget) error {
+func (a boundAdmission) applyNonBound(v *parsedValue, normalized string, scratch *Scratch, budget *evaluationBudget) error {
 	if a.restated != noBoundSide {
-		return applyPatternFacets(a.base.patterns, normalized, nil, budget)
+		return applyPatternFacets(a.base.patterns, normalized, scratch, budget)
 	}
-	return applyNonBoundFacets(a.base, v, normalized, nil, budget)
+	return applyNonBoundFacets(a.base, v, normalized, scratch, budget)
 }
 
 func (a boundAdmission) applyBounds(v *parsedValue) error {
