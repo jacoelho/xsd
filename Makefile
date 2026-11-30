@@ -90,10 +90,6 @@ web-test:
 browser-test:
 	npm --prefix web/js run test:browser
 
-.PHONY: oracles
-oracles:
-	docker build --tag xsd-oracles:local tools/oracles
-
 ORACLE_JOBS ?= 6
 ORACLE_CASES ?=
 

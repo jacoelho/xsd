@@ -1399,9 +1399,11 @@ graph preserves these ownership rules:
 - The libxml2 comparison target builds the CLI and runs the opt-in large
   benchmark harness against an explicitly selected libxml2 executable; it
   stays outside the verification contract.
-- The oracle image target builds the pinned cross-validator container, and the
-  oracle measurement target rewrites `tests/oracles` from it. Both need Docker
-  and stay outside the verification contract.
+- The oracle measurement target builds the pinned cross-validator image and
+  rewrites `tests/oracles` from it. It needs Docker and stays outside the
+  verification contract. No target builds the image alone:
+  `tools/oracles/run.sh` and the measurement command each build it before
+  they run it.
 
 `.github/workflows/test.yml` owns CI ordering and grouping.
 

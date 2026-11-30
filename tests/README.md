@@ -111,8 +111,8 @@ independent Python xmlschema result.
    source set must report the limitation rather than silently rewriting inputs
    or omitting roots.
 2. Run all four with [`tools/oracles/run.sh`](../tools/oracles/run.sh)
-   (`--help` documents its arguments; `make oracles` prebuilds the pinned
-   image). Pass every `schema.documents` root in manifest order and a `--root`
+   (`--help` documents its arguments; it builds the pinned image before the
+   run). Pass every `schema.documents` root in manifest order and a `--root`
    covering the dependency closure, then record the provider versions it
    reports with the results. The image runs without network on a read-only
    mount of the root. The Xerces-J, .NET and xmlschema adapters report
