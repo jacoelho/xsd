@@ -146,7 +146,7 @@ func simpleTypeIDByNameForTest(t *testing.T, rt *xsdSchema.Schema, ns, local str
 	if !ok {
 		t.Fatalf("LookupQName(%q, %q) did not find compiled name", ns, local)
 	}
-	typ, ok := rt.Type(name)
+	typ, ok := rt.GlobalType(name)
 	if !ok {
 		t.Fatalf("Type(%q, %q) did not find compiled type", ns, local)
 	}

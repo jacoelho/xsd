@@ -303,16 +303,12 @@ func (g *loadedSchemaGraph) plan() (schemaPlan, error) {
 	return schemaPlan{documents: g.documents}, nil
 }
 
-func loadSchemaPlanOwned(sources []source.Source, limits Limits, dependencyWork *workBudget, patterns *schemaPatterns) (schemaPlan, error) {
-	graph, err := loadSchemaGraphOwned(sources, limits, dependencyWork, patterns)
-	if err != nil {
-		return schemaPlan{}, err
-	}
-	return graph.plan()
-}
-
 func (c *compiler) loadOwned(sources []source.Source) error {
-	plan, err := loadSchemaPlanOwned(sources, c.limits, &c.dependencyWork, &c.patterns)
+	graph, err := loadSchemaGraphOwned(sources, c.limits, &c.dependencyWork, &c.patterns)
+	if err != nil {
+		return err
+	}
+	plan, err := graph.plan()
 	if err != nil {
 		return err
 	}

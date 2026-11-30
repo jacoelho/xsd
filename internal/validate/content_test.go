@@ -55,7 +55,7 @@ func builtinTypeForTest(t *testing.T, rt *xsdSchema.Schema, local string) xsdSch
 	if !ok {
 		t.Fatalf("LookupQName(xs:%s) did not find the name", local)
 	}
-	typ, ok := rt.Type(name)
+	typ, ok := rt.GlobalType(name)
 	if !ok {
 		t.Fatalf("Type(xs:%s) did not find the type", local)
 	}

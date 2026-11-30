@@ -547,11 +547,10 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
 		return contentRestrictionMismatch("element restriction occurrence is not subset of base")
 	}
-	baseElement, derivedElement, err := v.restrictedElementIDs(base.Element, derived.Element)
-	if err != nil {
+	if err := v.requireSameElementName(base.Element, derived.Element); err != nil {
 		return err
 	}
-	baseDecl, derivedDecl, err := v.restrictedElementDeclarations(baseElement, derivedElement)
+	baseDecl, derivedDecl, err := v.restrictedElementDeclarations(base.Element, derived.Element)
 	if err != nil {
 		return err
 	}
@@ -564,19 +563,19 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	return validateRestrictedElementProperties(baseDecl, derivedDecl)
 }
 
-func (v contentRestrictionValidator) restrictedElementIDs(base, derived ElementID) (baseID, derivedID ElementID, err error) {
+func (v contentRestrictionValidator) requireSameElementName(base, derived ElementID) error {
 	baseName, err := v.requireElementName(base)
 	if err != nil {
-		return NoElement, NoElement, err
+		return err
 	}
 	derivedName, err := v.requireElementName(derived)
 	if err != nil {
-		return NoElement, NoElement, err
+		return err
 	}
 	if baseName != derivedName {
-		return NoElement, NoElement, contentRestrictionMismatch("element restriction name is not subset of base")
+		return contentRestrictionMismatch("element restriction name is not subset of base")
 	}
-	return base, derived, nil
+	return nil
 }
 
 func (v contentRestrictionValidator) restrictedElementDeclarations(

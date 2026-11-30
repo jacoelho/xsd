@@ -102,7 +102,6 @@ type documentState struct {
 }
 
 type frame struct {
-	Index             int
 	BitBase           int
 	BitLen            int
 	TextStart         int
@@ -114,7 +113,6 @@ type frame struct {
 	Nilled            bool
 	Mode              elementMode
 	HasChild          bool
-	HasText           bool
 	AssessmentInvalid bool
 }
 
@@ -839,14 +837,10 @@ func (s *session) validateAssessedCharacterData(f *frame, data []byte, line, col
 	if content.IsEmptyContent() {
 		return false, validation(s.startContext(line, col), xsderrors.CodeValidationText, msgEmptyText)
 	}
-	whitespace := lex.IsXMLWhitespaceBytes(data)
-	if !whitespace {
-		f.HasText = true
-	}
 	if content.AllowsMixedContent() {
 		return false, s.captureMixedCharacterData(content, data, line, col)
 	}
-	return !whitespace, nil
+	return !lex.IsXMLWhitespaceBytes(data), nil
 }
 
 func (s *session) captureMixedCharacterData(content xsdSchema.ElementTextContent, data []byte, line, col int) error {

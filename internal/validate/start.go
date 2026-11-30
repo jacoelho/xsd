@@ -173,7 +173,7 @@ func resolveXSIType(
 		return xsdSchema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(value), nil)
 	}
 	if q, knownName := rt.LookupQName(name.Namespace, name.Local); knownName {
-		if typ, ok := rt.Type(q); ok {
+		if typ, ok := rt.GlobalType(q); ok {
 			return typ, nil
 		}
 	}
