@@ -214,14 +214,14 @@ func TestOutsideRootFailureLocatedAtFirstContentByte(t *testing.T) {
 		cause         error
 		line, column  int
 	}{
-		{"text", "x", ErrTextOutsideRoot, 1, 5},
-		{"text after lf", "\nx", ErrTextOutsideRoot, 2, 1},
-		{"text after blank lines and spaces", "\n\n\n   x", ErrTextOutsideRoot, 4, 4},
-		{"text after crlf and cr", "\r\n\r\tx", ErrTextOutsideRoot, 3, 2},
-		{"reference after whitespace", "\r\n  &#32;", ErrReferenceOutsideRoot, 2, 3},
-		{"whitespace reference before text", "\n &#32;x", ErrReferenceOutsideRoot, 2, 2},
-		{"text before reference", "\n x&amp;", ErrTextOutsideRoot, 2, 2},
-		{"cdata after lf", "\n<![CDATA[x]]>", ErrCDATOutsideRoot, 2, 1},
+		{"text", "x", errTextOutsideRoot, 1, 5},
+		{"text after lf", "\nx", errTextOutsideRoot, 2, 1},
+		{"text after blank lines and spaces", "\n\n\n   x", errTextOutsideRoot, 4, 4},
+		{"text after crlf and cr", "\r\n\r\tx", errTextOutsideRoot, 3, 2},
+		{"reference after whitespace", "\r\n  &#32;", errReferenceOutsideRoot, 2, 3},
+		{"whitespace reference before text", "\n &#32;x", errReferenceOutsideRoot, 2, 2},
+		{"text before reference", "\n x&amp;", errTextOutsideRoot, 2, 2},
+		{"cdata after lf", "\n<![CDATA[x]]>", errCDATAOutsideRoot, 2, 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

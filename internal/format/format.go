@@ -172,17 +172,26 @@ func readerError(reader *xmlstream.Reader, err error, limits Options) error {
 	if !isBoundary {
 		return xmlFormatErr(line, col, err, limits)
 	}
-	switch {
-	case errors.Is(boundary, xmlstream.ErrNoRoot):
-		return xmlFormatErr(line, col, errors.New("XML document has no root element"), limits)
-	case errors.Is(boundary, xmlstream.ErrCDATOutsideRoot):
-		return xmlFormatErr(line, col, errors.New("CDATA section outside root element"), limits)
-	case errors.Is(boundary, xmlstream.ErrReferenceOutsideRoot):
-		return xmlFormatErr(line, col, errors.New("reference outside root element"), limits)
-	case errors.Is(boundary, xmlstream.ErrTextOutsideRoot):
-		return xmlFormatErr(line, col, errors.New("text outside root element"), limits)
+	if failure, ok := xmlstream.DocumentFailureOf(boundary); ok {
+		return xmlFormatErr(line, col, documentFailureError(failure, boundary), limits)
 	}
 	return xmlFormatErr(line, col, boundary, limits)
+}
+
+func documentFailureError(failure xmlstream.DocumentFailure, err error) error {
+	switch failure {
+	case xmlstream.DocumentNoRoot:
+		return errors.New("XML document has no root element")
+	case xmlstream.DocumentCDATAOutsideRoot:
+		return errors.New("CDATA section outside root element")
+	case xmlstream.DocumentReferenceOutsideRoot:
+		return errors.New("reference outside root element")
+	case xmlstream.DocumentTextOutsideRoot:
+		return errors.New("text outside root element")
+	case xmlstream.DocumentMultipleRoots, xmlstream.DocumentUnclosedElements:
+		return err
+	}
+	return err
 }
 
 func normalizeFormatOptions(opts Options) (Options, error) {
@@ -365,7 +374,7 @@ func (a *formatAnalysis) finishEOF() error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, xmlstream.ErrUnclosedElements) && len(a.stack) > 0 {
+	if failure, _ := xmlstream.DocumentFailureOf(err); failure == xmlstream.DocumentUnclosedElements && len(a.stack) > 0 {
 		line, col := a.reader.ErrorPos(err)
 		return xmlFormatErr(line, col, fmt.Errorf("unexpected EOF before end element </%s>", xmlQName(a.stack[len(a.stack)-1].name)), a.limits)
 	}

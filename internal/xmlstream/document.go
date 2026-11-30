@@ -43,16 +43,14 @@ func (e *Error) Unwrap() error {
 	return e.Cause
 }
 
-// The exported sentinels are stable causes for document-level state errors.
-// They are deliberately neutral; consumers choose their public error codes.
 var (
-	ErrNoRoot               = errors.New("XML document has no root element")
-	ErrMultipleRoots        = errors.New("XML document has multiple root elements")
+	errNoRoot               = errors.New("XML document has no root element")
+	errMultipleRoots        = errors.New("XML document has multiple root elements")
 	errUnexpectedEnd        = errors.New("unexpected end element")
-	ErrUnclosedElements     = errors.New("XML document has unclosed elements")
-	ErrTextOutsideRoot      = errors.New("character data outside the document element")
-	ErrCDATOutsideRoot      = errors.New("CDATA outside the document element")
-	ErrReferenceOutsideRoot = errors.New("character reference outside the document element")
+	errUnclosedElements     = errors.New("XML document has unclosed elements")
+	errTextOutsideRoot      = errors.New("character data outside the document element")
+	errCDATAOutsideRoot     = errors.New("CDATA outside the document element")
+	errReferenceOutsideRoot = errors.New("character reference outside the document element")
 	errUnsupportedDTD       = errors.New("DTD declarations are not supported")
 	errInvalidFrame         = errors.New("XML frame is not owned by this reader")
 	errReaderState          = errors.New("XML reader is not active")
@@ -293,7 +291,7 @@ func (r *Reader) Start() (Handle, xml.Name, error) {
 		return Handle{}, xml.Name{}, &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errPendingStart}
 	}
 	if r.root == rootClosed && r.ns.depth() == 0 {
-		return Handle{}, xml.Name{}, r.failStart(ErrMultipleRoots)
+		return Handle{}, xml.Name{}, r.failStart(errMultipleRoots)
 	}
 	if r.limits.MaxDepth > 0 && r.ns.depth()+1 > r.limits.MaxDepth {
 		return Handle{}, xml.Name{}, r.failStart(errXMLDepthLimit)
@@ -439,9 +437,9 @@ func (r *Reader) Complete() error {
 	line, column := r.position()
 	switch r.root {
 	case rootNotSeen:
-		return &Error{line: line, column: column, Cause: ErrNoRoot}
+		return &Error{line: line, column: column, Cause: errNoRoot}
 	case rootOpen:
-		return &Error{line: line, column: column, Cause: ErrUnclosedElements}
+		return &Error{line: line, column: column, Cause: errUnclosedElements}
 	case rootClosed:
 		return nil
 	}

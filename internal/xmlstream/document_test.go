@@ -180,9 +180,9 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 		name string
 		xml  string
 	}{
-		{name: "text before root", xml: `text<r/>`, want: ErrTextOutsideRoot},
-		{name: "reference before root", xml: `&#32;<r/>`, want: ErrReferenceOutsideRoot},
-		{name: "CDATA before root", xml: `<![CDATA[]]><r/>`, want: ErrCDATOutsideRoot},
+		{name: "text before root", xml: `text<r/>`, want: errTextOutsideRoot},
+		{name: "reference before root", xml: `&#32;<r/>`, want: errReferenceOutsideRoot},
+		{name: "CDATA before root", xml: `<![CDATA[]]><r/>`, want: errCDATAOutsideRoot},
 		{name: "DTD", xml: `<!DOCTYPE r><r/>`, want: errUnsupportedDTD},
 	}
 	for _, tt := range tests {
@@ -222,8 +222,8 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = mustNextToken(t, &reader)
-	if _, _, err := reader.Start(); !errors.Is(err, ErrMultipleRoots) {
-		t.Fatalf("second root Start() = %v, want %v", err, ErrMultipleRoots)
+	if _, _, err := reader.Start(); !errors.Is(err, errMultipleRoots) {
+		t.Fatalf("second root Start() = %v, want %v", err, errMultipleRoots)
 	}
 
 	var empty Reader

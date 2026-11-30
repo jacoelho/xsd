@@ -798,10 +798,10 @@ instance validation, and formatting share one `Reader` contract:
   be materialized through the reader's caches.
 - The reader owns rejection of DTDs and forbidden outside-root data and reports
   neutral failure classes through predicates (`LimitOf`,
-  `UnsupportedFeatureOf`, `IsInputFailure`, `IsMisuse`) and the document
-  failures consumers word themselves through exported sentinels
-  (`ErrNoRoot`, `ErrMultipleRoots`, `ErrUnclosedElements`, the outside-root
-  sentinels); consumers translate them into their own diagnostics. An
+  `UnsupportedFeatureOf`, `DocumentFailureOf`, `IsInputFailure`,
+  `IsMisuse`). `DocumentFailure` is the closed set of document-structure
+  failures (no root, a second root, unclosed elements, data outside the
+  root); each consumer words every member in one exhaustive switch. An
   `Error` stores no class beside its cause except the misuse marker.
 - The parser rejects a DOCTYPE declaration at the declaration's `<`, so
   `TokenKind` holds only the kinds consumers receive and every consumer switch
@@ -839,7 +839,7 @@ instance validation, and formatting share one `Reader` contract:
   with no open element and a duplicate expanded attribute name before a
   consumer acts on the token, so consumers keep no check of their own and
   hold one frame for each open reader frame. `Reader.Complete`
-  reports `ErrNoRoot` or `ErrUnclosedElements` at the reader position, and
+  reports `DocumentNoRoot` or `DocumentUnclosedElements` at the reader position, and
   every consumer renders it from `ErrorPos` in its single mapping, so schema,
   format and validate locate a rootless or unclosed document identically.
 - The reader owns diagnostic positions: `Reader.ErrorPos` locates a reader

@@ -35,42 +35,31 @@ func streamError(ctx startContext, err error, limits Limits) error {
 		}
 		return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationRead, "read instance document", err))
 	}
-	if diagnostic := xmlSentinelDiagnostic(err); diagnostic != nil {
-		return xsderrors.WithLocation(path, line, col, diagnostic)
+	if failure, ok := xmlstream.DocumentFailureOf(err); ok {
+		return xsderrors.WithLocation(path, line, col, documentFailureDiagnostic(failure, err))
 	}
 	return validationReaderCause(xsderrors.CodeValidationXML, line, col, path, err)
 }
 
-// xmlSentinelDiagnostic returns the diagnostic for a reader failure listed in
-// xmlSentinelMessages, or nil when err is none of them.
-func xmlSentinelDiagnostic(err error) error {
-	for _, sentinel := range xmlSentinelMessages {
-		if !errors.Is(err, sentinel.err) {
-			continue
-		}
-		var cause error
-		if sentinel.withCause {
-			cause = err
-		}
-		return xsderrors.Validation(xsderrors.CodeValidationXML, sentinel.msg, cause)
+// documentFailureDiagnostic returns the diagnostic of a document-structure
+// failure. The end-of-document failures carry no cause, because the reader's
+// text restates the message.
+func documentFailureDiagnostic(failure xmlstream.DocumentFailure, err error) error {
+	switch failure {
+	case xmlstream.DocumentTextOutsideRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgTextOutsideRoot, err)
+	case xmlstream.DocumentCDATAOutsideRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgCDATAOutsideRoot, err)
+	case xmlstream.DocumentReferenceOutsideRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgReferenceOutsideRoot, err)
+	case xmlstream.DocumentMultipleRoots:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgMultipleRoots, nil)
+	case xmlstream.DocumentNoRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgNoRoot, nil)
+	case xmlstream.DocumentUnclosedElements:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgUnclosedElement, nil)
 	}
-	return nil
-}
-
-// xmlSentinelMessages maps reader failures to their diagnostic text. The
-// end-of-document failures carry no cause, because the reader's text restates
-// the message.
-var xmlSentinelMessages = [...]struct {
-	err       error
-	msg       string
-	withCause bool
-}{
-	{xmlstream.ErrTextOutsideRoot, msgTextOutsideRoot, true},
-	{xmlstream.ErrCDATOutsideRoot, msgCDATAOutsideRoot, true},
-	{xmlstream.ErrReferenceOutsideRoot, msgReferenceOutsideRoot, true},
-	{xmlstream.ErrMultipleRoots, msgMultipleRoots, false},
-	{xmlstream.ErrNoRoot, msgNoRoot, false},
-	{xmlstream.ErrUnclosedElements, msgUnclosedElement, false},
+	return xsderrors.InternalInvariant("unknown xmlstream document failure", err)
 }
 
 func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error) error {
