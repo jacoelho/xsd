@@ -274,7 +274,7 @@ func enumerationGroupIndexed(t *testing.T, program *Program, id TypeID) bool {
 	if !ok || len(typ.facets.enumGroups) == 0 {
 		t.Fatalf("type %d has no enumeration group", id)
 	}
-	return typ.facets.enumGroups[len(typ.facets.enumGroups)-1].scheme != enumerationScan
+	return typ.facets.enumGroups[len(typ.facets.enumGroups)-1].index != nil
 }
 
 var valueSpaceValidators = []struct {

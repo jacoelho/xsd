@@ -520,7 +520,12 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   the facet entries inherited from its base, against `MaxStorageBytes`
   (`ErrStorageLimit`); `internal/schema` derives that budget from
   `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A restriction that
-  adds nothing on a side shares its base's entries.
+  adds nothing on a side shares its base's entries. A sealed program keeps of
+  an enumeration literal its equality key and its canonical text, not the
+  evaluation record: membership compares keys, by lookup in a group of eight
+  or more literals, and diagnostics list the text. The charge for a literal is
+  96 bytes, its text and its key; the charge for a bound is its compiled
+  record and twice its text.
   One order and one equality relate two values of a primitive wherever they
   are related: an instance value against a bound, enumeration, fixed values
   and identity constraints, and a literal in restriction derivation. The order

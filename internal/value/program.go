@@ -23,9 +23,18 @@ type CardinalityFacet = facetCardinalityValue
 // restriction of that base, on that builder, accepts it. The zero value was
 // admitted against nothing.
 type EnumerationLiteral struct {
+	// canonical is the literal's canonical text. It is also the equality key
+	// of a text literal: a non-list string, anyURI or base64Binary value.
+	canonical string
+	// key is appendEnumerationKey's encoding of any other literal.
+	key          string
 	admission    literalAdmission
-	value        parsedValue
 	lexicalBytes int
+	// listItems is how many items a list literal holds.
+	listItems      uint32
+	textKind       PrimitiveKind
+	text           bool
+	containsBase64 bool
 }
 
 // BoundLiteral is an ordered-bound facet value that a Builder admitted
@@ -629,10 +638,10 @@ func userTypeIndex(id TypeID, n int) (int, bool) {
 // union members, its own or those a restriction copies from its base.
 func typeSpecStorage(spec TypeSpec, members int) (uint64, bool) {
 	// This is a conservative admission estimate for copied source metadata and
-	// the immutable facet records produced by SealKeeping. It intentionally charges
-	// lexical and pattern bytes twice because both source and sealed records
-	// may retain them during construction.
-	estimate := storageEstimate{total: 512}
+	// the immutable facet records produced by SealKeeping. It charges pattern
+	// and bound text twice because both source and sealed records may retain
+	// them during construction.
+	estimate := storageEstimate{total: typeStorageBase}
 	//nolint:gosec // members is a slice length and never negative
 	if !estimate.addCount(uint64(members), 4) {
 		return 0, false
@@ -641,8 +650,11 @@ func typeSpecStorage(spec TypeSpec, members int) (uint64, bool) {
 		return 0, false
 	}
 	for _, bound := range spec.Facets.bounds() {
+		if bound.literal.bound == nil {
+			continue
+		}
 		//nolint:gosec // lexicalBytes is a string length and never negative
-		if bound.literal.bound != nil && !estimate.addCount(uint64(bound.literal.lexicalBytes), 2) {
+		if !estimate.add(boundValueBytes) || !estimate.addCount(uint64(bound.literal.lexicalBytes), 2) {
 			return 0, false
 		}
 	}
@@ -682,10 +694,25 @@ func (e *storageEstimate) addCount(count, size uint64) bool {
 	return e.add(count * size)
 }
 
+// enumerationLiteralBytes is the fixed charge of one enumeration literal. It
+// covers the literal's record, its index entry (a key slot and a control
+// byte, at most 40 bytes at the 7/16 load a table sized by doubling can
+// have), the prefix of a text literal's key in a value-keyed group and the
+// allocator's rounding of its strings.
+const enumerationLiteralBytes = uint64(96)
+
+// addLiterals charges each literal enumerationLiteralBytes, its text and its
+// key. The text is the longer of the lexical and the canonical form, because
+// canonical text can share the lexical's storage; a text literal's key is its
+// text once more when its group is value-keyed.
 func (e *storageEstimate) addLiterals(literals []EnumerationLiteral) bool {
 	for i := range literals {
-		//nolint:gosec // lexicalBytes is a string length and never negative
-		if !e.add(32) || !e.addCount(uint64(literals[i].lexicalBytes), 2) {
+		literal := &literals[i]
+		key := len(literal.key)
+		if literal.text {
+			key = len(literal.canonical)
+		}
+		if !e.add(enumerationLiteralBytes) || !e.add(uint64(max(literal.lexicalBytes, len(literal.canonical)))) || !e.add(uint64(key)) {
 			return false
 		}
 	}
@@ -919,23 +946,17 @@ func compileBounds(source FacetSpec, own *facetProgram) {
 	}
 }
 
-// compileEnumeration retains the admitted literals of source as one group:
-// typed list items for value-space comparison and canonical text for failure
-// diagnostics.
+// compileEnumeration retains the admitted literals of source as one group.
 func compileEnumeration(source FacetSpec, own *facetProgram) {
 	if len(source.Enumeration) == 0 {
 		return
 	}
-	group := make([]parsedValue, len(source.Enumeration))
 	for i := range source.Enumeration {
-		v := &source.Enumeration[i].value
-		group[i] = *v
-		if v.isList && v.count > own.enumItemLimit {
-			own.enumItemLimit = v.count
-		}
-		own.enumBase64 = own.enumBase64 || parsedValueContainsBase64(v)
+		literal := &source.Enumeration[i]
+		own.enumItemLimit = max(own.enumItemLimit, literal.listItems)
+		own.enumBase64 = own.enumBase64 || literal.containsBase64
 	}
-	own.enumGroups = append(own.enumGroups, newEnumerationGroup(group))
+	own.enumGroups = append(own.enumGroups, newEnumerationGroup(source.Enumeration))
 }
 
 func mergeFacetPrograms(base, own facetProgram) facetProgram {

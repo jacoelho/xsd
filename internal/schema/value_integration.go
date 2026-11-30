@@ -51,10 +51,10 @@ func addBounded(a, b uint64) uint64 {
 }
 
 func valueStorageBound(limits Limits) uint64 {
-	// typeSpecStorage charges a fixed record estimate plus copied lexical and
-	// pattern bytes, and Complete also charges inherited facet entries.
-	// Source bytes cover the lexical and pattern bytes; a fixed per admitted node
-	// term covers the record and slice metadata. Checked arithmetic keeps the
+	// typeSpecStorage charges a fixed record estimate plus literal and
+	// pattern text, and Complete also charges inherited facet entries.
+	// Source bytes cover the text; a fixed per admitted node term covers the
+	// record and slice metadata. Checked arithmetic keeps the
 	// bound itself from becoming an accidental overflow.
 	const perNode = uint64(1024)
 	nodes := nonNegativeLimit(limits.MaxSchemaInstantiatedNodes)

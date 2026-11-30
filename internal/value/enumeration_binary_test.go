@@ -253,7 +253,7 @@ func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 		kind:    PrimitiveBase64Binary,
 		lexical: lexicalValue{Canonical: "YQ=="},
 	}}
-	if !equalParsed(&left, &right) {
+	if !equalAtomic(&left.atom, &right.atom) {
 		t.Fatal("equivalent unready base64 values were not equal")
 	}
 	if left.atom.lexical.canonicalReady || right.atom.lexical.canonicalReady {
@@ -266,12 +266,9 @@ func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 		kind:    PrimitiveBase64Binary,
 		lexical: lexicalValue{Canonical: " YQ=="},
 	}}
-	literal := parsedValue{atom: atomicValue{
-		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: "YQ==", canonicalReady: true},
-	}}
+	literal := EnumerationLiteral{canonical: "YQ==", textKind: PrimitiveBase64Binary, text: true, containsBase64: true}
 	facets := facetProgram{
-		enumGroups: []enumerationGroup{newEnumerationGroup([]parsedValue{literal})},
+		enumGroups: []enumerationGroup{newEnumerationGroup([]EnumerationLiteral{literal})},
 		enumBase64: true,
 	}
 	if err := applyEnumerationFacets(&facets, &value); err != nil {
@@ -279,9 +276,6 @@ func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	}
 	if !value.atom.lexical.canonicalReady || value.atom.lexical.Canonical != "YQ==" {
 		t.Fatalf("prepared document value = %#v, want compact ready value", value.atom.lexical)
-	}
-	if !literal.atom.lexical.canonicalReady || literal.atom.lexical.Canonical != "YQ==" {
-		t.Fatal("enumeration preparation mutated the schema literal")
 	}
 }
 
@@ -387,18 +381,8 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if !ok || !typ.facets.enumBase64 {
 		t.Fatalf("outer enum base64 marker = (%v, %t), want present", ok, ok && typ.facets.enumBase64)
 	}
-	literal := &typ.facets.enumGroups[0].literals[0]
-	if !literal.isList || len(literal.items) != 2 {
-		t.Fatalf("literal shape = (list=%t, items=%d), want two-item list", literal.isList, len(literal.items))
-	}
-	for i := range literal.items {
-		if literal.items[i].atom.kind != PrimitiveBase64Binary || !literal.items[i].atom.lexical.canonicalReady {
-			t.Fatalf("literal item %d = %#v, want ready base64", i, literal.items[i])
-		}
-	}
-	literalCanonical := make([]string, len(literal.items))
-	for i := range literal.items {
-		literalCanonical[i] = literal.items[i].atom.lexical.Canonical
+	if got := typ.facets.enumGroups[0].literals[0].canonical; got != "YQ== Zg==" {
+		t.Fatalf("literal canonical text = %q, want the compact list", got)
 	}
 
 	budget, err := newEvaluationBudget(EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()})
@@ -431,11 +415,6 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	}
 	if _, err := program.Validate(outerID, "YQ== nope", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrFacet) {
 		t.Fatalf("mixed base64/string list error = %v, want ErrFacet", err)
-	}
-	for i := range literal.items {
-		if literal.items[i].atom.lexical.Canonical != literalCanonical[i] || !literal.items[i].atom.lexical.canonicalReady {
-			t.Fatalf("schema literal item %d changed after validation: %#v", i, literal.items[i])
-		}
 	}
 }
 
@@ -478,12 +457,10 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 	if !ok || !typ.facets.enumBase64 || len(typ.facets.enumGroups) != 2 {
 		t.Fatalf("derived enum state = (ok=%t, base64=%t, groups=%d), want inherited base64 groups", ok, ok && typ.facets.enumBase64, len(typ.facets.enumGroups))
 	}
-	literals := make([]string, 0, 2)
 	for groupIndex, group := range typ.facets.enumGroups {
-		if len(group.literals) != 1 || !group.literals[0].atom.lexical.canonicalReady {
-			t.Fatalf("group %d literal = %#v, want one ready base64 literal", groupIndex, group.literals)
+		if len(group.literals) != 1 || group.literals[0].key != "YQ==" {
+			t.Fatalf("group %d literals = %#v, want one literal keyed by its compact text", groupIndex, group.literals)
 		}
-		literals = append(literals, group.literals[0].atom.lexical.Canonical)
 	}
 	for _, input := range []string{"YQ==", " Y\n Q == "} {
 		got, err := program.Validate(derivedID, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
@@ -492,11 +469,6 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 		}
 		if got.CanonicalText() != "YQ==" {
 			t.Fatalf("Validate(%q) canonical = %q, want YQ==", input, got.CanonicalText())
-		}
-	}
-	for groupIndex, group := range typ.facets.enumGroups {
-		if group.literals[0].atom.lexical.Canonical != literals[groupIndex] || !group.literals[0].atom.lexical.canonicalReady {
-			t.Fatalf("schema literal group %d changed: %#v", groupIndex, group.literals[0])
 		}
 	}
 }

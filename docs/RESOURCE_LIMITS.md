@@ -188,6 +188,9 @@ default options; no test pins them:
 | Named simple type restricting `xs:string` | 2 | about 366 bytes |
 | Local element with an anonymous complex type holding one element | 4 | about 631 bytes |
 | Key with its selector and field | 3 | about 470 bytes |
+| Enumeration of a restriction of `xs:string` with 100,000 seven-byte values | 1 | about 42 bytes |
+| Enumeration of a restriction of `xs:int` with 100,000 seven-digit values | 1 | about 58 bytes |
+| Enumeration of a restriction of `xs:QName` with 100,000 eight-byte values in a five-byte namespace | 1 | about 65 bytes |
 | Element with `minOccurs="0"` and `maxOccurs="0"` and a simple type | 1 | none |
 | The same element with an anonymous simple type restricting `xs:string` by `xs:maxLength` | 4 | none |
 | The same element with an anonymous simple type restricting `xs:string` by a pattern and two enumerations | 6 | none |
@@ -226,9 +229,20 @@ same whatever facets it has. Both are still compiled and
 checked first, so their patterns and facet literals charge the pattern,
 storage, type-count and work limits as a reached type's do.
 
+Simple-type facets are charged to a value storage budget of twice
+`MaxSchemaTotalBytes` plus 1,024 bytes for each node
+`MaxSchemaInstantiatedNodes` allows; exceeding it reports `schema.limit`
+naming both options. A type slot is charged 512 bytes. An enumeration literal
+is charged 96 bytes, the longer of its lexical and canonical text, and its
+equality key; the key of a string, anyURI or base64Binary literal is its
+canonical text, charged once more, and any other key is an encoding of the
+value of about the size of its canonical text. A bound is charged its
+compiled record, 464 bytes on 64-bit platforms, and twice its text. A
+compiled schema keeps the key and the canonical text of an enumeration
+literal and an index entry when its type declares eight or more.
+
 A restriction that declares a bound, enumeration or pattern retains a copy of
-its base's entries on that side, and the copy is charged to the value storage
-budget derived from `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A
+its base's entries on that side, and the copy is charged to the same budget. A
 restriction that adds nothing on a side shares its base's entries. A long
 restriction chain in which each step adds a bound therefore retains memory
 quadratic in its depth; exceeding the budget reports `schema.limit` naming

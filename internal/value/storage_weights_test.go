@@ -15,6 +15,8 @@ func TestFacetStorageWeightsCoverStructSizes(t *testing.T) {
 	}{
 		{"boundValue", boundValueBytes, unsafe.Sizeof(boundValue{})},
 		{"enumerationGroup", enumerationGroupBytes, unsafe.Sizeof(enumerationGroup{})},
+		{"enumerationLiteral", enumerationLiteralBytes, unsafe.Sizeof(enumerationLiteral{})},
+		{"typeDef", typeStorageBase, unsafe.Sizeof(typeDef{})},
 		{"pattern group header", patternGroupHeaderBytes, unsafe.Sizeof([][]*Pattern{}[:0:0])},
 	}
 	for _, test := range tests {

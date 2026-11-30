@@ -49,8 +49,32 @@ func retainedFacetCapacity(b *Builder) (total uint64, shape error) {
 				total += side.bytes
 			}
 		}
+		for g := range f.enumGroups {
+			total += retainedEnumerationLiterals(&f.enumGroups[g], seen)
+		}
 	}
 	return total, shape
+}
+
+// retainedEnumerationLiterals counts the literal records of group, the bytes
+// of their distinct strings and one key slot for each index entry.
+func retainedEnumerationLiterals(group *enumerationGroup, seen map[unsafe.Pointer]bool) uint64 {
+	first := unsafe.Pointer(unsafe.SliceData(group.literals)) //nolint:gosec // the test compares backing-array identity to count shared storage once
+	if seen[first] {
+		return 0
+	}
+	seen[first] = true
+	total := uint64(cap(group.literals))*uint64(unsafe.Sizeof(enumerationLiteral{})) + uint64(len(group.index))*uint64(unsafe.Sizeof(""))
+	for _, literal := range group.literals {
+		for _, text := range []string{literal.key, literal.canonical} {
+			data := unsafe.Pointer(unsafe.StringData(text)) //nolint:gosec // the test compares string-data identity to count shared text once
+			if text != "" && !seen[data] {
+				seen[data] = true
+				total += uint64(len(text))
+			}
+		}
+	}
+	return total
 }
 
 type retainedSide struct {
@@ -102,6 +126,54 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 		if len(lower) != len(endLower) || &lower[0] != &endLower[0] {
 			t.Fatalf("tip %d does not share its base's lower bounds", tip)
 		}
+	}
+}
+
+func TestBuilderChargesRetainedBoundsAndEnumerationLiterals(t *testing.T) {
+	t.Parallel()
+
+	literals := func(count int, lexical func(i int) string) []LiteralText {
+		out := make([]LiteralText, count)
+		for i := range out {
+			out[i] = LiteralText{Lexical: lexical(i)}
+		}
+		return out
+	}
+	decimal, text := BuiltinType(PrimitiveDecimal), BuiltinType(PrimitiveString)
+	tests := []struct {
+		name string
+		spec TypeText
+	}{
+		{name: "both bounds", spec: decimalRestriction(decimal, FacetText{MinInclusive: decimalBound("1"), MaxInclusive: decimalBound("2")})},
+		{name: "scanned decimal literals", spec: decimalRestriction(decimal, FacetText{Enumeration: literals(7, strconv.Itoa)})},
+		{name: "indexed decimal literals", spec: decimalRestriction(decimal, FacetText{Enumeration: literals(500, strconv.Itoa)})},
+		{name: "scanned string literals", spec: decimalRestriction(text, FacetText{Enumeration: literals(7, strconv.Itoa)})},
+		{name: "indexed string literals", spec: decimalRestriction(text, FacetText{Enumeration: literals(500, strconv.Itoa)})},
+		{name: "string and decimal literals of a union", spec: TypeText{
+			Base: NoType, ListItem: NoType, Union: []TypeID{decimal, text},
+			Facets: FacetText{Enumeration: literals(500, func(i int) string {
+				if i%2 == 0 {
+					return strconv.Itoa(i)
+				}
+				return "text" + strconv.Itoa(i)
+			})},
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 1 << 30})
+			if _, err := completeNext(t, b, test.spec); err != nil {
+				t.Fatal(err)
+			}
+			retained, shape := retainedFacetCapacity(b)
+			if shape != nil {
+				t.Fatal(shape)
+			}
+			if b.storageUsed < retained {
+				t.Fatalf("storageUsed %d is below retained facet capacity %d", b.storageUsed, retained)
+			}
+		})
 	}
 }
 

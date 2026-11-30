@@ -146,7 +146,7 @@ func invalidTypeError(label string) error {
 	return errors.New("invalid " + label)
 }
 
-func enumerationDiagnostic[T byteText](lexical T, group []parsedValue) string {
+func enumerationDiagnostic[T byteText](lexical T, group []enumerationLiteral) string {
 	var message strings.Builder
 	message.WriteString("value ")
 	message.WriteString(diagnostictext.Quote(lexical))
@@ -318,7 +318,7 @@ func failedEnumerationDiagnostic[T byteText](groups []enumerationGroup, lexical 
 		return ""
 	}
 	for i := range groups {
-		if !groups[i].matchesBytes([]byte(lexical)) {
+		if !groups[i].containsBytes([]byte(lexical)) {
 			return enumerationDiagnostic(lexical, groups[i].literals)
 		}
 	}
@@ -536,7 +536,7 @@ func diagnosticEnumerationGroups(groups []enumerationGroup) string {
 	return text.String()
 }
 
-func appendDiagnosticEnumerationGroup(text *strings.Builder, group []parsedValue, remaining int) int {
+func appendDiagnosticEnumerationGroup(text *strings.Builder, group []enumerationLiteral, remaining int) int {
 	text.WriteByte('[')
 	for i, literal := range group {
 		if remaining == 0 {

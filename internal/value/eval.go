@@ -235,18 +235,36 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 	if err != nil {
 		return EnumerationLiteral{}, err
 	}
-	literal := EnumerationLiteral{admission: b.admission(base), lexicalBytes: len(lexical)}
+	var v parsedValue
 	_, err = b.program.eval(base, lexical, evalOptions{
 		resolver:           resolver,
-		needs:              NeedCanonical | NeedIdentity,
+		needs:              NeedCanonical,
 		retainAllListItems: true,
 		enforceFacets:      true,
 		scratch:            &b.scratch,
 		work:               &budget,
-	}, &literal.value)
+	}, &v)
 	if err != nil {
-		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &literal.value, err)
+		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &v, err)
 	}
+	literal := EnumerationLiteral{
+		canonical:      v.canonical,
+		admission:      b.admission(base),
+		lexicalBytes:   len(lexical),
+		containsBase64: parsedValueContainsBase64(&v),
+	}
+	if v.isList {
+		literal.listItems = v.count
+	} else if textEnumerationKind(v.atom.kind) {
+		literal.text, literal.textKind = true, v.atom.kind
+		return literal, nil
+	}
+	var buf [enumerationKeyBuffer]byte
+	key := appendEnumerationKey(buf[:0], &v)
+	if key == nil {
+		return EnumerationLiteral{}, ErrMetadata
+	}
+	literal.key = string(key)
 	return literal, nil
 }
 
@@ -693,7 +711,7 @@ func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scra
 		}
 	}
 	for i := range f.enumGroups {
-		if !f.enumGroups[i].matchesBytes(text) {
+		if !f.enumGroups[i].containsBytes(text) {
 			return errEnumerationFacet
 		}
 	}
@@ -951,29 +969,15 @@ func rawNMTokensPlan(t, item *typeDef) bool {
 	return true
 }
 
-// textEnumerationBytesSupported reports whether every literal of groups is a
-// value of kind, string or anyURI, whose normal form is its equality key.
+// textEnumerationBytesSupported reports whether every group is text-keyed by
+// kind, string or anyURI, so the normal form of a value is its key.
 func textEnumerationBytesSupported(groups []enumerationGroup, kind PrimitiveKind) bool {
 	for i := range groups {
-		literals := groups[i].literals
-		if len(literals) == 0 {
+		if !groups[i].text || groups[i].textKind != kind {
 			return false
-		}
-		for j := range literals {
-			literal := &literals[j]
-			if !textEnumerationLiteralSupported(literal, kind) {
-				return false
-			}
 		}
 	}
 	return true
-}
-
-func textEnumerationLiteralSupported(literal *parsedValue, kind PrimitiveKind) bool {
-	if literal.isList || literal.atom.kind != kind {
-		return false
-	}
-	return literal.atom.lexical.Canonical != "" || literal.canonical == ""
 }
 
 //nolint:gocognit // One scanner keeps item discovery, work and depth admission, and lexical validation in evaluation order.
@@ -1904,24 +1908,4 @@ func applyBounds(lowers, uppers []boundValue, value *parsedValue) error {
 		}
 	}
 	return nil
-}
-
-func equalParsed(a, b *parsedValue) bool {
-	if !a.isList && !b.isList {
-		return equalAtomic(&a.atom, &b.atom)
-	}
-	return equalParsedList(a, b)
-}
-
-func equalParsedList(a, b *parsedValue) bool {
-	if !a.isList || !b.isList || a.count != b.count ||
-		uint64(len(a.items)) != uint64(a.count) || uint64(len(b.items)) != uint64(b.count) {
-		return false
-	}
-	for i := range a.items {
-		if !equalParsed(&a.items[i], &b.items[i]) {
-			return false
-		}
-	}
-	return true
 }
