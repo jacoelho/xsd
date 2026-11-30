@@ -103,7 +103,7 @@ func TestLargeRawStringEnumerationRetainsDuplicateAndEmpty(t *testing.T) {
 	}
 }
 
-func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
+func TestLargeRawStringEnumerationOfAnEnumerationDecidesFromBorrowedBytes(t *testing.T) {
 	baseValues := []string{"z"}
 	for i := 63; i >= 0; i-- {
 		baseValues = append(baseValues, fmt.Sprintf("v%02d", i))
@@ -139,19 +139,8 @@ func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	baseType, ok := program.typeDef(base)
-	if !ok {
-		t.Fatal("missing base enumeration type")
-	}
-	derivedType, ok := program.typeDef(derived)
-	if !ok {
-		t.Fatal("missing derived enumeration type")
-	}
 	requireBorrowedDecision(t, program, base, "z")
 	requireBorrowedDecision(t, program, derived, "z")
-	if len(baseType.facets.enumGroups) != 1 || len(derivedType.facets.enumGroups) != 2 {
-		t.Fatalf("enumeration groups = (%d, %d), want inherited base plus owned group", len(baseType.facets.enumGroups), len(derivedType.facets.enumGroups))
-	}
 	for _, input := range []string{"z", "", "v10"} {
 		if _, err := program.ValidateBytes(base, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 			t.Fatalf("base ValidateBytes(%q) error = %v", input, err)
@@ -268,8 +257,8 @@ func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	}}
 	literal := EnumerationLiteral{canonical: "YQ==", textKind: PrimitiveBase64Binary, text: true, containsBase64: true}
 	facets := facetProgram{
-		enumGroups: []enumerationGroup{newEnumerationGroup([]EnumerationLiteral{literal})},
-		enumBase64: true,
+		enumeration: newEnumerationGroup([]EnumerationLiteral{literal}),
+		enumBase64:  true,
 	}
 	if err := applyEnumerationFacets(&facets, &value); err != nil {
 		t.Fatal(err)
@@ -381,7 +370,7 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if !ok || !typ.facets.enumBase64 {
 		t.Fatalf("outer enum base64 marker = (%v, %t), want present", ok, ok && typ.facets.enumBase64)
 	}
-	if got := typ.facets.enumGroups[0].literals[0].canonical; got != "YQ== Zg==" {
+	if got := typ.facets.enumeration.literals[0].canonical; got != "YQ== Zg==" {
 		t.Fatalf("literal canonical text = %q, want the compact list", got)
 	}
 
@@ -454,13 +443,11 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	typ, ok := program.typeDef(derivedID)
-	if !ok || !typ.facets.enumBase64 || len(typ.facets.enumGroups) != 2 {
-		t.Fatalf("derived enum state = (ok=%t, base64=%t, groups=%d), want inherited base64 groups", ok, ok && typ.facets.enumBase64, len(typ.facets.enumGroups))
+	if !ok || !typ.facets.enumBase64 || typ.facets.enumeration == nil {
+		t.Fatalf("derived enum state = (ok=%t, base64=%t), want a base64 enumeration", ok, ok && typ.facets.enumBase64)
 	}
-	for groupIndex, group := range typ.facets.enumGroups {
-		if len(group.literals) != 1 || group.literals[0].key != "YQ==" {
-			t.Fatalf("group %d literals = %#v, want one literal keyed by its compact text", groupIndex, group.literals)
-		}
+	if literals := typ.facets.enumeration.literals; len(literals) != 1 || literals[0].key != "YQ==" {
+		t.Fatalf("literals = %#v, want one literal keyed by its compact text", literals)
 	}
 	for _, input := range []string{"YQ==", " Y\n Q == "} {
 		got, err := program.Validate(derivedID, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))

@@ -529,8 +529,12 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   the facet entries inherited from its base, against `MaxStorageBytes`
   (`ErrStorageLimit`); `internal/schema` derives that budget from
   `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A restriction that
-  adds nothing on a side shares its base's entries. A sealed program keeps of
-  an enumeration literal its equality key and its canonical text, not the
+  adds nothing on a side shares its base's entries. A type checks only the
+  enumeration of the nearest step that declares one, and its diagnostic lists
+  that step's literals: every literal of a step is a value of its base, so a
+  value equal to one satisfies each enumeration the base inherits. A sealed
+  program keeps of an enumeration literal its equality key and its canonical
+  text, not the
   evaluation record: membership compares keys, by lookup in a group of eight
   or more literals, and diagnostics list the text. The charge for a literal is
   96 bytes, its text and its key; the charge for a bound is its compiled
@@ -1861,6 +1865,11 @@ graph preserves these ownership rules:
   takes an admitted bound as the type's own entry, and the short keys of an
   enumeration travel in their literals until the group copies them into one
   string.
+- Checking every enumeration of a restriction chain was rejected: the literals
+  of a step are admitted as values of its base, so an inherited enumeration
+  can reject only a value the nearest one also rejects, while each inherited
+  group would cost a comparison or lookup for every value and each
+  restriction a copy of its base's groups.
 - Folding bound-literal admission into `Builder.Complete` was rejected:
   bound and enumeration literal errors are located at their facet element,
   while Complete's errors name no facet and are located at the simple type, so

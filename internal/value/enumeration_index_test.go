@@ -296,7 +296,7 @@ func TestEnumerationMixedKindUnionGroups(t *testing.T) {
 	}
 }
 
-func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
+func TestEnumerationChainDiagnosticListsTheNearestEnumeration(t *testing.T) {
 	t.Parallel()
 	names := func(indexes ...int) []string {
 		values := make([]string, len(indexes))
@@ -336,9 +336,9 @@ func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
 		requireEnumerationMatch(t, program, leaf, input)
 	}
 	for _, test := range []struct{ input, want string }{
-		{"x01", `value "x01" is not one of ["x03", "x04", "x05", "x06", "x07", "x08", "x09", "x10", ...]`},
+		{"x01", `value "x01" is not one of ["x12", "x11", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
 		{"x03", `value "x03" is not one of ["x12", "x11", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
-		{"x13", `value "x13" is not one of ["x11", "x12", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
+		{"x13", `value "x13" is not one of ["x12", "x11", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
 	} {
 		for _, validator := range enumerationValidators {
 			err := validator.validate(program, leaf, test.input)

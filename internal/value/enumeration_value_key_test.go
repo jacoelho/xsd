@@ -266,15 +266,14 @@ func valueSpaceEnumeration(t *testing.T, kind valueSpaceKind, literals []string)
 	return program, ids[len(ids)-1]
 }
 
-// enumerationGroupIndexed reports whether id's innermost enumeration group has
-// an index.
+// enumerationGroupIndexed reports whether id's enumeration group has an index.
 func enumerationGroupIndexed(t *testing.T, program *Program, id TypeID) bool {
 	t.Helper()
 	typ, ok := program.typeDef(id)
-	if !ok || len(typ.facets.enumGroups) == 0 {
+	if !ok || typ.facets.enumeration == nil {
 		t.Fatalf("type %d has no enumeration group", id)
 	}
-	return typ.facets.enumGroups[len(typ.facets.enumGroups)-1].index != nil
+	return typ.facets.enumeration.index != nil
 }
 
 var valueSpaceValidators = []struct {

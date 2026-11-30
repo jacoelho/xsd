@@ -169,7 +169,7 @@ func TestConstrainedUnionDiagnostic(t *testing.T) {
 			if !errors.Is(validationErr, value.ErrFacet) {
 				t.Fatalf("%s needs=%d: error = %v, want facet failure", api, needs, validationErr)
 			}
-			for _, fact := range []string{`value "bogus"`, `does not match any union member`, `enumeration groups ["ready"]`, `enumeration groups ["waiting"]`} {
+			for _, fact := range []string{`value "bogus"`, `does not match any union member`, `enumeration ["ready"]`, `enumeration ["waiting"]`} {
 				if !strings.Contains(validationErr.Error(), fact) {
 					t.Errorf("%s needs=%d: diagnostic %q lacks %q", api, needs, validationErr, fact)
 				}

@@ -241,9 +241,11 @@ compiled record, 464 bytes on 64-bit platforms, and twice its text. A
 compiled schema keeps the key and the canonical text of an enumeration
 literal and an index entry when its type declares eight or more.
 
-A restriction that declares a bound, enumeration or pattern retains a copy of
-its base's entries on that side, and the copy is charged to the same budget. A
-restriction that adds nothing on a side shares its base's entries. A long
+A restriction that declares a bound or pattern retains a copy of its base's
+entries on that side, and the copy is charged to the same budget. A
+restriction that adds nothing on a side shares its base's entries. A
+restriction that declares an enumeration retains only its own literals, each
+of which is a value of its base. A long
 restriction chain in which each step adds a bound therefore retains memory
 quadratic in its depth; exceeding the budget reports `schema.limit` naming
 both options.

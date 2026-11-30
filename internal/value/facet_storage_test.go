@@ -35,7 +35,6 @@ func retainedFacetCapacity(b *Builder) (total uint64, shape error) {
 		for _, side := range []retainedSide{
 			sideOf(f.lower),
 			sideOf(f.upper),
-			sideOf(f.enumGroups),
 			sideOf(f.patterns),
 		} {
 			if side.length == 0 {
@@ -49,22 +48,22 @@ func retainedFacetCapacity(b *Builder) (total uint64, shape error) {
 				total += side.bytes
 			}
 		}
-		for g := range f.enumGroups {
-			total += retainedEnumerationLiterals(&f.enumGroups[g], seen)
+		if f.enumeration != nil {
+			total += retainedEnumerationLiterals(f.enumeration, seen)
 		}
 	}
 	return total, shape
 }
 
-// retainedEnumerationLiterals counts the literal records of group, the bytes
-// of their distinct strings and one key slot for each index entry.
+// retainedEnumerationLiterals counts group, its literal records, the bytes of
+// their distinct strings and one key slot for each index entry.
 func retainedEnumerationLiterals(group *enumerationGroup, seen map[unsafe.Pointer]bool) uint64 {
 	first := unsafe.Pointer(unsafe.SliceData(group.literals)) //nolint:gosec // the test compares backing-array identity to count shared storage once
 	if seen[first] {
 		return 0
 	}
 	seen[first] = true
-	total := uint64(cap(group.literals))*uint64(unsafe.Sizeof(enumerationLiteral{})) + uint64(len(group.index))*uint64(unsafe.Sizeof(""))
+	total := uint64(unsafe.Sizeof(*group)) + uint64(cap(group.literals))*uint64(unsafe.Sizeof(enumerationLiteral{})) + uint64(len(group.index))*uint64(unsafe.Sizeof(""))
 	for _, literal := range group.literals {
 		for _, text := range []string{literal.key, literal.canonical} {
 			data := unsafe.Pointer(unsafe.StringData(text)) //nolint:gosec // the test compares string-data identity to count shared text once

@@ -6,9 +6,9 @@ import (
 )
 
 // enumerationIndexMinLiterals is the smallest group that gets an index;
-// smaller groups are scanned. Membership work per group visit is therefore at
-// most enumerationIndexMinLiterals-1 key comparisons or one lookup, after at
-// most one key encoding for the chain.
+// smaller groups are scanned. Membership work per value is therefore at most
+// enumerationIndexMinLiterals-1 key comparisons or one lookup, after at most
+// one key encoding.
 //
 // Rejected: a threshold of 16 or 32, because it saved 6-13% on first-literal
 // matches but slowed last-literal matches 36-131% and misses 5-32% at 8-16
@@ -32,9 +32,11 @@ type enumerationLiteral struct {
 }
 
 // enumerationGroup is one derivation step's enumeration literals in declaration
-// order. A value satisfies the group when its key is the key of a literal;
-// each group of a derivation chain is checked independently. Two key schemes
-// exist:
+// order. A value satisfies the group when its key is the key of a literal. A
+// type checks only the group of the nearest step that declares an enumeration:
+// Builder.AdmitEnumeration admits a literal only as a value of the base, so a
+// value that equals a literal of that group satisfies every enumeration the
+// base inherits. Two key schemes exist:
 //   - text-keyed (text is set): every literal is a non-list value of textKind,
 //     a primitive whose canonical text is its equality key: string after
 //     whitespace normalization, anyURI, or base64Binary (literals are compact,
@@ -62,8 +64,8 @@ type enumerationGroup struct {
 // newEnumerationGroup returns the group of the admitted literals of one facet
 // set, which holds at least one. The keys the literals hold inline share one
 // string.
-func newEnumerationGroup(admitted []EnumerationLiteral) enumerationGroup {
-	group := enumerationGroup{literals: make([]enumerationLiteral, len(admitted))}
+func newEnumerationGroup(admitted []EnumerationLiteral) *enumerationGroup {
+	group := &enumerationGroup{literals: make([]enumerationLiteral, len(admitted))}
 	group.textKind, group.text = enumerationTextKind(admitted)
 	var shortKeys strings.Builder
 	shortKeys.Grow(shortKeyBytes(admitted))
@@ -125,30 +127,15 @@ func textLiteralValueKey(kind PrimitiveKind, canonical string) string {
 	return string(appendAtomicEnumerationKey(buf[:0], &atom))
 }
 
-// matchEnumerationGroups returns the index of the first group value does not
-// satisfy, or -1. The value key is encoded at most once for the whole chain.
-func matchEnumerationGroups(groups []enumerationGroup, value *parsedValue) int {
-	var buf [enumerationKeyBuffer]byte
-	var key []byte
-	keyed := false
-	for i := range groups {
-		group := &groups[i]
-		if group.text {
-			if !group.containsTextValue(value) {
-				return i
-			}
-			continue
-		}
-		if !keyed {
-			key, keyed = appendEnumerationKey(buf[:0], value), true
-		}
-		// A value without an encoding has a nil key, which no group holds:
-		// every encoding is non-empty.
-		if !group.containsBytes(key) {
-			return i
-		}
+// contains reports whether value equals a literal of the group.
+func (g *enumerationGroup) contains(value *parsedValue) bool {
+	if g.text {
+		return g.containsTextValue(value)
 	}
-	return -1
+	var buf [enumerationKeyBuffer]byte
+	// A value without an encoding has a nil key, which no group holds: every
+	// encoding is non-empty.
+	return g.containsBytes(appendEnumerationKey(buf[:0], value))
 }
 
 func (g *enumerationGroup) containsTextValue(value *parsedValue) bool {

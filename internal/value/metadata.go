@@ -100,7 +100,7 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 		Base:           t.base,
 		ListItem:       t.listItem,
 		Union:          append([]TypeID(nil), t.union...),
-		HasEnumeration: len(t.facets.enumGroups) != 0,
+		HasEnumeration: t.facets.enumeration != nil,
 	}
 	return view, true
 }
@@ -113,7 +113,7 @@ func (b *Builder) NotationWithoutEnumeration(id TypeID) (bare, ok bool) {
 	if !ok {
 		return false, false
 	}
-	return t.variety == Atomic && t.primitive == PrimitiveNotation && len(t.facets.enumGroups) == 0, true
+	return t.variety == Atomic && t.primitive == PrimitiveNotation && t.facets.enumeration == nil, true
 }
 
 // UnionHasFacets reports whether a completed union has effective constraints.

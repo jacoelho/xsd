@@ -140,14 +140,12 @@ func invalidTypeError(label string) error {
 	return errors.New("invalid " + label)
 }
 
-func enumerationDiagnostic[T byteText](lexical T, group []enumerationLiteral) string {
+func enumerationDiagnostic[T byteText](lexical T, literals []enumerationLiteral) string {
 	var message strings.Builder
 	message.WriteString("value ")
 	message.WriteString(diagnostictext.Quote(lexical))
 	message.WriteString(" is not one of ")
-	diagnostictext.WriteList(&message, len(group), func(index int) string {
-		return diagnostictext.Quote(group[index].canonical)
-	})
+	writeEnumerationLiterals(&message, literals)
 	return message.String()
 }
 
@@ -171,9 +169,9 @@ func (e *valueDiagnosticError) Is(target error) bool {
 // QName/NOTATION resolution or reset evaluation work. A union's own facet
 // failure is described only when a member was selected; a failed list item is
 // described through the list and its item type, never through a discarded
-// partial item. Enumeration failures name the first failing group from
-// retained literals and pure equality, and pattern failures describe every
-// group rather than rematching to guess which one failed.
+// partial item. Enumeration failures list the literals of the type's
+// enumeration, and pattern failures describe every group rather than
+// rematching to guess which one failed.
 func describeValueFailure[T byteText](program *Program, id TypeID, lexical T, parsed *parsedValue, cause error) error {
 	t, ok := program.typeDef(id)
 	if !ok {
@@ -288,7 +286,9 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 	}
 	switch {
 	case errors.Is(cause, errEnumerationFacet):
-		return failedEnumerationDiagnostic(t.facets.enumGroups, lexical, normal, parsed)
+		if group := t.facets.enumeration; group != nil {
+			return enumerationDiagnostic(lexical, group.literals)
+		}
 	case errors.Is(cause, errLengthFacet):
 		return lengthDiagnostic(t, lexical, normal, parsed)
 	case errors.Is(cause, errDigitFacet):
@@ -306,21 +306,6 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 	case errors.Is(cause, errLowerBoundFacet), errors.Is(cause, errUpperBoundFacet):
 		if parsed != nil {
 			return failedOrderedBoundDiagnostic(t, lexical, parsed)
-		}
-	}
-	return ""
-}
-
-func failedEnumerationDiagnostic[T byteText](groups []enumerationGroup, lexical T, normal []byte, parsed *parsedValue) string {
-	if parsed != nil {
-		if i := matchEnumerationGroups(groups, parsed); i >= 0 {
-			return enumerationDiagnostic(lexical, groups[i].literals)
-		}
-		return ""
-	}
-	for i := range groups {
-		if !groups[i].containsBytes(normal) {
-			return enumerationDiagnostic(lexical, groups[i].literals)
 		}
 	}
 	return ""
@@ -473,8 +458,8 @@ func diagnosticCardinalityRules(f *facetProgram) []string {
 
 func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 	rules := diagnosticCardinalityRules(f)
-	if len(f.enumGroups) != 0 {
-		rules = append(rules, "enumeration groups "+diagnosticEnumerationGroups(f.enumGroups))
+	if f.enumeration != nil {
+		rules = append(rules, "enumeration "+diagnosticEnumeration(f.enumeration.literals))
 	}
 	if len(f.patterns) != 0 {
 		rules = append(rules, "pattern groups "+diagnosticPatternGroups(f.patterns))
@@ -517,37 +502,16 @@ func appendDiagnosticBounds(rules []string, builtin builtinKind, prefix string, 
 	return rules, false
 }
 
-func diagnosticEnumerationGroups(groups []enumerationGroup) string {
+func diagnosticEnumeration(literals []enumerationLiteral) string {
 	var text strings.Builder
-	remaining := diagnostictext.MaxAlternatives
-	for i, group := range groups {
-		if remaining == 0 {
-			text.WriteString(" and ...")
-			break
-		}
-		if i != 0 {
-			text.WriteString(" and ")
-		}
-		remaining = appendDiagnosticEnumerationGroup(&text, group.literals, remaining)
-	}
+	writeEnumerationLiterals(&text, literals)
 	return text.String()
 }
 
-func appendDiagnosticEnumerationGroup(text *strings.Builder, group []enumerationLiteral, remaining int) int {
-	text.WriteByte('[')
-	for i, literal := range group {
-		if remaining == 0 {
-			text.WriteString(", ...")
-			break
-		}
-		if i != 0 {
-			text.WriteString(", ")
-		}
-		text.WriteString(diagnostictext.Quote(literal.canonical))
-		remaining--
-	}
-	text.WriteByte(']')
-	return remaining
+func writeEnumerationLiterals(text *strings.Builder, literals []enumerationLiteral) {
+	diagnostictext.WriteList(text, len(literals), func(index int) string {
+		return diagnostictext.Quote(literals[index].canonical)
+	})
 }
 
 // failedLowerBoundDiagnostic and failedOrderedBoundDiagnostic name the failed

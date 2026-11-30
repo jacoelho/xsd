@@ -788,9 +788,13 @@ type typeDef struct {
 }
 
 type facetProgram struct {
+	// enumeration is the group of the nearest step that declares an
+	// enumeration, or nil; enumItemLimit and enumBase64 describe its literals.
+	// Rejected: holding the group by value, which saves its allocation but
+	// makes every type of a program 32 bytes larger, the builtins included.
+	enumeration    *enumerationGroup
 	lower          []boundValue
 	patterns       [][]*Pattern
-	enumGroups     []enumerationGroup
 	upper          []boundValue
 	raw            rawEvaluationPlan
 	minLength      CardinalityFacet
@@ -983,7 +987,7 @@ func compileEnumeration(source FacetSpec, own *facetProgram) {
 		own.enumItemLimit = max(own.enumItemLimit, literal.listItems)
 		own.enumBase64 = own.enumBase64 || literal.containsBase64
 	}
-	own.enumGroups = []enumerationGroup{newEnumerationGroup(source.Enumeration)}
+	own.enumeration = newEnumerationGroup(source.Enumeration)
 }
 
 func mergeFacetPrograms(base, own facetProgram) facetProgram {
@@ -1000,9 +1004,9 @@ func mergeFacetPrograms(base, own facetProgram) facetProgram {
 	out.fixed |= own.fixed
 	out.lower = concatExact(base.lower, own.lower)
 	out.upper = concatExact(base.upper, own.upper)
-	out.enumGroups = concatExact(base.enumGroups, own.enumGroups)
-	out.enumItemLimit = max(base.enumItemLimit, own.enumItemLimit)
-	out.enumBase64 = base.enumBase64 || own.enumBase64
+	if own.enumeration != nil {
+		out.enumeration, out.enumItemLimit, out.enumBase64 = own.enumeration, own.enumItemLimit, own.enumBase64
+	}
 	out.patterns = concatExact(base.patterns, own.patterns)
 	return out
 }
@@ -1029,7 +1033,6 @@ func concatExact[T any](base, own []T) []T {
 
 const (
 	boundValueBytes         = uint64(unsafe.Sizeof(boundValue{}))
-	enumerationGroupBytes   = uint64(unsafe.Sizeof(enumerationGroup{}))
 	patternGroupHeaderBytes = uint64(unsafe.Sizeof([]*Pattern(nil)))
 )
 
@@ -1044,7 +1047,6 @@ func inheritedFacetStorage(base, own facetProgram) (uint64, bool) {
 	}{
 		{len(base.lower), len(own.lower), boundValueBytes},
 		{len(base.upper), len(own.upper), boundValueBytes},
-		{len(base.enumGroups), len(own.enumGroups), enumerationGroupBytes},
 		{len(base.patterns), len(own.patterns), patternGroupHeaderBytes},
 	} {
 		//nolint:gosec // side.inherited is a slice length and never negative

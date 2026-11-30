@@ -675,7 +675,7 @@ func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
 }
 
 func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
-	if len(f.patterns) == 0 && len(f.enumGroups) == 0 {
+	if len(f.patterns) == 0 && f.enumeration == nil {
 		return nil
 	}
 	return applyPatternAndEnumerationBytes(f, text, scratch, budget)
@@ -687,10 +687,8 @@ func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scra
 			return err
 		}
 	}
-	for i := range f.enumGroups {
-		if !f.enumGroups[i].containsBytes(text) {
-			return errEnumerationFacet
-		}
+	if f.enumeration != nil && !f.enumeration.containsBytes(text) {
+		return errEnumerationFacet
 	}
 	return nil
 }
@@ -916,7 +914,7 @@ func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
 	switch kind {
 	case rawPlanString, rawPlanName, rawPlanAnyURI:
 		supported |= FacetLength | FacetMinLength | FacetMaxLength
-		if textEnumerationBytesSupported(t.facets.enumGroups, t.primitive) {
+		if textEnumerationBytesSupported(t.facets.enumeration, t.primitive) {
 			supported |= FacetEnumeration
 		}
 	case rawPlanDecimal, rawPlanInteger:
@@ -940,15 +938,11 @@ func rawNMTokensPlan(t, item *typeDef) bool {
 	return true
 }
 
-// textEnumerationBytesSupported reports whether every group is text-keyed by
-// kind, string or anyURI, so the normal form of a value is its key.
-func textEnumerationBytesSupported(groups []enumerationGroup, kind PrimitiveKind) bool {
-	for i := range groups {
-		if !groups[i].text || groups[i].textKind != kind {
-			return false
-		}
-	}
-	return true
+// textEnumerationBytesSupported reports whether group, when a type has one,
+// is text-keyed by kind, string or anyURI, so the normal form of a value is
+// its key.
+func textEnumerationBytesSupported(group *enumerationGroup, kind PrimitiveKind) bool {
+	return group == nil || group.text && group.textKind == kind
 }
 
 func scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) error {
@@ -1793,10 +1787,13 @@ func matchPatternGroupString(group []*Pattern, lexical string, scratch *Scratch,
 }
 
 func applyEnumerationFacets(f *facetProgram, value *parsedValue) error {
+	if f.enumeration == nil {
+		return nil
+	}
 	if f.enumBase64 {
 		prepareBase64EnumerationValue(value)
 	}
-	if matchEnumerationGroups(f.enumGroups, value) >= 0 {
+	if !f.enumeration.contains(value) {
 		return errEnumerationFacet
 	}
 	return nil
