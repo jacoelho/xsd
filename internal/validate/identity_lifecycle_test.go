@@ -50,7 +50,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	}
 	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	requireHits("nested register", 2, 0, 1)
-	if _, err := evaluation.closeScopes(2, identityTestPaths, nil); err != nil {
+	if _, err := evaluation.closeScopes(2, identityTestPaths, failIdentityReport(t)); err != nil {
 		t.Fatalf("close nested scope: %v", err)
 	}
 	evaluation.path = evaluation.path[:1]
@@ -65,7 +65,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	}
 	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	requireHits("reused nested register", 2, 0, 1)
-	if _, err := evaluation.closeScopes(2, identityTestPaths, nil); err != nil {
+	if _, err := evaluation.closeScopes(2, identityTestPaths, failIdentityReport(t)); err != nil {
 		t.Fatalf("close reused nested scope: %v", err)
 	}
 	evaluation.path = evaluation.path[:1]

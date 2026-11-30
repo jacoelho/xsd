@@ -16,7 +16,7 @@ func TestIdentityDispatchResetBoundsRetainedState(t *testing.T) {
 			1: make([]identityActiveScope, 1, maxRetainedSliceCap),
 		}
 
-		evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
+		evaluation.reset()
 
 		active, retained := evaluation.activeByConstraint[1]
 		if !retained || len(active) != 0 || cap(active) != maxRetainedSliceCap {

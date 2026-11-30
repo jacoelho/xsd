@@ -109,12 +109,12 @@ func TestIdentityStateRecordIDREFSReusesStaging(t *testing.T) {
 			if err := evaluation.recordIdentityFields(ctx, 0, "", value); err != nil {
 				t.Fatal(err)
 			}
-			evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
+			evaluation.reset()
 
 			var recordErr error
 			allocs := testing.AllocsPerRun(100, func() {
 				recordErr = evaluation.recordIdentityFields(ctx, 0, "", value)
-				evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
+				evaluation.reset()
 			})
 			if recordErr != nil {
 				t.Fatal(recordErr)
@@ -474,7 +474,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		entries:    3,
 		nextNodeID: 4,
 	}
-	state = state.recycled(1, 2)
+	state = state.recycled()
 	if state.ids == nil {
 		t.Fatalf("Reset() dropped bounded ID map")
 	}
@@ -512,22 +512,26 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		t.Fatalf("Reset() retained staged identity value %q", got)
 	}
 
-	state.ids = map[string]retainedPath{
-		"a": explicitRetainedPath("/a"),
-		"b": explicitRetainedPath("/b"),
+	const oversized = maxRetainedSliceCap + 1
+	state.ids = make(map[string]retainedPath, maxRetainedMapLen+1)
+	stagedIDs := make(map[string]struct{}, maxRetainedMapLen+1)
+	for i := range maxRetainedMapLen + 1 {
+		id := strconv.Itoa(i)
+		state.ids[id] = explicitRetainedPath("/a")
+		stagedIDs[id] = struct{}{}
 	}
-	state.idrefs = append(make([]identityRef, 0, 3), identityRef{Value: "a"})
+	state.idrefs = append(make([]identityRef, 0, oversized), identityRef{Value: "a"})
 	state.fieldStaging = identityFieldStaging{
-		ids:    map[string]struct{}{"a": {}, "b": {}},
-		values: append(make([]string, 0, 3), "a"),
+		ids:    stagedIDs,
+		values: append(make([]string, 0, oversized), "a"),
 	}
-	state.scopes = append(make([]identityScope, 0, 3), identityScope{})
-	state.selections = append(make([]identitySelection, 0, 3), identitySelection{})
-	state.fieldValues = append(make([]identityFieldValue, 0, 3), identityFieldValue{})
-	state.matches = append(make([]identityFieldMatch, 0, 3), identityFieldMatch{})
+	state.scopes = append(make([]identityScope, 0, oversized), identityScope{})
+	state.selections = append(make([]identitySelection, 0, oversized), identitySelection{})
+	state.fieldValues = append(make([]identityFieldValue, 0, oversized), identityFieldValue{})
+	state.matches = append(make([]identityFieldMatch, 0, oversized), identityFieldMatch{})
 	state.entries = 2
 	state.nextNodeID = 5
-	state = state.recycled(1, 2)
+	state = state.recycled()
 	if state.ids != nil ||
 		state.idrefs != nil ||
 		state.fieldStaging.ids != nil ||

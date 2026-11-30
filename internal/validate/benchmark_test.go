@@ -139,7 +139,7 @@ func BenchmarkNestedIdentityTablePropagation(b *testing.B) {
 				evaluation.scopes = scopes
 				for len(evaluation.scopes) > 1 {
 					last := len(evaluation.scopes) - 1
-					if _, err := evaluation.closeScopes(evaluation.scopes[last].depth, identityTestPaths, nil); err != nil {
+					if _, err := evaluation.closeScopes(evaluation.scopes[last].depth, identityTestPaths, func(err error) error { return err }); err != nil {
 						b.Fatal(err)
 					}
 				}

@@ -84,14 +84,9 @@ func TestIdentityRootTableReuseResetBoundsAndOwnership(t *testing.T) {
 		{depth: 1, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: rootTable}},
 		{depth: 2, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: childTable}},
 	}}
-	state = state.recycled(4096, 4096)
+	state = state.recycled()
 	if state.idleTable == nil || len(rootTable) != 0 || len(childTable) != 1 {
 		t.Fatal("reset reclaimed outside the eligible root owner")
-	}
-	state.scopes = []identityScope{{depth: 1, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: childTable}}}
-	state = state.recycled(4095, 4096)
-	if state.idleTable != nil || len(childTable) != 1 {
-		t.Fatal("lower reset bound retained or reclaimed fixed-envelope storage")
 	}
 	state.idleTable = rootTable
 	evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: state}

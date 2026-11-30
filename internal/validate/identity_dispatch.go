@@ -84,9 +84,9 @@ func (e *identityEvaluation) clearIdentityFieldMatches(matches []identityFieldMa
 	}
 }
 
-func (s *identityFieldDispatchScratch) reset(maxRetainedSlices int) {
-	s.selections = resetRetainedValues(s.selections, maxRetainedSlices)
+func (s *identityFieldDispatchScratch) reset() {
+	s.selections = resetRetainedValues(s.selections, maxRetainedSliceCap)
 	// Reset also runs while unwinding a panic that interrupted collection.
 	clear(s.matched)
-	s.matched = resetRetainedValues(s.matched, (maxRetainedSlices+63)/64)
+	s.matched = resetRetainedValues(s.matched, (maxRetainedSliceCap+63)/64)
 }

@@ -115,7 +115,7 @@ func TestIdentityEvaluationResetInvalidatesBorrowedTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("prepareElementValue() error = %v", err)
 	}
-	evaluation.reset(1, 1)
+	evaluation.reset()
 	err = evaluation.rejectValue(target)
 	if err == nil {
 		t.Fatal("rejectValue() accepted a target borrowed before reset")

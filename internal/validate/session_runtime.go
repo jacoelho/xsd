@@ -212,7 +212,7 @@ func (s *session) reset() {
 	// Identity values point into the document-owned retained-path store.
 	// Clear them before resetting that store.
 	identity := s.doc.identity
-	identity.reset(maxRetainedMapLen, maxRetainedSliceCap)
+	identity.reset()
 	xmlDocument := s.doc.xmlDocument
 	xmlDocument.Reset(maxRetainedSliceCap)
 	s.doc = documentState{

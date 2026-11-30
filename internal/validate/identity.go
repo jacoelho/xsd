@@ -76,13 +76,13 @@ type identityFieldStaging struct {
 	values []string
 }
 
-func (s *identityFieldStaging) reset(maxRetainedIDs, maxRetainedValues int) {
-	if len(s.ids) > maxRetainedIDs {
+func (s *identityFieldStaging) reset() {
+	if len(s.ids) > maxRetainedMapLen {
 		s.ids = nil
 	} else {
 		clear(s.ids)
 	}
-	s.values = resetRetainedReferences(s.values, maxRetainedValues)
+	s.values = resetRetainedReferences(s.values, maxRetainedSliceCap)
 }
 
 type identityRef struct {
@@ -181,36 +181,28 @@ type identityFieldMatch struct {
 
 // recycled returns the state for the next document. Fields named in the
 // literal keep bounded capacity; every other field is zero.
-func (s *identityState) recycled(maxRetainedIDs, maxRetainedSlices int) identityState {
-	if cap(s.idleRefs) > maxRetainedSlices {
-		s.idleRefs = nil
-	}
-	if maxRetainedIDs < maxRetainedMapLen {
-		s.idleTable = nil
-	}
+func (s *identityState) recycled() identityState {
 	for _, scope := range s.scopes {
-		s.retainScopeRefs(scope.refs, maxRetainedSlices)
-		if maxRetainedIDs >= maxRetainedMapLen {
-			s.retainRootTable(&scope)
-		}
+		s.retainScopeRefs(scope.refs)
+		s.retainRootTable(&scope)
 	}
-	s.fieldStaging.reset(maxRetainedIDs, maxRetainedSlices)
+	s.fieldStaging.reset()
 	ids := s.ids
-	if len(ids) > maxRetainedIDs {
+	if len(ids) > maxRetainedMapLen {
 		ids = nil
 	} else {
 		clear(ids)
 	}
 	return identityState{
 		ids:          ids,
-		idrefs:       resetRetainedReferences(s.idrefs, maxRetainedSlices),
+		idrefs:       resetRetainedReferences(s.idrefs, maxRetainedSliceCap),
 		idleRefs:     s.idleRefs,
 		idleTable:    s.idleTable,
 		fieldStaging: s.fieldStaging,
-		scopes:       resetRetainedReferences(s.scopes, maxRetainedSlices),
-		selections:   resetRetainedReferences(s.selections, maxRetainedSlices),
-		fieldValues:  resetRetainedReferences(s.fieldValues, maxRetainedSlices),
-		matches:      resetRetainedValues(s.matches, maxRetainedSlices),
+		scopes:       resetRetainedReferences(s.scopes, maxRetainedSliceCap),
+		selections:   resetRetainedReferences(s.selections, maxRetainedSliceCap),
+		fieldValues:  resetRetainedReferences(s.fieldValues, maxRetainedSliceCap),
+		matches:      resetRetainedValues(s.matches, maxRetainedSliceCap),
 	}
 }
 
@@ -643,8 +635,8 @@ func (s *identityState) appendIdentityKeyRef(ctx startContext, scope *identitySc
 }
 
 // An idle slice has no live tuple/path references and one future scope owner.
-func (s *identityState) retainScopeRefs(refs []identityTupleRef, maxRetained int) {
-	if cap(refs) > maxRetained || cap(refs) <= cap(s.idleRefs) {
+func (s *identityState) retainScopeRefs(refs []identityTupleRef) {
+	if cap(refs) > maxRetainedSliceCap || cap(refs) <= cap(s.idleRefs) {
 		return
 	}
 	clear(refs)
@@ -771,7 +763,7 @@ func (s *identityState) propagateClosedIdentityScope() {
 	closed := s.scopes[index]
 	s.scopes[index] = identityScope{}
 	s.scopes = s.scopes[:index]
-	s.retainScopeRefs(closed.refs, maxRetainedSliceCap)
+	s.retainScopeRefs(closed.refs)
 	s.retainRootTable(&closed)
 	parentDepth := closed.depth - 1
 	if parentDepth == 0 || len(closed.tables) == 0 {

@@ -10,7 +10,7 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 		refs := make([]identityTupleRef, capacity)
 		refs[capacity-1] = identityTupleRef{key: "old", path: explicitRetainedPath("/old"), line: 2, col: 3, refer: 4}
 		var state identityState
-		state.retainScopeRefs(refs, 4096)
+		state.retainScopeRefs(refs)
 		if capacity == 4097 {
 			if state.idleRefs != nil {
 				t.Fatal("oversized reference storage retained")
@@ -34,7 +34,7 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 			t.Fatal("borrow did not transfer the one idle backing to the active scope")
 		}
 		state.scopes = []identityScope{scope}
-		state = state.recycled(4096, 4096)
+		state = state.recycled()
 		if len(state.scopes) != 0 || len(state.idleRefs) != 0 || cap(state.idleRefs) != 4096 || refs[0] != (identityTupleRef{}) {
 			t.Fatal("reset did not reclaim and clear the active reference storage")
 		}
@@ -51,9 +51,9 @@ func TestIdentityTupleRefIdleStoragePrefersLargerAndPreservesAdmission(t *testin
 	var state identityState
 	larger := make([]identityTupleRef, 1, 8)
 	larger[0] = identityTupleRef{key: "outer"}
-	state.retainScopeRefs(make([]identityTupleRef, 1, 2), 4096)
-	state.retainScopeRefs(larger, 4096)
-	state.retainScopeRefs(make([]identityTupleRef, 1, 4), 4096)
+	state.retainScopeRefs(make([]identityTupleRef, 1, 2))
+	state.retainScopeRefs(larger)
+	state.retainScopeRefs(make([]identityTupleRef, 1, 4))
 	if cap(state.idleRefs) != 8 || &state.idleRefs[:8][0] != &larger[0] {
 		t.Fatal("smaller closed scope displaced larger idle backing")
 	}

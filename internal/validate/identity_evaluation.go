@@ -501,7 +501,7 @@ func (e *identityEvaluation) appendAttributeProgramFieldMatches(
 // recycledActiveScopes empties the scope membership of a finished document
 // and keeps its bounded capacity, so session reuse does not allocate on every
 // reset. A wide schema does not pin its one-off map across documents.
-func recycledActiveScopes(active map[schema.IdentityConstraintID][]identityActiveScope, maxRetainedMapLen, maxRetainedSliceCap int) map[schema.IdentityConstraintID][]identityActiveScope {
+func recycledActiveScopes(active map[schema.IdentityConstraintID][]identityActiveScope) map[schema.IdentityConstraintID][]identityActiveScope {
 	if len(active) > maxRetainedMapLen {
 		return nil
 	}
@@ -792,8 +792,8 @@ func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, i
 		return nil
 	}
 	staging := &e.fieldStaging
-	staging.reset(maxRetainedMapLen, maxRetainedSliceCap)
-	defer staging.reset(maxRetainedMapLen, maxRetainedSliceCap)
+	staging.reset()
+	defer staging.reset()
 
 	pendingIDCount, err := e.stageIdentityIDs(ctx, ids)
 	if err != nil {
@@ -1045,22 +1045,22 @@ func (e *identityEvaluation) popElement() {
 	e.path = e.path[:pathIndex]
 }
 
-func (e *identityEvaluation) reset(maxRetainedIDs, maxRetainedSlices int) {
-	e.fieldDispatch.reset(maxRetainedSlices)
+func (e *identityEvaluation) reset() {
+	e.fieldDispatch.reset()
 	e.identityDocument = identityDocument{
-		identityState:      e.recycled(maxRetainedIDs, maxRetainedSlices),
-		path:               resetRetainedReferences(e.path, maxRetainedSlices),
-		attributeScratch:   resetRetainedValues(e.attributeScratch, maxRetainedSlices),
+		identityState:      e.recycled(),
+		path:               resetRetainedReferences(e.path, maxRetainedSliceCap),
+		attributeScratch:   resetRetainedValues(e.attributeScratch, maxRetainedSliceCap),
 		fieldDispatch:      e.fieldDispatch,
-		activeByConstraint: recycledActiveScopes(e.activeByConstraint, maxRetainedIDs, maxRetainedSlices),
-		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSlices),
+		activeByConstraint: recycledActiveScopes(e.activeByConstraint),
+		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
 }
 
 func (e *identityEvaluation) discard() {
 	e.identityDocument = identityDocument{
-		activeByConstraint: recycledActiveScopes(e.activeByConstraint, maxRetainedMapLen, maxRetainedSliceCap),
+		activeByConstraint: recycledActiveScopes(e.activeByConstraint),
 		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
