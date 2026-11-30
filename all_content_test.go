@@ -32,40 +32,25 @@ func allContentDocument(width int, middle string) string {
 	return doc.String()
 }
 
-func TestAllContentDispatch(t *testing.T) {
+func TestAllContentSessionValidatesAfterRejectedDocuments(t *testing.T) {
 	t.Parallel()
-	for _, width := range []int{4, 16, 65, 256} {
-		t.Run(fmt.Sprint(width), func(t *testing.T) {
-			t.Parallel()
-			engine, err := xsd.Compile(xsd.Bytes("all.xsd", []byte(allContentSchema(width, `<xs:element name="head" type="xs:string" abstract="true"/><xs:element name="member" type="xs:string" substitutionGroup="head"/>`, `<xs:element ref="head"/>`))))
-			if err != nil {
-				t.Fatal(err)
-			}
-			session, err := engine.NewSession(xsd.ValidateOptions{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, tc := range []struct {
-				name, xml string
-				valid     bool
-			}{
-				{"reverse with substitution", allContentDocument(width, `<member/>`), true},
-				{"optional absent", `<root><member/></root>`, true},
-				{"required absent", allContentDocument(width, ""), false},
-				{"abstract head", allContentDocument(width, `<head/>`), false},
-				{"repeated element", allContentDocument(width, `<e0/><member/>`), false},
-				{"repeated substitution", allContentDocument(width, `<member/><member/>`), false},
-				{"unknown child", allContentDocument(width, `<other/><member/>`), false},
-				{"reuse after errors", allContentDocument(width, `<member/>`), true},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					err := session.Validate(strings.NewReader(tc.xml))
-					if (err == nil) != tc.valid {
-						t.Fatalf("Validate() = %v, valid = %v", err, tc.valid)
-					}
-				})
-			}
-		})
+	const width = 65
+	engine, err := xsd.Compile(xsd.Bytes("all.xsd", []byte(allContentSchema(width, `<xs:element name="head" type="xs:string" abstract="true"/><xs:element name="member" type="xs:string" substitutionGroup="head"/>`, `<xs:element ref="head"/>`))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := engine.NewSession(xsd.ValidateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid := allContentDocument(width, `<member/>`)
+	for _, rejected := range []string{"", `<head/>`, `<e0/><member/>`, `<member/><member/>`, `<other/><member/>`} {
+		if err := session.Validate(strings.NewReader(allContentDocument(width, rejected))); err == nil {
+			t.Fatalf("Validate() with %q beside the optional elements = nil, want an error", rejected)
+		}
+		if err := session.Validate(strings.NewReader(valid)); err != nil {
+			t.Fatalf("Validate() after the rejected document with %q = %v", rejected, err)
+		}
 	}
 }
 

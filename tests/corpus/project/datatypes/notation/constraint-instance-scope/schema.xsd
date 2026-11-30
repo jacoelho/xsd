@@ -1,0 +1,10 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    targetNamespace="urn:p" xmlns:p="urn:p" elementFormDefault="qualified">
+  <xs:notation name="n" public="notation-n"/>
+  <xs:simpleType name="Declared"><xs:restriction base="xs:NOTATION"><xs:enumeration value="p:n"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Actual"><xs:restriction base="p:Declared"/></xs:simpleType>
+  <xs:element name="root"><xs:complexType><xs:sequence>
+    <xs:element name="defaulted" type="p:Declared" default="p:n"/>
+    <xs:element name="value" type="p:Actual"/>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>

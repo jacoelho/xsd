@@ -1561,6 +1561,716 @@
           "role": "principal"
         }
       ]
+    },
+    {
+      "id": "project/xml/schema-second-root",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document"
+        ],
+        "description": "A schema document with a second root element is malformed XML, reported as a schema XML error and not as a schema root or schema syntax error.",
+        "package": "xmlstream",
+        "sourceFile": "tests/corpus/project/xml/schema-second-root/schema.xsd"
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/xml/schema-second-root/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.xml",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] in XML 1.0 Fifth Edition"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-056"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/xml/schema-second-root/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/truncated-trailing-markup",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "xmlstream",
+        "sourceFile": "tests/corpus/project/xml/truncated-trailing-markup/schema.xsd",
+        "description": "Markup that starts after the root element and is cut off by the end of input is not well-formed: an end-tag opener, an end tag without its closing bracket and a start tag without its closing bracket.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/xml/truncated-trailing-markup/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "instances": [
+        {
+          "testName": "end-tag-open",
+          "file": "corpus/project/xml/truncated-trailing-markup/end-tag-open.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "end-tag-name",
+          "file": "corpus/project/xml/truncated-trailing-markup/end-tag-name.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "start-tag-name",
+          "file": "corpus/project/xml/truncated-trailing-markup/start-tag-name.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/xml/truncated-trailing-markup/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/xml/truncated-trailing-markup/end-tag-open.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/truncated-trailing-markup/end-tag-name.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/truncated-trailing-markup/start-tag-name.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/instance",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "xmlstream",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema.xsd",
+        "description": "Outside the root element only comments, processing instructions and literal white space may appear: a CDATA section or a character reference there is not well-formed even when it denotes white space, while both are character data inside the root. A CDATA section holding a space before the root is project/streaming-unknown-markup invalid-cdata-outside-root.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-S",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-CDSect",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "instances": [
+        {
+          "testName": "before-cdata-empty",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-cdata-empty.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "after-cdata-empty",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-cdata-empty.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "after-cdata-space",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-cdata-space.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "before-decimal-reference",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-decimal-reference.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "after-decimal-reference",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-decimal-reference.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "before-hex-reference",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-hex-reference.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "after-hex-reference",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-hex-reference.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "before-whitespace-then-reference",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-whitespace-then-reference.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "after-whitespace-then-reference",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-whitespace-then-reference.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "literal-outer-whitespace",
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-literal-outer-whitespace.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1], Misc production [27] and content production [43] in XML 1.0 Fifth Edition"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-cdata-empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-cdata-empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-cdata-space.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-decimal-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-decimal-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-hex-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-hex-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-before-whitespace-then-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-after-whitespace-then-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/instance-literal-outer-whitespace.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty.xsd",
+        "description": "A schema document with an empty CDATA section before its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-before-cdata-space",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-before-cdata-space.xsd",
+        "description": "A schema document with a CDATA section holding a space before its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-cdata-space.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-cdata-space.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference.xsd",
+        "description": "A schema document with the character reference &#32; before its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-before-hex-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-before-hex-reference.xsd",
+        "description": "A schema document with the character reference &#x20; before its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-hex-reference.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-hex-reference.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference.xsd",
+        "description": "A schema document with literal white space followed by the character reference &#9; before its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty.xsd",
+        "description": "A schema document with an empty CDATA section after its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-056"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-after-cdata-space",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-after-cdata-space.xsd",
+        "description": "A schema document with a CDATA section holding a space after its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-cdata-space.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-056"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-cdata-space.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference.xsd",
+        "description": "A schema document with the character reference &#32; after its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-056"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-after-hex-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-after-hex-reference.xsd",
+        "description": "A schema document with the character reference &#x20; after its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-hex-reference.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-056"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-hex-reference.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference.xsd",
+        "description": "A schema document with literal white space followed by the character reference &#9; after its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-056"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/outer-nonliteral-whitespace/schema-literal-whitespace",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/outer-nonliteral-whitespace/schema-literal-whitespace.xsd",
+        "description": "A schema document may have literal white space before and after its root element, and white space written as a CDATA section or a character reference between the children of xs:schema and inside xs:documentation.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-CDSect",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-literal-whitespace.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and content production [43] in XML 1.0 Fifth Edition; white space character information items in element-only content satisfy cvc-complex-type clause 2.3 in XML Schema Part 1"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-033"
+          },
+          "libxml2": {
+            "record": "I-033"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/outer-nonliteral-whitespace/schema-literal-whitespace.xsd",
+          "role": "principal"
+        }
+      ]
     }
   ]
 }

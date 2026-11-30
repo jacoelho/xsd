@@ -1,0 +1,17 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <xs:simpleType name="URIs"><xs:list itemType="xs:anyURI"/></xs:simpleType>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="source"><xs:complexType/></xs:element>
+      <xs:element name="ref" minOccurs="0"><xs:complexType>
+        <xs:attribute name="single" type="xs:anyURI" use="required"/>
+        <xs:attribute name="many" type="URIs" use="required"/>
+      </xs:complexType></xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:key name="noNamespace"><xs:selector xpath="source"/><xs:field xpath="@xsi:noNamespaceSchemaLocation"/></xs:key>
+    <xs:keyref name="noNamespaceRef" refer="noNamespace"><xs:selector xpath="ref"/><xs:field xpath="@single"/></xs:keyref>
+    <xs:key name="locations"><xs:selector xpath="source"/><xs:field xpath="@xsi:schemaLocation"/></xs:key>
+    <xs:keyref name="locationsRef" refer="locations"><xs:selector xpath="ref"/><xs:field xpath="@many"/></xs:keyref>
+  </xs:element>
+</xs:schema>

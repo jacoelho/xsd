@@ -1,0 +1,7 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="code"><xs:restriction base="xs:token"><xs:enumeration value="c12"/><xs:enumeration value="c11"/><xs:enumeration value="c10"/><xs:enumeration value="c09"/><xs:enumeration value="c08"/><xs:enumeration value="c07"/><xs:enumeration value="c06"/><xs:enumeration value="c05"/><xs:enumeration value="c04"/><xs:enumeration value="c03"/><xs:enumeration value="c02"/><xs:enumeration value="c01"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="narrow"><xs:restriction base="code"><xs:enumeration value="c09"/><xs:enumeration value="c08"/><xs:enumeration value="c07"/><xs:enumeration value="c06"/><xs:enumeration value="c05"/><xs:enumeration value="c04"/><xs:enumeration value="c03"/><xs:enumeration value="c02"/><xs:enumeration value="c01"/></xs:restriction></xs:simpleType>
+  <xs:element name="E" type="code"/>
+  <xs:element name="N" type="narrow"/>
+  <xs:element name="P"><xs:complexType><xs:attribute name="a" type="code"/></xs:complexType></xs:element>
+</xs:schema>

@@ -1,0 +1,8 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="durations"><xs:list itemType="xs:duration"/></xs:simpleType>
+  <xs:simpleType name="durationUnion"><xs:union memberTypes="durations"/></xs:simpleType>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence><xs:element name="item" type="durationUnion" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
+    <xs:unique name="values"><xs:selector xpath="item"/><xs:field xpath="."/></xs:unique>
+  </xs:element>
+</xs:schema>

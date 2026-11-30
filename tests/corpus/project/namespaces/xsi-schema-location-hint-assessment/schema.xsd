@@ -1,0 +1,11 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="skipRoot"><xs:complexType><xs:sequence>
+    <xs:any namespace="##other" processContents="skip" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="laxRoot"><xs:complexType><xs:sequence>
+    <xs:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="attrRoot"><xs:complexType><xs:anyAttribute processContents="lax"/></xs:complexType></xs:element>
+  <xs:element name="simple" type="xs:string"/>
+  <xs:element name="plain"><xs:complexType/></xs:element>
+</xs:schema>

@@ -1,0 +1,5 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Members"><xs:union memberTypes="xs:string xs:int"/></xs:simpleType>
+  <xs:simpleType name="Spaced"><xs:restriction base="Members"><xs:enumeration value="  x  "/></xs:restriction></xs:simpleType>
+  <xs:element name="root" type="Spaced"/>
+</xs:schema>

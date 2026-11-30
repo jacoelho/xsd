@@ -4272,6 +4272,82 @@ project/datatypes/digits/conformance-totaldigits-value-not-lexical-count	zero	do
 project/datatypes/digits/conformance-totaldigits-value-not-lexical-count	zero	libxml2	valid	
 project/datatypes/digits/conformance-totaldigits-value-not-lexical-count	zero	xerces	valid	
 project/datatypes/digits/conformance-totaldigits-value-not-lexical-count	zero	xmlschema	valid	
+project/datatypes/digits/total-digits-schema-literals/default-padded-zero	schema	dotnet	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-padded-zero	schema	libxml2	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-padded-zero	schema	xerces	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-padded-zero	schema	xmlschema	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits	schema	dotnet	schema-invalid	schema.xsd:3:4: The value '-0.005' is invalid according to its schema type 'OneDigit' - The TotalDigits constraint failed.
+project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits	schema	libxml2	schema-invalid	schema.xsd:3: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element', attribute 'default': [facet 'totalDigits'] The value '-0.005' has more digits than are allowed ('1').␊WXS schema schema.xsd failed to compile
+project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits	schema	xerces	schema-invalid	schema.xsd:3:61: e-props-correct.2: Invalid value constraint value '-0.005' in element 'root'.
+project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits	schema	xmlschema	schema-invalid	'default' value '-0.005' is not compatible with element's type:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" type="OneDigit" default="-0.005" />␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros	schema	dotnet	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros	schema	libxml2	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros	schema	xerces	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros	schema	xmlschema	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits	schema	dotnet	schema-invalid	schema.xsd:3:4: The value '.05' is invalid according to its schema type 'OneDigit' - The TotalDigits constraint failed.
+project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits	schema	libxml2	schema-invalid	schema.xsd:3: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element', attribute 'default': [facet 'totalDigits'] The value '.05' has more digits than are allowed ('1').␊WXS schema schema.xsd failed to compile
+project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits	schema	xerces	schema-invalid	schema.xsd:3:58: e-props-correct.2: Invalid value constraint value '.05' in element 'root'.
+project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits	schema	xmlschema	schema-invalid	'default' value '.05' is not compatible with element's type:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" type="OneDigit" default=".05" />␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero	schema	dotnet	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero	schema	libxml2	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero	schema	xerces	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero	schema	xmlschema	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits	schema	dotnet	schema-invalid	schema.xsd:3:65: The Enumeration constraining facet is invalid - The TotalDigits constraint failed.
+project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits	schema	libxml2	schema-invalid	schema.xsd:3: element enumeration: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}enumeration': [facet 'totalDigits'] The value '-0.005' has more digits than are allowed ('1').
+project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits	schema	xerces	schema-invalid	schema.xsd:3:64: enumeration-valid-restriction: Enumeration value '-0.005' is not in the value space of the base type, OneDigit.
+project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits	schema	xmlschema	schema-invalid	failed validating Decimal('-0.005') with XsdTotalDigitsFacet(value=1, fixed=False):␊␊Reason: the number of digits has to be lesser or equal than 1␊␊Schema component:␊␊  <xs:totalDigits xmlns:xs="http://www.w3.org/2001/XMLSchema" value="1" />␊␊Instance type: <class 'decimal.Decimal'>␊␊Instance:␊␊  Decimal('-0.005'):␊␊Schema component:␊␊  <xs:enumeration xmlns:xs="http://www.w3.org/2001/XMLSchema" value="-0.005" />␊␊Path: /xs:schema/xs:simpleType[2]/xs:restriction/xs:enumeration␊␊Schema URL: schema.xsd
+project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros	schema	dotnet	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros	schema	libxml2	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros	schema	xerces	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros	schema	xmlschema	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits	schema	dotnet	schema-invalid	schema.xsd:3:65: The Enumeration constraining facet is invalid - The TotalDigits constraint failed.
+project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits	schema	libxml2	schema-invalid	schema.xsd:3: element enumeration: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}enumeration': [facet 'totalDigits'] The value '.05' has more digits than are allowed ('1').
+project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits	schema	xerces	schema-invalid	schema.xsd:3:64: enumeration-valid-restriction: Enumeration value '.05' is not in the value space of the base type, OneDigit.
+project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits	schema	xmlschema	schema-invalid	failed validating Decimal('0.05') with XsdTotalDigitsFacet(value=1, fixed=False):␊␊Reason: the number of digits has to be lesser or equal than 1␊␊Schema component:␊␊  <xs:totalDigits xmlns:xs="http://www.w3.org/2001/XMLSchema" value="1" />␊␊Instance type: <class 'decimal.Decimal'>␊␊Instance:␊␊  Decimal('0.05'):␊␊Schema component:␊␊  <xs:enumeration xmlns:xs="http://www.w3.org/2001/XMLSchema" value=".05" />␊␊Path: /xs:schema/xs:simpleType[2]/xs:restriction/xs:enumeration␊␊Schema URL: schema.xsd
+project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero	schema	dotnet	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero	schema	libxml2	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero	schema	xerces	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero	schema	xmlschema	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits	schema	dotnet	schema-invalid	schema.xsd:3:4: The value '-0.005' is invalid according to its schema type 'OneDigit' - The TotalDigits constraint failed.
+project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits	schema	libxml2	schema-invalid	schema.xsd:3: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element', attribute 'fixed': [facet 'totalDigits'] The value '-0.005' has more digits than are allowed ('1').␊WXS schema schema.xsd failed to compile
+project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits	schema	xerces	schema-invalid	schema.xsd:3:59: e-props-correct.2: Invalid value constraint value '-0.005' in element 'root'.
+project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits	schema	xmlschema	schema-invalid	'fixed' value '-0.005' is not compatible with element's type:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" type="OneDigit" fixed="-0.005" />␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros	schema	dotnet	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros	schema	libxml2	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros	schema	xerces	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros	schema	xmlschema	schema-valid	
+project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits	schema	dotnet	schema-invalid	schema.xsd:3:4: The value '.05' is invalid according to its schema type 'OneDigit' - The TotalDigits constraint failed.
+project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits	schema	libxml2	schema-invalid	schema.xsd:3: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element', attribute 'fixed': [facet 'totalDigits'] The value '.05' has more digits than are allowed ('1').␊WXS schema schema.xsd failed to compile
+project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits	schema	xerces	schema-invalid	schema.xsd:3:56: e-props-correct.2: Invalid value constraint value '.05' in element 'root'.
+project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits	schema	xmlschema	schema-invalid	'fixed' value '.05' is not compatible with element's type:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" type="OneDigit" fixed=".05" />␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	nonmember	dotnet	invalid	nonmember.xml:1:4: The 'a' attribute is invalid - The value 'c00' is invalid according to its datatype 'code' - The Enumeration constraint failed.
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	nonmember	libxml2	invalid	nonmember.xml:1: element P: Schemas validity error : Element 'P', attribute 'a': [facet 'enumeration'] The value 'c00' is not an element of the set {'c12', 'c11', 'c10', 'c09', 'c08', 'c07', 'c06', 'c05', 'c04', 'c03', 'c02', 'c01'}.
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	nonmember	xerces	invalid	nonmember.xml:1:13: cvc-enumeration-valid: Value 'c00' is not facet-valid with respect to enumeration '[c12, c11, c10, c09, c08, c07, c06, c05, c04, c03, c02, c01]'. It must be a value from the enumeration.
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	nonmember	xmlschema	invalid	line None: attribute a='c00': value must be one of ['c12', 'c11', 'c10', 'c09', 'c08', 'c07', 'c06', 'c05', 'c04', 'c03', 'c02', 'c01'] (path /P)
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	padded-member	dotnet	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	padded-member	libxml2	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	padded-member	xerces	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	padded-member	xmlschema	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	schema	dotnet	schema-valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	schema	libxml2	schema-valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	schema	xerces	schema-valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/large-group	schema	xmlschema	schema-valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	member	dotnet	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	member	libxml2	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	member	xerces	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	member	xmlschema	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	nonmember	dotnet	invalid	nonmember.xml:1:61: The 'http://www.w3.org/1999/xlink:actuate' attribute is invalid - The value 'bogus' is invalid according to its datatype 'http://www.w3.org/1999/xlink:actuateType' - The Enumeration constraint failed.
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	nonmember	libxml2	invalid	nonmember.xml:1: element P: Schemas validity error : Element '{urn:t}P', attribute '{http://www.w3.org/1999/xlink}actuate': [facet 'enumeration'] The value 'bogus' is not an element of the set {'onLoad', 'onRequest'}.
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	nonmember	xerces	invalid	nonmember.xml:1:84: cvc-enumeration-valid: Value 'bogus' is not facet-valid with respect to enumeration '[onLoad, onRequest]'. It must be a value from the enumeration.
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	nonmember	xmlschema	invalid	line None: attribute xlink:actuate='bogus': value must be one of ['onLoad', 'onRequest'] (path /P)
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	padded-member	dotnet	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	padded-member	libxml2	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	padded-member	xerces	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	padded-member	xmlschema	valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	schema	dotnet	schema-valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	schema	libxml2	schema-valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	schema	xerces	schema-valid	
+project/datatypes/enumeration/attribute-consumer-token-normalization/small-group	schema	xmlschema	schema-valid	
 project/datatypes/enumeration/conformance-different-local-aliases	equal-alias	dotnet	valid	
 project/datatypes/enumeration/conformance-different-local-aliases	equal-alias	libxml2	valid	
 project/datatypes/enumeration/conformance-different-local-aliases	equal-alias	xerces	valid	
@@ -5352,6 +5428,14 @@ project/datatypes/facets/conformance-pattern-prohibited-fixed-true	schema	dotnet
 project/datatypes/facets/conformance-pattern-prohibited-fixed-true	schema	libxml2	schema-valid	
 project/datatypes/facets/conformance-pattern-prohibited-fixed-true	schema	xerces	schema-invalid	schema.xsd:3:106: s4s-att-not-allowed: Attribute 'fixed' cannot appear in element 'pattern'.
 project/datatypes/facets/conformance-pattern-prohibited-fixed-true	schema	xmlschema	schema-invalid	use of attribute 'fixed' is prohibited:␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="a" fixed="true" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
+project/datatypes/facets/fixed-nearest-inherited-maxinclusive	schema	dotnet	schema-valid	
+project/datatypes/facets/fixed-nearest-inherited-maxinclusive	schema	libxml2	schema-valid	
+project/datatypes/facets/fixed-nearest-inherited-maxinclusive	schema	xerces	schema-valid	
+project/datatypes/facets/fixed-nearest-inherited-maxinclusive	schema	xmlschema	schema-valid	
+project/datatypes/facets/fixed-nearest-inherited-mininclusive	schema	dotnet	schema-valid	
+project/datatypes/facets/fixed-nearest-inherited-mininclusive	schema	libxml2	schema-valid	
+project/datatypes/facets/fixed-nearest-inherited-mininclusive	schema	xerces	schema-valid	
+project/datatypes/facets/fixed-nearest-inherited-mininclusive	schema	xmlschema	schema-valid	
 project/datatypes/integer-ranges/conformance-byte	above	dotnet	invalid	above.xml:1:9: The 'r' element is invalid - The value '128' is invalid according to its datatype 'Byte' - The string '128' is not a valid SByte value.
 project/datatypes/integer-ranges/conformance-byte	above	libxml2	invalid	above.xml:1: element r: Schemas validity error : Element 'r': '128' is not a valid value of the local atomic type.
 project/datatypes/integer-ranges/conformance-byte	above	xerces	invalid	above.xml:1:11: cvc-maxInclusive-valid: Value '128' is not facet-valid with respect to maxInclusive '127' for type '#AnonType_r'.
@@ -7084,6 +7168,22 @@ project/datatypes/name-fifth-edition-chars	schema	dotnet	schema-valid
 project/datatypes/name-fifth-edition-chars	schema	libxml2	schema-valid	
 project/datatypes/name-fifth-edition-chars	schema	xerces	schema-valid	
 project/datatypes/name-fifth-edition-chars	schema	xmlschema	schema-valid	
+project/datatypes/notation/constraint-instance-scope	bound-prefix	dotnet	valid	
+project/datatypes/notation/constraint-instance-scope	bound-prefix	libxml2	valid	
+project/datatypes/notation/constraint-instance-scope	bound-prefix	xerces	valid	
+project/datatypes/notation/constraint-instance-scope	bound-prefix	xmlschema	invalid	line None: value must be one of ['p:n'] (path /e:root/e:value)
+project/datatypes/notation/constraint-instance-scope	explicit-undeclared-notation	dotnet	invalid	explicit-undeclared-notation.xml:1:91: The 'urn:p:value' element is invalid - The value 't:missing' is invalid according to its datatype 'urn:p:Actual' - The Enumeration constraint failed.
+project/datatypes/notation/constraint-instance-scope	explicit-undeclared-notation	libxml2	invalid	explicit-undeclared-notation.xml:1: element value: Schemas validity error : Element '{urn:p}value': 't:missing' is not a valid value of the atomic type '{urn:p}Actual'.
+project/datatypes/notation/constraint-instance-scope	explicit-undeclared-notation	xerces	invalid	explicit-undeclared-notation.xml:1:99: cvc-enumeration-valid: Value 't:missing' is not facet-valid with respect to enumeration '[p:n]'. It must be a value from the enumeration.
+project/datatypes/notation/constraint-instance-scope	explicit-undeclared-notation	xmlschema	invalid	line None: value must be one of ['p:n'] (path /e:root/e:value)
+project/datatypes/notation/constraint-instance-scope	rebound-prefix	dotnet	invalid	rebound-prefix.xml:1:116: The default value 'p:n' of element 'urn:p:defaulted' is invalid according to the type specified by xsi:type.
+project/datatypes/notation/constraint-instance-scope	rebound-prefix	libxml2	invalid	rebound-prefix.xml:1: element defaulted: Schemas validity error : Element '{urn:p}defaulted': 'p:n' is not a valid value of the atomic type '{urn:p}Actual'.
+project/datatypes/notation/constraint-instance-scope	rebound-prefix	xerces	invalid	rebound-prefix.xml:1:149: cvc-elt.5.1.1: {value constraint} 'p:n' of element 'e:defaulted' is not a valid default value for type 'Actual'.
+project/datatypes/notation/constraint-instance-scope	rebound-prefix	xmlschema	invalid	line None: value must be one of ['p:n'] (path /e:root/e:value)
+project/datatypes/notation/constraint-instance-scope	schema	dotnet	schema-valid	
+project/datatypes/notation/constraint-instance-scope	schema	libxml2	schema-valid	
+project/datatypes/notation/constraint-instance-scope	schema	xerces	schema-valid	
+project/datatypes/notation/constraint-instance-scope	schema	xmlschema	schema-valid	
 project/datatypes/notation/envelopes-constructor-alias-no-enum	schema	dotnet	schema-invalid	schema.xsd:2:172: NOTATION cannot be used directly in a schema; only data types derived from NOTATION by specifying an enumeration value can be used in a schema. All enumeration facet values must match the name of a notation declared in the current schema.
 project/datatypes/notation/envelopes-constructor-alias-no-enum	schema	libxml2	schema-valid	
 project/datatypes/notation/envelopes-constructor-alias-no-enum	schema	xerces	schema-invalid	schema.xsd:2:202: enumeration-required-notation: The NOTATION type, 'T' used by element 'r', must have an enumeration facet value which specifies the notation elements used by this type.
@@ -7740,6 +7840,126 @@ project/datatypes/precision/conformance-time-millisecond-strict	upper-endpoint	d
 project/datatypes/precision/conformance-time-millisecond-strict	upper-endpoint	libxml2	invalid	upper-endpoint.xml:1: element r: Schemas validity error : Element 'r': [facet 'maxExclusive'] The value '04:05:06.122Z' must be less than '04:05:06.122Z'.
 project/datatypes/precision/conformance-time-millisecond-strict	upper-endpoint	xerces	invalid	upper-endpoint.xml:1:21: cvc-maxExclusive-valid: Value '04:05:06.122Z' is not facet-valid with respect to maxExclusive '04:05:06.122Z' for type '#AnonType_r'.
 project/datatypes/precision/conformance-time-millisecond-strict	upper-endpoint	xmlschema	invalid	line None: value has to be lesser than Time(4, 5, 6.122000, tzinfo=Timezone(datetime.timedelta(0))) (path /r)
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-instance-name	dotnet	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-instance-name	libxml2	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-instance-name	xerces	invalid	changed-type-instance-name.xml:1:149: cvc-identity-constraint.4.3: Key 'sourceRef' with value 'p:x' not found for identity constraint of element 'root'.
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-instance-name	xmlschema	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-schema-name	dotnet	invalid	changed-type-schema-name.xml:1:125: The key sequence 'q:x' in 'sourceName' Keyref fails to refer to some key.
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-schema-name	libxml2	invalid	changed-type-schema-name.xml:1: Schemas validity error : Element 'ref': No match found for key-sequence ['{urn:p}urn:p'] of keyref 'sourceRef'.
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-schema-name	xerces	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	changed-type-schema-name	xmlschema	invalid	line None: value ('{urn:p}x',) not found for XsdKey(name='sourceName') (path /root)
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-instance-name	dotnet	invalid	declared-type-instance-name.xml:1:107: The key sequence 'p:x' in 'sourceName' Keyref fails to refer to some key.
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-instance-name	libxml2	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-instance-name	xerces	invalid	declared-type-instance-name.xml:1:131: cvc-identity-constraint.4.3: Key 'sourceRef' with value 'p:x' not found for identity constraint of element 'root'.
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-instance-name	xmlschema	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-schema-name	dotnet	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-schema-name	libxml2	invalid	declared-type-schema-name.xml:1: Schemas validity error : Element 'ref': No match found for key-sequence ['{urn:p}urn:p'] of keyref 'sourceRef'.
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-schema-name	xerces	valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	declared-type-schema-name	xmlschema	invalid	line None: value ('{urn:p}x',) not found for XsdKey(name='sourceName') (path /root)
+project/datatypes/qname/constraint-identity-instance-expanded-name	schema	dotnet	schema-valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	schema	libxml2	schema-valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	schema	xerces	schema-valid	
+project/datatypes/qname/constraint-identity-instance-expanded-name	schema	xmlschema	schema-valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	bound-prefix	dotnet	valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	bound-prefix	libxml2	valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	bound-prefix	xerces	valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	bound-prefix	xmlschema	valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	missing-prefix	dotnet	invalid	missing-prefix.xml:1:2: The default value 'p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	missing-prefix	libxml2	invalid	missing-prefix.xml:1: element root: Schemas validity error : Element 'root': The QName value 'p:x' has no corresponding namespace declaration in scope.
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	missing-prefix	xerces	invalid	missing-prefix.xml:1:80: cvc-elt.5.1.1: {value constraint} 'p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	missing-prefix	xmlschema	invalid	line None: unmapped prefix 'p' in a QName (path /root)
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	rebound-prefix	dotnet	invalid	rebound-prefix.xml:1:2: The default value 'p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	rebound-prefix	libxml2	invalid	rebound-prefix.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'p:x' is not an element of the set {'{urn:p}urn:p'}.
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	rebound-prefix	xerces	invalid	rebound-prefix.xml:1:100: cvc-elt.5.1.1: {value constraint} 'p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	rebound-prefix	xmlschema	invalid	line None: value must be one of ['{urn:p}x'] (path /root)
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	schema	dotnet	schema-valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	schema	libxml2	schema-valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	schema	xerces	schema-valid	
+project/datatypes/qname/constraint-implicit-anytype-instance-scope	schema	xmlschema	schema-valid	
+project/datatypes/qname/constraint-list-instance-scope	bound-prefix	dotnet	valid	
+project/datatypes/qname/constraint-list-instance-scope	bound-prefix	libxml2	valid	
+project/datatypes/qname/constraint-list-instance-scope	bound-prefix	xerces	valid	
+project/datatypes/qname/constraint-list-instance-scope	bound-prefix	xmlschema	valid	
+project/datatypes/qname/constraint-list-instance-scope	missing-prefix	dotnet	invalid	missing-prefix.xml:1:2: The default value 'p:x p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-list-instance-scope	missing-prefix	libxml2	invalid	missing-prefix.xml:1: element root: Schemas validity error : Element 'root': The QName value 'p:x' has no corresponding namespace declaration in scope.
+project/datatypes/qname/constraint-list-instance-scope	missing-prefix	xerces	invalid	missing-prefix.xml:1:80: cvc-elt.5.1.1: {value constraint} 'p:x p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-list-instance-scope	missing-prefix	xmlschema	invalid	line None: unmapped prefix 'p' in a QName (path /root)
+project/datatypes/qname/constraint-list-instance-scope	rebound-prefix	dotnet	invalid	rebound-prefix.xml:1:2: The default value 'p:x p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-list-instance-scope	rebound-prefix	libxml2	invalid	rebound-prefix.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'p:x p:x' is not an element of the set {'{urn:p}urn:p {urn:p}urn:p'}.
+project/datatypes/qname/constraint-list-instance-scope	rebound-prefix	xerces	invalid	rebound-prefix.xml:1:100: cvc-elt.5.1.1: {value constraint} 'p:x p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-list-instance-scope	rebound-prefix	xmlschema	invalid	line None: value must be one of [['{urn:p}x', '{urn:p}x']] (path /root)
+project/datatypes/qname/constraint-list-instance-scope	schema	dotnet	schema-valid	
+project/datatypes/qname/constraint-list-instance-scope	schema	libxml2	schema-valid	
+project/datatypes/qname/constraint-list-instance-scope	schema	xerces	schema-valid	
+project/datatypes/qname/constraint-list-instance-scope	schema	xmlschema	schema-valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	declared-type	dotnet	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	declared-type	libxml2	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	declared-type	xerces	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	declared-type	xmlschema	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	explicit-content-bound-prefix	dotnet	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	explicit-content-bound-prefix	libxml2	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	explicit-content-bound-prefix	xerces	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	explicit-content-bound-prefix	xmlschema	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	schema	dotnet	schema-valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	schema	libxml2	schema-valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	schema	xerces	schema-valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	schema	xmlschema	schema-valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-bound-prefix	dotnet	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-bound-prefix	libxml2	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-bound-prefix	xerces	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-bound-prefix	xmlschema	valid	
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-unbound-prefix	dotnet	invalid	supplied-unbound-prefix.xml:1:2: The default value 'p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-unbound-prefix	libxml2	invalid	supplied-unbound-prefix.xml:1: element root: Schemas validity error : Element 'root': The QName value 'p:x' has no corresponding namespace declaration in scope.
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-unbound-prefix	xerces	invalid	supplied-unbound-prefix.xml:1:80: cvc-elt.5.1.1: {value constraint} 'p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-spelling-unresolved-in-schema	supplied-unbound-prefix	xmlschema	invalid	line None: unmapped prefix 'p' in a QName (path /root)
+project/datatypes/qname/constraint-union-declared-instance-scope/default	bound-prefix	dotnet	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/default	bound-prefix	libxml2	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/default	bound-prefix	xerces	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/default	bound-prefix	xmlschema	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/default	missing-prefix	dotnet	invalid	missing-prefix.xml:1:2: The default value 'p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-union-declared-instance-scope/default	missing-prefix	libxml2	invalid	missing-prefix.xml:1: element root: Schemas validity error : Element 'root': The QName value 'p:x' has no corresponding namespace declaration in scope.
+project/datatypes/qname/constraint-union-declared-instance-scope/default	missing-prefix	xerces	invalid	missing-prefix.xml:1:80: cvc-elt.5.1.1: {value constraint} 'p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-union-declared-instance-scope/default	missing-prefix	xmlschema	invalid	line None: unmapped prefix 'p' in a QName (path /root)
+project/datatypes/qname/constraint-union-declared-instance-scope/default	rebound-prefix	dotnet	invalid	rebound-prefix.xml:1:2: The default value 'p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-union-declared-instance-scope/default	rebound-prefix	libxml2	invalid	rebound-prefix.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'p:x' is not an element of the set {'{urn:p}urn:p'}.
+project/datatypes/qname/constraint-union-declared-instance-scope/default	rebound-prefix	xerces	invalid	rebound-prefix.xml:1:100: cvc-elt.5.1.1: {value constraint} 'p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-union-declared-instance-scope/default	rebound-prefix	xmlschema	invalid	line None: value must be one of ['{urn:p}x'] (path /root)
+project/datatypes/qname/constraint-union-declared-instance-scope/default	schema	dotnet	schema-valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/default	schema	libxml2	schema-valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/default	schema	xerces	schema-valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/default	schema	xmlschema	schema-valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	bound-prefix	dotnet	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	bound-prefix	libxml2	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	bound-prefix	xerces	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	bound-prefix	xmlschema	valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	missing-prefix	dotnet	invalid	missing-prefix.xml:1:2: The default value 'p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	missing-prefix	libxml2	invalid	missing-prefix.xml:1: element root: Schemas validity error : Element 'root': The QName value 'p:x' has no corresponding namespace declaration in scope.
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	missing-prefix	xerces	invalid	missing-prefix.xml:1:80: cvc-elt.5.1.1: {value constraint} 'p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	missing-prefix	xmlschema	invalid	line None: unmapped prefix 'p' in a QName (path /root)
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	rebound-prefix	dotnet	invalid	rebound-prefix.xml:1:2: The default value 'p:x' of element 'root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	rebound-prefix	libxml2	invalid	rebound-prefix.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'p:x' is not an element of the set {'{urn:p}urn:p'}.
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	rebound-prefix	xerces	invalid	rebound-prefix.xml:1:100: cvc-elt.5.1.1: {value constraint} 'p:x' of element 'root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	rebound-prefix	xmlschema	invalid	line None: value must be one of ['{urn:p}x'] (path /root)
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	schema	dotnet	schema-valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	schema	libxml2	schema-valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	schema	xerces	schema-valid	
+project/datatypes/qname/constraint-union-declared-instance-scope/fixed	schema	xmlschema	schema-valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	no-default-namespace	dotnet	valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	no-default-namespace	libxml2	invalid	no-default-namespace.xml:1: element root: Schemas validity error : Element '{urn:p}root': [facet 'enumeration'] The value 'x' is not an element of the set {'{urn:p}urn:p'}.
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	no-default-namespace	xerces	invalid	no-default-namespace.xml:1:100: cvc-elt.5.1.1: {value constraint} 'x' of element 'p:root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	no-default-namespace	xmlschema	invalid	line None: value must be one of ['{urn:p}x'] (path /p:root)
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	other-default-namespace	dotnet	invalid	other-default-namespace.xml:1:2: The default value 'x' of element 'urn:p:root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	other-default-namespace	libxml2	invalid	other-default-namespace.xml:1: element root: Schemas validity error : Element '{urn:p}root': [facet 'enumeration'] The value 'x' is not an element of the set {'{urn:p}urn:p'}.
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	other-default-namespace	xerces	invalid	other-default-namespace.xml:1:118: cvc-elt.5.1.1: {value constraint} 'x' of element 'p:root' is not a valid default value for type 'Actual'.
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	other-default-namespace	xmlschema	invalid	line None: value must be one of ['{urn:p}x'] (path /p:root)
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	same-default-namespace	dotnet	invalid	same-default-namespace.xml:1:2: The default value 'x' of element 'urn:p:root' is invalid according to the type specified by xsi:type.
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	same-default-namespace	libxml2	valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	same-default-namespace	xerces	valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	same-default-namespace	xmlschema	valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	schema	dotnet	schema-valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	schema	libxml2	schema-valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	schema	xerces	schema-valid	
+project/datatypes/qname/constraint-unprefixed-instance-default-namespace	schema	xmlschema	schema-valid	
 project/datatypes/qname/lexical-value-interaction/inherited-enumeration	attribute-alias-pattern	dotnet	invalid	attribute-alias-pattern.xml:2:38: The 'value' attribute is invalid - The value 'q:name' is invalid according to its datatype 'Q' - The Pattern constraint failed.
 project/datatypes/qname/lexical-value-interaction/inherited-enumeration	attribute-alias-pattern	libxml2	invalid	attribute-alias-pattern.xml:2: element attribute: Schemas validity error : Element 'attribute', attribute 'value': [facet 'pattern'] The value 'q:name' is not accepted by the pattern 'p:name'.
 project/datatypes/qname/lexical-value-interaction/inherited-enumeration	attribute-alias-pattern	xerces	invalid	attribute-alias-pattern.xml:2:54: cvc-pattern-valid: Value 'q:name' is not facet-valid with respect to pattern 'p:name' for type 'Q'.
@@ -15556,6 +15776,22 @@ project/datatypes/regex/conformance-grammar-range-ascii	schema	dotnet	schema-val
 project/datatypes/regex/conformance-grammar-range-ascii	schema	libxml2	schema-valid	
 project/datatypes/regex/conformance-grammar-range-ascii	schema	xerces	schema-valid	
 project/datatypes/regex/conformance-grammar-range-ascii	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	opponent-0	dotnet	invalid	opponent-0.xml:1:10: The 'root' element is invalid - The value '@' is invalid according to its datatype 'caretRange' - The Pattern constraint failed.
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	opponent-0	libxml2	invalid	opponent-0.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '@' is not accepted by the pattern '[A-^]'.
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	opponent-0	xerces	invalid	opponent-0.xml:1:15: cvc-pattern-valid: Value '@' is not facet-valid with respect to pattern '[A-^]' for type 'caretRange'.
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	opponent-0	xmlschema	invalid	line None: value doesn't match any pattern of ['[A-^]'] (path /root)
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-0	dotnet	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-0	libxml2	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-0	xerces	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-0	xmlschema	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-1	dotnet	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-1	libxml2	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-1	xerces	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	positive-1	xmlschema	valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	schema	xerces	schema-valid	
+project/datatypes/regex/conformance-grammar-range-caret-endpoint	schema	xmlschema	schema-valid	
 project/datatypes/regex/conformance-grammar-range-equal	opponent-0	dotnet	invalid	opponent-0.xml:1:7: The 'r' element is invalid - The value 'a' is invalid according to its datatype 'String' - The Pattern constraint failed.
 project/datatypes/regex/conformance-grammar-range-equal	opponent-0	libxml2	invalid	opponent-0.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value 'a' is not accepted by the pattern '[b-b]'.
 project/datatypes/regex/conformance-grammar-range-equal	opponent-0	xerces	invalid	opponent-0.xml:1:9: cvc-pattern-valid: Value 'a' is not facet-valid with respect to pattern '[b-b]' for type '#AnonType_r'.
@@ -15621,6 +15857,46 @@ project/datatypes/regex/conformance-invalid-raw-nested-class	schema	dotnet	schem
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	libxml2	schema-invalid	regexp error : failed to compile: Expecting a char range␊regexp error : failed to compile: xmlFAParseCharClass: ']' expected␊regexp error : failed to compile: xmlFAParseRegExp: extra characters
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	xerces	schema-invalid	schema.xsd:3:70: InvalidRegex: Pattern value '[a[b]]' is not a valid regular expression. The reported error was: ''[' is invalid in a character class.  Write '\['.'.
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	xmlschema	schema-invalid	invalid character '[' at position 2: '[a[b]]':␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="[a[b]]" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
+project/datatypes/regex/conformance-invalid-surrogate-block-high-class	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-class	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-class	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '[\p{IsHighSurrogates}]' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-high-class	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '\P{IsHighSurrogates}' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '[\P{IsHighSurrogates}]' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '\p{IsHighPrivateUseSurrogates}' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '[\p{IsHighPrivateUseSurrogates}]' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '\P{IsHighPrivateUseSurrogates}' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '[\P{IsHighPrivateUseSurrogates}]' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-class	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-class	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-class	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '[\p{IsLowSurrogates}]' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-low-class	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '\P{IsLowSurrogates}' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class	schema	xerces	schema-invalid	schema.xsd:2:67: InvalidRegex: Pattern value '[\P{IsLowSurrogates}]' is not a valid regular expression. The reported error was: 'Unknown property.'.
+project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class	schema	xmlschema	schema-valid	
 project/datatypes/regex/conformance-invalid-surrogate-category	schema	dotnet	schema-valid	
 project/datatypes/regex/conformance-invalid-surrogate-category	schema	libxml2	schema-invalid	regexp error : failed to compile: Expecting '}'␊regexp error : failed to compile: xmlFAParseRegExp: extra characters
 project/datatypes/regex/conformance-invalid-surrogate-category	schema	xerces	schema-valid	
@@ -17909,6 +18185,34 @@ project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-n
 project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-no-decimal	libxml2	invalid	timezone-no-decimal.xml:1: element r: Schemas validity error : Element 'r': '2026-11-28Z' is not a valid value of the local union type.
 project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-no-decimal	xerces	invalid	timezone-no-decimal.xml:1:19: cvc-datatype-valid.1.2.3: '2026-11-28Z' is not a valid value of union type '#AnonType_r'.
 project/datatypes/unions/conformance-member-facets-on-collapsed-value	timezone-no-decimal	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d{4}-\\d{2}-\\d{2}'] (path /r)
+project/datatypes/unions/enumeration-over-list-member	equal-list-value	dotnet	valid	
+project/datatypes/unions/enumeration-over-list-member	equal-list-value	libxml2	valid	
+project/datatypes/unions/enumeration-over-list-member	equal-list-value	xerces	valid	
+project/datatypes/unions/enumeration-over-list-member	equal-list-value	xmlschema	valid	
+project/datatypes/unions/enumeration-over-list-member	other-list-value	dotnet	invalid	other-list-value.xml:1:29: The 'urn:test:root' element is invalid - The value '1 3' is invalid according to its datatype 'urn:test:E' - The Enumeration constraint failed.
+project/datatypes/unions/enumeration-over-list-member	other-list-value	libxml2	invalid	other-list-value.xml:1: element root: Schemas validity error : Element '{urn:test}root': [facet 'enumeration'] The value '1 3' is not an element of the set {'1.0 2.0'}.
+project/datatypes/unions/enumeration-over-list-member	other-list-value	xerces	invalid	other-list-value.xml:1:34: cvc-enumeration-valid: Value '1 3' is not facet-valid with respect to enumeration '[1.0 2.0]'. It must be a value from the enumeration.
+project/datatypes/unions/enumeration-over-list-member	other-list-value	xmlschema	invalid	line None: value must be one of [[Decimal('1.0'), Decimal('2.0')]] (path /root)
+project/datatypes/unions/enumeration-over-list-member	schema	dotnet	schema-valid	
+project/datatypes/unions/enumeration-over-list-member	schema	libxml2	schema-valid	
+project/datatypes/unions/enumeration-over-list-member	schema	xerces	schema-valid	
+project/datatypes/unions/enumeration-over-list-member	schema	xmlschema	schema-valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-integer	dotnet	invalid	padded-integer.xml:1:14: The 'root' element is invalid - The value '  7  ' is invalid according to its datatype 'Spaced' - The Enumeration constraint failed.
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-integer	libxml2	invalid	padded-integer.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value '  7  ' is not an element of the set {'  x  '}.
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-integer	xerces	invalid	padded-integer.xml:1:19: cvc-enumeration-valid: Value '  7  ' is not facet-valid with respect to enumeration '[  x  ]'. It must be a value from the enumeration.
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-integer	xmlschema	invalid	line None: value must be one of ['  x  '] (path /root)
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-literal	dotnet	valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-literal	libxml2	valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-literal	xerces	valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	padded-literal	xmlschema	valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	schema	dotnet	schema-valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	schema	libxml2	schema-valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	schema	xerces	schema-valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	schema	xmlschema	schema-valid	
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	unpadded-literal	dotnet	invalid	unpadded-literal.xml:1:10: The 'root' element is invalid - The value 'x' is invalid according to its datatype 'Spaced' - The Enumeration constraint failed.
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	unpadded-literal	libxml2	invalid	unpadded-literal.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'x' is not an element of the set {'  x  '}.
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	unpadded-literal	xerces	invalid	unpadded-literal.xml:1:15: cvc-enumeration-valid: Value 'x' is not facet-valid with respect to enumeration '[  x  ]'. It must be a value from the enumeration.
+project/datatypes/unions/enumeration-preserves-string-member-whitespace	unpadded-literal	xmlschema	invalid	line None: value must be one of ['  x  '] (path /root)
 project/datatypes/unions/outer-pattern-member-order/string-first	attribute-one-space	dotnet	invalid	attribute-one-space.xml:2:12: The 'value' attribute is invalid - The value 'a b' is invalid according to its datatype 'Patterned' - The Pattern constraint failed.
 project/datatypes/unions/outer-pattern-member-order/string-first	attribute-one-space	libxml2	invalid	attribute-one-space.xml:2: element attribute: Schemas validity error : Element 'attribute', attribute 'value': [facet 'pattern'] The value 'a b' is not accepted by the pattern '\S+(\s{2}\S+)?'.
 project/datatypes/unions/outer-pattern-member-order/string-first	attribute-one-space	xerces	invalid	attribute-one-space.xml:2:25: cvc-pattern-valid: Value 'a b' is not facet-valid with respect to pattern '\S+(\s{2}\S+)?' for type 'Patterned'.
@@ -17965,6 +18269,18 @@ project/datatypes/unions/outer-pattern-member-order/token-first	schema	dotnet	sc
 project/datatypes/unions/outer-pattern-member-order/token-first	schema	libxml2	schema-valid	
 project/datatypes/unions/outer-pattern-member-order/token-first	schema	xerces	schema-valid	
 project/datatypes/unions/outer-pattern-member-order/token-first	schema	xmlschema	schema-valid	
+project/datatypes/unions/qname-enumeration-fallback-member	enumerated-literal	dotnet	valid	
+project/datatypes/unions/qname-enumeration-fallback-member	enumerated-literal	libxml2	invalid	enumerated-literal.xml:1: element root: Schemas validity error : Element 'root': The QName value 'p:item' has no corresponding namespace declaration in scope.
+project/datatypes/unions/qname-enumeration-fallback-member	enumerated-literal	xerces	valid	
+project/datatypes/unions/qname-enumeration-fallback-member	enumerated-literal	xmlschema	valid	
+project/datatypes/unions/qname-enumeration-fallback-member	other-literal	dotnet	invalid	other-literal.xml:1:16: The 'root' element is invalid - The value 'p:other' is invalid according to its datatype 'EnumeratedUnion' - The Enumeration constraint failed.
+project/datatypes/unions/qname-enumeration-fallback-member	other-literal	libxml2	invalid	other-literal.xml:1: element root: Schemas validity error : Element 'root': The QName value 'p:other' has no corresponding namespace declaration in scope.
+project/datatypes/unions/qname-enumeration-fallback-member	other-literal	xerces	invalid	other-literal.xml:1:21: cvc-enumeration-valid: Value 'p:other' is not facet-valid with respect to enumeration '[p:item]'. It must be a value from the enumeration.
+project/datatypes/unions/qname-enumeration-fallback-member	other-literal	xmlschema	invalid	line None: value must be one of ['p:item'] (path /root)
+project/datatypes/unions/qname-enumeration-fallback-member	schema	dotnet	schema-valid	
+project/datatypes/unions/qname-enumeration-fallback-member	schema	libxml2	schema-valid	
+project/datatypes/unions/qname-enumeration-fallback-member	schema	xerces	schema-valid	
+project/datatypes/unions/qname-enumeration-fallback-member	schema	xmlschema	schema-valid	
 project/datatypes/unions/restricted-union-xsi-type-member	schema	dotnet	schema-valid	
 project/datatypes/unions/restricted-union-xsi-type-member	schema	libxml2	schema-valid	
 project/datatypes/unions/restricted-union-xsi-type-member	schema	xerces	schema-valid	
@@ -18273,3 +18589,11 @@ project/datatypes/whitespace/conformance-replace-value-consumer	schema	dotnet	sc
 project/datatypes/whitespace/conformance-replace-value-consumer	schema	libxml2	schema-valid	
 project/datatypes/whitespace/conformance-replace-value-consumer	schema	xerces	schema-valid	
 project/datatypes/whitespace/conformance-replace-value-consumer	schema	xmlschema	schema-valid	
+project/datatypes/whitespace/list-restriction-replace	schema	dotnet	schema-invalid	schema.xsd:3:2: It is an error if 'whiteSpace' is among the facets of the type definition, its value is 'replace' or 'preserve', and the value of the parent 'whiteSpace' is 'collapse'.
+project/datatypes/whitespace/list-restriction-replace	schema	libxml2	schema-valid	
+project/datatypes/whitespace/list-restriction-replace	schema	xerces	schema-invalid	schema.xsd:2:50: FixedFacetValue: In the definition of T, the value 'replace' for the facet 'whiteSpace' is invalid, because the value for 'whiteSpace' has been set to 'collapse' in one of the ancestor types, and {fixed} = true.
+project/datatypes/whitespace/list-restriction-replace	schema	xmlschema	schema-invalid	facet value can be only 'collapse':␊␊Schema component:␊␊  <xs:whiteSpace xmlns:xs="http://www.w3.org/2001/XMLSchema" value="replace" />␊␊Path: /xs:schema/xs:simpleType[2]/xs:restriction/xs:whiteSpace␊␊Schema URL: schema.xsd
+project/datatypes/whitespace/simple-content-restriction-loosens-collapse	schema	dotnet	schema-invalid	schema.xsd:3:2: It is an error if 'whiteSpace' is among the facets of the type definition, its value is 'replace' or 'preserve', and the value of the parent 'whiteSpace' is 'collapse'.
+project/datatypes/whitespace/simple-content-restriction-loosens-collapse	schema	libxml2	schema-valid	
+project/datatypes/whitespace/simple-content-restriction-loosens-collapse	schema	xerces	schema-invalid	schema.xsd:3:34: whiteSpace-valid-restriction.1: In the definition of #AnonType_T, the value 'preserve' for the facet 'whitespace' is invalid, because the value for 'whitespace' has been set to 'collapse' in one of the ancestor types.
+project/datatypes/whitespace/simple-content-restriction-loosens-collapse	schema	xmlschema	schema-invalid	facet value can be only 'collapse':␊␊Schema component:␊␊  <xs:whiteSpace xmlns:xs="http://www.w3.org/2001/XMLSchema" value="preserve" />␊␊Path: /xs:schema/xs:complexType[2]/xs:simpleContent/xs:restriction/xs:whiteSpace␊␊Schema URL: schema.xsd

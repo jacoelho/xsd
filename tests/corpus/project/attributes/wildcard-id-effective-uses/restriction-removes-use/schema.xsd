@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="DerivedID"><xs:restriction base="xs:ID"/></xs:simpleType>
+  <xs:simpleType name="IDOrInt"><xs:union memberTypes="xs:ID xs:int"/></xs:simpleType>
+  <xs:attribute name="a" type="DerivedID"/>
+  <xs:attributeGroup name="IDs"><xs:attribute ref="a"/></xs:attributeGroup>
+  <xs:complexType name="Base"><xs:attribute name="a" type="DerivedID"/><xs:anyAttribute processContents="strict"/></xs:complexType><xs:attribute name="b" type="xs:ID"/><xs:element name="root"><xs:complexType><xs:complexContent><xs:restriction base="Base"><xs:attribute name="a" use="prohibited"/><xs:anyAttribute processContents="strict"/></xs:restriction></xs:complexContent></xs:complexType></xs:element></xs:schema>

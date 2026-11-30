@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xlink="http://www.w3.org/1999/xlink"
+  targetNamespace="urn:t" xmlns="urn:t" elementFormDefault="qualified">
+  <xs:import namespace="http://www.w3.org/1999/xlink" schemaLocation="xlink.xsd"/>
+  <xs:element name="P"><xs:complexType><xs:attribute ref="xlink:actuate"/></xs:complexType></xs:element>
+  <xs:element name="E" type="xlink:actuateType"/>
+</xs:schema>

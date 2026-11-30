@@ -29024,6 +29024,1804 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/identity/field-mixed-complex-element/fixed-text",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Complex_Type_Definition_details"
+        ],
+        "description": "A field that selects an element of a mixed complex type selects a node without a simple type, whether the element holds fixed text or is nilled.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/field-mixed-complex-element/fixed-text.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/field-mixed-complex-element/fixed-text.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "text-content",
+          "file": "corpus/project/identity/field-mixed-complex-element/fixed-text-text-content.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-001"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/field-mixed-complex-element/fixed-text.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/field-mixed-complex-element/fixed-text-text-content.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/field-mixed-complex-element/nilled",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Complex_Type_Definition_details"
+        ],
+        "description": "A field that selects an element of a mixed complex type selects a node without a simple type, whether the element holds fixed text or is nilled.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/field-mixed-complex-element/nilled.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/field-mixed-complex-element/nilled.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "nil-true",
+          "file": "corpus/project/identity/field-mixed-complex-element/nilled-nil-true.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-001"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/field-mixed-complex-element/nilled.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/field-mixed-complex-element/nilled-nil-true.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/duration-value-space/unique-element",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal"
+        ],
+        "description": "Identity-constraint values of type xs:duration compare in the value space: P1Y and P12M are one value as an element value, as a list item in an attribute, across a key and its keyref, and through a union whose member is the list.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/duration-value-space/unique-element.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/duration-value-space/unique-element.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "p1y-p12m",
+          "file": "corpus/project/identity/duration-value-space/unique-element-p1y-p12m.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/duration-value-space/unique-element.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/duration-value-space/unique-element-p1y-p12m.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/duration-value-space/unique-list-attribute",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal"
+        ],
+        "description": "Identity-constraint values of type xs:duration compare in the value space: P1Y and P12M are one value as an element value, as a list item in an attribute, across a key and its keyref, and through a union whose member is the list.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/duration-value-space/unique-list-attribute.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/duration-value-space/unique-list-attribute.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "p1y-p12m",
+          "file": "corpus/project/identity/duration-value-space/unique-list-attribute-p1y-p12m.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/duration-value-space/unique-list-attribute.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/duration-value-space/unique-list-attribute-p1y-p12m.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/duration-value-space/keyref-list-attribute",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal"
+        ],
+        "description": "Identity-constraint values of type xs:duration compare in the value space: P1Y and P12M are one value as an element value, as a list item in an attribute, across a key and its keyref, and through a union whose member is the list.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/duration-value-space/keyref-list-attribute.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/duration-value-space/keyref-list-attribute.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "p1y-p12m",
+          "file": "corpus/project/identity/duration-value-space/keyref-list-attribute-p1y-p12m.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/duration-value-space/keyref-list-attribute.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/duration-value-space/keyref-list-attribute-p1y-p12m.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/duration-value-space/unique-union-of-list",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal"
+        ],
+        "description": "Identity-constraint values of type xs:duration compare in the value space: P1Y and P12M are one value as an element value, as a list item in an attribute, across a key and its keyref, and through a union whose member is the list.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/duration-value-space/unique-union-of-list.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/duration-value-space/unique-union-of-list.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "p1y-p12m",
+          "file": "corpus/project/identity/duration-value-space/unique-union-of-list-p1y-p12m.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-017"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/duration-value-space/unique-union-of-list.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/duration-value-space/unique-union-of-list-p1y-p12m.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/key-nillable-field-nilled",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/Bugs/Public/show_bug.cgi?id=2219"
+        ],
+        "description": "A key field that selects an element whose declaration is nillable is invalid both when the element holds a value and when it is nilled.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/key-nillable-field-nilled/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/key-nillable-field-nilled/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.2.3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "present-value",
+          "file": "corpus/project/identity/key-nillable-field-nilled/present-value.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.2.3 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-031"
+            },
+            "xmlschema": {
+              "record": "I-031"
+            },
+            "libxml2": {
+              "record": "I-031"
+            }
+          }
+        },
+        {
+          "testName": "nilled",
+          "file": "corpus/project/identity/key-nillable-field-nilled/nilled.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-031"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/key-nillable-field-nilled/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/key-nillable-field-nilled/present-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/key-nillable-field-nilled/nilled.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/unique-nillable-field-present-value",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint"
+        ],
+        "description": "A unique field may select an element whose declaration is nillable; the nillable-declaration restriction of clause 4.2.3 applies to keys only.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/unique-nillable-field-present-value/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/unique-nillable-field-present-value/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "present-value",
+          "file": "corpus/project/identity/unique-nillable-field-present-value/present-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/unique-nillable-field-present-value/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/unique-nillable-field-present-value/present-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/xsi-hint-anyuri-keys",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#xsi.schemaLocation",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace"
+        ],
+        "description": "xsi:noNamespaceSchemaLocation and xsi:schemaLocation selected as key fields hold ordinary xs:anyURI and anyURI-list values: whitespace-normalized equal values match a keyref, a different list item does not, and an empty hint equals an empty anyURI.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/xsi-hint-anyuri-keys/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/xsi-hint-anyuri-keys/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions",
+          "clause": "I-007 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equivalent-values",
+          "file": "corpus/project/identity/xsi-hint-anyuri-keys/equivalent-values.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions",
+            "clause": "I-007 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-007"
+            },
+            "xmlschema": {
+              "record": "I-007"
+            },
+            "libxml2": {
+              "record": "I-007"
+            }
+          }
+        },
+        {
+          "testName": "different-list-item",
+          "file": "corpus/project/identity/xsi-hint-anyuri-keys/different-list-item.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions",
+            "clause": "I-007 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "empty-no-namespace-hint",
+          "file": "corpus/project/identity/xsi-hint-anyuri-keys/empty-no-namespace-hint.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions",
+            "clause": "I-007 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-007"
+            },
+            "xmlschema": {
+              "record": "I-007"
+            },
+            "libxml2": {
+              "record": "I-007"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/xsi-hint-anyuri-keys/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/xsi-hint-anyuri-keys/equivalent-values.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/xsi-hint-anyuri-keys/different-list-item.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/xsi-hint-anyuri-keys/empty-no-namespace-hint.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/lax-attribute-wildcard-declared-field",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-attr"
+        ],
+        "description": "An attribute admitted by a lax attribute wildcard that has a global declaration is assessed against it, so a unique field over it holds a typed value: distinct values pass and equal values collide.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/lax-attribute-wildcard-declared-field/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/lax-attribute-wildcard-declared-field/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/lax-attribute-wildcard-declared-field/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "duplicate",
+          "file": "corpus/project/identity/lax-attribute-wildcard-declared-field/duplicate.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/lax-attribute-wildcard-declared-field/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/lax-attribute-wildcard-declared-field/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/lax-attribute-wildcard-declared-field/duplicate.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/selector-self-recursive-local-key-keyref",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-key",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint"
+        ],
+        "description": "On a recursive element whose key and keyref select the element itself, the local key row keeps its key-sequence when two child scopes propagate the same value, so a keyref to it resolves; a keyref to a value no entry holds does not.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/selector-self-recursive-local-key-keyref/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/selector-self-recursive-local-key-keyref/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.3 against the identity-constraint table of sic-key in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "local-key-resolves",
+          "file": "corpus/project/identity/selector-self-recursive-local-key-keyref/local-key-resolves.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 against the identity-constraint table of sic-key in XML Schema Part 1"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-031"
+            }
+          }
+        },
+        {
+          "testName": "unresolved-keyref",
+          "file": "corpus/project/identity/selector-self-recursive-local-key-keyref/unresolved-keyref.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-044"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/selector-self-recursive-local-key-keyref/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/selector-self-recursive-local-key-keyref/local-key-resolves.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/selector-self-recursive-local-key-keyref/unresolved-keyref.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/skipped-wildcard-element-selected",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/Bugs/Public/show_bug.cgi?id=1937",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard"
+        ],
+        "description": "An element admitted by a skip wildcard that a selector matches is not assessed and supplies no field value: neither a global declaration of its name nor an xsi:type on it is consulted.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/skipped-wildcard-element-selected/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/skipped-wildcard-element-selected/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-002--fields-inside-a-skipped-subtree",
+          "clause": "I-002 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "unknown",
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/unknown.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-002--fields-inside-a-skipped-subtree",
+            "clause": "I-002 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "global-declaration-ignored",
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/global-declaration-ignored.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-002--fields-inside-a-skipped-subtree",
+            "clause": "I-002 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "xsi-simple-type-ignored",
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/xsi-simple-type-ignored.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-002--fields-inside-a-skipped-subtree",
+            "clause": "I-002 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "xsi-any-type-ignored",
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/xsi-any-type-ignored.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-002--fields-inside-a-skipped-subtree",
+            "clause": "I-002 in docs/spec/INTERPRETATIONS.md"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/unknown.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/global-declaration-ignored.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/xsi-simple-type-ignored.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/skipped-wildcard-element-selected/xsi-any-type-ignored.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/skipped-attribute-global-declaration-field",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/Bugs/Public/show_bug.cgi?id=1937",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard"
+        ],
+        "description": "An attribute admitted by a skip attribute wildcard is not assessed even when a global declaration has its name, so a unique field that names it selects no assessed node.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/skipped-attribute-global-declaration-field/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/skipped-attribute-global-declaration-field/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-002--fields-inside-a-skipped-subtree",
+          "clause": "I-002 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "declared-name-skipped",
+          "file": "corpus/project/identity/skipped-attribute-global-declaration-field/declared-name-skipped.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-002--fields-inside-a-skipped-subtree",
+            "clause": "I-002 in docs/spec/INTERPRETATIONS.md"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/skipped-attribute-global-declaration-field/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/skipped-attribute-global-declaration-field/declared-name-skipped.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/id-carriers/union-idref/element-union",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/id-carriers/union-idref/element-union/schema.xsd",
+        "description": "A value validated by the IDREF member of a union, alone or as an item of a list of that union, must match an ID in the document; a value validated by the int member is no reference.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-id",
+          "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/id-carriers/union-idref/element-union/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+          "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "resolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/element-union/resolved.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "unresolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/element-union/unresolved.xml",
+          "expected": "invalid",
+          "errorCode": "validation.type",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/element-union/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/element-union/resolved.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/element-union/unresolved.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/id-carriers/union-idref/attribute-union",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/id-carriers/union-idref/attribute-union/schema.xsd",
+        "description": "A value validated by the IDREF member of a union, alone or as an item of a list of that union, must match an ID in the document; a value validated by the int member is no reference.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-id",
+          "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/id-carriers/union-idref/attribute-union/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+          "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "resolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-union/resolved.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "unresolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-union/unresolved.xml",
+          "expected": "invalid",
+          "errorCode": "validation.type",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-union/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-union/resolved.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-union/unresolved.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/id-carriers/union-idref/element-list",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/id-carriers/union-idref/element-list/schema.xsd",
+        "description": "A value validated by the IDREF member of a union, alone or as an item of a list of that union, must match an ID in the document; a value validated by the int member is no reference.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-id",
+          "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/id-carriers/union-idref/element-list/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+          "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "resolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/element-list/resolved.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "unresolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/element-list/unresolved.xml",
+          "expected": "invalid",
+          "errorCode": "validation.type",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/element-list/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/element-list/resolved.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/element-list/unresolved.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/id-carriers/union-idref/attribute-list",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/id-carriers/union-idref/attribute-list/schema.xsd",
+        "description": "A value validated by the IDREF member of a union, alone or as an item of a list of that union, must match an ID in the document; a value validated by the int member is no reference.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-id",
+          "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/id-carriers/union-idref/attribute-list/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+          "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "resolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-list/resolved.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "unresolved",
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-list/unresolved.xml",
+          "expected": "invalid",
+          "errorCode": "validation.type",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-list/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-list/resolved.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/id-carriers/union-idref/attribute-list/unresolved.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/attribute-field-union-depths",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-union-depths/schema.xsd",
+        "description": "A field that unions the selected element's own attribute with a grandchild's attribute of the same name reads both depths: equal own attributes on two selected elements are a duplicate.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-union-depths/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/attribute-field-union-depths/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "grandchild-branch-repeats",
+          "file": "corpus/project/identity/attribute-field-union-depths/grandchild-branch-repeats.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-union-depths/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-union-depths/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-union-depths/grandchild-branch-repeats.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/attribute-field-child-step/descendant-selector",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-child-step/descendant-selector/schema.xsd",
+        "description": "A field of one child step and an attribute reads the child's attribute and nothing deeper.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-child-step/descendant-selector/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/attribute-field-child-step/descendant-selector/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "child-attribute-repeats",
+          "file": "corpus/project/identity/attribute-field-child-step/descendant-selector/child-attribute-repeats.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-child-step/descendant-selector/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-child-step/descendant-selector/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-child-step/descendant-selector/child-attribute-repeats.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/attribute-field-child-step/explicit-self-step",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-child-step/explicit-self-step/schema.xsd",
+        "description": "A field of one child step and an attribute reads the child's attribute and nothing deeper.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-child-step/explicit-self-step/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-values-below-the-child",
+          "file": "corpus/project/identity/attribute-field-child-step/explicit-self-step/equal-values-below-the-child.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-child-step/explicit-self-step/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-child-step/explicit-self-step/equal-values-below-the-child.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard/schema.xsd",
+        "description": "Two unique constraints on one selector, one with a wildcard attribute field and one with an exact-name attribute field at another depth, each read only their own depth.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "child-wildcard-value-repeats",
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard/child-wildcard-value-repeats.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard/child-wildcard-value-repeats.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard/schema.xsd",
+        "description": "Two unique constraints on one selector, one with a wildcard attribute field and one with an exact-name attribute field at another depth, each read only their own depth.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "child-exact-name-value-repeats",
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard/child-exact-name-value-repeats.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard/child-exact-name-value-repeats.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/recursive-scope-child-and-grandchild-attribute-fields",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/schema.xsd",
+        "description": "Unique constraints of one scope select every node of a recursive chain and read a child's and a grandchild's attribute: values are compared across all selected depths, so the deepest node repeating an earlier value is a duplicate.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "one-node",
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/one-node.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "two-nodes",
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/two-nodes.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "four-nodes-distinct",
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/four-nodes-distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "four-nodes-deepest-repeats",
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/four-nodes-deepest-repeats.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/one-node.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/two-nodes.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/four-nodes-distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/recursive-scope-child-and-grandchild-attribute-fields/four-nodes-deepest-repeats.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/recursive-descendant-unique-scopes",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/recursive-descendant-unique-scopes/schema.xsd",
+        "description": "A unique constraint declared on a recursive element opens a scope at every instance of it, and the selector .//row of an outer scope reaches the rows of the inner scopes: equal rows in two sibling inner scopes are a duplicate in the scope that contains both.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-selector-xpath"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/recursive-descendant-unique-scopes/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct-rows",
+          "file": "corpus/project/identity/recursive-descendant-unique-scopes/distinct-rows.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "equal-rows-in-sibling-scopes",
+          "file": "corpus/project/identity/recursive-descendant-unique-scopes/equal-rows-in-sibling-scopes.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-044"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/recursive-descendant-unique-scopes/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/recursive-descendant-unique-scopes/distinct-rows.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/recursive-descendant-unique-scopes/equal-rows-in-sibling-scopes.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/fixed-value-field/string-attribute",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/identity/fixed-value-field/string-attribute/schema.xsd",
+        "description": "A field that selects two nodes, one violating its fixed value, is invalid whichever admission path supplies the value; a satisfied duplicate stays an identity violation and a single node is valid.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/fixed-value-field/string-attribute/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "violation",
+          "file": "corpus/project/identity/fixed-value-field/string-attribute/violation.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "satisfied-duplicate",
+          "file": "corpus/project/identity/fixed-value-field/string-attribute/satisfied-duplicate.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        },
+        {
+          "testName": "single-node",
+          "file": "corpus/project/identity/fixed-value-field/string-attribute/single-node.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/fixed-value-field/string-attribute/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/fixed-value-field/string-attribute/violation.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/fixed-value-field/string-attribute/satisfied-duplicate.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/fixed-value-field/string-attribute/single-node.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/field-kinds-interleaved",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/field-kinds-interleaved/schema.xsd",
+        "description": "Four unique constraints on one selector, whose fields are an attribute, an attribute-or-element union, an element and another attribute in that declaration order, each report their own duplicates, and the union field that selects two nodes is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/field-kinds-interleaved/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/field-kinds-interleaved/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "attribute-before-indexed-fields",
+          "file": "corpus/project/identity/field-kinds-interleaved/attribute-before-indexed-fields.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "attribute-after-indexed-fields",
+          "file": "corpus/project/identity/field-kinds-interleaved/attribute-after-indexed-fields.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "element-field",
+          "file": "corpus/project/identity/field-kinds-interleaved/element-field.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "mixed-field-across-rows",
+          "file": "corpus/project/identity/field-kinds-interleaved/mixed-field-across-rows.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "mixed-field-selects-two-nodes",
+          "file": "corpus/project/identity/field-kinds-interleaved/mixed-field-selects-two-nodes.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/field-kinds-interleaved/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/field-kinds-interleaved/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-kinds-interleaved/attribute-before-indexed-fields.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-kinds-interleaved/attribute-after-indexed-fields.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-kinds-interleaved/element-field.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-kinds-interleaved/mixed-field-across-rows.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-kinds-interleaved/mixed-field-selects-two-nodes.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/selector-self-descendant-key-repeated-branches",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/selector-self-descendant-key-repeated-branches/schema.xsd",
+        "description": "A key whose selector unions the self step, the descendant-or-self step and the self step again selects each node once: the scope element alone and the scope element with a child of another value are valid.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-selector-xpath",
+          "https://www.w3.org/TR/1999/REC-xpath-19991116/#path-abbrev"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/selector-self-descendant-key-repeated-branches/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.2.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "scope-element-alone",
+          "file": "corpus/project/identity/selector-self-descendant-key-repeated-branches/scope-element-alone.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "scope-element-and-child",
+          "file": "corpus/project/identity/selector-self-descendant-key-repeated-branches/scope-element-and-child.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.2.2 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/selector-self-descendant-key-repeated-branches/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/selector-self-descendant-key-repeated-branches/scope-element-alone.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/selector-self-descendant-key-repeated-branches/scope-element-and-child.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

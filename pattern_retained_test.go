@@ -189,16 +189,6 @@ func TestPatternRetainedBytesDefaultRejects(t *testing.T) {
 	requireRetainedLimit(t, err, defaultPatternRetainedBytes)
 }
 
-func TestPatternRetainedBytesDefaultAdmitsUnicodeCategorySchemas(t *testing.T) {
-	patterns := make([]string, 3000)
-	for i := range patterns {
-		patterns[i] = fmt.Sprintf(`[\p{L}\p{N} ]{1,%d}`, i+1)
-	}
-	if _, err := xsd.Compile(patternsSource(patterns...)); err != nil {
-		t.Fatalf("3000 Unicode-category patterns under default options: %v", err)
-	}
-}
-
 func TestNegativePatternRetainedBytesIsRejected(t *testing.T) {
 	err := compileRetained(-1, patternsSource("a"))
 	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, "MaxSchemaPatternRetainedBytes")

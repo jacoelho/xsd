@@ -9164,6 +9164,7 @@
       "schema": {
         "testName": "stZ019",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "accepted",
         "documents": [
           {

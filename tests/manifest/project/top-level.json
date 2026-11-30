@@ -2140,6 +2140,7 @@
           "testName": "changed",
           "file": "corpus/project/identity/builtin-xsi-physical/physical-hint-list-key-changed.xml",
           "expected": "invalid",
+          "errorCode": "validation.identity",
           "rule": {
             "specRef": "docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions",
             "clause": "I-007 in docs/spec/INTERPRETATIONS.md"
@@ -29349,6 +29350,41 @@
         {
           "file": "corpus/project/namespaces/xsi-schema-location-hint-lax-unknown/invalid-item.xml",
           "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/pattern-retained-default-admits-unicode-category-patterns",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "PatternRetainedBytesDefaultAdmitsUnicodeCategorySchemas",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-pattern",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs"
+        ],
+        "description": "3,000 distinct Unicode-category patterns, [\\p{L}\\p{N} ]{1,k} for k from 1 to 3,000, are each a regular expression and compile together within the default MaxSchemaPatternRetainedBytes.",
+        "sourceFile": "tests/corpus/project/limits/pattern-retained-default-admits-unicode-category-patterns"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/limits/pattern-retained-default-admits-unicode-category-patterns/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-pattern",
+          "clause": "pattern value is a regular expression (§4.3.4) in XML Schema Part 2"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/pattern-retained-default-admits-unicode-category-patterns/schema.xsd",
+          "role": "principal"
         }
       ]
     }

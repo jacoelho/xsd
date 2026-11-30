@@ -4,11 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
-	"testing"
 
 	"github.com/jacoelho/xsd"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -147,36 +144,4 @@ func ExampleEngine_Validate() {
 	}
 	fmt.Println("valid:", valid)
 	// Output: valid: true
-}
-
-func TestPublicErrorInspection(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(publicAPISchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	err = engine.Validate(strings.NewReader(`<root>x</root>`))
-	if err == nil {
-		t.Fatal("Validate() succeeded")
-	}
-	xerr, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok {
-		t.Fatalf("Validate() error type = %T", err)
-	}
-	if xerr.Category() != xsderrors.CategoryValidation || xerr.Code() != xsderrors.CodeValidationFacet {
-		t.Fatalf("Validate() error = %s/%s", xerr.Category(), xerr.Code())
-	}
-}
-
-func TestFilePublicAPI(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "schema.xsd")
-	if err := os.WriteFile(path, []byte(publicAPISchema), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	engine, err := xsd.Compile(xsd.File(path))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	if err := engine.Validate(strings.NewReader(`<root>1</root>`)); err != nil {
-		t.Fatalf("Validate() error = %v", err)
-	}
 }

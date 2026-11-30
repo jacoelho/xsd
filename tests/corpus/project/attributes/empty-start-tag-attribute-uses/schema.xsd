@@ -1,0 +1,18 @@
+
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="ordinary"><xs:complexType>
+    <xs:attribute name="optional" type="xs:string"/>
+  </xs:complexType></xs:element>
+  <xs:element name="wildcard"><xs:complexType>
+    <xs:anyAttribute processContents="strict"/>
+  </xs:complexType></xs:element>
+  <xs:element name="required"><xs:complexType>
+    <xs:attribute name="value" type="xs:string" use="required"/>
+  </xs:complexType></xs:element>
+  <xs:element name="defaulted"><xs:complexType>
+    <xs:attribute name="value" type="xs:string" default="fallback"/>
+  </xs:complexType><xs:key name="defaultKey"><xs:selector xpath="."/><xs:field xpath="@value"/></xs:key></xs:element>
+  <xs:element name="fixed"><xs:complexType>
+    <xs:attribute name="value" type="xs:string" fixed="fixed"/>
+  </xs:complexType><xs:key name="fixedKey"><xs:selector xpath="."/><xs:field xpath="@value"/></xs:key></xs:element>
+</xs:schema>

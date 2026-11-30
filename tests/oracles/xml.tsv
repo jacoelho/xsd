@@ -86,6 +86,94 @@ project/xml/opt-out-schema-undeclared-entity	schema	dotnet	schema-invalid	Refere
 project/xml/opt-out-schema-undeclared-entity	schema	libxml2	schema-invalid	schema.xsd:2: parser error : Entity 'e' not defined␊<xs:annotation><xs:documentation>&e;</xs:documentation></xs:annotation>␊                                    ^␊Schemas parser error : Failed to parse the XML resource 'schema.xsd'.␊WXS schema schema.xsd failed to compile
 project/xml/opt-out-schema-undeclared-entity	schema	xerces	schema-invalid	schema.xsd:2:37: The entity "e" was referenced, but not declared.
 project/xml/opt-out-schema-undeclared-entity	schema	xmlschema	schema-invalid	invalid XML syntax: undefined entity: line 2, column 33
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-empty	dotnet	invalid	Data at the root level is invalid. Line 1, position 8.
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-empty	libxml2	invalid	instance-after-cdata-empty.xml:1: parser error : Extra content at the end of the document␊<root/><![CDATA[]]>␊       ^
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-empty	xerces	invalid	instance-after-cdata-empty.xml:1:10: Comment must start with "<!--".
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-empty	xmlschema	invalid	not well-formed: invalid XML syntax: junk after document element: line 1, column 7
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-space	dotnet	invalid	Data at the root level is invalid. Line 1, position 8.
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-space	libxml2	invalid	instance-after-cdata-space.xml:1: parser error : Extra content at the end of the document␊<root/><![CDATA[ ]]>␊       ^
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-space	xerces	invalid	instance-after-cdata-space.xml:1:10: Comment must start with "<!--".
+project/xml/outer-nonliteral-whitespace/instance	after-cdata-space	xmlschema	invalid	not well-formed: invalid XML syntax: junk after document element: line 1, column 7
+project/xml/outer-nonliteral-whitespace/instance	after-decimal-reference	dotnet	invalid	Data at the root level is invalid. Line 1, position 8.
+project/xml/outer-nonliteral-whitespace/instance	after-decimal-reference	libxml2	invalid	instance-after-decimal-reference.xml:1: parser error : Extra content at the end of the document␊<root/>&#32;␊       ^
+project/xml/outer-nonliteral-whitespace/instance	after-decimal-reference	xerces	invalid	instance-after-decimal-reference.xml:1:8: Content is not allowed in trailing section.
+project/xml/outer-nonliteral-whitespace/instance	after-decimal-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 7
+project/xml/outer-nonliteral-whitespace/instance	after-hex-reference	dotnet	invalid	Data at the root level is invalid. Line 1, position 8.
+project/xml/outer-nonliteral-whitespace/instance	after-hex-reference	libxml2	invalid	instance-after-hex-reference.xml:1: parser error : Extra content at the end of the document␊<root/>&#x20;␊       ^
+project/xml/outer-nonliteral-whitespace/instance	after-hex-reference	xerces	invalid	instance-after-hex-reference.xml:1:8: Content is not allowed in trailing section.
+project/xml/outer-nonliteral-whitespace/instance	after-hex-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 7
+project/xml/outer-nonliteral-whitespace/instance	after-whitespace-then-reference	dotnet	invalid	Data at the root level is invalid. Line 1, position 10.
+project/xml/outer-nonliteral-whitespace/instance	after-whitespace-then-reference	libxml2	invalid	instance-after-whitespace-then-reference.xml:1: parser error : Extra content at the end of the document␊<root/> ␉&#9;␊        ␉^
+project/xml/outer-nonliteral-whitespace/instance	after-whitespace-then-reference	xerces	invalid	instance-after-whitespace-then-reference.xml:1:10: Content is not allowed in trailing section.
+project/xml/outer-nonliteral-whitespace/instance	after-whitespace-then-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 9
+project/xml/outer-nonliteral-whitespace/instance	before-cdata-empty	dotnet	invalid	Data at the root level is invalid. Line 1, position 1.
+project/xml/outer-nonliteral-whitespace/instance	before-cdata-empty	libxml2	invalid	instance-before-cdata-empty.xml:1: parser error : StartTag: invalid element name␊<![CDATA[]]><root/>␊ ^
+project/xml/outer-nonliteral-whitespace/instance	before-cdata-empty	xerces	invalid	instance-before-cdata-empty.xml:1:3: The markup in the document preceding the root element must be well-formed.
+project/xml/outer-nonliteral-whitespace/instance	before-cdata-empty	xmlschema	invalid	not well-formed: invalid XML syntax: syntax error: line 1, column 0
+project/xml/outer-nonliteral-whitespace/instance	before-decimal-reference	dotnet	invalid	Data at the root level is invalid. Line 1, position 1.
+project/xml/outer-nonliteral-whitespace/instance	before-decimal-reference	libxml2	invalid	instance-before-decimal-reference.xml:1: parser error : Start tag expected, '<' not found␊&#32;<root/>␊^
+project/xml/outer-nonliteral-whitespace/instance	before-decimal-reference	xerces	invalid	instance-before-decimal-reference.xml:1:2: Reference is not allowed in prolog.
+project/xml/outer-nonliteral-whitespace/instance	before-decimal-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 0
+project/xml/outer-nonliteral-whitespace/instance	before-hex-reference	dotnet	invalid	Data at the root level is invalid. Line 1, position 1.
+project/xml/outer-nonliteral-whitespace/instance	before-hex-reference	libxml2	invalid	instance-before-hex-reference.xml:1: parser error : Start tag expected, '<' not found␊&#x20;<root/>␊^
+project/xml/outer-nonliteral-whitespace/instance	before-hex-reference	xerces	invalid	instance-before-hex-reference.xml:1:2: Reference is not allowed in prolog.
+project/xml/outer-nonliteral-whitespace/instance	before-hex-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 0
+project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-reference	dotnet	invalid	Data at the root level is invalid. Line 1, position 3.
+project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-reference	libxml2	invalid	instance-before-whitespace-then-reference.xml:1: parser error : Start tag expected, '<' not found␊ ␉&#9;␊ ␉^
+project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-reference	xerces	invalid	instance-before-whitespace-then-reference.xml:1:4: Reference is not allowed in prolog.
+project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 2
+project/xml/outer-nonliteral-whitespace/instance	literal-outer-whitespace	dotnet	valid	
+project/xml/outer-nonliteral-whitespace/instance	literal-outer-whitespace	libxml2	valid	
+project/xml/outer-nonliteral-whitespace/instance	literal-outer-whitespace	xerces	valid	
+project/xml/outer-nonliteral-whitespace/instance	literal-outer-whitespace	xmlschema	valid	
+project/xml/outer-nonliteral-whitespace/instance	schema	dotnet	schema-valid	
+project/xml/outer-nonliteral-whitespace/instance	schema	libxml2	schema-valid	
+project/xml/outer-nonliteral-whitespace/instance	schema	xerces	schema-valid	
+project/xml/outer-nonliteral-whitespace/instance	schema	xmlschema	schema-valid	
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty	schema	dotnet	schema-valid	
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty	schema	libxml2	schema-invalid	schema-after-cdata-empty.xsd:1: parser error : Extra content at the end of the document␊ww.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>␊                                                                               ^␊Schemas parser error : Failed to parse the XML resource 'schema-after-cdata-empty.xsd'.␊WXS schema schema-after-cdata-empty.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty	schema	xerces	schema-invalid	schema-after-cdata-empty.xsd:1:112: Comment must start with "<!--".
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-empty	schema	xmlschema	schema-invalid	invalid XML syntax: junk after document element: line 1, column 109
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-space	schema	dotnet	schema-valid	
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-space	schema	libxml2	schema-invalid	schema-after-cdata-space.xsd:1: parser error : Extra content at the end of the document␊ww.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>␊                                                                               ^␊Schemas parser error : Failed to parse the XML resource 'schema-after-cdata-space.xsd'.␊WXS schema schema-after-cdata-space.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-space	schema	xerces	schema-invalid	schema-after-cdata-space.xsd:1:112: Comment must start with "<!--".
+project/xml/outer-nonliteral-whitespace/schema-after-cdata-space	schema	xmlschema	schema-invalid	invalid XML syntax: junk after document element: line 1, column 109
+project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference	schema	dotnet	schema-valid	
+project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference	schema	libxml2	schema-invalid	schema-after-decimal-reference.xsd:1: parser error : Extra content at the end of the document␊ww.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>␊                                                                               ^␊Schemas parser error : Failed to parse the XML resource 'schema-after-decimal-reference.xsd'.␊WXS schema schema-after-decimal-reference.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference	schema	xerces	schema-invalid	schema-after-decimal-reference.xsd:1:110: Content is not allowed in trailing section.
+project/xml/outer-nonliteral-whitespace/schema-after-decimal-reference	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 1, column 109
+project/xml/outer-nonliteral-whitespace/schema-after-hex-reference	schema	dotnet	schema-valid	
+project/xml/outer-nonliteral-whitespace/schema-after-hex-reference	schema	libxml2	schema-invalid	schema-after-hex-reference.xsd:1: parser error : Extra content at the end of the document␊ww.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>␊                                                                               ^␊Schemas parser error : Failed to parse the XML resource 'schema-after-hex-reference.xsd'.␊WXS schema schema-after-hex-reference.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-after-hex-reference	schema	xerces	schema-invalid	schema-after-hex-reference.xsd:1:110: Content is not allowed in trailing section.
+project/xml/outer-nonliteral-whitespace/schema-after-hex-reference	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 1, column 109
+project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference	schema	dotnet	schema-valid	
+project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference	schema	libxml2	schema-invalid	schema-after-whitespace-then-reference.xsd:1: parser error : Extra content at the end of the document␊.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema> ␉␊                                                                               ^␊Schemas parser error : Failed to parse the XML resource 'schema-after-whitespace-then-reference.xsd'.␊WXS schema schema-after-whitespace-then-reference.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference	schema	xerces	schema-invalid	schema-after-whitespace-then-reference.xsd:1:112: Content is not allowed in trailing section.
+project/xml/outer-nonliteral-whitespace/schema-after-whitespace-then-reference	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 1, column 111
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty	schema	dotnet	schema-invalid	Data at the root level is invalid. Line 1, position 1.
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty	schema	libxml2	schema-invalid	schema-before-cdata-empty.xsd:1: parser error : StartTag: invalid element name␊<![CDATA[]]><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element n␊ ^
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty	schema	xerces	schema-invalid	schema-before-cdata-empty.xsd:1:3: The markup in the document preceding the root element must be well-formed.
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-empty	schema	xmlschema	schema-invalid	invalid XML syntax: syntax error: line 1, column 0
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-space	schema	dotnet	schema-invalid	Data at the root level is invalid. Line 1, position 1.
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-space	schema	libxml2	schema-invalid	schema-before-cdata-space.xsd:1: parser error : StartTag: invalid element name␊<![CDATA[ ]]><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element ␊ ^
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-space	schema	xerces	schema-invalid	schema-before-cdata-space.xsd:1:3: The markup in the document preceding the root element must be well-formed.
+project/xml/outer-nonliteral-whitespace/schema-before-cdata-space	schema	xmlschema	schema-invalid	invalid XML syntax: syntax error: line 1, column 0
+project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference	schema	dotnet	schema-invalid	Data at the root level is invalid. Line 1, position 1.
+project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference	schema	libxml2	schema-invalid	schema-before-decimal-reference.xsd:1: parser error : Start tag expected, '<' not found␊&#32;<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="ro␊^␊Schemas parser error : Failed to parse the XML resource 'schema-before-decimal-reference.xsd'.␊WXS schema schema-before-decimal-reference.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference	schema	xerces	schema-invalid	schema-before-decimal-reference.xsd:1:2: Reference is not allowed in prolog.
+project/xml/outer-nonliteral-whitespace/schema-before-decimal-reference	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 1, column 0
+project/xml/outer-nonliteral-whitespace/schema-before-hex-reference	schema	dotnet	schema-invalid	Data at the root level is invalid. Line 1, position 1.
+project/xml/outer-nonliteral-whitespace/schema-before-hex-reference	schema	libxml2	schema-invalid	schema-before-hex-reference.xsd:1: parser error : Start tag expected, '<' not found␊&#x20;<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r␊^␊Schemas parser error : Failed to parse the XML resource 'schema-before-hex-reference.xsd'.␊WXS schema schema-before-hex-reference.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-before-hex-reference	schema	xerces	schema-invalid	schema-before-hex-reference.xsd:1:2: Reference is not allowed in prolog.
+project/xml/outer-nonliteral-whitespace/schema-before-hex-reference	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 1, column 0
+project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference	schema	dotnet	schema-invalid	Data at the root level is invalid. Line 1, position 3.
+project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference	schema	libxml2	schema-invalid	schema-before-whitespace-then-reference.xsd:1: parser error : Start tag expected, '<' not found␊ ␉&#9;␊ ␉^␊Schemas parser error : Failed to parse the XML resource 'schema-before-whitespace-then-reference.xsd'.␊WXS schema schema-before-whitespace-then-reference.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference	schema	xerces	schema-invalid	schema-before-whitespace-then-reference.xsd:1:4: Reference is not allowed in prolog.
+project/xml/outer-nonliteral-whitespace/schema-before-whitespace-then-reference	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 1, column 2
+project/xml/outer-nonliteral-whitespace/schema-literal-whitespace	schema	dotnet	schema-invalid	schema-literal-whitespace.xsd:3:10: The following text is not allowed in this context: ' '.
+project/xml/outer-nonliteral-whitespace/schema-literal-whitespace	schema	libxml2	schema-invalid	schema-literal-whitespace.xsd:2: element schema: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}schema': The content is not valid. Expected is ((include | import | redefine | annotation)*, (((simpleType | complexType | group | attributeGroup) | element | attribute | notation), annotation*)*).␊WXS schema schema-literal-whitespace.xsd failed to compile
+project/xml/outer-nonliteral-whitespace/schema-literal-whitespace	schema	xerces	schema-valid	
+project/xml/outer-nonliteral-whitespace/schema-literal-whitespace	schema	xmlschema	schema-valid	
 project/xml/pi-target-colon-in-schema	schema	dotnet	schema-invalid	The ':' character, hexadecimal value 0x3A, cannot be included in a name. Line 2, position 33.
 project/xml/pi-target-colon-in-schema	schema	libxml2	schema-valid	warning: schema.xsd:2: namespace error : colons are forbidden from PI names 'a:b'␊  <xs:annotation><xs:appinfo><?a:b data?></xs:appinfo></xs:annotation>␊                                  ^
 project/xml/pi-target-colon-in-schema	schema	xerces	schema-invalid	schema.xsd:2:35: A colon is not allowed in the name 'a:b' when namespaces are enabled.
@@ -338,3 +426,23 @@ project/xml/schema-document-invalid-non-ascii-qname	schema	dotnet	schema-invalid
 project/xml/schema-document-invalid-non-ascii-qname	schema	libxml2	schema-invalid	schema.xsd:3: namespace error : Failed to parse QName 'xs:'␊  <xs:·bad/>␊      ^
 project/xml/schema-document-invalid-non-ascii-qname	schema	xerces	schema-invalid	schema.xsd:3:11: Element or attribute do not match QName production: QName::=(NCName':')?NCName.
 project/xml/schema-document-invalid-non-ascii-qname	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 3, column 6
+project/xml/schema-second-root	schema	dotnet	schema-valid	
+project/xml/schema-second-root	schema	libxml2	schema-invalid	schema.xsd:2: parser error : Extra content at the end of the document␊<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>␊^␊Schemas parser error : Failed to parse the XML resource 'schema.xsd'.␊WXS schema schema.xsd failed to compile
+project/xml/schema-second-root	schema	xerces	schema-invalid	schema.xsd:2:2: The markup in the document following the root element must be well-formed.
+project/xml/schema-second-root	schema	xmlschema	schema-invalid	invalid XML syntax: junk after document element: line 2, column 0
+project/xml/truncated-trailing-markup	end-tag-name	dotnet	invalid	Unexpected end tag. Line 1, position 7.
+project/xml/truncated-trailing-markup	end-tag-name	libxml2	invalid	end-tag-name.xml:1: parser error : Extra content at the end of the document␊<r/></r ␊    ^
+project/xml/truncated-trailing-markup	end-tag-name	xerces	invalid	end-tag-name.xml:1:7: The markup in the document following the root element must be well-formed.
+project/xml/truncated-trailing-markup	end-tag-name	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 5
+project/xml/truncated-trailing-markup	end-tag-open	dotnet	invalid	Data at the root level is invalid. Line 1, position 5.
+project/xml/truncated-trailing-markup	end-tag-open	libxml2	invalid	end-tag-open.xml:1: parser error : Extra content at the end of the document␊<r/></␊    ^
+project/xml/truncated-trailing-markup	end-tag-open	xerces	invalid	end-tag-open.xml:1:7: The markup in the document following the root element must be well-formed.
+project/xml/truncated-trailing-markup	end-tag-open	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 5
+project/xml/truncated-trailing-markup	schema	dotnet	schema-valid	
+project/xml/truncated-trailing-markup	schema	libxml2	schema-valid	
+project/xml/truncated-trailing-markup	schema	xerces	schema-valid	
+project/xml/truncated-trailing-markup	schema	xmlschema	schema-valid	
+project/xml/truncated-trailing-markup	start-tag-name	dotnet	invalid	There are multiple root elements. Line 1, position 6.
+project/xml/truncated-trailing-markup	start-tag-name	libxml2	invalid	start-tag-name.xml:1: parser error : Extra content at the end of the document␊<r/><next ␊    ^
+project/xml/truncated-trailing-markup	start-tag-name	xerces	invalid	start-tag-name.xml:1:6: The markup in the document following the root element must be well-formed.
+project/xml/truncated-trailing-markup	start-tag-name	xmlschema	invalid	not well-formed: invalid XML syntax: junk after document element: line 1, column 4

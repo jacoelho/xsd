@@ -259,16 +259,6 @@ func TestIdentityDescendantSelfSelectorDetectsDuplicateAcrossDepths(t *testing.T
 	})
 }
 
-func TestIdentitySelfAndDescendantSelfBranchesSelectNodeOnce(t *testing.T) {
-	t.Parallel()
-
-	const valid = `<root id="a"/>`
-	requireSelfSelectorCases(t, descendantSelfSchema("key", ". | .//. | ."), valid, []selfSelectorCase{
-		{name: "scope element alone", xml: valid},
-		{name: "scope element and child", xml: `<root id="a"><x id="b"/></root>`},
-	})
-}
-
 func TestIdentityNestedSelfScopesSelectOnlyOwnElement(t *testing.T) {
 	t.Parallel()
 

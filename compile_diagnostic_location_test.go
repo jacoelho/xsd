@@ -178,7 +178,7 @@ func TestIncompleteSchemaDocumentIsLocatedWhereReadingStopped(t *testing.T) {
 	}
 }
 
-func TestSchemaDocumentWithASecondRootIsMalformedXML(t *testing.T) {
+func TestSchemaDocumentWithASecondRootIsLocatedAtTheSecondRoot(t *testing.T) {
 	t.Parallel()
 
 	root := `<xs:schema ` + xsNS + `/>`

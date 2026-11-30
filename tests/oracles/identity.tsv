@@ -1,3 +1,23 @@
+project/identity/attribute-field-child-step/descendant-selector	child-attribute-repeats	dotnet	invalid	child-attribute-repeats.xml:6:2: There is a duplicate key sequence '1' for the 'u4' key or unique identity constraint.
+project/identity/attribute-field-child-step/descendant-selector	child-attribute-repeats	libxml2	invalid	child-attribute-repeats.xml:6: element s: Schemas validity error : Element 's': Duplicate key-sequence ['1'] in unique identity-constraint 'u4'.
+project/identity/attribute-field-child-step/descendant-selector	child-attribute-repeats	xerces	invalid	child-attribute-repeats.xml:7:10: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "u4" of element "root".
+project/identity/attribute-field-child-step/descendant-selector	child-attribute-repeats	xmlschema	invalid	line None: duplicated value ('1',) for XsdUnique(name='u4') (path /root/s[2])
+project/identity/attribute-field-child-step/descendant-selector	distinct	dotnet	valid	
+project/identity/attribute-field-child-step/descendant-selector	distinct	libxml2	valid	
+project/identity/attribute-field-child-step/descendant-selector	distinct	xerces	valid	
+project/identity/attribute-field-child-step/descendant-selector	distinct	xmlschema	valid	
+project/identity/attribute-field-child-step/descendant-selector	schema	dotnet	schema-valid	
+project/identity/attribute-field-child-step/descendant-selector	schema	libxml2	schema-valid	
+project/identity/attribute-field-child-step/descendant-selector	schema	xerces	schema-valid	
+project/identity/attribute-field-child-step/descendant-selector	schema	xmlschema	schema-valid	
+project/identity/attribute-field-child-step/explicit-self-step	equal-values-below-the-child	dotnet	valid	
+project/identity/attribute-field-child-step/explicit-self-step	equal-values-below-the-child	libxml2	valid	
+project/identity/attribute-field-child-step/explicit-self-step	equal-values-below-the-child	xerces	invalid	equal-values-below-the-child.xml:14:10: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "u" of element "root".
+project/identity/attribute-field-child-step/explicit-self-step	equal-values-below-the-child	xmlschema	valid	
+project/identity/attribute-field-child-step/explicit-self-step	schema	dotnet	schema-valid	
+project/identity/attribute-field-child-step/explicit-self-step	schema	libxml2	schema-valid	
+project/identity/attribute-field-child-step/explicit-self-step	schema	xerces	schema-valid	
+project/identity/attribute-field-child-step/explicit-self-step	schema	xmlschema	schema-valid	
 project/identity/attribute-field-descendant	distinct	dotnet	valid	
 project/identity/attribute-field-descendant	distinct	libxml2	valid	
 project/identity/attribute-field-descendant	distinct	xerces	valid	
@@ -62,6 +82,42 @@ project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equa
 project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equal	libxml2	valid	
 project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equal	xerces	valid	
 project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equal	xmlschema	valid	
+project/identity/attribute-field-union-depths	distinct	dotnet	valid	
+project/identity/attribute-field-union-depths	distinct	libxml2	valid	
+project/identity/attribute-field-union-depths	distinct	xerces	valid	
+project/identity/attribute-field-union-depths	distinct	xmlschema	valid	
+project/identity/attribute-field-union-depths	grandchild-branch-repeats	dotnet	invalid	grandchild-branch-repeats.xml:8:2: There is a duplicate key sequence '1' for the 'u5' key or unique identity constraint.
+project/identity/attribute-field-union-depths	grandchild-branch-repeats	libxml2	invalid	grandchild-branch-repeats.xml:8: element s: Schemas validity error : Element 's': Duplicate key-sequence ['1'] in unique identity-constraint 'u5'.
+project/identity/attribute-field-union-depths	grandchild-branch-repeats	xerces	invalid	grandchild-branch-repeats.xml:10:16: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "u5" of element "root".
+project/identity/attribute-field-union-depths	grandchild-branch-repeats	xmlschema	invalid	line None: duplicated value ('1',) for XsdUnique(name='u5') (path /root/s[2])
+project/identity/attribute-field-union-depths	schema	dotnet	schema-valid	
+project/identity/attribute-field-union-depths	schema	libxml2	schema-valid	
+project/identity/attribute-field-union-depths	schema	xerces	schema-valid	
+project/identity/attribute-field-union-depths	schema	xmlschema	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	child-wildcard-value-repeats	dotnet	invalid	child-wildcard-value-repeats.xml:6:2: There is a duplicate key sequence 'v' for the 'u2' key or unique identity constraint.
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	child-wildcard-value-repeats	libxml2	invalid	child-wildcard-value-repeats.xml:6: element s: Schemas validity error : Element 's': Duplicate key-sequence ['v'] in unique identity-constraint 'u2'.
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	child-wildcard-value-repeats	xerces	invalid	child-wildcard-value-repeats.xml:7:10: cvc-identity-constraint.4.1: Duplicate unique value [v] found for identity constraint "u2" of element "root".
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	child-wildcard-value-repeats	xmlschema	invalid	line None: duplicated value ('v',) for XsdUnique(name='u2') (path /root/s[2])
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	distinct	dotnet	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	distinct	libxml2	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	distinct	xerces	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	distinct	xmlschema	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	schema	dotnet	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	schema	libxml2	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	schema	xerces	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/child-wildcard	schema	xmlschema	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	child-exact-name-value-repeats	dotnet	invalid	child-exact-name-value-repeats.xml:6:2: There is a duplicate key sequence 'v' for the 'u2' key or unique identity constraint.
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	child-exact-name-value-repeats	libxml2	invalid	child-exact-name-value-repeats.xml:6: element s: Schemas validity error : Element 's': Duplicate key-sequence ['v'] in unique identity-constraint 'u2'.
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	child-exact-name-value-repeats	xerces	invalid	child-exact-name-value-repeats.xml:7:10: cvc-identity-constraint.4.1: Duplicate unique value [v] found for identity constraint "u2" of element "root".
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	child-exact-name-value-repeats	xmlschema	invalid	line None: duplicated value ('v',) for XsdUnique(name='u2') (path /root/s[2])
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	distinct	dotnet	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	distinct	libxml2	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	distinct	xerces	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	distinct	xmlschema	valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	schema	dotnet	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	schema	libxml2	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	schema	xerces	schema-valid	
+project/identity/attribute-field-wildcard-beside-exact-name/own-wildcard	schema	xmlschema	schema-valid	
 project/identity/attribute-field-wildcard-deeper	distinct	dotnet	valid	
 project/identity/attribute-field-wildcard-deeper	distinct	libxml2	valid	
 project/identity/attribute-field-wildcard-deeper	distinct	xerces	valid	
@@ -290,6 +346,38 @@ project/identity/default-idref-binding/identity-fields	unique-default-idref-sing
 project/identity/default-idref-binding/identity-fields	unique-default-idref-single	libxml2	valid	
 project/identity/default-idref-binding/identity-fields	unique-default-idref-single	xerces	valid	
 project/identity/default-idref-binding/identity-fields	unique-default-idref-single	xmlschema	valid	
+project/identity/duration-value-space/keyref-list-attribute	p1y-p12m	dotnet	valid	
+project/identity/duration-value-space/keyref-list-attribute	p1y-p12m	libxml2	valid	
+project/identity/duration-value-space/keyref-list-attribute	p1y-p12m	xerces	valid	
+project/identity/duration-value-space/keyref-list-attribute	p1y-p12m	xmlschema	valid	
+project/identity/duration-value-space/keyref-list-attribute	schema	dotnet	schema-valid	
+project/identity/duration-value-space/keyref-list-attribute	schema	libxml2	schema-valid	
+project/identity/duration-value-space/keyref-list-attribute	schema	xerces	schema-valid	
+project/identity/duration-value-space/keyref-list-attribute	schema	xmlschema	schema-valid	
+project/identity/duration-value-space/unique-element	p1y-p12m	dotnet	invalid	unique-element-p1y-p12m.xml:1:24: There is a duplicate key sequence 'P12M' for the 'durations' key or unique identity constraint.
+project/identity/duration-value-space/unique-element	p1y-p12m	libxml2	invalid	unique-element-p1y-p12m.xml:1: element item: Schemas validity error : Element 'item': Duplicate key-sequence ['-P1Y0M0DT0H0M0S'] in unique identity-constraint 'durations'.
+project/identity/duration-value-space/unique-element	p1y-p12m	xerces	invalid	unique-element-p1y-p12m.xml:1:40: cvc-identity-constraint.4.1: Duplicate unique value [P0Y12M0DT0H0M0S] found for identity constraint "durations" of element "root".
+project/identity/duration-value-space/unique-element	p1y-p12m	xmlschema	invalid	line None: duplicated value (Duration(months=12, seconds=0),) for XsdUnique(name='durations') (path /root/item[2])
+project/identity/duration-value-space/unique-element	schema	dotnet	schema-valid	
+project/identity/duration-value-space/unique-element	schema	libxml2	schema-valid	
+project/identity/duration-value-space/unique-element	schema	xerces	schema-valid	
+project/identity/duration-value-space/unique-element	schema	xmlschema	schema-valid	
+project/identity/duration-value-space/unique-list-attribute	p1y-p12m	dotnet	invalid	unique-list-attribute-p1y-p12m.xml:1:23: There is a duplicate key sequence 'P12M' for the 'values' key or unique identity constraint.
+project/identity/duration-value-space/unique-list-attribute	p1y-p12m	libxml2	invalid	unique-list-attribute-p1y-p12m.xml:1: element item: Schemas validity error : Element 'item': Duplicate key-sequence ['-P1Y0M0DT0H0M0S'] in unique identity-constraint 'values'.
+project/identity/duration-value-space/unique-list-attribute	p1y-p12m	xerces	invalid	unique-list-attribute-p1y-p12m.xml:1:38: cvc-identity-constraint.4.1: Duplicate unique value [P0Y12M0DT0H0M0S] found for identity constraint "values" of element "root".
+project/identity/duration-value-space/unique-list-attribute	p1y-p12m	xmlschema	invalid	line None: duplicated value (Duration(months=12, seconds=0),) for XsdUnique(name='values') (path /root/item[2])
+project/identity/duration-value-space/unique-list-attribute	schema	dotnet	schema-valid	
+project/identity/duration-value-space/unique-list-attribute	schema	libxml2	schema-valid	
+project/identity/duration-value-space/unique-list-attribute	schema	xerces	schema-valid	
+project/identity/duration-value-space/unique-list-attribute	schema	xmlschema	schema-valid	
+project/identity/duration-value-space/unique-union-of-list	p1y-p12m	dotnet	invalid	unique-union-of-list-p1y-p12m.xml:1:24: There is a duplicate key sequence 'P12M' for the 'values' key or unique identity constraint.
+project/identity/duration-value-space/unique-union-of-list	p1y-p12m	libxml2	invalid	unique-union-of-list-p1y-p12m.xml:1: element item: Schemas validity error : Element 'item': Duplicate key-sequence ['-P1Y0M0DT0H0M0S'] in unique identity-constraint 'values'.
+project/identity/duration-value-space/unique-union-of-list	p1y-p12m	xerces	invalid	unique-union-of-list-p1y-p12m.xml:1:40: cvc-identity-constraint.4.1: Duplicate unique value [P0Y12M0DT0H0M0S] found for identity constraint "values" of element "root".
+project/identity/duration-value-space/unique-union-of-list	p1y-p12m	xmlschema	valid	
+project/identity/duration-value-space/unique-union-of-list	schema	dotnet	schema-valid	
+project/identity/duration-value-space/unique-union-of-list	schema	libxml2	schema-valid	
+project/identity/duration-value-space/unique-union-of-list	schema	xerces	schema-valid	
+project/identity/duration-value-space/unique-union-of-list	schema	xmlschema	schema-valid	
 project/identity/field-explicit-axes	key-axis-attribute-absent	dotnet	invalid	key-axis-attribute-absent.xml:1:20: The identity constraint 'axisKey' validation has failed. Either a key is missing or the existing key has an empty node.
 project/identity/field-explicit-axes	key-axis-attribute-absent	libxml2	invalid	key-axis-attribute-absent.xml:1: element s: Schemas validity error : Element 's': Not all fields of key identity-constraint 'axisKey' evaluate to a node.
 project/identity/field-explicit-axes	key-axis-attribute-absent	xerces	invalid	key-axis-attribute-absent.xml:1:23: cvc-identity-constraint.4.2.1.a: Element "winKey" has no value for the key "axisKey".
@@ -318,6 +406,50 @@ project/identity/field-explicit-axes	window-distinct	dotnet	valid
 project/identity/field-explicit-axes	window-distinct	libxml2	valid	
 project/identity/field-explicit-axes	window-distinct	xerces	valid	
 project/identity/field-explicit-axes	window-distinct	xmlschema	valid	
+project/identity/field-kinds-interleaved	attribute-after-indexed-fields	dotnet	invalid	attribute-after-indexed-fields.xml:1:23: There is a duplicate key sequence 'same' for the 'attributeAfter' key or unique identity constraint.
+project/identity/field-kinds-interleaved	attribute-after-indexed-fields	libxml2	invalid	attribute-after-indexed-fields.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['same'] in unique identity-constraint 'attributeAfter'.
+project/identity/field-kinds-interleaved	attribute-after-indexed-fields	xerces	invalid	attribute-after-indexed-fields.xml:1:37: cvc-identity-constraint.4.1: Duplicate unique value [same] found for identity constraint "attributeAfter" of element "root".
+project/identity/field-kinds-interleaved	attribute-after-indexed-fields	xmlschema	invalid	line None: duplicated value ('same',) for XsdUnique(name='attributeAfter') (path /root/row[2])
+project/identity/field-kinds-interleaved	attribute-before-indexed-fields	dotnet	invalid	attribute-before-indexed-fields.xml:1:23: There is a duplicate key sequence 'same' for the 'attributeBefore' key or unique identity constraint.
+project/identity/field-kinds-interleaved	attribute-before-indexed-fields	libxml2	invalid	attribute-before-indexed-fields.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['same'] in unique identity-constraint 'attributeBefore'.
+project/identity/field-kinds-interleaved	attribute-before-indexed-fields	xerces	invalid	attribute-before-indexed-fields.xml:1:37: cvc-identity-constraint.4.1: Duplicate unique value [same] found for identity constraint "attributeBefore" of element "root".
+project/identity/field-kinds-interleaved	attribute-before-indexed-fields	xmlschema	invalid	line None: duplicated value ('same',) for XsdUnique(name='attributeBefore') (path /root/row[2])
+project/identity/field-kinds-interleaved	distinct	dotnet	valid	
+project/identity/field-kinds-interleaved	distinct	libxml2	valid	
+project/identity/field-kinds-interleaved	distinct	xerces	valid	
+project/identity/field-kinds-interleaved	distinct	xmlschema	valid	
+project/identity/field-kinds-interleaved	element-field	dotnet	invalid	element-field.xml:1:30: There is a duplicate key sequence 'same' for the 'element' key or unique identity constraint.
+project/identity/field-kinds-interleaved	element-field	libxml2	invalid	element-field.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['same'] in unique identity-constraint 'element'.
+project/identity/field-kinds-interleaved	element-field	xerces	invalid	element-field.xml:1:45: cvc-identity-constraint.4.1: Duplicate unique value [same] found for identity constraint "element" of element "root".
+project/identity/field-kinds-interleaved	element-field	xmlschema	invalid	line None: duplicated value ('same',) for XsdUnique(name='element') (path /root/row[2])
+project/identity/field-kinds-interleaved	mixed-field-across-rows	dotnet	invalid	mixed-field-across-rows.xml:1:23: There is a duplicate key sequence 'same' for the 'mixed' key or unique identity constraint.
+project/identity/field-kinds-interleaved	mixed-field-across-rows	libxml2	invalid	mixed-field-across-rows.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['same'] in unique identity-constraint 'mixed'.
+project/identity/field-kinds-interleaved	mixed-field-across-rows	xerces	invalid	mixed-field-across-rows.xml:1:38: cvc-identity-constraint.4.1: Duplicate unique value [same] found for identity constraint "mixed" of element "root".
+project/identity/field-kinds-interleaved	mixed-field-across-rows	xmlschema	invalid	line None: duplicated value ('same',) for XsdUnique(name='mixed') (path /root/row[2])
+project/identity/field-kinds-interleaved	mixed-field-selects-two-nodes	dotnet	invalid	mixed-field-selects-two-nodes.xml:1:28: The field 'w' is expecting at the most one value.
+project/identity/field-kinds-interleaved	mixed-field-selects-two-nodes	libxml2	invalid	mixed-field-selects-two-nodes.xml:1: element w: Schemas validity error : Element 'w': The XPath '@b | w' of a field of unique identity-constraint 'mixed' evaluates to a node-set with more than one member.
+project/identity/field-kinds-interleaved	mixed-field-selects-two-nodes	xerces	invalid	mixed-field-selects-two-nodes.xml:1:36: cvc-id.3: A field of identity constraint 'mixed' matched element 'root', but this element does not have a simple type.
+project/identity/field-kinds-interleaved	mixed-field-selects-two-nodes	xmlschema	invalid	line None: XsdFieldSelector(path='@b | w') field selects multiple values! (path /root/row)
+project/identity/field-kinds-interleaved	schema	dotnet	schema-valid	
+project/identity/field-kinds-interleaved	schema	libxml2	schema-valid	
+project/identity/field-kinds-interleaved	schema	xerces	schema-valid	
+project/identity/field-kinds-interleaved	schema	xmlschema	schema-valid	
+project/identity/field-mixed-complex-element/fixed-text	schema	dotnet	schema-valid	
+project/identity/field-mixed-complex-element/fixed-text	schema	libxml2	schema-valid	
+project/identity/field-mixed-complex-element/fixed-text	schema	xerces	schema-valid	
+project/identity/field-mixed-complex-element/fixed-text	schema	xmlschema	schema-valid	
+project/identity/field-mixed-complex-element/fixed-text	text-content	dotnet	invalid	fixed-text-text-content.xml:1:8: The field 'item' is expecting an element or attribute with simple type or simple content.
+project/identity/field-mixed-complex-element/fixed-text	text-content	libxml2	invalid	fixed-text-text-content.xml:1: element item: Schemas validity error : Element 'item': The XPath '.' of a field of unique identity-constraint 'u' does evaluate to a node of non-simple type.
+project/identity/field-mixed-complex-element/fixed-text	text-content	xerces	invalid	fixed-text-text-content.xml:1:25: cvc-id.3: A field of identity constraint 'u' matched element 'root', but this element does not have a simple type.
+project/identity/field-mixed-complex-element/fixed-text	text-content	xmlschema	valid	
+project/identity/field-mixed-complex-element/nilled	nil-true	dotnet	invalid	nilled-nil-true.xml:1:62: The field 'item' is expecting an element or attribute with simple type or simple content.
+project/identity/field-mixed-complex-element/nilled	nil-true	libxml2	invalid	nilled-nil-true.xml:1: element item: Schemas validity error : Element 'item': The XPath '.' of a field of unique identity-constraint 'u' does evaluate to a node of non-simple type.
+project/identity/field-mixed-complex-element/nilled	nil-true	xerces	invalid	nilled-nil-true.xml:1:83: cvc-id.3: A field of identity constraint 'u' matched element 'root', but this element does not have a simple type.
+project/identity/field-mixed-complex-element/nilled	nil-true	xmlschema	valid	
+project/identity/field-mixed-complex-element/nilled	schema	dotnet	schema-valid	
+project/identity/field-mixed-complex-element/nilled	schema	libxml2	schema-valid	
+project/identity/field-mixed-complex-element/nilled	schema	xerces	schema-valid	
+project/identity/field-mixed-complex-element/nilled	schema	xmlschema	schema-valid	
 project/identity/field-union-nodes/mixed	attribute-only	dotnet	valid	
 project/identity/field-union-nodes/mixed	attribute-only	libxml2	valid	
 project/identity/field-union-nodes/mixed	attribute-only	xerces	valid	
@@ -398,6 +530,22 @@ project/identity/fixed-value-field/element-field	violation	dotnet	invalid	elemen
 project/identity/fixed-value-field/element-field	violation	libxml2	invalid	element-field-violation.xml:1: element f: Schemas validity error : Element 'f': The actual value '2' does not match the fixed value constraint '1'.
 project/identity/fixed-value-field/element-field	violation	xerces	invalid	element-field-violation.xml:1:23: cvc-elt.5.2.2.2.2: The value '2' of element 'f' does not match the {value constraint} value '1'.
 project/identity/fixed-value-field/element-field	violation	xmlschema	invalid	line None: must have the fixed value '1' (path /p/c/f)
+project/identity/fixed-value-field/string-attribute	satisfied-duplicate	dotnet	invalid	satisfied-duplicate.xml:1:14: The field 'b' is expecting at the most one value.
+project/identity/fixed-value-field/string-attribute	satisfied-duplicate	libxml2	invalid	satisfied-duplicate.xml:1: element c: Schemas validity error : Element 'c', attribute 'b': The XPath '@a|@b' of a field of unique identity-constraint 'US' evaluates to a node-set with more than one member.
+project/identity/fixed-value-field/string-attribute	satisfied-duplicate	xerces	valid	
+project/identity/fixed-value-field/string-attribute	satisfied-duplicate	xmlschema	invalid	line None: XsdFieldSelector(path='@a|@b') field selects multiple values! (path /ps/c)
+project/identity/fixed-value-field/string-attribute	schema	dotnet	schema-valid	
+project/identity/fixed-value-field/string-attribute	schema	libxml2	schema-valid	
+project/identity/fixed-value-field/string-attribute	schema	xerces	schema-valid	
+project/identity/fixed-value-field/string-attribute	schema	xmlschema	schema-valid	
+project/identity/fixed-value-field/string-attribute	single-node	dotnet	valid	
+project/identity/fixed-value-field/string-attribute	single-node	libxml2	valid	
+project/identity/fixed-value-field/string-attribute	single-node	xerces	valid	
+project/identity/fixed-value-field/string-attribute	single-node	xmlschema	valid	
+project/identity/fixed-value-field/string-attribute	violation	dotnet	invalid	violation.xml:1:14: The value of the 'b' attribute does not equal its fixed value.
+project/identity/fixed-value-field/string-attribute	violation	libxml2	invalid	violation.xml:1: element c: Schemas validity error : Element 'c', attribute 'b': The XPath '@a|@b' of a field of unique identity-constraint 'US' evaluates to a node-set with more than one member.
+project/identity/fixed-value-field/string-attribute	violation	xerces	invalid	violation.xml:1:21: cvc-complex-type.3.1: Value 'y' of attribute 'b' of element 'c' is not valid with respect to the corresponding attribute use. Attribute 'b' has a fixed value of 'x'.
+project/identity/fixed-value-field/string-attribute	violation	xmlschema	invalid	line None: attribute 'b' has a fixed value 'x' (path /ps/c)
 project/identity/fixed-value-field/wildcard-attribute	satisfied-duplicate	dotnet	invalid	wildcard-attribute-satisfied-duplicate.xml:1:13: The field 'b' is expecting at the most one value.
 project/identity/fixed-value-field/wildcard-attribute	satisfied-duplicate	libxml2	invalid	wildcard-attribute-satisfied-duplicate.xml:1: element c: Schemas validity error : Element 'c', attribute 'b': The XPath '@a|@b' of a field of unique identity-constraint 'u' evaluates to a node-set with more than one member.
 project/identity/fixed-value-field/wildcard-attribute	satisfied-duplicate	xerces	valid	
@@ -518,6 +666,54 @@ project/identity/id-carriers/union-id-default	schema	dotnet	schema-valid
 project/identity/id-carriers/union-id-default	schema	libxml2	schema-valid	
 project/identity/id-carriers/union-id-default	schema	xerces	schema-invalid	schema.xsd:4:74: a-props-correct.3: Attribute 'key' cannot use 'fixed' or 'default', because the attribute's {type definition} is ID, or is derived from ID.
 project/identity/id-carriers/union-id-default	schema	xmlschema	schema-invalid	xs:ID key attributes cannot have a default value:␊␊Schema component:␊␊  <xs:attribute xmlns:xs="http://www.w3.org/2001/XMLSchema" name="key" type="IntOrID" default="1" />␊␊Path: /xs:schema/xs:element/xs:complexType/xs:attribute␊␊Schema URL: schema.xsd
+project/identity/id-carriers/union-idref/attribute-list	resolved	dotnet	valid	
+project/identity/id-carriers/union-idref/attribute-list	resolved	libxml2	valid	
+project/identity/id-carriers/union-idref/attribute-list	resolved	xerces	valid	
+project/identity/id-carriers/union-idref/attribute-list	resolved	xmlschema	valid	
+project/identity/id-carriers/union-idref/attribute-list	schema	dotnet	schema-valid	
+project/identity/id-carriers/union-idref/attribute-list	schema	libxml2	schema-valid	
+project/identity/id-carriers/union-idref/attribute-list	schema	xerces	schema-valid	
+project/identity/id-carriers/union-idref/attribute-list	schema	xmlschema	schema-valid	
+project/identity/id-carriers/union-idref/attribute-list	unresolved	dotnet	valid	
+project/identity/id-carriers/union-idref/attribute-list	unresolved	libxml2	valid	
+project/identity/id-carriers/union-idref/attribute-list	unresolved	xerces	invalid	unresolved.xml:1:35: cvc-id.1: There is no ID/IDREF binding for IDREF 'missing'.
+project/identity/id-carriers/union-idref/attribute-list	unresolved	xmlschema	invalid	line None: IDREF 'missing' not found in XML document (path /root)
+project/identity/id-carriers/union-idref/attribute-union	resolved	dotnet	valid	
+project/identity/id-carriers/union-idref/attribute-union	resolved	libxml2	valid	
+project/identity/id-carriers/union-idref/attribute-union	resolved	xerces	valid	
+project/identity/id-carriers/union-idref/attribute-union	resolved	xmlschema	valid	
+project/identity/id-carriers/union-idref/attribute-union	schema	dotnet	schema-valid	
+project/identity/id-carriers/union-idref/attribute-union	schema	libxml2	schema-valid	
+project/identity/id-carriers/union-idref/attribute-union	schema	xerces	schema-valid	
+project/identity/id-carriers/union-idref/attribute-union	schema	xmlschema	schema-valid	
+project/identity/id-carriers/union-idref/attribute-union	unresolved	dotnet	invalid	unresolved.xml:1:13: Reference to undeclared ID is 'missing'.
+project/identity/id-carriers/union-idref/attribute-union	unresolved	libxml2	valid	
+project/identity/id-carriers/union-idref/attribute-union	unresolved	xerces	invalid	unresolved.xml:1:33: cvc-id.1: There is no ID/IDREF binding for IDREF 'missing'.
+project/identity/id-carriers/union-idref/attribute-union	unresolved	xmlschema	invalid	line None: IDREF 'missing' not found in XML document (path /root)
+project/identity/id-carriers/union-idref/element-list	resolved	dotnet	valid	
+project/identity/id-carriers/union-idref/element-list	resolved	libxml2	valid	
+project/identity/id-carriers/union-idref/element-list	resolved	xerces	valid	
+project/identity/id-carriers/union-idref/element-list	resolved	xmlschema	valid	
+project/identity/id-carriers/union-idref/element-list	schema	dotnet	schema-valid	
+project/identity/id-carriers/union-idref/element-list	schema	libxml2	schema-valid	
+project/identity/id-carriers/union-idref/element-list	schema	xerces	schema-valid	
+project/identity/id-carriers/union-idref/element-list	schema	xmlschema	schema-valid	
+project/identity/id-carriers/union-idref/element-list	unresolved	dotnet	valid	
+project/identity/id-carriers/union-idref/element-list	unresolved	libxml2	valid	
+project/identity/id-carriers/union-idref/element-list	unresolved	xerces	invalid	unresolved.xml:1:36: cvc-id.1: There is no ID/IDREF binding for IDREF 'missing'.
+project/identity/id-carriers/union-idref/element-list	unresolved	xmlschema	invalid	line None: IDREF 'missing' not found in XML document (path /root)
+project/identity/id-carriers/union-idref/element-union	resolved	dotnet	valid	
+project/identity/id-carriers/union-idref/element-union	resolved	libxml2	valid	
+project/identity/id-carriers/union-idref/element-union	resolved	xerces	valid	
+project/identity/id-carriers/union-idref/element-union	resolved	xmlschema	valid	
+project/identity/id-carriers/union-idref/element-union	schema	dotnet	schema-valid	
+project/identity/id-carriers/union-idref/element-union	schema	libxml2	schema-valid	
+project/identity/id-carriers/union-idref/element-union	schema	xerces	schema-valid	
+project/identity/id-carriers/union-idref/element-union	schema	xmlschema	schema-valid	
+project/identity/id-carriers/union-idref/element-union	unresolved	dotnet	invalid	unresolved.xml:1:22: Reference to undeclared ID is 'missing'.
+project/identity/id-carriers/union-idref/element-union	unresolved	libxml2	valid	
+project/identity/id-carriers/union-idref/element-union	unresolved	xerces	invalid	unresolved.xml:1:34: cvc-id.1: There is no ID/IDREF binding for IDREF 'missing'.
+project/identity/id-carriers/union-idref/element-union	unresolved	xmlschema	invalid	line None: IDREF 'missing' not found in XML document (path /root)
 project/identity/id-carriers/wildcard-carriers	declared-id-with-list-id-wildcard	dotnet	invalid	declared-id-with-list-id-wildcard.xml:1:24: It is an error if there is a member of the attribute uses of a type definition with type xs:ID or derived from xs:ID and another attribute with type xs:ID matches an attribute wildcard.
 project/identity/id-carriers/wildcard-carriers	declared-id-with-list-id-wildcard	libxml2	valid	warning: Unimplemented block at ../../xmlschemas.c:25668
 project/identity/id-carriers/wildcard-carriers	declared-id-with-list-id-wildcard	xerces	invalid	declared-id-with-list-id-wildcard.xml:1:33: cvc-complex-type.5.2: In element 'declared', attribute 'ids' is a Wild ID. But there is already an attribute 'id' derived from ID among the {attribute uses}.
@@ -974,6 +1170,18 @@ project/identity/key-in-group-shared-by-zero-count-and-live-type	schema	dotnet	s
 project/identity/key-in-group-shared-by-zero-count-and-live-type	schema	libxml2	schema-valid	
 project/identity/key-in-group-shared-by-zero-count-and-live-type	schema	xerces	schema-valid	
 project/identity/key-in-group-shared-by-zero-count-and-live-type	schema	xmlschema	schema-valid	
+project/identity/key-nillable-field-nilled	nilled	dotnet	invalid	nilled.xml:1:62: The identity constraint 'codes' validation has failed. Either a key is missing or the existing key has an empty node.
+project/identity/key-nillable-field-nilled	nilled	libxml2	invalid	nilled.xml:1: element code: Schemas validity error : Element 'code': Warning: No precomputed value available, the value was either invalid or something strange happened.
+project/identity/key-nillable-field-nilled	nilled	xerces	invalid	nilled.xml:1:88: cvc-identity-constraint.4.2.3: Element "root" has the key "codes" which matches an element which has nillable set to true.
+project/identity/key-nillable-field-nilled	nilled	xmlschema	valid	
+project/identity/key-nillable-field-nilled	present-value	dotnet	valid	
+project/identity/key-nillable-field-nilled	present-value	libxml2	valid	
+project/identity/key-nillable-field-nilled	present-value	xerces	invalid	present-value.xml:1:32: cvc-identity-constraint.4.2.3: Element "root" has the key "codes" which matches an element which has nillable set to true.
+project/identity/key-nillable-field-nilled	present-value	xmlschema	valid	
+project/identity/key-nillable-field-nilled	schema	dotnet	schema-valid	
+project/identity/key-nillable-field-nilled	schema	libxml2	schema-valid	
+project/identity/key-nillable-field-nilled	schema	xerces	schema-valid	
+project/identity/key-nillable-field-nilled	schema	xmlschema	schema-valid	
 project/identity/keyref-refer-key-under-zero-count-element	no-reference	dotnet	invalid	no-reference.xml:1:2: The Keyref 'root' cannot find the referred key or unique in scope.
 project/identity/keyref-refer-key-under-zero-count-element	no-reference	libxml2	valid	
 project/identity/keyref-refer-key-under-zero-count-element	no-reference	xerces	valid	
@@ -4346,6 +4554,18 @@ project/identity/keyref-refer-resolution/scoping/keyref-in-group-key-on-ancestor
 project/identity/keyref-refer-resolution/scoping/keyref-in-group-key-on-ancestor	schema	libxml2	schema-valid	
 project/identity/keyref-refer-resolution/scoping/keyref-in-group-key-on-ancestor	schema	xerces	schema-valid	
 project/identity/keyref-refer-resolution/scoping/keyref-in-group-key-on-ancestor	schema	xmlschema	schema-valid	
+project/identity/lax-attribute-wildcard-declared-field	distinct	dotnet	valid	
+project/identity/lax-attribute-wildcard-declared-field	distinct	libxml2	valid	
+project/identity/lax-attribute-wildcard-declared-field	distinct	xerces	valid	
+project/identity/lax-attribute-wildcard-declared-field	distinct	xmlschema	valid	
+project/identity/lax-attribute-wildcard-declared-field	duplicate	dotnet	invalid	duplicate.xml:1:23: There is a duplicate key sequence 'a' for the 'u' key or unique identity constraint.
+project/identity/lax-attribute-wildcard-declared-field	duplicate	libxml2	invalid	duplicate.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['a'] in unique identity-constraint 'u'.
+project/identity/lax-attribute-wildcard-declared-field	duplicate	xerces	invalid	duplicate.xml:1:37: cvc-identity-constraint.4.1: Duplicate unique value [a] found for identity constraint "u" of element "root".
+project/identity/lax-attribute-wildcard-declared-field	duplicate	xmlschema	invalid	line None: duplicated value ('a',) for XsdUnique(name='u') (path /root/row[2])
+project/identity/lax-attribute-wildcard-declared-field	schema	dotnet	schema-valid	
+project/identity/lax-attribute-wildcard-declared-field	schema	libxml2	schema-valid	
+project/identity/lax-attribute-wildcard-declared-field	schema	xerces	schema-valid	
+project/identity/lax-attribute-wildcard-declared-field	schema	xmlschema	schema-valid	
 project/identity/list-identity-item-types/key	empty-and-nonempty	dotnet	valid	
 project/identity/list-identity-item-types/key	empty-and-nonempty	libxml2	invalid	empty-and-nonempty.xml:1: element ls: Schemas validity error : Element 'ls', attribute 'v': Warning: No precomputed value available, the value was either invalid or something strange happened.
 project/identity/list-identity-item-types/key	empty-and-nonempty	xerces	valid	
@@ -4574,6 +4794,38 @@ project/identity/list-union-member-identity	string-first-distinct	dotnet	valid
 project/identity/list-union-member-identity	string-first-distinct	libxml2	valid	
 project/identity/list-union-member-identity	string-first-distinct	xerces	valid	
 project/identity/list-union-member-identity	string-first-distinct	xmlschema	valid	
+project/identity/recursive-descendant-unique-scopes	distinct-rows	dotnet	valid	
+project/identity/recursive-descendant-unique-scopes	distinct-rows	libxml2	valid	
+project/identity/recursive-descendant-unique-scopes	distinct-rows	xerces	valid	
+project/identity/recursive-descendant-unique-scopes	distinct-rows	xmlschema	valid	
+project/identity/recursive-descendant-unique-scopes	equal-rows-in-sibling-scopes	dotnet	invalid	equal-rows-in-sibling-scopes.xml:1:39: There is a duplicate key sequence 'x' for the 'u' key or unique identity constraint.
+project/identity/recursive-descendant-unique-scopes	equal-rows-in-sibling-scopes	libxml2	invalid	equal-rows-in-sibling-scopes.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['x'] in unique identity-constraint 'u'.
+project/identity/recursive-descendant-unique-scopes	equal-rows-in-sibling-scopes	xerces	invalid	equal-rows-in-sibling-scopes.xml:1:50: cvc-identity-constraint.4.1: Duplicate unique value [x] found for identity constraint "u" of element "root".
+project/identity/recursive-descendant-unique-scopes	equal-rows-in-sibling-scopes	xmlschema	valid	
+project/identity/recursive-descendant-unique-scopes	schema	dotnet	schema-valid	
+project/identity/recursive-descendant-unique-scopes	schema	libxml2	schema-valid	
+project/identity/recursive-descendant-unique-scopes	schema	xerces	schema-valid	
+project/identity/recursive-descendant-unique-scopes	schema	xmlschema	schema-valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-deepest-repeats	dotnet	invalid	four-nodes-deepest-repeats.xml:3:2: There is a duplicate key sequence 'a3' for the 'altChild' key or unique identity constraint.
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-deepest-repeats	libxml2	invalid	four-nodes-deepest-repeats.xml:3: element node: Schemas validity error : Element 'node': Duplicate key-sequence ['a3'] in unique identity-constraint 'altChild'.
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-deepest-repeats	xerces	invalid	four-nodes-deepest-repeats.xml:5:24: cvc-identity-constraint.4.1: Duplicate unique value [a3] found for identity constraint "altDeep" of element "root".
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-deepest-repeats	xmlschema	invalid	line None: duplicated value ('a3',) for XsdUnique(name='altChild') (path /root/node/node)
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-distinct	dotnet	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-distinct	libxml2	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-distinct	xerces	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	four-nodes-distinct	xmlschema	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	one-node	dotnet	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	one-node	libxml2	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	one-node	xerces	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	one-node	xmlschema	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	schema	dotnet	schema-valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	schema	libxml2	schema-valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	schema	xerces	schema-valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	schema	xmlschema	schema-valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	two-nodes	dotnet	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	two-nodes	libxml2	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	two-nodes	xerces	valid	
+project/identity/recursive-scope-child-and-grandchild-attribute-fields	two-nodes	xmlschema	valid	
 project/identity/selected-default-idref/default	declared-untracked	dotnet	valid	
 project/identity/selected-default-idref/default	declared-untracked	libxml2	valid	
 project/identity/selected-default-idref/default	declared-untracked	xerces	valid	
@@ -4634,6 +4886,18 @@ project/identity/selected-default-idref/fixed	supplied-unresolved	dotnet	invalid
 project/identity/selected-default-idref/fixed	supplied-unresolved	libxml2	valid	
 project/identity/selected-default-idref/fixed	supplied-unresolved	xerces	invalid	fixed-supplied-unresolved.xml:1:154: cvc-id.1: There is no ID/IDREF binding for IDREF 'target'.
 project/identity/selected-default-idref/fixed	supplied-unresolved	xmlschema	invalid	line None: IDREF 'target' not found in XML document (path /root)
+project/identity/selector-self-descendant-key-repeated-branches	schema	dotnet	schema-valid	
+project/identity/selector-self-descendant-key-repeated-branches	schema	libxml2	schema-valid	
+project/identity/selector-self-descendant-key-repeated-branches	schema	xerces	schema-valid	
+project/identity/selector-self-descendant-key-repeated-branches	schema	xmlschema	schema-valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-alone	dotnet	valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-alone	libxml2	valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-alone	xerces	valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-alone	xmlschema	valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-and-child	dotnet	valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-and-child	libxml2	valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-and-child	xerces	valid	
+project/identity/selector-self-descendant-key-repeated-branches	scope-element-and-child	xmlschema	valid	
 project/identity/selector-self-descendant-scopes	child-equals-grandchild	dotnet	invalid	child-equals-grandchild.xml:1:15: There is a duplicate key sequence 'b' for the 'u' key or unique identity constraint.
 project/identity/selector-self-descendant-scopes	child-equals-grandchild	libxml2	invalid	child-equals-grandchild.xml:1: element x: Schemas validity error : Element 'x': Duplicate key-sequence ['b'] in unique identity-constraint 'u'.
 project/identity/selector-self-descendant-scopes	child-equals-grandchild	xerces	valid	
@@ -4742,6 +5006,18 @@ project/identity/selector-self-keyref-sibling-scopes	schema	dotnet	schema-valid
 project/identity/selector-self-keyref-sibling-scopes	schema	libxml2	schema-valid	
 project/identity/selector-self-keyref-sibling-scopes	schema	xerces	schema-valid	
 project/identity/selector-self-keyref-sibling-scopes	schema	xmlschema	schema-valid	
+project/identity/selector-self-recursive-local-key-keyref	local-key-resolves	dotnet	valid	
+project/identity/selector-self-recursive-local-key-keyref	local-key-resolves	libxml2	invalid	local-key-resolves.xml:1: Schemas validity error : Element 'root': More than one match found for key-sequence ['x'] of keyref 'refs'.
+project/identity/selector-self-recursive-local-key-keyref	local-key-resolves	xerces	valid	
+project/identity/selector-self-recursive-local-key-keyref	local-key-resolves	xmlschema	valid	
+project/identity/selector-self-recursive-local-key-keyref	schema	dotnet	schema-valid	
+project/identity/selector-self-recursive-local-key-keyref	schema	libxml2	schema-valid	
+project/identity/selector-self-recursive-local-key-keyref	schema	xerces	schema-valid	
+project/identity/selector-self-recursive-local-key-keyref	schema	xmlschema	schema-valid	
+project/identity/selector-self-recursive-local-key-keyref	unresolved-keyref	dotnet	invalid	unresolved-keyref.xml:1:2: The key sequence 'missing' in 'ids' Keyref fails to refer to some key.
+project/identity/selector-self-recursive-local-key-keyref	unresolved-keyref	libxml2	invalid	unresolved-keyref.xml:1: Schemas validity error : Element 'root': No match found for key-sequence ['missing'] of keyref 'refs'.
+project/identity/selector-self-recursive-local-key-keyref	unresolved-keyref	xerces	invalid	unresolved-keyref.xml:1:63: cvc-identity-constraint.4.3: Key 'refs' with value 'missing' not found for identity constraint of element 'root'.
+project/identity/selector-self-recursive-local-key-keyref	unresolved-keyref	xmlschema	valid	
 project/identity/selector-self-union-sibling-scopes	later-sibling-self-equals-child	dotnet	invalid	later-sibling-self-equals-child.xml:1:33: There is a duplicate key sequence 'x' for the 'u' key or unique identity constraint.
 project/identity/selector-self-union-sibling-scopes	later-sibling-self-equals-child	libxml2	invalid	later-sibling-self-equals-child.xml:1: element s: Schemas validity error : Element 's': Duplicate key-sequence ['x'] in unique identity-constraint 'u'.
 project/identity/selector-self-union-sibling-scopes	later-sibling-self-equals-child	xerces	invalid	later-sibling-self-equals-child.xml:1:53: cvc-identity-constraint.4.1: Duplicate unique value [x] found for identity constraint "u" of element "s".
@@ -4786,6 +5062,34 @@ project/identity/selector-self-wildcard-scopes	skip-self-key-missing	dotnet	vali
 project/identity/selector-self-wildcard-scopes	skip-self-key-missing	libxml2	valid	
 project/identity/selector-self-wildcard-scopes	skip-self-key-missing	xerces	valid	
 project/identity/selector-self-wildcard-scopes	skip-self-key-missing	xmlschema	valid	
+project/identity/skipped-attribute-global-declaration-field	declared-name-skipped	dotnet	valid	
+project/identity/skipped-attribute-global-declaration-field	declared-name-skipped	libxml2	valid	
+project/identity/skipped-attribute-global-declaration-field	declared-name-skipped	xerces	valid	
+project/identity/skipped-attribute-global-declaration-field	declared-name-skipped	xmlschema	valid	
+project/identity/skipped-attribute-global-declaration-field	schema	dotnet	schema-valid	
+project/identity/skipped-attribute-global-declaration-field	schema	libxml2	schema-valid	
+project/identity/skipped-attribute-global-declaration-field	schema	xerces	schema-valid	
+project/identity/skipped-attribute-global-declaration-field	schema	xmlschema	schema-valid	
+project/identity/skipped-wildcard-element-selected	global-declaration-ignored	dotnet	valid	
+project/identity/skipped-wildcard-element-selected	global-declaration-ignored	libxml2	valid	
+project/identity/skipped-wildcard-element-selected	global-declaration-ignored	xerces	valid	
+project/identity/skipped-wildcard-element-selected	global-declaration-ignored	xmlschema	valid	
+project/identity/skipped-wildcard-element-selected	schema	dotnet	schema-valid	
+project/identity/skipped-wildcard-element-selected	schema	libxml2	schema-valid	
+project/identity/skipped-wildcard-element-selected	schema	xerces	schema-valid	
+project/identity/skipped-wildcard-element-selected	schema	xmlschema	schema-valid	
+project/identity/skipped-wildcard-element-selected	unknown	dotnet	valid	
+project/identity/skipped-wildcard-element-selected	unknown	libxml2	valid	
+project/identity/skipped-wildcard-element-selected	unknown	xerces	valid	
+project/identity/skipped-wildcard-element-selected	unknown	xmlschema	valid	
+project/identity/skipped-wildcard-element-selected	xsi-any-type-ignored	dotnet	valid	
+project/identity/skipped-wildcard-element-selected	xsi-any-type-ignored	libxml2	valid	
+project/identity/skipped-wildcard-element-selected	xsi-any-type-ignored	xerces	valid	
+project/identity/skipped-wildcard-element-selected	xsi-any-type-ignored	xmlschema	valid	
+project/identity/skipped-wildcard-element-selected	xsi-simple-type-ignored	dotnet	valid	
+project/identity/skipped-wildcard-element-selected	xsi-simple-type-ignored	libxml2	valid	
+project/identity/skipped-wildcard-element-selected	xsi-simple-type-ignored	xerces	valid	
+project/identity/skipped-wildcard-element-selected	xsi-simple-type-ignored	xmlschema	valid	
 project/identity/undeclared-attribute-field-key	i-lax-missing	dotnet	valid	warning: i-lax-missing.xml:1:25: Could not find schema information for the element 'q'.
 project/identity/undeclared-attribute-field-key	i-lax-missing	libxml2	invalid	i-lax-missing.xml:1: element q: Schemas validity error : Element 'q': Not all fields of key identity-constraint '{urn:test}kl' evaluate to a node.
 project/identity/undeclared-attribute-field-key	i-lax-missing	xerces	invalid	i-lax-missing.xml:1:57: cvc-identity-constraint.4.2.1.a: Element "keyl" has no value for the key "kl".
@@ -4906,3 +5210,27 @@ project/identity/undeclared-attribute-field-unique	v-typed-and-unknown-same-node
 project/identity/undeclared-attribute-field-unique	v-typed-and-unknown-same-node	libxml2	valid	
 project/identity/undeclared-attribute-field-unique	v-typed-and-unknown-same-node	xerces	valid	
 project/identity/undeclared-attribute-field-unique	v-typed-and-unknown-same-node	xmlschema	invalid	line None: XsdFieldSelector(path='@id|@u|x:q/@u') field selects multiple values! (path /mix/c)
+project/identity/unique-nillable-field-present-value	present-value	dotnet	valid	
+project/identity/unique-nillable-field-present-value	present-value	libxml2	valid	
+project/identity/unique-nillable-field-present-value	present-value	xerces	valid	
+project/identity/unique-nillable-field-present-value	present-value	xmlschema	valid	
+project/identity/unique-nillable-field-present-value	schema	dotnet	schema-valid	
+project/identity/unique-nillable-field-present-value	schema	libxml2	schema-valid	
+project/identity/unique-nillable-field-present-value	schema	xerces	schema-valid	
+project/identity/unique-nillable-field-present-value	schema	xmlschema	schema-valid	
+project/identity/xsi-hint-anyuri-keys	different-list-item	dotnet	invalid	different-list-item.xml:2:4: The identity constraint 'noNamespace' validation has failed. Either a key is missing or the existing key has an empty node.
+project/identity/xsi-hint-anyuri-keys	different-list-item	libxml2	invalid	different-list-item.xml:2: element source: Schemas validity error : Element 'source': Not all fields of key identity-constraint 'locations' evaluate to a node.
+project/identity/xsi-hint-anyuri-keys	different-list-item	xerces	invalid	different-list-item.xml:4:8: cvc-identity-constraint.4.3: Key 'locationsRef' with value 'urn:a a.xsd urn:b different.xsd' not found for identity constraint of element 'root'.
+project/identity/xsi-hint-anyuri-keys	different-list-item	xmlschema	invalid	line None: value (AnyURI('one.xsd'),) not found for XsdKey(name='noNamespace') (path /root)
+project/identity/xsi-hint-anyuri-keys	empty-no-namespace-hint	dotnet	invalid	empty-no-namespace-hint.xml:2:4: The identity constraint 'noNamespace' validation has failed. Either a key is missing or the existing key has an empty node.
+project/identity/xsi-hint-anyuri-keys	empty-no-namespace-hint	libxml2	invalid	empty-no-namespace-hint.xml:2: element source: Schemas validity error : Element 'source': Not all fields of key identity-constraint 'locations' evaluate to a node.
+project/identity/xsi-hint-anyuri-keys	empty-no-namespace-hint	xerces	valid	
+project/identity/xsi-hint-anyuri-keys	empty-no-namespace-hint	xmlschema	invalid	line None: value (AnyURI(''),) not found for XsdKey(name='noNamespace') (path /root)
+project/identity/xsi-hint-anyuri-keys	equivalent-values	dotnet	invalid	equivalent-values.xml:2:4: The identity constraint 'noNamespace' validation has failed. Either a key is missing or the existing key has an empty node.
+project/identity/xsi-hint-anyuri-keys	equivalent-values	libxml2	invalid	equivalent-values.xml:2: element source: Schemas validity error : Element 'source': Not all fields of key identity-constraint 'locations' evaluate to a node.
+project/identity/xsi-hint-anyuri-keys	equivalent-values	xerces	valid	
+project/identity/xsi-hint-anyuri-keys	equivalent-values	xmlschema	invalid	line None: value (AnyURI('one.xsd'),) not found for XsdKey(name='noNamespace') (path /root)
+project/identity/xsi-hint-anyuri-keys	schema	dotnet	schema-valid	
+project/identity/xsi-hint-anyuri-keys	schema	libxml2	schema-valid	
+project/identity/xsi-hint-anyuri-keys	schema	xerces	schema-valid	
+project/identity/xsi-hint-anyuri-keys	schema	xmlschema	schema-valid	

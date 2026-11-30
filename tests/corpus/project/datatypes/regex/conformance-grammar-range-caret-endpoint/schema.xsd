@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="caretRange">
+    <xs:restriction base="xs:string"><xs:pattern value="[A-^]"/></xs:restriction>
+  </xs:simpleType>
+  <xs:element name="root" type="caretRange"/>
+</xs:schema>

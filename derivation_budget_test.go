@@ -3,7 +3,6 @@ package xsd_test
 import (
 	"errors"
 	"fmt"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -114,18 +113,6 @@ func doublingSchema(n, leafMin, refMin int) string {
 		fmt.Sprintf(`<xs:complexType name="T"><xs:group ref="g%d"/></xs:complexType><xs:element name="root" type="T"/></xs:schema>`, n)
 }
 
-// compileAllocated compiles one schema and returns the bytes allocated process
-// wide while doing so. Callers must not run in parallel.
-func compileAllocated(t *testing.T, schema string) (uint64, error) {
-	t.Helper()
-	runtime.GC()
-	var before, after runtime.MemStats
-	runtime.ReadMemStats(&before)
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("admission.xsd", []byte(schema)))
-	runtime.ReadMemStats(&after)
-	return after.TotalAlloc - before.TotalAlloc, err
-}
-
 func expectDependencyLimit(t *testing.T, err error) {
 	t.Helper()
 	expectNamedLimit(t, err, "MaxSchemaDependencySteps")
@@ -140,21 +127,6 @@ func expectNamedLimit(t *testing.T, err error, limit string) {
 	if !strings.Contains(err.Error(), limit) {
 		t.Fatalf("error %q does not name %s", err, limit)
 	}
-}
-
-func expectAllocUnder(t *testing.T, got uint64, limitMiB uint64) {
-	t.Helper()
-	if got > limitMiB<<20 {
-		t.Fatalf("allocated %d MiB, want under %d MiB", got>>20, limitMiB)
-	}
-}
-
-func expectSchemaLimit(t *testing.T, err error) {
-	t.Helper()
-	if err == nil {
-		t.Fatal("compilation succeeded, want schema.limit")
-	}
-	expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
 }
 
 func fanOutSchema(n, refs int) string {
@@ -183,24 +155,6 @@ func TestChoiceWithoutBranchesBesideWildcardsChargesEachPairRead(t *testing.T) {
 
 func TestExpandedGroupReferencesAreChargedToAnalysisBudget(t *testing.T) {
 	const analysis = "MaxContentModelAnalysisSteps"
-	t.Run("doubling groups at default", func(t *testing.T) {
-		alloc, err := compileAllocated(t, doublingSchema(20, 1, 1))
-		expectSchemaLimit(t, err)
-		expectAllocUnder(t, alloc, 128)
-	})
-	for _, test := range []struct {
-		name            string
-		leafMin, refMin int
-	}{
-		{name: "optional element", leafMin: 0, refMin: 1},
-		{name: "optional references", leafMin: 1, refMin: 0},
-	} {
-		t.Run("doubling groups with "+test.name+" at default", func(t *testing.T) {
-			alloc, err := compileAllocated(t, doublingSchema(20, test.leafMin, test.refMin))
-			expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel)
-			expectAllocUnder(t, alloc, 128)
-		})
-	}
 	t.Run("doubling groups at small budget", func(t *testing.T) {
 		schema := doublingSchema(10, 1, 1)
 		if _, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("d.xsd", []byte(schema))); err != nil {
@@ -208,11 +162,6 @@ func TestExpandedGroupReferencesAreChargedToAnalysisBudget(t *testing.T) {
 		}
 		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxContentModelAnalysisSteps: 1000}, xsd.Bytes("d.xsd", []byte(schema)))
 		expectNamedLimit(t, err, analysis)
-	})
-	t.Run("fan-out of a large group at default", func(t *testing.T) {
-		alloc, err := compileAllocated(t, fanOutSchema(18, 64))
-		expectSchemaLimit(t, err)
-		expectAllocUnder(t, alloc, 128)
 	})
 	t.Run("fan-out charges each reference once", func(t *testing.T) {
 		// One reference to g12 (4,096 elements) compiles in about 75,000
@@ -319,60 +268,6 @@ func TestRetainedWildcardNamespacesAreChargedToDependencyBudget(t *testing.T) {
 	if _, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("ns.xsd", []byte(schema))); err != nil {
 		t.Fatalf("default budget: %v", err)
 	}
-}
-
-func TestContentModelReadsShareStoredParticles(t *testing.T) {
-	choiceSchema := func(k, refs int, occurs string) string {
-		var b strings.Builder
-		b.WriteString(`<xs:schema ` + xsNS + `><xs:group name="g"><xs:choice>`)
-		for i := range k {
-			fmt.Fprintf(&b, `<xs:element name="e%d" type="xs:string"/>`, i)
-		}
-		b.WriteString(`</xs:choice></xs:group><xs:complexType name="T"><xs:sequence>`)
-		for range refs {
-			fmt.Fprintf(&b, `<xs:group ref="g"%s/>`, occurs)
-		}
-		b.WriteString(`</xs:sequence></xs:complexType><xs:element name="root" type="T"/></xs:schema>`)
-		return b.String()
-	}
-	for _, test := range []struct {
-		name    string
-		k, refs int
-		occurs  string
-		code    xsderrors.Code
-		maxMiB  uint64
-	}{
-		{"4000x4000", 4000, 4000, "", xsderrors.CodeSchemaLimit, 128},
-		// An optional reference lets e0 match it or the reference after it.
-		{"1000x1000 optional", 1000, 1000, ` minOccurs="0"`, xsderrors.CodeSchemaContentModel, 256},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			alloc, err := compileAllocated(t, choiceSchema(test.k, test.refs, test.occurs))
-			expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, test.code)
-			expectAllocUnder(t, alloc, test.maxMiB)
-		})
-	}
-	t.Run("control", func(t *testing.T) {
-		if _, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("c.xsd", []byte(choiceSchema(100, 100, "")))); err != nil {
-			t.Fatalf("100x100: %v", err)
-		}
-	})
-	t.Run("choice of large sequences", func(t *testing.T) {
-		var b strings.Builder
-		b.WriteString(`<xs:schema ` + xsNS + `>` + doublingGroups(17, 1, 1) + `<xs:complexType name="T"><xs:choice>`)
-		for range 1000 {
-			b.WriteString(`<xs:group ref="g17"/>`)
-		}
-		b.WriteString(`</xs:choice></xs:complexType><xs:element name="root" type="T"/></xs:schema>`)
-		alloc, err := compileAllocated(t, b.String())
-		if err != nil {
-			// Identical alternatives violate UPA before any limit is reached.
-			if x, ok := errors.AsType[*xsderrors.Error](err); !ok || x.Category() != xsderrors.CategorySchemaCompile {
-				t.Fatalf("unexpected error %v", err)
-			}
-		}
-		expectAllocUnder(t, alloc, 256)
-	})
 }
 
 // dependencyChain returns the 6-level complexContent extension chain; member

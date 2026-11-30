@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Base"><xs:restriction base="xs:decimal"><xs:minInclusive value="1"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Middle"><xs:restriction base="Base"><xs:minInclusive value="2" fixed="true"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Leaf"><xs:restriction base="Middle"><xs:minInclusive value="2"/></xs:restriction></xs:simpleType>
+  <xs:element name="root" type="Leaf"/>
+</xs:schema>

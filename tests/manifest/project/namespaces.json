@@ -1320,6 +1320,468 @@
           "role": "principal"
         }
       ]
+    },
+    {
+      "id": "project/namespaces/xsi-schema-location-hint-unqualified-attribute",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/namespaces/xsi-schema-location-hint-assessment/schema.xsd",
+        "description": "An attribute named schemaLocation in no namespace is an ordinary attribute that the lax attribute wildcard admits, not a schema location hint, so its value is not checked as anyURI.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#xsi.schemaLocation",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#xsi.schemaLocation",
+          "clause": "the xsi:schemaLocation definition (Structures 2.6.3): the hint attributes are those in the XMLSchema-instance namespace"
+        }
+      },
+      "instances": [
+        {
+          "testName": "unqualified-attribute",
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/unqualified-attribute.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3.2.2 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/unqualified-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/xsi-schema-location-hint-item-count",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/namespaces/xsi-schema-location-hint-assessment/schema.xsd",
+        "description": "xsi:schemaLocation is a list of anyURI of any item count: a single item is valid, and a literal tab and line feed between items are white space after attribute-value normalization. Zero and three items are in project/xsi-schema-location-hint-syntax.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#xsi.schemaLocation",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#AVNormalize"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#xsi.schemaLocation",
+          "clause": "the xsi:schemaLocation definition (Structures 3.3.7.1 and 4.3.2): a list of anyURI items of any count, checked only on assessed elements; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [
+        {
+          "testName": "one-item",
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/one-item.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#xsi.schemaLocation",
+            "clause": "the xsi:schemaLocation list-of-anyURI type (any item count; each item a valid anyURI); this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "tab-newline-separators",
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/tab-newline-separators.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#xsi.schemaLocation",
+            "clause": "the xsi:schemaLocation list-of-anyURI type (any item count; each item a valid anyURI); this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/one-item.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/xsi-schema-location-hint-assessment/tab-newline-separators.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/name-resolution-same-local-name",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/namespaces/name-resolution-same-local-name/schema.xsd",
+        "description": "Element and attribute names resolve in the namespace in scope at their own start tag: a prefix redeclared to the same URI keeps its meaning, a default namespace undeclared or replaced on a child moves the child out of the target namespace, and an unqualified attribute that shares its local name with a qualified element is the attribute declaration, with its type.",
+        "specification": [
+          "https://www.w3.org/TR/1999/REC-xml-names-19990114/",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/name-resolution-same-local-name/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/1999/REC-xml-names-19990114/#scoping",
+          "clause": "Namespace scoping in Namespaces in XML 1999"
+        }
+      },
+      "instances": [
+        {
+          "testName": "prefixed",
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/prefixed.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/1999/REC-xml-names-19990114/#scoping",
+            "clause": "Namespace scoping in Namespaces in XML 1999"
+          }
+        },
+        {
+          "testName": "prefix-rebound-to-same-namespace",
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/prefix-rebound-to-same-namespace.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/1999/REC-xml-names-19990114/#scoping",
+            "clause": "Namespace scoping in Namespaces in XML 1999"
+          }
+        },
+        {
+          "testName": "default-namespace-removed",
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/default-namespace-removed.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/1999/REC-xml-names-19990114/#defaulting",
+            "clause": "Namespace defaulting in Namespaces in XML 1999"
+          }
+        },
+        {
+          "testName": "default-namespace-replaced",
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/default-namespace-replaced.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/1999/REC-xml-names-19990114/#defaulting",
+            "clause": "Namespace defaulting in Namespaces in XML 1999"
+          }
+        },
+        {
+          "testName": "attribute-named-like-element",
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/attribute-named-like-element.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/1999/REC-xml-names-19990114/#defaulting",
+            "clause": "Namespace defaulting in Namespaces in XML 1999: default namespaces do not apply to attribute names"
+          }
+        },
+        {
+          "testName": "attribute-named-like-element-type",
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/attribute-named-like-element-type.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/prefixed.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/prefix-rebound-to-same-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/default-namespace-removed.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/default-namespace-replaced.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/attribute-named-like-element.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-same-local-name/attribute-named-like-element-type.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/name-resolution-long-attribute-name",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/namespaces/name-resolution-long-attribute-name/schema.xsd",
+        "description": "An attribute whose name is 300 bytes long resolves to its declaration and type wherever it stands among shorter attributes, and its repetition is a duplicate attribute.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-Name",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/name-resolution-long-attribute-name/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "long-first",
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-first.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "long-first-type",
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-first-type.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "long-after-short",
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-after-short.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "long-after-short-type",
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-after-short-type.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "long-before-short",
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-before-short.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "long-twice",
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-twice.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#uniqattspec",
+            "clause": "WFC Unique Att Spec in XML 1.0 Fifth Edition"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-first.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-first-type.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-after-short.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-after-short-type.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-before-short.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-long-attribute-name/long-twice.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/namespaces/name-resolution-more-names-than-cache",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/namespaces/name-resolution-more-names-than-cache/schema.xsd",
+        "description": "A document with 700 distinct element names, each with its own attribute name, repeated three times, and one 300-byte element name resolves every name to its declaration, including names seen again after many others.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clauses 2.4 and 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "every-name-declared",
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/every-name-declared.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clauses 2.4 and 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "first-name-again",
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/first-name-again.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clauses 2.4 and 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "last-name-again",
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/last-name-again.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clauses 2.4 and 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "undeclared-element",
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/undeclared-element.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 2.4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "attribute-of-another-element",
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/attribute-of-another-element.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3.2.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "late-attribute-type",
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/late-attribute-type.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "long-name-type",
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/long-name-type.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/every-name-declared.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/first-name-again.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/last-name-again.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/undeclared-element.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/attribute-of-another-element.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/late-attribute-type.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/name-resolution-more-names-than-cache/long-name-type.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

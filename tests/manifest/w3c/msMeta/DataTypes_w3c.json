@@ -55154,6 +55154,7 @@
       "schema": {
         "testName": "normalizedString_whitespace001_344",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "accepted",
         "documents": [
           {
@@ -64070,6 +64071,7 @@
       "schema": {
         "testName": "token_whitespace001_367",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "accepted",
         "documents": [
           {

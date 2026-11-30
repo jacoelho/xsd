@@ -1,0 +1,4 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Actual"><xs:restriction base="xs:int"><xs:pattern value="01"/></xs:restriction></xs:simpleType>
+  <xs:element name="root" type="xs:int" fixed="01"/>
+</xs:schema>

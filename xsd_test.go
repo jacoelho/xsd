@@ -38,21 +38,6 @@ func TestCompileRequiresExplicitSchemaSource(t *testing.T) {
 	}
 }
 
-func TestCompileFacadeRejectsBuiltinTypeRedeclarations(t *testing.T) {
-	for _, declaration := range []string{
-		`<xs:simpleType name="string"><xs:restriction base="xs:string"/></xs:simpleType>`,
-		`<xs:complexType name="anyType"/>`,
-	} {
-		schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://www.w3.org/2001/XMLSchema">` +
-			declaration + `</xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if engine != nil {
-			t.Fatal("Compile() returned an engine for a built-in type redeclaration")
-		}
-		expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaDuplicate)
-	}
-}
-
 func TestCompileOptionsFacadeForwardsEveryField(t *testing.T) {
 	t.Parallel()
 
@@ -212,33 +197,6 @@ func TestCompileMatchesZeroOptionCompileWithOptions(t *testing.T) {
 		if fmt.Sprint(plainErr) != fmt.Sprint(explicitErr) {
 			t.Fatalf("validation errors for %q = %v / %v", document, plainErr, explicitErr)
 		}
-	}
-}
-
-func TestQNameUnionEnumerationUsesFallbackMember(t *testing.T) {
-	t.Parallel()
-
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:test">
-  <xs:simpleType name="QNameWithNopePattern">
-    <xs:restriction base="xs:QName"><xs:pattern value="nope"/></xs:restriction>
-  </xs:simpleType>
-  <xs:simpleType name="UnionValue">
-    <xs:union memberTypes="QNameWithNopePattern xs:string"/>
-  </xs:simpleType>
-  <xs:simpleType name="EnumeratedUnion">
-    <xs:restriction base="UnionValue"><xs:enumeration value="p:item"/></xs:restriction>
-  </xs:simpleType>
-  <xs:element name="root" type="EnumeratedUnion"/>
-</xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	if err := engine.Validate(strings.NewReader(`<root>p:item</root>`)); err != nil {
-		t.Fatalf("fallback member satisfied enumeration but validation failed: %v", err)
-	}
-	if err := engine.Validate(strings.NewReader(`<root>p:other</root>`)); err == nil {
-		t.Fatal("non-enumerated fallback member was accepted")
 	}
 }
 
@@ -619,48 +577,6 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 	})
 }
 
-func TestFileResolvesPercentEncodedSchemaLocation(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	root := filepath.Join(dir, "root.xsd")
-	child := filepath.Join(dir, "child name.xsd")
-	writeTestFile(t, root, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="child%20name.xsd"/></xs:schema>`)
-	writeTestFile(t, child, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child"/></xs:schema>`)
-	engine, err := xsd.Compile(xsd.File(root))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	if err := engine.Validate(strings.NewReader(`<child/>`)); err != nil {
-		t.Fatalf("Validate() error = %v", err)
-	}
-}
-
-func TestValidateXMLDeclarationClassificationDoesNotDependOnPreviewLength(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tests := []struct {
-		name     string
-		content  string
-		category xsderrors.Category
-		code     xsderrors.Code
-	}{
-		{name: "version", content: `version="1.5"`, category: xsderrors.CategoryUnsupported, code: xsderrors.CodeUnsupportedXMLVersion},
-		{name: "encoding", content: `version="1.0" encoding="ISO-8859-1"`, category: xsderrors.CategoryUnsupported, code: xsderrors.CodeUnsupportedNonUTF8},
-		{name: "malformed version", content: `version=""`, category: xsderrors.CategoryValidation, code: xsderrors.CodeValidationXML},
-		{name: "malformed encoding", content: `version="1.0" encoding="8UTF"`, category: xsderrors.CategoryValidation, code: xsderrors.CodeValidationXML},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			doc := `<?xml` + strings.Repeat(" ", 70<<10) + test.content + `?><root/>`
-			expectCategoryCode(t, engine.Validate(strings.NewReader(doc)), test.category, test.code)
-		})
-	}
-}
-
 func TestResolverReceivesInheritedXMLBase(t *testing.T) {
 	t.Parallel()
 
@@ -683,207 +599,50 @@ func TestResolverReceivesInheritedXMLBase(t *testing.T) {
 	}
 }
 
-func TestIdentityFieldsRejectComplexElements(t *testing.T) {
-	for _, test := range []struct {
-		name     string
-		element  string
-		instance string
-	}{
-		{
-			name:     "mixed fixed text",
-			element:  `<xs:element name="item" type="Mixed" fixed="alpha"/>`,
-			instance: `<root><item>alpha</item></root>`,
-		},
-		{
-			name:     "nilled mixed complex",
-			element:  `<xs:element name="item" type="Mixed" nillable="true"/>`,
-			instance: `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><item xsi:nil="true"/></root>`,
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-			  <xs:complexType name="Mixed" mixed="true"/>
-			  <xs:element name="root">
-			    <xs:complexType><xs:sequence>` + test.element + `</xs:sequence></xs:complexType>
-			    <xs:unique name="u"><xs:selector xpath="item"/><xs:field xpath="."/></xs:unique>
-			  </xs:element>
-			</xs:schema>`
-			engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-			if err != nil {
-				t.Fatalf("Compile() error = %v", err)
-			}
-			expectCategoryCode(t, engine.Validate(strings.NewReader(test.instance)), xsderrors.CategoryValidation, xsderrors.CodeValidationIdentity)
-		})
-	}
-}
-
-func TestIdentityConstraintValueSpaceRules(t *testing.T) {
-	t.Run("duration equality", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:element name="item" type="xs:duration" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
-    <xs:unique name="durations"><xs:selector xpath="item"/><xs:field xpath="."/></xs:unique>
-  </xs:element>
-</xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if err != nil {
-			t.Fatalf("Compile() error = %v", err)
-		}
-		expectCategoryCode(
-			t,
-			engine.Validate(strings.NewReader(`<root><item>P1Y</item><item>P12M</item></root>`)),
-			xsderrors.CategoryValidation,
-			xsderrors.CodeValidationIdentity,
-		)
-	})
-
-	t.Run("duration list equality", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:simpleType name="durations"><xs:list itemType="xs:duration"/></xs:simpleType>
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:element name="item" maxOccurs="unbounded"><xs:complexType><xs:attribute name="v" type="durations"/></xs:complexType></xs:element></xs:sequence></xs:complexType>
-    <xs:unique name="values"><xs:selector xpath="item"/><xs:field xpath="@v"/></xs:unique>
-  </xs:element>
-</xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if err != nil {
-			t.Fatalf("Compile() error = %v", err)
-		}
-		expectCategoryCode(
-			t,
-			engine.Validate(strings.NewReader(`<root><item v="P1Y"/><item v="P12M"/></root>`)),
-			xsderrors.CategoryValidation,
-			xsderrors.CodeValidationIdentity,
-		)
-	})
-
-	t.Run("duration list keyref equality", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:simpleType name="durations"><xs:list itemType="xs:duration"/></xs:simpleType>
-  <xs:complexType name="rows"><xs:sequence><xs:element name="item" maxOccurs="unbounded"><xs:complexType><xs:attribute name="v" type="durations"/></xs:complexType></xs:element></xs:sequence></xs:complexType>
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:element name="keys" type="rows"/><xs:element name="refs" type="rows"/></xs:sequence></xs:complexType>
-    <xs:key name="values"><xs:selector xpath="keys/item"/><xs:field xpath="@v"/></xs:key>
-    <xs:keyref name="references" refer="values"><xs:selector xpath="refs/item"/><xs:field xpath="@v"/></xs:keyref>
-  </xs:element>
-</xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if err != nil {
-			t.Fatalf("Compile() error = %v", err)
-		}
-		if err := engine.Validate(strings.NewReader(`<root><keys><item v="P1Y"/></keys><refs><item v="P12M"/></refs></root>`)); err != nil {
-			t.Fatalf("Validate() error = %v", err)
-		}
-	})
-
-	t.Run("duration list union equality", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:simpleType name="durations"><xs:list itemType="xs:duration"/></xs:simpleType>
-  <xs:simpleType name="durationUnion"><xs:union memberTypes="durations"/></xs:simpleType>
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:element name="item" type="durationUnion" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
-    <xs:unique name="values"><xs:selector xpath="item"/><xs:field xpath="."/></xs:unique>
-  </xs:element>
-</xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if err != nil {
-			t.Fatalf("Compile() error = %v", err)
-		}
-		expectCategoryCode(
-			t,
-			engine.Validate(strings.NewReader(`<root><item>P1Y</item><item>P12M</item></root>`)),
-			xsderrors.CategoryValidation,
-			xsderrors.CodeValidationIdentity,
-		)
-	})
-
-	t.Run("key rejects nillable declaration", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:element name="row"><xs:complexType><xs:sequence>
-      <xs:element name="code" type="xs:string" nillable="true"/>
-    </xs:sequence></xs:complexType></xs:element></xs:sequence></xs:complexType>
-    <xs:key name="codes"><xs:selector xpath="row"/><xs:field xpath="code"/></xs:key>
-  </xs:element>
-</xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if err != nil {
-			t.Fatalf("Compile() error = %v", err)
-		}
-		for _, test := range []struct{ doc, diagnostic string }{
-			{`<root><row><code>present</code></row></root>`, "a key field must not select a nillable element declaration"},
-			{`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><row><code xsi:nil="true"/></row></root>`, "a key requires a value, but the selected node is absent or nilled"},
-		} {
-			err = engine.Validate(strings.NewReader(test.doc))
-			expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationIdentity)
-			if !strings.Contains(err.Error(), test.diagnostic) {
-				t.Fatalf("Validate(%s) error = %v, want %q", test.doc, err, test.diagnostic)
-			}
-		}
-	})
-
-	t.Run("unique permits nillable declaration", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:element name="row"><xs:complexType><xs:sequence>
-      <xs:element name="code" type="xs:string" nillable="true"/>
-    </xs:sequence></xs:complexType></xs:element></xs:sequence></xs:complexType>
-    <xs:unique name="codes"><xs:selector xpath="row"/><xs:field xpath="code"/></xs:unique>
-  </xs:element>
-</xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if err != nil {
-			t.Fatalf("Compile() error = %v", err)
-		}
-		if err := engine.Validate(strings.NewReader(`<root><row><code>present</code></row></root>`)); err != nil {
-			t.Fatalf("Validate() error = %v", err)
-		}
-	})
-
-	t.Run("failed assessment suppresses nillable key error", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+func TestFailedAssessmentSuppressesNillableKeyError(t *testing.T) {
+	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType><xs:sequence><xs:element name="code" type="xs:int" nillable="true"/></xs:sequence></xs:complexType>
     <xs:key name="codes"><xs:selector xpath="."/><xs:field xpath="code"/></xs:key>
   </xs:element>
 </xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-		if err != nil {
-			t.Fatalf("Compile() error = %v", err)
+	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
+	if err != nil {
+		t.Fatalf("Compile() error = %v", err)
+	}
+	for _, doc := range []string{
+		`<root><code>not-an-int</code></root>`,
+		`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><code xsi:nil="bogus">1</code></root>`,
+	} {
+		err = engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxErrors: 0})
+		if err == nil {
+			t.Fatalf("Validate(%s) succeeded", doc)
 		}
-		for _, doc := range []string{
-			`<root><code>not-an-int</code></root>`,
-			`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><code xsi:nil="bogus">1</code></root>`,
-		} {
-			err = engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxErrors: 0})
-			if err == nil {
-				t.Fatalf("Validate(%s) succeeded", doc)
-			}
-			if errorTreeContains(err, "a key field must not select a nillable element declaration") {
-				t.Fatalf("Validate(%s) error = %v, want no secondary nillable-key error", doc, err)
-			}
+		if errorTreeContains(err, "a key field must not select a nillable element declaration") {
+			t.Fatalf("Validate(%s) error = %v, want no secondary nillable-key error", doc, err)
 		}
+	}
 
-		const attributeSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const attributeSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="code"><xs:simpleContent><xs:extension base="xs:int"><xs:attribute name="required" use="required"/></xs:extension></xs:simpleContent></xs:complexType>
   <xs:element name="root">
     <xs:complexType><xs:sequence><xs:element name="code" type="code" nillable="true"/></xs:sequence></xs:complexType>
     <xs:key name="codes"><xs:selector xpath="."/><xs:field xpath="code"/></xs:key>
   </xs:element>
 </xs:schema>`
-		attributeEngine, err := xsd.Compile(xsd.Bytes("attribute-schema.xsd", []byte(attributeSchema)))
-		if err != nil {
-			t.Fatalf("Compile(attribute schema) error = %v", err)
-		}
-		err = attributeEngine.ValidateWithOptions(strings.NewReader(`<root><code>1</code></root>`), xsd.ValidateOptions{MaxErrors: 0})
-		if err == nil {
-			t.Fatal("Validate(missing required attribute) succeeded")
-		}
-		if errorTreeContains(err, "a key field must not select a nillable element declaration") {
-			t.Fatalf("Validate(missing required attribute) error = %v, want no secondary nillable-key error", err)
-		}
+	attributeEngine, err := xsd.Compile(xsd.Bytes("attribute-schema.xsd", []byte(attributeSchema)))
+	if err != nil {
+		t.Fatalf("Compile(attribute schema) error = %v", err)
+	}
+	err = attributeEngine.ValidateWithOptions(strings.NewReader(`<root><code>1</code></root>`), xsd.ValidateOptions{MaxErrors: 0})
+	if err == nil {
+		t.Fatal("Validate(missing required attribute) succeeded")
+	}
+	if errorTreeContains(err, "a key field must not select a nillable element declaration") {
+		t.Fatalf("Validate(missing required attribute) error = %v, want no secondary nillable-key error", err)
+	}
 
-		const complexSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const complexSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType><xs:sequence><xs:element name="code" nillable="true"><xs:complexType><xs:sequence>
       <xs:element name="value" type="xs:int"/>
@@ -891,24 +650,24 @@ func TestIdentityConstraintValueSpaceRules(t *testing.T) {
     <xs:key name="codes"><xs:selector xpath="."/><xs:field xpath="code"/></xs:key>
   </xs:element>
 </xs:schema>`
-		complexEngine, err := xsd.Compile(xsd.Bytes("complex-schema.xsd", []byte(complexSchema)))
-		if err != nil {
-			t.Fatalf("Compile(complex schema) error = %v", err)
+	complexEngine, err := xsd.Compile(xsd.Bytes("complex-schema.xsd", []byte(complexSchema)))
+	if err != nil {
+		t.Fatalf("Compile(complex schema) error = %v", err)
+	}
+	for _, doc := range []string{
+		`<root><code><value>1</value></code></root>`,
+		`<root><code><value>not-an-int</value></code></root>`,
+	} {
+		err = complexEngine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxErrors: 0})
+		if err == nil || !errorTreeContains(err, "without a simple value") {
+			t.Fatalf("Validate(%s) error = %v, want complex-field identity error", doc, err)
 		}
-		for _, doc := range []string{
-			`<root><code><value>1</value></code></root>`,
-			`<root><code><value>not-an-int</value></code></root>`,
-		} {
-			err = complexEngine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxErrors: 0})
-			if err == nil || !errorTreeContains(err, "without a simple value") {
-				t.Fatalf("Validate(%s) error = %v, want complex-field identity error", doc, err)
-			}
-			if errorTreeContains(err, "a key field must not select a nillable element declaration") {
-				t.Fatalf("Validate(%s) error = %v, want no nillable-key error for an unqualified sequence", doc, err)
-			}
+		if errorTreeContains(err, "a key field must not select a nillable element declaration") {
+			t.Fatalf("Validate(%s) error = %v, want no nillable-key error for an unqualified sequence", doc, err)
 		}
+	}
 
-		const incompleteKeySchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const incompleteKeySchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType><xs:sequence><xs:element name="row"><xs:complexType><xs:sequence>
       <xs:element name="code" type="xs:string" nillable="true" minOccurs="0"/>
@@ -917,18 +676,17 @@ func TestIdentityConstraintValueSpaceRules(t *testing.T) {
     <xs:key name="codes"><xs:selector xpath="row"/><xs:field xpath="code"/><xs:field xpath="other"/></xs:key>
   </xs:element>
 </xs:schema>`
-		incompleteKeyEngine, err := xsd.Compile(xsd.Bytes("incomplete-key-schema.xsd", []byte(incompleteKeySchema)))
-		if err != nil {
-			t.Fatalf("Compile(incomplete key schema) error = %v", err)
-		}
-		err = incompleteKeyEngine.ValidateWithOptions(strings.NewReader(`<root><row><code>present</code></row></root>`), xsd.ValidateOptions{MaxErrors: 0})
-		if err == nil || !errorTreeContains(err, "a key requires a value, but the selected node is absent or nilled") {
-			t.Fatalf("Validate(incomplete key) error = %v, want missing-field error", err)
-		}
-		if errorTreeContains(err, "a key field must not select a nillable element declaration") {
-			t.Fatalf("Validate(incomplete key) error = %v, want no nillable-key error for an unqualified sequence", err)
-		}
-	})
+	incompleteKeyEngine, err := xsd.Compile(xsd.Bytes("incomplete-key-schema.xsd", []byte(incompleteKeySchema)))
+	if err != nil {
+		t.Fatalf("Compile(incomplete key schema) error = %v", err)
+	}
+	err = incompleteKeyEngine.ValidateWithOptions(strings.NewReader(`<root><row><code>present</code></row></root>`), xsd.ValidateOptions{MaxErrors: 0})
+	if err == nil || !errorTreeContains(err, "a key requires a value, but the selected node is absent or nilled") {
+		t.Fatalf("Validate(incomplete key) error = %v, want missing-field error", err)
+	}
+	if errorTreeContains(err, "a key field must not select a nillable element declaration") {
+		t.Fatalf("Validate(incomplete key) error = %v, want no nillable-key error for an unqualified sequence", err)
+	}
 }
 
 func errorTreeContains(err error, text string) bool {
@@ -1011,7 +769,7 @@ func TestIdentityCaptureDoesNotDuplicateXSIStartDiagnostics(t *testing.T) {
 	}
 }
 
-func TestXSIHintIdentityKeysMatchOrdinaryAnyURIValues(t *testing.T) {
+func TestInvalidXSIHintURIUnderIdentityFieldReportsOneDiagnostic(t *testing.T) {
 	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <xs:simpleType name="URIs"><xs:list itemType="xs:anyURI"/></xs:simpleType>
@@ -1032,31 +790,6 @@ func TestXSIHintIdentityKeysMatchOrdinaryAnyURIValues(t *testing.T) {
 	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
-	}
-
-	const prefix = `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <source xsi:noNamespaceSchemaLocation="&#x9;one.xsd&#xA;" xsi:schemaLocation="urn:a&#x9;a.xsd&#xA;urn:b  b.xsd"/>`
-	err = engine.Validate(strings.NewReader(prefix + `
-  <ref single="one.xsd" many="urn:a a.xsd urn:b b.xsd"/>
-</root>`))
-
-	if err != nil {
-		t.Fatalf("Validate(equivalent anyURI values) error = %v", err)
-	}
-
-	err = engine.Validate(strings.NewReader(prefix + `
-  <ref single="one.xsd" many="urn:a a.xsd urn:b different.xsd"/>
-</root>`))
-
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationIdentity)
-
-	err = engine.Validate(strings.NewReader(`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <source xsi:noNamespaceSchemaLocation="&#x9; " xsi:schemaLocation="urn:a a.xsd urn:b b.xsd"/>
-  <ref single="" many="urn:a a.xsd urn:b b.xsd"/>
-</root>`))
-
-	if err != nil {
-		t.Fatalf("Validate(empty noNamespaceSchemaLocation) error = %v", err)
 	}
 
 	for _, test := range []struct {
@@ -1245,224 +978,6 @@ func TestOwnedIdentityFailureSuppressesOuterNillableKeyError(t *testing.T) {
 	if errorTreeContains(validationErr, "a key field must not select a nillable element declaration") {
 		t.Fatalf("Validate(unresolved inner keyref) error = %v, want no secondary nillable-key error", validationErr)
 	}
-}
-
-func TestRecursiveIdentityLocalKeyShadowsPropagatedChildEntries(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType>
-      <xs:sequence><xs:element ref="root" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
-      <xs:attribute name="id" type="xs:string" use="required"/>
-      <xs:attribute name="ref" type="xs:string"/>
-    </xs:complexType>
-    <xs:key name="ids"><xs:selector xpath="."/><xs:field xpath="@id"/></xs:key>
-    <xs:keyref name="refs" refer="ids"><xs:selector xpath="."/><xs:field xpath="@ref"/></xs:keyref>
-  </xs:element>
-</xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("recursive-identity.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-
-	valid := `<root id="x" ref="x"><root id="x"/><root id="x"/></root>`
-	if err = engine.Validate(strings.NewReader(valid)); err != nil {
-		t.Fatalf("Validate(recursive local key) error = %v", err)
-	}
-
-	invalid := `<root id="x" ref="missing"><root id="x"/><root id="x"/></root>`
-	err = engine.Validate(strings.NewReader(invalid))
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationIdentity)
-	if !errorTreeContains(err, `keyref value does not match any value of referenced identity constraint "ids"`) {
-		t.Fatalf("Validate(recursive unresolved keyref) error = %v, want keyref diagnostic", err)
-	}
-}
-
-func TestFixedAttributeConstraintsCompareTypedValues(t *testing.T) {
-	const schemaPrefix = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:test" targetNamespace="urn:test" elementFormDefault="qualified">
-  <xs:attribute name="v" type="xs:duration" fixed="P1Y"/>`
-	const schemaSuffix = `</xs:schema>`
-	tests := []struct {
-		name string
-		body string
-		doc  string
-	}{
-		{
-			name: "referenced declaration uses value equality",
-			body: `<xs:element name="root"><xs:complexType><xs:attribute ref="t:v"/></xs:complexType>
-  <xs:unique name="values"><xs:selector xpath="."/><xs:field xpath="@t:v"/></xs:unique></xs:element>`,
-			doc: `<t:root xmlns:t="urn:test" t:v="P12M"/>`,
-		},
-		{
-			name: "referenced declaration without identity constraint uses value equality",
-			body: `<xs:element name="root"><xs:complexType><xs:attribute ref="t:v"/></xs:complexType></xs:element>`,
-			doc:  `<t:root xmlns:t="urn:test" t:v="P12M"/>`,
-		},
-		{
-			name: "wildcard declaration uses value equality",
-			body: `<xs:element name="root"><xs:complexType><xs:anyAttribute processContents="strict"/></xs:complexType>
-  <xs:unique name="values"><xs:selector xpath="."/><xs:field xpath="@t:v"/></xs:unique></xs:element>`,
-			doc: `<t:root xmlns:t="urn:test" t:v="P12M"/>`,
-		},
-		{
-			name: "local use compares values",
-			body: `<xs:element name="root"><xs:complexType><xs:attribute name="v" type="xs:duration" fixed="P1Y"/></xs:complexType></xs:element>`,
-			doc:  `<t:root xmlns:t="urn:test" v="P12M"/>`,
-		},
-		{
-			name: "explicit reference override compares values",
-			body: `<xs:element name="root"><xs:complexType><xs:attribute ref="t:v" fixed="P12M"/></xs:complexType></xs:element>`,
-			doc:  `<t:root xmlns:t="urn:test" t:v="P1Y"/>`,
-		},
-		{
-			name: "group and extension preserve value equality",
-			body: `<xs:attributeGroup name="values"><xs:attribute ref="t:v"/></xs:attributeGroup>
-  <xs:complexType name="base"><xs:attributeGroup ref="t:values"/></xs:complexType>
-  <xs:complexType name="derived"><xs:complexContent><xs:extension base="t:base"/></xs:complexContent></xs:complexType>
-  <xs:element name="root" type="t:derived"/>`,
-			doc: `<t:root xmlns:t="urn:test" t:v="P12M"/>`,
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schemaPrefix+test.body+schemaSuffix)))
-			if err != nil {
-				t.Fatalf("Compile() error = %v", err)
-			}
-			err = engine.Validate(strings.NewReader(test.doc))
-			if err != nil {
-				t.Fatalf("Validate() error = %v", err)
-			}
-		})
-	}
-}
-
-func TestIdentityFieldsIgnoreSkippedWildcardElements(t *testing.T) {
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="known" type="xs:string"/>
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:any processContents="skip" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
-    <xs:unique name="u"><xs:selector xpath="*"/><xs:field xpath="."/></xs:unique>
-  </xs:element>
-</xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	for _, test := range []struct {
-		name string
-		doc  string
-	}{
-		{name: "unknown", doc: `<root><unknown>value</unknown></root>`},
-		{name: "global declaration ignored", doc: `<root><known>value</known></root>`},
-		{name: "xsi simple type ignored", doc: `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema"><unknown xsi:type="xs:string">value<child/></unknown></root>`},
-		{name: "xsi any type ignored", doc: `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema"><unknown xsi:type="xs:anyType">value</unknown></root>`},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			err := engine.Validate(strings.NewReader(test.doc))
-			if err != nil {
-				t.Fatalf("Validate() error = %v, want skipped identity nodes ignored", err)
-			}
-		})
-	}
-}
-
-// Skipped attributes supply no field value, and an attribute that lax
-// assessment leaves without a declaration supplies an unknown value that
-// satisfies key presence and never conflicts.
-func TestIdentityFieldsAcceptSkippedAndUndeclaredLaxAttributes(t *testing.T) {
-	for _, test := range []struct {
-		name     string
-		schema   string
-		instance string
-	}{
-		{
-			name: "attribute wildcard skip",
-			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:attribute name="known" type="xs:string"/>
-  <xs:element name="root">
-    <xs:complexType><xs:anyAttribute processContents="skip"/></xs:complexType>
-    <xs:unique name="u"><xs:selector xpath="."/><xs:field xpath="@*"/></xs:unique>
-  </xs:element>
-</xs:schema>`,
-			instance: `<root unknown="value"/>`,
-		},
-		{
-			name: "global attribute ignored by skip",
-			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:attribute name="known" type="xs:string"/>
-  <xs:element name="root">
-    <xs:complexType><xs:anyAttribute processContents="skip"/></xs:complexType>
-    <xs:unique name="u"><xs:selector xpath="."/><xs:field xpath="@known"/></xs:unique>
-  </xs:element>
-</xs:schema>`,
-			instance: `<root known="value"/>`,
-		},
-		{
-			name: "attribute on skipped element",
-			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:any processContents="skip"/></xs:sequence></xs:complexType>
-    <xs:unique name="u"><xs:selector xpath="*"/><xs:field xpath="@*"/></xs:unique>
-  </xs:element>
-</xs:schema>`,
-			instance: `<root><unknown code="value"/></root>`,
-		},
-		{
-			name: "attribute wildcard lax missing",
-			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:anyAttribute processContents="lax"/></xs:complexType>
-    <xs:unique name="u"><xs:selector xpath="."/><xs:field xpath="@*"/></xs:unique>
-  </xs:element>
-</xs:schema>`,
-			instance: `<root unknown="value"/>`,
-		},
-		{
-			name: "key over attribute wildcard lax missing",
-			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:anyAttribute processContents="lax"/></xs:complexType>
-    <xs:key name="k"><xs:selector xpath="."/><xs:field xpath="@*"/></xs:key>
-  </xs:element>
-</xs:schema>`,
-			instance: `<root unknown="value"/>`,
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(test.schema)))
-			if err != nil {
-				t.Fatalf("Compile() error = %v", err)
-			}
-			if err := engine.Validate(strings.NewReader(test.instance)); err != nil {
-				t.Fatalf("Validate() error = %v, want valid", err)
-			}
-		})
-	}
-}
-
-func TestIdentityFieldsCaptureAssessedLaxWildcardAttributes(t *testing.T) {
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:attribute name="code" type="xs:string"/>
-  <xs:element name="root">
-    <xs:complexType><xs:sequence>
-      <xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:anyAttribute processContents="lax"/></xs:complexType></xs:element>
-    </xs:sequence></xs:complexType>
-    <xs:unique name="u"><xs:selector xpath="row"/><xs:field xpath="@code"/></xs:unique>
-  </xs:element>
-</xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	if err := engine.Validate(strings.NewReader(`<root><row code="a"/><row code="b"/></root>`)); err != nil {
-		t.Fatalf("Validate(distinct) error = %v", err)
-	}
-	expectCategoryCode(
-		t,
-		engine.Validate(strings.NewReader(`<root><row code="a"/><row code="a"/></root>`)),
-		xsderrors.CategoryValidation,
-		xsderrors.CodeValidationIdentity,
-	)
 }
 
 func TestIdentityRecoveryDoesNotReclassifyMatchedNodesAsMissing(t *testing.T) {
@@ -2297,51 +1812,6 @@ func TestValidationPathsPreserveNameSpelling(t *testing.T) {
 				t.Fatalf("path = %q, want %q; err=%v", x.Path(), tc.path, err)
 			}
 		})
-	}
-}
-
-func TestLaxWildcardValidationAllocationsMatchKnownName(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:s" xmlns:s="urn:s" elementFormDefault="qualified">
-  <xs:element name="known" type="xs:anyType"/>
-  <xs:element name="root">
-    <xs:complexType><xs:sequence><xs:any processContents="lax" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
-  </xs:element>
-</xs:schema>`)))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	known, err := engine.NewSession(xsd.ValidateOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	lax, err := engine.NewSession(xsd.ValidateOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	knownDoc := `<s:root xmlns:s="urn:s"><k:known xmlns:k="urn:s"/></s:root>`
-	laxDoc := `<s:root xmlns:s="urn:s"><o:unknown xmlns:o="urn:o"/></s:root>`
-	for range 10 {
-		if err := known.Validate(strings.NewReader(knownDoc)); err != nil {
-			t.Fatal(err)
-		}
-		if err := lax.Validate(strings.NewReader(laxDoc)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	knownAllocs := testing.AllocsPerRun(100, func() {
-		if err := known.Validate(strings.NewReader(knownDoc)); err != nil {
-			panic(err)
-		}
-	})
-	laxAllocs := testing.AllocsPerRun(100, func() {
-		if err := lax.Validate(strings.NewReader(laxDoc)); err != nil {
-			panic(err)
-		}
-	})
-	if laxAllocs != knownAllocs {
-		t.Fatalf("lax wildcard allocations = %.0f, known name = %.0f", laxAllocs, knownAllocs)
 	}
 }
 

@@ -1,0 +1,5 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:test" targetNamespace="urn:test" elementFormDefault="qualified">
+  <xs:attribute name="v" type="xs:duration" fixed="P1Y"/><xs:attributeGroup name="values"><xs:attribute ref="t:v"/></xs:attributeGroup>
+  <xs:complexType name="base"><xs:attributeGroup ref="t:values"/></xs:complexType>
+  <xs:complexType name="derived"><xs:complexContent><xs:extension base="t:base"/></xs:complexContent></xs:complexType>
+  <xs:element name="root" type="t:derived"/></xs:schema>
