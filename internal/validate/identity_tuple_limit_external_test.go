@@ -1,4 +1,4 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -44,28 +44,25 @@ func TestMaxIdentityTupleBytesMeasuresCanonicalText(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var schema strings.Builder
-			schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+			var xsdText strings.Builder
+			xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="L"><xs:list itemType="xs:string"/></xs:simpleType>
   <xs:element name="root"><xs:complexType><xs:sequence>
     <xs:element name="item"><xs:complexType>`)
 			for i, typ := range tt.types {
-				schema.WriteString(`<xs:attribute name="` + string(rune('a'+i)) + `" type="` + typ + `"/>`)
+				xsdText.WriteString(`<xs:attribute name="` + string(rune('a'+i)) + `" type="` + typ + `"/>`)
 			}
-			schema.WriteString(`</xs:complexType></xs:element></xs:sequence></xs:complexType>`)
+			xsdText.WriteString(`</xs:complexType></xs:element></xs:sequence></xs:complexType>`)
 			if !tt.id {
-				schema.WriteString(`<xs:unique name="U"><xs:selector xpath="item"/>`)
+				xsdText.WriteString(`<xs:unique name="U"><xs:selector xpath="item"/>`)
 				for i := range tt.types {
-					schema.WriteString(`<xs:field xpath="@` + string(rune('a'+i)) + `"/>`)
+					xsdText.WriteString(`<xs:field xpath="@` + string(rune('a'+i)) + `"/>`)
 				}
-				schema.WriteString(`</xs:unique>`)
+				xsdText.WriteString(`</xs:unique>`)
 			}
-			schema.WriteString(`</xs:element></xs:schema>`)
-			engine, err := xsd.Compile(xsd.Bytes("tuple.xsd", []byte(schema.String())))
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = engine.ValidateWithOptions(strings.NewReader(`<root><item `+tt.attrs+`/></root>`), xsd.ValidateOptions{MaxIdentityTupleBytes: tt.limit})
+			xsdText.WriteString(`</xs:element></xs:schema>`)
+			pool := validate.NewSessionPool(compileSchema(t, xsdText.String()))
+			err := pool.Validate(strings.NewReader(`<root><item `+tt.attrs+`/></root>`), validate.Options{MaxIdentityTupleBytes: tt.limit})
 			if tt.size == 0 {
 				if err != nil {
 					t.Fatalf("Validate() = %v, want valid", err)

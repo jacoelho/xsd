@@ -1,21 +1,21 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestIdentityElementBranchesCaptureEachNodeOnce(t *testing.T) {
 	t.Parallel()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
 <xs:element name="root"><xs:complexType><xs:sequence><xs:element name="v" type="xs:string" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
 <xs:unique name="once"><xs:selector xpath="."/><xs:field xpath="p:v | p:* | * | p:v"/></xs:unique></xs:element></xs:schema>`
-	engine := compileIdentityDispatchTestEngine(t, schema)
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := compileIdentityDispatchPool(t, xsdText)
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,11 +39,11 @@ func TestIdentityElementBranchesCaptureEachNodeOnce(t *testing.T) {
 
 func TestIdentityElementFieldsKeepRecursiveSelectionsSeparate(t *testing.T) {
 	t.Parallel()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 <xs:element name="root"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded"><xs:element ref="root"/><xs:element name="row" type="xs:string"/></xs:choice></xs:complexType>
 <xs:unique name="u"><xs:selector xpath=".//row"/><xs:field xpath="."/></xs:unique></xs:element></xs:schema>`
-	engine := compileIdentityDispatchTestEngine(t, schema)
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := compileIdentityDispatchPool(t, xsdText)
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,11 +65,8 @@ func TestIdentityElementFieldsKeepRecursiveSelectionsSeparate(t *testing.T) {
 	}
 }
 
-func compileIdentityDispatchTestEngine(t *testing.T, schema string) *xsd.Engine {
+func compileIdentityDispatchPool(t *testing.T, xsdText string) *validate.SessionPool {
 	t.Helper()
-	engine, err := xsd.Compile(xsd.Bytes("identity.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return engine
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
+	return pool
 }

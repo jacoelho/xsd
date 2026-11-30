@@ -1,24 +1,21 @@
-package xsd_test
+package validate_test
 
 import (
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
-func TestQNameConstraintSessionReuseAndConcurrentEngineValidation(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p">
+func TestQNameConstraintSessionReuseAndConcurrentPoolValidation(t *testing.T) {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p">
   <xs:simpleType name="Declared"><xs:union memberTypes="xs:string xs:QName"/></xs:simpleType>
   <xs:simpleType name="Actual"><xs:restriction base="xs:QName"><xs:enumeration value="p:x"/></xs:restriction></xs:simpleType>
   <xs:element name="root" type="Declared" fixed="p:x"/>
 </xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
@@ -45,10 +42,10 @@ func TestQNameConstraintSessionReuseAndConcurrentEngineValidation(t *testing.T) 
 	for range 8 {
 		wg.Go(func() {
 			for range 25 {
-				if err := engine.Validate(strings.NewReader(valid)); err != nil {
+				if err := pool.Validate(strings.NewReader(valid), validate.Options{}); err != nil {
 					t.Errorf("concurrent valid Validate() error = %v", err)
 				}
-				if err := engine.Validate(strings.NewReader(invalid)); err == nil {
+				if err := pool.Validate(strings.NewReader(invalid), validate.Options{}); err == nil {
 					t.Error("concurrent invalid Validate() succeeded")
 				}
 			}

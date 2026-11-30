@@ -1,4 +1,4 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
@@ -6,14 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 )
-
-// Attribute fields are matched only against selections whose depth lies in a
-// schema-wide window derived from every attribute field path. These tests
-// cover paths whose step counts or descendant prefixes set the window edges.
-// Documents put every start and end tag on its own line, so end-of-element
-// diagnostics are at column 1 of the end tag's line.
 
 // attributeWindowSchema declares root > s* > a* (a nests recursively) with b*
 // under a; s, a and b each accept attributes x and y. b is mixed so its end tag
@@ -173,14 +167,14 @@ func TestIdentityAttributeWildcardFieldWidensWindow(t *testing.T) {
 	}
 	repeated := []selfSelectorDiagnostic{identityDiagnostic("/root/s", 9, 1, duplicateValue("u2", "/root/s"))}
 
-	schema := attributeWindowSchema(uniqueConstraint("u1", ".//s", "@x"), uniqueConstraint("u2", ".//s", "a/@*"))
-	requireSelfSelectorCases(t, schema, selections("x", "y", "v", "w"), []selfSelectorCase{{
+	xsdText := attributeWindowSchema(uniqueConstraint("u1", ".//s", "@x"), uniqueConstraint("u2", ".//s", "a/@*"))
+	requireSelfSelectorCases(t, xsdText, selections("x", "y", "v", "w"), []selfSelectorCase{{
 		name: "child wildcard value repeats",
 		xml:  selections("x", "y", "v", "v"),
 		want: repeated,
 	}})
-	schema = attributeWindowSchema(uniqueConstraint("u1", ".//s", "@*"), uniqueConstraint("u2", ".//s", "a/@x"))
-	requireSelfSelectorCases(t, schema, selections("y", "x", "v", "w"), []selfSelectorCase{{
+	xsdText = attributeWindowSchema(uniqueConstraint("u1", ".//s", "@*"), uniqueConstraint("u2", ".//s", "a/@x"))
+	requireSelfSelectorCases(t, xsdText, selections("y", "x", "v", "w"), []selfSelectorCase{{
 		name: "child exact-name value repeats beside an own wildcard",
 		xml:  selections("y", "x", "v", "v"),
 		want: repeated,
@@ -190,7 +184,7 @@ func TestIdentityAttributeWildcardFieldWidensWindow(t *testing.T) {
 func TestIdentityNestedRecursiveSameConstraintAcrossDepths(t *testing.T) {
 	t.Parallel()
 
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="node">
     <xs:complexType>
       <xs:sequence><xs:element ref="node" minOccurs="0"/></xs:sequence>
@@ -207,11 +201,11 @@ func TestIdentityNestedRecursiveSameConstraintAcrossDepths(t *testing.T) {
     <xs:unique name="altDeep"><xs:selector xpath=".//node"/><xs:field xpath="node/node/@alt"/></xs:unique>
   </xs:element>
 </xs:schema>`
-	engine := compileIdentityDispatchTestEngine(t, schema)
+	pool := compileIdentityDispatchPool(t, xsdText)
 	for _, levels := range []int{16, 256} {
 		t.Run(fmt.Sprint(levels), func(t *testing.T) {
 			t.Parallel()
-			session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceDepth: levels + 2})
+			session, err := pool.NewSession(validate.Options{MaxInstanceDepth: levels + 2})
 			if err != nil {
 				t.Fatal(err)
 			}

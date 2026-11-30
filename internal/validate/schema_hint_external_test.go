@@ -1,19 +1,20 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestCompiledSchemaLocationHintsDoNotSupplyComponents(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="T"><xs:restriction base="xs:decimal"/></xs:simpleType>
   <xs:element name="number" type="T"/>
   <xs:element name="strict"><xs:complexType><xs:sequence>
@@ -29,13 +30,12 @@ func TestCompiledSchemaLocationHintsDoNotSupplyComponents(t *testing.T) {
     <xs:element name="n" type="xs:decimal"/><xs:any/>
   </xs:sequence></xs:complexType></xs:element>
 </xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("compiled.xsd", []byte(schema)))
-	if err != nil {
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
+	// An available hinted document must not add components to the compiled schema.
+	hinted := filepath.Join(t.TempDir(), "additional.xsd")
+	if err := os.WriteFile(hinted, []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="missing" type="xs:string"/></xs:schema>`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// An available hinted document must not add components to this engine.
-	hinted := filepath.Join(t.TempDir(), "additional.xsd")
-	writeTestFile(t, hinted, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="missing" type="xs:string"/></xs:schema>`)
 	const namespaces = ` xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:p="urn:missing" `
 	hints := fmt.Sprintf(`xsi:noNamespaceSchemaLocation="%s" xsi:schemaLocation="urn:missing %s"`, hinted, hinted)
 	for _, test := range []struct {
@@ -59,7 +59,7 @@ func TestCompiledSchemaLocationHintsDoNotSupplyComponents(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			for _, maxErrors := range []int{0, 1, 2} {
-				session, err := engine.NewSession(xsd.ValidateOptions{MaxErrors: maxErrors})
+				session, err := pool.NewSession(validate.Options{MaxErrors: maxErrors})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -100,11 +100,8 @@ func TestCompiledSchemaLocationHintsDoNotSupplyComponents(t *testing.T) {
 }
 
 func TestSchemaLocationHintOverTokenLimitIsALimitError(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceTokenBytes: 64})
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))
+	session, err := pool.NewSession(validate.Options{MaxInstanceTokenBytes: 64})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,20 +130,17 @@ const hintAssessmentSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSch
 
 const hintXSI = ` xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"`
 
-func hintEngine(t *testing.T) *xsd.Engine {
+func hintPool(t *testing.T) *validate.SessionPool {
 	t.Helper()
-	engine, err := xsd.Compile(xsd.Bytes("hints.xsd", []byte(hintAssessmentSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return engine
+	pool := validate.NewSessionPool(compileSchema(t, hintAssessmentSchema))
+	return pool
 }
 
 func TestSchemaLocationHintItemIsDiagnosedOnAssessedElement(t *testing.T) {
-	engine := hintEngine(t)
+	pool := hintPool(t)
 	for _, value := range []string{"%zz urn:a", "urn:a %zz urn:b", "urn:a %zz"} {
 		t.Run(value, func(t *testing.T) {
-			err := engine.Validate(strings.NewReader("<plain" + hintXSI + " xsi:schemaLocation=\"" + value + "\"/>"))
+			err := pool.Validate(strings.NewReader("<plain"+hintXSI+" xsi:schemaLocation=\""+value+"\"/>"), validate.Options{})
 			diagnostics := pathDiagnostics(t, err)
 			if len(diagnostics) != 1 {
 				t.Fatalf("diagnostics = %v, want exactly one", err)
@@ -160,14 +154,14 @@ func TestSchemaLocationHintItemIsDiagnosedOnAssessedElement(t *testing.T) {
 		})
 	}
 	t.Run("simple typed element", func(t *testing.T) {
-		err := engine.Validate(strings.NewReader("<simple" + hintXSI + " xsi:schemaLocation=\"%zz\">x</simple>"))
+		err := pool.Validate(strings.NewReader("<simple"+hintXSI+" xsi:schemaLocation=\"%zz\">x</simple>"), validate.Options{})
 		diagnostics := pathDiagnostics(t, err)
 		if len(diagnostics) != 1 || diagnostics[0].Code() != xsderrors.CodeValidationAttribute {
 			t.Fatalf("diagnostics = %v, want one validation.attribute", err)
 		}
 	})
 	t.Run("both hint attributes", func(t *testing.T) {
-		err := engine.Validate(strings.NewReader("<plain" + hintXSI + " xsi:schemaLocation=\"%zz\" xsi:noNamespaceSchemaLocation=\"%zz\"/>"))
+		err := pool.Validate(strings.NewReader("<plain"+hintXSI+" xsi:schemaLocation=\"%zz\" xsi:noNamespaceSchemaLocation=\"%zz\"/>"), validate.Options{})
 		diagnostics := pathDiagnostics(t, err)
 		if len(diagnostics) != 2 {
 			t.Fatalf("diagnostics = %v, want two", err)
@@ -183,10 +177,10 @@ func TestSchemaLocationHintItemIsDiagnosedOnAssessedElement(t *testing.T) {
 // Diagnostic order within one element start is not contractual, so the
 // same-element rows compare (code, path) as a multiset.
 func TestLaxUnknownElementPathsAreExpandedBeforeAndAfterCommit(t *testing.T) {
-	engine := hintEngine(t)
+	pool := hintPool(t)
 	t.Run("nested paths", func(t *testing.T) {
 		doc := `<laxRoot` + hintXSI + `><o:x xmlns:o="urn:o" xsi:type="nope"><o:y xsi:nil="zz"/></o:x></laxRoot>`
-		diagnostics := pathDiagnostics(t, engine.Validate(strings.NewReader(doc)))
+		diagnostics := pathDiagnostics(t, pool.Validate(strings.NewReader(doc), validate.Options{}))
 		var x, y bool
 		for _, d := range diagnostics {
 			switch {
@@ -203,7 +197,7 @@ func TestLaxUnknownElementPathsAreExpandedBeforeAndAfterCommit(t *testing.T) {
 	t.Run("same element before and after commit", func(t *testing.T) {
 		doc := `<laxRoot` + hintXSI + `><o:x xmlns:o="urn:o" xsi:type="nope" xsi:schemaLocation="%zz"/></laxRoot>`
 		var got []string
-		for _, d := range pathDiagnostics(t, engine.Validate(strings.NewReader(doc))) {
+		for _, d := range pathDiagnostics(t, pool.Validate(strings.NewReader(doc), validate.Options{})) {
 			got = append(got, string(d.Code())+" "+d.Path())
 		}
 		slices.Sort(got)

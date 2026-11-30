@@ -1,15 +1,15 @@
-package xsd_test
+package validate_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestIdentityMixedFieldSelectionsSurviveSessionReuse(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded">
       <xs:complexType><xs:sequence>
@@ -27,11 +27,8 @@ func TestIdentityMixedFieldSelectionsSurviveSessionReuse(t *testing.T) {
     <xs:unique name="attributeAfter"><xs:selector xpath="row"/><xs:field xpath="@c"/></xs:unique>
   </xs:element>
 </xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("mixed-fields.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +44,7 @@ func TestIdentityMixedFieldSelectionsSurviveSessionReuse(t *testing.T) {
 		{name: "mixed field selects two nodes", xml: `<root><row b="one"><w>two</w></row></root>`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			expectCategoryCode(t, session.Validate(strings.NewReader(test.xml)), xsderrors.CategoryValidation, xsderrors.CodeValidationIdentity)
+			expectValidationCode(t, session.Validate(strings.NewReader(test.xml)), xsderrors.CodeValidationIdentity)
 			if err := session.Validate(strings.NewReader(valid)); err != nil {
 				t.Fatalf("valid document after identity failure: %v", err)
 			}

@@ -1,10 +1,10 @@
-package xsd_test
+package validate_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 const nameResolutionSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns:a="urn:a" elementFormDefault="qualified">
@@ -17,11 +17,8 @@ const nameResolutionSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSch
 </xs:schema>`
 
 func TestSessionResolvesNamesAfreshInEachDocument(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("names.xsd", []byte(nameResolutionSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := validate.NewSessionPool(compileSchema(t, nameResolutionSchema))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}

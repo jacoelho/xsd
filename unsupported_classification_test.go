@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/jacoelho/xsd"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -14,7 +15,7 @@ import (
 func TestReadFailureCarryingAnUnsupportedDiagnosticIsNotUnsupported(t *testing.T) {
 	t.Parallel()
 
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
+	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func TestReadFailureCarryingAnUnsupportedDiagnosticIsNotUnsupported(t *testing.T
 		{
 			name: "instance reader",
 			run: func() error {
-				return engine.Validate(&failAfterReader{data: "<r>text", err: upstream})
+				return engine.Validate(io.MultiReader(strings.NewReader("<r>text"), iotest.ErrReader(upstream)))
 			},
 			code: xsderrors.CodeValidationRead,
 		},
@@ -51,7 +52,7 @@ func TestReadFailureCarryingAnUnsupportedDiagnosticIsNotUnsupported(t *testing.T
 			name: "schema reader",
 			run: func() error {
 				_, compileErr := xsd.Compile(xsd.Open("schema.xsd", func() (io.ReadCloser, error) {
-					return io.NopCloser(&failAfterReader{data: "<xs:schema", err: upstream}), nil
+					return io.NopCloser(io.MultiReader(strings.NewReader("<xs:schema"), iotest.ErrReader(upstream))), nil
 				}))
 				return compileErr
 			},

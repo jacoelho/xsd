@@ -1,10 +1,10 @@
-package xsd_test
+package validate_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -37,11 +37,8 @@ func TestQualifiedAttributeDiagnosticsNameExpandedName(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			engine, err := xsd.Compile(xsd.Bytes("names.xsd", []byte(tt.schema)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = engine.ValidateWithOptions(strings.NewReader(tt.doc), xsd.ValidateOptions{MaxErrors: 10})
+			pool := validate.NewSessionPool(compileSchema(t, tt.schema))
+			err := pool.Validate(strings.NewReader(tt.doc), validate.Options{MaxErrors: 10})
 			leaves := xsderrors.Flatten(err)
 			if len(leaves) != 3 {
 				t.Fatalf("got %d diagnostics, want 3: %v", len(leaves), err)

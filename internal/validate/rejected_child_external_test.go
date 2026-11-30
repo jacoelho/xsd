@@ -1,11 +1,11 @@
-package xsd_test
+package validate_test
 
 import (
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 const rejectedChildSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -31,10 +31,7 @@ const rejectedChildSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSche
 
 func TestRejectedChildLeavesParentContentWhereItWas(t *testing.T) {
 	t.Parallel()
-	engine, err := xsd.Compile(xsd.Bytes("rejected-child.xsd", []byte(rejectedChildSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, rejectedChildSchema))
 	for _, test := range []struct {
 		name, doc string
 		want      []string
@@ -72,7 +69,7 @@ func TestRejectedChildLeavesParentContentWhereItWas(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			err := engine.ValidateWithOptions(strings.NewReader(test.doc), xsd.ValidateOptions{MaxErrors: 10})
+			err := pool.Validate(strings.NewReader(test.doc), validate.Options{MaxErrors: 10})
 			if got := codePaths(t, err); !slices.Equal(got, test.want) {
 				t.Fatalf("diagnostics = %v, want %v", got, test.want)
 			}

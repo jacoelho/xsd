@@ -1,14 +1,14 @@
-package xsd_test
+package validate_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 func TestSessionQNameLexicalReusePreservesNamespaceResolution(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`
+	pool := validate.NewSessionPool(compileSchema(t, `
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
@@ -25,23 +25,20 @@ func TestSessionQNameLexicalReusePreservesNamespaceResolution(t *testing.T) {
       </xs:sequence>
     </xs:complexType>
   </xs:element>
-</xs:schema>`)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+</xs:schema>`))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc := `<root xmlns:p="urn:test">` + strings.Repeat(`<value name="p:item">p:item</value>`, 200) + `</root>`
 	reader := strings.NewReader(doc)
-	validate := func() {
+	validateDocument := func() {
 		reader.Reset(doc)
 		if err := session.Validate(reader); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if allocs := testing.AllocsPerRun(100, validate); allocs != 0 {
+	if allocs := testing.AllocsPerRun(100, validateDocument); allocs != 0 {
 		t.Fatalf("warmed QName element and attribute validation allocated %g times, want zero", allocs)
 	}
 	for _, unbound := range []string{
@@ -52,6 +49,6 @@ func TestSessionQNameLexicalReusePreservesNamespaceResolution(t *testing.T) {
 		if err := session.Validate(reader); err == nil {
 			t.Fatal("cached spelling concealed an unbound QName prefix")
 		}
-		validate()
+		validateDocument()
 	}
 }

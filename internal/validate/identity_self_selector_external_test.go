@@ -1,4 +1,4 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
@@ -7,12 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
-
-// Line and column values below assume one element per document line; they
-// pin where the validator reports each identity diagnostic.
 
 type selfSelectorDiagnostic struct {
 	Code    xsderrors.Code
@@ -31,9 +28,9 @@ type selfSelectorCase struct {
 // requireSelfSelectorCases validates every case on one session and, after each
 // failing case, revalidates valid on the same session so leaked identity state
 // would surface.
-func requireSelfSelectorCases(t *testing.T, schema, valid string, cases []selfSelectorCase) {
+func requireSelfSelectorCases(t *testing.T, xsdText, valid string, cases []selfSelectorCase) {
 	t.Helper()
-	session, err := compileIdentityDispatchTestEngine(t, schema).NewSession(xsd.ValidateOptions{})
+	session, err := compileIdentityDispatchPool(t, xsdText).NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +161,7 @@ func TestIdentitySelfSelectorSiblingScopesAreIndependent(t *testing.T) {
 func TestIdentitySelfUnionSelectorSiblingsDetectOwnDuplicates(t *testing.T) {
 	t.Parallel()
 
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root"><xs:complexType><xs:sequence>
     <xs:element name="s" maxOccurs="unbounded">
       <xs:complexType>
@@ -178,7 +175,7 @@ func TestIdentitySelfUnionSelectorSiblingsDetectOwnDuplicates(t *testing.T) {
   </xs:sequence></xs:complexType></xs:element>
 </xs:schema>`
 	const valid = "<root>\n<s id=\"a\"><c id=\"b\"/></s>\n<s id=\"a\"/>\n</root>"
-	requireSelfSelectorCases(t, schema, valid, []selfSelectorCase{{
+	requireSelfSelectorCases(t, xsdText, valid, []selfSelectorCase{{
 		name: "each sibling checks its own element and child",
 		xml:  "<root>\n<s id=\"a\"><c id=\"b\"/></s>\n<s id=\"a\"><c id=\"a\"/></s>\n<s id=\"a\"/>\n<s id=\"x\"><c id=\"x\"/></s>\n</root>",
 		want: []selfSelectorDiagnostic{
@@ -191,7 +188,7 @@ func TestIdentitySelfUnionSelectorSiblingsDetectOwnDuplicates(t *testing.T) {
 func TestIdentitySelfKeyWithAttributeFieldReportsOnlyMissingSibling(t *testing.T) {
 	t.Parallel()
 
-	schema := func(constraint string) string {
+	xsdText := func(constraint string) string {
 		return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root"><xs:complexType><xs:sequence>
     <xs:element name="s" maxOccurs="unbounded">
@@ -203,7 +200,7 @@ func TestIdentitySelfKeyWithAttributeFieldReportsOnlyMissingSibling(t *testing.T
 	}
 	const valid = "<root>\n<s id=\"a\"/>\n<s id=\"b\"/>\n<s id=\"c\"/>\n</root>"
 	const missing = "<root>\n<s id=\"a\"/>\n<s/>\n<s id=\"a\"/>\n</root>"
-	requireSelfSelectorCases(t, schema("key"), valid, []selfSelectorCase{
+	requireSelfSelectorCases(t, xsdText("key"), valid, []selfSelectorCase{
 		{name: "distinct ids", xml: valid},
 		{name: "repeated id in separate scopes", xml: "<root>\n<s id=\"a\"/>\n<s id=\"a\"/>\n<s id=\"a\"/>\n</root>"},
 		{
@@ -212,7 +209,7 @@ func TestIdentitySelfKeyWithAttributeFieldReportsOnlyMissingSibling(t *testing.T
 			want: []selfSelectorDiagnostic{identityDiagnostic("/root/s", 3, 4, keyRequiresValue("k"))},
 		},
 	})
-	requireSelfSelectorCases(t, schema("unique"), valid, []selfSelectorCase{
+	requireSelfSelectorCases(t, xsdText("unique"), valid, []selfSelectorCase{
 		{name: "unique allows the missing field", xml: missing},
 	})
 }
@@ -262,7 +259,7 @@ func TestIdentityDescendantSelfSelectorDetectsDuplicateAcrossDepths(t *testing.T
 func TestIdentityNestedSelfScopesSelectOnlyOwnElement(t *testing.T) {
 	t.Parallel()
 
-	schema := func(constraints string) string {
+	xsdText := func(constraints string) string {
 		return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
@@ -275,13 +272,13 @@ func TestIdentityNestedSelfScopesSelectOnlyOwnElement(t *testing.T) {
 	}
 	const inner = `<xs:key name="inner"><xs:selector xpath="."/><xs:field xpath="@id"/></xs:key>`
 	const valid = "<root id=\"a\">\n<root id=\"b\"/>\n</root>"
-	requireSelfSelectorCases(t, schema(inner), valid, []selfSelectorCase{{
+	requireSelfSelectorCases(t, xsdText(inner), valid, []selfSelectorCase{{
 		name: "outer self scope does not select nested elements",
 		xml:  "<root id=\"a\">\n<root>\n<root id=\"a\"/>\n</root>\n</root>",
 		want: []selfSelectorDiagnostic{identityDiagnostic("/root/root", 4, 1, keyRequiresValue("inner"))},
 	}})
 	const outer = `<xs:unique name="outer"><xs:selector xpath=".//root"/><xs:field xpath="@id"/></xs:unique>`
-	requireSelfSelectorCases(t, schema(outer+inner), valid, []selfSelectorCase{{
+	requireSelfSelectorCases(t, xsdText(outer+inner), valid, []selfSelectorCase{{
 		name: "descendant and self hits in one batch",
 		xml:  "<root id=\"a\">\n<root id=\"b\">\n<root id=\"b\"/>\n</root>\n<root/>\n</root>",
 		want: []selfSelectorDiagnostic{

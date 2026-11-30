@@ -32,28 +32,6 @@ func allContentDocument(width int, middle string) string {
 	return doc.String()
 }
 
-func TestAllContentSessionValidatesAfterRejectedDocuments(t *testing.T) {
-	t.Parallel()
-	const width = 65
-	engine, err := xsd.Compile(xsd.Bytes("all.xsd", []byte(allContentSchema(width, `<xs:element name="head" type="xs:string" abstract="true"/><xs:element name="member" type="xs:string" substitutionGroup="head"/>`, `<xs:element ref="head"/>`))))
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	valid := allContentDocument(width, `<member/>`)
-	for _, rejected := range []string{"", `<head/>`, `<e0/><member/>`, `<member/><member/>`, `<other/><member/>`} {
-		if err := session.Validate(strings.NewReader(allContentDocument(width, rejected))); err == nil {
-			t.Fatalf("Validate() with %q beside the optional elements = nil, want an error", rejected)
-		}
-		if err := session.Validate(strings.NewReader(valid)); err != nil {
-			t.Fatalf("Validate() after the rejected document with %q = %v", rejected, err)
-		}
-	}
-}
-
 func BenchmarkSessionValidateAllContent(b *testing.B) {
 	for _, width := range []int{4, 16, 64, 256, 1024} {
 		b.Run(fmt.Sprint(width), func(b *testing.B) {

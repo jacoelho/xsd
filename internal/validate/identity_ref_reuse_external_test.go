@@ -1,25 +1,25 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestIdentityReferencesSurviveNestedScopeReuse(t *testing.T) {
 	t.Parallel()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 <xs:element name="root"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">
 <xs:element ref="root"/><xs:element name="row"><xs:complexType><xs:attribute name="id" type="xs:string"/><xs:attribute name="ref" type="xs:string"/></xs:complexType></xs:element>
 </xs:choice></xs:complexType>
 <xs:key name="k"><xs:selector xpath="row"/><xs:field xpath="@id"/></xs:key>
 <xs:keyref name="r" refer="k"><xs:selector xpath="row"/><xs:field xpath="@ref"/></xs:keyref>
 </xs:element></xs:schema>`
-	engine := compileIdentityDispatchTestEngine(t, schema)
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxErrors: 1})
+	pool := compileIdentityDispatchPool(t, xsdText)
+	session, err := pool.NewSession(validate.Options{MaxErrors: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

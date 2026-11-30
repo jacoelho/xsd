@@ -10,41 +10,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestInstanceReaderLimitsNameOptions(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tests := []struct {
-		name    string
-		opts    xsd.ValidateOptions
-		valid   string
-		invalid string
-		option  string
-	}{
-		{name: "depth", opts: xsd.ValidateOptions{MaxInstanceDepth: 2}, valid: `<r><a/></r>`, invalid: `<r><a><b/></a></r>`, option: "MaxInstanceDepth=2"},
-		{name: "attributes", opts: xsd.ValidateOptions{MaxInstanceAttributes: 1}, valid: `<r a="1"/>`, invalid: `<r a="1" b="2"/>`, option: "MaxInstanceAttributes=1"},
-		{name: "token", opts: xsd.ValidateOptions{MaxInstanceTokenBytes: 4}, valid: `<r>xxxx</r>`, invalid: `<r>xxxxx</r>`, option: "MaxInstanceTokenBytes=4"},
-		{name: "input", opts: xsd.ValidateOptions{MaxInstanceBytes: 11}, valid: `<r>xxxx</r>`, invalid: `<r>xxxxx</r>`, option: "MaxInstanceBytes=11"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			session, err := engine.NewSession(tt.opts)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if validErr := session.Validate(strings.NewReader(tt.valid)); validErr != nil {
-				t.Fatalf("at-limit document: %v", validErr)
-			}
-			err = session.Validate(strings.NewReader(tt.invalid))
-			expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
-			if !strings.Contains(err.Error(), tt.option) {
-				t.Fatalf("error %q does not name %s", err, tt.option)
-			}
-		})
-	}
-}
-
 func TestSchemaReaderLimitsNameOptions(t *testing.T) {
 	const prefix = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`
 	tests := []struct {
@@ -168,46 +133,5 @@ func TestSchemaTokenLimitBoundsEachTextTokenNotTheirSum(t *testing.T) {
 				t.Fatalf("schema whose longest token is under 256 bytes: %v", err)
 			}
 		})
-	}
-}
-
-// Every site that maps a reader limit failure reports '<option>=<n> exceeded'.
-func TestInstanceReaderLimitMappingSites(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tests := []struct {
-		name   string
-		opts   xsd.ValidateOptions
-		doc    string
-		option string
-	}{
-		{"reset", xsd.ValidateOptions{MaxInstanceBytes: 1}, `<r/>`, "MaxInstanceBytes=1 exceeded"},
-		{"token loop", xsd.ValidateOptions{MaxInstanceTokenBytes: 3}, `<r>xxxx</r>`, "MaxInstanceTokenBytes=3 exceeded"},
-		{"start preparation", xsd.ValidateOptions{MaxInstanceDepth: 1}, `<r><a/></r>`, "MaxInstanceDepth=1 exceeded"},
-		{"parse error after start", xsd.ValidateOptions{MaxInstanceAttributes: 1}, `<r a="1" b="2"/>`, "MaxInstanceAttributes=1 exceeded"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			session, sessErr := engine.NewSession(tt.opts)
-			if sessErr != nil {
-				t.Fatal(sessErr)
-			}
-			valErr := session.Validate(strings.NewReader(tt.doc))
-			expectCategoryCode(t, valErr, xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
-			if !strings.Contains(valErr.Error(), tt.option) {
-				t.Fatalf("error %q does not contain %q", valErr, tt.option)
-			}
-		})
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = session.Validate(strings.NewReader(`<r a="1" a="2"/>`))
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationXML)
-	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Line() == 0 {
-		t.Fatalf("duplicate attribute error has no position: %v", err)
 	}
 }

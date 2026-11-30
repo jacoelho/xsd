@@ -1,15 +1,15 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 func TestSessionReusesValuesFirstSeenAfterManyDistinctValues(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
       <xs:sequence>
@@ -21,10 +21,7 @@ func TestSessionReusesValuesFirstSeenAfterManyDistinctValues(t *testing.T) {
       </xs:sequence>
     </xs:complexType>
   </xs:element>
-</xs:schema>`)))
-	if err != nil {
-		t.Fatal(err)
-	}
+</xs:schema>`))
 	var distinct strings.Builder
 	distinct.WriteString("<root>")
 	for i := range 600 {
@@ -34,7 +31,7 @@ func TestSessionReusesValuesFirstSeenAfterManyDistinctValues(t *testing.T) {
 	repeated := "<root>" + strings.Repeat(`<item xmlns:other="urn:other"/>`, 1000) + "</root>"
 
 	allocations := func(prime ...string) float64 {
-		session, err := engine.NewSession(xsd.ValidateOptions{})
+		session, err := pool.NewSession(validate.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}

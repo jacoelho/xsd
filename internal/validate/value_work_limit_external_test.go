@@ -1,4 +1,4 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -18,32 +20,29 @@ const valueWorkStringSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSc
 func TestInstanceValueWorkIsIndependentOfSchemaCompilationLimits(t *testing.T) {
 	text := strings.Repeat("x", 20_000)
 	instance := "<root>" + text + "</root>"
-	compile := func(opts xsd.CompileOptions) *xsd.Engine {
+	compile := func(opts schema.Options) *validate.SessionPool {
 		t.Helper()
-		engine, err := xsd.CompileWithOptions(opts, xsd.Bytes("schema.xsd", []byte(valueWorkStringSchema)))
-		if err != nil {
-			t.Fatalf("CompileWithOptions() error = %v", err)
-		}
-		return engine
+		pool := validate.NewSessionPool(compileSources(t, opts, source.Bytes("schema.xsd", []byte(valueWorkStringSchema))))
+		return pool
 	}
 
-	low := compile(xsd.CompileOptions{
+	low := compile(schema.Options{
 		MaxSchemaTokenBytes:        256,
 		MaxSchemaInstantiatedNodes: 2,
 	})
-	high := compile(xsd.CompileOptions{
+	high := compile(schema.Options{
 		MaxSchemaTokenBytes:        1 << 20,
 		MaxSchemaInstantiatedNodes: 128,
 	})
-	validate := func(engine *xsd.Engine, work uint64) {
+	validateDocument := func(pool *validate.SessionPool, work uint64) {
 		t.Helper()
-		err := engine.ValidateWithOptions(strings.NewReader(instance), xsd.ValidateOptions{
+		err := pool.Validate(strings.NewReader(instance), validate.Options{
 			MaxInstanceTextBytes:  30_000,
 			MaxInstanceTokenBytes: 30_000,
 			MaxInstanceValueWork:  work,
 		})
 		if err != nil {
-			t.Fatalf("ValidateWithOptions() error = %v", err)
+			t.Fatalf("Validate() error = %v", err)
 		}
 	}
 	for _, work := range []struct {
@@ -54,8 +53,8 @@ func TestInstanceValueWorkIsIndependentOfSchemaCompilationLimits(t *testing.T) {
 		{name: "explicit", value: 100_000},
 	} {
 		t.Run(work.name, func(t *testing.T) {
-			validate(low, work.value)
-			validate(high, work.value)
+			validateDocument(low, work.value)
+			validateDocument(high, work.value)
 		})
 	}
 }
@@ -108,23 +107,20 @@ func TestInstanceValueWorkRemainsIndependentAcrossValueShapes(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			for _, schemaLimit := range []struct {
 				name string
-				opts xsd.CompileOptions
+				opts schema.Options
 			}{
-				{name: "low", opts: xsd.CompileOptions{MaxSchemaTokenBytes: 256, MaxSchemaInstantiatedNodes: 32}},
-				{name: "high", opts: xsd.CompileOptions{MaxSchemaTokenBytes: 1 << 20, MaxSchemaInstantiatedNodes: 128}},
+				{name: "low", opts: schema.Options{MaxSchemaTokenBytes: 256, MaxSchemaInstantiatedNodes: 32}},
+				{name: "high", opts: schema.Options{MaxSchemaTokenBytes: 1 << 20, MaxSchemaInstantiatedNodes: 128}},
 			} {
 				t.Run(schemaLimit.name, func(t *testing.T) {
-					engine, err := xsd.CompileWithOptions(schemaLimit.opts, xsd.Bytes("schema.xsd", []byte(test.schema)))
-					if err != nil {
-						t.Fatalf("CompileWithOptions() error = %v", err)
-					}
-					if err := engine.ValidateWithOptions(strings.NewReader(test.instance), xsd.ValidateOptions{
+					pool := validate.NewSessionPool(compileSources(t, schemaLimit.opts, source.Bytes("schema.xsd", []byte(test.schema))))
+					if err := pool.Validate(strings.NewReader(test.instance), validate.Options{
 						MaxIdentityTupleBytes: 30_000,
 						MaxInstanceTextBytes:  30_000,
 						MaxInstanceTokenBytes: 30_000,
 						MaxInstanceValueWork:  100_000,
 					}); err != nil {
-						t.Fatalf("ValidateWithOptions() error = %v", err)
+						t.Fatalf("Validate() error = %v", err)
 					}
 				})
 			}
@@ -133,10 +129,7 @@ func TestInstanceValueWorkRemainsIndependentAcrossValueShapes(t *testing.T) {
 }
 
 func TestInstanceValueWorkScalarBoundaryAndSessionReuse(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkStringSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkStringSchema))
 	for _, test := range []struct {
 		name  string
 		limit uint64
@@ -147,29 +140,29 @@ func TestInstanceValueWorkScalarBoundaryAndSessionReuse(t *testing.T) {
 		{name: "above charge", limit: 3},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			validationErr := engine.ValidateWithOptions(strings.NewReader(`<root>x</root>`), xsd.ValidateOptions{
+			validationErr := pool.Validate(strings.NewReader(`<root>x</root>`), validate.Options{
 				MaxInstanceValueWork: test.limit,
 			})
 			if test.want == "" {
 				if validationErr != nil {
-					t.Fatalf("ValidateWithOptions() error = %v", validationErr)
+					t.Fatalf("Validate() error = %v", validationErr)
 				}
 				return
 			}
-			expectCategoryCode(t, validationErr, xsderrors.CategoryValidation, test.want)
+			expectValidationCode(t, validationErr, test.want)
 		})
 	}
 
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceValueWork: 1})
+	session, err := pool.NewSession(validate.Options{MaxInstanceValueWork: 1})
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
-	expectCategoryCode(t, session.Validate(strings.NewReader(`<root>x</root>`)), xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	expectValidationCode(t, session.Validate(strings.NewReader(`<root>x</root>`)), xsderrors.CodeValidationLimit)
 	if err := session.Validate(strings.NewReader(`<root/>`)); err != nil {
 		t.Fatalf("reused Session.Validate() error = %v", err)
 	}
 
-	if err := engine.ValidateWithOptions(strings.NewReader(`<root>x</root>`), xsd.ValidateOptions{
+	if err := pool.Validate(strings.NewReader(`<root>x</root>`), validate.Options{
 		MaxInstanceValueWork: uint64(math.MaxInt64) + 1,
 	}); err != nil {
 		t.Fatalf("MaxInstanceValueWork above MaxInt64 error = %v", err)
@@ -185,15 +178,13 @@ const valueWorkUnionListSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XM
 </xs:schema>`
 
 func TestInstanceValueWorkIsSharedByNestedListUnionEvaluation(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkUnionListSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkUnionListSchema))
 	instance := strings.NewReader(`<root>late</root>`)
-	expectCategoryCode(t, engine.ValidateWithOptions(instance, xsd.ValidateOptions{
+	expectValidationCode(t, pool.Validate(instance, validate.Options{
 		MaxInstanceValueWork: 9,
-	}), xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
-	if err := engine.ValidateWithOptions(strings.NewReader(`<root>late</root>`), xsd.ValidateOptions{
+	}), xsderrors.CodeValidationLimit)
+
+	if err := pool.Validate(strings.NewReader(`<root>late</root>`), validate.Options{
 		MaxInstanceValueWork: 64,
 	}); err != nil {
 		t.Fatalf("sufficient nested evaluation budget error = %v", err)
@@ -209,18 +200,15 @@ const valueWorkAttributeSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XM
 </xs:schema>`
 
 func TestInstanceValueWorkCoversProjectedAttributeValues(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkAttributeSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	if err := engine.ValidateWithOptions(strings.NewReader(`<root value="x"/>`), xsd.ValidateOptions{
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkAttributeSchema))
+	if err := pool.Validate(strings.NewReader(`<root value="x"/>`), validate.Options{
 		MaxInstanceValueWork: 2,
 	}); err != nil {
 		t.Fatalf("attribute at scalar charge error = %v", err)
 	}
-	expectCategoryCode(t, engine.ValidateWithOptions(strings.NewReader(`<root value="x"/>`), xsd.ValidateOptions{
+	expectValidationCode(t, pool.Validate(strings.NewReader(`<root value="x"/>`), validate.Options{
 		MaxInstanceValueWork: 1,
-	}), xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	}), xsderrors.CodeValidationLimit)
 }
 
 const valueWorkFixedAttributeSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -235,10 +223,7 @@ const valueWorkFixedAttributeSchema = `<xs:schema xmlns:xs="http://www.w3.org/20
 </xs:schema>`
 
 func TestInstanceValueWorkChargesFixedAttributeBeforeComparison(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkFixedAttributeSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkFixedAttributeSchema))
 	for _, test := range []struct {
 		name  string
 		doc   string
@@ -263,24 +248,24 @@ func TestInstanceValueWorkChargesFixedAttributeBeforeComparison(t *testing.T) {
 		{name: "omitted fixed reuses prevalidated value", doc: `<root/>`, limit: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			validationErr := engine.ValidateWithOptions(strings.NewReader(test.doc), xsd.ValidateOptions{
+			validationErr := pool.Validate(strings.NewReader(test.doc), validate.Options{
 				MaxInstanceValueWork: test.limit,
 			})
 			if test.want == "" {
 				if validationErr != nil {
-					t.Fatalf("ValidateWithOptions() error = %v", validationErr)
+					t.Fatalf("Validate() error = %v", validationErr)
 				}
 				return
 			}
-			expectCategoryCode(t, validationErr, xsderrors.CategoryValidation, test.want)
+			expectValidationCode(t, validationErr, test.want)
 		})
 	}
 
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceValueWork: 5})
+	session, err := pool.NewSession(validate.Options{MaxInstanceValueWork: 5})
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
-	expectCategoryCode(t, session.Validate(strings.NewReader(`<root fixed="fix&#x65;d"/>`)), xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	expectValidationCode(t, session.Validate(strings.NewReader(`<root fixed="fix&#x65;d"/>`)), xsderrors.CodeValidationLimit)
 	if err := session.Validate(strings.NewReader(`<root/>`)); err != nil {
 		t.Fatalf("Validate() after fixed attribute limit failure = %v", err)
 	}
@@ -293,19 +278,16 @@ const valueWorkDefaultFixedSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001
 </xs:schema>`
 
 func TestInstanceValueWorkUsesPrevalidatedDefaultAndFixedValues(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkDefaultFixedSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkDefaultFixedSchema))
 	for _, instance := range []string{`<defaulted/>`, `<fixed/>`} {
-		if err := engine.ValidateWithOptions(strings.NewReader(instance), xsd.ValidateOptions{
+		if err := pool.Validate(strings.NewReader(instance), validate.Options{
 			MaxInstanceTextBytes: 1,
 			MaxInstanceValueWork: 1,
 		}); err != nil {
-			t.Fatalf("ValidateWithOptions(%s) error = %v", instance, err)
+			t.Fatalf("Validate(%s) error = %v", instance, err)
 		}
 	}
-	if err := engine.ValidateWithOptions(strings.NewReader(`<fixed>longtext</fixed>`), xsd.ValidateOptions{
+	if err := pool.Validate(strings.NewReader(`<fixed>longtext</fixed>`), validate.Options{
 		MaxInstanceTextBytes: 8,
 		MaxInstanceValueWork: 9,
 	}); err != nil {
@@ -314,16 +296,13 @@ func TestInstanceValueWorkUsesPrevalidatedDefaultAndFixedValues(t *testing.T) {
 }
 
 func TestInstanceValueWorkRevalidatesElementConstraintForXSIType(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <xs:simpleType name="restricted"><xs:restriction base="xs:string"><xs:minLength value="8"/></xs:restriction></xs:simpleType>
   <xs:element name="root" type="xs:string" fixed="longtext"/>
 </xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	if err := engine.ValidateWithOptions(strings.NewReader(`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="restricted"/>`), xsd.ValidateOptions{
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
+	if err := pool.Validate(strings.NewReader(`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="restricted"/>`), validate.Options{
 		MaxInstanceTextBytes: 1,
 		MaxInstanceValueWork: 9,
 	}); err != nil {
@@ -334,7 +313,7 @@ func TestInstanceValueWorkRevalidatesElementConstraintForXSIType(t *testing.T) {
 func TestInstanceValueWorkConstraintFailureReleasesIdentityTarget(t *testing.T) {
 	for _, constraint := range []string{"default", "fixed"} {
 		t.Run(constraint, func(t *testing.T) {
-			source := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:value">
+			src := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:value">
   <xs:simpleType name="Actual"><xs:restriction base="xs:QName"/></xs:simpleType>
   <xs:element name="root"><xs:complexType><xs:sequence>
     <xs:element name="s" type="xs:QName" %s="p:value"/>
@@ -342,24 +321,21 @@ func TestInstanceValueWorkConstraintFailureReleasesIdentityTarget(t *testing.T) 
     <xs:key name="value"><xs:selector xpath="s"/><xs:field xpath="."/></xs:key>
   </xs:element>
 </xs:schema>`, constraint)
-			engine, err := xsd.Compile(xsd.Bytes("constraint-work.xsd", []byte(source)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceValueWork: 8})
+			pool := validate.NewSessionPool(compileSchema(t, src))
+			session, err := pool.NewSession(validate.Options{MaxInstanceValueWork: 8})
 			if err != nil {
 				t.Fatal(err)
 			}
 			const unbound = `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s xsi:type="Actual"/></root>`
 			const changed = `<root xmlns:p="urn:value" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s xsi:type="Actual"/></root>`
 			for range 2 {
-				expectCategoryCode(t, session.Validate(strings.NewReader(unbound)), xsderrors.CategoryValidation, xsderrors.CodeValidationFacet)
+				expectValidationCode(t, session.Validate(strings.NewReader(unbound)), xsderrors.CodeValidationFacet)
 				if err := session.Validate(strings.NewReader(`<root xmlns:p="urn:value"><s/></root>`)); err != nil {
 					t.Fatalf("declared-type constraint after failed changed-type evaluation: %v", err)
 				}
 			}
-			expectCategoryCode(t, engine.ValidateWithOptions(strings.NewReader(changed), xsd.ValidateOptions{MaxInstanceValueWork: 7}), xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
-			if err := engine.ValidateWithOptions(strings.NewReader(changed), xsd.ValidateOptions{MaxInstanceValueWork: 8}); err != nil {
+			expectValidationCode(t, pool.Validate(strings.NewReader(changed), validate.Options{MaxInstanceValueWork: 7}), xsderrors.CodeValidationLimit)
+			if err := pool.Validate(strings.NewReader(changed), validate.Options{MaxInstanceValueWork: 8}); err != nil {
 				t.Fatalf("changed-type constraint at work boundary: %v", err)
 			}
 		})
@@ -367,30 +343,24 @@ func TestInstanceValueWorkConstraintFailureReleasesIdentityTarget(t *testing.T) 
 }
 
 func TestInstanceValueWorkEvaluatesAssembledCharacterDataOnce(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkDefaultFixedSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkDefaultFixedSchema))
 	const assembled = `<defaulted><![CDATA[12345678]]><![CDATA[abcdefgh]]><![CDATA[IJKLMNOP]]><![CDATA[qrstuvwx]]></defaulted>`
-	if err := engine.ValidateWithOptions(strings.NewReader(assembled), xsd.ValidateOptions{
+	if err := pool.Validate(strings.NewReader(assembled), validate.Options{
 		MaxInstanceTokenBytes: 16,
 		MaxInstanceTextBytes:  32,
 		MaxInstanceValueWork:  33,
 	}); err != nil {
 		t.Fatalf("assembled character data validation error = %v", err)
 	}
-	expectCategoryCode(t, engine.ValidateWithOptions(strings.NewReader(assembled), xsd.ValidateOptions{
+	expectValidationCode(t, pool.Validate(strings.NewReader(assembled), validate.Options{
 		MaxInstanceTokenBytes: 16,
 		MaxInstanceTextBytes:  32,
 		MaxInstanceValueWork:  32,
-	}), xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	}), xsderrors.CodeValidationLimit)
 }
 
 func TestInstanceValueWorkPreservesXMLByteLimits(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkStringSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkStringSchema))
 	doc := `<root>` + strings.Repeat("x", 32) + `</root>`
 	for _, test := range []struct {
 		name  string
@@ -404,7 +374,7 @@ func TestInstanceValueWorkPreservesXMLByteLimits(t *testing.T) {
 		{name: "input exhausted", text: 32, token: 32, input: int64(len(doc) - 1)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			validationErr := engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{
+			validationErr := pool.Validate(strings.NewReader(doc), validate.Options{
 				MaxInstanceTextBytes:  test.text,
 				MaxInstanceTokenBytes: test.token,
 				MaxInstanceBytes:      test.input,
@@ -416,7 +386,7 @@ func TestInstanceValueWorkPreservesXMLByteLimits(t *testing.T) {
 				}
 				return
 			}
-			expectCategoryCode(t, validationErr, xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+			expectValidationCode(t, validationErr, xsderrors.CodeValidationLimit)
 		})
 	}
 }
@@ -430,15 +400,12 @@ const valueWorkXSIIdentitySchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/
 </xs:schema>`
 
 func TestInstanceValueWorkLimitInXSIIdentityReleasesTarget(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkXSIIdentitySchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceValueWork: 1})
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkXSIIdentitySchema))
+	session, err := pool.NewSession(validate.Options{MaxInstanceValueWork: 1})
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
-	expectCategoryCode(t, session.Validate(strings.NewReader(`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="false"/>`)), xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	expectValidationCode(t, session.Validate(strings.NewReader(`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="false"/>`)), xsderrors.CodeValidationLimit)
 	if err := session.Validate(strings.NewReader(`<root/>`)); err != nil {
 		t.Fatalf("validation after XSI value-limit failure = %v", err)
 	}
@@ -454,12 +421,9 @@ const valueWorkXSISchemaLocationSchema = `<xs:schema xmlns:xs="http://www.w3.org
 </xs:schema>`
 
 func TestInstanceValueWorkGivesEachXSISchemaLocationItemItsOwnBudget(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkXSISchemaLocationSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkXSISchemaLocationSchema))
 	doc := `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><source xsi:schemaLocation="a b"/></root>`
-	if err := engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{
+	if err := pool.Validate(strings.NewReader(doc), validate.Options{
 		MaxInstanceValueWork: 2,
 	}); err != nil {
 		t.Fatalf("separate xsi:schemaLocation item evaluations error = %v", err)
@@ -467,15 +431,12 @@ func TestInstanceValueWorkGivesEachXSISchemaLocationItemItsOwnBudget(t *testing.
 }
 
 func TestInstanceValueWorkDoesNotCoupleConcurrentSessions(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(valueWorkStringSchema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	limited, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceValueWork: 1})
+	pool := validate.NewSessionPool(compileSchema(t, valueWorkStringSchema))
+	limited, err := pool.NewSession(validate.Options{MaxInstanceValueWork: 1})
 	if err != nil {
 		t.Fatalf("NewSession(limited) error = %v", err)
 	}
-	open, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceValueWork: 2})
+	open, err := pool.NewSession(validate.Options{MaxInstanceValueWork: 2})
 	if err != nil {
 		t.Fatalf("NewSession(open) error = %v", err)
 	}
@@ -510,19 +471,16 @@ const valueWorkOuterUnionSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/X
 </xs:schema>`
 
 func TestInstanceValueWorkBoundsOuterUnionListCrossProduct(t *testing.T) {
-	compile := func(opts xsd.CompileOptions) *xsd.Engine {
+	compile := func(opts schema.Options) *validate.SessionPool {
 		t.Helper()
-		engine, err := xsd.CompileWithOptions(opts, xsd.Bytes("schema.xsd", []byte(valueWorkOuterUnionSchema)))
-		if err != nil {
-			t.Fatalf("CompileWithOptions() error = %v", err)
-		}
-		return engine
+		pool := validate.NewSessionPool(compileSources(t, opts, source.Bytes("schema.xsd", []byte(valueWorkOuterUnionSchema))))
+		return pool
 	}
-	lowSchema := compile(xsd.CompileOptions{
+	lowSchema := compile(schema.Options{
 		MaxSchemaTokenBytes:        256,
 		MaxSchemaInstantiatedNodes: 32,
 	})
-	highSchema := compile(xsd.CompileOptions{
+	highSchema := compile(schema.Options{
 		MaxSchemaTokenBytes:        1 << 20,
 		MaxSchemaInstantiatedNodes: 128,
 	})
@@ -535,15 +493,15 @@ func TestInstanceValueWorkBoundsOuterUnionListCrossProduct(t *testing.T) {
 		{name: "small shared budget", work: 64, isErr: true},
 		{name: "sufficient shared budget", work: 256},
 	} {
-		for _, engine := range []struct {
+		for _, variant := range []struct {
 			name  string
-			value *xsd.Engine
+			value *validate.SessionPool
 		}{
 			{name: "low schema limits", value: lowSchema},
 			{name: "high schema limits", value: highSchema},
 		} {
-			t.Run(test.name+"/"+engine.name, func(t *testing.T) {
-				err := engine.value.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{
+			t.Run(test.name+"/"+variant.name, func(t *testing.T) {
+				err := variant.value.Validate(strings.NewReader(doc), validate.Options{
 					MaxInstanceValueWork: test.work,
 				})
 				if test.isErr {

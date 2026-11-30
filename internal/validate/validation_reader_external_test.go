@@ -1,4 +1,4 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -30,62 +30,53 @@ func (r *dataAndErrorReader) Read(p []byte) (int, error) {
 }
 
 func TestMaxInstanceBytesBoundaryAndSessionRecovery(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	doc := `<r/>`
-	if validationErr := engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxInstanceBytes: math.MaxInt64}); validationErr != nil {
+	if validationErr := pool.Validate(strings.NewReader(doc), validate.Options{MaxInstanceBytes: math.MaxInt64}); validationErr != nil {
 		t.Fatalf("Validate(MaxInt64 byte limit) error = %v", validationErr)
 	}
-	if validationErr := engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxInstanceBytes: int64(len(doc))}); validationErr != nil {
+	if validationErr := pool.Validate(strings.NewReader(doc), validate.Options{MaxInstanceBytes: int64(len(doc))}); validationErr != nil {
 		t.Fatalf("Validate(exact byte limit) error = %v", validationErr)
 	}
-	err = engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxInstanceBytes: int64(len(doc) - 1)})
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	err := pool.Validate(strings.NewReader(doc), validate.Options{MaxInstanceBytes: int64(len(doc) - 1)})
+	expectValidationCode(t, err, xsderrors.CodeValidationLimit)
 
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceBytes: int64(len(doc))})
+	session, err := pool.NewSession(validate.Options{MaxInstanceBytes: int64(len(doc))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = session.Validate(strings.NewReader(`<r> </r>`))
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	expectValidationCode(t, err, xsderrors.CodeValidationLimit)
 	if err := session.Validate(strings.NewReader(doc)); err != nil {
 		t.Fatalf("Session.Validate() after byte limit error = %v", err)
 	}
 }
 
 func TestMaxInstanceBytesPreservesSimultaneousReaderError(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	sentinel := errors.New("read failed")
 	doc := `<r/>`
-	err = engine.ValidateWithOptions(&dataAndErrorReader{data: doc, err: sentinel}, xsd.ValidateOptions{MaxInstanceBytes: int64(len(doc) - 1)})
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	err := pool.Validate(&dataAndErrorReader{data: doc, err: sentinel}, validate.Options{MaxInstanceBytes: int64(len(doc) - 1)})
+	expectValidationCode(t, err, xsderrors.CodeValidationLimit)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("Validate() error = %v, want reader cause", err)
 	}
 }
 
 func TestMaxInstanceBytesRejectsLimitJoinedWithEOFAndSessionRecovers(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	doc := `<r/>`
-	if validationErr := engine.ValidateWithOptions(&dataAndErrorReader{data: doc, err: io.EOF}, xsd.ValidateOptions{MaxInstanceBytes: int64(len(doc))}); validationErr != nil {
+	if validationErr := pool.Validate(&dataAndErrorReader{data: doc, err: io.EOF}, validate.Options{MaxInstanceBytes: int64(len(doc))}); validationErr != nil {
 		t.Fatalf("Validate(exact data with EOF) error = %v", validationErr)
 	}
 
-	opts := xsd.ValidateOptions{MaxInstanceBytes: int64(len(doc))}
-	session, err := engine.NewSession(opts)
+	opts := validate.Options{MaxInstanceBytes: int64(len(doc))}
+	session, err := pool.NewSession(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	err = session.Validate(&dataAndErrorReader{data: doc + "X", err: io.EOF})
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationLimit)
+	expectValidationCode(t, err, xsderrors.CodeValidationLimit)
 	if !errors.Is(err, io.EOF) {
 		t.Fatalf("Session.Validate() error = %v, want EOF reader cause", err)
 	}
@@ -95,17 +86,14 @@ func TestMaxInstanceBytesRejectsLimitJoinedWithEOFAndSessionRecovers(t *testing.
 }
 
 func TestValidationPreservesJoinedReaderErrorAfterBareCR(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sentinel := errors.New("read failed")
 	err = session.Validate(&dataAndErrorReader{data: `<r/>\r`, err: errors.Join(io.EOF, sentinel)})
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationRead)
+	expectValidationCode(t, err, xsderrors.CodeValidationRead)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("Session.Validate() error = %v, want reader cause", err)
 	}
@@ -115,13 +103,10 @@ func TestValidationPreservesJoinedReaderErrorAfterBareCR(t *testing.T) {
 }
 
 func TestValidationPreflightReaderErrorIsStructured(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	sentinel := errors.New("read failed")
-	err = engine.Validate(&dataAndErrorReader{data: `<r`, err: errors.Join(io.EOF, sentinel)})
-	expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationRead)
+	err := pool.Validate(&dataAndErrorReader{data: `<r`, err: errors.Join(io.EOF, sentinel)}, validate.Options{})
+	expectValidationCode(t, err, xsderrors.CodeValidationRead)
 	if !errors.Is(err, sentinel) || !errors.Is(err, io.EOF) {
 		t.Fatalf("Validate() error = %v, want joined reader causes", err)
 	}
@@ -129,10 +114,7 @@ func TestValidationPreflightReaderErrorIsStructured(t *testing.T) {
 
 func TestValidationParserErrorUsesFailurePosition(t *testing.T) {
 	t.Parallel()
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	for _, test := range []struct {
 		name      string
 		xml       string
@@ -144,7 +126,7 @@ func TestValidationParserErrorUsesFailurePosition(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			err := engine.Validate(strings.NewReader(test.xml))
+			err := pool.Validate(strings.NewReader(test.xml), validate.Options{})
 			var xerr *xsderrors.Error
 			if !errors.As(err, &xerr) {
 				t.Fatalf("Validate() error = %T %v, want *xsderrors.Error", err, err)
@@ -170,14 +152,11 @@ func (r *requestRecordingReader) Read(p []byte) (int, error) {
 // bytes, reached by a larger document, and never asks for more than
 // MaxInstanceBytes+1.
 func TestValidateReadRequestsAreBounded(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	doc := "<r>" + strings.Repeat("a", 70000) + "</r>"
 	for _, limit := range []int64{0, int64(len(doc)), 100} {
 		recorder := &requestRecordingReader{src: strings.NewReader(doc)}
-		validationErr := engine.ValidateWithOptions(recorder, xsd.ValidateOptions{MaxInstanceBytes: limit})
+		validationErr := pool.Validate(recorder, validate.Options{MaxInstanceBytes: limit})
 		if (limit == 100) != (validationErr != nil) {
 			t.Fatalf("MaxInstanceBytes=%d error = %v", limit, validationErr)
 		}
@@ -193,10 +172,7 @@ func TestValidateReadRequestsAreBounded(t *testing.T) {
 }
 
 func TestUndeclaredRootTypeRecovery(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	const namespaces = ` xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"`
 	selections := []struct {
 		name, element, attrs string
@@ -229,7 +205,7 @@ func TestUndeclaredRootTypeRecovery(t *testing.T) {
 						{name: "truncated", malformed: true},
 					} {
 						t.Run(ending.name, func(t *testing.T) {
-							session, err := engine.NewSession(xsd.ValidateOptions{MaxErrors: maxErrors})
+							session, err := pool.NewSession(validate.Options{MaxErrors: maxErrors})
 							if err != nil {
 								t.Fatal(err)
 							}
@@ -244,7 +220,7 @@ func TestUndeclaredRootTypeRecovery(t *testing.T) {
 									t.Fatalf("Validate() error = %v", err)
 								}
 							} else {
-								expectCategoryCode(t, err, xsderrors.CategoryValidation, code)
+								expectValidationCode(t, err, code)
 								if got := xsderrors.IsConclusiveValidation(err); got == ending.malformed {
 									t.Fatalf("IsConclusiveValidation() = %t, malformed document = %t: %v", got, ending.malformed, err)
 								}
@@ -261,10 +237,7 @@ func TestUndeclaredRootTypeRecovery(t *testing.T) {
 }
 
 func TestUndeclaredRootTypeRecoveryPreservesFatalErrors(t *testing.T) {
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	const start = `<u xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="xs:Missing">`
 	const tokenLimit = 1024
 	byteLimit := int64(len(start) + 8)
@@ -279,7 +252,7 @@ func TestUndeclaredRootTypeRecoveryPreservesFatalErrors(t *testing.T) {
 				name     string
 				tail     string
 				readErr  error
-				opts     xsd.ValidateOptions
+				opts     validate.Options
 				code     xsderrors.Code
 				boundary string
 			}{
@@ -287,21 +260,21 @@ func TestUndeclaredRootTypeRecoveryPreservesFatalErrors(t *testing.T) {
 				{name: "data with reader error", tail: "text</u>", readErr: sentinel, code: xsderrors.CodeValidationRead},
 				{name: "data with joined EOF and reader error", tail: "text</u>", readErr: errors.Join(io.EOF, sentinel), code: xsderrors.CodeValidationRead},
 				{
-					name: "byte limit", tail: "more text</u>", opts: xsd.ValidateOptions{MaxInstanceBytes: byteLimit}, code: xsderrors.CodeValidationLimit,
+					name: "byte limit", tail: "more text</u>", opts: validate.Options{MaxInstanceBytes: byteLimit}, code: xsderrors.CodeValidationLimit,
 					boundary: "<r>" + strings.Repeat("x", int(byteLimit)-len("<r></r>")) + "</r>",
 				},
 				{
-					name: "token limit", tail: strings.Repeat("x", tokenLimit+1) + "</u>", opts: xsd.ValidateOptions{MaxInstanceTokenBytes: tokenLimit}, code: xsderrors.CodeValidationLimit,
+					name: "token limit", tail: strings.Repeat("x", tokenLimit+1) + "</u>", opts: validate.Options{MaxInstanceTokenBytes: tokenLimit}, code: xsderrors.CodeValidationLimit,
 					boundary: "<r>" + strings.Repeat("x", tokenLimit) + "</r>",
 				},
 				{
-					name: "depth limit", tail: "<a><b/></a></u>", opts: xsd.ValidateOptions{MaxInstanceDepth: 2}, code: xsderrors.CodeValidationLimit,
+					name: "depth limit", tail: "<a><b/></a></u>", opts: validate.Options{MaxInstanceDepth: 2}, code: xsderrors.CodeValidationLimit,
 					boundary: "<r><child/></r>",
 				},
 			} {
 				t.Run(test.name, func(t *testing.T) {
 					test.opts.MaxErrors = maxErrors
-					session, err := engine.NewSession(test.opts)
+					session, err := pool.NewSession(test.opts)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -312,7 +285,7 @@ func TestUndeclaredRootTypeRecoveryPreservesFatalErrors(t *testing.T) {
 					// A read boundary after the complete start keeps the fatal condition
 					// later than type selection instead of failing during tokenization.
 					err = session.Validate(io.MultiReader(strings.NewReader(start), tail))
-					expectCategoryCode(t, err, xsderrors.CategoryValidation, test.code)
+					expectValidationCode(t, err, test.code)
 					if xsderrors.IsConclusiveValidation(err) {
 						t.Fatalf("fatal failure is conclusive: %v", err)
 					}
@@ -357,10 +330,7 @@ func (zeroReader) Read([]byte) (int, error) { return 0, nil }
 
 func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 	t.Parallel()
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
 	sentinel := errors.New("transport failed")
 	type row struct {
 		name   string
@@ -408,7 +378,7 @@ func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 	for _, test := range rows {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			session, newErr := engine.NewSession(xsd.ValidateOptions{})
+			session, newErr := pool.NewSession(validate.Options{})
 			if newErr != nil {
 				t.Fatal(newErr)
 			}
@@ -418,7 +388,7 @@ func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 					t.Fatalf("Validate() = %v, want nil", verr)
 				}
 			} else {
-				expectCategoryCode(t, verr, xsderrors.CategoryValidation, test.code)
+				expectValidationCode(t, verr, test.code)
 				if test.code == xsderrors.CodeValidationRead && xsderrors.IsConclusiveValidation(verr) {
 					t.Fatalf("read failure is conclusive: %v", verr)
 				}
@@ -440,32 +410,32 @@ func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 	// feature from another validation.
 	innerKinds := []struct {
 		name string
-		opts xsd.ValidateOptions
+		opts validate.Options
 		doc  string
 	}{
-		{"instance bytes", xsd.ValidateOptions{MaxInstanceBytes: 10}, "\n\n<r>" + strings.Repeat("x", 100) + "</r>"},
-		{"token bytes", xsd.ValidateOptions{MaxInstanceTokenBytes: 1024}, "\n\n" + `<r a="` + strings.Repeat("x", 4096) + `"/>`},
-		{"depth", xsd.ValidateOptions{MaxInstanceDepth: 2}, "\n\n<r><r><r/></r></r>"},
-		{"dtd", xsd.ValidateOptions{}, "\n\n<!DOCTYPE r><r/>"},
-		{"utf-16", xsd.ValidateOptions{}, "\xff\xfe<\x00r\x00/\x00>\x00"},
-		{"entity", xsd.ValidateOptions{}, "\n\n<r>&e;</r>"},
-		{"xml version", xsd.ValidateOptions{}, `<?xml version="1.1"?><r/>`},
+		{"instance bytes", validate.Options{MaxInstanceBytes: 10}, "\n\n<r>" + strings.Repeat("x", 100) + "</r>"},
+		{"token bytes", validate.Options{MaxInstanceTokenBytes: 1024}, "\n\n" + `<r a="` + strings.Repeat("x", 4096) + `"/>`},
+		{"depth", validate.Options{MaxInstanceDepth: 2}, "\n\n<r><r><r/></r></r>"},
+		{"dtd", validate.Options{}, "\n\n<!DOCTYPE r><r/>"},
+		{"utf-16", validate.Options{}, "\xff\xfe<\x00r\x00/\x00>\x00"},
+		{"entity", validate.Options{}, "\n\n<r>&e;</r>"},
+		{"xml version", validate.Options{}, `<?xml version="1.1"?><r/>`},
 	}
 	const previewData = "<r>"
 	longData := previewData + strings.Repeat("a", 200000)
-	controlSession, err := engine.NewSession(xsd.ValidateOptions{})
+	controlSession, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	controlErr := controlSession.Validate(&failAfterReader{data: longData, err: errors.New("plain")})
-	expectCategoryCode(t, controlErr, xsderrors.CategoryValidation, xsderrors.CodeValidationRead)
+	expectValidationCode(t, controlErr, xsderrors.CodeValidationRead)
 	control, ok := errors.AsType[*xsderrors.Error](controlErr)
 	if !ok || control.Column() <= len(previewData) {
 		t.Fatalf("control = %v, want a read failure past the reset preview", controlErr)
 	}
 	for _, kind := range innerKinds {
 		inner := func() error {
-			session, err := engine.NewSession(kind.opts)
+			session, err := pool.NewSession(kind.opts)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -491,12 +461,12 @@ func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 					if position == "after reset preview" {
 						data = longData
 					}
-					session, err := engine.NewSession(xsd.ValidateOptions{})
+					session, err := pool.NewSession(validate.Options{})
 					if err != nil {
 						t.Fatal(err)
 					}
 					err = session.Validate(&failAfterReader{data: data, err: failure})
-					expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationRead)
+					expectValidationCode(t, err, xsderrors.CodeValidationRead)
 					if xsderrors.IsConclusiveValidation(err) {
 						t.Fatalf("read failure is conclusive: %v", err)
 					}
@@ -528,16 +498,13 @@ func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 
 func TestNilInstanceReaderIsValidationRead(t *testing.T) {
 	t.Parallel()
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
+	expectValidationCode(t, pool.Validate(nil, validate.Options{}), xsderrors.CodeValidationRead)
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	expectCategoryCode(t, engine.ValidateWithOptions(nil, xsd.ValidateOptions{}), xsderrors.CategoryValidation, xsderrors.CodeValidationRead)
-	session, err := engine.NewSession(xsd.ValidateOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	expectCategoryCode(t, session.Validate(nil), xsderrors.CategoryValidation, xsderrors.CodeValidationRead)
+	expectValidationCode(t, session.Validate(nil), xsderrors.CodeValidationRead)
 	if err := session.Validate(strings.NewReader("<r/>")); err != nil {
 		t.Fatalf("session after nil reader: %v", err)
 	}
@@ -548,12 +515,9 @@ func TestNilInstanceReaderIsValidationRead(t *testing.T) {
 func TestPrologueFailureHasKnownColumn(t *testing.T) {
 	t.Parallel()
 
-	engine, err := xsd.Compile(xsd.Bytes("s.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"/></xs:schema>`)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"/></xs:schema>`))
 	for _, document := range []string{"", `<?xml version="1.1"?><r/>`} {
-		err := engine.Validate(strings.NewReader(document))
+		err := pool.Validate(strings.NewReader(document), validate.Options{})
 		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 		if !ok {
 			t.Fatalf("Validate(%q) error = %v, want diagnostic", document, err)

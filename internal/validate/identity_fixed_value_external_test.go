@@ -1,17 +1,17 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestFixedValueViolationOnIdentityFieldReportsOneDiagnosticOnEveryAdmissionPath(t *testing.T) {
 	t.Parallel()
-	engine, err := xsd.Compile(xsd.Bytes("fixed-identity.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:attribute name="a" type="xs:string"/>
   <xs:attribute name="b" type="xs:int" fixed="1"/>
   <xs:element name="pa"><xs:complexType><xs:sequence>
@@ -43,10 +43,7 @@ func TestFixedValueViolationOnIdentityFieldReportsOneDiagnosticOnEveryAdmissionP
   </xs:sequence></xs:complexType>
     <xs:unique name="US"><xs:selector xpath="c"/><xs:field xpath="@a|@b"/></xs:unique>
   </xs:element>
-</xs:schema>`)))
-	if err != nil {
-		t.Fatal(err)
-	}
+</xs:schema>`))
 	for _, tt := range []struct {
 		name string
 		doc  string
@@ -67,7 +64,7 @@ func TestFixedValueViolationOnIdentityFieldReportsOneDiagnosticOnEveryAdmissionP
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := engine.ValidateWithOptions(strings.NewReader(tt.doc), xsd.ValidateOptions{MaxErrors: 10})
+			err := pool.Validate(strings.NewReader(tt.doc), validate.Options{MaxErrors: 10})
 			var got []xsderrors.Code
 			if err != nil {
 				for _, leaf := range xsderrors.Flatten(err) {

@@ -1,11 +1,13 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -26,16 +28,13 @@ func TestImportedEnumerationDiagnostics(t *testing.T) {
   <xs:element name="P"><xs:complexType><xs:attribute ref="xlink:actuate"/></xs:complexType></xs:element>
   <xs:element name="E" type="xlink:actuateType"/>
 </xs:schema>`
-	resolver := xsd.ResolverFunc(func(_, location string) (xsd.SchemaSource, error) {
+	resolver := source.Resolver(func(_, location string) (source.Source, error) {
 		if location != "xlink.xsd" {
-			return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
+			return source.Source{}, xsderrors.ErrSchemaNotFound
 		}
-		return xsd.Bytes("xlink.xsd", []byte(dependency)), nil
+		return source.Bytes("xlink.xsd", []byte(dependency)), nil
 	})
-	engine, err := xsd.Compile(xsd.Bytes("main.xsd", []byte(root)).WithResolver(resolver))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSources(t, schema.Options{}, source.Bytes("main.xsd", []byte(root)).WithResolver(resolver)))
 	for _, test := range []struct {
 		name, document, message, path string
 		column                        int
@@ -45,8 +44,8 @@ func TestImportedEnumerationDiagnostics(t *testing.T) {
 		{name: "element", document: `<E xmlns="urn:t">bogus</E>`, message: `invalid simple content: value "bogus" is not one of ["onLoad", "onRequest"]`, path: "/E", column: 23},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := engine.Validate(strings.NewReader(test.document))
-			expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationFacet)
+			err := pool.Validate(strings.NewReader(test.document), validate.Options{})
+			expectValidationCode(t, err, xsderrors.CodeValidationFacet)
 			assertStartDiagnostics(t, err, []startDiagnostic{{code: xsderrors.CodeValidationFacet, path: test.path, line: 1, column: test.column}})
 			if got := err.Error(); !strings.HasSuffix(got, test.message) {
 				t.Fatalf("diagnostic = %q, want suffix %q", got, test.message)
@@ -56,26 +55,23 @@ func TestImportedEnumerationDiagnostics(t *testing.T) {
 }
 
 func TestLargeEnumerationDiagnostics(t *testing.T) {
-	var schema strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	var xsdText strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="code"><xs:restriction base="xs:token">`)
 	for i := 12; i >= 1; i-- {
-		fmt.Fprintf(&schema, `<xs:enumeration value="c%02d"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:enumeration value="c%02d"/>`, i)
 	}
-	schema.WriteString(`</xs:restriction></xs:simpleType>
+	xsdText.WriteString(`</xs:restriction></xs:simpleType>
   <xs:simpleType name="narrow"><xs:restriction base="code">`)
 	for i := 9; i >= 1; i-- {
-		fmt.Fprintf(&schema, `<xs:enumeration value="c%02d"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:enumeration value="c%02d"/>`, i)
 	}
-	schema.WriteString(`</xs:restriction></xs:simpleType>
+	xsdText.WriteString(`</xs:restriction></xs:simpleType>
   <xs:element name="E" type="code"/>
   <xs:element name="N" type="narrow"/>
   <xs:element name="P"><xs:complexType><xs:attribute name="a" type="code"/></xs:complexType></xs:element>
 </xs:schema>`)
-	engine, err := xsd.Compile(xsd.Bytes("enumeration.xsd", []byte(schema.String())))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, xsdText.String()))
 	const code = `["c12", "c11", "c10", "c09", "c08", "c07", "c06", "c05", ...]`
 	const narrow = `["c09", "c08", "c07", "c06", "c05", "c04", "c03", "c02", ...]`
 	for _, test := range []struct {
@@ -88,7 +84,7 @@ func TestLargeEnumerationDiagnostics(t *testing.T) {
 		{name: "outside derived group", document: `<N>c10</N>`, message: `invalid simple content: value "c10" is not one of ` + narrow, path: "/N", column: 7},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := engine.Validate(strings.NewReader(test.document))
+			err := pool.Validate(strings.NewReader(test.document), validate.Options{})
 			assertStartDiagnostics(t, err, []startDiagnostic{{code: xsderrors.CodeValidationFacet, path: test.path, line: 1, column: test.column}})
 			if got := err.Error(); !strings.HasSuffix(got, test.message) {
 				t.Fatalf("diagnostic = %q, want suffix %q", got, test.message)

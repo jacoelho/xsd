@@ -1,4 +1,4 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -66,13 +66,10 @@ const failedSelectionSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSc
 
 const failedSelectionNamespaces = ` xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:missing" xmlns:o="urn:o"`
 
-func compileFailedSelectionSchema(t *testing.T) *xsd.Engine {
+func compileFailedSelectionSchema(t *testing.T) *validate.SessionPool {
 	t.Helper()
-	engine, err := xsd.Compile(xsd.Bytes("failed-selection.xsd", []byte(failedSelectionSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return engine
+	pool := validate.NewSessionPool(compileSchema(t, failedSelectionSchema))
+	return pool
 }
 
 // codePaths renders each diagnostic as code@path, omitting messages and
@@ -91,7 +88,7 @@ func codePaths(t *testing.T, err error) []string {
 }
 
 func TestFailedSelectionAssessesElementLaxly(t *testing.T) {
-	engine := compileFailedSelectionSchema(t)
+	pool := compileFailedSelectionSchema(t)
 	for _, test := range []struct {
 		name, doc string
 		want      []string
@@ -304,7 +301,7 @@ func TestFailedSelectionAssessesElementLaxly(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			for _, maxErrors := range []int{10, 2, 1} {
 				want := test.want[:min(maxErrors, len(test.want))]
-				session, err := engine.NewSession(xsd.ValidateOptions{MaxErrors: maxErrors})
+				session, err := pool.NewSession(validate.Options{MaxErrors: maxErrors})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -332,14 +329,14 @@ func TestFailedSelectionAssessesElementLaxly(t *testing.T) {
 }
 
 func TestFailedSelectionLaxAssessmentPreservesFatalErrors(t *testing.T) {
-	engine := compileFailedSelectionSchema(t)
+	pool := compileFailedSelectionSchema(t)
 	for _, doc := range []string{
 		`<seqParent><a>1</a><zz><bad>x</bad></zz></wrong>`,
 		`<seqParent><a>1</a><zz><bad>x</bad></zz>`,
 		`<seqParent><a>1</a><zz><bad>x</wrong></zz></seqParent>`,
 	} {
 		for _, maxErrors := range []int{0, 1, 10} {
-			err := engine.ValidateWithOptions(strings.NewReader(doc), xsd.ValidateOptions{MaxErrors: maxErrors})
+			err := pool.Validate(strings.NewReader(doc), validate.Options{MaxErrors: maxErrors})
 			got := codePaths(t, err)
 			if len(got) != 1 || !strings.HasPrefix(got[0], string(xsderrors.CodeValidationXML)+"@") {
 				t.Fatalf("%s MaxErrors=%d: diagnostics = %v, want only %s", doc, maxErrors, got, xsderrors.CodeValidationXML)
@@ -352,8 +349,8 @@ func TestFailedSelectionLaxAssessmentPreservesFatalErrors(t *testing.T) {
 }
 
 func TestAbstractUnavailableTypeReportsUnavailabilityOnly(t *testing.T) {
-	engine := compileFailedSelectionSchema(t)
-	err := engine.Validate(strings.NewReader(`<unavailAbs/>`))
+	pool := compileFailedSelectionSchema(t)
+	err := pool.Validate(strings.NewReader(`<unavailAbs/>`), validate.Options{})
 	var diagnostics []*xsderrors.Error
 	for _, e := range xsderrors.Flatten(err) {
 		if x, ok := errors.AsType[*xsderrors.Error](e); ok && x.Code() == xsderrors.CodeValidationElement {

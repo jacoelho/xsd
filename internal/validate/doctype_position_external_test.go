@@ -1,20 +1,17 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestDOCTYPERejectedAtDeclarationStart(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:string"/></xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("s.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:string"/></xs:schema>`
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
 	for _, test := range []struct {
 		name         string
 		doc          string
@@ -25,7 +22,7 @@ func TestDOCTYPERejectedAtDeclarationStart(t *testing.T) {
 		{"inside content", "<r>\n  <!DOCTYPE r></r>", 2, 3},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := engine.Validate(strings.NewReader(test.doc))
+			err := pool.Validate(strings.NewReader(test.doc), validate.Options{})
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok {
 				t.Fatalf("error = %T %v, want structured error", err, err)
