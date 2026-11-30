@@ -156,6 +156,10 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 	if xsi == notXSIAttribute {
 		return false, nil
 	}
+	hint, constrained := xsi.schemaLocationHint(), s.doc.identity.hasConstraints()
+	if !hint && !constrained {
+		return true, nil
+	}
 	lexical, err := s.attributeValue(attr)
 	if err != nil {
 		return true, err
@@ -168,12 +172,12 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 		eval:     s.limits.evaluation(&s.patternTotal),
 		scratch:  &s.valueScratch,
 	}
-	if xsi.schemaLocationHint() {
+	if hint {
 		if err := s.recoverAssessment(evaluation.checkSchemaLocationHint(lexical)); err != nil {
 			return true, err
 		}
 	}
-	if !s.doc.identity.hasConstraints() {
+	if !constrained {
 		return true, nil
 	}
 	return true, s.captureXSIAttributeIdentity(&evaluation, lexical)
@@ -182,7 +186,8 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 // attributeValuePlan is the assessment of one attribute value against its
 // declaration, whether an attribute use or an attribute wildcard admitted it.
 type attributeValuePlan struct {
-	// fixed is the fixed value request.fixed compares with, nil without one.
+	// fixed is the fixed value request.fixed compares with. It is read only
+	// when request.fixed selects a comparison.
 	fixed   *schema.ValueConstraintRead
 	target  identityValueTarget
 	typeID  schema.SimpleTypeID

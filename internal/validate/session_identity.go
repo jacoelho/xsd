@@ -72,7 +72,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 			// reads no namespace bindings can reuse the value compiled against
 			// the same type.
 			if constraints.OwnerType() == f.Type && !input.NeedsQName {
-				return s.recordElementSimpleContent(ctx, constraint.Value(), identityTarget)
+				return true, s.doc.identity.assessValue(ctx, identityTarget, constraint.Value(), nil)
 			}
 			return s.applyElementValueConstraint(ctx, typeID, constraint, identityTarget, input)
 		}
@@ -98,7 +98,7 @@ func (s *session) applyElementValueConstraint(ctx startContext, typeID schema.Si
 	}
 	// The constraint supplies this value. Its actual type must accept it, but
 	// stronger normalization cannot make it disagree with its own source.
-	return s.recordElementSimpleContent(ctx, result, target)
+	return true, s.doc.identity.assessValue(ctx, target, result, nil)
 }
 
 func (s *session) validateElementSimpleContentValue(ctx startContext, typeID schema.SimpleTypeID, rawText []byte, constraints schema.ElementValueConstraints, target identityValueTarget, input value.InputRequirements) (bool, error) {
@@ -122,10 +122,7 @@ func (s *session) commitElementSimpleContentValue(ctx startContext, result value
 	if fixed, ok := constraints.FixedValue(); ok {
 		mismatch = fixedElementMismatch(ctx, result, fixed)
 	}
-	if err := s.doc.identity.assessValue(ctx, target, result, mismatch); err != nil {
-		return false, err
-	}
-	return true, nil
+	return true, s.doc.identity.assessValue(ctx, target, result, mismatch)
 }
 
 // fixedElementMismatch returns the diagnostic of an element value that
@@ -160,16 +157,6 @@ func (*session) validateNonSimpleFixedContent(
 		return validation(ctx, xsderrors.CodeValidationElement, fixedElementMessage(rawText, fixed.ApplicationText()))
 	}
 	return nil
-}
-
-func (s *session) recordElementSimpleContent(
-	ctx startContext, result value.Value,
-	identityTarget identityValueTarget,
-) (bool, error) {
-	if err := s.doc.identity.assessValue(ctx, identityTarget, result, nil); err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 func (s *session) checkIDRefs() error {

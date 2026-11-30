@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -12,37 +11,14 @@ func TestIDREFWithoutIdentityConstraintsRunsTheDocumentFinalCheck(t *testing.T) 
 	t.Parallel()
 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root" type="xs:anyType"/>
+  <xs:element name="root" type="xs:IDREF"/>
 </xs:schema>`)
-	evaluation := newIdentityEvaluationForTest(rt)
-	if err := evaluation.startElement(identityElementStart{
-		Context: identityTestContext("/root", 1, 1),
-		Mode:    elementAssessed,
-	}); err != nil {
-		t.Fatalf("startElement() error = %v", err)
+	leaves := xsderrors.Flatten(NewSessionPool(rt).Validate(strings.NewReader(`<root>missing</root>`), Options{}))
+	if len(leaves) != 1 {
+		t.Fatalf("diagnostics = %v, want one", leaves)
 	}
-	target, err := evaluation.prepareElementValue(1)
-	if err != nil {
-		t.Fatalf("prepareElementValue() error = %v", err)
-	}
-	if err := evaluation.assessValue(identityTestContext("/root", 2, 3), target, identityValueForTest(t, "IDREF", "missing", value.NeedIdentity), nil); err != nil {
-		t.Fatalf("assessValue() error = %v", err)
-	}
-	if err := evaluation.endElement(identityElementEnd{
-		Context:         identityTestContext("/root", 2, 3),
-		ContentCaptured: true,
-	}, failIdentityReport(t)); err != nil {
-		t.Fatalf("endElement() error = %v", err)
-	}
-	var got error
-	if err := evaluation.checkIDRefs(identityTestPaths, func(err error) error {
-		got = err
-		return nil
-	}); err != nil {
-		t.Fatalf("endDocument() error = %v", err)
-	}
-	expectXSDCode(t, got, xsderrors.CodeValidationType)
-	expectXSDMessage(t, got, `IDREF "missing" does not match any xs:ID value in the document`)
+	expectXSDCode(t, leaves[0], xsderrors.CodeValidationType)
+	expectXSDMessage(t, leaves[0], `IDREF "missing" does not match any xs:ID value in the document`)
 }
 
 func TestIdentityEvaluationWithoutConstraintsRejectsAValueOutsideAnElement(t *testing.T) {

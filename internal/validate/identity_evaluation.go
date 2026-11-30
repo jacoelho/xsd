@@ -529,9 +529,6 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	default:
 		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
-	if !e.constraintsEnabled {
-		return nil
-	}
 	e.path = append(e.path, in.Name)
 	// Skipped subtrees retain structural depth for the element end, but contribute
 	// no identity nodes, scopes, or selector rows; their fields stay absent, so
@@ -878,9 +875,6 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 func (e *identityEvaluation) endElement(in identityElementEnd, report func(error) error) error {
 	if e.targetActive {
 		return xsderrors.InternalInvariant("identity value target remains active at element end", nil)
-	}
-	if !e.constraintsEnabled {
-		return nil
 	}
 	if len(e.path) == 0 {
 		return xsderrors.InternalInvariant("identity element stack is empty", nil)

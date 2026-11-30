@@ -133,13 +133,12 @@ func requireLocatedDiagnostics(t *testing.T, err error, doc string) {
 			t.Fatalf("result leaf %T %q is not a diagnostic for %q", leaf, leaf, doc)
 		}
 		switch diagnostic.Category() {
-		case xsderrors.CategoryInternal:
-			t.Fatalf("internal diagnostic %s %q for %q", diagnostic.Code(), diagnostic.Message(), doc)
+		case xsderrors.CategoryInternal, xsderrors.CategorySchema:
+			t.Fatalf("%s diagnostic %s %q for %q", diagnostic.Category(), diagnostic.Code(), diagnostic.Message(), doc)
 		case xsderrors.CategoryValidation, xsderrors.CategoryUnsupported:
 			if diagnostic.Path() == "" || diagnostic.Line() <= 0 {
 				t.Fatalf("unlocated %s diagnostic %q for %q", diagnostic.Code(), diagnostic.Message(), doc)
 			}
-		case xsderrors.CategorySchema:
 		}
 	}
 }
