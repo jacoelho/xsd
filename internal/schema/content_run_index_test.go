@@ -83,7 +83,7 @@ func TestIndexedRowsDispatchAsLinearScan(t *testing.T) {
 				sources = append(sources, source.Bytes(namespace+".xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="`+namespace+`">`+
 					`<xs:element name="c" type="xs:string"/><xs:element name="e0" type="xs:string"/></xs:schema>`)))
 			}
-			rt, err := compileSources(Options{}, sources)
+			rt, err := Compile(Options{}, sources)
 			if err != nil {
 				t.Fatalf("Compile() error = %v", err)
 			}

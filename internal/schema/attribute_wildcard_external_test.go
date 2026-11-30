@@ -33,7 +33,7 @@ func TestOrdinaryAttributeWildcardRestrictionProcessing(t *testing.T) {
   </xs:restriction></xs:%s></xs:complexType>
   <xs:element name="r" type="R"/>
 </xs:schema>`, base, content, tc.derived, content)
-				engine, err := compileSources(schema.Options{}, []source.Source{source.Bytes("ordinary-wildcard.xsd", []byte(xsdText))})
+				engine, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("ordinary-wildcard.xsd", []byte(xsdText))})
 				if tc.valid {
 					if err != nil {
 						t.Fatalf("Compile() error = %v", err)

@@ -10,8 +10,8 @@ func TestAttributeWildcardBuilderRestriction(t *testing.T) {
 	t.Parallel()
 
 	c := newAttributeWildcardCompiler(t)
-	base := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardAny, Process: processStrict})
-	subset := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	base := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardAny, Process: processStrict})
+	subset := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
 
 	builder := newAttributeWildcardBuilder(base, derivationKindRestriction)
 	if err := builder.addAnyAttribute(c, subset); err != nil {
@@ -30,7 +30,7 @@ func TestAttributeWildcardBuilderRejectsRestrictionWithoutBase(t *testing.T) {
 	t.Parallel()
 
 	c := newAttributeWildcardCompiler(t)
-	declared := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardAny, Process: processStrict})
+	declared := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardAny, Process: processStrict})
 	builder := newAttributeWildcardBuilder(NoWildcard, derivationKindRestriction)
 	if err := builder.addAnyAttribute(c, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -44,8 +44,8 @@ func TestAttributeWildcardBuilderRejectsRestrictionOutsideBase(t *testing.T) {
 	t.Parallel()
 
 	c := newAttributeWildcardCompiler(t)
-	base := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
-	declared := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardAny, Process: ProcessLax})
+	base := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	declared := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardAny, Process: ProcessLax})
 	builder := newAttributeWildcardBuilder(base, derivationKindRestriction)
 	if err := builder.addAnyAttribute(c, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -59,8 +59,8 @@ func TestAttributeWildcardBuilderExtensionUnionsDeclaredWithInherited(t *testing
 	t.Parallel()
 
 	c := newAttributeWildcardCompiler(t)
-	inherited := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
-	declared := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{2}, Process: ProcessSkip})
+	inherited := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	declared := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{2}, Process: ProcessSkip})
 	builder := newAttributeWildcardBuilder(inherited, derivationKindExtension)
 	if err := builder.addAnyAttribute(c, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -86,8 +86,8 @@ func TestAttributeWildcardBuilderIntersectsGroupWithDeclaredProcess(t *testing.T
 	t.Parallel()
 
 	c := newAttributeWildcardCompiler(t)
-	declared := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardAny, Process: ProcessLax})
-	group := mustAppendWildcard(t, c, wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
+	declared := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardAny, Process: ProcessLax})
+	group := mustAppendWildcard(t, c, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict})
 	builder := newAttributeWildcardBuilder(NoWildcard, derivationKindNone)
 	if err := builder.addAnyAttribute(c, declared); err != nil {
 		t.Fatalf("addAnyAttribute() error = %v", err)
@@ -118,7 +118,7 @@ func newAttributeWildcardCompiler(t *testing.T) *compiler {
 	return c
 }
 
-func mustAppendWildcard(t *testing.T, c *compiler, w wildcardRuntime) WildcardID {
+func mustAppendWildcard(t *testing.T, c *compiler, w wildcardComponent) WildcardID {
 	t.Helper()
 	id, err := c.appendWildcard(w)
 	if err != nil {

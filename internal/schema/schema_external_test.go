@@ -12,13 +12,9 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func compileSources(opts schema.Options, sources []source.Source) (*schema.Schema, error) {
-	return schema.Compile(opts, sources)
-}
-
 func mustCompile(t *testing.T, xsdText string) *schema.Schema {
 	t.Helper()
-	rt, err := compileSources(schema.Options{}, []source.Source{
+	rt, err := schema.Compile(schema.Options{}, []source.Source{
 		source.Bytes("schema.xsd", []byte(xsdText)),
 	})
 

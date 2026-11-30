@@ -12,7 +12,7 @@ import (
 
 func compileRuntimeNameFixture(t *testing.T) *Schema {
 	t.Helper()
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("names.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns:a="urn:a">
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("names.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns:a="urn:a">
 <xs:element name="r"><xs:complexType>
 <xs:attribute name="x" form="qualified" type="xs:string"/>
 <xs:attribute name="y" type="xs:string"/>

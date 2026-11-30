@@ -64,7 +64,7 @@ func TestNextContentExhaustedNamedCandidateContinuesToWildcard(t *testing.T) {
 			row.Edges = append(row.Edges, compiledModelEdge{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1})
 			build := contentContractBuildFor(names, model)
 			rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
-			rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
+			rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 			st := ContentState{model: 0, count: 1, present: true}
 			kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
 			if kind != ContentMatchSkip || st.state != 1 {

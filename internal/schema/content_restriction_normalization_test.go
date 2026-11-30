@@ -41,7 +41,7 @@ func TestContentRestrictionSubstitutionNormalizationPreservesBuild(t *testing.T)
 						if len(particles) != 1 || particles[0].Kind != particleWildcard {
 							t.Fatal("base is not the expected single wildcard")
 						}
-						rt.Wildcards[particles[0].Wildcard] = wildcardRuntime{Mode: wildcardOther, Process: ProcessSkip, OtherThan: name.Namespace}
+						rt.Wildcards[particles[0].Wildcard] = wildcardComponent{Mode: wildcardOther, Process: ProcessSkip, OtherThan: name.Namespace}
 					}
 					before := snapshotRestrictionBuild(rt)
 					semantics := restrictionModelSemantics(t, rt, unlimitedContentModelAnalysis(rt))
@@ -321,7 +321,7 @@ type restrictionBuildSnapshot struct {
 	models         []contentModelNode
 	elements       []elementDecl
 	complexTypes   []complexTypeMetadata
-	wildcards      []wildcardRuntime
+	wildcards      []wildcardComponent
 	substitutions  substitutionTable
 	globalElements map[QName]ElementID
 	globalTypes    map[QName]TypeID
@@ -332,7 +332,7 @@ func snapshotRestrictionBuild(rt *schemaBuild) restrictionBuildSnapshot {
 		models:         make([]contentModelNode, len(rt.Models)),
 		elements:       slices.Clone(rt.Elements),
 		complexTypes:   slices.Clone(rt.ComplexTypes),
-		wildcards:      make([]wildcardRuntime, len(rt.Wildcards)),
+		wildcards:      make([]wildcardComponent, len(rt.Wildcards)),
 		substitutions:  substitutionTable{spans: slices.Clone(rt.Substitutions.spans), entries: slices.Clone(rt.Substitutions.entries), byName: slices.Clone(rt.Substitutions.byName)},
 		globalElements: maps.Clone(rt.GlobalElements),
 		globalTypes:    maps.Clone(rt.GlobalTypes),
@@ -410,7 +410,7 @@ func TestContentRestrictionWildcardUsesAggregateMinimum(t *testing.T) {
 <xs:complexType name="Base"><xs:sequence><xs:any namespace="urn:allowed" minOccurs="1" maxOccurs="2" processContents="skip"/></xs:sequence></xs:complexType>
 <xs:complexType name="Derived"><xs:complexContent><xs:restriction base="t:Base"><xs:all>` + test.members + `</xs:all></xs:restriction></xs:complexContent></xs:complexType>
 </xs:schema>`
-			_, err := compileSources(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text))})
+			_, err := Compile(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text))})
 			if !test.invalid {
 				if err != nil {
 					t.Fatalf("Compile() error = %v", err)
@@ -474,7 +474,7 @@ func TestContentRestrictionImplicitChoiceOrdering(t *testing.T) {
 				}
 				fmt.Fprintf(&text, `<xs:complexType name="Base"><xs:choice>%s</xs:choice></xs:complexType>
 <xs:complexType name="Derived"><xs:complexContent><xs:restriction base="t:Base"><xs:choice>%s</xs:choice></xs:restriction></xs:complexContent></xs:complexType></xs:schema>`, test.base, test.derived)
-				_, err := compileSources(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text.String()))})
+				_, err := Compile(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text.String()))})
 				if !test.invalid {
 					if err != nil {
 						t.Fatalf("Compile() error = %v", err)

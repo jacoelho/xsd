@@ -209,7 +209,7 @@ func TestAttributeUseRestrictionRejectsRequiredBaseOmission(t *testing.T) {
     <xs:attribute name="a" type="xs:string" use="prohibited"/>
   </xs:restriction></xs:complexContent></xs:complexType>
 </xs:schema>`
-	_, err := compileSources(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(document))})
+	_, err := Compile(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(document))})
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 }
 
@@ -219,7 +219,7 @@ func attributeUseMergeRuntime() compiledModelFixture {
 		complexDerivations: map[ComplexTypeID]complexTypeDerivation{
 			0: {Kind: derivationKindNone},
 		},
-		wildcards: map[WildcardID]wildcardRuntime{
+		wildcards: map[WildcardID]wildcardComponent{
 			1: {Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
 		},
 	}

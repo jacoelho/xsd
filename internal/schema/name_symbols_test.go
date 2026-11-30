@@ -9,7 +9,7 @@ import (
 )
 
 func TestResolveSymbolsReturnsWhatResolveNameReturns(t *testing.T) {
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("names.xsd", []byte(
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("names.xsd", []byte(
 		`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" elementFormDefault="qualified">
 <xs:element name="root"><xs:complexType><xs:sequence>
 <xs:element name="child" type="xs:string"/>

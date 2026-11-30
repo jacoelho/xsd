@@ -144,7 +144,7 @@ func TestDenseDFAExcludesWildcardAndAmbiguousRows(t *testing.T) {
 			}
 			if !ambiguous {
 				rt := contentContractSchema(build, reads)
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
 				kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
 				if kind != ContentMatchSkip {
@@ -208,7 +208,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 
 func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	t.Parallel()
-	published, err := compileSources(Options{}, []source.Source{source.Bytes("choice-sixteen.xsd", []byte(publishedWidthSixteenSchema))})
+	published, err := Compile(Options{}, []source.Source{source.Bytes("choice-sixteen.xsd", []byte(publishedWidthSixteenSchema))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestPublishedMapIndexPreservesWildcardOrder(t *testing.T) {
 				}
 				build := contentContractBuildFor(names, model)
 				rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
 				kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
 				if (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {
@@ -416,7 +416,7 @@ func TestIdentityXPathNamesDoNotChangeWhichContentModelRowsAreDense(t *testing.T
 			`</xs:choice></xs:complexType>` + identity + `</xs:element></xs:schema>`
 	}
 	denseRows := func(text string) int {
-		rt, err := compileSources(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
+		rt, err := Compile(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}
@@ -462,7 +462,7 @@ func TestIdentityConstraintNamesDoNotChangeWhichContentModelRowsAreDense(t *test
 			`<xs:element name="root" type="B">` + identity + `</xs:element></xs:schema>`
 	}
 	denseRows := func(text string) int {
-		rt, err := compileSources(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
+		rt, err := Compile(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}

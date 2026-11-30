@@ -20,7 +20,7 @@ func elementFrame(rt *Schema, typ TypeID, elem ElementID) (ElementFrameRead, boo
 
 func compileStartSchema(t *testing.T, body string) *Schema {
 	t.Helper()
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("start.xsd", []byte(
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("start.xsd", []byte(
 		`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+body+`</xs:schema>`))})
 	if err != nil {
 		t.Fatal(err)

@@ -14,10 +14,6 @@ type SchemaBuild = schemaBuild
 
 var PublishSchema = publishSchema
 
-func compileSources(opts Options, sources []source.Source) (*Schema, error) {
-	return Compile(opts, sources)
-}
-
 // newTestSchemaBuild returns an empty build over names with an unlimited
 // dependency budget and a value builder at the default limits.
 func newTestSchemaBuild(names nameTable) schemaBuild {
@@ -200,7 +196,7 @@ type (
 	ResolvedValueName = resolvedValueName
 	SimpleType        = simpleType
 	ValueConstraint   = valueConstraint
-	Wildcard          = wildcardRuntime
+	Wildcard          = wildcardComponent
 	WildcardMode      = wildcardMode
 )
 

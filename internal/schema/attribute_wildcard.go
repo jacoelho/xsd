@@ -149,10 +149,10 @@ func wildcardOperationError(err error) error {
 	return compileRuleError(xsderrors.CodeSchemaContentModel, "", err)
 }
 
-func requiredAttributeWildcard(c *compiler, id WildcardID) (wildcardRuntime, error) {
+func requiredAttributeWildcard(c *compiler, id WildcardID) (wildcardComponent, error) {
 	wildcard, ok := wildcardByID(c.rt.Wildcards, id)
 	if !ok {
-		return wildcardRuntime{}, xsderrors.InternalInvariant("attribute wildcard references missing wildcard", nil)
+		return wildcardComponent{}, xsderrors.InternalInvariant("attribute wildcard references missing wildcard", nil)
 	}
 	return wildcard, nil
 }

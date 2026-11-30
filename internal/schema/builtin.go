@@ -47,13 +47,13 @@ func builtinSchemaLocationTypeSpec() value.TypeSpec {
 
 // builtinAnyTypeWildcard returns the lax ##any wildcard that xs:anyType uses
 // for both its attribute wildcard and its content particle.
-func builtinAnyTypeWildcard() wildcardRuntime {
-	return wildcardRuntime{Mode: wildcardAny, Process: ProcessLax}
+func builtinAnyTypeWildcard() wildcardComponent {
+	return wildcardComponent{Mode: wildcardAny, Process: ProcessLax}
 }
 
 // builtinAnyTypeWildcardShape reports whether w admits the elements or
 // attributes builtinAnyTypeWildcard admits, processed the same way.
-func builtinAnyTypeWildcardShape(w wildcardRuntime) bool {
+func builtinAnyTypeWildcardShape(w wildcardComponent) bool {
 	want := builtinAnyTypeWildcard()
 	return w.Mode == want.Mode && w.Process == want.Process
 }
@@ -80,7 +80,7 @@ func builtinAnyTypeContentParticle(wildcard WildcardID) contentParticle {
 // builtinAnyTypeContentParticleShape reports whether p, whose wildcard is in
 // wildcards, is the particle builtinAnyTypeContentParticle returns for a
 // wildcard of builtinAnyTypeWildcardShape.
-func builtinAnyTypeContentParticleShape(wildcards []wildcardRuntime, p contentParticle) bool {
+func builtinAnyTypeContentParticleShape(wildcards []wildcardComponent, p contentParticle) bool {
 	if p != builtinAnyTypeContentParticle(p.Wildcard) {
 		return false
 	}

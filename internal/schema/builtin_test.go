@@ -148,7 +148,7 @@ func TestIntrinsicTypesDoNotConsumeSourceNodeAllowance(t *testing.T) {
 		{1, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`},
 		{3, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="T"><xs:restriction base="xs:string"/></xs:simpleType></xs:schema>`},
 	} {
-		if _, err := compileSources(Options{MaxSchemaInstantiatedNodes: tt.limit}, []source.Source{source.Bytes("schema.xsd", []byte(tt.document))}); err != nil {
+		if _, err := Compile(Options{MaxSchemaInstantiatedNodes: tt.limit}, []source.Source{source.Bytes("schema.xsd", []byte(tt.document))}); err != nil {
 			t.Fatalf("Compile(MaxSchemaInstantiatedNodes=%d) error = %v", tt.limit, err)
 		}
 	}

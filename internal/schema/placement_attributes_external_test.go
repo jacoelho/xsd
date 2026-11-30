@@ -23,7 +23,7 @@ type placementAttributeCase struct {
 func compilePlacementAttributeCase(t *testing.T, tc placementAttributeCase) {
 	t.Helper()
 	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + "\n" + tc.body + "\n</xs:schema>"
-	compiled, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
+	compiled, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if tc.wantMsg == "" {
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)

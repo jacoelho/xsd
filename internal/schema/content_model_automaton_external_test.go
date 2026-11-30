@@ -130,7 +130,7 @@ func automatonConstructionCases() []automatonConstructionCase {
 }
 
 func (tt automatonConstructionCase) compile() (*schema.Schema, error) {
-	return compileSources(schema.Options{}, []source.Source{source.Bytes("automaton.xsd", []byte(tt.schema))})
+	return schema.Compile(schema.Options{}, []source.Source{source.Bytes("automaton.xsd", []byte(tt.schema))})
 }
 
 func (tt automatonConstructionCase) check(tb testing.TB, err error) {

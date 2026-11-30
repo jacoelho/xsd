@@ -49,14 +49,14 @@ func parseWildcardNamespaceSyntax(nsSpec string) (wildcardNamespaceSyntax, error
 // newWildcardRuntime builds the wildcard that an admitted namespace attribute
 // and processContents mode denote in a document whose target namespace is
 // targetNS, and interns its namespaces.
-func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, process ProcessContents, targetNS string) (wildcardRuntime, error) {
-	wildcard := wildcardRuntime{Mode: namespace.mode, Process: process}
+func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, process ProcessContents, targetNS string) (wildcardComponent, error) {
+	wildcard := wildcardComponent{Mode: namespace.mode, Process: process}
 	switch namespace.mode {
 	case wildcardAny:
 	case wildcardOther:
 		ns, err := internWildcardNamespace(names, targetNS)
 		if err != nil {
-			return wildcardRuntime{}, err
+			return wildcardComponent{}, err
 		}
 		wildcard.OtherThan = ns
 	case wildcardList:
@@ -64,13 +64,13 @@ func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, p
 		for part := range lex.XMLFieldsSeq(namespace.members) {
 			ns, err := internWildcardNamespace(names, wildcardNamespaceMember(part, targetNS))
 			if err != nil {
-				return wildcardRuntime{}, err
+				return wildcardComponent{}, err
 			}
 			namespaces = append(namespaces, ns)
 		}
 		wildcard.Namespaces = normalizeNamespaceList(namespaces)
 	default:
-		return wildcardRuntime{}, xsderrors.InternalInvariant("unknown wildcard namespace mode", nil)
+		return wildcardComponent{}, xsderrors.InternalInvariant("unknown wildcard namespace mode", nil)
 	}
 	return wildcard, nil
 }

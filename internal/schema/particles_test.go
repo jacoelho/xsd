@@ -222,7 +222,7 @@ func TestParticlesOverlap(t *testing.T) {
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, one), elementParticle(2, one)}},
 		},
 		elements: []QName{nameA, nameB, nameC},
-		wildcards: []wildcardRuntime{
+		wildcards: []wildcardComponent{
 			{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict},
 			{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
 			{Mode: wildcardAny, Process: processStrict},
@@ -334,7 +334,7 @@ type particleFixture struct {
 	substitutions      map[ElementID][]ElementID
 	models             []contentModelNode
 	elements           []QName
-	wildcards          []wildcardRuntime
+	wildcards          []wildcardComponent
 }
 
 func fixtureElements(names []QName, restrictions []particleRestrictionElement) []elementDecl {

@@ -24,7 +24,7 @@ func (e ContentExpectation) WildcardDescription() string {
 	}
 }
 
-func wildcardExpectation(names *nameTable, wildcard wildcardRuntime) ContentExpectation {
+func wildcardExpectation(names *nameTable, wildcard wildcardComponent) ContentExpectation {
 	expectation := ContentExpectation{IsWildcard: true, wildcardMode: wildcard.Mode}
 	switch wildcard.Mode {
 	case wildcardOther:

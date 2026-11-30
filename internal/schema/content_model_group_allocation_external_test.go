@@ -68,7 +68,7 @@ func compileAllocated(t *testing.T, xsdText string) (uint64, error) {
 	runtime.GC()
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("admission.xsd", []byte(xsdText))})
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("admission.xsd", []byte(xsdText))})
 	runtime.ReadMemStats(&after)
 	return after.TotalAlloc - before.TotalAlloc, err
 }

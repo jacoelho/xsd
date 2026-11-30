@@ -28,7 +28,7 @@ func TestNotationTypeUseRequiresEffectiveEnumeration(t *testing.T) {
 				}
 				declarations += `<xs:simpleType name="T"><xs:restriction base="` + base + `"/></xs:simpleType>`
 				text := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:notation name="n" public="urn:n"/>` + declarations + consumer.body + `</xs:schema>`
-				compiled, err := compileSources(schema.Options{}, []source.Source{source.Bytes("notation-use.xsd", []byte(text))})
+				compiled, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("notation-use.xsd", []byte(text))})
 				if enumerated {
 					if err != nil || compiled == nil {
 						t.Fatalf("Compile() = %v, %v; want enumerated inherited use admitted", compiled, err)

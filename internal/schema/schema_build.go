@@ -22,7 +22,7 @@ func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder
 		SimpleTypes:      make([]simpleType, 0, int(builtinSchemaSimpleTypeCount)),
 		Attributes:       make([]attributeDecl, 0, len(builtinXSIAttributes)),
 		ComplexTypes:     make([]complexTypeMetadata, 0, builtinComplexTypeDeclarationCount),
-		Wildcards:        make([]wildcardRuntime, 0, 1),
+		Wildcards:        make([]wildcardComponent, 0, 1),
 		AttributeUseSets: make([]attributeUseSet, 0, 1),
 		Models:           make([]contentModelNode, 0, 1),
 	}
@@ -409,7 +409,7 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 // past it. A new retained table must charge in its admission function.
 // These functions return unlocated budget errors; componentScope.leave locates
 // them at the component being compiled.
-func (c *compiler) appendWildcard(wildcard wildcardRuntime) (WildcardID, error) {
+func (c *compiler) appendWildcard(wildcard wildcardComponent) (WildcardID, error) {
 	id, err := nextWildcardID(len(c.rt.Wildcards))
 	if err != nil {
 		return NoWildcard, err

@@ -125,7 +125,7 @@ func TestCompileContentModelExecutesReducedLaxAnyContentWithoutDFA(t *testing.T)
 			t.Parallel()
 			rt := compiledModelFixture{
 				models: test.models,
-				wildcards: map[WildcardID]wildcardRuntime{
+				wildcards: map[WildcardID]wildcardComponent{
 					lax:    {Mode: wildcardAny, Process: ProcessLax},
 					strict: {Mode: wildcardAny, Process: ProcessStrict},
 				},
@@ -433,7 +433,7 @@ func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 		elementRestrictions: map[ElementID]particleRestrictionElement{
 			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
 		},
-		wildcards: map[WildcardID]wildcardRuntime{
+		wildcards: map[WildcardID]wildcardComponent{
 			1: {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}},
 		},
 	}
@@ -671,7 +671,7 @@ type compiledModelFixture struct {
 	elementNames        map[ElementID]QName
 	elementTypes        map[ElementID]TypeID
 	elementRestrictions map[ElementID]particleRestrictionElement
-	wildcards           map[WildcardID]wildcardRuntime
+	wildcards           map[WildcardID]wildcardComponent
 	substitutions       map[ElementID]map[QName]ElementID
 	simpleDerivations   map[SimpleTypeID]simpleTypeDerivation
 	complexDerivations  map[ComplexTypeID]complexTypeDerivation

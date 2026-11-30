@@ -118,7 +118,7 @@ func upaOverlapsOnMember(rt *schemaBuild, overlap particleOverlap) bool {
 	return true
 }
 
-func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardRuntime) string {
+func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardComponent) string {
 	finite, other := a, b
 	if finite.Mode != wildcardList {
 		finite, other = b, a

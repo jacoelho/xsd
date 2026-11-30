@@ -22,7 +22,7 @@ func FuzzSchemaParserLimits(f *testing.F) {
 		if len(xsdText) > 8192 {
 			t.Skip()
 		}
-		if _, err := compileSources(schema.Options{
+		if _, err := schema.Compile(schema.Options{
 			MaxSchemaDepth:        32,
 			MaxSchemaAttributes:   32,
 			MaxSchemaTokenBytes:   4096,

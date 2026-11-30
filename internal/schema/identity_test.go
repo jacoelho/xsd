@@ -372,7 +372,7 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 </xs:sequence></xs:complexType><xs:key name="key">
 <xs:selector xpath="row"/><xs:field xpath="id"/>
 </xs:key></xs:element></xs:schema>`
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("bounds.xsd", []byte(text))})
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("bounds.xsd", []byte(text))})
 	if err != nil {
 		t.Fatal(err)
 	}

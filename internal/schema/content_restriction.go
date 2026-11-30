@@ -683,13 +683,13 @@ func (v contentRestrictionValidator) elementRestriction(id ElementID) (particleR
 	return decl, nil
 }
 
-func (v contentRestrictionValidator) requireWildcard(id WildcardID) (wildcardRuntime, error) {
+func (v contentRestrictionValidator) requireWildcard(id WildcardID) (wildcardComponent, error) {
 	if err := v.charge(); err != nil {
-		return wildcardRuntime{}, err
+		return wildcardComponent{}, err
 	}
 	wildcard, ok := wildcardByID(v.rt.Wildcards, id)
 	if !ok {
-		return wildcardRuntime{}, newBuildDefect("content restriction references missing wildcard")
+		return wildcardComponent{}, newBuildDefect("content restriction references missing wildcard")
 	}
 	return wildcard, nil
 }

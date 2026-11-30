@@ -8,20 +8,20 @@ import (
 
 func TestWildcardsOverlapBoundarySets(t *testing.T) {
 	t.Parallel()
-	empty := wildcardRuntime{Mode: wildcardList}
-	other := wildcardRuntime{Mode: wildcardOther, OtherThan: 1}
+	empty := wildcardComponent{Mode: wildcardList}
+	other := wildcardComponent{Mode: wildcardOther, OtherThan: 1}
 	for _, test := range []struct {
 		name string
-		a, b wildcardRuntime
+		a, b wildcardComponent
 		want bool
 	}{
-		{name: "empty and any", a: empty, b: wildcardRuntime{Mode: wildcardAny}},
+		{name: "empty and any", a: empty, b: wildcardComponent{Mode: wildcardAny}},
 		{name: "empty and other", a: empty, b: other},
-		{name: "empty and local", a: empty, b: wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}}},
-		{name: "empty and finite", a: empty, b: wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{1, 2}}},
+		{name: "empty and local", a: empty, b: wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}}},
+		{name: "empty and finite", a: empty, b: wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{1, 2}}},
 		{name: "empty and empty", a: empty, b: empty},
-		{name: "other excludes every finite member", a: other, b: wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID, 1}}},
-		{name: "other admits a finite member", a: other, b: wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID, 1, 2}}, want: true},
+		{name: "other excludes every finite member", a: other, b: wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID, 1}}},
+		{name: "other admits a finite member", a: other, b: wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID, 1, 2}}, want: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -38,7 +38,7 @@ func TestWildcardsOverlapBoundarySets(t *testing.T) {
 func TestWildcardByID(t *testing.T) {
 	t.Parallel()
 
-	wildcards := []wildcardRuntime{
+	wildcards := []wildcardComponent{
 		{Mode: wildcardAny, Process: processStrict},
 		{Mode: wildcardList, Process: ProcessLax, Namespaces: []namespaceID{1, 2}},
 	}
@@ -64,23 +64,23 @@ func TestValidateWildcard(t *testing.T) {
 	tests := []struct {
 		name    string
 		wantErr string
-		in      wildcardRuntime
+		in      wildcardComponent
 	}{
 		{
 			name: "any",
-			in:   wildcardRuntime{Mode: wildcardAny, Process: processStrict},
+			in:   wildcardComponent{Mode: wildcardAny, Process: processStrict},
 		},
 		{
 			name: "local",
-			in:   wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: ProcessLax},
+			in:   wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: ProcessLax},
 		},
 		{
 			name: "other",
-			in:   wildcardRuntime{Mode: wildcardOther, OtherThan: names["urn:a"], Process: ProcessSkip},
+			in:   wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: ProcessSkip},
 		},
 		{
 			name: "one namespace",
-			in: wildcardRuntime{
+			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:a"]},
 				Process:    processStrict,
@@ -88,7 +88,7 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name: "list",
-			in: wildcardRuntime{
+			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{emptyNamespaceID, names["urn:a"], names["urn:b"]},
 				Process:    ProcessLax,
@@ -96,17 +96,17 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name:    "invalid process",
-			in:      wildcardRuntime{Mode: wildcardAny, Process: ProcessContents(99)},
+			in:      wildcardComponent{Mode: wildcardAny, Process: ProcessContents(99)},
 			wantErr: "wildcard has invalid process contents",
 		},
 		{
 			name:    "invalid mode",
-			in:      wildcardRuntime{Mode: wildcardMode(99), Process: processStrict},
+			in:      wildcardComponent{Mode: wildcardMode(99), Process: processStrict},
 			wantErr: "wildcard has invalid mode",
 		},
 		{
 			name: "any stores inactive namespace",
-			in: wildcardRuntime{
+			in: wildcardComponent{
 				Mode:       wildcardAny,
 				Namespaces: []namespaceID{names["urn:a"]},
 				Process:    processStrict,
@@ -115,12 +115,12 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name:    "other invalid namespace",
-			in:      wildcardRuntime{Mode: wildcardOther, OtherThan: namespaceID(99), Process: processStrict},
+			in:      wildcardComponent{Mode: wildcardOther, OtherThan: namespaceID(99), Process: processStrict},
 			wantErr: "wildcard other namespace is invalid",
 		},
 		{
 			name: "list stores inactive other",
-			in: wildcardRuntime{
+			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:a"]},
 				OtherThan:  names["urn:b"],
@@ -130,7 +130,7 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name: "list invalid namespace",
-			in: wildcardRuntime{
+			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{namespaceID(99)},
 				Process:    processStrict,
@@ -139,7 +139,7 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name: "list is not sorted",
-			in: wildcardRuntime{
+			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:b"], names["urn:a"]},
 				Process:    processStrict,
@@ -148,7 +148,7 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name: "list has duplicate namespace",
-			in: wildcardRuntime{
+			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:a"], names["urn:a"]},
 				Process:    processStrict,
@@ -177,7 +177,7 @@ func TestValidateWildcard(t *testing.T) {
 func TestValidateWildcardRejectsNilNameTable(t *testing.T) {
 	t.Parallel()
 
-	err := validateWildcard(nil, wildcardRuntime{Mode: wildcardAny, Process: processStrict})
+	err := validateWildcard(nil, wildcardComponent{Mode: wildcardAny, Process: processStrict})
 	if err == nil || !strings.Contains(err.Error(), "wildcard requires name table") {
 		t.Fatalf("ValidateWildcard(nil, wildcard) error = %v", err)
 	}
@@ -187,10 +187,10 @@ func TestWildcardSetPredicates(t *testing.T) {
 	t.Parallel()
 
 	_, names := wildcardValidationFixture(t)
-	anyWildcard := wildcardRuntime{Mode: wildcardAny, Process: processStrict}
-	otherA := wildcardRuntime{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict}
-	local := wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict}
-	listAB := wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"], names["urn:b"]}, Process: processStrict}
+	anyWildcard := wildcardComponent{Mode: wildcardAny, Process: processStrict}
+	otherA := wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict}
+	local := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict}
+	listAB := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"], names["urn:b"]}, Process: processStrict}
 	relation := wildcardRelationOf(t)
 	if !wildcardAllowsNamespace(anyWildcard, names["urn:a"]) {
 		t.Fatal("##any did not allow interned namespace")
@@ -209,7 +209,7 @@ func TestWildcardSetPredicates(t *testing.T) {
 		relation(wildcardsOverlap(local, listAB, unlimitedWildcardWork)) {
 		t.Fatal("wildcard overlap relation is wrong")
 	}
-	if !relation(wildcardNamespaceEqual(listAB, wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"], names["urn:b"]}}, unlimitedWildcardWork)) {
+	if !relation(wildcardNamespaceEqual(listAB, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"], names["urn:b"]}}, unlimitedWildcardWork)) {
 		t.Fatal("equal wildcard namespace sets were not recognized")
 	}
 }
@@ -223,8 +223,8 @@ func TestWildcardSetOperators(t *testing.T) {
 		t.Fatalf("NormalizeNamespaceList() = %v", normalized)
 	}
 
-	listA := wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: processStrict}
-	listB := wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{names["urn:b"]}, Process: ProcessLax}
+	listA := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: processStrict}
+	listB := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:b"]}, Process: ProcessLax}
 	union, err := unionWildcard(listA, listB, ProcessSkip, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("UnionWildcard() error = %v", err)
@@ -232,7 +232,7 @@ func TestWildcardSetOperators(t *testing.T) {
 	if union.Mode != wildcardList || union.Process != ProcessSkip || !slices.Equal(union.Namespaces, []namespaceID{names["urn:a"], names["urn:b"]}) {
 		t.Fatalf("UnionWildcard() = %+v", union)
 	}
-	sameList := wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: processStrict}
+	sameList := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: processStrict}
 	sameUnion, err := unionWildcard(sameList, sameList, ProcessLax, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("UnionWildcard(equal list) error = %v", err)
@@ -241,7 +241,7 @@ func TestWildcardSetOperators(t *testing.T) {
 		t.Fatalf("UnionWildcard(equal list) = %+v", sameUnion)
 	}
 
-	otherA := wildcardRuntime{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict}
+	otherA := wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict}
 	union, err = unionWildcard(otherA, listA, processStrict, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("UnionWildcard(other, negated namespace) error = %v", err)
@@ -249,11 +249,11 @@ func TestWildcardSetOperators(t *testing.T) {
 	if union.Mode != wildcardOther || union.OtherThan != emptyNamespaceID {
 		t.Fatalf("UnionWildcard(other, negated namespace) = %+v", union)
 	}
-	if _, unionErr := unionWildcard(otherA, wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict}, processStrict, unlimitedWildcardWork); unionErr == nil {
+	if _, unionErr := unionWildcard(otherA, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict}, processStrict, unlimitedWildcardWork); unionErr == nil {
 		t.Fatal("unexpressible wildcard union succeeded")
 	}
 
-	intersection, err := intersectWildcard(wildcardRuntime{Mode: wildcardAny, Process: processStrict}, listB, ProcessSkip, unlimitedWildcardWork)
+	intersection, err := intersectWildcard(wildcardComponent{Mode: wildcardAny, Process: processStrict}, listB, ProcessSkip, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("IntersectWildcard(any, list) error = %v", err)
 	}
@@ -261,8 +261,8 @@ func TestWildcardSetOperators(t *testing.T) {
 		t.Fatalf("IntersectWildcard(any, list) = %+v", intersection)
 	}
 	_, err = intersectWildcard(
-		wildcardRuntime{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict},
-		wildcardRuntime{Mode: wildcardOther, OtherThan: names["urn:b"], Process: processStrict},
+		wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict},
+		wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:b"], Process: processStrict},
 		processStrict,
 		unlimitedWildcardWork,
 	)
@@ -306,7 +306,7 @@ func wildcardRelationOf(t *testing.T) func(bool, error) bool {
 
 // modelWildcardAdmits is kept apart from wildcardAllowsNamespace so that the
 // set-operation expectations do not reuse the code under test.
-func modelWildcardAdmits(w wildcardRuntime, ns namespaceID) bool {
+func modelWildcardAdmits(w wildcardComponent, ns namespaceID) bool {
 	switch w.Mode {
 	case wildcardAny:
 		return true
@@ -322,11 +322,11 @@ func modelWildcardAdmits(w wildcardRuntime, ns namespaceID) bool {
 func TestWildcardSetOperationsMatchNamespaceMembership(t *testing.T) {
 	t.Parallel()
 	const listed, universe = 5, 7
-	wildcards := []wildcardRuntime{{Mode: wildcardAny}, {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}}}
+	wildcards := []wildcardComponent{{Mode: wildcardAny}, {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}}}
 	for ns := range namespaceID(listed) {
 		wildcards = append(wildcards,
-			wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{ns}},
-			wildcardRuntime{Mode: wildcardOther, OtherThan: ns})
+			wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{ns}},
+			wildcardComponent{Mode: wildcardOther, OtherThan: ns})
 	}
 	for members := range uint(1 << listed) {
 		var namespaces []namespaceID
@@ -335,9 +335,9 @@ func TestWildcardSetOperationsMatchNamespaceMembership(t *testing.T) {
 				namespaces = append(namespaces, ns)
 			}
 		}
-		wildcards = append(wildcards, wildcardRuntime{Mode: wildcardList, Namespaces: namespaces})
+		wildcards = append(wildcards, wildcardComponent{Mode: wildcardList, Namespaces: namespaces})
 	}
-	admits := func(w wildcardRuntime) [universe]bool {
+	admits := func(w wildcardComponent) [universe]bool {
 		var out [universe]bool
 		for ns := range namespaceID(universe) {
 			out[ns] = modelWildcardAdmits(w, ns)
@@ -391,7 +391,7 @@ func TestWildcardSetOperationsMatchNamespaceMembership(t *testing.T) {
 	}
 }
 
-func unionOtherFiniteInexpressible(other, finite wildcardRuntime) bool {
+func unionOtherFiniteInexpressible(other, finite wildcardComponent) bool {
 	if finite.Mode == wildcardAny || finite.Mode == wildcardOther || other.OtherThan == emptyNamespaceID {
 		return false
 	}
@@ -400,17 +400,17 @@ func unionOtherFiniteInexpressible(other, finite wildcardRuntime) bool {
 
 func TestWildcardSetOperationsChargeEveryNamespaceVisited(t *testing.T) {
 	t.Parallel()
-	interleaved := func(first namespaceID, count int) wildcardRuntime {
+	interleaved := func(first namespaceID, count int) wildcardComponent {
 		namespaces := make([]namespaceID, count)
 		for i := range namespaces {
 			namespaces[i] = first + namespaceID(2*i)
 		}
-		return wildcardRuntime{Mode: wildcardList, Namespaces: namespaces}
+		return wildcardComponent{Mode: wildcardList, Namespaces: namespaces}
 	}
 	for _, count := range []int{16, 1024} {
 		even, odd, sameLength := interleaved(2, count), interleaved(3, 2*count), interleaved(3, count)
-		subset := wildcardRuntime{Mode: wildcardList, Namespaces: even.Namespaces[:count/2]}
-		other := wildcardRuntime{Mode: wildcardOther, OtherThan: 1}
+		subset := wildcardComponent{Mode: wildcardList, Namespaces: even.Namespaces[:count/2]}
+		other := wildcardComponent{Mode: wildcardOther, OtherThan: 1}
 		for _, test := range []struct {
 			name      string
 			want      int

@@ -360,7 +360,7 @@ func TestNextContentIndexedPreservesWildcardBeforeElement(t *testing.T) {
 			},
 		},
 		elementNames: map[ElementID]QName{elem: name},
-		wildcards:    map[WildcardID]wildcardRuntime{wildcard: {Mode: wildcardAny, Process: ProcessSkip}},
+		wildcards:    map[WildcardID]wildcardComponent{wildcard: {Mode: wildcardAny, Process: ProcessSkip}},
 		rowIndexes: map[contentModelID]map[int]publishedDFAIndex{
 			model: {0: {nameToEdge: map[QName]uint32{name: 1}, data: []uint32{0}}},
 		},
@@ -446,7 +446,7 @@ func TestNextContentWildcardProcessContents(t *testing.T) {
 					},
 				},
 				globalElements: globalElements,
-				wildcards:      map[WildcardID]wildcardRuntime{wildcard: {Mode: wildcardAny, Process: tt.process}},
+				wildcards:      map[WildcardID]wildcardComponent{wildcard: {Mode: wildcardAny, Process: tt.process}},
 			})
 			st := ContentState{model: model, present: true}
 			kind, element := rt.NextContent(&st, ContentInput{
@@ -589,7 +589,7 @@ type contentSchemaFixture struct {
 	models             map[contentModelID]compiledModel
 	globalElements     map[QName]ElementID
 	elementNames       map[ElementID]QName
-	wildcards          map[WildcardID]wildcardRuntime
+	wildcards          map[WildcardID]wildcardComponent
 	substitutionLookup map[ElementID]map[QName]ElementID
 	// rowIndexes replaces the index of the named rows after compilation's
 	// indexing, so a fixture can index a row below the index threshold.

@@ -22,7 +22,7 @@ type schemaBuild struct {
 	Substitutions         substitutionTable
 	Models                []contentModelNode
 	AttributeUseSets      []attributeUseSet
-	Wildcards             []wildcardRuntime
+	Wildcards             []wildcardComponent
 	CompiledContent       compiledContent
 	SimpleTypes           []simpleType
 	simpleTypeUnavailable []bool

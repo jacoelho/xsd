@@ -126,19 +126,19 @@ func contentDispatchBenchmarkFixture(b *testing.B, test contentDispatchBenchmark
 	if test.position == "missing" {
 		inputName, want = names[extra], NoElement
 	}
-	wildcards := map[WildcardID]wildcardRuntime{}
+	wildcards := map[WildcardID]wildcardComponent{}
 	wantKind := ContentMatchDeclared
 	initial := ContentState{model: 0, present: true}
 	row := compiledModelRow{Edges: edges}
 	switch test.shape {
 	case "wildcard-name", "wildcard-skip":
-		wildcards[0] = wildcardRuntime{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: ProcessSkip}
+		wildcards[0] = wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: ProcessSkip}
 		row.Edges = append([]compiledModelEdge{{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1}}, edges...)
 		if test.shape == "wildcard-skip" {
 			inputName, want, wantKind = QName{}, NoElement, ContentMatchSkip
 		}
 	case "counted":
-		wildcards[0] = wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip}
+		wildcards[0] = wildcardComponent{Mode: wildcardAny, Process: ProcessSkip}
 		row.Counted, row.Min, row.Max, row.CountParticle = true, 1, 1, edges[0].Particle
 		row.Edges[0].To = 0
 		row.Edges = append(row.Edges, compiledModelEdge{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1})

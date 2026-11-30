@@ -68,7 +68,7 @@ var xsd11Contexts = map[string]string{
 }
 
 func compileXSD11TestSchema(xsdText string) error {
-	compiled, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
+	compiled, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err == nil && compiled == nil {
 		return errors.New("Compile returned neither a schema nor an error")
 	}

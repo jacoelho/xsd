@@ -194,7 +194,7 @@ type dfaRowIndexFixture struct {
 	substitutionIDs    map[ElementID][]ElementID
 	substitutionByName map[ElementID]map[QName]ElementID
 	contentModels      map[contentModelID]contentModelNode
-	wildcards          map[WildcardID]wildcardRuntime
+	wildcards          map[WildcardID]wildcardComponent
 }
 
 func TestIndexCompiledModelsRowsAdmissionFailureAllowsRetry(t *testing.T) {
