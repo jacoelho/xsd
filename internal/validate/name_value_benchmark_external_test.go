@@ -1,20 +1,22 @@
-package xsd_test
+package validate_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 func BenchmarkSessionValidateUnicodeQNameValues(b *testing.B) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root"><xs:complexType><xs:sequence>
     <xs:element name="value" type="xs:QName" maxOccurs="unbounded"/>
   </xs:sequence></xs:complexType></xs:element>
 </xs:schema>`
 	doc := `<root xmlns:é="urn:unicode">` + strings.Repeat(`<value>é:aé́</value>`, 100) + `</root>`
-	benchmarkSessionDocument(b, schema, doc)
+	benchmarkSessionDocument(b, xsdText, doc)
 }
 
 func BenchmarkOrdinaryFirstValidation(b *testing.B) {
@@ -25,11 +27,8 @@ func BenchmarkOrdinaryFirstValidation(b *testing.B) {
 		{"ordinarySmall", benchmarkSchema, benchmarkDoc()},
 	} {
 		b.Run(fixture.name, func(b *testing.B) {
-			engine, err := xsd.Compile(xsd.Bytes("first.xsd", []byte(fixture.schema)))
-			if err != nil {
-				b.Fatal(err)
-			}
-			warm, err := engine.NewSession(xsd.ValidateOptions{})
+			pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("first.xsd", []byte(fixture.schema))))
+			warm, err := pool.NewSession(validate.Options{})
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -40,7 +39,7 @@ func BenchmarkOrdinaryFirstValidation(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for b.Loop() {
-				session, sessionErr := engine.NewSession(xsd.ValidateOptions{})
+				session, sessionErr := pool.NewSession(validate.Options{})
 				if sessionErr != nil {
 					b.Fatal(sessionErr)
 				}

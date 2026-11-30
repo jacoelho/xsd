@@ -1,58 +1,60 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 func BenchmarkIdentityDispatchOpposing(b *testing.B) {
 	for _, shape := range []string{"fields256", "union256", "attributeOnly256", "terminalMiss256"} {
 		b.Run(shape, func(b *testing.B) {
-			schema, document := identityDispatchOpposingFixture(shape)
-			benchmarkIdentityCPUSession(b, schema, document, 3)
+			xsdText, document := identityDispatchOpposingFixture(shape)
+			benchmarkIdentityCPUSession(b, xsdText, document, 3)
 		})
 	}
 }
 
 func identityDispatchOpposingFixture(shape string) (schemaText, documentText string) {
-	var schema strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">`)
+	var xsdText strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded">`)
 	for i := range 256 {
-		fmt.Fprintf(&schema, `<xs:element name="f%d" type="xs:string"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:element name="f%d" type="xs:string"/>`, i)
 	}
-	schema.WriteString(`<xs:element name="other" type="xs:string"/></xs:choice><xs:attribute name="id" type="xs:string"/></xs:complexType></xs:element></xs:sequence></xs:complexType>`)
+	xsdText.WriteString(`<xs:element name="other" type="xs:string"/></xs:choice><xs:attribute name="id" type="xs:string"/></xs:complexType></xs:element></xs:sequence></xs:complexType>`)
 	if shape == "attributeOnly256" || shape == "terminalMiss256" {
 		for i := range 256 {
-			fmt.Fprintf(&schema, `<xs:unique name="u%d"><xs:selector xpath="row"/><xs:field xpath="`, i)
+			fmt.Fprintf(&xsdText, `<xs:unique name="u%d"><xs:selector xpath="row"/><xs:field xpath="`, i)
 			if shape == "attributeOnly256" {
-				schema.WriteString(`@id`)
+				xsdText.WriteString(`@id`)
 			} else {
-				schema.WriteString(`f0`)
+				xsdText.WriteString(`f0`)
 			}
-			schema.WriteString(`"/></xs:unique>`)
+			xsdText.WriteString(`"/></xs:unique>`)
 		}
 	} else {
-		schema.WriteString(`<xs:unique name="u"><xs:selector xpath="row"/>`)
+		xsdText.WriteString(`<xs:unique name="u"><xs:selector xpath="row"/>`)
 		if shape == "union256" {
-			schema.WriteString(`<xs:field xpath="`)
+			xsdText.WriteString(`<xs:field xpath="`)
 			for i := range 256 {
 				if i > 0 {
-					schema.WriteByte('|')
+					xsdText.WriteByte('|')
 				}
-				fmt.Fprintf(&schema, "f%d", i)
+				fmt.Fprintf(&xsdText, "f%d", i)
 			}
-			schema.WriteString(`"/>`)
+			xsdText.WriteString(`"/>`)
 		} else {
 			for i := range 256 {
-				fmt.Fprintf(&schema, `<xs:field xpath="f%d"/>`, i)
+				fmt.Fprintf(&xsdText, `<xs:field xpath="f%d"/>`, i)
 			}
 		}
-		schema.WriteString(`</xs:unique>`)
+		xsdText.WriteString(`</xs:unique>`)
 	}
-	schema.WriteString(`</xs:element></xs:schema>`)
+	xsdText.WriteString(`</xs:element></xs:schema>`)
 	var document strings.Builder
 	document.WriteString(`<root>`)
 	for i := range 128 {
@@ -66,7 +68,7 @@ func identityDispatchOpposingFixture(shape string) (schemaText, documentText str
 		}
 	}
 	document.WriteString(`</root>`)
-	return schema.String(), document.String()
+	return xsdText.String(), document.String()
 }
 
 func BenchmarkIdentityDispatchFieldScaling(b *testing.B) {
@@ -82,17 +84,14 @@ func BenchmarkIdentityDispatchFieldScaling(b *testing.B) {
 		{fields: 65536, attributes: 4096},
 	} {
 		b.Run(fmt.Sprintf("fields_%d/children_%d/attributes_%d", test.fields, test.children, test.attributes), func(b *testing.B) {
-			schema, document := identityDispatchFieldScalingFixture(test.fields, test.children, test.attributes)
-			engine, err := xsd.CompileWithOptions(xsd.CompileOptions{
+			xsdText, document := identityDispatchFieldScalingFixture(test.fields, test.children, test.attributes)
+			pool := validate.NewSessionPool(compileSources(b, schema.Options{
 				MaxSchemaTokenBytes:        16 << 20,
 				MaxSchemaSourceBytes:       16 << 20,
 				MaxSchemaTotalBytes:        16 << 20,
 				MaxSchemaInstantiatedNodes: 200_000,
-			}, xsd.Bytes("field-scaling.xsd", []byte(schema)))
-			if err != nil {
-				b.Fatal(err)
-			}
-			session, err := engine.NewSession(xsd.ValidateOptions{
+			}, source.Bytes("field-scaling.xsd", []byte(xsdText))))
+			session, err := pool.NewSession(validate.Options{
 				MaxIdentityEntries:    test.fields + 1,
 				MaxInstanceAttributes: max(1, test.attributes),
 			})
@@ -117,40 +116,37 @@ func BenchmarkIdentityDispatchFieldScaling(b *testing.B) {
 }
 
 func identityDispatchFieldScalingFixture(fields, children, attributes int) (schemaText, documentText string) {
-	var schema, document strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
+	var xsdText, document strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
 	for i := range children {
-		fmt.Fprintf(&schema, `<xs:element name="f%d" type="xs:string"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:element name="f%d" type="xs:string"/>`, i)
 	}
-	schema.WriteString(`<xs:element name="root"><xs:complexType><xs:sequence><xs:any processContents="strict" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>`)
+	xsdText.WriteString(`<xs:element name="root"><xs:complexType><xs:sequence><xs:any processContents="strict" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>`)
 	document.WriteString(`<root`)
 	for i := range attributes {
-		fmt.Fprintf(&schema, `<xs:attribute name="a%d" type="xs:string"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:attribute name="a%d" type="xs:string"/>`, i)
 		fmt.Fprintf(&document, ` a%d="v"`, i)
 	}
 	document.WriteByte('>')
-	schema.WriteString(`</xs:complexType><xs:unique name="u"><xs:selector xpath="."/>`)
+	xsdText.WriteString(`</xs:complexType><xs:unique name="u"><xs:selector xpath="."/>`)
 	for i := range fields {
-		fmt.Fprintf(&schema, `<xs:field xpath="f%d"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:field xpath="f%d"/>`, i)
 	}
-	schema.WriteString(`</xs:unique></xs:element></xs:schema>`)
+	xsdText.WriteString(`</xs:unique></xs:element></xs:schema>`)
 	for i := range children {
 		fmt.Fprintf(&document, `<f%d>x</f%d>`, i, i)
 	}
 	document.WriteString(`</root>`)
-	return schema.String(), document.String()
+	return xsdText.String(), document.String()
 }
 
 func BenchmarkIdentityDispatchFirstUse(b *testing.B) {
 	for _, count := range []int{0, 1, 2, 128, 4096} {
 		b.Run(fmt.Sprintf("constraints_%d", count), func(b *testing.B) {
-			engine, err := xsd.Compile(xsd.Bytes("first-use.xsd", []byte(identityCPUWideSchema(count))))
-			if err != nil {
-				b.Fatal(err)
-			}
+			pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("first-use.xsd", []byte(identityCPUWideSchema(count)))))
 			document := identityCPUWideDocument(1)
 			reader := strings.NewReader(document)
-			warm, err := engine.NewSession(xsd.ValidateOptions{})
+			warm, err := pool.NewSession(validate.Options{})
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -160,7 +156,7 @@ func BenchmarkIdentityDispatchFirstUse(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for b.Loop() {
-				fresh, sessionErr := engine.NewSession(xsd.ValidateOptions{})
+				fresh, sessionErr := pool.NewSession(validate.Options{})
 				if sessionErr != nil {
 					b.Fatal(sessionErr)
 				}
@@ -176,23 +172,20 @@ func BenchmarkIdentityDispatchFirstUse(b *testing.B) {
 func BenchmarkIdentityDispatchNoMatchGrowth(b *testing.B) {
 	for _, depth := range []int{1, 64} {
 		b.Run(fmt.Sprintf("depth_%d", depth), func(b *testing.B) {
-			var schema, document strings.Builder
-			schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element ref="root" minOccurs="0"/></xs:sequence><xs:attribute name="marker" type="xs:string"/></xs:complexType><xs:unique name="u"><xs:selector xpath="."/>`)
+			var xsdText, document strings.Builder
+			xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element ref="root" minOccurs="0"/></xs:sequence><xs:attribute name="marker" type="xs:string"/></xs:complexType><xs:unique name="u"><xs:selector xpath="."/>`)
 			for field := range 1024 {
-				fmt.Fprintf(&schema, `<xs:field xpath="f%d"/>`, field)
+				fmt.Fprintf(&xsdText, `<xs:field xpath="f%d"/>`, field)
 			}
-			schema.WriteString(`</xs:unique></xs:element></xs:schema>`)
+			xsdText.WriteString(`</xs:unique></xs:element></xs:schema>`)
 			for range depth {
 				document.WriteString(`<root marker="x">`)
 			}
 			for range depth {
 				document.WriteString(`</root>`)
 			}
-			engine, err := xsd.Compile(xsd.Bytes("no-match-growth.xsd", []byte(schema.String())))
-			if err != nil {
-				b.Fatal(err)
-			}
-			session, err := engine.NewSession(xsd.ValidateOptions{MaxInstanceDepth: depth, MaxIdentityEntries: 65537})
+			pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("no-match-growth.xsd", []byte(xsdText.String()))))
+			session, err := pool.NewSession(validate.Options{MaxInstanceDepth: depth, MaxIdentityEntries: 65537})
 			if err != nil {
 				b.Fatal(err)
 			}

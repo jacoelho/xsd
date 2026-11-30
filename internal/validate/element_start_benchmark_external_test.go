@@ -1,11 +1,13 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -13,6 +15,7 @@ type elementStartFixture struct {
 	name, schema, document string
 	rejected               []elementStartOpponent
 }
+
 type elementStartOpponent struct {
 	document string
 	scenario string
@@ -35,16 +38,16 @@ func BenchmarkSessionIntrinsicXSIDemand(b *testing.B) {
 				particle = `<xs:any namespace="urn:skip" processContents="skip" minOccurs="0" maxOccurs="unbounded"/>`
 				item = `<s:item xsi:type="T" xsi:nil="true" xsi:noNamespaceSchemaLocation="fixture.xsd"/>`
 			}
-			schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><xs:simpleType name="T"><xs:restriction base="xs:string"/></xs:simpleType><xs:element name="root" nillable="true"><xs:complexType><xs:sequence>` + particle + `</xs:sequence><xs:attribute name="id" type="xs:ID"/><xs:attribute name="ref" type="xs:IDREF"/></xs:complexType>` + constraint + `</xs:element></xs:schema>`
+			xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><xs:simpleType name="T"><xs:restriction base="xs:string"/></xs:simpleType><xs:element name="root" nillable="true"><xs:complexType><xs:sequence>` + particle + `</xs:sequence><xs:attribute name="id" type="xs:ID"/><xs:attribute name="ref" type="xs:IDREF"/></xs:complexType>` + constraint + `</xs:element></xs:schema>`
 			doc := `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:s="urn:skip"` + rootAttrs + `>` + strings.Repeat(item, 1000) + `</root>`
-			benchmarkSessionDocument(b, schema, doc)
+			benchmarkSessionDocument(b, xsdText, doc)
 		})
 	}
 }
 
 func elementStartUniqueFixture(tb testing.TB) elementStartFixture {
 	tb.Helper()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="child" type="xs:string" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType><xs:unique name="u0"><xs:selector xpath="child"/><xs:field xpath="."/></xs:unique><xs:unique name="u1"><xs:selector xpath="child"/><xs:field xpath="."/></xs:unique></xs:element></xs:schema>`
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="child" type="xs:string" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType><xs:unique name="u0"><xs:selector xpath="child"/><xs:field xpath="."/></xs:unique><xs:unique name="u1"><xs:selector xpath="child"/><xs:field xpath="."/></xs:unique></xs:element></xs:schema>`
 	var doc strings.Builder
 	doc.WriteString("<r>")
 	for i := range 1000 {
@@ -52,12 +55,12 @@ func elementStartUniqueFixture(tb testing.TB) elementStartFixture {
 	}
 	doc.WriteString("</r>")
 	text := doc.String()
-	return elementStartFixture{name: "unique-simple", schema: schema, document: text, rejected: []elementStartOpponent{{elementStartMutation(tb, text, "<child>v1</child>", "<child>v0</child>"), "duplicate simple text under two ancestor unique constraints"}}}
+	return elementStartFixture{name: "unique-simple", schema: xsdText, document: text, rejected: []elementStartOpponent{{elementStartMutation(tb, text, "<child>v1</child>", "<child>v0</child>"), "duplicate simple text under two ancestor unique constraints"}}}
 }
 
 func elementStartAllFixture(tb testing.TB) elementStartFixture {
 	tb.Helper()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="row" minOccurs="0" maxOccurs="unbounded"><xs:complexType><xs:all><xs:element name="a" type="xs:string"/><xs:element name="b" type="xs:string"/><xs:element name="c" type="xs:string"/></xs:all></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element></xs:schema>`
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="row" minOccurs="0" maxOccurs="unbounded"><xs:complexType><xs:all><xs:element name="a" type="xs:string"/><xs:element name="b" type="xs:string"/><xs:element name="c" type="xs:string"/></xs:all></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element></xs:schema>`
 	orders := [3][3]string{{"a", "b", "c"}, {"c", "a", "b"}, {"b", "c", "a"}}
 	var doc strings.Builder
 	doc.WriteString("<r>")
@@ -70,7 +73,7 @@ func elementStartAllFixture(tb testing.TB) elementStartFixture {
 	}
 	doc.WriteString("</r>")
 	text := doc.String()
-	return elementStartFixture{name: "required-all", schema: schema, document: text, rejected: []elementStartOpponent{
+	return elementStartFixture{name: "required-all", schema: xsdText, document: text, rejected: []elementStartOpponent{
 		{elementStartMutation(tb, text, "<c>v0</c>", ""), "missing required all child"},
 		{elementStartMutation(tb, text, "</row>", "<a>duplicate</a></row>"), "duplicate all child"},
 	}}
@@ -88,13 +91,10 @@ func elementStartMutation(tb testing.TB, original, old, replacement string) stri
 	return changed
 }
 
-func checkElementStartFixture(tb testing.TB, f elementStartFixture) (*xsd.Engine, *xsd.Session) {
+func checkElementStartFixture(tb testing.TB, f elementStartFixture) (*validate.SessionPool, *validate.Session) {
 	tb.Helper()
-	engine, err := xsd.Compile(xsd.Bytes(f.name+".xsd", []byte(f.schema)))
-	if err != nil {
-		tb.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := validate.NewSessionPool(compileSources(tb, schema.Options{}, source.Bytes(f.name+".xsd", []byte(f.schema))))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func checkElementStartFixture(tb testing.TB, f elementStartFixture) (*xsd.Engine
 			tb.Fatalf("reuse after %s: %v", f.name, err)
 		}
 	}
-	return engine, session
+	return pool, session
 }
 
 func BenchmarkSessionElementStartUniqueSimple(b *testing.B) {
@@ -151,8 +151,8 @@ func BenchmarkSessionElementStartAll(b *testing.B) {
 // One operation is the complete rejected-document/valid-document reuse pair.
 func BenchmarkSessionElementStartRecoveryPair(b *testing.B) {
 	fixture := elementStartAllFixture(b)
-	engine, _ := checkElementStartFixture(b, fixture)
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxErrors: 1})
+	pool, _ := checkElementStartFixture(b, fixture)
+	session, err := pool.NewSession(validate.Options{MaxErrors: 1})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -190,23 +190,20 @@ func BenchmarkSessionElementStartVocabularyBeyondNameCache(b *testing.B) {
 
 func benchmarkSessionElementStartVocabulary(b *testing.B, names int) {
 	b.Helper()
-	var schema, doc strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:choice maxOccurs="unbounded">`)
+	var xsdText, doc strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:choice maxOccurs="unbounded">`)
 	for i := range names {
-		fmt.Fprintf(&schema, `<xs:element name="element%d"><xs:complexType><xs:attribute name="attribute%d" type="xs:string"/></xs:complexType></xs:element>`, i, i)
+		fmt.Fprintf(&xsdText, `<xs:element name="element%d"><xs:complexType><xs:attribute name="attribute%d" type="xs:string"/></xs:complexType></xs:element>`, i, i)
 	}
-	schema.WriteString(`</xs:choice></xs:complexType></xs:element></xs:schema>`)
+	xsdText.WriteString(`</xs:choice></xs:complexType></xs:element></xs:schema>`)
 	doc.WriteString("<r>")
 	for i := range 16 * names {
 		fmt.Fprintf(&doc, `<element%d attribute%d="v"/>`, i%names, i%names)
 	}
 	doc.WriteString("</r>")
 	document := doc.String()
-	engine, err := xsd.Compile(xsd.Bytes("wide.xsd", []byte(schema.String())))
-	if err != nil {
-		b.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("wide.xsd", []byte(xsdText.String()))))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		b.Fatal(err)
 	}

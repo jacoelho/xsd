@@ -1,11 +1,13 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 func BenchmarkSessionValidateFixedSimpleValues(b *testing.B) {
@@ -21,16 +23,13 @@ func BenchmarkSessionValidateFixedSimpleValues(b *testing.B) {
 		{typ: "gDay", lexical: "---02+14:00"},
 	} {
 		b.Run(test.typ, func(b *testing.B) {
-			schema := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+			xsdText := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root"><xs:complexType><xs:sequence>
     <xs:element name="item" type="xs:%s" fixed="%s" maxOccurs="unbounded"/>
   </xs:sequence></xs:complexType></xs:element>
 </xs:schema>`, test.typ, test.lexical)
-			engine, err := xsd.Compile(xsd.Bytes("fixed-values.xsd", []byte(schema)))
-			if err != nil {
-				b.Fatal(err)
-			}
-			session, err := engine.NewSession(xsd.ValidateOptions{})
+			pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("fixed-values.xsd", []byte(xsdText))))
+			session, err := pool.NewSession(validate.Options{})
 			if err != nil {
 				b.Fatal(err)
 			}

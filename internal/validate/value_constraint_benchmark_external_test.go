@@ -1,11 +1,13 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 func BenchmarkSessionValidateChangedTypeConstraint(b *testing.B) {
@@ -21,15 +23,12 @@ func BenchmarkSessionValidateChangedTypeConstraint(b *testing.B) {
 			{name: "source-pattern", lexical: "01", facet: `<xs:pattern value="01"/>`},
 		} {
 			b.Run(constraint+"/"+test.name, func(b *testing.B) {
-				source := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+				src := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Actual"><xs:restriction base="xs:int">%s</xs:restriction></xs:simpleType>
   <xs:element name="root" type="xs:int" %s="%s"/>
 </xs:schema>`, test.facet, constraint, test.lexical)
-				engine, err := xsd.Compile(xsd.Bytes("constraint.xsd", []byte(source)))
-				if err != nil {
-					b.Fatal(err)
-				}
-				session, err := engine.NewSession(xsd.ValidateOptions{})
+				pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("constraint.xsd", []byte(src))))
+				session, err := pool.NewSession(validate.Options{})
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -64,16 +63,13 @@ func BenchmarkSessionValidateChangedTypeQualifiedConstraint(b *testing.B) {
 			{name: "string-union/missing", declared: "StringFirst"},
 		} {
 			b.Run(constraint+"/"+test.name, func(b *testing.B) {
-				source := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:value">
+				src := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:value">
   <xs:simpleType name="StringFirst"><xs:union memberTypes="xs:string xs:QName"/></xs:simpleType>
   <xs:simpleType name="Actual"><xs:restriction base="xs:QName"><xs:enumeration value="p:x"/></xs:restriction></xs:simpleType>
   <xs:element name="root" type="%s" %s="p:x"/>
 </xs:schema>`, test.declared, constraint)
-				engine, err := xsd.Compile(xsd.Bytes("qualified-constraint.xsd", []byte(source)))
-				if err != nil {
-					b.Fatal(err)
-				}
-				session, err := engine.NewSession(xsd.ValidateOptions{})
+				pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("qualified-constraint.xsd", []byte(src))))
+				session, err := pool.NewSession(validate.Options{})
 				if err != nil {
 					b.Fatal(err)
 				}

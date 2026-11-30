@@ -1,21 +1,18 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func BenchmarkSessionValidateChildSelectionRecovery(b *testing.B) {
 	const schemaText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="row" type="xs:string" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schemaText)))
-	if err != nil {
-		b.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{MaxErrors: 200})
+	pool := validate.NewSessionPool(compileSchema(b, schemaText))
+	session, err := pool.NewSession(validate.Options{MaxErrors: 200})
 	if err != nil {
 		b.Fatal(err)
 	}

@@ -1,11 +1,13 @@
-package xsd_test
+package validate_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 )
 
 func BenchmarkSessionValidateQualifiedSimpleValues(b *testing.B) {
@@ -24,17 +26,14 @@ func BenchmarkSessionValidateQualifiedSimpleValues(b *testing.B) {
 		},
 	} {
 		b.Run(test.name, func(b *testing.B) {
-			schema := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+			xsdText := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 %s
 <xs:element name="root"><xs:complexType><xs:sequence>
   <xs:element name="item" type="%s" maxOccurs="unbounded"/>
 </xs:sequence></xs:complexType></xs:element>
 </xs:schema>`, test.declaration, test.typ)
-			engine, err := xsd.Compile(xsd.Bytes("qualified-values.xsd", []byte(schema)))
-			if err != nil {
-				b.Fatal(err)
-			}
-			session, err := engine.NewSession(xsd.ValidateOptions{})
+			pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("qualified-values.xsd", []byte(xsdText))))
+			session, err := pool.NewSession(validate.Options{})
 			if err != nil {
 				b.Fatal(err)
 			}

@@ -1,16 +1,18 @@
-package xsd_test
+package validate_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func BenchmarkSessionValidateXSIHintIdentity(b *testing.B) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <xs:element name="root">
     <xs:complexType><xs:sequence>
@@ -25,11 +27,8 @@ func BenchmarkSessionValidateXSIHintIdentity(b *testing.B) {
 </xs:schema>`
 	const document = `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><key uri="one.xsd"/><ref xsi:noNamespaceSchemaLocation="&#x9;one.xsd&#xA;"/></root>`
 	const unequal = `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><key uri="one.xsd"/><ref xsi:noNamespaceSchemaLocation="other.xsd"/></root>`
-	engine, err := xsd.Compile(xsd.Bytes("hint-identity.xsd", []byte(schema)))
-	if err != nil {
-		b.Fatal(err)
-	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("hint-identity.xsd", []byte(xsdText))))
+	session, err := pool.NewSession(validate.Options{})
 	if err != nil {
 		b.Fatal(err)
 	}
