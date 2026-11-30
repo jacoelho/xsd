@@ -98,7 +98,6 @@ func ParseSchemaRootForTest(data []byte, limits Limits) (*SchemaNode, error) {
 	return doc.root, nil
 }
 
-// retainedNodeCount returns the number of semantic nodes in the tree under n.
 func retainedNodeCount(n *schemaNode) int {
 	count := 1
 	for _, child := range n.children {
@@ -186,7 +185,6 @@ type (
 	SimpleType        = simpleType
 	ValueConstraint   = valueConstraint
 	Wildcard          = wildcardRuntime
-	WildcardMode      = wildcardMode
 )
 
 var (

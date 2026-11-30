@@ -31,28 +31,30 @@ func TestSchemaParseStateDiscardsSchemaTextAfterAdmission(t *testing.T) {
 	}
 }
 
-func TestNormalizeSchemaAttributeUsesExpandedNamespaceDeclarationIdentity(t *testing.T) {
+func TestNormalizeSchemaAttributeKeepsOnlyAttributesSchemaAdmissionReads(t *testing.T) {
 	t.Parallel()
 
-	declaration, ok := normalizeSchemaAttribute(
-		xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSchema},
-		xml.Name{Space: vocab.XMLNSNamespaceURI, Local: "p"},
-		"xmlns",
-	)
-	if ok || declaration != (schemaAttribute{}) {
-		t.Fatalf("expanded namespace declaration = (%+v, %v), want omitted", declaration, ok)
+	element := xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSchema}
+	tests := []struct {
+		name xml.Name
+		kept bool
+	}{
+		{name: xml.Name{Local: vocab.XSDAttrID}, kept: true},
+		{name: xml.Name{Space: vocab.XMLNamespaceURI, Local: vocab.XMLAttrLang}, kept: true},
+		{name: xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDAttrID}, kept: true},
+		{name: xml.Name{Space: vocab.XMLNSNamespaceURI, Local: "p"}},
+		{name: xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}},
+		{name: xml.Name{Space: "urn:vendor", Local: "p"}},
 	}
-
-	ordinary, ok := normalizeSchemaAttribute(
-		xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSchema},
-		xml.Name{Space: vocab.XMLNSPrefix, Local: "p"},
-		"relative-value",
-	)
-	if !ok {
-		t.Fatal("ordinary attribute in relative namespace was treated as a declaration")
-	}
-	if ordinary.Name != (xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}) || ordinary.Value != "relative-value" {
-		t.Fatalf("ordinary relative-namespace attribute = %+v, want preserved expanded name/value", ordinary)
+	for _, tt := range tests {
+		got, ok := normalizeSchemaAttribute(element, tt.name, "value")
+		want := schemaAttribute{}
+		if tt.kept {
+			want = schemaAttribute{Name: tt.name, Value: "value"}
+		}
+		if ok != tt.kept || got != want {
+			t.Errorf("normalizeSchemaAttribute(%v) = (%+v, %v), want (%+v, %v)", tt.name, got, ok, want, tt.kept)
+		}
 	}
 }
 

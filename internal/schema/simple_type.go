@@ -43,8 +43,8 @@ func simpleTypeByID(types []simpleType, id SimpleTypeID) (*simpleType, bool) {
 	return &types[id], true
 }
 
-// missingSimpleTypeLocalName returns the local name used for unavailable types.
-func missingSimpleTypeLocalName() string { return "missing" }
+// missingSimpleTypeLocalName is the local name of the unavailable-type sentinel.
+const missingSimpleTypeLocalName = "missing"
 
 // missingSimpleType creates the unavailable-type sentinel. Missing keeps it
 // unavailable to every caller; its value record is a collapsed xs:string

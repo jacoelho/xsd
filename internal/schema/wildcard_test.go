@@ -101,7 +101,7 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name:    "invalid mode",
-			in:      wildcardRuntime{Mode: wildcardMode(99), Process: processStrict},
+			in:      wildcardRuntime{Mode: WildcardMode(99), Process: processStrict},
 			wantErr: "wildcard has invalid mode",
 		},
 		{

@@ -12,9 +12,9 @@ func TestValidateBuiltinDeclarationCounts(t *testing.T) {
 	t.Parallel()
 
 	valid := builtinDeclarationCounts{
-		SimpleTypes:      builtinSimpleTypeCount(),
+		SimpleTypes:      int(builtinSchemaSimpleTypeCount),
 		Attributes:       4,
-		ComplexTypes:     builtinComplexTypeCount(),
+		ComplexTypes:     builtinComplexTypeDeclarationCount,
 		Wildcards:        1,
 		AttributeUseSets: 1,
 		Models:           1,

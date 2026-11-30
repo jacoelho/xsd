@@ -21,8 +21,8 @@ func TestMissingSimpleType(t *testing.T) {
 		got.spec.Base != value.BuiltinType(value.PrimitiveString) || got.spec.ListItem != value.NoType {
 		t.Fatalf("missingSimpleType().spec = %+v", got.spec)
 	}
-	if missingSimpleTypeLocalName() != "missing" {
-		t.Fatalf("MissingSimpleTypeLocalName() = %q", missingSimpleTypeLocalName())
+	if missingSimpleTypeLocalName != "missing" {
+		t.Fatalf("MissingSimpleTypeLocalName() = %q", missingSimpleTypeLocalName)
 	}
 }
 

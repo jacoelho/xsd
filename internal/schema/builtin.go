@@ -45,11 +45,6 @@ func builtinSchemaLocationTypeSpec() value.TypeSpec {
 	return value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)}
 }
 
-// builtinAnyTypeLocalName returns the fixed local name for xs:anyType.
-func builtinAnyTypeLocalName() string {
-	return vocab.XSDValueAnyType
-}
-
 // builtinAnyTypeWildcard returns the lax ##any wildcard that xs:anyType uses
 // for both its attribute wildcard and its content particle.
 func builtinAnyTypeWildcard() wildcardRuntime {
@@ -118,17 +113,6 @@ type builtinDeclarationCounts struct {
 
 const builtinComplexTypeDeclarationCount = 1
 
-// builtinSimpleTypeCount returns the number of fixed value-program type IDs
-// represented by schema declaration records.
-func builtinSimpleTypeCount() int {
-	return int(builtinSchemaSimpleTypeCount)
-}
-
-// builtinComplexTypeCount returns the number of fixed complex declarations.
-func builtinComplexTypeCount() int {
-	return builtinComplexTypeDeclarationCount
-}
-
 // builtinGlobalTypeCount returns the number of fixed global type bindings.
 func builtinGlobalTypeCount() int {
 	return int(value.BuiltinTypeCount) + builtinComplexTypeDeclarationCount
@@ -137,7 +121,7 @@ func builtinGlobalTypeCount() int {
 // validateBuiltinDeclarationCounts validates the required fixed declaration
 // cardinalities seeded into every schema build.
 func validateBuiltinDeclarationCounts(counts builtinDeclarationCounts) error {
-	if counts.SimpleTypes < builtinSimpleTypeCount() ||
+	if counts.SimpleTypes < int(builtinSchemaSimpleTypeCount) ||
 		counts.Attributes < len(builtinXSIAttributes) ||
 		counts.ComplexTypes < builtinComplexTypeDeclarationCount ||
 		counts.Wildcards == 0 ||

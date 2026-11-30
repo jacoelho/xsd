@@ -17,9 +17,6 @@ func checkNotationTypeUse(build *schemaBuild, id SimpleTypeID) error {
 	if build.simpleTypeUnavailable[id] {
 		return nil
 	}
-	if build.valueBuilder == nil {
-		return newBuildDefect("NOTATION use has no value builder")
-	}
 	bare, ok := build.valueBuilder.NotationWithoutEnumeration(id)
 	if !ok {
 		return newBuildDefect("NOTATION use has no completed value definition")

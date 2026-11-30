@@ -99,17 +99,23 @@ func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []
 	return out, nil
 }
 
+// normalizeSchemaAttribute returns the attribute schema admission reads, or
+// false for one it does not: a namespace declaration, which belongs to the
+// namespace frame of xmlstream.Reader.Start, and an attribute of a namespace
+// other than the XSD and XML ones, which no schema rule reads.
 func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttribute, bool) {
-	// Namespace declarations are consumed by xmlstream.Reader.Start and belong
-	// to the namespace frame, not the schema component's attribute vocabulary.
-	if xmlstream.IsExpandedNamespaceName(name) {
+	switch name.Space {
+	case "":
+		if schemaAttributeCollapses(element, name.Local) {
+			value = lex.CollapseXMLWhitespace(value)
+		}
+	case vocab.XMLNamespaceURI:
+		if name.Local == vocab.XMLAttrBase {
+			value = lex.CollapseXMLWhitespace(value)
+		}
+	case vocab.XSDNamespaceURI:
+	default:
 		return schemaAttribute{}, false
-	}
-	if (name.Space == vocab.XMLNamespaceURI && name.Local == vocab.XMLAttrBase) ||
-		(name.Space == "" && schemaAttributeCollapses(element, name.Local)) {
-		value = lex.CollapseXMLWhitespace(value)
-	} else if name.Space != "" {
-		value = lex.ReplaceXMLWhitespace(value)
 	}
 	return schemaAttribute{Name: name, Value: value}, true
 }

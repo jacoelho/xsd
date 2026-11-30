@@ -49,9 +49,9 @@ const (
 )
 
 // childContentFor classifies the content of the XSD element named local in
-// placement, whose parent is named parent, and selects the childOrder of an
-// ordered content. Only XSD-namespace elements reach it.
-func childContentFor(local string, placement schemaElementPlacement, parent xml.Name) (childContent, *childOrder) {
+// placement and selects the childOrder of an ordered content. Only
+// XSD-namespace elements reach it.
+func childContentFor(local string, placement schemaElementPlacement) (childContent, *childOrder) {
 	if placement == schemaPlacementReference {
 		return childContentAnnotationOnly, nil
 	}
@@ -66,7 +66,7 @@ func childContentFor(local string, placement schemaElementPlacement, parent xml.
 	if isFacetLocal(local) {
 		return childContentAnnotationOnly, nil
 	}
-	return childContentOrdered, childOrderFor(local, parent)
+	return childContentOrdered, childOrderFor(local, placement)
 }
 
 // schemaIDs is the set of id attribute values one schema document declares.
@@ -100,11 +100,11 @@ type typedSchemaParseState struct {
 	parser   *xmlstream.Reader
 	doc      *schemaDocument
 	patterns *schemaPatterns
+	ids      schemaIDs
+	stack    []typedSchemaParseFrame
 	// syntax is the start tag under admission, read only until start
 	// returns. It lives here because admission lets its address escape.
 	syntax schemaSyntaxNode
-	ids    schemaIDs
-	stack  []typedSchemaParseFrame
 	limits Limits
 	nodes  int
 }
@@ -200,9 +200,8 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 		opaque:    opaque,
 	}
 	if start.Name.Space == vocab.XSDNamespaceURI {
-		parentName := typedParentName(parent)
-		frame.placement = schemaElementPlacementOf(&s.syntax, parentName)
-		frame.content, frame.order = childContentFor(start.Name.Local, frame.placement, parentName)
+		frame.placement = schemaElementPlacementOf(&s.syntax, typedParentName(parent))
+		frame.content, frame.order = childContentFor(start.Name.Local, frame.placement)
 	}
 	return s.admitTypedFrame(frame)
 }

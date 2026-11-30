@@ -545,9 +545,11 @@ func compareSubstitutionEntry(a, b substitutionEntry) int {
 	if order := compareQName(a.name, b.name); order != 0 {
 		return order
 	}
-	return int64Compare(int64(a.member), int64(b.member))
+	return cmp.Compare(a.member, b.member)
 }
 
+// compareQName is written out because cmp.Compare puts it past the inlining
+// budget, and MemberByName calls it per probe of a validation lookup.
 func compareQName(a, b QName) int {
 	if a.Namespace < b.Namespace {
 		return -1
@@ -559,16 +561,6 @@ func compareQName(a, b QName) int {
 		return -1
 	}
 	if a.Local > b.Local {
-		return 1
-	}
-	return 0
-}
-
-func int64Compare(a, b int64) int {
-	if a < b {
-		return -1
-	}
-	if a > b {
 		return 1
 	}
 	return 0

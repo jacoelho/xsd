@@ -5,7 +5,6 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/uriref"
 	"github.com/jacoelho/xsd/internal/vocab"
-	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -23,13 +22,12 @@ func schemaLexicalAttributeSyntax(n *schemaSyntaxNode, name string) lexicalAttri
 func checkSchemaAttributesSyntax(n *schemaSyntaxNode, placement schemaElementPlacement, admitted startTagAttributes) error {
 	for _, attr := range n.Attrs {
 		var err error
-		switch {
-		case xmlstream.IsExpandedNamespaceName(attr.Name):
-		case attr.Name.Space == "":
+		switch attr.Name.Space {
+		case "":
 			err = checkSchemaAttributeSyntax(n, attr, placement, admitted)
-		case attr.Name.Space == vocab.XSDNamespaceURI:
+		case vocab.XSDNamespaceURI:
 			err = schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "schema namespace attribute "+diagnostictext.Quote(attr.Name.Local)+" is not allowed")
-		case attr.Name.Space == vocab.XMLNamespaceURI:
+		case vocab.XMLNamespaceURI:
 			err = admitXMLAttribute(n, attr, admitted.values)
 		}
 		if err != nil {

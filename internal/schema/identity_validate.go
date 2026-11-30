@@ -1,7 +1,5 @@
 package schema
 
-import "errors"
-
 // validateIdentityConstraints validates canonical identity-constraint metadata.
 func validateIdentityConstraints(names *nameTable, identities []identityConstraintSpec) error {
 	if names == nil {
@@ -78,24 +76,10 @@ func validateIdentityConstraintKind(identities []identityConstraintSpec, ic iden
 		}
 		return nil
 	case IdentityKeyRef:
-		return validateIdentityKeyRef(identities, ic)
+		return checkKeyrefReference(identities, ic)
 	default:
 		return newBuildDefect("identity constraint has invalid kind")
 	}
-}
-
-func validateIdentityKeyRef(identities []identityConstraintSpec, ic identityConstraintSpec) error {
-	if !validIdentityConstraintID(ic.Refer, len(identities)) {
-		return newBuildDefect("keyref identity constraint references invalid key")
-	}
-	ref := identities[ic.Refer]
-	if ref.Kind == IdentityKeyRef {
-		return errors.New("keyref identity constraint references keyref")
-	}
-	if len(ic.Fields) != len(ref.Fields) {
-		return errors.New("keyref identity constraint field count differs from refer")
-	}
-	return nil
 }
 
 func validateIdentitySelectorPaths(names *nameTable, paths []identityPath) error {

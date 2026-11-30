@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/xml"
 	"errors"
-	"maps"
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
@@ -343,8 +342,7 @@ func (l *schemaSetLoader) follow(request schemaReferenceRequest, queue *[]schema
 // keys are distinct documents even when their bytes are identical (Structures
 // 1.1 §4.2.3), so their global components conflict under sch-props-correct.2.
 func (l *schemaSetLoader) appendDocuments() {
-	for _, sourceKey := range slices.Sorted(maps.Keys(l.byKey)) {
-		loaded := l.byKey[sourceKey]
+	for _, loaded := range l.byKey {
 		l.documents = append(l.documents, schemaSetDocument{
 			doc:          loaded.doc,
 			viewKey:      loaded.doc.key,
@@ -809,9 +807,6 @@ func validateReferenceTarget(effectiveTarget string, ref *schemaReference, targe
 
 func (g *loadedSchemaGraph) instantiateTargetContexts() error {
 	references, contexts := g.schemaTargetContextInputs()
-	if contexts.documents == nil {
-		return g.applyDeclaredTargetContexts()
-	}
 	if err := g.seedTargetContexts(&contexts); err != nil {
 		return err
 	}
@@ -826,16 +821,6 @@ func (g *loadedSchemaGraph) instantiateTargetContexts() error {
 	}
 
 	return g.applyTargetContexts(contexts)
-}
-
-func (g *loadedSchemaGraph) applyDeclaredTargetContexts() error {
-	if limit := g.limits.MaxSchemaTargetContexts; len(g.documents) > limit {
-		return withSchemaCompileLocation(g.documents[limit].doc.root, xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema target contexts exceed MaxSchemaTargetContexts", nil))
-	}
-	for i := range g.documents {
-		g.documents[i].effectiveTargetNS = g.documents[i].doc.defaults.TargetNamespace
-	}
-	return nil
 }
 
 func (g *loadedSchemaGraph) seedTargetContexts(contexts *schemaTargetContexts) error {
@@ -864,7 +849,10 @@ func (g *loadedSchemaGraph) seedUnassignedTargetContexts(contexts *schemaTargetC
 }
 
 func (g *loadedSchemaGraph) schemaTargetContextInputs() ([]resolvedSchemaReference, schemaTargetContexts) {
-	builder := schemaTargetContextInputBuilder{graph: g}
+	builder := schemaTargetContextInputBuilder{
+		graph:    g,
+		contexts: newSchemaTargetContexts(g.documents, g.limits.MaxSchemaTargetContexts, g.limits.MaxSchemaInstantiatedNodes),
+	}
 	for i, document := range g.documents {
 		builder.addDocument(i, document.doc)
 	}
@@ -882,9 +870,7 @@ func (b *schemaTargetContextInputBuilder) addDocument(index int, doc *schemaDocu
 	for _, ref := range doc.references {
 		b.addReference(ref)
 	}
-	if b.contexts.documents != nil {
-		b.contexts.documents[index].references = resolvedSchemaReferenceSpan{start: start, count: len(b.references) - start}
-	}
+	b.contexts.documents[index].references = resolvedSchemaReferenceSpan{start: start, count: len(b.references) - start}
 }
 
 func (b *schemaTargetContextInputBuilder) addReference(ref schemaReference) {
@@ -894,9 +880,6 @@ func (b *schemaTargetContextInputBuilder) addReference(ref schemaReference) {
 	loaded := b.graph.byKey[ref.target]
 	if loaded.doc == nil {
 		return
-	}
-	if b.contexts.documents == nil {
-		b.contexts = newSchemaTargetContexts(b.graph.documents, b.graph.limits.MaxSchemaTargetContexts, b.graph.limits.MaxSchemaInstantiatedNodes)
 	}
 	target := loaded.index
 	b.references = append(b.references, resolvedSchemaReference{
@@ -967,7 +950,7 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) e
 
 func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {
 	namespace := name.Space
-	if ctx != nil && namespace == "" && ctx.adoptedTarget {
+	if namespace == "" && ctx.adoptedTarget {
 		namespace = ctx.effectiveTargetNS
 	}
 	return namespace
@@ -975,9 +958,6 @@ func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {
 
 func checkReferenceNamespace(ctx *schemaSetDocument, n *schemaNode, name xml.Name) (string, error) {
 	namespace := effectiveReferenceNamespace(ctx, name)
-	if ctx == nil {
-		return namespace, nil
-	}
 	// Adopted WG correction 1890 (I-006 in docs/spec/INTERPRETATIONS.md)
 	// exempts these namespaces from import licensing;
 	// ordinary component lookup still owns kind, existence and source authority.

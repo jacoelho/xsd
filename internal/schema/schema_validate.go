@@ -308,7 +308,7 @@ func validateRuntimeWildcards(rt *schemaValidation) error {
 
 func validateRuntimeAttributeUseSets(rt *schemaValidation) error {
 	for i := range rt.build.AttributeUseSets {
-		if err := validateAttributeUseSetRuntime(rt, attributeUseSetID(i), rt.build.AttributeUseSets[i]); err != nil {
+		if err := validateAttributeUseSetRuntime(rt, rt.build.AttributeUseSets[i]); err != nil {
 			return err
 		}
 	}
@@ -366,7 +366,7 @@ func validateMissingSimpleType(rt *schemaValidation) error {
 }
 
 func missingSimpleTypeID(rt *schemaValidation) (SimpleTypeID, error) {
-	missingName, hasMissingName := rt.build.Names.LookupQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName())
+	missingName, hasMissingName := rt.build.Names.LookupQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
 	sentinel := missingSimpleType(missingName)
 	expected := sentinel.decl
 	expected.Scope = declarationScopeNonGlobal
@@ -604,9 +604,6 @@ func validateSimpleType(rt *schemaValidation, id SimpleTypeID, st simpleType) er
 	if !validSimpleFinalMask(st.Final) {
 		return xsderrors.InternalInvariant("simple type final mask contains invalid derivation", nil)
 	}
-	if rt.build.valueBuilder == nil {
-		return xsderrors.InternalInvariant("simple type has no value builder", nil)
-	}
 	if _, ok := rt.build.valueBuilder.InputRequirements(id); !ok {
 		return xsderrors.InternalInvariant("simple type has no admitted value definition", nil)
 	}
@@ -628,7 +625,7 @@ func validateComplexTypeRecord(build *schemaBuild, id ComplexTypeID, ct complexT
 	return nil
 }
 
-func validateAttributeUseSetRuntime(rt *schemaValidation, _ attributeUseSetID, set attributeUseSet) error {
+func validateAttributeUseSetRuntime(rt *schemaValidation, set attributeUseSet) error {
 	if set.Wildcard != NoWildcard && !validWildcardID(set.Wildcard, len(rt.build.Wildcards)) {
 		return xsderrors.InternalInvariant("attribute use set references invalid wildcard", nil)
 	}
@@ -675,13 +672,4 @@ func validateValueConstraintRuntime(rt *schemaValidation, vc *valueConstraint, e
 		return auditError(label, err)
 	}
 	return nil
-}
-
-// ValueConstraintComplexType returns compiler-owned value-constraint metadata.
-func (rt *schemaBuild) ValueConstraintComplexType(id ComplexTypeID) (valueConstraintComplexType, bool) {
-	ct, ok := complexTypeByID(rt.ComplexTypes, id)
-	if !ok {
-		return valueConstraintComplexType{}, false
-	}
-	return newValueConstraintComplexTypeForComplexType(*ct), true
 }

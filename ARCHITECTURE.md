@@ -424,11 +424,14 @@ namespace and the binding of each prefix those values spell
 identifiers consumed outside their package: for schema the published read
 surface plus `Compile` and `Options`, and `NormalizeOptions` and `Limits`,
 which only the documentation contract test
-`tests/resource_limits_doc_test.go` consumes. Types in exported signatures stay exported; everything
-else is unexported; external test packages reach internals
-only through aliases in `export_test.go`. Fixed-value comparison, for attributes
-and elements, is owned by `internal/validate` (`fixedValueEqual`, value space,
-identity required).
+`tests/resource_limits_doc_test.go` consumes. Types in exported signatures
+stay exported; everything else is unexported; external test packages reach
+internals only through aliases in `export_test.go`. Comparison of an instance value with a
+fixed value, for attributes and elements, is owned by `internal/validate`
+(`fixedValueEqual`, value space, identity required). Comparison of a derived
+fixed constraint with its base is owned by `internal/schema`
+(`fixedValueConstraintEqual`: value space when both are typed, their strings
+otherwise).
 
 Contracts `internal/validate` relies on:
 
@@ -952,7 +955,8 @@ Compilation flow:
    before resolver invocation; loading follows every include/import edge, so
    read, parse and source-limit failures of a document behind an invalid edge
    are reported by the tier rules ahead of the edge's compile-tier
-   `schema.reference`. The facade converts its explicit source descriptors and `schema.Compile` bounds their count before any is opened;
+   `schema.reference`. The facade converts its explicit source descriptors and
+   `schema.Compile` bounds their count before any is opened;
    the loader's loaded-document table is the only document-count ledger: a
    document counts once, when it is parsed and registered, so an explicit file
    that is also imported counts once and an unavailable target never counts (the

@@ -209,28 +209,28 @@ func TestValidateIdentityConstraints(t *testing.T) {
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
 				identities[1].Refer = NoIdentityConstraint
 			},
-			wantErr: "keyref identity constraint references invalid key",
+			wantErr: "keyref references missing identity constraint",
 		},
 		{
 			name: "keyref out-of-range refer",
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
 				identities[1].Refer = 99
 			},
-			wantErr: "keyref identity constraint references invalid key",
+			wantErr: "keyref references missing identity constraint",
 		},
 		{
 			name: "keyref references keyref",
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
 				identities[1].Refer = 2
 			},
-			wantErr: "keyref identity constraint references keyref",
+			wantErr: "keyref refer cannot be keyref",
 		},
 		{
 			name: "keyref field count mismatch",
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
 				identities[1].Fields = append(identities[1].Fields, identityAttrField(names["id"]))
 			},
-			wantErr: "keyref identity constraint field count differs from refer",
+			wantErr: "keyref field count does not match referenced key",
 		},
 		{
 			name: "missing selector",

@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"errors"
+
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -64,22 +66,29 @@ func (c *compiler) resolveIdentityConstraintRefer(q QName) (IdentityConstraintID
 	return id, nil
 }
 
-// validateKeyrefReference validates the compile-time reference shape of ic,
-// one of identities: a keyref refers to a key or unique constraint with as
-// many fields. Other kinds have no reference.
+// validateKeyrefReference reports a violation of checkKeyrefReference by ic,
+// one of identities, as a compile diagnostic. Kinds other than keyref have no
+// reference.
 func validateKeyrefReference(identities []identityConstraintSpec, ic identityConstraintSpec) error {
 	if ic.Kind != IdentityKeyRef {
 		return nil
 	}
-	if !validUint32Index(uint32(ic.Refer), len(identities)) {
-		return xsderrors.InternalInvariant("keyref references missing identity constraint", nil)
+	return compileRuleError(xsderrors.CodeSchemaIdentity, "", checkKeyrefReference(identities, ic))
+}
+
+// checkKeyrefReference checks the reference of the keyref ic, one of
+// identities: it refers to a key or unique constraint with as many fields.
+// Compilation and the publication audit both apply it.
+func checkKeyrefReference(identities []identityConstraintSpec, ic identityConstraintSpec) error {
+	if !validIdentityConstraintID(ic.Refer, len(identities)) {
+		return newBuildDefect("keyref references missing identity constraint")
 	}
 	ref := identities[ic.Refer]
 	if ref.Kind == IdentityKeyRef {
-		return xsderrors.Schema(xsderrors.CodeSchemaIdentity, "keyref refer cannot be keyref", nil)
+		return errors.New("keyref refer cannot be keyref")
 	}
 	if len(ic.Fields) != len(ref.Fields) {
-		return xsderrors.Schema(xsderrors.CodeSchemaIdentity, "keyref field count does not match referenced key", nil)
+		return errors.New("keyref field count does not match referenced key")
 	}
 	return nil
 }

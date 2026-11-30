@@ -5,7 +5,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// SchemaBuild is compiler-owned mutable schema state. PublishSchema is the
+// schemaBuild is compiler-owned mutable schema state. publishSchema is the
 // only supported transition to an immutable validation Schema.
 type schemaBuild struct {
 	GlobalAttributes map[QName]AttributeID
@@ -71,7 +71,7 @@ func (c *droppedSimpleTypeCharges) add(builder *value.Builder, id SimpleTypeID) 
 
 // schemaProgram is the immutable validation representation produced by one
 // successful publication. It contains only data consumed after compilation;
-// compiler records and provenance stay in SchemaBuild until sealing succeeds.
+// compiler records and provenance stay in schemaBuild until sealing succeeds.
 type schemaProgram struct {
 	DiagnosticNames  diagnosticNames
 	GlobalElements   map[QName]ElementID

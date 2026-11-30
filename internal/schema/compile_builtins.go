@@ -101,7 +101,7 @@ func (c *compiler) addBuiltinAnyType() error {
 	if err != nil {
 		return err
 	}
-	q, err := c.rt.internQName(vocab.XSDNamespaceURI, builtinAnyTypeLocalName())
+	q, err := c.rt.internQName(vocab.XSDNamespaceURI, vocab.XSDValueAnyType)
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func (c *compiler) missingSimpleType() (SimpleTypeID, error) {
 	if c.missingSimple != NoSimpleType {
 		return c.missingSimple, nil
 	}
-	q, err := c.rt.internQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName())
+	q, err := c.rt.internQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
 	if err != nil {
 		return NoSimpleType, err
 	}

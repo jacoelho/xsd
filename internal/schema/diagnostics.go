@@ -94,7 +94,7 @@ type ContentExpectation struct {
 	Name              ExpandedName
 	ExcludedNamespace string
 	Namespaces        []string
-	WildcardMode      wildcardMode
+	WildcardMode      WildcardMode
 	IsWildcard        bool
 	MoreNamespaces    bool
 }
@@ -192,12 +192,12 @@ func (p *contentExpectationProjection) result() ContentExpectations {
 	return out
 }
 
-// contentExpectationPurpose selects the failure being explained.
-type contentExpectationPurpose uint8
+// ContentExpectationPurpose selects the failure being explained.
+type ContentExpectationPurpose uint8
 
 const (
 	// ExpectedNextChild explains an unexpected child at the current state.
-	ExpectedNextChild contentExpectationPurpose = iota
+	ExpectedNextChild ContentExpectationPurpose = iota
 	// MissingRequiredContent explains why the current content cannot end.
 	MissingRequiredContent
 )
@@ -207,7 +207,7 @@ const (
 // incomplete content. DFA alternatives retain their existing occurrence guards.
 // At most 256 edges, all terms, and raw substitution entries are inspected.
 // valid distinguishes invalid metadata from a valid state with no alternatives.
-func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose contentExpectationPurpose) (result ContentExpectations, valid bool) {
+func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (result ContentExpectations, valid bool) {
 	if !state.HasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
 		return result, false
 	}
@@ -235,7 +235,7 @@ func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, p
 	return projection.result(), true
 }
 
-func (p *contentExpectationProjection) allContent(model *compiledModelRead, scratch *ContentScratch, purpose contentExpectationPurpose) bool {
+func (p *contentExpectationProjection) allContent(model *compiledModelRead, scratch *ContentScratch, purpose ContentExpectationPurpose) bool {
 	for index, term := range model.All {
 		if !p.spend() {
 			return true
@@ -247,7 +247,7 @@ func (p *contentExpectationProjection) allContent(model *compiledModelRead, scra
 	return true
 }
 
-func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index int, scratch *ContentScratch, purpose contentExpectationPurpose) bool {
+func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index int, scratch *ContentScratch, purpose ContentExpectationPurpose) bool {
 	seen, valid := scratch.allSeen(index)
 	if !valid {
 		return false

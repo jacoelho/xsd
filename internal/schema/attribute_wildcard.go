@@ -4,15 +4,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// schemaAttributeWildcardRuntime supplies compile-time wildcard metadata, stores
-// wildcard values produced by intersection or union, and charges the
-// namespace-list work of comparing wildcards.
-type schemaAttributeWildcardRuntime interface {
-	Wildcard(id WildcardID) (wildcardRuntime, bool)
-	AddWildcard(w wildcardRuntime) (WildcardID, error)
-	SpendWildcardWork(steps int) error
-}
-
 // attributeWildcardBuilder owns compile-time attribute-wildcard construction.
 // Its mode is how local uses and wildcards combine with inherited ones: none
 // declares them without inheriting, extension appends uses and unions
@@ -34,56 +25,56 @@ func newAttributeWildcardBuilder(inherited WildcardID, mode derivationKind) attr
 }
 
 // addGroup merges an attribute group's wildcard into the local declaration.
-func (b *attributeWildcardBuilder) addGroup(rt schemaAttributeWildcardRuntime, id WildcardID) error {
+func (b *attributeWildcardBuilder) addGroup(c *compiler, id WildcardID) error {
 	if id == NoWildcard {
 		return nil
 	}
-	wildcard, err := requiredAttributeWildcard(rt, id)
+	wildcard, err := requiredAttributeWildcard(c, id)
 	if err != nil {
 		return err
 	}
 	process := wildcard.Process
 	if b.wildcard != NoWildcard {
-		current, err := requiredAttributeWildcard(rt, b.wildcard)
+		current, err := requiredAttributeWildcard(c, b.wildcard)
 		if err != nil {
 			return err
 		}
 		process = current.Process
 	}
-	return b.add(rt, id, process)
+	return b.add(c, id, process)
 }
 
 // addAnyAttribute merges a local anyAttribute wildcard into the local
 // declaration.
-func (b *attributeWildcardBuilder) addAnyAttribute(rt schemaAttributeWildcardRuntime, id WildcardID) error {
+func (b *attributeWildcardBuilder) addAnyAttribute(c *compiler, id WildcardID) error {
 	if id == NoWildcard {
 		return nil
 	}
-	wildcard, err := requiredAttributeWildcard(rt, id)
+	wildcard, err := requiredAttributeWildcard(c, id)
 	if err != nil {
 		return err
 	}
-	return b.add(rt, id, wildcard.Process)
+	return b.add(c, id, wildcard.Process)
 }
 
-func (b *attributeWildcardBuilder) add(rt schemaAttributeWildcardRuntime, id WildcardID, process ProcessContents) error {
+func (b *attributeWildcardBuilder) add(c *compiler, id WildcardID, process ProcessContents) error {
 	if b.wildcard == NoWildcard {
 		b.wildcard = id
 		return nil
 	}
-	current, err := requiredAttributeWildcard(rt, b.wildcard)
+	current, err := requiredAttributeWildcard(c, b.wildcard)
 	if err != nil {
 		return err
 	}
-	next, err := requiredAttributeWildcard(rt, id)
+	next, err := requiredAttributeWildcard(c, id)
 	if err != nil {
 		return err
 	}
-	intersection, err := intersectWildcard(current, next, process, rt.SpendWildcardWork)
+	intersection, err := intersectWildcard(current, next, process, c.dependencyWork.spend)
 	if err != nil {
 		return wildcardOperationError(err)
 	}
-	intersectionID, err := rt.AddWildcard(intersection)
+	intersectionID, err := c.appendWildcard(intersection)
 	if err != nil {
 		return err
 	}
@@ -92,57 +83,57 @@ func (b *attributeWildcardBuilder) add(rt schemaAttributeWildcardRuntime, id Wil
 }
 
 // finish returns the wildcard produced by the builder's derivation operation.
-func (b *attributeWildcardBuilder) finish(rt schemaAttributeWildcardRuntime) (WildcardID, error) {
+func (b *attributeWildcardBuilder) finish(c *compiler) (WildcardID, error) {
 	switch b.mode {
 	case derivationKindNone:
 		return b.wildcard, nil
 	case derivationKindExtension:
-		return b.finishExtension(rt)
+		return b.finishExtension(c)
 	case derivationKindRestriction:
-		return b.finishRestriction(rt)
+		return b.finishRestriction(c)
 	default:
 		return NoWildcard, xsderrors.InternalInvariant("unknown attribute derivation", nil)
 	}
 }
 
-func (b *attributeWildcardBuilder) finishExtension(rt schemaAttributeWildcardRuntime) (WildcardID, error) {
+func (b *attributeWildcardBuilder) finishExtension(c *compiler) (WildcardID, error) {
 	if b.inheritedWildcard == NoWildcard {
 		return b.wildcard, nil
 	}
 	if b.wildcard == NoWildcard {
 		return b.inheritedWildcard, nil
 	}
-	declared, err := requiredAttributeWildcard(rt, b.wildcard)
+	declared, err := requiredAttributeWildcard(c, b.wildcard)
 	if err != nil {
 		return NoWildcard, err
 	}
-	inherited, err := requiredAttributeWildcard(rt, b.inheritedWildcard)
+	inherited, err := requiredAttributeWildcard(c, b.inheritedWildcard)
 	if err != nil {
 		return NoWildcard, err
 	}
-	union, err := unionWildcard(declared, inherited, declared.Process, rt.SpendWildcardWork)
+	union, err := unionWildcard(declared, inherited, declared.Process, c.dependencyWork.spend)
 	if err != nil {
 		return NoWildcard, wildcardOperationError(err)
 	}
-	return rt.AddWildcard(union)
+	return c.appendWildcard(union)
 }
 
-func (b *attributeWildcardBuilder) finishRestriction(rt schemaAttributeWildcardRuntime) (WildcardID, error) {
+func (b *attributeWildcardBuilder) finishRestriction(c *compiler) (WildcardID, error) {
 	if b.wildcard == NoWildcard {
 		return NoWildcard, nil
 	}
 	if b.inheritedWildcard == NoWildcard {
 		return NoWildcard, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "attribute wildcard restriction requires base wildcard", nil)
 	}
-	declared, err := requiredAttributeWildcard(rt, b.wildcard)
+	declared, err := requiredAttributeWildcard(c, b.wildcard)
 	if err != nil {
 		return NoWildcard, err
 	}
-	inherited, err := requiredAttributeWildcard(rt, b.inheritedWildcard)
+	inherited, err := requiredAttributeWildcard(c, b.inheritedWildcard)
 	if err != nil {
 		return NoWildcard, err
 	}
-	subset, err := wildcardNamespaceSubset(declared, inherited, rt.SpendWildcardWork)
+	subset, err := wildcardNamespaceSubset(declared, inherited, c.dependencyWork.spend)
 	if err != nil {
 		return NoWildcard, err
 	}
@@ -158,8 +149,8 @@ func wildcardOperationError(err error) error {
 	return compileRuleError(xsderrors.CodeSchemaContentModel, "", err)
 }
 
-func requiredAttributeWildcard(rt schemaAttributeWildcardRuntime, id WildcardID) (wildcardRuntime, error) {
-	wildcard, ok := rt.Wildcard(id)
+func requiredAttributeWildcard(c *compiler, id WildcardID) (wildcardRuntime, error) {
+	wildcard, ok := wildcardByID(c.rt.Wildcards, id)
 	if !ok {
 		return wildcardRuntime{}, xsderrors.InternalInvariant("attribute wildcard references missing wildcard", nil)
 	}

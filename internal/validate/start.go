@@ -137,7 +137,7 @@ func validateXSITypeOverride(
 	scratch *schema.TypeDerivationScratch,
 	input xsiTypeOverrideInput,
 ) error {
-	derivation, derived := rt.TypeDerivationWithScratch(input.override, input.declared, scratch)
+	derivation, derived := rt.TypeDerivation(input.override, input.declared, scratch)
 	if !derived {
 		return xsderrors.Validation(xsderrors.CodeValidationType, xsiTypeDerivationMessage(rt, input.override, input.declared), nil)
 	}

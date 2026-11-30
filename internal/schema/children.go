@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"encoding/xml"
 	"slices"
 	"strconv"
 
@@ -304,26 +303,25 @@ var schemaChildOrder = checkedChildOrder(childOrder{
 	Label: "top-level schema",
 })
 
-// childOrderFor returns the content model of the XSD element named local,
-// other than xs:schema, whose parent is named parent, or nil when the element
-// admits only xs:annotation or is never admitted as a parent; childContentFor
-// selects the content model of xs:schema. An element whose parent's
-// content model does not admit it never starts, so parent here is one that
-// admits local.
-func childOrderFor(local string, parent xml.Name) *childOrder {
+// childOrderFor returns the content model of the XSD element named local in
+// placement, other than xs:schema, or nil when the element admits only
+// xs:annotation or is never admitted as a parent; childContentFor selects the
+// content model of xs:schema. An element whose parent's content model does not
+// admit it never starts, so the placement here is one its parent admits.
+func childOrderFor(local string, placement schemaElementPlacement) *childOrder {
 	switch local {
 	case simpleTypeChild:
 		return &simpleTypeChildOrder
 	case restrictionChild:
-		switch parent.Local {
-		case simpleContent:
+		if placement == schemaPlacementSimpleContentDerivation {
 			return &simpleContentRestrictionChildOrder
-		case complexContent:
+		}
+		if placement == schemaPlacementComplexContentDerivation {
 			return &complexContentRestrictionChildOrder
 		}
 		return &simpleRestrictionChildOrder
 	case extensionChild:
-		if parent.Local == simpleContent {
+		if placement == schemaPlacementSimpleContentDerivation {
 			return &simpleContentExtensionChildOrder
 		}
 		return &complexContentExtensionChildOrder

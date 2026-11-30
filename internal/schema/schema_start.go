@@ -130,9 +130,9 @@ func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) 
 	return rt.program.SimpleTypeUnavailable[id], true
 }
 
-// TypeDerivationWithScratch reports how derived derives from base while reusing
+// TypeDerivation reports how derived derives from base while reusing
 // document-local union traversal storage.
-func (rt *Schema) TypeDerivationWithScratch(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
+func (rt *Schema) TypeDerivation(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
 	return rt.program.TypeDerivations.derivation(derived, base, scratch)
 }
 

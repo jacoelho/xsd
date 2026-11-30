@@ -297,16 +297,32 @@ func (r IdentityFieldDispatchReads) At(index int) (IdentityFieldDispatchRead, bo
 	return r.values[index], true
 }
 
-type identitySelectorDispatchIndex struct {
-	exact     map[QName][]IdentitySelectorDispatchRead
-	namespace map[string][]IdentitySelectorDispatchRead
-	any       []IdentitySelectorDispatchRead
+// identityDispatchIndex holds dispatch branches by the final name test of
+// their path: a QName test under its name, prefix:* under its namespace URI,
+// and * in any.
+type identityDispatchIndex[B any] struct {
+	exact     map[QName][]B
+	namespace map[string][]B
+	any       []B
 }
 
-type identityFieldDispatchIndex struct {
-	exact     map[QName][]IdentityFieldDispatchRead
-	namespace map[string][]IdentityFieldDispatchRead
-	any       []IdentityFieldDispatchRead
+func (index *identityDispatchIndex[B]) add(step IdentityStep, branch B, names nameReadView) {
+	if !step.Wildcard {
+		if index.exact == nil {
+			index.exact = make(map[QName][]B)
+		}
+		index.exact[step.Name] = append(index.exact[step.Name], branch)
+		return
+	}
+	if !step.NamespaceSet {
+		index.any = append(index.any, branch)
+		return
+	}
+	if index.namespace == nil {
+		index.namespace = make(map[string][]B)
+	}
+	key := names.Namespace(step.Name.Namespace)
+	index.namespace[key] = append(index.namespace[key], branch)
 }
 
 // IdentityDispatchRead is the immutable identity selector and field index
@@ -316,8 +332,8 @@ type IdentityDispatchRead struct {
 	// programs holds, per constraint ID, the program of an owned constraint
 	// or nil for a detached one.
 	programs            []*IdentityConstraintProgramRead
-	selectors           identitySelectorDispatchIndex
-	elements            identityFieldDispatchIndex
+	selectors           identityDispatchIndex[IdentitySelectorDispatchRead]
+	elements            identityDispatchIndex[IdentityFieldDispatchRead]
 	elementSelf         []IdentityFieldDispatchRead
 	attributeFieldSteps identityAttributeFieldSteps
 }
@@ -358,7 +374,7 @@ func (s *identityAttributeFieldSteps) includeFields(fields []IdentityCompiledFie
 // path can match an attribute of an element at currentDepth. A base depth
 // outside the range matches no attribute field path of any constraint. The
 // range is schema-wide and ignores element names: a base depth inside it must
-// still be checked with [identityPathProgramRead.Matches].
+// still be checked with [IdentityPathProgramRead.Matches].
 //
 // The result satisfies 0 <= from <= to <= currentDepth+1. It is empty
 // (from == to) when no attribute field path can match at currentDepth. to is
@@ -473,7 +489,7 @@ func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint Ide
 		}
 		branch := IdentitySelectorDispatchRead{path: path, constraint: constraint}
 		if step, ok := path.FinalStep(); ok {
-			addIdentitySelectorDispatch(&d.selectors, step, branch, names)
+			d.selectors.add(step, branch, names)
 		} else {
 			d.selectors.any = append(d.selectors.any, branch)
 		}
@@ -485,50 +501,12 @@ func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint Identi
 		for _, path := range field.paths {
 			branch := IdentityFieldDispatchRead{path: path, field: field.field, constraint: constraint}
 			if step, ok := path.FinalStep(); ok {
-				addIdentityFieldDispatch(&d.elements, step, branch, names)
+				d.elements.add(step, branch, names)
 			} else {
 				d.elementSelf = append(d.elementSelf, branch)
 			}
 		}
 	}
-}
-
-func addIdentitySelectorDispatch(index *identitySelectorDispatchIndex, step IdentityStep, branch IdentitySelectorDispatchRead, names nameReadView) {
-	if !step.Wildcard {
-		if index.exact == nil {
-			index.exact = make(map[QName][]IdentitySelectorDispatchRead)
-		}
-		index.exact[step.Name] = append(index.exact[step.Name], branch)
-		return
-	}
-	if !step.NamespaceSet {
-		index.any = append(index.any, branch)
-		return
-	}
-	if index.namespace == nil {
-		index.namespace = make(map[string][]IdentitySelectorDispatchRead)
-	}
-	key := names.Namespace(step.Name.Namespace)
-	index.namespace[key] = append(index.namespace[key], branch)
-}
-
-func addIdentityFieldDispatch(index *identityFieldDispatchIndex, step IdentityStep, branch IdentityFieldDispatchRead, names nameReadView) {
-	if !step.Wildcard {
-		if index.exact == nil {
-			index.exact = make(map[QName][]IdentityFieldDispatchRead)
-		}
-		index.exact[step.Name] = append(index.exact[step.Name], branch)
-		return
-	}
-	if !step.NamespaceSet {
-		index.any = append(index.any, branch)
-		return
-	}
-	if index.namespace == nil {
-		index.namespace = make(map[string][]IdentityFieldDispatchRead)
-	}
-	key := names.Namespace(step.Name.Namespace)
-	index.namespace[key] = append(index.namespace[key], branch)
 }
 
 //nolint:gocognit // Keep ordered field partition construction and bounded publication storage under one owner.

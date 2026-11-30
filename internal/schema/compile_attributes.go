@@ -274,7 +274,7 @@ func (b *attributeUseCompilation) addGroup(child *schemaNode) error {
 }
 
 func (b *attributeUseCompilation) addWildcard(child *schemaNode) error {
-	id, err := b.compiler.compileAttributeWildcard(b.ctx, child)
+	id, err := b.compiler.compileWildcard(b.ctx, child)
 	if err != nil {
 		return err
 	}

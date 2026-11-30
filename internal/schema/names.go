@@ -184,7 +184,7 @@ func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredName
 
 func runtimeNameLocalCapacity() int {
 	return len(requiredRuntimeNames) +
-		builtinSimpleTypeCount() +
+		int(builtinSchemaSimpleTypeCount) +
 		1 // xs:anyType
 }
 

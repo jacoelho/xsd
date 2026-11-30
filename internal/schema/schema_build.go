@@ -19,9 +19,9 @@ func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder
 		GlobalTypes:      make(map[QName]TypeID, builtinGlobalTypeCount()),
 		GlobalIdentities: make(map[QName]IdentityConstraintID),
 		Notations:        make(map[QName]bool),
-		SimpleTypes:      make([]simpleType, 0, builtinSimpleTypeCount()),
+		SimpleTypes:      make([]simpleType, 0, int(builtinSchemaSimpleTypeCount)),
 		Attributes:       make([]attributeDecl, 0, len(builtinXSIAttributes)),
-		ComplexTypes:     make([]complexTypeMetadata, 0, builtinComplexTypeCount()),
+		ComplexTypes:     make([]complexTypeMetadata, 0, builtinComplexTypeDeclarationCount),
 		Wildcards:        make([]wildcardRuntime, 0, 1),
 		AttributeUseSets: make([]attributeUseSet, 0, 1),
 		Models:           make([]contentModelNode, 0, 1),
@@ -38,6 +38,15 @@ func (rt *schemaBuild) lookupQName(ns, local string) (QName, bool) {
 
 func (rt *schemaBuild) complexType(id ComplexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
+}
+
+// ValueConstraintComplexType returns compiler-owned value-constraint metadata.
+func (rt *schemaBuild) ValueConstraintComplexType(id ComplexTypeID) (valueConstraintComplexType, bool) {
+	ct, ok := complexTypeByID(rt.ComplexTypes, id)
+	if !ok {
+		return valueConstraintComplexType{}, false
+	}
+	return newValueConstraintComplexTypeForComplexType(*ct), true
 }
 
 func (rt *schemaBuild) notationDeclared(q QName) bool {
