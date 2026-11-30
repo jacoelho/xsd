@@ -107,7 +107,7 @@ const (
 	XSDAttrSubstitutionGroup    = "substitutionGroup"
 	XSDAttrSystem               = "system"
 	XSDAttrTargetNamespace      = "targetNamespace"
-	XSDAttrType                 = "type" //nolint:goconst // XSD and XLink names are separate namespace vocabulary.
+	XSDAttrType                 = "type" //nolint:goconst // XSD and XSI names are separate namespace vocabulary.
 	XSDAttrUse                  = "use"
 	XSDAttrValue                = "value"
 	XSDAttrVersion              = "version"
