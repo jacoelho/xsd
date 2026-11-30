@@ -77,5 +77,10 @@ func validateEntityLexical(normalized string) error {
 	if err := validateNCNameLexical(normalized); err != nil {
 		return err
 	}
-	return xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, msgUnsupportedEntity, nil)
+	return errUnsupportedEntity
 }
+
+// errUnsupportedEntity is the only unsupported diagnostic that evaluation
+// creates. It reaches union member selection unwrapped, which recognises it
+// by identity; the terminal boundaries classify with xsderrors.IsUnsupported.
+var errUnsupportedEntity = xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, msgUnsupportedEntity, nil)

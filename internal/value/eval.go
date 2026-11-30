@@ -9,7 +9,6 @@ import (
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/xsdregex"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // Value is one validated value-space result. Its typed payload remains
@@ -1329,7 +1328,7 @@ func unionTerminalError(err error) bool {
 }
 
 func rememberUnionError(err, last, unsupported error) (lastErr, unsupportedErr error) {
-	if unsupported == nil && xsderrors.IsUnsupported(err) {
+	if err == errUnsupportedEntity { //nolint:errorlint // Evaluation returns the diagnostic unwrapped (errUnsupportedEntity).
 		unsupported = err
 	}
 	if last == nil {
