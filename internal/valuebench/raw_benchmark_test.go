@@ -77,15 +77,15 @@ func mustBuiltinProgram(tb testing.TB, name string) (*value.Program, bool) {
 
 type admittedNumericFixture struct {
 	name, min, max, input string
-	builtin               value.BuiltinKind
+	integer               bool
 	opponents             []struct{ input, message string }
 }
 
 func admittedNumericFixtures() [3]admittedNumericFixture {
 	return [3]admittedNumericFixture{
-		{name: "NegativePaddedInteger", min: "-0002", max: "-0001", input: "-1", builtin: value.BuiltinInteger,
+		{name: "NegativePaddedInteger", min: "-0002", max: "-0001", input: "-1", integer: true,
 			opponents: []struct{ input, message string }{{"-3", `value "-3" does not satisfy minInclusive "-2"`}, {"0", `value "0" does not satisfy maxInclusive "-1"`}}},
-		{name: "SignedZeroInteger", min: "-0000", max: "+0001", input: "-0000", builtin: value.BuiltinInteger,
+		{name: "SignedZeroInteger", min: "-0000", max: "+0001", input: "-0000", integer: true,
 			opponents: []struct{ input, message string }{{"+0001", ""}, {"-1", `value "-1" does not satisfy minInclusive "0"`}, {"2", `value "2" does not satisfy maxInclusive "1"`}, {"1.0", `value "1.0" is not valid for xs:integer: invalid integer`}}},
 		{name: "LongPaddedDecimal", min: "0", max: "+" + strings.Repeat("0", 1024) + "1.5000", input: "1.5",
 			opponents: []struct{ input, message string }{{"1.5001", `value "1.5001" does not satisfy maxInclusive "1.5"`}}},
@@ -94,7 +94,7 @@ func admittedNumericFixtures() [3]admittedNumericFixture {
 
 func admittedNumericSpec(f admittedNumericFixture) typeText {
 	base := value.BuiltinType(value.PrimitiveDecimal)
-	if f.builtin == value.BuiltinInteger {
+	if f.integer {
 		base, _ = builtinTypeID("integer")
 	}
 	return typeText{

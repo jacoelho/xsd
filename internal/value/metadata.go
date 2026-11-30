@@ -11,7 +11,6 @@ type TypeView struct {
 	Variety        Variety
 	Primitive      PrimitiveKind
 	Whitespace     WhitespaceMode
-	Builtin        BuiltinKind
 	HasEnumeration bool
 }
 
@@ -98,7 +97,6 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 		Variety:        t.variety,
 		Primitive:      t.primitive,
 		Whitespace:     t.whitespace,
-		Builtin:        t.builtin,
 		Base:           t.base,
 		ListItem:       t.listItem,
 		Union:          append([]TypeID(nil), t.union...),

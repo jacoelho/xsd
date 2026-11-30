@@ -761,7 +761,7 @@ func validateNameOrAnyURIText(t *typeDef, text []byte) error {
 
 // validateNameLexicalBytes checks text against the built-in rule of a string
 // type that rawLexicalKind gives rawPlanName, as validateBuiltinDerived does.
-func validateNameLexicalBytes(builtin BuiltinKind, text []byte) error {
+func validateNameLexicalBytes(builtin builtinKind, text []byte) error {
 	switch builtin { //nolint:exhaustive // rawLexicalKind gives rawPlanName to these rules only.
 	case builtinNameLexical:
 		if !lex.IsXMLNameBytes(text) {
@@ -877,7 +877,7 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 	switch t.primitive {
 	case PrimitiveString:
 		switch t.builtin { //nolint:exhaustive // every other built-in rule keeps the typed evaluator.
-		case BuiltinNone:
+		case builtinNoLexical:
 			return rawPlanString
 		case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
 			return rawPlanName
@@ -886,9 +886,9 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 		return rawPlanAnyURI
 	case PrimitiveDecimal:
 		switch t.builtin { //nolint:exhaustive // every other built-in rule belongs to a string type.
-		case BuiltinNone:
+		case builtinNoLexical:
 			return rawPlanDecimal
-		case BuiltinInteger:
+		case builtinIntegerLexical:
 			return rawPlanInteger
 		}
 	case PrimitiveBoolean, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
@@ -1057,7 +1057,7 @@ func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluat
 }
 
 func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
-	return needs == 0 && t.variety == Atomic && t.builtin == BuiltinNone &&
+	return needs == 0 && t.variety == Atomic && t.builtin == builtinNoLexical &&
 		t.carriers == 0 && t.facets.present == 0 &&
 		(t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation)
 }
@@ -1176,7 +1176,7 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 	if err := parseAtomic(value, t, normalized, options.resolver, parseNeeds); err != nil {
 		return err
 	}
-	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == BuiltinInteger) {
+	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == builtinIntegerLexical) {
 		value.canonical = atomicCanonical(t.builtin, &value.atom, normalized)
 	}
 	return nil
@@ -1543,8 +1543,8 @@ func qnameFailure(normalized string) error {
 	return errors.New(msgUnresolvedQName)
 }
 
-func atomicCanonical(builtin BuiltinKind, atom *atomicValue, source string) string {
-	if builtin == BuiltinInteger {
+func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) string {
+	if builtin == builtinIntegerLexical {
 		return atom.decimal.integerCanonicalText()
 	}
 	switch atom.kind {

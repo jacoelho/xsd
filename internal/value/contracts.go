@@ -87,14 +87,14 @@ const (
 
 func (m WhitespaceMode) valid() bool { return m <= WhitespaceCollapse }
 
-// BuiltinKind identifies lexical rules attached to XSD-derived built-ins.
-type BuiltinKind uint8
+// builtinKind identifies lexical rules attached to XSD-derived built-ins.
+type builtinKind uint8
 
 const (
-	// BuiltinNone indicates that no derived builtin lexical rule applies.
-	BuiltinNone BuiltinKind = iota
-	// BuiltinInteger applies integer-family lexical rules.
-	BuiltinInteger
+	// builtinNoLexical indicates that no derived builtin lexical rule applies.
+	builtinNoLexical builtinKind = iota
+	// builtinIntegerLexical applies integer-family lexical rules.
+	builtinIntegerLexical
 	// builtinNameLexical applies xs:Name lexical rules.
 	builtinNameLexical
 	// builtinNCNameLexical applies xs:NCName lexical rules.

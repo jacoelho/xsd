@@ -16,9 +16,9 @@ func skipLeadingZeros[T byteText](s T, start, end int) int {
 
 // validateBuiltinDerived validates normalized against the lexical rule that a
 // built-in simple type layers on its primitive.
-func validateBuiltinDerived(kind BuiltinKind, normalized string) error {
+func validateBuiltinDerived(kind builtinKind, normalized string) error {
 	switch kind {
-	case BuiltinInteger:
+	case builtinIntegerLexical:
 		return validateIntegerLexical(normalized)
 	case builtinNameLexical:
 		return validateXMLNameLexical(normalized)
@@ -30,7 +30,7 @@ func validateBuiltinDerived(kind BuiltinKind, normalized string) error {
 		return validateNMTOKENLexical(normalized)
 	case builtinLanguageLexical:
 		return validateLanguageLexical(normalized)
-	case BuiltinNone:
+	case builtinNoLexical:
 		return nil
 	}
 	return ErrMetadata

@@ -749,13 +749,13 @@ type numericByteCase struct {
 func TestAdmittedNumericBoundNormalization(t *testing.T) {
 	for _, test := range []struct {
 		name, lower, upper string
-		builtin            BuiltinKind
+		builtin            builtinKind
 		cases              []numericByteCase
 	}{
-		{name: "padded-negative-integer", lower: "-00012347", upper: "-00012345", builtin: BuiltinInteger,
+		{name: "padded-negative-integer", lower: "-00012347", upper: "-00012345", builtin: builtinIntegerLexical,
 			cases: []numericByteCase{{input: "-12347"}, {input: "-00012346"}, {input: "-12345"},
 				{input: "-12348", message: "minInclusive"}, {input: "-12344", message: "maxInclusive"}, {input: "-12346"}}},
-		{name: "signed-zero-integer", lower: "-0000", upper: "+0001", builtin: BuiltinInteger,
+		{name: "signed-zero-integer", lower: "-0000", upper: "+0001", builtin: builtinIntegerLexical,
 			cases: []numericByteCase{{input: "-0000"}, {input: "+0001"}, {input: "-1", message: "minInclusive"},
 				{input: "2", message: "maxInclusive"}, {input: "1.0", message: "invalid integer"}, {input: "0"}}},
 		{name: "padded-decimal", lower: "0", upper: "+" + strings.Repeat("0", 1024) + "1.5000",
@@ -768,7 +768,7 @@ func TestAdmittedNumericBoundNormalization(t *testing.T) {
 				t.Fatal(err)
 			}
 			base := BuiltinType(PrimitiveDecimal)
-			if test.builtin == BuiltinInteger {
+			if test.builtin == builtinIntegerLexical {
 				base = builtinInteger
 			}
 			if completeErr := CompleteText(builder, id, TypeText{

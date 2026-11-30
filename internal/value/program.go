@@ -752,7 +752,7 @@ type typeDef struct {
 	variety         Variety
 	primitive       PrimitiveKind
 	whitespace      WhitespaceMode
-	builtin         BuiltinKind
+	builtin         builtinKind
 	carriers        identityCarriers
 	dependencyDepth uint16
 	needsQName      bool

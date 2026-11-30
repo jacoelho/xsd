@@ -185,7 +185,7 @@ func describeValueFailure[T byteText](program *Program, id TypeID, lexical T, pa
 // describeTypeValueFailure describes a failure of lexical as a value of id
 // whose facets were those of t. A type SealKeeping did not keep fails with
 // ErrMetadata whatever evaluation reached before its type lookup, such as the
-// work charge or XML character admission.
+// work charge.
 func describeTypeValueFailure[T byteText](program *Program, id TypeID, t *typeDef, lexical T, parsed *parsedValue, cause error) error {
 	if t.variety == varietyDiscarded {
 		return ErrMetadata
@@ -249,7 +249,7 @@ func diagnosticTypeName(program *Program, id TypeID) string {
 	// A base-less atomic type names its lexical family.
 	builtin := BuiltinType(t.primitive)
 	switch t.builtin {
-	case BuiltinInteger:
+	case builtinIntegerLexical:
 		builtin = builtinInteger
 	case builtinNameLexical:
 		builtin = builtinName
@@ -261,7 +261,7 @@ func diagnosticTypeName(program *Program, id TypeID) string {
 		builtin = builtinLanguage
 	case builtinEntity:
 		builtin = builtinENTITY
-	case BuiltinNone:
+	case builtinNoLexical:
 	}
 	name, _ := BuiltinTypeName(builtin)
 	return "xs:" + name
@@ -471,7 +471,7 @@ func diagnosticCardinalityRules(f *facetProgram) []string {
 	return rules
 }
 
-func diagnosticFacetRules(builtin BuiltinKind, f *facetProgram) []string {
+func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 	rules := diagnosticCardinalityRules(f)
 	if len(f.enumGroups) != 0 {
 		rules = append(rules, "enumeration groups "+diagnosticEnumerationGroups(f.enumGroups))
@@ -506,7 +506,7 @@ func diagnosticBoundName(prefix string, bound *boundValue) string {
 	return prefix + "Inclusive"
 }
 
-func appendDiagnosticBounds(rules []string, builtin BuiltinKind, prefix string, bounds []boundValue) ([]string, bool) {
+func appendDiagnosticBounds(rules []string, builtin builtinKind, prefix string, bounds []boundValue) ([]string, bool) {
 	for i := range bounds {
 		if len(rules) == diagnostictext.MaxAlternatives {
 			return rules, true
@@ -584,7 +584,7 @@ func boundDiagnostic[T byteText](t *typeDef, lexical T, name string, bound *boun
 
 // diagnosticBoundValue renders a bound in the canonical form of the
 // restricted type, so integer-family bounds carry no fractional part.
-func diagnosticBoundValue(builtin BuiltinKind, atom *atomicValue) string {
+func diagnosticBoundValue(builtin builtinKind, atom *atomicValue) string {
 	switch atom.kind {
 	case PrimitiveFloat, PrimitiveDouble:
 		bits, _ := floatBits(atom.kind)
