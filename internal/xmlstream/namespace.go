@@ -38,8 +38,13 @@ type stack struct {
 	frames        []stackFrame
 	resolvedAttrs []xml.Name
 	// symbols gives each binding appended after setSymbols its Symbol.
-	symbols     NameSymbols
-	seen        nameSet
+	symbols NameSymbols
+	// wideNames holds the resolved attribute names of the start tag being
+	// admitted when it has more than linearDuplicateLimit attributes, and is
+	// empty between start tags. A narrower tag compares its names pairwise
+	// and never reads it, so its cost does not depend on earlier tags.
+	wideNames   map[xml.Name]struct{}
+	widePeak    int
 	serial      uint64
 	activePeak  int
 	defaultHead uint32
@@ -122,12 +127,21 @@ func (s *stack) StartStream(start *StartElement, values *cache) (frame, xml.Name
 		return s.abortAdmission(mark, err)
 	}
 	resolved := s.prepareAttributeAdmission(len(start.Attr))
-	for i := range start.Attr {
-		name, err := s.resolveStreamAttribute(start.Attr[i].Name)
-		if err != nil {
+	if len(start.Attr) > linearDuplicateLimit {
+		if err := s.resolveWideAttributes(start.Attr, resolved); err != nil {
 			return s.abortAdmission(mark, err)
 		}
-		resolved[i] = name
+	} else {
+		for i := range start.Attr {
+			name, err := s.resolveAttribute(start.Attr[i].Name)
+			if err != nil {
+				return s.abortAdmission(mark, err)
+			}
+			if slices.Contains(resolved[:i], name) {
+				return s.abortAdmission(mark, duplicateAttributeError(name))
+			}
+			resolved[i] = name
+		}
 	}
 	admitted := s.commitAdmission(mark, lexical)
 	replaceStreamAttributeNames(start, resolved)
@@ -149,15 +163,28 @@ func replaceStreamAttributeNames(start *StartElement, resolved []xml.Name) {
 	}
 }
 
-func (s *stack) resolveStreamAttribute(lexical xml.Name) (xml.Name, error) {
-	name, err := s.resolveAttribute(lexical)
-	if err != nil {
-		return xml.Name{}, err
+// resolveWideAttributes resolves the names of a start tag with more than
+// linearDuplicateLimit attributes into resolved, detecting duplicates through
+// wideNames, which it leaves empty.
+func (s *stack) resolveWideAttributes(attrs []Attr, resolved []xml.Name) (err error) {
+	if s.wideNames == nil {
+		s.wideNames = make(map[xml.Name]struct{}, len(attrs))
 	}
-	if err := s.seen.add(name); err != nil {
-		return xml.Name{}, err
+	s.widePeak = max(s.widePeak, len(attrs))
+	for i := range attrs {
+		var name xml.Name
+		if name, err = s.resolveAttribute(attrs[i].Name); err != nil {
+			break
+		}
+		if _, duplicate := s.wideNames[name]; duplicate {
+			err = duplicateAttributeError(name)
+			break
+		}
+		s.wideNames[name] = struct{}{}
+		resolved[i] = name
 	}
-	return name, nil
+	clear(s.wideNames)
+	return err
 }
 
 func (s *stack) abortAdmission(mark int, err error) (frame, xml.Name, error) {
@@ -271,7 +298,6 @@ func (s *stack) clearAttributeAdmission() {
 	if len(s.resolvedAttrs) == 0 {
 		return
 	}
-	s.seen.reset()
 	clear(s.resolvedAttrs)
 	s.resolvedAttrs = s.resolvedAttrs[:0]
 }
@@ -304,59 +330,9 @@ func quoteLexical(name lexicalName) string {
 	return diagnostictext.QuoteParts(name.Prefix, ":", name.Local)
 }
 
-const nameSetLinearLimit = 16
-
-type nameSet struct {
-	index map[xml.Name]struct{}
-	names [nameSetLinearLimit]xml.Name
-	n     int
-	peak  int
-}
-
-func (s *nameSet) reset() {
-	clear(s.index)
-	clear(s.names[:s.n])
-	s.n = 0
-}
-
-func (s *nameSet) add(name xml.Name) error {
-	if s.index != nil {
-		if _, ok := s.index[name]; ok {
-			return duplicateAttributeError(name)
-		}
-		s.index[name] = struct{}{}
-		if len(s.index) > s.peak {
-			s.peak = len(s.index)
-		}
-		return nil
-	}
-	if slices.Contains(s.names[:s.n], name) {
-		return duplicateAttributeError(name)
-	}
-	if s.n < len(s.names) {
-		s.names[s.n] = name
-		s.n++
-		if s.n > s.peak {
-			s.peak = s.n
-		}
-		return nil
-	}
-	s.index = make(map[xml.Name]struct{}, s.n+1)
-	for _, existing := range s.names[:s.n] {
-		s.index[existing] = struct{}{}
-	}
-	s.index[name] = struct{}{}
-	s.peak = len(s.index)
-	return nil
-}
-
-func (s *nameSet) resetRetained(maxRetained int) {
-	if s.peak > maxRetained {
-		s.index = nil
-	}
-	s.reset()
-	s.peak = 0
-}
+// linearDuplicateLimit is the widest start tag whose attribute names are
+// compared pairwise for duplicates.
+const linearDuplicateLimit = 16
 
 func duplicateAttributeError(name xml.Name) error {
 	return errors.New("duplicate attribute " + diagnostictext.ExpandedName(name.Space, name.Local))
@@ -367,7 +343,10 @@ func duplicateAttributeError(name xml.Name) error {
 func (s *stack) Reset(maxRetainedCap int) {
 	s.frames = resetRetainedReferences(s.frames, maxRetainedCap)
 	s.resolvedAttrs = resetRetainedReferences(s.resolvedAttrs, maxRetainedCap)
-	s.seen.resetRetained(maxRetainedCap)
+	if s.widePeak > maxRetainedCap {
+		s.wideNames = nil
+	}
+	s.widePeak = 0
 	s.bindings = resetRetainedReferences(s.bindings, maxRetainedCap)
 	if s.activePeak > maxRetainedCap {
 		s.active = nil

@@ -40,6 +40,45 @@ func BenchmarkNamespaceAdmissionChurn(b *testing.B) {
 	}
 }
 
+func BenchmarkNamespaceAdmissionAfterWideStart(b *testing.B) {
+	for _, tc := range []struct {
+		name  string
+		width int
+	}{{"fresh", 0}, {"after17", 17}, {"after4096", 4096}} {
+		b.Run(tc.name, func(b *testing.B) {
+			var namespaceStack stack
+			var values cache
+			if tc.width > 0 {
+				wide := StartElement{Name: xml.Name{Local: "wide"}}
+				for i := range tc.width {
+					wide.Attr = append(wide.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "wide"})
+				}
+				admitted, _, err := namespaceStack.StartStream(&wide, &values)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if err := namespaceStack.endForTest(admitted, lexicalName{Local: "wide"}); err != nil {
+					b.Fatal(err)
+				}
+			}
+			narrow := StartElement{Name: xml.Name{Local: "e"}, Attr: []Attr{
+				{Name: xml.Name{Local: "a"}, value: "1"},
+				{Name: xml.Name{Local: "b"}, value: "2"},
+			}}
+			b.ReportAllocs()
+			for b.Loop() {
+				admitted, _, err := namespaceStack.StartStream(&narrow, &values)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if err := namespaceStack.endForTest(admitted, lexicalName{Local: "e"}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkNamespaceDefaultResolveChurn(b *testing.B) {
 	for _, depth := range []int{16, 64, 256} {
 		for _, shadow := range []namespaceBenchmarkShadowMode{namespaceBenchmarkInherited, namespaceBenchmarkShadowed} {

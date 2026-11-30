@@ -153,6 +153,30 @@ func TestNamespaceAliasFailureThenAttributeFreeAndAttributedSiblings(t *testing.
 	}
 }
 
+func TestNarrowStartIgnoresNamesLeftInTheWideAttributeSet(t *testing.T) {
+	var ns stack
+	var values cache
+	wide := StartElement{Name: xml.Name{Local: "wide"}}
+	for i := range 17 {
+		wide.Attr = append(wide.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "wide"})
+	}
+	wideFrame, _, err := ns.StartStream(&wide, &values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ns.endForTest(wideFrame, lexicalOf(wide.Name)); err != nil {
+		t.Fatal(err)
+	}
+	ns.wideNames[xml.Name{Local: "a0"}] = struct{}{}
+	narrow := StartElement{Name: xml.Name{Local: "narrow"}, Attr: []Attr{
+		{Name: xml.Name{Local: "a0"}, value: "narrow"},
+		{Name: xml.Name{Local: "a1"}, value: "narrow"},
+	}}
+	if _, _, err := ns.StartStream(&narrow, &values); err != nil {
+		t.Fatalf("narrow start after a wide one = %v, want admission", err)
+	}
+}
+
 func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
 	for _, limit := range []int{16, 17, 18} {
 		t.Run(strconv.Itoa(limit), func(t *testing.T) {
@@ -179,7 +203,7 @@ func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
 			if cap(ns.resolvedAttrs) > limit {
 				t.Fatalf("retained resolved capacity%d exceeds limit%d", cap(ns.resolvedAttrs), limit)
 			}
-			if limit < 17 && ns.seen.index != nil {
+			if limit < 17 && ns.wideNames != nil {
 				t.Fatal("wide duplicate map retained below its admission peak")
 			}
 			start := StartElement{Name: xml.Name{Local: "e"}}

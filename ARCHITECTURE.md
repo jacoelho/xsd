@@ -1918,6 +1918,17 @@ graph preserves these ownership rules:
   amplify churn; a second authoritative map was rejected because the binding
   chain is the undo log that restores a shadowed prefix when its element
   closes, so the active-prefix map is only a projection of it.
+- A duplicate-attribute set that switched to a map at the first start tag
+  with more than 16 attributes and kept the map for the rest of the session
+  was rejected: every later attributed element then paid the hash, insert
+  and clear. In single probes on a loaded host at 189950df2 (best of 7), a
+  two-attribute element cost 34% more at the reader after one 17-attribute
+  element and 175% more after one 4,096-attribute element, and 13% more
+  through `Session.Validate` after a root with 17 attributes and namespace
+  declarations. The representation is a function of the start tag being
+  admitted: up to 16 names are compared pairwise, a wider tag uses the map
+  and leaves it empty, and `BenchmarkNamespaceAdmissionAfterWideStart`
+  compares a narrow start on a fresh stack and after a wide one.
 - Parser-mode-specific line counters were rejected because CR/CRLF positions
   would diverge; the byte stream owns positions and token modes own payload
   normalization.
