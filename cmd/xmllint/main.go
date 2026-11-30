@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/jacoelho/xsd"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -19,8 +20,6 @@ type config struct {
 	maxIdentityEntries int
 	maxBytes           int64
 }
-
-const usage = "Usage: xmllint --schema PATH [--max-errors N] [--max-identity-entries N] [--max-instance-bytes N] XML\n"
 
 // The exit status classifies the run, so a script can tell a document that
 // violates the schema from one that was never assessed.
@@ -52,7 +51,7 @@ func openDocument(path string) (io.ReadCloser, error) {
 func runWithOpen(args []string, stdout, stderr io.Writer, openDoc func(string) (io.ReadCloser, error)) int {
 	cfg, err := parseArgs(args)
 	if errors.Is(err, flag.ErrHelp) {
-		if _, writeErr := io.WriteString(stdout, usage); writeErr != nil {
+		if _, writeErr := io.WriteString(stdout, help()); writeErr != nil {
 			return statusNotAssessed
 		}
 		return statusValid
@@ -65,9 +64,6 @@ func runWithOpen(args []string, stdout, stderr io.Writer, openDoc func(string) (
 		return report(stderr, statusNotAssessed, "%s fails to compile\n%v\n", cfg.schema, err)
 	}
 	f, err := openDoc(cfg.doc)
-	if err == nil && f == nil {
-		err = errors.New("document opener returned nil reader")
-	}
 	if err != nil {
 		return report(stderr, statusNotAssessed, "%s could not be validated\n%v\n", cfg.doc, err)
 	}
@@ -105,14 +101,30 @@ func report(stderr io.Writer, status int, format string, args ...any) int {
 	return status
 }
 
-func parseArgs(args []string) (config, error) {
-	var cfg config
+// newFlags declares every flag once: parseArgs reads their values into cfg and
+// help prints their descriptions.
+func newFlags(cfg *config) *flag.FlagSet {
 	fs := flag.NewFlagSet("xmllint", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.IntVar(&cfg.maxErrors, "max-errors", 0, "maximum validation errors to collect")
 	fs.IntVar(&cfg.maxIdentityEntries, "max-identity-entries", 0, "maximum for stored identity entries, pending selector matches, and pending field values")
 	fs.Int64Var(&cfg.maxBytes, "max-instance-bytes", 0, "maximum raw XML bytes to read")
 	fs.StringVar(&cfg.schema, "schema", "", "schema path")
+	return fs
+}
+
+func help() string {
+	var text strings.Builder
+	text.WriteString("Usage: xmllint --schema PATH [options] XML\n")
+	fs := newFlags(new(config))
+	fs.SetOutput(&text)
+	fs.PrintDefaults()
+	return text.String()
+}
+
+func parseArgs(args []string) (config, error) {
+	var cfg config
+	fs := newFlags(&cfg)
 	if err := fs.Parse(args); err != nil {
 		return cfg, err
 	}
