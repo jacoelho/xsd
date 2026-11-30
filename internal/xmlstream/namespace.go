@@ -110,19 +110,21 @@ func (s *stack) StartStream(start *StartElement, values *cache, raw []byte) (fra
 	mark := len(s.bindings)
 	attrs := start.Attr
 	for i := range attrs {
-		if !isLexicalNamespaceName(attrs[i].Name) {
-			continue
-		}
-		if err := s.appendStreamBinding(&attrs[i], values, raw); err != nil {
-			return frame{}, xml.Name{}, err
+		if isLexicalNamespaceName(attrs[i].Name) {
+			if err := s.appendStreamBindings(attrs[i:], values, raw); err != nil {
+				return frame{}, xml.Name{}, err
+			}
+			break
 		}
 	}
 	element, err := s.resolveElement(lexical)
 	if err != nil {
 		return frame{}, xml.Name{}, err
 	}
-	if err := s.resolveAttributes(attrs); err != nil {
-		return frame{}, xml.Name{}, err
+	if len(attrs) != 0 {
+		if err := s.resolveAttributes(attrs); err != nil {
+			return frame{}, xml.Name{}, err
+		}
 	}
 	return s.commitAdmission(mark, lexical), element, nil
 }
@@ -148,12 +150,23 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 	return nil
 }
 
-func (s *stack) appendStreamBinding(attr *Attr, values *cache, raw []byte) error {
-	value, err := attr.attrValue(values, raw)
-	if err != nil {
-		return err
+// appendStreamBindings appends the bindings that attrs declare. It holds the
+// whole declaration loop so that StartStream keeps raw live across no call: a
+// start tag that declares no namespace then pays nothing for the parameter.
+func (s *stack) appendStreamBindings(attrs []Attr, values *cache, raw []byte) error {
+	for i := range attrs {
+		if !isLexicalNamespaceName(attrs[i].Name) {
+			continue
+		}
+		value, err := attrs[i].attrValue(values, raw)
+		if err != nil {
+			return err
+		}
+		if err := s.appendBinding(attrs[i].Name, value); err != nil {
+			return err
+		}
 	}
-	return s.appendBinding(attr.Name, value)
+	return nil
 }
 
 // resolveWideAttributes expands in place the names of a start tag with more
