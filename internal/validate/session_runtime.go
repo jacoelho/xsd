@@ -299,10 +299,17 @@ func (s *session) recover(err error) error {
 	return nil
 }
 
+// recoverAssessment records a failed assessment of the current element and
+// reports whether validation continues, as recover does. It fits the
+// inlining budget, so an assessment that succeeds costs no call.
 func (s *session) recoverAssessment(err error) error {
 	if err == nil {
 		return nil
 	}
+	return s.recoverFailedAssessment(err)
+}
+
+func (s *session) recoverFailedAssessment(err error) error {
 	if assessmentFailure(err) {
 		if current, ok := s.doc.Current(); ok && current.Mode == elementAssessed {
 			current.AssessmentInvalid = true
