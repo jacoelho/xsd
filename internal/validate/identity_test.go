@@ -474,7 +474,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		entries:    3,
 		nextNodeID: 4,
 	}
-	state.reset(1, 2)
+	state = state.recycled(1, 2)
 	if state.ids == nil {
 		t.Fatalf("Reset() dropped bounded ID map")
 	}
@@ -527,7 +527,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state.matches = append(make([]identityFieldMatch, 0, 3), identityFieldMatch{})
 	state.entries = 2
 	state.nextNodeID = 5
-	state.reset(1, 2)
+	state = state.recycled(1, 2)
 	if state.ids != nil ||
 		state.idrefs != nil ||
 		state.fieldStaging.ids != nil ||

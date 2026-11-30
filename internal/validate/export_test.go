@@ -96,7 +96,7 @@ func (r *IdentityRecorderForTest) PathString() string {
 func (r *IdentityRecorderForTest) ResetIdentity() {
 	// Keep the active document fixture in place while resetting only the
 	// retained identity values measured by the benchmark.
-	r.session.doc.identity.identityState.reset(maxRetainedMapLen, maxRetainedSliceCap)
+	r.session.doc.identity.identityState = r.session.doc.identity.recycled(maxRetainedMapLen, maxRetainedSliceCap)
 }
 
 // RecordIdentityValue records one simple value identity payload.

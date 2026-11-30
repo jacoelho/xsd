@@ -25,7 +25,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	// shows as an extra hit. The raw append order is not contractual.
 	requireHits := func(step string, depth int, scopes ...int) {
 		t.Helper()
-		hits := evaluation.appendIdentitySelectorHits(nil, evaluation.dispatch.index.SelectorAny(), depth)
+		hits := evaluation.appendIdentitySelectorHits(nil, evaluation.dispatch.SelectorAny(), depth)
 		slices.SortFunc(hits, func(a, b identitySelectorHit) int { return cmp.Compare(a.scope, b.scope) })
 		want := make([]identitySelectorHit, 0, len(scopes))
 		for _, scope := range scopes {
@@ -39,7 +39,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	// visible only in the registration count.
 	requireRegistrations := func(step string, want int) {
 		t.Helper()
-		if got := len(evaluation.dispatch.activeByConstraint[constraint]); got != want {
+		if got := len(evaluation.activeByConstraint[constraint]); got != want {
 			t.Fatalf("%s: registrations = %d, want %d", step, got, want)
 		}
 	}

@@ -36,7 +36,7 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 			t.Fatal("borrow did not transfer the one idle backing to the active scope")
 		}
 		state.scopes = []identityScope{scope}
-		state.reset(4096, 4096)
+		state = state.recycled(4096, 4096)
 		if len(state.scopes) != 0 || len(state.idleRefs) != 0 || cap(state.idleRefs) != 4096 || refs[0] != (identityTupleRef{}) {
 			t.Fatal("reset did not reclaim and clear the active reference storage")
 		}

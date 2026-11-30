@@ -99,39 +99,41 @@ type identityActiveScope struct {
 	order int
 }
 
-type identityDispatchState struct {
-	activeByConstraint map[xsdSchema.IdentityConstraintID][]identityActiveScope
-	selectorHits       []identitySelectorHit
-	index              xsdSchema.IdentityDispatchRead
-}
-
-func newIdentityDispatchState(index xsdSchema.IdentityDispatchRead) identityDispatchState {
-	return identityDispatchState{
-		index: index,
-	}
-}
-
 // identityEvaluation owns all document-local XML and XSD identity state.
 //
 // Rejected: a generic event-sink or matcher/evaluator interface, because there
 // is one evaluator and one validation caller; it would hide the required
 // element-lifecycle sequencing without creating a substitution boundary.
 type identityEvaluation struct {
+	identityDocument
+
+	rt       *xsdSchema.Schema
+	dispatch xsdSchema.IdentityDispatchRead
+	limits   identityLimits
+	// generation outlives a document so a target borrowed before a reset or
+	// discard never matches a later one.
+	generation         uint64
+	maxScopes          int
+	constraintsEnabled bool
+}
+
+// identityDocument is the evaluator's state for one document. reset and
+// discard rebuild it with a composite literal, so a field they do not name is
+// zero for the next document; naming a field only opts it into capacity reuse.
+//
+//nolint:govet // The embedded state leads, so its trailing counters precede this struct's pointers.
+type identityDocument struct {
 	identityState
 
-	rt                 *xsdSchema.Schema
+	activeByConstraint map[xsdSchema.IdentityConstraintID][]identityActiveScope
 	targetKey          string
 	path               []xsdSchema.RuntimeName
 	attributeScratch   []identityFieldMatch
+	selectorHits       []identitySelectorHit
 	fieldDispatch      identityFieldDispatchScratch
-	dispatch           identityDispatchState
-	limits             identityLimits
-	maxScopes          int
 	targetTextBytes    int
-	generation         uint64
 	targetKind         identityValueKind
 	targetPhase        identityValuePhase
-	constraintsEnabled bool
 	// seenIDAttribute reports that the attribute pass in progress recorded an
 	// ID-typed attribute (cvc-complex-type 5.1).
 	seenIDAttribute bool
@@ -144,13 +146,13 @@ func newIdentityEvaluation(rt *xsdSchema.Schema) identityEvaluation {
 	}
 	return identityEvaluation{
 		rt:                 rt,
-		dispatch:           newIdentityDispatchState(dispatch),
+		dispatch:           dispatch,
 		constraintsEnabled: rt.HasIdentityConstraints(),
 	}
 }
 
 func (e *identityEvaluation) ensureIdentityProgram(id xsdSchema.IdentityConstraintID) (identityConstraintProgram, error) {
-	program, ok := e.dispatch.index.Program(id)
+	program, ok := e.dispatch.Program(id)
 	if !ok {
 		return identityConstraintProgram{}, internalIdentityMetadataError("identity constraint metadata is invalid")
 	}
@@ -170,10 +172,10 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		if _, err := e.ensureIdentityProgram(id); err != nil {
 			return err
 		}
-		if e.dispatch.activeByConstraint == nil {
-			e.dispatch.activeByConstraint = make(map[xsdSchema.IdentityConstraintID][]identityActiveScope)
+		if e.activeByConstraint == nil {
+			e.activeByConstraint = make(map[xsdSchema.IdentityConstraintID][]identityActiveScope)
 		}
-		e.dispatch.activeByConstraint[id] = append(e.dispatch.activeByConstraint[id], identityActiveScope{index: scopeIndex, order: order})
+		e.activeByConstraint[id] = append(e.activeByConstraint[id], identityActiveScope{index: scopeIndex, order: order})
 	}
 	return nil
 }
@@ -186,7 +188,7 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 		if !ok {
 			continue
 		}
-		active := e.dispatch.activeByConstraint[id]
+		active := e.activeByConstraint[id]
 		if len(active) == 0 {
 			continue
 		}
@@ -196,7 +198,7 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 			continue
 		}
 		active[last] = identityActiveScope{}
-		e.dispatch.activeByConstraint[id] = active[:last]
+		e.activeByConstraint[id] = active[:last]
 	}
 }
 
@@ -235,23 +237,23 @@ func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext) error {
 		return nil
 	}
 	depth := len(e.path)
-	hits := e.dispatch.selectorHits[:0]
+	hits := e.selectorHits[:0]
 	name := e.path[len(e.path)-1]
 	if q, known := name.QName(); known {
-		hits = e.appendIdentitySelectorHits(hits, e.dispatch.index.SelectorExact(q), depth)
+		hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorExact(q), depth)
 	}
-	hits = e.appendIdentitySelectorHits(hits, e.dispatch.index.SelectorNamespace(name.Namespace()), depth)
-	hits = e.appendIdentitySelectorHits(hits, e.dispatch.index.SelectorAny(), depth)
+	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorNamespace(name.Namespace()), depth)
+	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorAny(), depth)
 	hits, err := e.appendSelfSelectorHits(hits, depth)
 	if err != nil {
-		e.dispatch.selectorHits = hits[:0]
+		e.selectorHits = hits[:0]
 		return err
 	}
 	if err := e.startSelectorHits(ctx, hits, depth); err != nil {
-		e.dispatch.selectorHits = hits[:0]
+		e.selectorHits = hits[:0]
 		return err
 	}
-	e.dispatch.selectorHits = hits[:0]
+	e.selectorHits = hits[:0]
 	return nil
 }
 
@@ -281,7 +283,7 @@ func (e *identityEvaluation) appendScopeSelfSelectorHits(hits []identitySelector
 		if !ok {
 			return hits, xsderrors.InternalInvariant("identity scope metadata is invalid", nil)
 		}
-		program, ok := e.dispatch.index.Program(id)
+		program, ok := e.dispatch.Program(id)
 		if !ok {
 			return hits, internalIdentityMetadataError("identity constraint metadata is invalid")
 		}
@@ -326,7 +328,7 @@ func sortIdentitySelectorHits(hits []identitySelectorHit) {
 }
 
 func (e *identityEvaluation) startIdentitySelectorHit(ctx startContext, hit identitySelectorHit, depth int) error {
-	program, ok := e.dispatch.index.Program(hit.constraint)
+	program, ok := e.dispatch.Program(hit.constraint)
 	if !ok {
 		return xsderrors.InternalInvariant("identity field count metadata is invalid", nil)
 	}
@@ -355,7 +357,7 @@ func (e *identityEvaluation) appendSelectorBranchHits(
 ) []identitySelectorHit {
 	constraint := branch.Constraint()
 	path := branch.Path()
-	for _, active := range e.dispatch.activeByConstraint[constraint] {
+	for _, active := range e.activeByConstraint[constraint] {
 		if active.index < 0 || active.index >= len(e.scopes) {
 			continue
 		}
@@ -394,13 +396,13 @@ func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch 
 	}
 	depth := len(e.path)
 	name := e.path[depth-1]
-	self := e.dispatch.index.ElementSelf()
+	self := e.dispatch.ElementSelf()
 	exact := xsdSchema.IdentityFieldDispatchReads{}
 	if q, known := name.QName(); known {
-		exact = e.dispatch.index.ElementExact(q)
+		exact = e.dispatch.ElementExact(q)
 	}
-	ns := e.dispatch.index.ElementNamespace(name.Namespace())
-	anyName := e.dispatch.index.ElementAny()
+	ns := e.dispatch.ElementNamespace(name.Namespace())
+	anyName := e.dispatch.ElementAny()
 	matches := e.matches[:0]
 	if self.Len()+exact.Len()+ns.Len()+anyName.Len() == 0 || len(e.selections) == 0 {
 		e.matches = matches
@@ -486,12 +488,12 @@ func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldNa
 	}
 	// Selections are ordered by depth, so the schema-wide base-depth window is
 	// one contiguous run; selections outside it cannot match any attribute field.
-	from, to := e.dispatch.index.AttributeFieldBaseDepths(len(e.path))
+	from, to := e.dispatch.AttributeFieldBaseDepths(len(e.path))
 	start, _ := e.selectionStartAtDepth(from)
 	matches := e.attributeScratch[:0]
 	for index := start; index < len(e.selections) && e.selections[index].depth < to; index++ {
 		sel := e.selections[index]
-		program, ok := e.dispatch.index.Program(sel.constraint)
+		program, ok := e.dispatch.Program(sel.constraint)
 		if !ok {
 			e.clearIdentityFieldMatches(matches)
 			return nil, internalIdentityMetadataError("identity attribute dispatch metadata is invalid")
@@ -532,19 +534,17 @@ func (e *identityEvaluation) appendAttributeProgramFieldMatches(
 	return matches
 }
 
-func (e *identityEvaluation) resetIdentityDispatch(maxRetainedMapLen, maxRetainedSliceCap int) {
-	// Programs and candidate indexes remain reusable across documents. Only
-	// active scope membership is document-local; retain its bounded slices so
-	// session reuse does not allocate on every reset.
-	if len(e.dispatch.activeByConstraint) > maxRetainedMapLen {
-		// A wide schema must not pin its one-off dispatch map across documents.
-		e.dispatch.activeByConstraint = nil
-	} else {
-		for id, active := range e.dispatch.activeByConstraint {
-			e.dispatch.activeByConstraint[id] = resetRetainedValues(active, maxRetainedSliceCap)
-		}
+// recycledActiveScopes empties the scope membership of a finished document
+// and keeps its bounded capacity, so session reuse does not allocate on every
+// reset. A wide schema does not pin its one-off map across documents.
+func recycledActiveScopes(active map[xsdSchema.IdentityConstraintID][]identityActiveScope, maxRetainedMapLen, maxRetainedSliceCap int) map[xsdSchema.IdentityConstraintID][]identityActiveScope {
+	if len(active) > maxRetainedMapLen {
+		return nil
 	}
-	e.dispatch.selectorHits = resetRetainedValues(e.dispatch.selectorHits, maxRetainedSliceCap)
+	for id, scopes := range active {
+		active[id] = resetRetainedValues(scopes, maxRetainedSliceCap)
+	}
+	return active
 }
 
 func (e *identityEvaluation) hasConstraints() bool {
@@ -1133,7 +1133,7 @@ func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel iden
 	if ownedHere != (ownership == identitySelectionsOwnedByCurrentScope) {
 		return identitySelectionFinishResult{keep: true, consumed: true}, nil
 	}
-	program, ok := e.dispatch.index.Program(sel.constraint)
+	program, ok := e.dispatch.Program(sel.constraint)
 	if !ok {
 		return identitySelectionFinishResult{consumed: true}, e.finishSelectionError(sel, xsderrors.InternalInvariant("identity constraint metadata is invalid", nil), report)
 	}
@@ -1182,23 +1182,22 @@ func (e *identityEvaluation) popElement() {
 }
 
 func (e *identityEvaluation) reset(maxRetainedIDs, maxRetainedSlices int) {
-	e.identityState.reset(maxRetainedIDs, maxRetainedSlices)
-	e.path = resetRetainedReferences(e.path, maxRetainedSlices)
-	e.attributeScratch = resetRetainedValues(e.attributeScratch, maxRetainedSlices)
 	e.fieldDispatch.reset(maxRetainedSlices)
-	e.releaseTarget()
-	e.seenIDAttribute = false
-	e.resetIdentityDispatch(maxRetainedIDs, maxRetainedSlices)
+	e.identityDocument = identityDocument{
+		identityState:      e.recycled(maxRetainedIDs, maxRetainedSlices),
+		path:               resetRetainedReferences(e.path, maxRetainedSlices),
+		attributeScratch:   resetRetainedValues(e.attributeScratch, maxRetainedSlices),
+		fieldDispatch:      e.fieldDispatch,
+		activeByConstraint: recycledActiveScopes(e.activeByConstraint, maxRetainedIDs, maxRetainedSlices),
+		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSlices),
+	}
 	e.generation++
 }
 
 func (e *identityEvaluation) discard() {
-	e.identityState = identityState{}
-	e.path = nil
-	e.attributeScratch = nil
-	e.fieldDispatch = identityFieldDispatchScratch{}
-	e.releaseTarget()
-	e.seenIDAttribute = false
-	e.resetIdentityDispatch(maxRetainedMapLen, maxRetainedSliceCap)
+	e.identityDocument = identityDocument{
+		activeByConstraint: recycledActiveScopes(e.activeByConstraint, maxRetainedMapLen, maxRetainedSliceCap),
+		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+	}
 	e.generation++
 }

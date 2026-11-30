@@ -179,23 +179,9 @@ type identityFieldMatch struct {
 	Field     int
 }
 
-// Reset clears document identity state, retaining bounded map/slice capacity.
-func (s *identityState) reset(maxRetainedIDs, maxRetainedSlices int) {
-	if s == nil {
-		return
-	}
-	if len(s.ids) > maxRetainedIDs {
-		s.ids = nil
-	} else {
-		clear(s.ids)
-	}
-	if cap(s.idrefs) > maxRetainedSlices {
-		s.idrefs = nil
-	} else {
-		clear(s.idrefs)
-		s.idrefs = s.idrefs[:0]
-	}
-	s.fieldStaging.reset(maxRetainedIDs, maxRetainedSlices)
+// recycled returns the state for the next document. Fields named in the
+// literal keep bounded capacity; every other field is zero.
+func (s *identityState) recycled(maxRetainedIDs, maxRetainedSlices int) identityState {
 	if cap(s.idleRefs) > maxRetainedSlices {
 		s.idleRefs = nil
 	}
@@ -208,12 +194,24 @@ func (s *identityState) reset(maxRetainedIDs, maxRetainedSlices int) {
 			s.retainRootTable(&scope)
 		}
 	}
-	s.scopes = resetRetainedReferences(s.scopes, maxRetainedSlices)
-	s.selections = resetRetainedReferences(s.selections, maxRetainedSlices)
-	s.fieldValues = resetRetainedReferences(s.fieldValues, maxRetainedSlices)
-	s.matches = resetRetainedValues(s.matches, maxRetainedSlices)
-	s.entries = 0
-	s.nextNodeID = 0
+	s.fieldStaging.reset(maxRetainedIDs, maxRetainedSlices)
+	ids := s.ids
+	if len(ids) > maxRetainedIDs {
+		ids = nil
+	} else {
+		clear(ids)
+	}
+	return identityState{
+		ids:          ids,
+		idrefs:       resetRetainedReferences(s.idrefs, maxRetainedSlices),
+		idleRefs:     s.idleRefs,
+		idleTable:    s.idleTable,
+		fieldStaging: s.fieldStaging,
+		scopes:       resetRetainedReferences(s.scopes, maxRetainedSlices),
+		selections:   resetRetainedReferences(s.selections, maxRetainedSlices),
+		fieldValues:  resetRetainedReferences(s.fieldValues, maxRetainedSlices),
+		matches:      resetRetainedValues(s.matches, maxRetainedSlices),
+	}
 }
 
 // reserveEntry reserves one identity entry against global identity limits.
