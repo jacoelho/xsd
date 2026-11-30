@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -330,7 +329,6 @@ func TestValidateValueConstraintShape(t *testing.T) {
 		Variety: valuepkg.Union, Union: []valuepkg.TypeID{stringID}})
 	shared := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Variety: valuepkg.Union, Union: []valuepkg.TypeID{unionID, unionID}})
 	rt := &schemaBuild{valueBuilder: b}
-	cycle, cycleID := compileOwnerCallbackCycleFixture(t)
 	needs := valuepkg.NeedCanonical | valuepkg.NeedIdentity
 	valid := valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, valuepkg.PrimitiveString, "value")}
 	unionValue, err := b.Validate(unionID, "value", valuepkg.Resolver{}, needs, nil)
@@ -354,7 +352,6 @@ func TestValidateValueConstraintShape(t *testing.T) {
 		{"union owner rejects member actual type", rt, valid, unionID, "value type does not match owner type"},
 		{"shared union rejects member actual type", rt, valid, shared, "value type does not match owner type"},
 		{"union owner stores owner type", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: unionValue}, unionID, ""},
-		{"cyclic union owner rejected", cycle, valid, cycleID, "value type does not match owner type"},
 		{"nil runtime rejected", nil, valid, stringID, "value type does not match owner type"},
 	}
 	for _, tt := range tests {
@@ -475,61 +472,6 @@ func TestElementValueConstraintType(t *testing.T) {
 			}
 		})
 	}
-}
-
-func compileOwnerCallbackCycleFixture(t *testing.T) (*schemaBuild, SimpleTypeID) {
-	t.Helper()
-	b := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	a, err := b.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := b.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var nestedErr error
-	parentErr := b.Complete(a, valuepkg.TypeSpec{
-		Base:      valuepkg.BuiltinType(valuepkg.PrimitiveQName),
-		ListItem:  valuepkg.NoType,
-		Primitive: valuepkg.PrimitiveQName,
-		Facets: valuepkg.FacetSpec{
-			Present: valuepkg.FacetEnumeration,
-			Enumeration: []valuepkg.LiteralSpec{{
-				Type:    valuepkg.NoType,
-				Lexical: "p:item",
-				Resolver: valuepkg.Resolver{QName: func(string) (valuepkg.ExpandedName, bool) {
-					nestedErr = b.Complete(c, valuepkg.TypeSpec{
-						Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-						Variety: valuepkg.Union, Union: []valuepkg.TypeID{a},
-					})
-					return valuepkg.ExpandedName{}, false
-				}},
-			}},
-		},
-	})
-	if parentErr == nil || nestedErr != nil {
-		t.Fatalf("parent failure = %v, nested completion = %v", parentErr, nestedErr)
-	}
-	if _, available := b.TypeView(a); available {
-		t.Fatal("failed parent remains available")
-	}
-	if _, available := b.TypeView(c); !available {
-		t.Fatal("successful nested type was lost after parent failure")
-	}
-	if err := b.Complete(a, valuepkg.TypeSpec{
-		Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-		Variety: valuepkg.Union, Union: []valuepkg.TypeID{c},
-	}); err != nil {
-		t.Fatalf("retry parent = %v", err)
-	}
-	for id, member := range map[valuepkg.TypeID]valuepkg.TypeID{a: c, c: a} {
-		view, available := b.TypeView(id)
-		if !available || view.Variety != valuepkg.Union || !slices.Equal(view.Union, []valuepkg.TypeID{member}) {
-			t.Fatalf("cyclic type %d = %+v, %v", id, view, available)
-		}
-	}
-	return &schemaBuild{valueBuilder: b}, a
 }
 
 func TestValueConstraintNestedSharedUnionKeepsExactOwner(t *testing.T) {

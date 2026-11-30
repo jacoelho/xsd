@@ -939,82 +939,57 @@ func simpleTypeDerivationMaskOf(
 		return 0, false, err
 	}
 	if baseType.Variety != valuepkg.Union {
-		return simpleTypeBaseChainDerivationMask(rt, derived, base, st, work)
+		return simpleTypeBaseChainDerivationMask(rt, base, st, work)
 	}
 	return simpleTypeUnionDerivationMask(rt, derived, base, work)
 }
 
 func simpleTypeBaseChainDerivationMask(
 	rt *schemaBuild,
-	derived, base SimpleTypeID,
+	base SimpleTypeID,
 	st simpleTypeDerivation,
 	work func(int) error,
 ) (DerivationMask, bool, error) {
-	cycle := simpleTypeBaseChainCycle{anchor: derived, power: 1}
 	for {
-		step, err := nextSimpleBaseDerivation(rt, derived, base, st, work, &cycle)
+		step, err := nextSimpleBaseDerivation(rt, base, st, work)
 		if err != nil || !step.valid {
 			return 0, false, err
 		}
 		if step.found {
 			return DerivationRestriction, true, nil
 		}
-		derived = step.id
 		st = step.typ
 	}
 }
 
 type simpleBaseDerivationStep struct {
 	typ   simpleTypeDerivation
-	id    SimpleTypeID
 	found bool
 	valid bool
 }
 
+// nextSimpleBaseDerivation steps from typ to its base. The base chain ends:
+// value.Builder keeps the references between simple types acyclic.
 func nextSimpleBaseDerivation(
 	rt *schemaBuild,
-	derived, base SimpleTypeID,
+	base SimpleTypeID,
 	typ simpleTypeDerivation,
 	work func(int) error,
-	cycle *simpleTypeBaseChainCycle,
 ) (simpleBaseDerivationStep, error) {
-	if typ.Base == NoSimpleType || typ.Base == derived {
+	if typ.Base == NoSimpleType {
 		return simpleBaseDerivationStep{}, nil
 	}
-	next := typ.Base
-	if next == base {
-		return simpleBaseDerivationStep{id: next, found: true, valid: true}, nil
-	}
-	if cycle.repeats(next) {
-		return simpleBaseDerivationStep{}, errSimpleDerivationCycle
+	if typ.Base == base {
+		return simpleBaseDerivationStep{found: true, valid: true}, nil
 	}
 	if err := work(1); err != nil {
 		return simpleBaseDerivationStep{}, err
 	}
-	nextType, ok, err := rt.SimpleTypeDerivation(next)
+	nextType, ok, err := rt.SimpleTypeDerivation(typ.Base)
 	if err != nil || !ok {
 		return simpleBaseDerivationStep{}, err
 	}
-	return simpleBaseDerivationStep{id: next, typ: nextType, valid: true}, nil
-}
-
-type simpleTypeBaseChainCycle struct {
-	anchor   SimpleTypeID
-	power    uint64
-	distance uint64
-}
-
-func (c *simpleTypeBaseChainCycle) repeats(current SimpleTypeID) bool {
-	c.distance++
-	if current == c.anchor {
-		return true
-	}
-	if c.distance == c.power {
-		c.anchor = current
-		c.power *= 2
-		c.distance = 0
-	}
-	return false
+	return simpleBaseDerivationStep{typ: nextType, valid: true}, nil
 }
 
 type simpleTypeDerivationFrame struct {
@@ -1038,7 +1013,7 @@ func simpleTypeUnionDerivationMask(
 		work:  work,
 		limit: limit,
 		stack: make([]simpleTypeDerivationFrame, 0, min(limit, 1_024)),
-		seen:  make(map[[2]SimpleTypeID]derivationPairState),
+		seen:  make(map[[2]SimpleTypeID]struct{}),
 	}
 	search.push(derived, base)
 	for len(search.stack) != 0 {
@@ -1054,24 +1029,17 @@ func simpleTypeUnionDerivationMask(
 }
 
 // simpleTypeUnionDerivationSearch is a depth-first search over (derived, base)
-// pairs. seen records each entered pair: a searched pair is not derived and is
-// not searched again, and reaching a pair that is still being searched means
-// the derivation graph has a cycle, which only corrupt build state can hold.
+// pairs. seen holds each entered pair, which is not entered again: a finished
+// pair is not derived, and a pair still on the stack is never reached from
+// below it, since value.Builder keeps the references between simple types
+// acyclic.
 type simpleTypeUnionDerivationSearch struct {
 	rt    *schemaBuild
 	work  func(int) error
-	seen  map[[2]SimpleTypeID]derivationPairState
+	seen  map[[2]SimpleTypeID]struct{}
 	stack []simpleTypeDerivationFrame
 	limit int
 }
-
-type derivationPairState uint8
-
-const (
-	derivationPairUnseen derivationPairState = iota
-	derivationPairSearching
-	derivationPairSearched
-)
 
 func (s *simpleTypeUnionDerivationSearch) advance() (bool, error) {
 	if err := s.work(3); err != nil {
@@ -1093,9 +1061,8 @@ func (s *simpleTypeUnionDerivationSearch) advance() (bool, error) {
 	}
 	if frame.next == memberCount {
 		frame.next++
-		found, continued, err := s.visitBase(frame, types.derived)
-		if found || continued || err != nil {
-			return found, err
+		if found, continued := s.visitBase(frame, types.derived); found || continued {
+			return found, nil
 		}
 	}
 	s.pop(last)
@@ -1109,7 +1076,7 @@ type simpleTypeDerivationFrameTypes struct {
 
 // open reads the types of the top frame and enters it. It reports false, after
 // popping the frame, when either type is missing or the pair was already
-// searched, and false with the error of a failed read or work charge.
+// entered, and false with the error of a failed read or work charge.
 func (s *simpleTypeUnionDerivationSearch) open(
 	last int,
 	frame *simpleTypeDerivationFrame,
@@ -1138,18 +1105,14 @@ func (s *simpleTypeUnionDerivationSearch) enter(
 		return false, nil
 	}
 	pair := [2]SimpleTypeID{frame.derived, frame.base}
-	switch s.seen[pair] {
-	case derivationPairSearched:
+	if _, entered := s.seen[pair]; entered {
 		s.pop(last)
 		return true, nil
-	case derivationPairSearching:
-		return true, errSimpleDerivationCycle
-	case derivationPairUnseen:
 	}
 	if err := s.work(1); err != nil {
 		return false, err
 	}
-	s.seen[pair] = derivationPairSearching
+	s.seen[pair] = struct{}{}
 	frame.entered = true
 	return false, nil
 }
@@ -1175,39 +1138,26 @@ func (s *simpleTypeUnionDerivationSearch) visitMember(
 	if frame.derived == member {
 		return true, nil
 	}
-	switch s.seen[[2]SimpleTypeID{frame.derived, member}] {
-	case derivationPairSearched:
-		return false, nil
-	case derivationPairSearching:
-		return false, errSimpleDerivationCycle
-	case derivationPairUnseen:
+	if _, entered := s.seen[[2]SimpleTypeID{frame.derived, member}]; !entered {
+		s.push(frame.derived, member)
 	}
-	s.push(frame.derived, member)
 	return false, nil
 }
 
 func (s *simpleTypeUnionDerivationSearch) visitBase(
 	frame *simpleTypeDerivationFrame,
 	derived simpleTypeDerivation,
-) (found, handled bool, err error) {
+) (found, handled bool) {
 	if derived.Base == NoSimpleType {
-		return false, false, nil
-	}
-	if derived.Base == frame.derived {
-		return false, false, errSimpleDerivationCycle
+		return false, false
 	}
 	if derived.Base == frame.base {
-		return true, true, nil
+		return true, true
 	}
-	switch s.seen[[2]SimpleTypeID{derived.Base, frame.base}] {
-	case derivationPairSearched:
-		return false, true, nil
-	case derivationPairSearching:
-		return false, true, errSimpleDerivationCycle
-	case derivationPairUnseen:
+	if _, entered := s.seen[[2]SimpleTypeID{derived.Base, frame.base}]; !entered {
+		s.push(derived.Base, frame.base)
 	}
-	s.push(derived.Base, frame.base)
-	return false, true, nil
+	return false, true
 }
 
 func (s *simpleTypeUnionDerivationSearch) push(derived, base SimpleTypeID) {
@@ -1215,9 +1165,6 @@ func (s *simpleTypeUnionDerivationSearch) push(derived, base SimpleTypeID) {
 }
 
 func (s *simpleTypeUnionDerivationSearch) pop(last int) {
-	if frame := s.stack[last]; frame.entered {
-		s.seen[[2]SimpleTypeID{frame.derived, frame.base}] = derivationPairSearched
-	}
 	s.stack = s.stack[:last]
 }
 

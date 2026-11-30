@@ -95,8 +95,18 @@ const (
 
 // Builder completes dependency-ordered type definitions. It is single-owner and is discarded
 // after SealKeeping; no source specs or resolver closures enter Program.
+//
+// The base, list item and union members of a committed type are committed
+// types, and those references form no cycle: Complete commits a type only
+// after the types it names, nothing changes the builder while a Complete
+// runs, and Truncate removes no type a remaining type names.
 type Builder struct {
-	program             *Program
+	program *Program
+	// forwardReferrer[i] is the lowest ID among the committed types below
+	// user type i that name it as base, list item or union member, or NoType,
+	// which is above every ID. A type above i that names it is removed with
+	// it, so only these can outlive a Truncate of i.
+	forwardReferrer     []TypeID
 	maxStorage          uint64
 	storageUsed         uint64
 	maxConstructionWork uint64
@@ -108,6 +118,14 @@ type Builder struct {
 	// Truncate removed, so removal never raises the MaxTypes headroom.
 	issued   uint64
 	maxTypes uint32
+	// completing is set while Complete runs its resolver callbacks.
+	completing bool
+}
+
+// mutable reports whether b accepts changes: it is unsealed and no Complete
+// is running.
+func (b *Builder) mutable() bool {
+	return b != nil && b.program != nil && !b.program.sealed && !b.completing
 }
 
 // NewBuilder creates a value-program builder. All XSD simple builtins occupy
@@ -142,9 +160,10 @@ func NewBuilder(options BuilderOptions) *Builder {
 
 // Reserve allocates one user-type ID, stable until a Truncate at or below it.
 // The slot remains incomplete until Complete succeeds; builtins occupy the
-// fixed prefix below this ID.
+// fixed prefix below this ID. Reserve fails with ErrMetadata on a sealed
+// builder and while a Complete runs.
 func (b *Builder) Reserve() (TypeID, error) {
-	if b == nil || b.program == nil || b.program.sealed {
+	if !b.mutable() {
 		return NoType, ErrMetadata
 	}
 	if uint64(BuiltinTypeCount)+b.issued+1 > uint64(b.maxTypes) {
@@ -161,6 +180,7 @@ func (b *Builder) Reserve() (TypeID, error) {
 	id := userTypeID(len(b.program.types))
 	b.program.types = append(b.program.types, typeDef{})
 	b.program.complete = append(b.program.complete, completionReserved)
+	b.forwardReferrer = append(b.forwardReferrer, NoType)
 	b.issued++
 	return id, nil
 }
@@ -169,25 +189,23 @@ func (b *Builder) Reserve() (TypeID, error) {
 // which moves to ID next; NoType keeps none. Reserve then issues the ID after
 // the last remaining type. Truncate refunds no charge: the slot, storage,
 // construction and pattern charges of the removed types stay spent, and they
-// still count against MaxTypes. The caller guarantees that nothing outside the
-// removed types names them or the old ID of keep. Truncate fails with
-// ErrMetadata on a sealed builder, when next is a builtin ID or past the user
+// still count against MaxTypes. Truncate fails with ErrMetadata on a sealed
+// builder, while a Complete runs, when next is a builtin ID or past the user
 // types the builder holds, when a removed slot or keep is not committed, since
-// a reserved or in-progress slot has a caller still completing it, when keep
-// is below next or past the user types, and when keep's base, list item or a
-// union member is next or above, since that type would be removed.
+// a reserved slot has a caller still completing it, when keep is below next
+// or past the user types, when keep's base, list item or a union member is
+// next or above, since that type would be removed, and when a remaining type
+// names a removed type or keep, since that ID would name another type.
 func (b *Builder) Truncate(next, keep TypeID) error {
-	if b == nil || b.program == nil || b.program.sealed {
+	if !b.mutable() {
 		return ErrMetadata
 	}
 	first, ok := userTypeIndex(next, len(b.program.types)+1)
 	if !ok {
 		return ErrMetadata
 	}
-	for _, state := range b.program.complete[first:] {
-		if state != completionCommitted {
-			return ErrMetadata
-		}
+	if !b.removable(first, next) {
+		return ErrMetadata
 	}
 	last := first
 	if keep != NoType {
@@ -196,12 +214,25 @@ func (b *Builder) Truncate(next, keep TypeID) error {
 			return ErrMetadata
 		}
 		b.program.types[first] = b.program.types[kept]
+		b.forwardReferrer[first] = NoType
 		last++
 	}
 	clear(b.program.types[last:])
 	b.program.types = b.program.types[:last]
 	b.program.complete = b.program.complete[:last]
+	b.forwardReferrer = b.forwardReferrer[:last]
 	return nil
+}
+
+// removable reports whether every slot from first on is committed and named
+// by no committed type below next.
+func (b *Builder) removable(first int, next TypeID) bool {
+	for i, state := range b.program.complete[first:] {
+		if state != completionCommitted || b.forwardReferrer[first+i] < next {
+			return false
+		}
+	}
+	return true
 }
 
 // referencesOnlyBelow reports whether t's base, list item and union members
@@ -226,7 +257,7 @@ func (t *typeDef) referencesOnlyBelow(next TypeID) bool {
 // after a Truncate that removed a type, since the slots it counts would no
 // longer match the IDs issued.
 func (b *Builder) ReserveCapacity(userTypes int) error {
-	if b == nil || b.program == nil || b.program.sealed || userTypes < 0 || b.issued != uint64(len(b.program.types)) {
+	if !b.mutable() || userTypes < 0 || b.issued != uint64(len(b.program.types)) {
 		return ErrMetadata
 	}
 	if b.maxTypes < uint32(BuiltinTypeCount) || uint64(userTypes) > uint64(b.maxTypes)-uint64(BuiltinTypeCount) {
@@ -246,20 +277,22 @@ func (b *Builder) ReserveCapacity(userTypes int) error {
 	}
 	b.program.types = slices.Grow(b.program.types, remaining)
 	b.program.complete = slices.Grow(b.program.complete, remaining)
+	b.forwardReferrer = slices.Grow(b.forwardReferrer, remaining)
 	b.storageUsed += charge
 	b.prepaidSlots += additional
 	return nil
 }
 
-// Complete validates and installs one reserved type. Referenced user types
-// must already be visible, allowing literals to be validated before sealing.
+// Complete validates and installs one reserved type. Its base, list item and
+// union members must already be committed, allowing literals to be validated
+// before sealing.
 //
 // The storage charge is taken before facet literals run resolver callbacks.
-// Those callbacks may inspect this provisional record and complete other
-// slots, so construction does not promise an acyclic dependency graph. If
-// Complete fails or panics, it refunds only its own charge and returns the
-// slot to reserved, where it is unavailable to lookups and may be completed
-// again; slots completed by nested callbacks stay committed.
+// Those callbacks may inspect this provisional record but not change the
+// builder: Reserve, ReserveCapacity, Complete, Truncate and SealKeeping fail
+// with ErrMetadata until Complete returns. If Complete fails or panics, it
+// refunds its charge and returns the slot to reserved, where it is
+// unavailable to lookups and may be completed again.
 func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	i, err := b.prepareType(id, spec)
 	if err != nil {
@@ -278,8 +311,10 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	// Make the current record visible while compiling self-typed facet
 	// literals. Facets are not installed until compileFacets returns.
 	b.program.complete[i] = completionInProgress
+	b.completing = true
 	b.storageUsed += charge
 	defer func() {
+		b.completing = false
 		if b.program.complete[i] != completionCommitted {
 			b.program.types[i] = typeDef{}
 			b.program.complete[i] = completionReserved
@@ -295,11 +330,27 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	}
 	b.storageUsed += inherited
 	charge += inherited
-	b.program.types[i].needsQName = b.program.typeNeedsQName(id, nil, 0)
-	b.program.types[i].needsQNameKnown = true
-	b.program.types[i].inputs = inputRequirements(&b.program.types[i])
+	committed := &b.program.types[i]
+	committed.needsQName = b.program.typeNeedsQName(committed)
+	committed.needsQNameKnown = true
+	committed.inputs = inputRequirements(committed)
 	b.program.complete[i] = completionCommitted
+	b.recordForwardReferences(id, committed)
 	return nil
+}
+
+func (b *Builder) recordForwardReferences(id TypeID, t *typeDef) {
+	record := func(ref TypeID) {
+		i, user := userTypeIndex(ref, len(b.forwardReferrer))
+		if user && id < ref && id < b.forwardReferrer[i] {
+			b.forwardReferrer[i] = id
+		}
+	}
+	record(t.base)
+	record(t.listItem)
+	for _, member := range t.union {
+		record(member)
+	}
 }
 
 func (b *Builder) prepareType(id TypeID, spec TypeSpec) (int, error) {
@@ -341,7 +392,7 @@ func (b *Builder) literalBudget() (evaluationBudget, error) {
 }
 
 func (b *Builder) reservedTypeIndex(id TypeID) (int, error) {
-	if b == nil || b.program == nil || b.program.sealed {
+	if !b.mutable() {
 		return 0, ErrMetadata
 	}
 	i, ok := userTypeIndex(id, len(b.program.types))
@@ -415,12 +466,12 @@ func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {
 // has not removed, and keep[i] marks the type with ID BuiltinTypeCount+i.
 // A type that is not kept keeps its ID but no definition, and validating it
 // returns ErrMetadata. Builtins are always kept, and keep is not retained.
-// SealKeeping fails without consuming the builder while any slot is reserved
-// (reported first, naming the slot) or still being completed, when keep does
+// SealKeeping fails without consuming the builder while a Complete runs,
+// while any slot is reserved (naming the slot), when keep does
 // not have one entry per user type, and when a kept type's base, list item or
 // union member is not kept, since evaluation and diagnostics read them.
 func (b *Builder) SealKeeping(keep []bool) (*Program, error) {
-	if b == nil || b.program == nil || b.program.sealed {
+	if !b.mutable() {
 		return nil, ErrMetadata
 	}
 	if b.maxTypes < uint32(BuiltinTypeCount) {
@@ -480,15 +531,10 @@ func (p *Program) discardUnkept(keep []bool) {
 }
 
 func (b *Builder) verifyComplete() error {
-	inProgress := false
 	for i, state := range b.program.complete {
 		if state == completionReserved {
 			return fmt.Errorf(msgTypeMetadata, userTypeID(i), ErrMetadata)
 		}
-		inProgress = inProgress || state == completionInProgress
-	}
-	if inProgress {
-		return ErrMetadata
 	}
 	return nil
 }
@@ -528,10 +574,10 @@ func (b *Builder) recordDependencyDepth(id, ref TypeID, depth *uint16) error {
 }
 
 // completionState exists only during construction; SealKeeping drops the table once
-// every slot is committed. Reserved slots are invisible to lookups. An
-// in-progress slot is visible to evaluation, InputRequirements and typeView
-// (provisional metadata), while queries documented as "completed" require a
-// committed slot.
+// every slot is committed. Reserved slots are invisible to lookups. The one
+// slot Complete is working on is in progress: it is visible to evaluation,
+// InputRequirements and typeView (provisional metadata), while queries
+// documented as "completed" require a committed slot.
 type completionState uint8
 
 const (
@@ -800,9 +846,6 @@ func (p *Program) compileFacets(id TypeID, source FacetSpec, limits EvaluationLi
 	if batchErr := p.compileFacetBatch(id, t, source, &own, &budget); batchErr != nil {
 		return 0, batchErr
 	}
-	// Resolver callbacks during the batch may complete other slots and grow
-	// p.types, so the earlier pointer can be stale.
-	t = &p.types[id-BuiltinTypeCount]
 	facets, inherited, err := p.inheritFacets(t, own)
 	if err != nil {
 		return 0, err

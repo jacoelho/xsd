@@ -365,8 +365,9 @@ func (c *compiler) simpleTypeHolders() simpleTypeHolderCounts {
 // dropSimpleTypesFrom removes the simple types whose ID is next or above
 // from the build and the value builder, except the missing-type placeholder,
 // which moves to ID next; the next added type takes the ID after the last
-// remaining one. The caller guarantees that nothing outside the removed types
-// names them or the placeholder's old ID. Their names stay interned and their
+// remaining one. The value builder refuses the removal when a remaining simple
+// type names a removed type or the placeholder's old ID; the caller guarantees
+// that no other build record does. Their names stay interned and their
 // charges stay spent, and publication still makes its per-type charges for
 // them (droppedSimpleTypeCharges), so dropping changes no diagnostic or limit
 // verdict.

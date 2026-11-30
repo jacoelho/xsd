@@ -454,7 +454,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `Complete`, `SealKeeping`) and supplies its construction limits.
   `SealKeeping` keeps every type's ID but drops the definition of each type
   the compiler did not reach, after checking that no kept type's base, list
-  item or union member is dropped. Enumeration and
+  item or union member is dropped. Those references between committed types
+  form no cycle, so `internal/schema` walks them without a cycle guard:
+  `Complete` commits a type only after the types it names, a resolver
+  callback cannot change the builder, and `Truncate` refuses to remove a type
+  that a remaining type names. Enumeration and
   value-constraint literals (`Builder.Validate`) and instance values have the
   same value semantics. A bound literal is admitted by
   `Builder.AdmitBoundLiteral`: base value-space membership, or, for a
@@ -1638,6 +1642,11 @@ graph preserves these ownership rules:
   projections, and canonical spelling can select a different union member.
   A second equality API, lexical shortcut or identity-key cache would
   duplicate value-owned policy.
+- Letting a resolver callback complete other types while `Builder.Complete`
+  runs was rejected: no compiler path needs it, and a type completed that way
+  could name a provisional record that a failed completion then replaced, so
+  the references could form a cycle and every walk over them needed its own
+  detector.
 - Folding bound-literal admission into `Builder.Complete` was rejected:
   bound and enumeration literal errors are located at their facet element,
   while Complete's errors name no facet and are located at the simple type, so
