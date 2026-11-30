@@ -180,22 +180,8 @@ type resolverOwner struct {
 	resolve Resolver
 }
 
-var fileResolverOwner = &resolverOwner{}
-
-func (o *resolverOwner) resolveSchema(base, location string) (Source, error) {
-	return o.resolve.ResolveSchema(base, location)
-}
-
 // Resolver resolves schema include/import locations during compilation.
 type Resolver func(base, location string) (Source, error)
-
-// ResolveSchema resolves one schema include/import location.
-func (r Resolver) ResolveSchema(base, location string) (Source, error) {
-	if r == nil {
-		return Source{}, xsderrors.ErrSchemaNotFound
-	}
-	return r(base, location)
-}
 
 // File returns a file schema source and resolves local schemaLocation refs.
 func File(file string) Source {
@@ -217,7 +203,7 @@ func File(file string) Source {
 			}
 			return reader, nil
 		},
-		context: resolutionContext{resolver: fileResolverOwner, localFileFallback: true},
+		context: resolutionContext{localFileFallback: true},
 	}
 }
 
@@ -235,18 +221,11 @@ func Opener(name string, open func() (io.ReadCloser, error)) Source {
 	return Source{name: name, open: open, kind: sourceOpener}
 }
 
-// WithResolver returns s with r used for schema include/import resolution.
+// WithResolver returns s with r used for schema include/import resolution. A
+// nil r removes the custom resolver and keeps the built-in backends of s.
 func (s Source) WithResolver(r Resolver) Source {
-	if r == nil {
-		if s.context.localFileFallback {
-			// A nil custom resolver removes only the custom callback. Keep the
-			// built-in file backend represented by the same owner as File so
-			// equivalent source graphs share one resolution context.
-			s.context.resolver = fileResolverOwner
-		} else {
-			s.context.resolver = nil
-		}
-	} else {
+	s.context.resolver = nil
+	if r != nil {
 		s.context.resolver = &resolverOwner{resolve: r}
 	}
 	return s
@@ -268,13 +247,14 @@ func (s Source) SameResolutionContext(other Source) bool {
 // generic document identity is representable, and neither when the valid
 // reference is unavailable to the configured backends.
 type Resolution struct {
-	target string
-	source Source
+	target   string
+	source   Source
+	supplied bool
 }
 
 // Source returns the resolved source and whether a backend supplied it.
 func (r Resolution) Source() (Source, bool) {
-	return r.source, r.source.name != ""
+	return r.source, r.supplied
 }
 
 // Target returns the singular referenced document identity, when one is
@@ -298,17 +278,17 @@ func (s Source) ResolveFrom(base ReferenceBase, location uriref.Reference) (Reso
 	if err != nil {
 		return Resolution{}, err
 	}
-	if _, ok := resolved.Source(); ok {
+	if resolved.supplied {
 		return resolved, nil
 	}
 	return s.resolveWithBuiltins(base, location)
 }
 
 func (s Source) resolveWithCustomResolver(base ReferenceBase, location uriref.Reference) (Resolution, error) {
-	if s.context.resolver == nil || s.context.resolver == fileResolverOwner {
+	if s.context.resolver == nil {
 		return Resolution{}, nil
 	}
-	resolved, err := s.context.resolver.resolveSchema(base.resolver.value, location.Raw())
+	resolved, err := s.context.resolver.resolve(base.resolver.value, location.Raw())
 	if err != nil {
 		if errorIsOnly(err, xsderrors.ErrSchemaNotFound) {
 			return Resolution{}, nil
@@ -319,7 +299,7 @@ func (s Source) resolveWithCustomResolver(base ReferenceBase, location uriref.Re
 		return Resolution{}, errors.New("schema resolver returned a source without a name")
 	}
 	resolved.context.resolver = s.context.resolver
-	return Resolution{source: resolved, target: Key(resolved.name)}, nil
+	return Resolution{source: resolved, target: Key(resolved.name), supplied: true}, nil
 }
 
 func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Reference) (Resolution, error) {
@@ -338,7 +318,7 @@ func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Referenc
 		if file, ok := localSchemaFile(target); ok {
 			resolved := File(file)
 			resolved.context.resolver = s.context.resolver
-			return Resolution{source: resolved, target: Key(resolved.name)}, nil
+			return Resolution{source: resolved, target: Key(resolved.name), supplied: true}, nil
 		}
 	}
 	return Resolution{target: Key(target)}, nil
@@ -346,7 +326,9 @@ func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Referenc
 
 // ReadResult reports a bounded source acquisition. Bytes and Digest describe
 // the raw source bytes consumed, including a first byte beyond maxBytes when
-// the limit is exceeded. Together they are the content identity callers
+// a streamed source exceeds the limit. An in-memory source longer than
+// maxBytes is refused unread: LimitExceeded is set and Bytes is zero.
+// Together Bytes and Digest are the content identity callers
 // compare across reopenings; equality relies on SHA-256 collision resistance,
 // not an exact byte comparison. Err holds only what the source's opener,
 // reader and closer returned; crossing maxBytes sets LimitExceeded and is not
@@ -449,7 +431,7 @@ func Key(name string) string {
 		return name
 	}
 	syntax := uriReferenceSyntaxFor(spelling, u)
-	if file, ok := localFileURIPath(u, syntax.fragment); ok {
+	if file, ok := localFileURIPath(u, syntax); ok {
 		return file
 	}
 	if canonical, ok := canonicalURL(u, syntax); ok {
@@ -517,12 +499,12 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 		path = filepath.FromSlash(path)
 	} else {
 		dir := filepath.Dir(base.localPath)
-		if localPathFormOf(base.localPath) == localPathDirectory {
+		if localPathNamesDirectory(base.localPath) {
 			dir = base.localPath
 		}
 		path = filepath.Join(dir, filepath.FromSlash(path))
 	}
-	path = canonicalLocalReference(path, localPathFormOf(parts.Path))
+	path = canonicalLocalReference(path, parts.Path)
 	return localResolverBase(path, resolverQuery{value: parts.Query, present: parts.HasQuery})
 }
 
@@ -558,15 +540,16 @@ func resolveLocalFallback(base string, reference uriref.Reference) string {
 }
 
 func resolveAbsoluteReference(ref *url.URL, authority uriAuthoritySyntax) string {
+	syntax := uriReferenceSyntax{authority: authority}
 	if strings.EqualFold(ref.Scheme, "file") {
 		ref.Scheme = "file"
 		if !hasEncodedPathSeparator(ref.EscapedPath()) {
-			if file, ok := localFileURIPath(ref, uriFragmentAbsent); ok {
-				return canonicalLocalReference(file, localPathFormOf(ref.Path))
+			if file, ok := localFileURIPath(ref, syntax); ok {
+				return canonicalLocalReference(file, ref.Path)
 			}
 		}
 	}
-	canonical, ok := canonicalURL(ref, uriReferenceSyntax{authority: authority, fragment: uriFragmentAbsent})
+	canonical, ok := canonicalURL(ref, syntax)
 	if !ok {
 		return ""
 	}
@@ -595,14 +578,13 @@ func resolveLocalReferencePath(base, refPath string) string {
 	if !filepath.IsAbs(resolved) {
 		resolved = filepath.Join(filepath.Dir(base), resolved)
 	}
-	return canonicalLocalReference(resolved, localPathFormOf(refPath))
+	return canonicalLocalReference(resolved, refPath)
 }
 
 type uriAuthorityKind uint8
 
 const (
-	uriAuthorityInvalid uriAuthorityKind = iota
-	uriAuthorityAbsent
+	uriAuthorityAbsent uriAuthorityKind = iota
 	uriAuthorityNonEmpty
 	uriAuthorityEmpty
 )
@@ -612,42 +594,25 @@ type uriAuthoritySyntax struct {
 	kind        uriAuthorityKind
 }
 
-func (a uriAuthoritySyntax) valid() bool {
-	return a.kind == uriAuthorityAbsent || a.kind == uriAuthorityNonEmpty || a.kind == uriAuthorityEmpty
-}
-
 func (a uriAuthoritySyntax) present() bool {
 	return a.kind == uriAuthorityNonEmpty || a.kind == uriAuthorityEmpty
 }
 
-type uriFragmentSyntax uint8
-
-const (
-	uriFragmentInvalid uriFragmentSyntax = iota
-	uriFragmentAbsent
-	uriFragmentPresent
-)
-
+// uriReferenceSyntax carries the delimiters of a URI that net/url does not
+// retain: an empty authority and the '#' of an empty fragment.
 type uriReferenceSyntax struct {
-	authority uriAuthoritySyntax
-	fragment  uriFragmentSyntax
+	authority   uriAuthoritySyntax
+	hasFragment bool
 }
 
 func uriReferenceSyntaxFor(raw string, parsed *url.URL) uriReferenceSyntax {
-	fragment := uriFragmentAbsent
-	if strings.IndexByte(raw, '#') >= 0 {
-		fragment = uriFragmentPresent
-	}
 	return uriReferenceSyntax{
-		authority: parseURIAuthoritySyntax(raw, parsed.Scheme),
-		fragment:  fragment,
+		authority:   parseURIAuthoritySyntax(raw, parsed.Scheme),
+		hasFragment: strings.IndexByte(raw, '#') >= 0,
 	}
 }
 
 func canonicalURL(parsed *url.URL, syntax uriReferenceSyntax) (string, bool) {
-	if !syntax.authority.valid() || syntax.fragment != uriFragmentAbsent && syntax.fragment != uriFragmentPresent {
-		return "", false
-	}
 	u := *parsed
 	u.Scheme = strings.ToLower(u.Scheme)
 	u.Host = canonicalURIHost(u.Host)
@@ -663,7 +628,7 @@ func canonicalURL(parsed *url.URL, syntax uriReferenceSyntax) (string, bool) {
 		return "", false
 	}
 	canonical := preserveAuthoritySyntax(u.String(), &u, syntax.authority)
-	if syntax.fragment == uriFragmentPresent && u.Fragment == "" {
+	if syntax.hasFragment && u.Fragment == "" {
 		canonical += "#"
 	}
 	return canonical, true
@@ -742,14 +707,12 @@ func canonicalURIHost(host string) string {
 	return "[" + strings.ToLower(literal[:zone]) + literal[zone:] + host[closingBracket:]
 }
 
+// parseURIAuthoritySyntax reads the authority delimiter of raw. scheme is the
+// scheme net/url parsed from raw, so raw starts with it and a colon.
 func parseURIAuthoritySyntax(raw, scheme string) uriAuthoritySyntax {
 	rest := raw
 	if scheme != "" {
-		_, after, ok := strings.Cut(raw, ":")
-		if !ok {
-			return uriAuthoritySyntax{kind: uriAuthorityInvalid}
-		}
-		rest = after
+		rest = raw[len(scheme)+len(":"):]
 	}
 	if !strings.HasPrefix(rest, "//") {
 		return uriAuthoritySyntax{kind: uriAuthorityAbsent}
@@ -882,46 +845,33 @@ func canonicalLocalPath(name string) string {
 	return cleaned
 }
 
-type localPathForm uint8
-
-const (
-	localPathInvalid localPathForm = iota
-	localPathFile
-	localPathDirectory
-)
-
-func canonicalLocalReference(name string, form localPathForm) string {
+// canonicalLocalReference canonicalizes name, the path a reference spelled
+// spelling resolved to. A spelling that names a directory keeps a trailing
+// separator, which filepath.Clean removes, so a later relative reference
+// resolves inside it.
+func canonicalLocalReference(name, spelling string) string {
 	cleaned := canonicalLocalPath(name)
-	switch form {
-	case localPathFile:
-	case localPathDirectory:
-		if !os.IsPathSeparator(cleaned[len(cleaned)-1]) {
-			cleaned += string(filepath.Separator)
-		}
-	case localPathInvalid:
-		panic("local path form is invalid")
-	default:
-		panic("local path form is unknown")
+	if localPathNamesDirectory(spelling) && !os.IsPathSeparator(cleaned[len(cleaned)-1]) {
+		cleaned += string(filepath.Separator)
 	}
 	return cleaned
 }
 
-func localPathFormOf(name string) localPathForm {
+// localPathNamesDirectory reports whether name is spelled as a directory: it
+// ends in a separator or its last segment is "." or "..".
+func localPathNamesDirectory(name string) bool {
 	if name == "" {
-		return localPathFile
+		return false
 	}
 	if os.IsPathSeparator(name[len(name)-1]) {
-		return localPathDirectory
+		return true
 	}
 	start := len(name)
 	for start > 0 && !os.IsPathSeparator(name[start-1]) {
 		start--
 	}
 	last := name[start:]
-	if last == "." || last == ".." {
-		return localPathDirectory
-	}
-	return localPathFile
+	return last == "." || last == ".."
 }
 
 func isLocalName(name string) bool {
@@ -983,13 +933,13 @@ func localSchemaFile(resolved string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return localFileURIPath(u, uriReferenceSyntaxFor(resolved, u).fragment)
+	return localFileURIPath(u, uriReferenceSyntaxFor(resolved, u))
 }
 
 // localFileURIPath returns the local filesystem path represented by u.
-// fragment carries syntax that net/url does not retain for a trailing '#'.
-func localFileURIPath(u *url.URL, fragment uriFragmentSyntax) (string, bool) {
-	if !strings.EqualFold(u.Scheme, "file") || u.User != nil || u.RawQuery != "" || u.ForceQuery || fragment != uriFragmentAbsent || u.Fragment != "" {
+// syntax carries the trailing '#' that net/url does not retain.
+func localFileURIPath(u *url.URL, syntax uriReferenceSyntax) (string, bool) {
+	if !strings.EqualFold(u.Scheme, "file") || u.User != nil || u.RawQuery != "" || u.ForceQuery || syntax.hasFragment || u.Fragment != "" {
 		return "", false
 	}
 	if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
