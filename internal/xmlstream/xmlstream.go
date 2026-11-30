@@ -106,7 +106,6 @@ var (
 	errXMLTokenLimit              = errors.New("XML token byte limit exceeded")
 	errXMLDepthLimit              = errors.New("XML nesting depth limit exceeded")
 	errXMLCommentMode             = errors.New("XML comment mode is invalid")
-	errXMLNilCache                = errors.New("XML string cache is nil")
 	errXMLNegativeLimit           = errors.New("XML parser limit cannot be negative")
 )
 
@@ -200,18 +199,6 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 	if r == nil {
 		p.detach()
 		return errNilReader()
-	}
-	if names == nil || values == nil {
-		p.detach()
-		return errXMLNilCache
-	}
-	if limits.MaxInputBytes < 0 || limits.MaxTokenBytes < 0 || limits.MaxAttrs < 0 {
-		p.detach()
-		return errXMLNegativeLimit
-	}
-	if config.CommentMode > CommentModeEmit {
-		p.detach()
-		return errXMLCommentMode
 	}
 	p.names = names
 	p.values = values

@@ -196,7 +196,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 		}
 		err := reader.parser.next(&token)
 		boundary, ok := errors.AsType[*Error](err)
-		if !ok || boundary.kind != errorUnsupported || !errors.Is(err, errUnsupportedDTD) {
+		if !ok || classOf(boundary) != failureUnsupported || !errors.Is(err, errUnsupportedDTD) {
 			t.Fatalf("DOCTYPE after PI = %v, want the unsupported DTD error", err)
 		}
 		if line, column := reader.ErrorPos(err); line != 1 || column != 11 {
@@ -213,8 +213,8 @@ func TestReaderTokenPublicationFailureClearsHeldToken(t *testing.T) {
 	for _, test := range []struct {
 		name  string
 		input string
-		kind  errorKind
-	}{{name: "syntax", input: `<?p body?><r a="`, kind: errorSyntax}, {name: "unsupported", input: `<?p body?><!DOCTYPE r>`, kind: errorUnsupported}} {
+		kind  failureClass
+	}{{name: "syntax", input: `<?p body?><r a="`, kind: failureDocument}, {name: "unsupported", input: `<?p body?><!DOCTYPE r>`, kind: failureUnsupported}} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var reader Reader
@@ -228,7 +228,7 @@ func TestReaderTokenPublicationFailureClearsHeldToken(t *testing.T) {
 			}
 			token, err := reader.Next()
 			boundary, ok := errors.AsType[*Error](err)
-			if token != nil || !ok || boundary.kind != test.kind {
+			if token != nil || !ok || classOf(boundary) != test.kind {
 				t.Fatalf("failure = %+v, %v, want kind %v", token, err, test.kind)
 			}
 			assertPublicationTokenZero(t, held)

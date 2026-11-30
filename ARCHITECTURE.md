@@ -755,9 +755,12 @@ instance validation, and formatting share one `Reader` contract:
   are invalid after the next advance, `Reset`, or `Detach`; retained values must
   be materialized through the reader's caches.
 - The reader owns rejection of DTDs and forbidden outside-root data and reports
-  neutral failure classes that it exposes only through predicates (`LimitOf`,
-  `UnsupportedFeatureOf`, `IsInputFailure`, `IsMisuse`); consumers translate
-  them into their own diagnostics.
+  neutral failure classes through predicates (`LimitOf`,
+  `UnsupportedFeatureOf`, `IsInputFailure`, `IsMisuse`) and the document
+  failures consumers word themselves through exported sentinels
+  (`ErrNoRoot`, `ErrMultipleRoots`, `ErrUnclosedElements`, the outside-root
+  sentinels); consumers translate them into their own diagnostics. An
+  `Error` stores no class beside its cause except the misuse marker.
 - The parser rejects a DOCTYPE declaration at the declaration's `<`, so
   `TokenKind` holds only the kinds consumers receive and every consumer switch
   over it is exhaustive with no lint suppression.
@@ -768,8 +771,9 @@ instance validation, and formatting share one `Reader` contract:
   `exhaustive` lint in each consumer instead of degrading to a syntax error.
 - The reader owns the closed limit classification (`Limit`, `LimitOf`:
   input bytes, token bytes, attributes, depth); there is no separate
-  depth kind. Negative limits are configuration misuse (`IsMisuse`), not
-  exceeded limits. Schema, instance, and format consumers map every `Limit` to
+  depth kind. Negative limits and an unknown comment mode are configuration
+  misuse (`IsMisuse`), checked once when the reader is reset, not
+  exceeded limits or document syntax. Schema, instance, and format consumers map every `Limit` to
   their own option name in one exhaustive switch (`schemaReaderLimitError`,
   `readerLimitOption`, `formatReaderLimitErr`) and report
   `<option>=<n> exceeded`, so a new limit fails the `exhaustive` lint in each

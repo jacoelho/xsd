@@ -142,7 +142,7 @@ func TestReaderEndNamesRequireLexicalEquality(t *testing.T) {
 		for range 2 {
 			err := reader.MatchEnd(handle)
 			boundary, ok := errors.AsType[*Error](err)
-			if !ok || boundary.kind != errorSyntax || !strings.Contains(err.Error(), test.message) || reader.ns.depth() != 1 {
+			if !ok || classOf(boundary) != failureDocument || !strings.Contains(err.Error(), test.message) || reader.ns.depth() != 1 {
 				t.Fatalf("%q: match = %v, depth %d", test.input, err, reader.ns.depth())
 			}
 		}
@@ -193,7 +193,7 @@ func TestReaderValidatesEndQNameBeforeTagTail(t *testing.T) {
 		}
 		token, err := reader.Next()
 		boundary, ok := errors.AsType[*Error](err)
-		if token != nil || !ok || boundary.kind != errorSyntax || boundary.Cause.Error() != "invalid XML qualified name" {
+		if token != nil || !ok || classOf(boundary) != failureDocument || boundary.Cause.Error() != "invalid XML qualified name" {
 			t.Fatalf("%q: token = %+v, error = %v", end, token, err)
 		}
 		reader.Detach()

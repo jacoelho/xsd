@@ -12,8 +12,7 @@ func unsupportedFeatureIs(err error, want UnsupportedFeature) bool {
 }
 
 // TestUnsupportedFeatureClassification pins the project contract (XML 1.0,
-// UTF-8, no DTD, no general entities) and the invariant that a reader error
-// has Kind errorUnsupported exactly when it classifies as a feature.
+// UTF-8, no DTD, no general entities).
 func TestUnsupportedFeatureClassification(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -52,12 +51,8 @@ func TestUnsupportedFeatureClassification(t *testing.T) {
 			if feature != tt.feature || ok != (tt.feature != 0) {
 				t.Fatalf("UnsupportedFeatureOf(%v) = %d, %t; want %d", err, feature, ok, tt.feature)
 			}
-			boundary, isBoundary := errors.AsType[*Error](err)
-			if !isBoundary {
+			if _, isBoundary := errors.AsType[*Error](err); !isBoundary {
 				t.Fatalf("error %T = %v, want *Error", err, err)
-			}
-			if (boundary.kind == errorUnsupported) != ok {
-				t.Fatalf("Kind = %d, classified = %t; want errorUnsupported exactly when classified", boundary.kind, ok)
 			}
 		})
 	}
