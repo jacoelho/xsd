@@ -27,10 +27,9 @@ type EnumerationLiteral struct {
 	// of a text literal: a non-list string, anyURI or base64Binary value.
 	canonical string
 	// key is appendEnumerationKey's encoding of any other literal.
-	key          string
-	admission    literalAdmission
-	lexicalBytes int
-	// listItems is how many items a list literal holds.
+	key            string
+	admission      literalAdmission
+	lexicalBytes   int
 	listItems      uint32
 	textKind       PrimitiveKind
 	text           bool
@@ -163,7 +162,6 @@ type Builder struct {
 	maxDepth    uint16
 }
 
-// mutable reports whether b accepts changes: it is unsealed.
 func (b *Builder) mutable() bool {
 	return b != nil && b.program != nil && !b.program.sealed
 }
@@ -397,7 +395,7 @@ func (b *Builder) prepareType(id TypeID, spec TypeSpec) (slot int, depth uint16,
 	return slot, depth, nil
 }
 
-// admission is the record of a literal b admits against base now.
+// admission returns the record of a literal that b admits against base.
 func (b *Builder) admission(base TypeID) literalAdmission {
 	return literalAdmission{builder: b, base: base, truncations: b.truncations}
 }
