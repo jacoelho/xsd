@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -656,5 +657,43 @@ func TestBareEmptyAuthoritySchemaLocationIsAnUnavailableReference(t *testing.T) 
 		if len(locations) != 1 || locations[0] != "//" {
 			t.Errorf("Compile(%s) asked the resolver for %q, want [\"//\"]", reference, locations)
 		}
+	}
+}
+
+func TestResolverIsConsultedWhenXMLBaseCannotBeComposed(t *testing.T) {
+	t.Parallel()
+
+	const child = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child"/></xs:schema>`
+	type call struct{ base, location string }
+	for _, test := range []struct {
+		name     string
+		source   string
+		location string
+	}{
+		{name: "opaque name and relative location", source: "urn:root", location: "child.xsd"},
+		{name: "opaque name and absolute location", source: "urn:root", location: "https://example.test/child.xsd"},
+		{name: "opaque name with a path", source: "classpath:schemas/root.xsd", location: "child.xsd"},
+		{name: "scheme-shaped name that is not a URI", source: "x:%zz", location: "child.xsd"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="sub/">` +
+				`<xs:include schemaLocation="` + test.location + `"/></xs:schema>`
+			var calls []call
+			resolver := xsd.ResolverFunc(func(base, location string) (xsd.SchemaSource, error) {
+				calls = append(calls, call{base: base, location: location})
+				return xsd.Bytes("child.xsd", []byte(child)), nil
+			})
+			engine, err := xsd.Compile(xsd.Bytes(test.source, []byte(root)).WithResolver(resolver))
+			if err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+			if want := []call{{base: "", location: test.location}}; !slices.Equal(calls, want) {
+				t.Errorf("resolver calls = %+v, want %+v", calls, want)
+			}
+			if err := engine.Validate(strings.NewReader(`<child/>`)); err != nil {
+				t.Errorf("Validate(<child/>) error = %v, want the resolver's document included", err)
+			}
+		})
 	}
 }

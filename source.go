@@ -12,7 +12,13 @@ type SchemaSource struct {
 	src source.Source
 }
 
-// Resolver resolves schema include/import locations during compilation.
+// Resolver resolves schema include/import locations during compilation. It is
+// consulted for every include and import that has a schemaLocation. location
+// is the schemaLocation value after whitespace normalization. base is the
+// referring document's source name with the xml:base values in scope applied.
+// base is empty when an xml:base cannot be composed with it, for example a
+// relative xml:base in a document named by an opaque URI such as "urn:root".
+//
 // Returning [xsderrors.ErrSchemaNotFound], wrapped or joined only with other
 // misses, reports an unavailable location and permits normal fallback resolution.
 // Any other failure, including one joined with a miss, stops compilation.

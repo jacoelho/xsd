@@ -176,11 +176,14 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   in-memory source without opening it; it applies no byte limit.
 - Resolver spelling and built-in fallback capability are tracked separately
   (`ReferenceBase`); a valid reference a backend cannot represent is an
-  unavailable optional hint, not an error. The built-in fallback has two
-  outcomes for an admitted reference, an identity or unavailable (the empty
-  string); `net/url` is a projection that narrows what the fallback represents
-  and never rejects. `ReferenceBase.WithXMLBase` fails only when `uriref`
-  breaks its `Resolve` contract, an `internal.invariant`.
+  unavailable optional hint, not an error. A custom resolver is consulted for
+  every admitted reference: when an `xml:base` cannot be composed with the
+  base in scope, its base spelling is empty and the call is still made
+  (`TestResolverIsConsultedWhenXMLBaseCannotBeComposed`). The built-in
+  fallback has two outcomes for an admitted reference, an identity or
+  unavailable (the empty string); `net/url` is a projection that narrows what
+  the fallback represents and never rejects. `ReferenceBase.WithXMLBase` fails
+  only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
 - An `Input` knows its byte bound, not which option set it: crossing the
   bound sets `ReadResult.LimitExceeded`, and `ReadResult.Err` holds only what
   the source's opener, reader and closer returned. The schema loader, which
@@ -1408,6 +1411,12 @@ graph preserves these ownership rules:
   rejected after adopting WG correction 1890, which exempts both namespaces;
   namespace authorization still supplies no components and bypasses no kind,
   existence or duplicate checks.
+- Skipping the custom resolver when an `xml:base` cannot be composed with
+  the base in scope was rejected: the schema compiled without the resolver's
+  documents and reported nothing, although a resolver keyed on the location
+  alone could have answered. Reporting the uncomposable `xml:base` as a
+  schema error was rejected because a location is a hint
+  ([I-053](docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
 - Keeping source buffers for exact byte equality was rejected: it retains
   complete inputs, and reopening cannot recover prior bytes. Raw byte length
   plus SHA-256 identifies content.

@@ -48,7 +48,8 @@ type resolutionContext struct {
 // ReferenceBase keeps the spelling presented to a custom resolver separate
 // from the base that the built-in identity and file backends can represent.
 // Applying xml:base may preserve a valid resolver base while making built-in
-// fallback unavailable.
+// fallback unavailable. The resolver spelling is empty when an xml:base could
+// not be composed with the base in scope.
 type ReferenceBase struct {
 	fallback string
 	resolver resolverBase
@@ -57,7 +58,7 @@ type ReferenceBase struct {
 type resolverBaseKind uint8
 
 const (
-	resolverBaseUnavailable resolverBaseKind = iota
+	resolverBaseNone resolverBaseKind = iota
 	resolverBaseURI
 	resolverBaseLocal
 )
@@ -72,10 +73,6 @@ type resolverBase struct {
 type resolverQuery struct {
 	value   string
 	present bool
-}
-
-func (b resolverBase) available() bool {
-	return b.kind != resolverBaseUnavailable
 }
 
 // NewReferenceBase returns the unresolved base for one source context. The
@@ -96,11 +93,6 @@ func newResolverBase(value string) resolverBase {
 		return localResolverBase(value, resolverQuery{})
 	}
 	return resolverBase{value: value, kind: resolverBaseURI}
-}
-
-// ResolverValue returns the effective base to present to a custom resolver.
-func (b ReferenceBase) ResolverValue() (string, bool) {
-	return b.resolver.value, b.resolver.available()
 }
 
 // WithXMLBase applies one xml:base value. Syntactically valid URI forms that
@@ -294,12 +286,13 @@ func (r Resolution) Target() string {
 // ResolveFrom resolves location from a base whose custom-resolver spelling and
 // built-in fallback capability have been tracked independently.
 //
-// A custom resolver receives the raw whitespace-normalized location and the
-// raw composed base even when the local backend cannot represent them. A custom
-// resolver failure stops resolution unless it is exclusively not-found, in
-// which case the built-in backends are tried. A reference those backends cannot
-// represent yields an empty Resolution, an unavailable optional hint rather
-// than an error.
+// A custom resolver is consulted for every location. It receives the raw
+// whitespace-normalized location and the raw composed base even when the local
+// backend cannot represent them; the base is empty when an xml:base in scope
+// could not be composed. A custom resolver failure stops resolution unless it
+// is exclusively not-found, in which case the built-in backends are tried. A
+// reference those backends cannot represent yields an empty Resolution, an
+// unavailable optional hint rather than an error.
 func (s Source) ResolveFrom(base ReferenceBase, location uriref.Reference) (Resolution, error) {
 	resolved, err := s.resolveWithCustomResolver(base, location)
 	if err != nil {
@@ -315,11 +308,7 @@ func (s Source) resolveWithCustomResolver(base ReferenceBase, location uriref.Re
 	if s.context.resolver == nil || s.context.resolver == fileResolverOwner {
 		return Resolution{}, nil
 	}
-	resolverBase, ok := base.ResolverValue()
-	if !ok {
-		return Resolution{}, nil
-	}
-	resolved, err := s.context.resolver.resolveSchema(resolverBase, location.Raw())
+	resolved, err := s.context.resolver.resolveSchema(base.resolver.value, location.Raw())
 	if err != nil {
 		if errorIsOnly(err, xsderrors.ErrSchemaNotFound) {
 			return Resolution{}, nil
@@ -470,8 +459,8 @@ func Key(name string) string {
 }
 
 func resolveResolverBase(base ReferenceBase, reference uriref.Reference) (resolverBase, error) {
-	if base.resolver.available() {
-		return resolveAvailableResolverBase(base.resolver, reference)
+	if base.resolver.kind != resolverBaseNone {
+		return resolveComposableResolverBase(base.resolver, reference)
 	}
 	if reference.Parts().HasScheme {
 		return uriResolverBase(reference), nil
@@ -479,7 +468,7 @@ func resolveResolverBase(base ReferenceBase, reference uriref.Reference) (resolv
 	return resolverBase{}, nil
 }
 
-func resolveAvailableResolverBase(base resolverBase, reference uriref.Reference) (resolverBase, error) {
+func resolveComposableResolverBase(base resolverBase, reference uriref.Reference) (resolverBase, error) {
 	if base.kind == resolverBaseLocal {
 		return resolveLocalResolverBase(base, reference), nil
 	}

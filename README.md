@@ -212,7 +212,10 @@ func compileIncludes() (*xsd.Engine, error) {
 ```
 
 The resulting engine accepts `<root/>`. The map uses only `location`. A resolver
-for nested paths should also use `base`.
+for nested paths should also use `base`: the referring schema's source name with
+any `xml:base` in scope applied. `base` is empty when an `xml:base` cannot be
+composed with that name, for example a relative `xml:base` in a schema named
+`urn:root`.
 
 Return `xsderrors.ErrSchemaNotFound` for a missing location to allow fallback
 resolution. Wrapping a miss, or joining only misses, also allows fallback. Any
