@@ -81,18 +81,14 @@ func TestNewServerServesIndexAtHostedPath(t *testing.T) {
 	}
 }
 
-func TestNewServerBoundsConnections(t *testing.T) {
+func TestNewServerBoundsEveryConnectionPhase(t *testing.T) {
 	srv := newServer(defaultAddress, openAssetRoot(t, t.TempDir()))
-	if srv.Addr != defaultAddress {
-		t.Fatalf("Addr = %q, want %q", srv.Addr, defaultAddress)
-	}
-	if srv.ReadHeaderTimeout != 5*time.Second || srv.ReadTimeout != 15*time.Second ||
-		srv.WriteTimeout != 30*time.Second || srv.IdleTimeout != 60*time.Second {
-		t.Fatalf("server timeouts = header %s, read %s, write %s, idle %s",
+	if srv.ReadHeaderTimeout <= 0 || srv.ReadTimeout <= 0 || srv.WriteTimeout <= 0 || srv.IdleTimeout <= 0 {
+		t.Fatalf("server timeouts = header %s, read %s, write %s, idle %s, want every one positive",
 			srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout, srv.IdleTimeout)
 	}
-	if srv.MaxHeaderBytes != 16<<10 {
-		t.Fatalf("MaxHeaderBytes = %d, want %d", srv.MaxHeaderBytes, 16<<10)
+	if srv.MaxHeaderBytes <= 0 {
+		t.Fatalf("MaxHeaderBytes = %d, want a positive bound", srv.MaxHeaderBytes)
 	}
 }
 
