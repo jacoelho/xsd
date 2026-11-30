@@ -296,9 +296,9 @@ func (s *session) recover(err error) error {
 	if !xsderrors.IsConclusiveValidation(err) {
 		return err
 	}
-	if !recoveryLimitReached(len(s.doc.errors), s.limits.Errors) {
+	if len(s.doc.errors) < s.limits.Errors {
 		s.doc.errors = append(s.doc.errors, err)
-		if recoveryLimitReached(len(s.doc.errors), s.limits.Errors) {
+		if len(s.doc.errors) >= s.limits.Errors {
 			s.doc.syntaxOnly = true
 			return errSemanticStop
 		}
@@ -857,7 +857,7 @@ func (s *session) captureMixedCharacterData(content xsdSchema.ElementTextContent
 }
 
 func (s *session) appendText(data []byte, line, col int) error {
-	if s.limits.InstanceTextBytes > 0 && int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(data)) {
+	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(data)) {
 		return validation(s.startContext(line, col), xsderrors.CodeValidationLimit, limitMessage("instance text byte", "MaxInstanceTextBytes", int64(len(s.doc.text))+int64(len(data)), s.limits.InstanceTextBytes))
 	}
 	s.doc.text = append(s.doc.text, data...)

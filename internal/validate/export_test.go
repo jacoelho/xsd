@@ -103,3 +103,13 @@ func (r *IdentityRecorderForTest) ResetIdentity() {
 func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col int) error {
 	return r.session.doc.identity.recordIdentityFields(r.session.startContext(line, col), r.session.doc.Depth(), v.IDs(), v.IDRefs())
 }
+
+// testIdentityLimits admits everything the identity unit tests build.
+var testIdentityLimits = identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: defaultMaxIdentityTupleBytes}
+
+func newIdentityEvaluationForTest(rt *xsdSchema.Schema) identityEvaluation {
+	evaluation := newIdentityEvaluation(rt)
+	evaluation.limits = testIdentityLimits
+	evaluation.maxScopes = defaultMaxIdentityScopes
+	return evaluation
+}

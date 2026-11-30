@@ -50,31 +50,3 @@ func TestAssessmentFailure(t *testing.T) {
 		})
 	}
 }
-
-func TestRecoveryLimitReached(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		count int
-		limit int
-		want  bool
-	}{
-		{name: "unlimited zero", count: 10},
-		{name: "unlimited negative", count: 10, limit: -1},
-		{name: "below limit", count: 1, limit: 2},
-		{name: "at limit", count: 2, limit: 2, want: true},
-		{name: "above limit", count: 3, limit: 2, want: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got := recoveryLimitReached(tt.count, tt.limit)
-			if got != tt.want {
-				t.Fatalf("RecoveryLimitReached(%d, %d) = %v, want %v", tt.count, tt.limit, got, tt.want)
-			}
-		})
-	}
-}

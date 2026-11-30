@@ -32,20 +32,20 @@ func TestIdentityRootTableReuseAdmissionAndCleanup(t *testing.T) {
 		var scope identityScope
 		selection := identitySelection{constraint: id, node: 2, depth: 1}
 		ctx := identityTestContext("/new", 2, 3)
-		if err := state.publishIdentityKey(ctx, nil, &scope, selection, "new", identityLimits{Entries: 1}); err == nil {
+		if err := state.publishIdentityKey(ctx, nil, &scope, selection, "new", identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 			t.Fatal("publication exceeded admission limit")
 		}
 		if state.idleTable == nil || scope.tables != nil {
 			t.Fatal("rejected publication borrowed or created a table")
 		}
 		state.entries = 0
-		if err := state.publishIdentityKey(ctx, nil, &scope, selection, "new", identityLimits{}); err != nil {
+		if err := state.publishIdentityKey(ctx, nil, &scope, selection, "new", testIdentityLimits); err != nil {
 			t.Fatal(err)
 		}
 		if state.idleTable != nil || table["new"].node != 2 || len(table) != 1 {
 			t.Fatal("idle table ownership was not transferred exclusively")
 		}
-		if err := state.publishIdentityKey(ctx, nil, &scope, selection, "new", identityLimits{}); err == nil || state.entries != 1 || table["new"].node != 2 {
+		if err := state.publishIdentityKey(ctx, nil, &scope, selection, "new", testIdentityLimits); err == nil || state.entries != 1 || table["new"].node != 2 {
 			t.Fatal("duplicate local publication changed table or admission count")
 		}
 	}

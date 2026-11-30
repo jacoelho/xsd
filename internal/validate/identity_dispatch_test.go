@@ -98,7 +98,7 @@ func TestIdentityFieldDispatchRetentionBounds(t *testing.T) {
 func TestIdentityFieldDispatchCleansPartialAttributeFailure(t *testing.T) {
 	t.Parallel()
 	fixture := compiledIdentityRuntimeForTest(t)
-	evaluation := newIdentityEvaluation(fixture.rt)
+	evaluation := newIdentityEvaluationForTest(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
 		Name:    fixture.elemName,
 		Element: fixture.elemID,
@@ -130,7 +130,7 @@ func TestIdentityFieldDispatchCleansPartialAttributeFailure(t *testing.T) {
 func TestIdentityFieldDispatchDoesNotAdmitBitmapWithoutMatches(t *testing.T) {
 	t.Parallel()
 	fixture := compiledIdentityRuntimeForTest(t)
-	evaluation := newIdentityEvaluation(fixture.rt)
+	evaluation := newIdentityEvaluationForTest(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
 		Name:    fixture.elemName,
 		Element: fixture.elemID,

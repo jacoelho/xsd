@@ -926,7 +926,7 @@ func (e *identityEvaluation) stageIdentityRefs(ctx startContext, idrefs string) 
 
 func (e *identityEvaluation) stageIdentityField(ctx startContext, value string) error {
 	staged := len(e.fieldStaging.values)
-	if e.limits.Entries > 0 && (e.entries >= e.limits.Entries || staged >= e.limits.Entries-e.entries) {
+	if e.entries >= e.limits.Entries || staged >= e.limits.Entries-e.entries {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", "MaxIdentityEntries", int64(e.entries)+int64(staged)+1, int64(e.limits.Entries)))
 	}
 	if err := checkIdentityTextBytes(ctx, int64(len(value)), e.limits); err != nil {

@@ -14,7 +14,7 @@ func TestIDREFWithoutIdentityConstraintsRunsTheDocumentFinalCheck(t *testing.T) 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:anyType"/>
 </xs:schema>`)
-	evaluation := newIdentityEvaluation(rt)
+	evaluation := newIdentityEvaluationForTest(rt)
 	if err := evaluation.startElement(identityElementStart{
 		Context: identityTestContext("/root", 1, 1),
 		Mode:    elementAssessed,
@@ -54,7 +54,7 @@ func TestIdentityEvaluationWithoutConstraintsRejectsAValueOutsideAnElement(t *te
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:string"/>
 </xs:schema>`)
-	evaluation := newIdentityEvaluation(rt)
+	evaluation := newIdentityEvaluationForTest(rt)
 	if evaluation.constraintsEnabled {
 		t.Fatal("constraint-free schema unexpectedly enabled key identity")
 	}

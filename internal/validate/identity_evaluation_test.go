@@ -293,7 +293,7 @@ func TestIdentityEvaluationFinishesOnlySelectionsAtCurrentDepth(t *testing.T) {
 		shallower.depth+1,
 		shallower.constraint,
 		shallower.fieldLen,
-		0,
+		defaultMaxIdentityEntries,
 	); err != nil {
 		t.Fatalf("startSelection() error = %v", err)
 	}
@@ -327,7 +327,7 @@ func startedIdentityEvaluationWithSelectorForTest(t *testing.T, selector string)
 	t.Helper()
 
 	fixture := compiledIdentityRuntimeWithSelectorForTest(t, selector)
-	evaluation := newIdentityEvaluation(fixture.rt)
+	evaluation := newIdentityEvaluationForTest(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
 		Context: identityTestContext("/root", 1, 1),
 		Name:    fixture.elemName,
@@ -362,7 +362,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
     <xs:key name="idKey"><xs:selector xpath="row"/><xs:field xpath="@id"/></xs:key>
   </xs:element>
 </xs:schema>`)
-	evaluation := newIdentityEvaluation(rt)
+	evaluation := newIdentityEvaluationForTest(rt)
 	startIdentityRetryElement(t, identityTestContext("/root", 1, 1), &evaluation, "root")
 
 	first := identityTestContext("/root/row[1]", 2, 1)

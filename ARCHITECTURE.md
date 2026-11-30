@@ -713,7 +713,10 @@ Cross-module contracts:
   limit projection (`Limits.readerConfig`, `resetInstanceReader`), so both
   enforce and report the same instance syntax limits. `session.setLimits` is
   the only writer of session and identity limits, for fresh and pooled
-  sessions alike.
+  sessions alike. `NormalizeOptions` is the only producer of `Limits`: the
+  helper that defaults a signed option also rejects a negative one, so every
+  limit is positive and no consumer reads zero or a negative value as
+  unlimited.
 - Instance diagnostics are located by their owner. A site attaches a location
   only when it holds one the session cannot derive: stored identity
   locations, reader-positioned stream errors, and parent-content diagnostics

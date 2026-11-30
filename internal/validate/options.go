@@ -83,65 +83,45 @@ func (l Limits) readerConfig() xmlstream.Config {
 	}
 }
 
-// NormalizeOptions validates options and returns runtime limits.
+// NormalizeOptions validates options and returns runtime limits. A signed
+// option is checked by the helper that defaults it, so every Limits field is
+// positive and consumers compare against it without testing for "unset".
 func NormalizeOptions(opts Options) (Limits, error) {
-	if err := validateOptions(opts); err != nil {
-		return Limits{}, err
+	var negative error
+	limits := Limits{
+		Errors:                   signedLimit(&negative, "MaxErrors", opts.MaxErrors, defaultMaxErrors),
+		IdentityScopes:           signedLimit(&negative, "MaxIdentityScopes", opts.MaxIdentityScopes, defaultMaxIdentityScopes),
+		IdentityEntries:          signedLimit(&negative, "MaxIdentityEntries", opts.MaxIdentityEntries, defaultMaxIdentityEntries),
+		IdentityTupleBytes:       signedLimit(&negative, "MaxIdentityTupleBytes", opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
+		InstanceDepth:            signedLimit(&negative, "MaxInstanceDepth", opts.MaxInstanceDepth, defaultMaxInstanceDepth),
+		InstanceAttributes:       signedLimit(&negative, optionMaxInstanceAttributes, opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),
+		InstanceTextBytes:        signedLimit(&negative, "MaxInstanceTextBytes", opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
+		InstanceTokenBytes:       signedLimit(&negative, optionMaxInstanceTokenBytes, opts.MaxInstanceTokenBytes, defaultMaxInstanceTokenBytes),
+		InstanceBytes:            signedLimit(&negative, optionMaxInstanceBytes, opts.MaxInstanceBytes, defaultMaxInstanceBytes),
+		InstanceValueWork:        unsignedLimit(opts.MaxInstanceValueWork, defaultMaxInstanceValueWork),
+		InstancePatternWork:      unsignedLimit(opts.MaxInstancePatternWork, defaultMaxInstancePatternWork),
+		InstanceTotalPatternWork: unsignedLimit(opts.MaxInstanceTotalPatternWork, defaultMaxInstanceTotalPatternWork),
 	}
-	return Limits{
-		Errors:                   intLimitOrDefault(opts.MaxErrors, defaultMaxErrors),
-		IdentityScopes:           intLimitOrDefault(opts.MaxIdentityScopes, defaultMaxIdentityScopes),
-		IdentityEntries:          intLimitOrDefault(opts.MaxIdentityEntries, defaultMaxIdentityEntries),
-		IdentityTupleBytes:       byteLimitOrDefault(opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
-		InstanceDepth:            intLimitOrDefault(opts.MaxInstanceDepth, defaultMaxInstanceDepth),
-		InstanceAttributes:       intLimitOrDefault(opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),
-		InstanceTextBytes:        byteLimitOrDefault(opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
-		InstanceTokenBytes:       byteLimitOrDefault(opts.MaxInstanceTokenBytes, defaultMaxInstanceTokenBytes),
-		InstanceBytes:            byteLimitOrDefault(opts.MaxInstanceBytes, defaultMaxInstanceBytes),
-		InstanceValueWork:        uintLimitOrDefault(opts.MaxInstanceValueWork, defaultMaxInstanceValueWork),
-		InstancePatternWork:      uintLimitOrDefault(opts.MaxInstancePatternWork, defaultMaxInstancePatternWork),
-		InstanceTotalPatternWork: uintLimitOrDefault(opts.MaxInstanceTotalPatternWork, defaultMaxInstanceTotalPatternWork),
-	}, nil
+	if negative != nil {
+		return Limits{}, negative
+	}
+	return limits, nil
 }
 
-func validateOptions(opts Options) error {
-	values := [...]struct {
-		name  string
-		value int64
-	}{
-		{"MaxErrors", int64(opts.MaxErrors)},
-		{"MaxIdentityScopes", int64(opts.MaxIdentityScopes)},
-		{"MaxIdentityEntries", int64(opts.MaxIdentityEntries)},
-		{"MaxIdentityTupleBytes", opts.MaxIdentityTupleBytes},
-		{"MaxInstanceDepth", int64(opts.MaxInstanceDepth)},
-		{optionMaxInstanceAttributes, int64(opts.MaxInstanceAttributes)},
-		{"MaxInstanceTextBytes", opts.MaxInstanceTextBytes},
-		{optionMaxInstanceTokenBytes, opts.MaxInstanceTokenBytes},
-		{optionMaxInstanceBytes, opts.MaxInstanceBytes},
+// signedLimit returns the limit a signed option configures: def when the
+// option is zero. A negative option is recorded in negative, which keeps the
+// first one.
+func signedLimit[T int | int64](negative *error, name string, value, def T) T {
+	if value < 0 && *negative == nil {
+		*negative = optionError(optionNegativeMessage(name, int64(value)))
 	}
-	for _, option := range values {
-		if option.value < 0 {
-			return optionError(optionNegativeMessage(option.name, option.value))
-		}
-	}
-	return nil
-}
-
-func intLimitOrDefault(value, def int) int {
-	if value == 0 {
+	if value <= 0 {
 		return def
 	}
 	return value
 }
 
-func byteLimitOrDefault(value, def int64) int64 {
-	if value == 0 {
-		return def
-	}
-	return value
-}
-
-func uintLimitOrDefault(value, def uint64) uint64 {
+func unsignedLimit(value, def uint64) uint64 {
 	if value == 0 {
 		return def
 	}

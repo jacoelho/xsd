@@ -218,7 +218,7 @@ func (s *identityState) reset(maxRetainedIDs, maxRetainedSlices int) {
 
 // reserveEntry reserves one identity entry against global identity limits.
 func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) error {
-	if limits.Entries > 0 && s.entries >= limits.Entries {
+	if s.entries >= limits.Entries {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", "MaxIdentityEntries", int64(s.entries)+1, int64(limits.Entries)))
 	}
 	s.entries++
@@ -247,7 +247,7 @@ func (s *identityState) startScope(ctx startContext, constraints xsdSchema.Ident
 		return nil
 	}
 	declared := s.declaredScopeCount()
-	if maxScopes > 0 && declared >= maxScopes {
+	if declared >= maxScopes {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity scope", "MaxIdentityScopes", int64(declared)+1, int64(maxScopes)))
 	}
 	s.scopes = append(s.scopes, identityScope{
@@ -273,8 +273,7 @@ func (s *identityState) startElementScope(ctx startContext, rt *xsdSchema.Schema
 // startSelection starts collecting fields for one matched identity selector
 // after enforcing the pending-selection and field-value bounds.
 func (s *identityState) startSelection(ctx startContext, scope, depth int, constraint xsdSchema.IdentityConstraintID, fieldCount, maxEntries int) error {
-	if maxEntries > 0 &&
-		(len(s.selections) >= maxEntries || fieldCount > maxEntries-len(s.fieldValues)) {
+	if len(s.selections) >= maxEntries || fieldCount > maxEntries-len(s.fieldValues) {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity pending selection or field entry", "MaxIdentityEntries", max(int64(len(s.selections))+1, int64(len(s.fieldValues))+int64(fieldCount)), int64(maxEntries)))
 	}
 	if len(s.selections) != 0 && s.selections[len(s.selections)-1].depth > depth {
@@ -696,7 +695,7 @@ func (s *identityState) truncateFieldValues() {
 // checkIdentityTextBytes enforces MaxIdentityTupleBytes, the one rule that
 // measures an identity entry by the canonical text of its values.
 func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLimits) error {
-	if limits.TupleBytes > 0 && textBytes > limits.TupleBytes {
+	if textBytes > limits.TupleBytes {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", "MaxIdentityTupleBytes", textBytes, limits.TupleBytes))
 	}
 	return nil
