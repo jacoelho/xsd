@@ -269,10 +269,11 @@ an allowlisted unsupported diagnostic cannot make an internal failure pass or
 skip. Other rejection expectations retain their existing meaning, including
 malformed XML and explicit resource-limit cases.
 
-Every diagnostic of category schema parse, schema compile or unsupported that a
-schema compilation produces, and every diagnostic of category validation or
-unsupported that an instance run produces while reading a document, carries a
-path and a line; the Go runner fails the case otherwise, with no exemptions.
+Every diagnostic of category `xsderrors.CategorySchema` or
+`xsderrors.CategoryUnsupported` that a schema compilation produces, and every
+diagnostic of category `xsderrors.CategoryValidation` or
+`xsderrors.CategoryUnsupported` that an instance run produces while reading a
+document, carries a path and a line; the Go runner fails the case otherwise, with no exemptions.
 Failures about a whole explicit document (it cannot be opened or read, or
 exceeds a size limit), about the source set, a nil reader and option errors
 have no document position and do not occur in the harness.

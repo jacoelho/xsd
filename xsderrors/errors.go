@@ -109,13 +109,12 @@ const (
 // they would preserve two representations and two location paths for the
 // same fact.
 type Error struct {
-	cause    error
-	category Category
-	code     Code
-	path     string
-	message  string
-	line     int
-	column   int
+	cause   error
+	code    Code
+	path    string
+	message string
+	line    int
+	column  int
 }
 
 // Errors is an immutable aggregate returned for multiple recoverable errors.
@@ -130,7 +129,7 @@ func (e *Error) Category() Category {
 	if e == nil {
 		return ""
 	}
-	return e.category
+	return catalogEntry(e.code).category
 }
 
 // Code returns the stable machine-readable diagnostic code.
@@ -191,11 +190,7 @@ func (e *Error) Error() string {
 		return nilErrorString
 	}
 	var b strings.Builder
-	if e.code != "" {
-		b.WriteString(string(e.code))
-	} else {
-		b.WriteString(string(e.category))
-	}
+	b.WriteString(string(e.code))
 	if e.line > 0 {
 		fmt.Fprintf(&b, " at %d:%d", e.line, e.column)
 	}
@@ -489,7 +484,7 @@ func IsUnsupported(err error) bool {
 	}
 	switch x := any(err).(type) {
 	case *Error:
-		return x.category == CategoryUnsupported
+		return x.Category() == CategoryUnsupported
 	case Errors:
 		return slices.ContainsFunc(x.children, IsUnsupported)
 	case *Errors:
@@ -591,9 +586,9 @@ func newDiagnostic(category Category, code Code, msg string, cause error) error 
 		if msg != "" {
 			mismatch += ": " + msg
 		}
-		return &Error{cause: cause, category: CategoryInternal, code: CodeInternalInvariant, message: mismatch}
+		return &Error{cause: cause, code: CodeInternalInvariant, message: mismatch}
 	}
-	return &Error{cause: cause, category: category, code: code, message: msg}
+	return &Error{cause: cause, code: code, message: msg}
 }
 
 // Schema returns a diagnostic for a schema that cannot be read, parsed or

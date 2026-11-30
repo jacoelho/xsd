@@ -3,7 +3,6 @@ package xsderrors
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 )
 
@@ -294,47 +293,47 @@ func TestDiagnosticCatalogAdmitsEachCodeOnlyInItsCategory(t *testing.T) {
 		CategoryInternal,
 		"unknown",
 	}
-	catalog := map[Code][]Category{
-		"schema.read":                 {CategorySchema},
-		"schema.xml":                  {CategorySchema},
-		"schema.root":                 {CategorySchema},
-		"schema.duplicate":            {CategorySchema},
-		"schema.reference":            {CategorySchema},
-		"schema.facet":                {CategorySchema},
-		"schema.occurrence":           {CategorySchema},
-		"schema.content_model":        {CategorySchema},
-		"schema.no_sources":           {CategorySchema},
-		"schema.invalid_attribute":    {CategorySchema},
-		"schema.identity":             {CategorySchema},
-		"schema.limit":                {CategorySchema},
-		"unsupported.dtd":             {CategoryUnsupported},
-		"unsupported.external_entity": {CategoryUnsupported},
-		"unsupported.entity":          {CategoryUnsupported},
-		"unsupported.non_utf8":        {CategoryUnsupported},
-		"unsupported.xs_redefine":     {CategoryUnsupported},
-		"unsupported.xml_version":     {CategoryUnsupported},
-		"unsupported.xsd_1_1":         {CategoryUnsupported},
-		"validation.xml":              {CategoryValidation},
-		"validation.read":             {CategoryValidation},
-		"validation.root":             {CategoryValidation},
-		"validation.element":          {CategoryValidation},
-		"validation.attribute":        {CategoryValidation},
-		"validation.text":             {CategoryValidation},
-		"validation.type":             {CategoryValidation},
-		"validation.facet":            {CategoryValidation},
-		"validation.content":          {CategoryValidation},
-		"validation.nil":              {CategoryValidation},
-		"validation.identity":         {CategoryValidation},
-		"validation.option":           {CategoryValidation},
-		"validation.session":          {CategoryValidation},
-		"validation.limit":            {CategoryValidation},
-		"internal.invariant":          {CategoryInternal},
-		"unknown.code":                nil,
-		"":                            nil,
+	catalog := map[Code]Category{
+		"schema.read":                 CategorySchema,
+		"schema.xml":                  CategorySchema,
+		"schema.root":                 CategorySchema,
+		"schema.duplicate":            CategorySchema,
+		"schema.reference":            CategorySchema,
+		"schema.facet":                CategorySchema,
+		"schema.occurrence":           CategorySchema,
+		"schema.content_model":        CategorySchema,
+		"schema.no_sources":           CategorySchema,
+		"schema.invalid_attribute":    CategorySchema,
+		"schema.identity":             CategorySchema,
+		"schema.limit":                CategorySchema,
+		"unsupported.dtd":             CategoryUnsupported,
+		"unsupported.external_entity": CategoryUnsupported,
+		"unsupported.entity":          CategoryUnsupported,
+		"unsupported.non_utf8":        CategoryUnsupported,
+		"unsupported.xs_redefine":     CategoryUnsupported,
+		"unsupported.xml_version":     CategoryUnsupported,
+		"unsupported.xsd_1_1":         CategoryUnsupported,
+		"validation.xml":              CategoryValidation,
+		"validation.read":             CategoryValidation,
+		"validation.root":             CategoryValidation,
+		"validation.element":          CategoryValidation,
+		"validation.attribute":        CategoryValidation,
+		"validation.text":             CategoryValidation,
+		"validation.type":             CategoryValidation,
+		"validation.facet":            CategoryValidation,
+		"validation.content":          CategoryValidation,
+		"validation.nil":              CategoryValidation,
+		"validation.identity":         CategoryValidation,
+		"validation.option":           CategoryValidation,
+		"validation.session":          CategoryValidation,
+		"validation.limit":            CategoryValidation,
+		"internal.invariant":          CategoryInternal,
+		"unknown.code":                "",
+		"":                            "",
 	}
-	for code, members := range catalog {
+	for code, owner := range catalog {
 		for _, category := range categories {
-			want := slices.Contains(members, category)
+			want := owner != "" && category == owner
 			if got := ValidCategoryCode(category, code); got != want {
 				t.Errorf("ValidCategoryCode(%q, %q) = %v, want %v", category, code, got, want)
 			}
@@ -436,14 +435,14 @@ func TestIsUnsupportedReadsADiagnosticsOwnCategoryAndNotItsCause(t *testing.T) {
 		want bool
 	}{
 		{"unsupported", unsupported, true},
-		{"schema parse", Schema(CodeSchemaXML, "bad XML", nil), false},
-		{"schema compile", Schema(CodeSchemaFacet, "bad facet", nil), false},
+		{"schema XML", Schema(CodeSchemaXML, "bad XML", nil), false},
+		{"schema facet", Schema(CodeSchemaFacet, "bad facet", nil), false},
 		{"validation", Validation(CodeValidationType, "bad type", nil), false},
 		{"internal invariant", InternalInvariant("broken", nil), false},
 		{"plain cause", Schema(CodeSchemaFacet, "bad facet", errors.New("plain")), false},
 		{"wrapped unsupported", fmt.Errorf("outer: %w", unsupported), true},
 		{"unsupported with schema cause", Unsupported(CodeUnsupportedDTD, "DTD", Schema(CodeSchemaFacet, "bad facet", nil)), true},
-		{"wrapped schema parse with unsupported cause", fmt.Errorf("outer: %w", Schema(CodeSchemaXML, "bad XML", unsupported)), false},
+		{"wrapped schema XML with unsupported cause", fmt.Errorf("outer: %w", Schema(CodeSchemaXML, "bad XML", unsupported)), false},
 		{"schema read with wrapped unsupported cause", Schema(CodeSchemaRead, "read schema", fmt.Errorf("upstream: %w", unsupported)), false},
 		{"validation read with unsupported cause", Validation(CodeValidationRead, "read instance document", unsupported), false},
 		{"internal invariant with unsupported cause", InternalInvariant("broken", unsupported), false},

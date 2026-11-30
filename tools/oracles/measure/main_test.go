@@ -10,7 +10,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -424,9 +423,6 @@ func TestMountRootCoversDeclaredFiles(t *testing.T) {
 
 func installFakeDocker(t *testing.T, runScript string) string {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake run.sh and docker are shell scripts")
-	}
 	dir := t.TempDir()
 	t.Chdir(dir)
 	calls := filepath.Join(dir, "docker-calls")

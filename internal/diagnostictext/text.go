@@ -25,7 +25,7 @@ const omitted = "..."
 const quotedValueBytes = MaxEscapedValueBytes + len(`""`)
 
 // Quote returns an owned, escaped representation. A suffix outside the quotes
-// marks an omitted tail. It never copies or retains more than MaxValueBytes of
+// marks an omitted tail. It never copies or retains more than maxValueBytes of
 // input, and preserves complete UTF-8 characters at the truncation boundary.
 func Quote[T ~string | ~[]byte](text T) string {
 	end := valueEnd(text)
@@ -64,7 +64,7 @@ func ExpandedName(namespace, local string) string {
 }
 
 // QuoteParts quotes concatenated parts without allocating their complete
-// concatenation. It reads at most MaxValueBytes+1 bytes across all parts.
+// concatenation. It reads at most maxValueBytes+1 bytes across all parts.
 func QuoteParts(parts ...string) string {
 	prefix := make([]byte, 0, maxValueBytes+1)
 	for _, part := range parts {
@@ -122,7 +122,7 @@ func writeItems(message *strings.Builder, count int, item func(index int) string
 }
 
 // AppendEscaped appends text escaped as Quote escapes it, without the
-// surrounding quotes and without escaping '"'. It reads at most MaxValueBytes
+// surrounding quotes and without escaping '"'. It reads at most maxValueBytes
 // of text, keeps complete UTF-8 characters at the cut, and appends "..." when
 // the tail was omitted. One value appends at most MaxEscapedValueBytes bytes.
 func AppendEscaped(dst []byte, text string) []byte {
@@ -162,7 +162,7 @@ func plainASCIIEnd(text string, start, end int) int {
 }
 
 // valueEnd returns the length of the displayed prefix of text: at most
-// MaxValueBytes, backed off to a UTF-8 character boundary.
+// maxValueBytes, backed off to a UTF-8 character boundary.
 func valueEnd[T ~string | ~[]byte](text T) int {
 	end := min(len(text), maxValueBytes)
 	if end < len(text) {

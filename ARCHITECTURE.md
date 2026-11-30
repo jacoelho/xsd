@@ -1073,7 +1073,7 @@ Diagnostics flow:
    `MaxErrors`.
 2. Public callers inspect `xsderrors.Error`, `xsderrors.Errors`,
    `xsderrors.Category`, and `xsderrors.Code`. One exhaustive code switch owns
-   each code's categories and validity disposition. Every constructor takes a
+   each code's category and validity disposition. Every constructor takes a
    message and a cause and keeps both, also when it turns an invalid
    category/code pair into an internal invariant, so an internal failure passes
    its error as the cause rather than its text. Aggregate construction owns its
