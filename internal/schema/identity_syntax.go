@@ -5,11 +5,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-const (
-	selectorChild = vocab.XSDElemSelector
-	fieldChild    = vocab.XSDElemField
-)
-
 // identityConstraintChildren selects the selector and fields of n, an
 // identity constraint whose child order admitted one selector and at least one
 // field.
@@ -17,9 +12,9 @@ func identityConstraintChildren(n *schemaNode) (identityConstraintSyntax, error)
 	var syntax identityConstraintSyntax
 	for child := range n.xsdChildren() {
 		switch child.local {
-		case selectorChild:
+		case vocab.XSDElemSelector:
 			syntax.selector = child
-		case fieldChild:
+		case vocab.XSDElemField:
 			syntax.fields = append(syntax.fields, child)
 		}
 	}

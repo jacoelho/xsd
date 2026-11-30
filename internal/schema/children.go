@@ -231,7 +231,7 @@ var topLevelGroupChildOrder = checkedChildOrder(childOrder{
 var identityConstraintChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:       matchChildLocal(selectorChild),
+			Match:       matchChildLocal(vocab.XSDElemSelector),
 			Level:       0,
 			MaxOne:      true,
 			OrderMsg:    identityConstraintOneSelector,
@@ -240,7 +240,7 @@ var identityConstraintChildOrder = checkedChildOrder(childOrder{
 			MissingCode: xsderrors.CodeSchemaIdentity,
 		},
 		{
-			Match:        matchChildLocal(fieldChild),
+			Match:        matchChildLocal(vocab.XSDElemField),
 			Level:        1,
 			PrecedingMsg: "identity constraint field requires selector",
 			MissingMsg:   "identity constraint missing fields",
@@ -269,7 +269,7 @@ var schemaChildOrder = checkedChildOrder(childOrder{
 			Level: 1,
 		},
 		{
-			Match:        matchChildLocal(vocab.XSDElemUnique, vocab.XSDElemKey, vocab.XSDElemKeyref, selectorChild, fieldChild),
+			Match:        matchChildLocal(vocab.XSDElemUnique, vocab.XSDElemKey, vocab.XSDElemKeyref, vocab.XSDElemSelector, vocab.XSDElemField),
 			ForbiddenMsg: "identity constraint must be inside element",
 		},
 	},

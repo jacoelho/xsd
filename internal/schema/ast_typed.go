@@ -60,7 +60,7 @@ func childContentFor(local string, placement schemaElementPlacement) (childConte
 		return childContentSchema, &schemaChildOrder
 	case vocab.XSDElemAnnotation:
 		return childContentAnnotationPayload, nil
-	case vocab.XSDElemInclude, vocab.XSDElemImport, vocab.XSDElemNotation, selectorChild, fieldChild, vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
+	case vocab.XSDElemInclude, vocab.XSDElemImport, vocab.XSDElemNotation, vocab.XSDElemSelector, vocab.XSDElemField, vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
 		return childContentAnnotationOnly, nil
 	}
 	if isFacetLocal(local) {
