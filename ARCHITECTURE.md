@@ -628,9 +628,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `BuilderOptions.MaxPatternWork` and `MaxTotalPatternWork` have no default;
   each is `ErrMetadata`.
 - **Input requirements.** Callers read one scalar `InputRequirements`
-  projection for QName context, document identity, and raw-text comparison
-  eligibility (`UnconstrainedString`, `LexicalCanonical`). They never read
-  facet metadata. Builder-only `TypeView`s and `UnionHasFacets` give the
+  projection for QName context, document identity, raw-text comparison
+  eligibility (`UnconstrainedString`, `LexicalCanonical`), and whether
+  `ValidateBytes` reads the type's values from borrowed bytes
+  (`BorrowedText`). They never read facet metadata. Builder-only `TypeView`s and `UnionHasFacets` give the
   compiler component metadata. Value owns the structure of every simple type
   (base, list item, union members, variety, primitive, builtin kind,
   whitespace); the compiler's declaration record (`simpleType`) holds none of
@@ -763,6 +764,13 @@ Cross-module contracts:
   declaration when one exists, otherwise anyType; an unavailable type drops the
   declaration (Structures §5.3). Descendant diagnostics therefore follow the
   selection error.
+- `valueUse` (`value_request.go`) owns the request for every instance value:
+  the projections the session reads from the result, how a fixed value
+  compares with it, and whether the value program reads the borrowed bytes or
+  an owned spelling from the reader's cache. Attribute uses,
+  wildcard-admitted declared attributes and element text take their request
+  from it, and the two attribute paths share one assessment
+  (`session.assessAttributeValue`).
 - QName and NOTATION spellings use the `internal/xmlstream` reader's bounded
   string cache, but resolve against the current namespace frame each time.
 - A session attaches its schema to its reader as the reader's `NameSymbols`
@@ -1254,7 +1262,8 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/phase_import_graph_test.go` | One import allowlist with a row for every package of the module (the facade, `xsderrors`, and the internal, command, tool and test packages), compared with the host and js/wasm builds: a project import outside its package's row, a row entry no build imports, a package without a row, a row without a package, and a non-test file in a package whose row marks it test-only (`internal/valuebench`, `tests`, whose rows hold their test imports) each fail. Also transitive dependency direction, context-free and reflection-free library code, source I/O ownership, and the public package surface |
 | `tests/phase_boundary_test.go` | The facade names one callable of `internal/schema`, `schema.Compile`, and calls it once; `Engine.ValidateWithOptions` and `Engine.NewSession` reach validation through `validate.SessionPool`, and a session has no two-phase initializer; of the facade's files only `compile.go` and `session.go` import `internal/schema`; the facade declares none of the retired root diagnostics and formatting names |
 | `tests/schema_diagnostic_text_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over `internal/schema` message operands (known gaps are listed in its doc comment); the public hostile-value table in `schema_diagnostic_bound_test.go` is the contract proof |
-| `internal/value/borrowed_contract_test.go` | `ValidateBytes` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, and a bound derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale |
+| `internal/value/borrowed_contract_test.go` | `ValidateBytes` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, and a bound derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale. `InputRequirements.BorrowedText` is false exactly for a type every value of which has such a reason |
+| `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value and equal diagnostics for a fixed value and an unavailable type. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
 | `xml_character_admission_test.go` | A character that XML 1.0 forbids, literal or by character reference, in a schema facet literal or value constraint, or in an instance XSI attribute, declared attribute or element text, is an XML diagnostic of the reader. `internal/value` checks no XML character and relies on it |
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |
 | `schema_diagnostic_order_test.go` with the catalogue in `schema_diagnostic_catalogue_test.go` | The schema-document diagnostics order of `internal/schema`: a catalogue of single violations, each declaring its tier and stage from the contract and never from compiler output, and every ordered pair of them (as consecutive components, inside one component, on one start tag in both attribute orders, and across two documents) reports the violation that tier, decision point, stage and attribute order select. A rule decided later than the contract says is listed by name in `knownSchemaDiagnosticOrderGaps`, and a listed gap that holds fails as stale |

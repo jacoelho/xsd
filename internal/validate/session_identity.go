@@ -53,8 +53,8 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 	if !ok {
 		return false, xsderrors.InternalInvariant("simple content input metadata is invalid", nil)
 	}
-	if !needsIdentity && !hasValueConstraint && !input.DocumentIdentity {
-		v, err := s.validateSimpleValueBytes(typeID, rawText, input, 0)
+	if !needsIdentity && !hasValueConstraint {
+		v, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: identityTarget, input: input}.elementRequest())
 		if err != nil {
 			return false, simpleValueError(ctx, xsderrors.CodeValidationFacet, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
 		}
@@ -92,7 +92,7 @@ func (s *session) frameElementValueConstraints(f *frame) (schema.ElementValueCon
 }
 
 func (s *session) applyElementValueConstraint(ctx startContext, typeID schema.SimpleTypeID, constraint schema.ValueConstraintRead, target identityValueTarget, input value.InputRequirements) (bool, error) {
-	result, err := s.validateAdmittedSimpleValue(typeID, constraint.ApplicationText(), input, simpleContentNeeds(target, input))
+	result, err := s.validateOwnedSimpleValue(typeID, constraint.ApplicationText(), input, valueUse{target: target, input: input}.elementRequest().needs)
 	if err != nil {
 		return false, s.elementSimpleContentValueError(ctx, target, err)
 	}
@@ -102,11 +102,8 @@ func (s *session) applyElementValueConstraint(ctx startContext, typeID schema.Si
 }
 
 func (s *session) validateElementSimpleContentValue(ctx startContext, typeID schema.SimpleTypeID, rawText []byte, constraints schema.ElementValueConstraints, target identityValueTarget, input value.InputRequirements) (bool, error) {
-	needs := simpleContentNeeds(target, input)
-	if _, fixed := constraints.FixedValue(); fixed {
-		needs |= value.NeedCanonical | value.NeedIdentity
-	}
-	result, err := s.validateSimpleValueBytes(typeID, rawText, input, needs)
+	_, fixed := constraints.FixedValue()
+	result, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: target, input: input, fixed: fixed}.elementRequest())
 	if err != nil {
 		return false, s.elementSimpleContentValueError(ctx, target, err)
 	}
@@ -142,20 +139,6 @@ func fixedElementMismatch(ctx startContext, result value.Value, fixed schema.Val
 		return xsderrors.InternalInvariant("fixed element value-space identity is missing", nil)
 	}
 	return validation(ctx, xsderrors.CodeValidationElement, fixedElementMessage(result.CanonicalText(), fixed.CanonicalText()))
-}
-
-func simpleContentNeeds(
-	target identityValueTarget,
-	input value.InputRequirements,
-) value.Needs {
-	var needs value.Needs
-	if target.needsIdentity() {
-		needs |= value.NeedIdentity
-	}
-	if target.needsIdentity() || input.DocumentIdentity {
-		needs |= value.NeedCanonical
-	}
-	return needs
 }
 
 // validateNonSimpleFixedContent checks a fixed value on untyped mixed content

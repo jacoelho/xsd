@@ -36,6 +36,11 @@ type InputRequirements struct {
 	// canonical value, so after validation callers may compare raw text with a
 	// canonical constraint. Facets may still reject values.
 	LexicalCanonical bool
+	// BorrowedText reports that ValidateBytes reads a value of the type from
+	// the borrowed bytes when no projection is requested. It validates a value
+	// of any other type from a copy, so a caller that holds an owned spelling
+	// gives that to Validate instead.
+	BorrowedText bool
 }
 
 // InputRequirements returns the scalar value-admission requirements for a
@@ -73,7 +78,17 @@ func inputRequirements(t *typeDef) InputRequirements {
 		CarriesID:           t.carriers&carriesID != 0,
 		LexicalCanonical:    lexicalCanonical,
 		UnconstrainedString: lexicalCanonical && t.facets.present == 0,
+		BorrowedText:        readsBorrowedText(t),
 	}
+}
+
+// readsBorrowedText reports whether evalBytes can decide a value of t without
+// the typed evaluator. A union still needs every member it tries to do so.
+func readsBorrowedText(t *typeDef) bool {
+	if t.variety == Union {
+		return t.carriers == 0 && t.facets.present == 0
+	}
+	return t.facets.raw.kind != rawPlanNone
 }
 
 // TypeView returns the metadata of a completed builder type.

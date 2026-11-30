@@ -373,6 +373,9 @@ func TestBorrowedEntryAgreesWithStringEntry(t *testing.T) {
 			var unrestricted []string
 			for _, shape := range builtin.shapes() {
 				probe := shape.probe(t)
+				if input, ok := probe.program.InputRequirements(probe.id); !ok || input.BorrowedText != (shape.copyReason() == "") {
+					t.Errorf("%s: BorrowedText = %v, %v; its reason to copy every value is %q", shape, input.BorrowedText, ok, shape.copyReason())
+				}
 				var accepted []string
 				for _, form := range forms {
 					if !probe.agrees(form) {

@@ -139,9 +139,11 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 		if m.variety == List {
 			definitions[id].listItem = m.listItem
 		}
-		definitions[id].inputs = inputRequirements(&definitions[id])
 	}
 	prepareRawBuiltinValuePlans(&definitions)
+	for id := range definitions {
+		definitions[id].inputs = inputRequirements(&definitions[id])
+	}
 	return definitions
 }
 

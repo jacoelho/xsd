@@ -39,25 +39,16 @@ func (s *session) attributeValue(attr *xmlstream.Attr) (string, error) {
 	return lexical, nil
 }
 
-func (s *session) validateSimpleValueBytes(
-	id schema.SimpleTypeID,
-	lexical []byte,
-	input value.InputRequirements,
-	needs value.Needs,
-) (value.Value, error) {
+func (s *session) validateSimpleValueBytes(id schema.SimpleTypeID, lexical []byte, input value.InputRequirements, request valueRequest) (value.Value, error) {
 	program := s.rt.ValueProgram()
 	resolve := s.simpleValueQNameResolver(input)
-	// QName/NOTATION resolution and document identity projections consume
-	// lexical strings. Reuse the reader's bounded owned spellings; resolve them
-	// again against the current namespace bindings on every evaluation.
-	if input.NeedsQName || input.DocumentIdentity || needs != 0 && input.UnconstrainedString {
-		lexicalString := s.reader.InternBytes(lexical)
-		return program.Validate(id, lexicalString, resolve, needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+	if request.owned {
+		return program.Validate(id, s.reader.InternBytes(lexical), resolve, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 	}
-	return program.ValidateBytes(id, lexical, resolve, needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+	return program.ValidateBytes(id, lexical, resolve, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 }
 
-func (s *session) validateAdmittedSimpleValue(id schema.SimpleTypeID, lexical string, input value.InputRequirements, needs value.Needs) (value.Value, error) {
+func (s *session) validateOwnedSimpleValue(id schema.SimpleTypeID, lexical string, input value.InputRequirements, needs value.Needs) (value.Value, error) {
 	return s.rt.ValueProgram().Validate(id, lexical, s.simpleValueQNameResolver(input), needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 }
 
@@ -196,99 +187,76 @@ func (s *session) validateDeclaredAttributeUse(
 	if !ok {
 		return s.rejectAttributeIdentityValue(identityTarget, xsderrors.InternalInvariant("attribute input metadata is invalid", nil))
 	}
-	plan := newDeclaredAttributePlan(use, identityTarget, input)
-	if handled, err := s.validateDeclaredAttributeFast(ctx, &plan, attr, rn); handled {
-		return err
+	fixed, hasFixed := use.FixedValue()
+	return s.assessAttributeValue(ctx, &attributeValuePlan{
+		typeID: use.TypeID(), target: identityTarget, input: input, fixed: fixed,
+		request: valueUse{target: identityTarget, input: input, fixed: hasFixed}.attributeRequest(),
+	}, attr, rn)
+}
+
+// attributeValuePlan is the assessment of one attribute value against its
+// declaration, whether an attribute use or an attribute wildcard admitted it.
+type attributeValuePlan struct {
+	fixed   schema.ValueConstraintRead
+	target  identityValueTarget
+	typeID  schema.SimpleTypeID
+	input   value.InputRequirements
+	request valueRequest
+	// wildcard reports that an attribute wildcard admitted the attribute.
+	wildcard bool
+}
+
+func (s *session) assessAttributeValue(ctx startContext, plan *attributeValuePlan, attr *xmlstream.Attr, rn schema.RuntimeName) error {
+	if !plan.request.owned {
+		if raw, ok := s.reader.AttrRawValue(attr); ok {
+			v, err := s.rt.ValueProgram().ValidateBytes(plan.typeID, raw, value.Resolver{}, plan.request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+			if err != nil {
+				return s.attributeValueError(ctx, plan, rn, err)
+			}
+			return s.doc.identity.assessValue(ctx, plan.target, v, nil)
+		}
 	}
 	lexical, err := s.attributeValue(attr)
 	if err != nil {
-		return s.rejectAttributeIdentityValue(identityTarget, err)
+		return s.rejectAttributeIdentityValue(plan.target, err)
 	}
-	return s.validateDeclaredAttributeValue(ctx, &plan, lexical, rn)
-}
-
-type declaredAttributePlan struct {
-	fixed    schema.ValueConstraintRead
-	typeID   schema.SimpleTypeID
-	target   identityValueTarget
-	input    value.InputRequirements
-	needs    value.Needs
-	hasFixed bool
-}
-
-func newDeclaredAttributePlan(use *schema.AttributeUseRead, target identityValueTarget, input value.InputRequirements) declaredAttributePlan {
-	fixed, hasFixed := use.FixedValue()
-	var needs value.Needs
-	if target.needsIdentity() || hasFixed {
-		needs |= value.NeedIdentity
+	v, err := s.validateOwnedSimpleValue(plan.typeID, lexical, plan.input, plan.request.needs)
+	if err != nil {
+		return s.attributeValueError(ctx, plan, rn, err)
 	}
-	return declaredAttributePlan{typeID: use.TypeID(), target: target, fixed: fixed, needs: needs, hasFixed: hasFixed, input: input}
+	return s.doc.identity.assessValue(ctx, plan.target, v, plan.fixedMismatch(ctx, v, rn, lexical))
 }
 
-// canValidateFixedString selects the projection-free fixed check: when no
-// identity value is needed and the type is LexicalCanonical, an explicit
-// attribute is validated without value projections and then compared as raw
-// text with the fixed value's CanonicalText, because an accepted lexical form
-// is its own canonical value.
-func (p *declaredAttributePlan) canValidateFixedString() bool {
-	return !p.target.needsIdentity() && p.hasFixed && p.input.LexicalCanonical
-}
-
-func (p *declaredAttributePlan) canValidateRaw() bool {
-	return !p.target.needsIdentity() && !p.hasFixed
-}
-
-func (s *session) validateDeclaredAttributeFast(ctx startContext, plan *declaredAttributePlan, attr *xmlstream.Attr, rn schema.RuntimeName) (bool, error) {
-	if plan.canValidateFixedString() {
-		lexical, err := s.attributeValue(attr)
-		if err != nil {
-			return true, err
+// fixedMismatch returns the diagnostic of an attribute value that differs
+// from its fixed value, or nil when they agree or no value is fixed.
+func (p *attributeValuePlan) fixedMismatch(ctx startContext, actual value.Value, rn schema.RuntimeName, lexical string) error {
+	switch p.request.fixed {
+	case fixedByText:
+		if lexical != p.fixed.CanonicalText() {
+			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.CanonicalText()))
 		}
-		if _, err := s.validateAdmittedSimpleValue(plan.typeID, lexical, plan.input, 0); err != nil {
-			return true, simpleValueError(ctx, xsderrors.CodeValidationFacet, invalidAttributeMessage(rn), err, s.limits.evaluation(&s.patternTotal))
+	case fixedByValue:
+		equal, valid := fixedValueEqual(actual, p.fixed.Value())
+		if !equal && !valid {
+			return xsderrors.InternalInvariant("fixed attribute value-space identity is missing", nil)
 		}
-		return true, validateFixedAttributeString(ctx, lexical, plan.fixed, rn)
-	}
-	// ID/IDREF-carrying types use the owned lexical path below.
-	if !plan.canValidateRaw() || plan.input.DocumentIdentity {
-		return false, nil
-	}
-	if raw, ok := s.reader.AttrRawValue(attr); ok {
-		typeID := plan.typeID
-		v, err := s.validateSimpleValueBytes(typeID, raw, plan.input, 0)
-		if err != nil {
-			return true, simpleValueError(ctx, xsderrors.CodeValidationFacet, invalidAttributeMessage(rn), err, s.limits.evaluation(&s.patternTotal))
+		if !equal {
+			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.CanonicalText()))
 		}
-		return true, s.doc.identity.assessValue(ctx, plan.target, v, nil)
-	}
-	return false, nil
-}
-
-func validateFixedAttributeString(ctx startContext, lexical string, fixed schema.ValueConstraintRead, rn schema.RuntimeName) error {
-	if lexical != fixed.CanonicalText() {
-		return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, fixed.CanonicalText()))
+	case noFixedValue:
 	}
 	return nil
 }
 
-func (s *session) validateDeclaredAttributeValue(ctx startContext, plan *declaredAttributePlan, lexical string, rn schema.RuntimeName) error {
-	typeID := plan.typeID
-	v, err := s.validateAdmittedSimpleValue(typeID, lexical, plan.input, plan.needs)
-	if err != nil {
-		return s.declaredAttributeValueError(ctx, plan.target, rn, err)
-	}
-	var mismatch error
-	if plan.hasFixed {
-		mismatch = fixedAttributeMismatch(ctx, v, plan.fixed, rn, lexical)
-	}
-	return s.doc.identity.assessValue(ctx, plan.target, v, mismatch)
-}
-
-func (s *session) declaredAttributeValueError(ctx startContext, target identityValueTarget, rn schema.RuntimeName, err error) error {
-	if rejectErr := s.doc.identity.rejectValue(target); rejectErr != nil {
+func (s *session) attributeValueError(ctx startContext, plan *attributeValuePlan, rn schema.RuntimeName, err error) error {
+	if rejectErr := s.doc.identity.rejectValue(plan.target); rejectErr != nil {
 		return rejectErr
 	}
-	return simpleValueError(ctx, xsderrors.CodeValidationFacet, invalidAttributeMessage(rn), err, s.limits.evaluation(&s.patternTotal))
+	message := invalidAttributeMessage(rn)
+	if plan.wildcard {
+		message = invalidWildcardAttributeMessage(rn)
+	}
+	return simpleValueError(ctx, xsderrors.CodeValidationFacet, message, err, s.limits.evaluation(&s.patternTotal))
 }
 
 func (s *session) rejectAttributeIdentityValue(target identityValueTarget, reason error) error {
@@ -321,11 +289,7 @@ func (s *session) validateWildcardAttribute(
 		if !ok {
 			return true, xsderrors.InternalInvariant("attribute wildcard matched invalid declaration", nil)
 		}
-		lexical, err := s.attributeValue(attr)
-		if err != nil {
-			return true, err
-		}
-		return true, s.validateKnownWildcardAttribute(ctx, set, decl, rn, lexical)
+		return true, s.validateKnownWildcardAttribute(ctx, set, decl, rn, attr)
 	}
 	return true, xsderrors.InternalInvariant("attribute wildcard match disposition is invalid", nil)
 }
@@ -360,7 +324,7 @@ func (s *session) validateKnownWildcardAttribute(
 	ctx startContext, set schema.AttributeUseSetRead,
 	decl schema.AttributeDeclRead,
 	rn schema.RuntimeName,
-	lexical string,
+	attr *xmlstream.Attr,
 ) error {
 	identityTarget, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
 	if targetErr != nil {
@@ -369,62 +333,18 @@ func (s *session) validateKnownWildcardAttribute(
 	if err := s.validateAttributeTypeAvailable(ctx, decl.TypeID(), rn); err != nil {
 		return s.rejectAttributeIdentityValue(identityTarget, err)
 	}
-	fixed, hasFixed := decl.FixedValue()
-	needs := value.NeedCanonical
-	if identityTarget.needsIdentity() || hasFixed {
-		needs |= value.NeedIdentity
-	}
-	typeID := decl.TypeID()
-	input, ok := s.rt.ValueProgram().InputRequirements(typeID)
+	input, ok := s.rt.ValueProgram().InputRequirements(decl.TypeID())
 	if !ok {
 		return s.rejectAttributeIdentityValue(identityTarget, xsderrors.InternalInvariant("attribute input metadata is invalid", nil))
 	}
 	if set.HasIDUse() && input.CarriesID {
 		return s.rejectAttributeIdentityValue(identityTarget, attributeValidation(ctx, msgWildcardIDDeclaredUse))
 	}
-	v, err := s.validateAdmittedSimpleValue(typeID, lexical, input, needs)
-	if err != nil {
-		return s.wildcardAttributeValueError(ctx, identityTarget, rn, err)
-	}
-	return s.commitKnownWildcardAttributeValue(ctx, identityTarget, v, optionalFixedAttribute{value: fixed, present: hasFixed}, rn, lexical)
-}
-
-func (s *session) wildcardAttributeValueError(ctx startContext, target identityValueTarget, rn schema.RuntimeName, err error) error {
-	if rejectErr := s.doc.identity.rejectValue(target); rejectErr != nil {
-		return rejectErr
-	}
-	return simpleValueError(ctx, xsderrors.CodeValidationFacet, invalidWildcardAttributeMessage(rn), err, s.limits.evaluation(&s.patternTotal))
-}
-
-type optionalFixedAttribute struct {
-	value   schema.ValueConstraintRead
-	present bool
-}
-
-func (s *session) commitKnownWildcardAttributeValue(ctx startContext, identityTarget identityValueTarget, v value.Value, fixed optionalFixedAttribute, rn schema.RuntimeName, lexical string) error {
-	var mismatch error
-	if fixed.present {
-		mismatch = fixedAttributeMismatch(ctx, v, fixed.value, rn, lexical)
-	}
-	return s.doc.identity.assessValue(ctx, identityTarget, v, mismatch)
-}
-
-// fixedAttributeMismatch returns the diagnostic of an attribute value that
-// differs from its fixed value in value space, or nil when they agree.
-func fixedAttributeMismatch(
-	ctx startContext, actual value.Value,
-	fixed schema.ValueConstraintRead,
-	rn schema.RuntimeName,
-	lexical string,
-) error {
-	equal, valid := fixedValueEqual(actual, fixed.Value())
-	if equal {
-		return nil
-	}
-	if !valid {
-		return xsderrors.InternalInvariant("fixed attribute value-space identity is missing", nil)
-	}
-	return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, fixed.CanonicalText()))
+	fixed, hasFixed := decl.FixedValue()
+	return s.assessAttributeValue(ctx, &attributeValuePlan{
+		typeID: decl.TypeID(), target: identityTarget, input: input, fixed: fixed, wildcard: true,
+		request: valueUse{target: identityTarget, input: input, fixed: hasFixed}.attributeRequest(),
+	}, attr, rn)
 }
 
 func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.SimpleTypeID, rn schema.RuntimeName) error {

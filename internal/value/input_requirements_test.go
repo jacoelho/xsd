@@ -25,15 +25,15 @@ func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[TypeID]InputRequirements{
-		builtinString: {LexicalCanonical: true, UnconstrainedString: true},
-		builtinToken:  {},
+		builtinString: {LexicalCanonical: true, UnconstrainedString: true, BorrowedText: true},
+		builtinToken:  {BorrowedText: true},
 		builtinID:     {DocumentIdentity: true, CarriesID: true},
 		builtinIDREFS: {DocumentIdentity: true},
 		builtinQName:  {NeedsQName: true},
-		plainString:   {LexicalCanonical: true, UnconstrainedString: true},
-		boundedString: {LexicalCanonical: true},
+		plainString:   {LexicalCanonical: true, UnconstrainedString: true, BorrowedText: true},
+		boundedString: {LexicalCanonical: true, BorrowedText: true},
 		refList:       {DocumentIdentity: true},
-		qnameUnion:    {NeedsQName: true},
+		qnameUnion:    {NeedsQName: true, BorrowedText: true},
 	}
 	for id, expected := range want {
 		got, ok := program.InputRequirements(id)
