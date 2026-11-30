@@ -1194,16 +1194,17 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 	if err != nil {
 		return parsedValue{}, err
 	}
+	// eval overwrites item whole, so one record serves every field.
+	var item parsedValue
 	for start := 0; ; {
 		field, next, ok := lex.NextXMLField(normalized, start)
 		if !ok {
 			break
 		}
-		item, err := p.evalListField(&builder.value, t, field, options)
-		if err != nil {
+		if err := p.evalListField(&builder.value, t, field, options, &item); err != nil {
 			return parsedValue{}, err
 		}
-		builder.append(item)
+		builder.append(&item)
 		start = next
 	}
 	return builder.finish(), nil
@@ -1262,24 +1263,23 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 	return b, nil
 }
 
-func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, options evalOptions) (parsedValue, error) {
+func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, options evalOptions, item *parsedValue) error {
 	if value.count == ^uint32(0) {
-		return parsedValue{}, ErrLimit
+		return ErrLimit
 	}
 	value.count++
 	// Literal construction may skip the containing list's own facets, but an
 	// item is a value of its declared item type and must always satisfy that
 	// type's facets.
 	options.enforceFacets = true
-	var item parsedValue
-	_, err := p.eval(t.listItem, field, options, &item)
-	return item, err
+	_, err := p.eval(t.listItem, field, options, item)
+	return err
 }
 
-func (b *listValueBuilder) append(item parsedValue) {
+func (b *listValueBuilder) append(item *parsedValue) {
 	b.value.listQualifiedNames = b.value.listQualifiedNames || item.hasQualifiedNames()
 	if b.keepItems {
-		b.value.items = append(b.value.items, item)
+		b.value.items = append(b.value.items, *item)
 	}
 	if b.needs.Has(NeedCanonical) || b.canonicalProjection != 0 {
 		b.appendCanonical(item.canonical)
@@ -1300,7 +1300,7 @@ func (b *listValueBuilder) appendCanonical(text string) {
 	b.canonical.WriteString(text)
 }
 
-func (b *listValueBuilder) appendIdentity(item parsedValue) {
+func (b *listValueBuilder) appendIdentity(item *parsedValue) {
 	if b.value.count > 1 {
 		b.value.canonicalTextBytes++
 	}
