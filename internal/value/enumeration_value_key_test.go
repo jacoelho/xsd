@@ -282,11 +282,11 @@ var valueSpaceValidators = []struct {
 	validate func(p *Program, id TypeID, input string, needs Needs) error
 }{
 	{name: "Validate", validate: func(p *Program, id TypeID, input string, needs Needs) error {
-		_, err := p.Validate(id, input, valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+		_, err := p.Validate(id, input, valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		return err
 	}},
 	{name: "ValidateBytes", validate: func(p *Program, id TypeID, input string, needs Needs) error {
-		_, err := p.ValidateBytes(id, []byte(input), valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+		_, err := p.ValidateBytes(id, []byte(input), valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		return err
 	}},
 }
@@ -314,11 +314,11 @@ func TestEnumerationValueKeyLookupAllocatesNothingForLongKeys(t *testing.T) {
 	if !enumerationGroupIndexed(t, program, id) {
 		t.Fatal("QName enumeration group is not indexed")
 	}
-	if _, err := program.Validate(id, "a:l3", resolver, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
+	if _, err := program.Validate(id, "a:l3", resolver, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("Validate(a:l3) error = %v", err)
 	}
 	if allocs := testing.AllocsPerRun(100, func() {
-		if _, err := program.Validate(id, "a:l3", resolver, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := program.Validate(id, "a:l3", resolver, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	}); allocs != 0 {

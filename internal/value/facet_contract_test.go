@@ -250,7 +250,7 @@ func TestFacetContractSupportsListAndUnionFacets(t *testing.T) {
 		{id: unionID, lexical: "yes", valid: true},
 		{id: unionID, lexical: "2", valid: false},
 	} {
-		_, err := program.Validate(test.id, test.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+		_, err := program.Validate(test.id, test.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 		if (err == nil) != test.valid {
 			t.Errorf("Validate(%d, %q) error = %v, valid = %v", test.id, test.lexical, err, test.valid)
 		}
@@ -329,12 +329,12 @@ func TestBooleanEnumerationRejectionAndCompletionRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, lexical := range []string{"true", "1", " true "} {
-		if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); err != nil {
+		if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); err != nil {
 			t.Errorf("Validate(%q) = %v; want admitted Boolean pattern", lexical, err)
 		}
 	}
 	for _, lexical := range []string{"false", "0"} {
-		if _, validationErr := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); !errors.Is(validationErr, value.ErrFacet) {
+		if _, validationErr := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); !errors.Is(validationErr, value.ErrFacet) {
 			t.Errorf("Validate(%q) = %v; want Boolean pattern rejection", lexical, validationErr)
 		}
 	}
@@ -376,12 +376,12 @@ func TestBooleanListAndUnionEnumeration(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, lexical := range test.valid {
-				if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); err != nil {
+				if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); err != nil {
 					t.Errorf("Validate(%q) = %v; want value-equivalent enumerand", lexical, err)
 				}
 			}
 			for _, lexical := range test.invalid {
-				if _, validationErr := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); !errors.Is(validationErr, value.ErrFacet) {
+				if _, validationErr := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); !errors.Is(validationErr, value.ErrFacet) {
 					t.Errorf("Validate(%q) = %v; want enumeration rejection", lexical, validationErr)
 				}
 			}
@@ -440,7 +440,7 @@ func TestFacetContractUsesORWithinStepAndANDAcrossAncestors(t *testing.T) {
 		{lexical: "AB", valid: false},
 		{lexical: "ax", valid: false},
 	} {
-		_, err := program.Validate(derived, test.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+		_, err := program.Validate(derived, test.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 		if (err == nil) != test.valid {
 			t.Errorf("Validate(%q) error = %v, valid = %v", test.lexical, err, test.valid)
 		}
@@ -663,10 +663,10 @@ func assertOrderedFacetValues(t *testing.T, program *value.Program, id value.Typ
 	for _, form := range []string{"typed", "bytes"} {
 		validate := func(input string) error {
 			if form == "bytes" {
-				_, err := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+				_, err := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 				return err
 			}
-			_, err := program.Validate(id, input, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+			_, err := program.Validate(id, input, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 			return err
 		}
 		for _, input := range accepted {
@@ -727,10 +727,10 @@ func TestCollectionFacetsCannotBeFixedAndCompletionCanRetry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, validationErr := program.Validate(id, "x", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); validationErr != nil {
+			if _, validationErr := program.Validate(id, "x", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); validationErr != nil {
 				t.Fatalf("Validate(x) = %v", validationErr)
 			}
-			_, err = program.Validate(id, "y", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+			_, err = program.Validate(id, "y", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 			if !errors.Is(err, value.ErrFacet) || err.Error() != test.message {
 				t.Fatalf("Validate(y) = %v; want %q", err, test.message)
 			}
@@ -772,7 +772,7 @@ func TestFixedWhitespaceRejectsStrengtheningAndCompletionCanRetry(t *testing.T) 
 		t.Fatal(err)
 	}
 	const lexical = " \ta\n "
-	result, err := program.Validate(derivedID, lexical, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+	result, err := program.Validate(derivedID, lexical, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -862,12 +862,12 @@ func TestInheritedCardinalityConflictsAndRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, lexical := range []string{"abc", "abcde"} {
-				if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); err != nil {
+				if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); err != nil {
 					t.Fatalf("Validate(%q) = %v", lexical, err)
 				}
 			}
 			for _, lexical := range []string{"ab", "abcdef"} {
-				if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); !errors.Is(err, value.ErrFacet) {
+				if _, err := program.Validate(id, lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); !errors.Is(err, value.ErrFacet) {
 					t.Fatalf("Validate(%q) = %v; want ErrFacet", lexical, err)
 				}
 			}
@@ -911,9 +911,9 @@ func TestProgramLexicalPayloadLengthFacets(t *testing.T) {
 				for _, needs := range []value.Needs{0, value.NeedCanonical} {
 					validate := func(input string) (value.Value, error) {
 						if form == "bytes" {
-							return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+							return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 						}
-						return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 					}
 					accepted, validationErr := validate(tc.accepted)
 					if validationErr != nil {

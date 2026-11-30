@@ -101,7 +101,7 @@ func BenchmarkEnumerationValueKindValidation(b *testing.B) {
 				b.Run(fmt.Sprintf("%s/n_%d/%s", kind.name, size, position), func(b *testing.B) {
 					b.ReportAllocs()
 					for b.Loop() {
-						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", raw, err, wantFacet)
 						}
@@ -166,7 +166,7 @@ func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
 		b.Run(fmt.Sprintf("n_%d/last", size), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := program.Validate(id, input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+				if _, err := program.Validate(id, input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch)); err != nil {
 					b.Fatalf("Validate(%q) error = %v", input, err)
 				}
 			}

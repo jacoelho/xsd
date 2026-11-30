@@ -354,13 +354,13 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := program.Validate(derived, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(derived, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
 		t.Fatalf("derived value below inherited bound = %v, want ErrFacet", err)
 	}
-	if _, err := program.Validate(derived, "10", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
+	if _, err := program.Validate(derived, "10", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("derived value at inherited bound = %v", err)
 	}
-	if got, err := program.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil || got.CanonicalText() != "unchanged" {
+	if got, err := program.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil || got.CanonicalText() != "unchanged" {
 		t.Fatalf("published neighbor = %q, %v", got.CanonicalText(), err)
 	}
 }
@@ -397,10 +397,10 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := program.Validate(id, "true", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil || got.CanonicalText() != "true" {
+	if got, err := program.Validate(id, "true", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("published original value = canonical %q error %v, want true", got.CanonicalText(), err)
 	}
-	if _, err := program.Validate(id, "false", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(id, "false", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
 		t.Fatalf("published replacement value = %v, want ErrFacet", err)
 	}
 }

@@ -14,10 +14,10 @@ type qualifiedValueAPI struct {
 func qualifiedValueAPIs(p *Program) []qualifiedValueAPI {
 	return []qualifiedValueAPI{
 		{"Validate", 1, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		}},
 		{"Bytes", 2, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		}},
 	}
 }

@@ -48,16 +48,20 @@ func compilations(tb testing.TB, source string) map[string]*Pattern {
 }
 
 // matchAgreed matches input against each of patterns, which are compilations
-// of source, through both entry points, without scratch and with one it
+// of source, through both entry points, with a fresh scratch and with one it
 // reuses. It fails the test unless all agree, and returns their answer.
 func matchAgreed(tb testing.TB, source, input string, patterns map[string]*Pattern) bool {
 	tb.Helper()
 	answers := map[bool][]string{}
-	scratches := map[string]*Scratch{"no scratch": nil, "reused scratch": {}}
+	reused := new(Scratch)
+	scratches := map[string]func() *Scratch{
+		"fresh scratch":  func() *Scratch { return new(Scratch) },
+		"reused scratch": func() *Scratch { return reused },
+	}
 	for label, pattern := range patterns {
 		for name, match := range matchers() {
 			for scratchName, scratch := range scratches {
-				matched, _, err := match(pattern, input, unlimitedWork, scratch)
+				matched, _, err := match(pattern, input, unlimitedWork, scratch())
 				if err != nil {
 					tb.Fatalf("%q on %+q (%s, %s, %s, runner %s): %v", source, input, label, name, scratchName, modeName(pattern), err)
 				}
@@ -264,7 +268,7 @@ func TestCountedRepeatIsNotExpanded(t *testing.T) {
 	if got := pattern.RetainedBytes(); got > 1024 {
 		t.Fatalf("huge exact repeat retains %d bytes, want at most 1024", got)
 	}
-	if matched, _, err := pattern.MatchStringWithScratch("aaa", MatchOptions{MaxWork: 1 << 20}, nil); err != nil || matched {
+	if matched, _, err := pattern.MatchStringWithScratch("aaa", MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
 		t.Fatalf("huge exact repeat matched three characters = %t, %v", matched, err)
 	}
 	if _, err := Compile(`a{18446744073709551616}`); !IsLimit(err) {
@@ -446,11 +450,11 @@ func TestSurrogateBlockEscapesAreExcluded(t *testing.T) {
 
 func TestMatchLimits(t *testing.T) {
 	t.Parallel()
-	if _, _, err := mustCompile(t, `abc`).MatchStringWithScratch("abc", MatchOptions{MaxWork: 2}, nil); !IsLimit(err) {
+	if _, _, err := mustCompile(t, `abc`).MatchStringWithScratch("abc", MatchOptions{MaxWork: 2}, new(Scratch)); !IsLimit(err) {
 		t.Fatalf("literal work limit error = %v, want limit", err)
 	}
 	for label, p := range compilations(t, `(a|aa)*b`) {
-		if _, _, err := p.MatchStringWithScratch(strings.Repeat("a", 2_000)+"b", MatchOptions{MaxWork: 10}, nil); !IsLimit(err) {
+		if _, _, err := p.MatchStringWithScratch(strings.Repeat("a", 2_000)+"b", MatchOptions{MaxWork: 10}, new(Scratch)); !IsLimit(err) {
 			t.Fatalf("%s: bounded match error = %v, want limit", label, err)
 		}
 	}

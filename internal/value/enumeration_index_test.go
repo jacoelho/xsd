@@ -78,7 +78,7 @@ func testEnumerationChain(t *testing.T, specs ...TypeText) (*Program, []TypeID) 
 func requireBorrowedDecision(t *testing.T, program *Program, id TypeID, member string) {
 	t.Helper()
 	limits := EvaluationLimits{Work: uint64(len(member)) + 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
-	if _, err := program.ValidateBytes(id, []byte(member), Resolver{}, 0, limits, nil); err != nil {
+	if _, err := program.ValidateBytes(id, []byte(member), Resolver{}, 0, limits, new(Scratch)); err != nil {
 		t.Fatalf("ValidateBytes(%q) with the work of one visit = %v, want it decided from the borrowed bytes", member, err)
 	}
 }
@@ -90,11 +90,11 @@ var enumerationValidators = []struct {
 	validate func(p *Program, id TypeID, input string) error
 }{
 	{name: "string", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+		_, err := p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		return err
 	}},
 	{name: "bytes", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+		_, err := p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		return err
 	}},
 }

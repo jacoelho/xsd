@@ -205,7 +205,7 @@ func linearLiteral(atoms []linearAtom) (string, bool) {
 // matchString and matchBytes run with budget already charged for the input
 // bytes; they charge the per-row work of the dynamic program on top of it.
 func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if len(input) <= linearStackRunes || scratch == nil {
+	if len(input) <= linearStackRunes {
 		return p.matchLinearNoScratch(linearInput{stringInput: input}, budget)
 	}
 	runes := scratch.linear.decodeString(input)
@@ -213,7 +213,7 @@ func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *
 }
 
 func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if len(input) <= linearStackRunes || scratch == nil {
+	if len(input) <= linearStackRunes {
 		return p.matchLinearNoScratch(linearInput{bytesInput: input, isBytes: true}, budget)
 	}
 	runes := scratch.linear.decodeBytes(input)
@@ -221,7 +221,7 @@ func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *S
 }
 
 // linearInput is the runtime-tagged string/byte carrier for the linear
-// matcher's no-scratch path. Rejected: extending it to all regex loops,
+// matcher's path that decodes onto the stack. Rejected: extending it to all regex loops,
 // because matched small-machine and retained-scratch workloads exceeded the allowed
 // 3% median CPU loss; representation-specific rune loops keep compiler
 // specialization.
@@ -233,16 +233,9 @@ type linearInput struct {
 
 func (p *linearPattern) matchLinearNoScratch(input linearInput, budget *matchBudget) (bool, error) {
 	var runes [linearStackRunes]rune
-	if input.length() > cap(runes) {
-		if runeCount := countLinearInput(input); runeCount > cap(runes) {
-			decoded := make([]rune, runeCount)
-			decodeLinearInput(input, decoded)
-			return p.matchRunes(decoded, budget, nil)
-		}
-	}
 	decodedCount := decodeLinearInput(input, runes[:])
 	var states [linearStackStates]bool
-	return p.matchRunes(runes[:decodedCount], budget, states[:0])
+	return p.matchPreparedRunes(runes[:decodedCount], budget, prepareLinearStates(decodedCount, states[:0]))
 }
 
 func (input linearInput) length() int {
@@ -250,16 +243,6 @@ func (input linearInput) length() int {
 		return len(input.bytesInput)
 	}
 	return len(input.stringInput)
-}
-
-func countLinearInput(input linearInput) int {
-	count := 0
-	for offset := 0; offset < input.length(); {
-		_, size := input.runeAt(offset)
-		count++
-		offset += size
-	}
-	return count
 }
 
 func (input linearInput) runeAt(offset int) (rune, int) {
@@ -320,10 +303,6 @@ func (s *linearScratch) decodeBytes(input []byte) []rune {
 func (s *linearScratch) rows(runeCount int) []bool {
 	s.states = prepareLinearStates(runeCount, s.states)
 	return s.states
-}
-
-func (p *linearPattern) matchRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {
-	return p.matchPreparedRunes(runes, budget, prepareLinearStates(len(runes), states))
 }
 
 func (p *linearPattern) matchPreparedRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {

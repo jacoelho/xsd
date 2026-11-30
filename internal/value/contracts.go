@@ -202,8 +202,8 @@ type Resolver struct {
 }
 
 // Scratch is caller-owned reusable matcher state. It may be reused
-// sequentially, but not concurrently, across Validate calls. A nil *Scratch
-// keeps matcher storage local to each match.
+// sequentially, but not concurrently, across Validate calls. Every evaluation
+// requires one; its zero value is ready to use.
 type Scratch = xsdregex.Scratch
 
 // PatternAccount is caller-owned pattern work shared by many top-level

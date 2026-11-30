@@ -33,7 +33,7 @@ func TestCompositeValueIdentityProjections(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
-				got, err := program.Validate(union, "item", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+				got, err := program.Validate(union, "item", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -59,7 +59,7 @@ func TestListIdentityUsesSharedFraming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := program.Validate(id, "urn:first urn:second", value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+	got, err := program.Validate(id, "urn:first urn:second", value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,16 +162,16 @@ func TestEmptyListIdentityThroughUnions(t *testing.T) {
 	} {
 		t.Run(route.name, func(t *testing.T) {
 			for _, needs := range []value.Needs{value.NeedIdentity, value.NeedCanonical | value.NeedIdentity} {
-				atomic, err := program.Validate(stringType, "", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+				atomic, err := program.Validate(stringType, "", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
 				for _, bytes := range []bool{false, true} {
 					var got value.Value
 					if bytes {
-						got, err = program.ValidateBytes(route.typeID, []byte{}, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						got, err = program.ValidateBytes(route.typeID, []byte{}, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 					} else {
-						got, err = program.Validate(route.typeID, "", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						got, err = program.Validate(route.typeID, "", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 					}
 					if err != nil {
 						t.Fatalf("needs %d, bytes %t: %v", needs, bytes, err)
@@ -223,10 +223,10 @@ func TestCanonicalProjectionRequestsAndOwnership(t *testing.T) {
 					var got value.Value
 					if bytes {
 						raw := []byte(test.lexical)
-						got, err = program.ValidateBytes(id, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						got, err = program.ValidateBytes(id, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 						clear(raw)
 					} else {
-						got, err = program.Validate(id, test.lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						got, err = program.Validate(id, test.lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 					}
 					if err != nil {
 						t.Fatalf("needs %d, bytes %t: %v", needs, bytes, err)
@@ -257,9 +257,9 @@ func TestCanonicalProjectionClearsRejectedUnionMember(t *testing.T) {
 		for _, bytes := range []bool{false, true} {
 			var got value.Value
 			if bytes {
-				got, err = program.ValidateBytes(union, []byte("1"), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+				got, err = program.ValidateBytes(union, []byte("1"), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 			} else {
-				got, err = program.Validate(union, "1", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+				got, err = program.Validate(union, "1", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -283,13 +283,13 @@ func TestCanonicalProjectionRetainsFloatListEnumeration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, needs := range []value.Needs{0, value.NeedCanonical, value.NeedIdentity, value.NeedCanonical | value.NeedIdentity} {
-		got, err := program.Validate(id, "1e0 2e0", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+		got, err := program.Validate(id, "1e0 2e0", value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 		if err != nil {
 			t.Fatal(err)
 		}
 		assertRequestedCanonicalProjection(t, got, needs, "1.0E0 2.0E0", value.ListIdentityKey([]string{value.PrimitiveIdentityKey(value.PrimitiveFloat, "1.0E0"), value.PrimitiveIdentityKey(value.PrimitiveFloat, "2.0E0")}))
 		for _, lexical := range []string{"1e0", "1e0 3e0"} {
-			if _, err := program.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); !errors.Is(err, value.ErrFacet) {
+			if _, err := program.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); !errors.Is(err, value.ErrFacet) {
 				t.Fatalf("Validate(%q) error=%v; want enumeration facet failed", lexical, err)
 			}
 		}
@@ -348,10 +348,10 @@ func TestDecimalAndIntegerProjectionRequests(t *testing.T) {
 					var got value.Value
 					if bytes {
 						raw := []byte(test.lexical)
-						got, err = program.ValidateBytes(id, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						got, err = program.ValidateBytes(id, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 						clear(raw)
 					} else {
-						got, err = program.Validate(id, test.lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						got, err = program.Validate(id, test.lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 					}
 					if err != nil {
 						t.Fatalf("needs %d, bytes %t: %v", needs, bytes, err)

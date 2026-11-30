@@ -131,7 +131,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	if repeated, sealErr := SealAll(builder); repeated != nil || !errors.Is(sealErr, ErrMetadata) {
 		t.Fatalf("repeated SealKeeping = %v, %v; want nil, ErrMetadata", repeated, sealErr)
 	}
-	if got, validationErr := program.Validate(id, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); validationErr != nil || got.CanonicalText() != "x" {
+	if got, validationErr := program.Validate(id, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); validationErr != nil || got.CanonicalText() != "x" {
 		t.Fatalf("published Validate after rejected Builder calls = %q, %v; want x, nil", got.CanonicalText(), validationErr)
 	}
 	if got, valid := program.InputRequirements(id); !valid || got != requirements {
@@ -180,7 +180,7 @@ func TestBuilderTypeViewOwnsUnionCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	validated, err := program.Validate(id, "true", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	validated, err := program.Validate(id, "true", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil || validated.Type() != id {
 		t.Fatalf("Validate(true) = type %d, %v; want %d through the boolean member", validated.Type(), err, id)
 	}

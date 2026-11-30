@@ -22,7 +22,7 @@ func BenchmarkRecordIdentityValueIDREFS(b *testing.B) {
 			if !ok {
 				b.Fatal("builtinTypeID(IDREFS) failed")
 			}
-			validated, err := program.Validate(id, benchmarkIDREFS(refs), value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			validated, err := program.Validate(id, benchmarkIDREFS(refs), value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 			if err != nil {
 				b.Fatal(err)
 			}

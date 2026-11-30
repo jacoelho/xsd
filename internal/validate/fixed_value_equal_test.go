@@ -13,7 +13,7 @@ func durationValueForTest(t *testing.T, lexical string, needs value.Needs) value
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(value.BuiltinType(value.PrimitiveDuration), lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(value.BuiltinType(value.PrimitiveDuration), lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}

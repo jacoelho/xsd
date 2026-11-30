@@ -249,8 +249,8 @@ func (p *Pattern) Source() string {
 }
 
 // MatchStringWithScratch matches complete valid UTF-8 XML text using
-// caller-owned bounded scratch. Nil scratch keeps storage local to this call.
-// Scratch is not safe for concurrent use by multiple goroutines.
+// caller-owned bounded scratch, which must not be nil. Scratch is not safe for
+// concurrent use by multiple goroutines.
 //
 // work is the number of units consumed, at most options.MaxWork, and is
 // meaningful only when err is nil. Equal inputs report equal work. Every
@@ -280,9 +280,8 @@ func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scr
 }
 
 // MatchBytesWithScratch matches validated XML bytes using caller-owned bounded
-// scratch. Callers must validate the byte stream before matching. Nil scratch
-// keeps storage local to this call. work has the meaning documented on
-// MatchStringWithScratch.
+// scratch, which must not be nil. Callers must validate the byte stream before
+// matching. work has the meaning documented on MatchStringWithScratch.
 func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	if p == nil {
 		return false, 0, &patternError{Kind: errorInternal, Offset: -1, What: nilPatternError}

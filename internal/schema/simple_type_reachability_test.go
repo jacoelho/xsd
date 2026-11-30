@@ -93,7 +93,7 @@ func discardedSimpleTypes(t *testing.T, rt *Schema) []SimpleTypeID {
 	var discarded []SimpleTypeID
 	for i := int(value.BuiltinTypeCount); i < len(rt.program.SimpleTypeUnavailable); i++ {
 		id := SimpleTypeID(i) // #nosec G115 -- i indexes the simple-type table.
-		_, err := rt.ValueProgram().Validate(id, "1", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := rt.ValueProgram().Validate(id, "1", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 		if errors.Is(err, value.ErrMetadata) {
 			discarded = append(discarded, id)
 		}

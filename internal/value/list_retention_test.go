@@ -95,7 +95,7 @@ func TestListEnumerationStillValidatesItemsPastRetentionBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = program.Validate(listID, "a b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	_, err = program.Validate(listID, "a b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err == nil || !strings.Contains(err.Error(), "pattern facet failed") {
 		t.Fatalf("Validate oversized list error = %v, want item pattern failure", err)
 	}
@@ -120,7 +120,7 @@ func TestUnionListMemberFirstSuccessCannotFallThroughAfterOuterEnumeration(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := program.Validate(unionID, "01", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := program.Validate(unionID, "01", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("Validate(\"01\") succeeded; list selection must fail the outer enumeration")
 	}
 }
@@ -144,7 +144,7 @@ func TestUnionOuterScalarEnumerationDoesNotFallThroughListFirstSuccess(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := program.Validate(unionID, "01", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := program.Validate(unionID, "01", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("Validate(\"01\") succeeded; outer enumeration must see the selected list value")
 	}
 }
@@ -167,7 +167,7 @@ func TestUnionFallsBackAfterListEnumerationFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := program.Validate(unionID, "02", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	value, err := program.Validate(unionID, "02", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("Validate(\"02\"): %v", err)
 	}
@@ -195,7 +195,7 @@ func TestUnionScalarEnumerationAcceptsFallbackAfterListEnumerationFailure(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := program.Validate(unionID, "02", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	value, err := program.Validate(unionID, "02", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("Validate(\"02\"): %v", err)
 	}

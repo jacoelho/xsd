@@ -117,12 +117,12 @@ func TestScratchResetReleasesInputSizedStorageAboveItsBound(t *testing.T) {
 	}
 }
 
-func TestMatchAfterExhaustedWorkEqualsMatchWithoutScratch(t *testing.T) {
+func TestMatchAfterExhaustedWorkEqualsMatchWithFreshScratch(t *testing.T) {
 	t.Parallel()
 	for _, c := range scratchCases {
 		pattern := c.compile(t)
 		for entry, match := range matchers() {
-			wantMatched, wantWork, err := match(pattern, c.input, unlimitedWork, nil)
+			wantMatched, wantWork, err := match(pattern, c.input, unlimitedWork, new(Scratch))
 			if err != nil {
 				t.Fatal(err)
 			}

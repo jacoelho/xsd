@@ -68,9 +68,9 @@ func TestEnumerationDiagnostic(t *testing.T) {
 					var err error
 					switch api {
 					case "string":
-						_, err = program.Validate(id, test.input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						_, err = program.Validate(id, test.input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 					case "bytes":
-						_, err = program.ValidateBytes(id, []byte(test.input), resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+						_, err = program.ValidateBytes(id, []byte(test.input), resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 					}
 					if !errors.Is(err, value.ErrFacet) {
 						t.Fatalf("validation error = %v, want facet failure", err)

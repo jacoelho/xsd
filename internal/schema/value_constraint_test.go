@@ -14,7 +14,7 @@ func testValue(t *testing.T, id value.TypeID, lexical string, resolver value.Res
 	if err != nil {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
-	v, err := p.Validate(id, lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(id, lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 	if err != nil {
 		t.Fatalf("Validate(%d, %q) error = %v", id, lexical, err)
 	}
@@ -32,7 +32,7 @@ func valueIdentityKey(kind value.PrimitiveKind, lexical string) string {
 	if err != nil {
 		panic(err)
 	}
-	v, err := p.Validate(value.BuiltinType(kind), lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(value.BuiltinType(kind), lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 	if err != nil {
 		panic(err)
 	}
@@ -81,7 +81,7 @@ func testConstraintValue(lexical, canonical string, typ SimpleTypeID, identity s
 	if err != nil {
 		panic(err)
 	}
-	v, err := p.Validate(value.BuiltinType(kind), lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(value.BuiltinType(kind), lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 	if err != nil {
 		panic(err)
 	}

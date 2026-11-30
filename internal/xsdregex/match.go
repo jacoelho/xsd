@@ -9,7 +9,7 @@ import (
 // Scratch owns the temporary storage used by one matcher. It may be reused
 // sequentially, but a Scratch value must not be shared by concurrent calls.
 // Pattern instances are immutable and can be matched concurrently when each
-// call has its own Scratch value (or no Scratch value).
+// call has its own Scratch value.
 type Scratch struct {
 	linear linearScratch
 	nfa    nfaScratch
@@ -470,12 +470,7 @@ func (r *nfaRunner) accepts() (bool, error) {
 // BenchmarkBitsetMatchUnicode/bytes); a decoder passed as an argument makes
 // the input escape, so a caller that holds a value on the stack allocates.
 func matchNFAString(pattern *Pattern, input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	var owned nfaScratch
-	threads := &owned
-	if scratch != nil {
-		threads = &scratch.nfa
-	}
-	runner, err := newRunner(pattern, budget, threads)
+	runner, err := newRunner(pattern, budget, &scratch.nfa)
 	if err != nil {
 		return false, err
 	}
@@ -494,12 +489,7 @@ func matchNFAString(pattern *Pattern, input string, budget *matchBudget, scratch
 }
 
 func matchNFABytes(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	var owned nfaScratch
-	threads := &owned
-	if scratch != nil {
-		threads = &scratch.nfa
-	}
-	runner, err := newRunner(pattern, budget, threads)
+	runner, err := newRunner(pattern, budget, &scratch.nfa)
 	if err != nil {
 		return false, err
 	}

@@ -100,7 +100,7 @@ func BenchmarkEnumerationKindValidation(b *testing.B) {
 					b.ReportAllocs()
 					b.SetBytes(int64(len(raw)))
 					for b.Loop() {
-						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", raw, err, wantFacet)
 						}
@@ -161,7 +161,7 @@ func enumerationKindProgram(tb testing.TB, kind enumerationKind, size int) (*val
 func requireEnumerationKind(tb testing.TB, kind enumerationKind, program *value.Program, id value.TypeID, values []string) {
 	tb.Helper()
 	validate := func(input string) error {
-		_, err := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 		return err
 	}
 	for _, lexical := range values {

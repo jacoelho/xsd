@@ -704,7 +704,8 @@ texts. Matching takes only a work budget (`MatchOptions.MaxWork`)
 whose unit definition lives in the `MatchOptions` doc comment and reports the
 work it used. `internal/value` charges that work to its per-value pattern
 budget and maps exhaustion to `ErrPatternLimit`. Compiled patterns are
-immutable and safe to share. Scratch is owned by the caller: `Scratch.Reset`
+immutable and safe to share. Scratch is owned by the caller, and every match
+and value evaluation requires one: `Scratch.Reset`
 releases the storage sized by an input above the caller's rune bound and keeps
 the storage sized by a pattern, which the state bound caps
 ([RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md), Pattern matching cost). No

@@ -83,15 +83,15 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 		for _, lexical := range s.lexicals {
 			t.Run(s.name+"/"+lexical, func(t *testing.T) {
 				t.Parallel()
-				identity, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity, lawLimits(), nil)
+				identity, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Skipf("lexical not in the value space: %v", err)
 				}
-				canonical, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), nil)
+				canonical, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
-				both, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity|value.NeedCanonical, lawLimits(), nil)
+				both, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity|value.NeedCanonical, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -102,7 +102,7 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 				if got := both.IdentityTextBytes(); got != want {
 					t.Errorf("IdentityTextBytes() with canonical = %d, want %d", got, want)
 				}
-				without, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), nil)
+				without, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}

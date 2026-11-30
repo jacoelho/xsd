@@ -40,8 +40,8 @@ func TestUnionWithoutAcceptingMemberReportsUnsupportedEntity(t *testing.T) {
 		return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}
 	}
 	for name, id := range types {
-		_, stringErr := program.Validate(id, "name", value.Resolver{}, 0, limits(), nil)
-		_, bytesErr := program.ValidateBytes(id, []byte("name"), value.Resolver{}, 0, limits(), nil)
+		_, stringErr := program.Validate(id, "name", value.Resolver{}, 0, limits(), new(value.Scratch))
+		_, bytesErr := program.ValidateBytes(id, []byte("name"), value.Resolver{}, 0, limits(), new(value.Scratch))
 		for entry, err := range map[string]error{"Validate": stringErr, "ValidateBytes": bytesErr} {
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || !xsderrors.IsUnsupported(err) || diagnostic.Code() != xsderrors.CodeUnsupportedEntity {
@@ -49,7 +49,7 @@ func TestUnionWithoutAcceptingMemberReportsUnsupportedEntity(t *testing.T) {
 			}
 		}
 	}
-	if _, err := program.Validate(supported, "name", value.Resolver{}, 0, limits(), nil); err == nil || xsderrors.IsUnsupported(err) {
+	if _, err := program.Validate(supported, "name", value.Resolver{}, 0, limits(), new(value.Scratch)); err == nil || xsderrors.IsUnsupported(err) {
 		t.Errorf("union without ENTITY = %v, want a value error that is not unsupported", err)
 	}
 }

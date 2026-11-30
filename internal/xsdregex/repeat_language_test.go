@@ -83,7 +83,7 @@ func assertRepeatLanguage(t *testing.T, body string, inputs []string) {
 			}
 			for name, match := range matchers() {
 				for _, input := range inputs {
-					matched, _, err := match(pattern, input, unlimitedWork, nil)
+					matched, _, err := match(pattern, input, unlimitedWork, new(Scratch))
 					if err != nil {
 						t.Fatalf("%s %s %q on %q: %v", label, name, source, input, err)
 					}

@@ -82,9 +82,9 @@ func TestBitsetMatchChargesOverlappingClosures(t *testing.T) {
 			var matched bool
 			var err error
 			if raw {
-				matched, _, err = pattern.MatchBytesWithScratch([]byte("a"), MatchOptions{MaxWork: work}, nil)
+				matched, _, err = pattern.MatchBytesWithScratch([]byte("a"), MatchOptions{MaxWork: work}, new(Scratch))
 			} else {
-				matched, _, err = pattern.MatchStringWithScratch("a", MatchOptions{MaxWork: work}, nil)
+				matched, _, err = pattern.MatchStringWithScratch("a", MatchOptions{MaxWork: work}, new(Scratch))
 			}
 			if work == 7 {
 				assertMatchLimitError(t, err, matchWorkLimitError)
@@ -109,7 +109,7 @@ func TestPatternLanguageAndScratchReuse(t *testing.T) {
 		for label, pattern := range compilations(t, test.source) {
 			t.Run(test.source+"/"+label, func(t *testing.T) {
 				var reused Scratch
-				for _, scratch := range []*Scratch{nil, &reused, &reused} {
+				for _, scratch := range []*Scratch{new(Scratch), &reused, &reused} {
 					matched, _, err := pattern.MatchStringWithScratch(test.input, unlimitedWork, scratch)
 					if err != nil || matched != test.matched {
 						t.Fatalf("%q %q string: %v, %v", test.source, test.input, matched, err)

@@ -20,7 +20,7 @@ func compilePattern(t *testing.T, source string) *xsdregex.Pattern {
 // patternWork returns the work xsdregex reports for one match.
 func patternWork(t *testing.T, pattern *xsdregex.Pattern, input string) uint64 {
 	t.Helper()
-	_, work, err := pattern.MatchStringWithScratch(input, xsdregex.MatchOptions{MaxWork: 1 << 30}, nil)
+	_, work, err := pattern.MatchStringWithScratch(input, xsdregex.MatchOptions{MaxWork: 1 << 30}, new(xsdregex.Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,8 +132,8 @@ func TestProgramValidatePatternWorkIsPerValue(t *testing.T) {
 		ok    bool
 	}{{"at", work, true}, {"below", work - 1, false}} {
 		limits := EvaluationLimits{Work: 1 << 20, PatternWork: test.limit, PatternTotal: PatternTotalForTest()}
-		_, strErr := program.Validate(id, input, Resolver{}, 0, limits, nil)
-		_, rawErr := program.ValidateBytes(id, []byte(input), Resolver{}, 0, limits, nil)
+		_, strErr := program.Validate(id, input, Resolver{}, 0, limits, new(Scratch))
+		_, rawErr := program.ValidateBytes(id, []byte(input), Resolver{}, 0, limits, new(Scratch))
 		for _, err := range []error{strErr, rawErr} {
 			if test.ok != (err == nil) || (!test.ok && !errors.Is(err, ErrPatternLimit)) {
 				t.Errorf("%s: error = %v, want ok=%v", test.name, err, test.ok)
@@ -249,11 +249,11 @@ func TestEvaluationRequiresPatternAccount(t *testing.T) {
 		"nil":  {Work: 1 << 20, PatternWork: 1},
 		"zero": {Work: 1 << 20, PatternWork: 1, PatternTotal: &zero},
 	} {
-		if _, err := program.Validate(builtinString, "x", Resolver{}, 0, limits, nil); !errors.Is(err, ErrMetadata) {
+		if _, err := program.Validate(builtinString, "x", Resolver{}, 0, limits, new(Scratch)); !errors.Is(err, ErrMetadata) {
 			t.Errorf("%s: error = %v, want ErrMetadata", name, err)
 		}
 	}
-	if _, err := program.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1 << 20, PatternWork: 1, PatternTotal: &funded}, nil); err != nil {
+	if _, err := program.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1 << 20, PatternWork: 1, PatternTotal: &funded}, new(Scratch)); err != nil {
 		t.Errorf("funded account: %v", err)
 	}
 }

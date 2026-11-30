@@ -32,14 +32,14 @@ func TestProgramReservesBuiltinsAndEvaluatesDecimalFacets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(id, " 2.00 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	v, err := p.Validate(id, " 2.00 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.CanonicalText() != "2.0" || v.IdentityKey() == "" {
 		t.Fatalf("unexpected projections: canonical=%q identity=%q", v.CanonicalText(), v.IdentityKey())
 	}
-	if _, err := p.Validate(id, "4", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := p.Validate(id, "4", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("exclusive upper facet should reject boundary")
 	}
 }
@@ -89,18 +89,18 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(list, " 1.0\t2.0 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	v, err := p.Validate(list, " 1.0\t2.0 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.CanonicalText() != "1.0 2.0" {
 		t.Fatalf("unexpected list canonical=%q", v.CanonicalText())
 	}
-	v, err = p.Validate(union, "2", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	v, err = p.Validate(union, "2", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil || v.CanonicalText() != "2.0" || v.IdentityKey() != PrimitiveIdentityKey(PrimitiveDecimal, "2.0") {
 		t.Fatalf("union value = canonical %q, identity %q, err=%v; want the decimal member's 2.0", v.CanonicalText(), v.IdentityKey(), err)
 	}
-	if _, err := p.Validate(union, "no-two", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := p.Validate(union, "no-two", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("pattern group should reject a nonmatching union value")
 	}
 }
@@ -136,10 +136,10 @@ func TestProgramListEnumerationRetainsOnlyFacetComparisonState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(list, "1 2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
+	if _, err := p.Validate(list, "1 2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("list enumeration rejected equal value-space spelling: %v", err)
 	}
-	if _, err := p.Validate(list, "1 3", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := p.Validate(list, "1 3", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("list enumeration accepted a different value")
 	}
 }
@@ -174,7 +174,7 @@ func TestProgramListDoesNotTreatUnicodeBytesAsWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(list, "a\u0120b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
+	if _, err := p.Validate(list, "a\u0120b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("Unicode list item was split as whitespace: %v", err)
 	}
 }
@@ -196,7 +196,7 @@ func TestProgramDoesNotMaterializeUnrequestedProjections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(id, "2.00", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	v, err := p.Validate(id, "2.00", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,22 +233,22 @@ func TestProgramEqualRequiresExplicitIdentityProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stringValue, err := p.Validate(stringID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	stringValue, err := p.Validate(stringID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
-	decimalValue, err := p.Validate(decimalID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	decimalValue, err := p.Validate(decimalID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if stringValue.Equal(decimalValue) {
 		t.Fatal("string and decimal values with equal canonical text compared equal")
 	}
-	empty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	empty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherEmpty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	otherEmpty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
 	}
 	validate := func(id TypeID, lexical string) Value {
 		t.Helper()
-		v, err := p.Validate(id, lexical, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+		v, err := p.Validate(id, lexical, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		if err != nil {
 			t.Fatalf("Validate(%q) error = %v", lexical, err)
 		}
@@ -347,7 +347,7 @@ func TestProgramCompilesForwardBaseFacetsBeforeDerived(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = p.Validate(derivedID, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err = p.Validate(derivedID, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("derived type accepted value below forward base bound")
 	}
 }
@@ -391,10 +391,10 @@ func TestBuilderMaxDepthBoundsDependencyDepthAtComplete(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, id := range valid {
-				if _, err := p.Validate(id, "x", Resolver{}, 0, limits, nil); err != nil {
+				if _, err := p.Validate(id, "x", Resolver{}, 0, limits, new(Scratch)); err != nil {
 					t.Fatalf("Validate(%d, %q) = %v, want nil", id, "x", err)
 				}
-				if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, limits, nil); err != nil {
+				if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, limits, new(Scratch)); err != nil {
 					t.Fatalf("ValidateBytes(%d, %q) = %v, want nil", id, "x", err)
 				}
 			}
@@ -420,7 +420,7 @@ func TestProgramEvaluationWorkLimitCountsUnionAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "x", Resolver{}, 0, EvaluationLimits{Work: 4, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); !errors.Is(err, ErrLimit) {
+	if _, err := p.Validate(id, "x", Resolver{}, 0, EvaluationLimits{Work: 4, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
 		t.Fatalf("Validate over union work budget = %v, want ErrLimit", err)
 	}
 }
@@ -481,7 +481,7 @@ func TestProgramQNameLengthFacetIsAlwaysSatisfied(t *testing.T) {
 	resolve := Resolver{QName: func(string) (ExpandedName, bool) {
 		return ExpandedName{Namespace: "urn:test", Local: "long-local"}, true
 	}}
-	if _, err := p.Validate(id, "p:long-local", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
+	if _, err := p.Validate(id, "p:long-local", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("QName length facet rejected valid QName: %v", err)
 	}
 
@@ -523,10 +523,10 @@ func TestProgramAcceptsCompiledXSDRegexPattern(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "aaa", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
+	if _, err := p.Validate(id, "aaa", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "b", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := p.Validate(id, "b", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("compiled XSD pattern should reject b")
 	}
 }
@@ -562,11 +562,11 @@ func TestProgramQNameAndNotationResolver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, err := p.Validate(qname, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	q, err := p.Validate(qname, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil || q.CanonicalText() != "{urn:test}item" {
 		t.Fatalf("QName = %q, err=%v", q.CanonicalText(), err)
 	}
-	n, err := p.Validate(notation, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	n, err := p.Validate(notation, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil || n.CanonicalText() != "{urn:test}item" {
 		t.Fatalf("NOTATION = %q, err=%v", n.CanonicalText(), err)
 	}
@@ -596,7 +596,7 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 			return namespace == "" && (local == "item" || local == "other")
 		},
 	}
-	item, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	item, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("declared unqualified NOTATION = %v", err)
 	}
@@ -607,11 +607,11 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 		t.Fatalf("NOTATION resolver calls = %q, want [/item]", resolved)
 	}
 
-	same, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	same, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("same unqualified NOTATION = %v", err)
 	}
-	other, err := p.Validate(notation, "other", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	other, err := p.Validate(notation, "other", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("different declared unqualified NOTATION = %v", err)
 	}
@@ -623,10 +623,10 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 	}
 
 	undeclared := Resolver{Notation: func(string, string) bool { return false }}
-	if _, err := p.Validate(notation, "item", undeclared, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := p.Validate(notation, "item", undeclared, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("undeclared unqualified NOTATION was accepted")
 	}
-	if _, err := p.Validate(notation, "p:item", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err == nil {
+	if _, err := p.Validate(notation, "p:item", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("prefixed NOTATION was accepted without a QName resolver")
 	}
 }
@@ -668,7 +668,7 @@ func TestIncrementalBuilderValidatesCompletedTypesBeforeSeal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = p.Validate(derived, "2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
+	if _, err = p.Validate(derived, "2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("Validate sealed derived = %v", err)
 	}
 }
@@ -694,7 +694,7 @@ func TestUnionPreservesEarlierUnsupportedMemberError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "name", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); !xsderrors.IsUnsupported(err) {
+	if _, err := p.Validate(id, "name", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !xsderrors.IsUnsupported(err) {
 		t.Fatalf("union error = %v, want unsupported member error", err)
 	}
 }

@@ -10,13 +10,14 @@ func BenchmarkCompileRepeatedCategoryTerms(b *testing.B) {
 	for _, count := range []int{1, 16, 128} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
 			source := `[` + strings.Repeat(`\p{L}`, count) + `]`
+			var scratch Scratch
 			b.ReportAllocs()
 			for b.Loop() {
 				pattern, err := Compile(source)
 				if err != nil {
 					b.Fatal(err)
 				}
-				matched, _, err := pattern.MatchStringWithScratch("A", unlimitedWork, nil)
+				matched, _, err := pattern.MatchStringWithScratch("A", unlimitedWork, &scratch)
 				if err != nil || !matched {
 					b.Fatalf("MatchString(A) = %v, %v", matched, err)
 				}
@@ -31,7 +32,7 @@ func BenchmarkCompileBitsetWhitespace(b *testing.B) {
 	if pattern.mode != modeBitset {
 		b.Fatal("benchmark requires the general bitset NFA")
 	}
-	if matched, _, err := pattern.MatchStringWithScratch(" a ", unlimitedWork, nil); err != nil || !matched {
+	if matched, _, err := pattern.MatchStringWithScratch(" a ", unlimitedWork, new(Scratch)); err != nil || !matched {
 		b.Fatalf("fixture match = %v, %v", matched, err)
 	}
 	limits := withoutDFA()
@@ -43,7 +44,7 @@ func BenchmarkCompileBitsetWhitespace(b *testing.B) {
 			b.Fatalf("compile = %v, %v", pattern, err)
 		}
 	}
-	if matched, _, err := pattern.MatchStringWithScratch(" a ", unlimitedWork, nil); err != nil || !matched {
+	if matched, _, err := pattern.MatchStringWithScratch(" a ", unlimitedWork, new(Scratch)); err != nil || !matched {
 		b.Fatalf("compiled match = %v, %v", matched, err)
 	}
 }

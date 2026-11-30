@@ -72,7 +72,7 @@ func discarded(t *testing.T, p *Program, id TypeID, lexical string) bool {
 }
 
 func validateKeeping(p *Program, id TypeID, lexical string) error {
-	_, err := p.Validate(id, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
+	_, err := p.Validate(id, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	return err
 }
 
@@ -85,7 +85,7 @@ func TestSealKeepingDropsTheDefinitionOfAnUnkeptType(t *testing.T) {
 	if !discarded(t, p, f.pattern, "ab") {
 		t.Fatal("unkept type is kept, want discarded")
 	}
-	if _, err := p.ValidateBytes(f.pattern, []byte("ab"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := p.ValidateBytes(f.pattern, []byte("ab"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("ValidateBytes(unkept type) error = %v, want ErrMetadata", err)
 	}
 	for _, kept := range []struct {
@@ -118,11 +118,11 @@ func TestUnkeptTypeFailsWithErrMetadataBeforeItsTypeLookupCanFail(t *testing.T) 
 		validate func(TypeID) error
 	}{
 		{name: "exhausted work", validate: func(id TypeID) error {
-			_, err := p.Validate(id, "ab", Resolver{}, NeedCanonical, exhausted, nil)
+			_, err := p.Validate(id, "ab", Resolver{}, NeedCanonical, exhausted, new(Scratch))
 			return err
 		}},
 		{name: "exhausted work on bytes", validate: func(id TypeID) error {
-			_, err := p.ValidateBytes(id, []byte("ab"), Resolver{}, 0, exhausted, nil)
+			_, err := p.ValidateBytes(id, []byte("ab"), Resolver{}, 0, exhausted, new(Scratch))
 			return err
 		}},
 	} {

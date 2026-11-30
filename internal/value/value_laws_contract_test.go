@@ -394,7 +394,7 @@ func (l valueLaws) value(lexical string) value.Value {
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	v, err := program.Validate(l.builtin, lexical, lawResolver(), value.NeedCanonical|value.NeedIdentity, lawLimits(), nil)
+	v, err := program.Validate(l.builtin, lexical, lawResolver(), value.NeedCanonical|value.NeedIdentity, lawLimits(), new(value.Scratch))
 	if err != nil {
 		l.t.Fatalf("%s value %q: %v", l.table.builtin, lexical, err)
 	}
@@ -405,7 +405,7 @@ func (l valueLaws) value(lexical string) value.Value {
 // rejection; any other error fails the test.
 func (l valueLaws) accepts(program *value.Program, id value.TypeID, lexical string) bool {
 	l.t.Helper()
-	_, err := program.Validate(id, lexical, lawResolver(), 0, lawLimits(), nil)
+	_, err := program.Validate(id, lexical, lawResolver(), 0, lawLimits(), new(value.Scratch))
 	if err != nil && !errors.Is(err, value.ErrFacet) {
 		l.t.Fatalf("%s value %q: %v, want nil or ErrFacet", l.table.builtin, lexical, err)
 	}
@@ -768,7 +768,7 @@ func newValueLawGrid(t *testing.T, table valueLawTable) *valueLawGrid {
 	g.program = program
 	limits := lawLimits()
 	for _, form := range g.forms {
-		v, err := program.Validate(builtin, form, lawResolver(), value.NeedCanonical|value.NeedIdentity, limits, nil)
+		v, err := program.Validate(builtin, form, lawResolver(), value.NeedCanonical|value.NeedIdentity, limits, new(value.Scratch))
 		if err != nil {
 			t.Fatalf("%s grid form %q: %v", table.builtin, form, err)
 		}
@@ -807,7 +807,7 @@ func (g *valueLawGrid) reportStaleGaps() {
 
 func (g *valueLawGrid) accepts(id value.TypeID, form string) bool {
 	g.t.Helper()
-	_, err := g.program.Validate(id, form, lawResolver(), 0, lawLimits(), nil)
+	_, err := g.program.Validate(id, form, lawResolver(), 0, lawLimits(), new(value.Scratch))
 	if err != nil && !errors.Is(err, value.ErrFacet) {
 		g.t.Fatalf("%s value %q: %v, want nil or ErrFacet", g.table.builtin, form, err)
 	}
@@ -849,7 +849,7 @@ func (g *valueLawGrid) checkCanonical() {
 	builtin, _ := value.BuiltinTypeByName(g.table.builtin)
 	for i, form := range g.forms {
 		canonical := g.values[i].CanonicalText()
-		again, err := g.program.Validate(builtin, canonical, lawResolver(), value.NeedIdentity, lawLimits(), nil)
+		again, err := g.program.Validate(builtin, canonical, lawResolver(), value.NeedIdentity, lawLimits(), new(value.Scratch))
 		if err != nil {
 			g.t.Errorf("%s %q: canonical text %q is not a value: %v", g.table.builtin, form, canonical, err)
 			continue

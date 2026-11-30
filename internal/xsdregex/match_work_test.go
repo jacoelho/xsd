@@ -33,7 +33,7 @@ func TestZeroMaxWorkAdmitsNothing(t *testing.T) {
 				t.Parallel()
 				for _, input := range []string{"", "abc"} {
 					for name, match := range matchers() {
-						if _, _, err := match(pattern, input, MatchOptions{}, nil); !IsLimit(err) {
+						if _, _, err := match(pattern, input, MatchOptions{}, new(Scratch)); !IsLimit(err) {
 							t.Errorf("%s %q on %q: error = %v, want limit", name, source, input, err)
 						}
 					}
@@ -53,25 +53,24 @@ func TestMatchWorkIsExactBudget(t *testing.T) {
 			t.Run(test.source+"/"+label, func(t *testing.T) {
 				t.Parallel()
 				for name, match := range matchers() {
-					for _, scratch := range []*Scratch{nil, new(Scratch)} {
-						matched, work, err := match(pattern, test.input, unlimitedWork, scratch)
-						if err != nil {
-							t.Fatalf("%s %q: %v", name, test.source, err)
-						}
-						if work < uint64(len(test.input)) {
-							t.Errorf("%s %q: work %d below input bytes %d", name, test.source, work, len(test.input))
-						}
-						got, again, err := match(pattern, test.input, MatchOptions{MaxWork: work}, scratch)
-						if err != nil || got != matched || again != work {
-							t.Errorf("%s %q at budget=work: %v, %d, %v; want %v, %d, nil", name, test.source, got, again, err, matched, work)
-						}
-						if _, _, err := match(pattern, test.input, MatchOptions{MaxWork: work - 1}, scratch); !IsLimit(err) {
-							t.Errorf("%s %q at work-1: error = %v, want limit", name, test.source, err)
-						}
+					scratch := new(Scratch)
+					matched, work, err := match(pattern, test.input, unlimitedWork, scratch)
+					if err != nil {
+						t.Fatalf("%s %q: %v", name, test.source, err)
+					}
+					if work < uint64(len(test.input)) {
+						t.Errorf("%s %q: work %d below input bytes %d", name, test.source, work, len(test.input))
+					}
+					got, again, err := match(pattern, test.input, MatchOptions{MaxWork: work}, scratch)
+					if err != nil || got != matched || again != work {
+						t.Errorf("%s %q at budget=work: %v, %d, %v; want %v, %d, nil", name, test.source, got, again, err, matched, work)
+					}
+					if _, _, err := match(pattern, test.input, MatchOptions{MaxWork: work - 1}, scratch); !IsLimit(err) {
+						t.Errorf("%s %q at work-1: error = %v, want limit", name, test.source, err)
 					}
 				}
-				_, s, errString := matchers()["string"](pattern, test.input, unlimitedWork, nil)
-				_, b, errBytes := matchers()["bytes"](pattern, test.input, unlimitedWork, nil)
+				_, s, errString := matchers()["string"](pattern, test.input, unlimitedWork, new(Scratch))
+				_, b, errBytes := matchers()["bytes"](pattern, test.input, unlimitedWork, new(Scratch))
 				if errString != nil || errBytes != nil {
 					t.Fatalf("%q: string error %v, bytes error %v", test.source, errString, errBytes)
 				}
@@ -126,11 +125,9 @@ func TestLongInputIsNotCappedByStateCount(t *testing.T) {
 			t.Run(test.source+"/"+label, func(t *testing.T) {
 				t.Parallel()
 				for name, match := range matchers() {
-					for _, scratch := range []*Scratch{nil, new(Scratch)} {
-						got, _, err := match(pattern, test.input, unlimitedWork, scratch)
-						if err != nil || got != test.want {
-							t.Errorf("%s %q (%d bytes): %v, %v; want %v, nil", name, test.source, len(test.input), got, err, test.want)
-						}
+					got, _, err := match(pattern, test.input, unlimitedWork, new(Scratch))
+					if err != nil || got != test.want {
+						t.Errorf("%s %q (%d bytes): %v, %v; want %v, nil", name, test.source, len(test.input), got, err, test.want)
 					}
 				}
 			})
@@ -155,7 +152,7 @@ func TestMatchWorkIsBoundedByRunesTimesStates(t *testing.T) {
 			input := strings.Repeat("a", int(n)) //nolint:gosec // Test constants are small.
 			var works []uint64
 			for name, match := range matchers() {
-				_, work, err := match(pattern, input, MatchOptions{MaxWork: math.MaxUint64}, nil)
+				_, work, err := match(pattern, input, MatchOptions{MaxWork: math.MaxUint64}, new(Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -191,7 +188,7 @@ func TestCountedRepeatWorkGrowsLinearlyWithBoundUnlessMinimumIsLarge(t *testing.
 			if pattern.mode != modeGeneral {
 				t.Fatalf("%s: runner %s, want general", source, modeName(pattern))
 			}
-			matched, work, err := pattern.MatchStringWithScratch(strings.Repeat(c.unit, bound), unlimitedWork, nil)
+			matched, work, err := pattern.MatchStringWithScratch(strings.Repeat(c.unit, bound), unlimitedWork, new(Scratch))
 			if err != nil || !matched {
 				t.Fatalf("%s: matched=%v err=%v", source, matched, err)
 			}
@@ -226,7 +223,7 @@ func TestMatchWorkIndependentOfScratchHistory(t *testing.T) {
 		if cap(grown.nfa.seen) >= pattern.trackedSlots() {
 			t.Fatal("precondition: scratch must need growth")
 		}
-		_, want, err := match(pattern, input, unlimitedWork, nil)
+		_, want, err := match(pattern, input, unlimitedWork, new(Scratch))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -285,7 +282,7 @@ func TestMatchAfterGenerationWrapIgnoresStaleMarkers(t *testing.T) {
 					t.Fatal(err)
 				}
 				closures := counted.nfa.mark
-				wantMatched, wantWork, err := match(large, test.largeInput, unlimitedWork, nil)
+				wantMatched, wantWork, err := match(large, test.largeInput, unlimitedWork, new(Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}

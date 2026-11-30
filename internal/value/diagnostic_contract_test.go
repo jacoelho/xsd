@@ -146,7 +146,7 @@ func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 			}
 		}
 	}
-	_, limitErr := program.Validate(union, strings.Repeat("x", 50), value.Resolver{}, 0, value.EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+	_, limitErr := program.Validate(union, strings.Repeat("x", 50), value.Resolver{}, 0, value.EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	if !errors.Is(limitErr, value.ErrLimit) {
 		t.Fatalf("work error = %v, want terminal limit", limitErr)
 	}
@@ -217,9 +217,9 @@ func TestListItemFacetDiagnostic(t *testing.T) {
 func diagnosticValidate(program *value.Program, id value.TypeID, input, api string, needs value.Needs) (value.Value, error) {
 	switch api {
 	case "bytes":
-		return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+		return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	default:
-		return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+		return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	}
 }
 

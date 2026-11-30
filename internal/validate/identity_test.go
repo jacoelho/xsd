@@ -24,7 +24,7 @@ func identityValueForTest(tb testing.TB, typeName, lexical string, needs value.N
 	if err != nil {
 		tb.Fatalf("value program construction failed: %v", err)
 	}
-	result, err := program.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	result, err := program.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 	if err != nil {
 		tb.Fatalf("Validate(%s, %q) failed: %v", typeName, lexical, err)
 	}

@@ -50,7 +50,6 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		p    *Program
 		id   TypeID
 		raw  []byte
-		s    *Scratch
 	}{
 		{name: "boolean", p: p, id: builtinBoolean, raw: []byte("true")},
 		{name: "integer", p: p, id: builtinInt, raw: []byte("2147483647")},
@@ -58,16 +57,16 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		{name: "float longer than a stack string", p: p, id: BuiltinType(PrimitiveFloat), raw: []byte("1234567890123456789.12345678901234567")},
 		{name: "short string", p: p, id: builtinString, raw: []byte("value")},
 		{name: "long string", p: p, id: builtinString, raw: []byte("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz")},
-		{name: "pattern", p: patternProgram, id: patternID, raw: []byte("aaaa"), s: &scratch},
+		{name: "pattern", p: patternProgram, id: patternID, raw: []byte("aaaa")},
 		{name: "unicode length", p: patternProgram, id: lengthID, raw: []byte(strings.Repeat("é", 64))},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, tc.s); err != nil {
+			if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, &scratch); err != nil {
 				t.Fatal(err)
 			}
 			allocs := testing.AllocsPerRun(100, func() {
-				if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, tc.s); err != nil {
+				if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, &scratch); err != nil {
 					t.Fatal(err)
 				}
 			})
@@ -105,7 +104,7 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 		{raw: []byte("other"), valid: false},
 	} {
 		raw := append([]byte(nil), tc.raw...)
-		got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+		got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		if (err == nil) != tc.valid {
 			t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", raw, err, tc.valid)
 		}
@@ -116,7 +115,7 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 	}
 	raw := []byte("ready")
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -149,7 +148,7 @@ func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := []byte(tc.input)
-			got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: tc.limit, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: tc.limit, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if (err == nil) != tc.valid {
 				t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", tc.input, err, tc.valid)
 			}
@@ -162,7 +161,7 @@ func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
 		})
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(id, []byte("one two three"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, []byte("one two three"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -284,16 +283,16 @@ func assertListDepthValidation(t *testing.T, p *Program, id TypeID, input string
 		validate func() (Value, error)
 	}{
 		{name: "string", validate: func() (Value, error) {
-			return p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 		{name: "bytes", validate: func() (Value, error) {
-			return p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 		{name: "projected bytes", validate: func() (Value, error) {
-			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 		{name: "identity bytes", validate: func() (Value, error) {
-			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedIdentity, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedIdentity, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
@@ -310,7 +309,7 @@ func assertListDepthValidation(t *testing.T, p *Program, id TypeID, input string
 			if want.member == NoType || !got.HasIdentity() {
 				return
 			}
-			member, memberErr := p.Validate(want.member, input, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			member, memberErr := p.Validate(want.member, input, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if memberErr != nil || got.IdentityKey() != member.IdentityKey() {
 				t.Fatalf("union identity = %q; want member %d identity %q, %v", got.IdentityKey(), want.member, member.IdentityKey(), memberErr)
 			}
@@ -369,14 +368,14 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := p.ValidateBytes(tc.id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			_, err := p.ValidateBytes(tc.id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if (err == nil) != tc.valid {
 				t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", tc.input, err, tc.valid)
 			}
 		})
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(builtinInt, []byte("2147483647"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(builtinInt, []byte("2147483647"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -415,10 +414,10 @@ func TestValidateBytesInheritedStringEnumerationUsesEveryGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.ValidateBytes(derived, []byte("b"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+	if _, err := p.ValidateBytes(derived, []byte("b"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 		t.Fatalf("inherited enumeration rejected b: %v", err)
 	}
-	if _, err := p.ValidateBytes(derived, []byte("a"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err == nil {
+	if _, err := p.ValidateBytes(derived, []byte("a"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err == nil {
 		t.Fatal("inherited enumeration accepted a")
 	}
 }
@@ -448,7 +447,7 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 		{lexical: "1.00", valid: true},
 		{lexical: "1.1", valid: false},
 	} {
-		_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+		_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		if (err == nil) != tc.valid {
 			t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", tc.lexical, err, tc.valid)
 		}
@@ -460,7 +459,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = p.ValidateBytes(builtinString, []byte("value"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+	if _, err = p.ValidateBytes(builtinString, []byte("value"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -485,7 +484,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.ValidateBytes(list, []byte("one two"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+	v, err := p.ValidateBytes(list, []byte("one two"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 	if err != nil || v.CanonicalText() != "one two" {
 		t.Fatalf("list raw validation = %q, %v", v.CanonicalText(), err)
 	}
@@ -513,15 +512,15 @@ func TestValidateBytesDecimalInclusiveBoundsAvoidStringMaterialization(t *testin
 		t.Fatal(err)
 	}
 	for _, lexical := range []string{"42.50", "0", "999999", "-0.0", " 42.50 ", "\t0\n", " -0.0 "} {
-		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatalf("ValidateBytes(%q) error = %v", lexical, err)
 		}
 	}
-	if _, err := p.ValidateBytes(id, []byte("1000000"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err == nil {
+	if _, err := p.ValidateBytes(id, []byte("1000000"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err == nil {
 		t.Fatal("ValidateBytes accepted a value above maxInclusive")
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(id, []byte("42.50"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, []byte("42.50"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -560,7 +559,7 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 		t.Run(tc.lexical, func(t *testing.T) {
 			for _, needs := range []Needs{0, NeedIdentity} {
 				raw := []byte(tc.lexical)
-				v, err := p.ValidateBytes(id, raw, Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+				v, err := p.ValidateBytes(id, raw, Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -595,7 +594,7 @@ func TestValidateBytesUnionChargesFailedAttempts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: budget, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+		_, err = p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: budget, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		if budget == 4 && !errors.Is(err, ErrLimit) || budget == 6 && err != nil {
 			t.Fatalf("work budget %d: %v", budget, err)
 		}
@@ -619,7 +618,7 @@ func TestValidateBytesFallbackRetainsRawWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: 6, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); !errors.Is(err, ErrLimit) {
+	if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: 6, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); !errors.Is(err, ErrLimit) {
 		t.Fatalf("fallback work was not retained: %v", err)
 	}
 }
@@ -659,7 +658,7 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 			{lexical: "xx", valid: false},
 			{lexical: "  éx ", valid: whitespace == WhitespaceCollapse},
 		} {
-			_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if (err == nil) != tc.valid {
 				t.Fatalf("whitespace %d, value %q: %v, want valid %v", whitespace, tc.lexical, err, tc.valid)
 			}
@@ -684,11 +683,11 @@ func TestValidateBytesChecksCustomIntegerLexicalSpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, lexical := range []string{"1.0", "1.5", ".0"} {
-		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err == nil {
+		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err == nil {
 			t.Fatalf("integer accepted %q", lexical)
 		}
 	}
-	if _, err := p.ValidateBytes(id, []byte("123"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+	if _, err := p.ValidateBytes(id, []byte("123"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -710,7 +709,7 @@ func TestValidateBytesUnionProjectsSelectedIDMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.ValidateBytes(id, []byte("item"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+	v, err := p.ValidateBytes(id, []byte("item"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 	if err != nil || v.IDs() != "item" {
 		t.Fatalf("union identity = %q, %v", v.IDs(), err)
 	}
@@ -733,7 +732,7 @@ func TestValidateBytesUnionRetainsIDREFSelectionAndProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.ValidateBytes(id, []byte("ref"), Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+	v, err := p.ValidateBytes(id, []byte("ref"), Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -999,7 +998,7 @@ func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
 		{builtinGMonth, "--12", "--12"},
 	} {
 		t.Run(tc.lexical, func(t *testing.T) {
-			got, err := p.Validate(tc.id, tc.lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			got, err := p.Validate(tc.id, tc.lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1007,7 +1006,7 @@ func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
 				t.Fatalf("canonical = %q, want %q", got.CanonicalText(), tc.want)
 			}
 			raw := []byte(tc.lexical)
-			got, err = p.ValidateBytes(tc.id, raw, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			got, err = p.ValidateBytes(tc.id, raw, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if err != nil {
 				t.Fatal(err)
 			}

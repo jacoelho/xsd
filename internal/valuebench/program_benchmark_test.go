@@ -137,7 +137,7 @@ func benchmarkProgramValidate(b *testing.B, p *value.Program, id value.TypeID, l
 	b.Helper()
 	b.ReportAllocs()
 	for range b.N {
-		if _, err := p.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+		if _, err := p.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch)); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -5,21 +5,6 @@ import (
 	"testing"
 )
 
-func BenchmarkSimplePatternVariableNoMatchString(b *testing.B) {
-	pattern := benchmarkPattern(b, `[a-z]{0,}[a-z]{0,}x`)
-	input := strings.Repeat("a", 4096)
-	b.ReportAllocs()
-	for b.Loop() {
-		matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, nil)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if matched {
-			b.Fatal("unexpected match")
-		}
-	}
-}
-
 func BenchmarkUnionManyRepeatedRanges(b *testing.B) {
 	base := makeRangeSetForTest(128)
 	sets := make([]rangeSet, 512)
@@ -31,21 +16,6 @@ func BenchmarkUnionManyRepeatedRanges(b *testing.B) {
 		got := unionMany(sets...)
 		if len(got.ranges) != len(base.ranges) {
 			b.Fatalf("unionMany() = %d ranges, want %d", len(got.ranges), len(base.ranges))
-		}
-	}
-}
-
-func BenchmarkSimplePatternVariableNoMatchBytes(b *testing.B) {
-	pattern := benchmarkPattern(b, `[a-z]{0,}[a-z]{0,}x`)
-	input := []byte(strings.Repeat("a", 4096))
-	b.ReportAllocs()
-	for b.Loop() {
-		matched, _, err := pattern.MatchBytesWithScratch(input, unlimitedWork, nil)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if matched {
-			b.Fatal("unexpected match")
 		}
 	}
 }
@@ -67,9 +37,10 @@ func BenchmarkSimplePatternVariableNoMatchBytesScratch(b *testing.B) {
 func BenchmarkSimplePatternVariableSmallString(b *testing.B) {
 	pattern := benchmarkPattern(b, `[a-z]{0,}[a-z]{0,}x`)
 	input := strings.Repeat("a", 24) + "x"
+	var scratch Scratch
 	b.ReportAllocs()
 	for b.Loop() {
-		matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, nil)
+		matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, &scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -82,44 +53,15 @@ func BenchmarkSimplePatternVariableSmallString(b *testing.B) {
 func BenchmarkSimplePatternVariableSmallBytes(b *testing.B) {
 	pattern := benchmarkPattern(b, `[a-z]{0,}[a-z]{0,}x`)
 	input := []byte(strings.Repeat("a", 24) + "x")
+	var scratch Scratch
 	b.ReportAllocs()
 	for b.Loop() {
-		matched, _, err := pattern.MatchBytesWithScratch(input, unlimitedWork, nil)
+		matched, _, err := pattern.MatchBytesWithScratch(input, unlimitedWork, &scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
 		if !matched {
 			b.Fatal("expected match")
-		}
-	}
-}
-
-func BenchmarkSimplePatternVariableNoMatchMultibyteString(b *testing.B) {
-	pattern := benchmarkPattern(b, `é{0,}é{0,}x`)
-	input := strings.Repeat("é", 4096)
-	b.ReportAllocs()
-	for b.Loop() {
-		matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, nil)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if matched {
-			b.Fatal("unexpected match")
-		}
-	}
-}
-
-func BenchmarkSimplePatternVariableNoMatchMultibyteBytes(b *testing.B) {
-	pattern := benchmarkPattern(b, `é{0,}é{0,}x`)
-	input := []byte(strings.Repeat("é", 4096))
-	b.ReportAllocs()
-	for b.Loop() {
-		matched, _, err := pattern.MatchBytesWithScratch(input, unlimitedWork, nil)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if matched {
-			b.Fatal("unexpected match")
 		}
 	}
 }

@@ -41,7 +41,7 @@ func TestTimeFacetDerivationRejectsWideningAndCanRetry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := program.Validate(id, tc.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); err != nil {
+			if _, err := program.Validate(id, tc.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); err != nil {
 				t.Fatalf("Validate after retry: %v", err)
 			}
 		})
@@ -114,7 +114,7 @@ func TestTimeBoundDiagnosticNamesTheBoundValue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = program.Validate(id, tc.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+			_, err = program.Validate(id, tc.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 			if !errors.Is(err, value.ErrFacet) || err.Error() != tc.diagnosis {
 				t.Fatalf("Validate(%q) = %v, want ErrFacet %q", tc.lexical, err, tc.diagnosis)
 			}
