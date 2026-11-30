@@ -385,7 +385,11 @@ func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
 		return nil
 	}
 	if !inherited {
-		if !b.inheritedWildcardAllows(use.Name) {
+		allowed, err := b.inheritedWildcardAllows(use.Name)
+		if err != nil {
+			return err
+		}
+		if !allowed {
 			return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "new restricted attribute is not allowed by base wildcard", nil)
 		}
 		return nil
@@ -400,12 +404,15 @@ func (b *attributeUseCompilation) validateRestrictedUse(base, use attributeUse) 
 	return nil
 }
 
-func (b *attributeUseCompilation) inheritedWildcardAllows(name QName) bool {
+func (b *attributeUseCompilation) inheritedWildcardAllows(name QName) (bool, error) {
 	if b.wildcards.inheritedWildcard == NoWildcard {
-		return false
+		return false, nil
 	}
-	wildcard, ok := wildcardByID(b.compiler.rt.Wildcards, b.wildcards.inheritedWildcard)
-	return ok && wildcardAllowsNamespace(wildcard, name.Namespace)
+	wildcard, err := requiredAttributeWildcard(b.compiler, b.wildcards.inheritedWildcard)
+	if err != nil {
+		return false, err
+	}
+	return wildcardAllowsNamespace(wildcard, name.Namespace), nil
 }
 
 type attributeUseBase struct {
