@@ -96,7 +96,7 @@ test("a valid document too large to reformat keeps its text and shows the reason
   await validate.click();
   await expect(page.locator("#result-title")).toHaveText("Valid XML");
   await expect(page.locator("#result-body")).toContainText(
-    "Not reformatted: XML formatted output byte limit exceeded",
+    "Not reformatted: MaxOutputBytes=2097152 exceeded: XML formatted output byte limit exceeded",
   );
   expect(await page.evaluate(() => document.querySelector("#xml-editor").value.length)).toBe(compactLength);
 });

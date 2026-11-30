@@ -72,7 +72,10 @@ func XMLWithOptions(w io.Writer, input string, opts Options) error {
 		input: input,
 		tape:  tape,
 	}
-	return f.format()
+	if err = f.format(); errors.Is(err, errFormatOutputLimit) {
+		return fmt.Errorf("MaxOutputBytes=%d exceeded: %w", limits.MaxOutputBytes, err)
+	}
+	return err
 }
 
 func newReader(input string, limits Options) (*xmlstream.Reader, error) {
@@ -391,7 +394,7 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 
 func (a *formatAnalysis) appendNode() error {
 	if a.nodes+1 > a.limits.MaxNodes {
-		return errors.New("XML node limit exceeded")
+		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.MaxNodes)
 	}
 	a.nodes++
 	return nil

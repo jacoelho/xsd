@@ -198,7 +198,7 @@ func calledObject(info *types.Info, call *ast.CallExpr) types.Object {
 	}
 }
 
-func TestRootRuntimeImportIsConfinedToEngineAndSession(t *testing.T) {
+func TestOnlyCompileImportsSchemaInTheFacade(t *testing.T) {
 	root := repoRoot(t)
 	fset := token.NewFileSet()
 	for _, file := range productionRootFiles(t, root) {
@@ -207,7 +207,7 @@ func TestRootRuntimeImportIsConfinedToEngineAndSession(t *testing.T) {
 			t.Fatalf("parse %s: %v", file, err)
 		}
 		base := filepath.Base(file)
-		if importsPath(parsed, "github.com/jacoelho/xsd/internal/schema") && base != "compile.go" && base != "session.go" {
+		if importsPath(parsed, "github.com/jacoelho/xsd/internal/schema") && base != "compile.go" {
 			t.Fatalf("%s imports internal/schema implementation", file)
 		}
 	}

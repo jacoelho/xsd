@@ -3,6 +3,7 @@ package format
 import (
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -747,8 +748,8 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{MaxNodes: 4})
-		if err == nil || err.Error() != "XML node limit exceeded" {
-			t.Fatalf("error = %v, want XML node limit exceeded", err)
+		if want := "MaxNodes=4 exceeded: XML node limit exceeded"; err == nil || err.Error() != want {
+			t.Fatalf("error = %v, want %q", err, want)
 		}
 		if out.Len() != 0 {
 			t.Fatalf("wrote %q before admitting the complete tape", out.String())
@@ -803,7 +804,7 @@ func TestFormatXMLReportsTheOutputLimitWhereverOutputIsCut(t *testing.T) {
 	}
 	for limit := int64(1); limit < int64(full.Len()); limit++ {
 		var out strings.Builder
-		const want = "XML formatted output byte limit exceeded"
+		want := fmt.Sprintf("MaxOutputBytes=%d exceeded: XML formatted output byte limit exceeded", limit)
 		if err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit}); err == nil || err.Error() != want {
 			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, want)
 		}

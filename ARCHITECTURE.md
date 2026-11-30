@@ -852,7 +852,9 @@ instance validation, and formatting share one `Reader` contract:
   `UnsupportedFeatureOf`, `DocumentFailureOf`, `IsInputFailure`,
   `IsMisuse`). `DocumentFailure` is the closed set of document-structure
   failures (no root, a second root, unclosed elements, data outside the
-  root); each consumer words every member in one exhaustive switch. An
+  root); schema and validate, the consumers that produce diagnostics, word
+  every member in one exhaustive switch, and format returns the reader's
+  text. An
   `Error` stores no class beside its cause except the misuse marker.
 - The parser rejects a DOCTYPE declaration at the declaration's `<`, so
   `TokenKind` holds only the kinds consumers receive and every consumer switch
@@ -879,10 +881,11 @@ instance validation, and formatting share one `Reader` contract:
   `<option>=<n> exceeded`, so a new limit fails the `exhaustive` lint in each
   consumer instead of degrading to a syntax error. Each consumer has one
   reader-error mapping: validate `streamError`, schema `schemaStreamError`,
-  format `readerError`. Each maps `IsMisuse` first to
-  `internal.invariant`: a reader lifecycle or configuration misuse is a defect
-  of the calling code, and the public API rejects it earlier (session misuse,
-  option normalisation). A limit and an unsupported feature never classify
+  format `readerError`. Each tests `IsMisuse` first: a reader lifecycle or
+  configuration misuse is a defect of the calling code, and the public API
+  rejects it earlier (session misuse, option normalisation). Schema and
+  validate report it as `internal.invariant`; format, which produces no
+  diagnostic, wraps it in a plain error. A limit and an unsupported feature never classify
   the same error, so their order in a mapping decides nothing. Consumers do not re-check
   limits already handed to the reader.
 - The reader owns document topology. It rejects a second root, an end tag
@@ -1275,7 +1278,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | Enforcement owner | Contract enforced |
 | --- | --- |
 | `tests/phase_import_graph_test.go` | One import allowlist with a row for every package of the module (the facade, `xsderrors`, and the internal, command, tool and test packages), compared with the host and js/wasm builds: a project import outside its package's row, a row entry no build imports, a package without a row, a row without a package, and a non-test file in a package whose row marks it test-only (`internal/valuebench`, `tests`, whose rows hold their test imports) each fail. Also transitive dependency direction, context-free and reflection-free library code, source I/O ownership, and the public package surface |
-| `tests/phase_boundary_test.go` | The facade names one callable of `internal/schema`, `schema.Compile`, and calls it once; `Engine.ValidateWithOptions` and `Engine.NewSession` reach validation through `validate.SessionPool`, and a session has no two-phase initializer; of the facade's files only `compile.go` and `session.go` import `internal/schema`; the facade declares none of the retired root diagnostics and formatting names |
+| `tests/phase_boundary_test.go` | The facade names one callable of `internal/schema`, `schema.Compile`, and calls it once; `Engine.ValidateWithOptions` and `Engine.NewSession` reach validation through `validate.SessionPool`, and a session has no two-phase initializer; of the facade's files only `compile.go` imports `internal/schema`; the facade declares none of the retired root diagnostics and formatting names |
 | `tests/schema_diagnostic_text_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over `internal/schema` message operands (known gaps are listed in its doc comment); the public hostile-value table in `schema_diagnostic_bound_test.go` is the contract proof |
 | `internal/value/borrowed_contract_test.go` | `ValidateBytes` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, and a bound derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale. `InputRequirements.BorrowedText` is false exactly for a type every value of which has such a reason |
 | `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value and equal diagnostics for a fixed value and an unavailable type. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
