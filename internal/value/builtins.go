@@ -126,16 +126,15 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 	var definitions [BuiltinTypeCount]typeDef
 	for id, m := range builtinMetadata {
 		definitions[id] = typeDef{
-			variety:         m.variety,
-			primitive:       m.primitive,
-			whitespace:      m.whitespace,
-			builtin:         m.builtin,
-			carriers:        m.carriers,
-			needsQName:      m.primitive == PrimitiveQName || m.primitive == PrimitiveNotation,
-			needsQNameKnown: true,
-			base:            m.base,
-			listItem:        NoType,
-			facets:          builtinFacetProgram(m),
+			variety:    m.variety,
+			primitive:  m.primitive,
+			whitespace: m.whitespace,
+			builtin:    m.builtin,
+			carriers:   m.carriers,
+			needsQName: m.primitive == PrimitiveQName || m.primitive == PrimitiveNotation,
+			base:       m.base,
+			listItem:   NoType,
+			facets:     builtinFacetProgram(m),
 		}
 		if m.variety == List {
 			definitions[id].listItem = m.listItem

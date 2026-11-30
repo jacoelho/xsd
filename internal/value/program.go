@@ -358,7 +358,6 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 		return ErrStorageLimit
 	}
 	d.needsQName = b.program.typeNeedsQName(&d)
-	d.needsQNameKnown = true
 	d.inputs = inputRequirements(&d)
 	b.program.types[i] = d
 	b.program.complete[i] = completionCommitted
@@ -388,7 +387,7 @@ func (b *Builder) prepareType(id TypeID, spec TypeSpec) (slot int, depth uint16,
 	if err != nil {
 		return 0, 0, err
 	}
-	if !validTypeSpecForm(spec) || !b.admittedLiterals(spec) {
+	if !validTypeSpecForm(spec) || !validFacetSpec(spec.Facets) || !b.admittedLiterals(spec) {
 		return 0, 0, ErrMetadata
 	}
 	depth, err = b.admitCoreDependencies(spec)
@@ -450,7 +449,7 @@ func (b *Builder) constructionLimits() EvaluationLimits {
 // literalBudget returns the budget of one literal evaluation on an unsealed
 // builder.
 func (b *Builder) literalBudget() (evaluationBudget, error) {
-	if b == nil || b.program == nil || b.program.sealed {
+	if !b.mutable() {
 		return evaluationBudget{}, ErrMetadata
 	}
 	return newEvaluationBudget(b.constructionLimits())
@@ -740,7 +739,7 @@ func (e *storageEstimate) addPatternGroup(group []*Pattern) bool {
 		return false
 	}
 	for _, pattern := range group {
-		if pattern != nil && (!e.add(32) || !e.addCount(uint64(len(pattern.Source())), 2)) {
+		if !e.add(32) || !e.addCount(uint64(len(pattern.Source())), 2) {
 			return false
 		}
 	}
@@ -759,7 +758,6 @@ type typeDef struct {
 	carriers        identityCarriers
 	dependencyDepth uint16
 	needsQName      bool
-	needsQNameKnown bool
 	// inputs is inputRequirements of the completed type, kept so sealed
 	// lookups on every validated value do not recompute it.
 	inputs InputRequirements
@@ -883,9 +881,6 @@ func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
 func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
 	declared := declaredFacets(source)
 	own := newFacetProgram(source, declared)
-	if !validFacetSpec(source, declared) {
-		return 0, ErrMetadata
-	}
 	if sourceErr := validateFacetSource(*t, source, declared, own); sourceErr != nil {
 		return 0, sourceErr
 	}
@@ -1064,8 +1059,8 @@ func declaredFacets(f FacetSpec) FacetMask {
 	return declared
 }
 
-func validFacetSpec(f FacetSpec, declared FacetMask) bool {
-	return f.Fixed&^declared == 0 && validPatternGroups(f.Patterns) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
+func validFacetSpec(f FacetSpec) bool {
+	return f.Fixed&^declaredFacets(f) == 0 && validPatternGroups(f.Patterns) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
 }
 
 func validPatternGroups(groups [][]*Pattern) bool {

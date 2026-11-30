@@ -619,9 +619,6 @@ func satAdd(a, b uint64) uint64 {
 }
 
 func (b *evaluationBudget) charge(length uint64) error {
-	if b == nil || b.limit == 0 {
-		return ErrMetadata
-	}
 	// Checking the remaining capacity before adding prevents usage arithmetic
 	// from wrapping, including a synthetic MaxUint64 lexical length.
 	if length == ^uint64(0) {
@@ -1193,11 +1190,10 @@ func admitEvaluation(id TypeID, lexical string, options evalOptions) error {
 	if id == NoType {
 		return ErrMetadata
 	}
-	if options.work != nil {
-		if err := options.work.charge(lexicalLength(len(lexical))); err != nil {
-			return err
-		}
-	} // Normalization and list tokenization preserve admitted XML characters.
+	if err := options.work.charge(lexicalLength(len(lexical))); err != nil {
+		return err
+	}
+	// Normalization and list tokenization preserve admitted XML characters.
 	if options.depth == 0 && !options.admitted {
 		if err := validateXMLString(lexical); err != nil {
 			return err

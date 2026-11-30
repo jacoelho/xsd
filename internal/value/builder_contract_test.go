@@ -135,3 +135,22 @@ func TestBuilderFailedCompleteExposesNoMetadataAndMayBeRetried(t *testing.T) {
 		t.Fatalf("sealed retried QName validation = %v", err)
 	}
 }
+
+func TestBuilderCompleteRejectsANilPatternBeforeChargingStorage(t *testing.T) {
+	t.Parallel()
+	// docs/RESOURCE_LIMITS.md: a type slot is 512 bytes, so the builder has no
+	// storage left for a pattern group after Reserve.
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 512})
+	id, err := builder.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := value.BuiltinType(value.PrimitiveString)
+	spec := value.TypeSpec{Base: text, ListItem: value.NoType, Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{nil}}}}
+	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrMetadata) || errors.Is(err, value.ErrLimit) {
+		t.Fatalf("Complete() with a nil pattern = %v, want ErrMetadata and no limit failure", err)
+	}
+	if err = builder.Complete(id, value.TypeSpec{Base: text, ListItem: value.NoType}); err != nil {
+		t.Fatalf("Complete() without facets after the rejection = %v, want nil", err)
+	}
+}
