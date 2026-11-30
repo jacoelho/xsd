@@ -81206,6 +81206,407 @@
       ]
     },
     {
+      "id": "project/datatypes/enumeration/derivation-chain-decimal-respelled",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A decimal restriction chain whose narrower enumeration respells a base literal, and a restriction of it that declares no enumeration: an instance must equal, by value, a literal of the nearest enumeration of its chain.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "base-other-literal",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-other-literal.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "base-outside",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-outside.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-respelled-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-respelled-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inheriting-respelled-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-respelled-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inheriting-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-other-literal.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-outside.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-respelled-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-in-base-only.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-respelled-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-in-base-only.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/enumeration/derivation-chain-decimal-outside-base",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A decimal restriction whose enumeration literal is not in its base enumeration: the literal is not a valid restriction of the base.",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-decimal-outside-base/schema.xsd"
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-outside-base/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "clause": "enumeration-valid-restriction in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-outside-base/schema.xsd",
+          "role": "principal"
+        }
+      ],
+      "instances": []
+    },
+    {
+      "id": "project/datatypes/enumeration/derivation-chain-decimal-list",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A restriction chain over a list of decimals whose narrower enumeration respells one base literal: an instance must equal, item by item and by value, a literal of the nearest enumeration.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-decimal-list/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "base-items-by-value",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/base-items-by-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "leaf-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-respelled-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-respelled-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-longer-base-literal",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-longer-base-literal.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-repeated-item",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-repeated-item.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/base-items-by-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-respelled-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-in-base-only.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-longer-base-literal.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-repeated-item.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/enumeration/derivation-chain-string-anyuri-union",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A restriction chain over a union of a one-character string and anyURI: a literal belongs to the member that accepted it, so an instance the anyURI member accepts does not equal a string literal with the same characters.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "base-uri-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-uri-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "base-padded-uri-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-padded-uri-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-string-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-string-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-uri-with-string-literal-characters",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-uri-with-string-literal-characters.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-uri-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-padded-uri-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-string-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-in-base-only.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-uri-with-string-literal-characters.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/datatypes/enumeration/large-group-loosens-base",
       "expectedSource": "project",
       "source": {

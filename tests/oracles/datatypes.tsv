@@ -4376,6 +4376,94 @@ project/datatypes/enumeration/conformance-identical-local-literals	schema	dotnet
 project/datatypes/enumeration/conformance-identical-local-literals	schema	libxml2	schema-valid	
 project/datatypes/enumeration/conformance-identical-local-literals	schema	xerces	schema-valid	
 project/datatypes/enumeration/conformance-identical-local-literals	schema	xmlschema	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	base-items-by-value	dotnet	invalid	base-items-by-value.xml:1:15: The 'base' element is invalid - The value '4.0 05' is invalid according to its datatype 'Base' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-decimal-list	base-items-by-value	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	base-items-by-value	xerces	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	base-items-by-value	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-in-base-only	dotnet	invalid	leaf-in-base-only.xml:1:12: The 'leaf' element is invalid - The value '4 5' is invalid according to its datatype 'Leaf' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-in-base-only	libxml2	invalid	leaf-in-base-only.xml:1: element leaf: Schemas validity error : Element 'leaf': [facet 'enumeration'] The value '4 5' is not an element of the set {'6.0'}.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-in-base-only	xerces	invalid	leaf-in-base-only.xml:1:17: cvc-enumeration-valid: Value '4 5' is not facet-valid with respect to enumeration '[6.0]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-in-base-only	xmlschema	invalid	line None: value must be one of [[Decimal('6.0')]] (path /leaf)
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-longer-base-literal	dotnet	invalid	leaf-longer-base-literal.xml:1:14: The 'leaf' element is invalid - The value '1 2 3' is invalid according to its datatype 'Leaf' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-longer-base-literal	libxml2	invalid	leaf-longer-base-literal.xml:1: element leaf: Schemas validity error : Element 'leaf': [facet 'enumeration'] The value '1 2 3' is not an element of the set {'6.0'}.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-longer-base-literal	xerces	invalid	leaf-longer-base-literal.xml:1:19: cvc-enumeration-valid: Value '1 2 3' is not facet-valid with respect to enumeration '[6.0]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-longer-base-literal	xmlschema	invalid	line None: value must be one of [[Decimal('6.0')]] (path /leaf)
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-repeated-item	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-repeated-item	libxml2	invalid	leaf-repeated-item.xml:1: element leaf: Schemas validity error : Element 'leaf': [facet 'enumeration'] The value '6 6' is not an element of the set {'6.0'}.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-repeated-item	xerces	invalid	leaf-repeated-item.xml:1:17: cvc-enumeration-valid: Value '6 6' is not facet-valid with respect to enumeration '[6.0]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-repeated-item	xmlschema	invalid	line None: value must be one of [[Decimal('1'), Decimal('2'), Decimal('3')], [Decimal('4'), Decimal('5')], [Decimal('6')]] (path /leaf)
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-respelled-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-respelled-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-respelled-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	leaf-respelled-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	schema	dotnet	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	schema	libxml2	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	schema	xerces	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-list	schema	xmlschema	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-outside-base	schema	dotnet	schema-invalid	schema.xsd:10:8: The Enumeration constraining facet is invalid - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-decimal-outside-base	schema	libxml2	schema-invalid	schema.xsd:10: element enumeration: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}enumeration': [facet 'enumeration'] The value '3' is not an element of the set {'1.0', '2.0'}.
+project/datatypes/enumeration/derivation-chain-decimal-outside-base	schema	xerces	schema-invalid	schema.xsd:9:33: enumeration-valid-restriction: Enumeration value '3' is not in the value space of the base type, Base.
+project/datatypes/enumeration/derivation-chain-decimal-outside-base	schema	xmlschema	schema-invalid	failed validating Decimal('3') with XsdEnumerationFacets([Decimal('1.0'), Decimal('2')]):␊␊Reason: value must be one of [Decimal('1.0'), Decimal('2')]␊␊Schema component:␊␊  <xs:enumeration xmlns:xs="http://www.w3.org/2001/XMLSchema" value="1.0" />␊␊Instance type: <class 'decimal.Decimal'>␊␊Instance:␊␊  Decimal('3'):␊␊Schema component:␊␊  <xs:enumeration xmlns:xs="http://www.w3.org/2001/XMLSchema" value="3" />␊␊Path: /xs:schema/xs:simpleType[2]/xs:restriction/xs:enumeration␊␊Schema URL: schema.xsd
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-other-literal	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-other-literal	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-other-literal	xerces	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-other-literal	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-outside	dotnet	invalid	base-outside.xml:1:10: The 'base' element is invalid - The value '3' is invalid according to its datatype 'Base' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-outside	libxml2	invalid	base-outside.xml:1: element base: Schemas validity error : Element 'base': [facet 'enumeration'] The value '3' is not an element of the set {'1.0', '2.0'}.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-outside	xerces	invalid	base-outside.xml:1:15: cvc-enumeration-valid: Value '3' is not facet-valid with respect to enumeration '[1.0, 2.0]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	base-outside	xmlschema	invalid	line None: value must be one of [Decimal('1.0'), Decimal('2')] (path /base)
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-in-base-only	dotnet	invalid	inheriting-in-base-only.xml:1:16: The 'inheriting' element is invalid - The value '2' is invalid according to its datatype 'Inheriting' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-in-base-only	libxml2	invalid	inheriting-in-base-only.xml:1: element inheriting: Schemas validity error : Element 'inheriting': [facet 'enumeration'] The value '2' is not an element of the set {'1.0'}.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-in-base-only	xerces	invalid	inheriting-in-base-only.xml:1:27: cvc-enumeration-valid: Value '2' is not facet-valid with respect to enumeration '[1.0]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-in-base-only	xmlschema	invalid	line None: value must be one of [Decimal('1')] (path /inheriting)
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-respelled-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-respelled-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-respelled-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	inheriting-respelled-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-in-base-only	dotnet	invalid	leaf-in-base-only.xml:1:10: The 'leaf' element is invalid - The value '2' is invalid according to its datatype 'Leaf' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-in-base-only	libxml2	invalid	leaf-in-base-only.xml:1: element leaf: Schemas validity error : Element 'leaf': [facet 'enumeration'] The value '2' is not an element of the set {'1.0'}.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-in-base-only	xerces	invalid	leaf-in-base-only.xml:1:15: cvc-enumeration-valid: Value '2' is not facet-valid with respect to enumeration '[1.0]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-in-base-only	xmlschema	invalid	line None: value must be one of [Decimal('1')] (path /leaf)
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-respelled-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-respelled-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-respelled-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	leaf-respelled-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	schema	dotnet	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	schema	libxml2	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	schema	xerces	schema-valid	
+project/datatypes/enumeration/derivation-chain-decimal-respelled	schema	xmlschema	schema-valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-padded-uri-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-padded-uri-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-padded-uri-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-padded-uri-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-uri-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-uri-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-uri-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	base-uri-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-in-base-only	dotnet	invalid	leaf-in-base-only.xml:1:11: The 'leaf' element is invalid - The value 'yy' is invalid according to its datatype 'Leaf' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-in-base-only	libxml2	invalid	leaf-in-base-only.xml:1: element leaf: Schemas validity error : Element 'leaf': [facet 'enumeration'] The value 'yy' is not an element of the set {'x'}.
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-in-base-only	xerces	invalid	leaf-in-base-only.xml:1:16: cvc-enumeration-valid: Value 'yy' is not facet-valid with respect to enumeration '[x]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-in-base-only	xmlschema	invalid	line None: value must be one of ['x'] (path /leaf)
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-string-member	dotnet	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-string-member	libxml2	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-string-member	xerces	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-string-member	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-uri-with-string-literal-characters	dotnet	invalid	leaf-uri-with-string-literal-characters.xml:1:11: The 'leaf' element is invalid - The value ' x' is invalid according to its datatype 'Leaf' - The Enumeration constraint failed.
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-uri-with-string-literal-characters	libxml2	invalid	leaf-uri-with-string-literal-characters.xml:1: element leaf: Schemas validity error : Element 'leaf': [facet 'enumeration'] The value 'x' is not an element of the set {'x'}.
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-uri-with-string-literal-characters	xerces	invalid	leaf-uri-with-string-literal-characters.xml:1:16: cvc-enumeration-valid: Value 'x' is not facet-valid with respect to enumeration '[x]'. It must be a value from the enumeration.
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	leaf-uri-with-string-literal-characters	xmlschema	valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	schema	dotnet	schema-valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	schema	libxml2	schema-valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	schema	xerces	schema-valid	
+project/datatypes/enumeration/derivation-chain-string-anyuri-union	schema	xmlschema	schema-valid	
 project/datatypes/enumeration/large-group-binary-value-space	i-base64-other	dotnet	invalid	i-base64-other.xml:1:10: The 'b' element is invalid - The value 'AQIE' is invalid according to its datatype 'Base64' - The Enumeration constraint failed.
 project/datatypes/enumeration/large-group-binary-value-space	i-base64-other	libxml2	invalid	i-base64-other.xml:1: element b: Schemas validity error : Element 'b': [facet 'enumeration'] The value 'AQIE' is not an element of the set {'AAAA', 'AQID', '', 'QUJD', 'QUJE', 'QUJF', 'QUJG', 'QUJH'}.
 project/datatypes/enumeration/large-group-binary-value-space	i-base64-other	xerces	invalid	i-base64-other.xml:1:12: cvc-enumeration-valid: Value 'AQIE' is not facet-valid with respect to enumeration '[AAAA, AQID, , QUJD, QUJE, QUJF, QUJG, QUJH]'. It must be a value from the enumeration.

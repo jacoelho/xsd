@@ -2323,7 +2323,14 @@ attribute's value is validated against the ·memberTypes· in the order in which
 they appear in the definition until a match is found"
 ([§2.5.1.3](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes)).
 A QName member that rejects the literal, for an unbound prefix or by its
-pattern, yields to the next member.
+pattern, yields to the next member. Values of two primitive types are never
+equal (§2.2.1: value spaces not related by restriction or union have no equal
+values), so the anyURI value `x` is not the string value `x`.
+
+A restriction's enumeration literals are values of its base
+([enumeration valid restriction](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction)),
+so a value equal to one of them satisfies every enumeration the base
+inherited: the nearest enumeration of a restriction chain decides.
 
 A timezoned temporal value is its normalized instant, so
 `2000-01-01T13:00:00+01:00` equals `2000-01-01T12:00:00Z`. A value without a
@@ -2339,12 +2346,16 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 
 - .NET does not compare list enumerations as whole list values. Minimal
   reproduction: enumeration `{a b, c d}` over a string list admits `a` and `c`
-  and rejects `a b` and ` a b `. It does not equate NaN with NaN, rejects
+  and rejects `a b` and ` a b `. Under a decimal list restricted to `6.0` it
+  admits `6 6`. It does not equate NaN with NaN, rejects
   hour 24 and equates `P1Y` with `P365D`.
 - .NET and xmlschema equate an untimezoned value with the timezoned value of
   the same clock (enumeration `2000-01-01Z` admits `2000-01-01` in both).
 - xmlschema does not round float literals to float precision before comparing
-  and compares NOTATION enumerations without resolving prefixes.
+  and compares NOTATION enumerations without resolving prefixes. It equates an
+  anyURI value with a string literal of the same characters: a union of a
+  one-character string and anyURI, enumerated `x`, admits ` x`, which only the
+  anyURI member validates.
 - libxml2 ignores the default namespace for an unprefixed NOTATION value, keeps
   a dateTime hour 24 distinct from the next day's midnight and does not
   normalize a zoned `time` for equality.
@@ -2368,7 +2379,9 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   `xmlns=""`.
 - Xerces-J gives the project result in every case listed.
 
-Cases: `project/datatypes/enumeration/large-group-decimal-list-value-space`,
+Cases: `project/datatypes/enumeration/derivation-chain-decimal-list`,
+`project/datatypes/enumeration/derivation-chain-string-anyuri-union`,
+`project/datatypes/enumeration/large-group-decimal-list-value-space`,
 `project/datatypes/enumeration/large-group-duration-value-space`,
 `project/datatypes/enumeration/large-group-float-zero-nan`,
 `project/datatypes/enumeration/large-group-list-literals`,
