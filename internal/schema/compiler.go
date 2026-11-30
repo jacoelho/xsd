@@ -19,9 +19,9 @@ import (
 // this bounds stack depth.
 const maxComponentDependencyDepth = 1024
 
-// CompileMappedSources compiles a caller-owned source slice without converting
-// it until the normalized explicit-source bound has been enforced.
-func CompileMappedSources[T any](opts Options, sources []T, sourceOf func(T) source.Source) (*Schema, error) {
+// Compile compiles the schema set rooted at sources under opts. It takes
+// ownership of sources and reorders the slice.
+func Compile(opts Options, sources []source.Source) (*Schema, error) {
 	limits, err := NormalizeOptions(opts)
 	if err != nil {
 		return nil, err
@@ -34,34 +34,21 @@ func CompileMappedSources[T any](opts Options, sources []T, sourceOf func(T) sou
 	if len(sources) > limits.MaxSchemaSources {
 		return nil, xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil)
 	}
-	if sourceOf == nil {
-		return nil, xsderrors.InternalInvariant("schema source mapper is nil", nil)
-	}
 	c, err := newCompiler(limits)
 	if err != nil {
 		return nil, err
 	}
-	owned, err := mapSchemaSources(sources, sourceOf)
-	if err != nil {
-		return nil, err
-	}
-	return c.compileMappedSources(owned)
-}
-
-func mapSchemaSources[T any](sources []T, sourceOf func(T) source.Source) ([]source.Source, error) {
-	owned := make([]source.Source, len(sources))
-	for i, input := range sources {
-		owned[i] = sourceOf(input)
-		if owned[i].Name() == "" {
+	for _, src := range sources {
+		if src.Name() == "" {
 			return nil, xsderrors.Schema(xsderrors.CodeSchemaRead, "schema source name is required", nil)
 		}
 	}
-	return owned, nil
+	return c.compileSources(sources)
 }
 
-// compileMappedSources indexes only after loading has planned every effective
+// compileSources indexes only after loading has planned every effective
 // target namespace, because chameleon documents are indexed once per context.
-func (c *compiler) compileMappedSources(owned []source.Source) (*Schema, error) {
+func (c *compiler) compileSources(owned []source.Source) (*Schema, error) {
 	if err := c.loadOwned(owned); err != nil {
 		return nil, untypedFailure(err)
 	}

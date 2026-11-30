@@ -422,8 +422,9 @@ namespace and the binding of each prefix those values spell
 
 `internal/schema`, `internal/value` and `internal/validate` export only
 identifiers consumed outside their package: for schema the published read
-surface plus `CompileMappedSources`, `NormalizeOptions`, `Options` and
-`Limits`. Types in exported signatures stay exported; everything
+surface plus `Compile` and `Options`, and `NormalizeOptions` and `Limits`,
+which only the documentation contract test
+`tests/resource_limits_doc_test.go` consumes. Types in exported signatures stay exported; everything
 else is unexported; external test packages reach internals
 only through aliases in `export_test.go`. Fixed-value comparison, for attributes
 and elements, is owned by `internal/validate` (`fixedValueEqual`, value space,
@@ -951,7 +952,7 @@ Compilation flow:
    before resolver invocation; loading follows every include/import edge, so
    read, parse and source-limit failures of a document behind an invalid edge
    are reported by the tier rules ahead of the edge's compile-tier
-   `schema.reference`. Explicit source descriptors are bounded before facade conversion;
+   `schema.reference`. The facade converts its explicit source descriptors and `schema.Compile` bounds their count before any is opened;
    the loader's loaded-document table is the only document-count ledger: a
    document counts once, when it is parsed and registered, so an explicit file
    that is also imported counts once and an unavailable target never counts (the
@@ -1230,7 +1231,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | Enforcement owner | Contract enforced |
 | --- | --- |
 | `tests/phase_import_graph_test.go` | One import allowlist with a row for every package of the module (the facade, `xsderrors`, and the internal, command, tool and test packages), compared with the host and js/wasm builds: a project import outside its package's row, a row entry no build imports, a package without a row, a row without a package, and a non-test file in a package whose row marks it test-only (`internal/valuebench`, `tests`, whose rows hold their test imports) each fail. Also transitive dependency direction, context-free and reflection-free library code, source I/O ownership, and the public package surface |
-| `tests/phase_boundary_test.go` | The facade names one callable of `internal/schema`, `schema.CompileMappedSources`, and calls it once; `Engine.ValidateWithOptions` and `Engine.NewSession` reach validation through `validate.SessionPool`, and a session has no two-phase initializer; of the facade's files only `compile.go` and `session.go` import `internal/schema`; the facade declares none of the retired root diagnostics and formatting names |
+| `tests/phase_boundary_test.go` | The facade names one callable of `internal/schema`, `schema.Compile`, and calls it once; `Engine.ValidateWithOptions` and `Engine.NewSession` reach validation through `validate.SessionPool`, and a session has no two-phase initializer; of the facade's files only `compile.go` and `session.go` import `internal/schema`; the facade declares none of the retired root diagnostics and formatting names |
 | `tests/schema_diagnostic_text_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over `internal/schema` message operands (known gaps are listed in its doc comment); the public hostile-value table in `schema_diagnostic_bound_test.go` is the contract proof |
 | `internal/value/borrowed_contract_test.go` | `ValidateBytes`, `ValidateAdmitted` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, and a bound derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale |
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |

@@ -38,7 +38,7 @@ func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 	if compilePkg == nil {
 		t.Fatal("root facade does not import internal/schema")
 	}
-	expected := compilePkg.Scope().Lookup("CompileMappedSources")
+	expected := compilePkg.Scope().Lookup("Compile")
 	var compileCallables []types.Object
 	for _, object := range info.Uses {
 		owner := object.Pkg()
@@ -51,7 +51,7 @@ func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 		t.Fatalf("root facade uses internal/schema callables %d times, want exactly one", len(compileCallables))
 	}
 	if compileCallables[0] != expected {
-		t.Fatalf("sole internal/schema callable targets %s, want CompileMappedSources", compileCallables[0].Name())
+		t.Fatalf("sole internal/schema callable targets %s, want Compile", compileCallables[0].Name())
 	}
 	directCalls := 0
 	for _, file := range rootFiles {
@@ -64,7 +64,7 @@ func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 		})
 	}
 	if directCalls != 1 {
-		t.Fatalf("root facade directly calls schema.CompileMappedSources %d times, want exactly one", directCalls)
+		t.Fatalf("root facade directly calls schema.Compile %d times, want exactly one", directCalls)
 	}
 }
 

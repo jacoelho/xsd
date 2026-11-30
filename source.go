@@ -83,7 +83,13 @@ func (s SchemaSource) WithResolver(r Resolver) SchemaSource {
 	return s
 }
 
-func internalSchemaSource(src SchemaSource) source.Source { return src.src }
+func internalSchemaSources(sources []SchemaSource) []source.Source {
+	internal := make([]source.Source, len(sources))
+	for i, s := range sources {
+		internal[i] = s.src
+	}
+	return internal
+}
 
 func adaptPublicResolver(r Resolver) source.Resolver {
 	if r == nil {

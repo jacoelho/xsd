@@ -13,7 +13,7 @@ import (
 )
 
 func compileSources(opts schema.Options, sources []source.Source) (*schema.Schema, error) {
-	return schema.CompileMappedSources(opts, sources, func(src source.Source) source.Source { return src })
+	return schema.Compile(opts, sources)
 }
 
 func mustCompile(t *testing.T, xsdText string) *schema.Schema {

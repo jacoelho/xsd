@@ -15,7 +15,7 @@ type SchemaBuild = schemaBuild
 var PublishSchema = publishSchema
 
 func compileSources(opts Options, sources []source.Source) (*Schema, error) {
-	return CompileMappedSources(opts, sources, func(src source.Source) source.Source { return src })
+	return Compile(opts, sources)
 }
 
 // newTestSchemaBuild returns an empty build over names with an unlimited

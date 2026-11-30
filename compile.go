@@ -85,7 +85,7 @@ func Compile(sources ...SchemaSource) (*Engine, error) {
 
 // CompileWithOptions compiles schema sources with explicit resource limits.
 func CompileWithOptions(opts CompileOptions, sources ...SchemaSource) (*Engine, error) {
-	rt, err := schema.CompileMappedSources(schema.Options(opts), sources, internalSchemaSource)
+	rt, err := schema.Compile(schema.Options(opts), internalSchemaSources(sources))
 	if err != nil {
 		return nil, err
 	}

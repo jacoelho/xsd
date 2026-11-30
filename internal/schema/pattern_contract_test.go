@@ -27,7 +27,7 @@ func TestPatternFacetAlternativesIntersectInheritedGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compiled, err := compiler.compileMappedSources([]source.Source{source.Bytes("patterns.xsd", []byte(text))})
+	compiled, err := compiler.compileSources([]source.Source{source.Bytes("patterns.xsd", []byte(text))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestPatternSyntaxErrorPreservesSourceLocation(t *testing.T) {
     <xs:pattern value="["/>
   </xs:restriction></xs:simpleType>
 </xs:schema>`
-	compiled, err := compiler.compileMappedSources([]source.Source{source.Bytes("patterns.xsd", []byte(text))})
+	compiled, err := compiler.compileSources([]source.Source{source.Bytes("patterns.xsd", []byte(text))})
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if compiled != nil || !ok || diagnostic.Code() != xsderrors.CodeSchemaFacet || diagnostic.Path() != "patterns.xsd" || diagnostic.Line() != 4 || !strings.Contains(diagnostic.Error(), "invalid pattern:") {
 		t.Fatalf("invalid pattern source diagnostic = %+v, %v", compiled, err)

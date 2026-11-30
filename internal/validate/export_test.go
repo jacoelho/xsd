@@ -10,7 +10,7 @@ import (
 )
 
 func compileSources(sources []source.Source) (*schema.Schema, error) {
-	return schema.CompileMappedSources(schema.Options{}, sources, func(src source.Source) source.Source { return src })
+	return schema.Compile(schema.Options{}, sources)
 }
 
 func newSessionForTest(rt *schema.Schema, opts Options) (*Session, error) {

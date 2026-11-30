@@ -139,44 +139,31 @@ func TestSchemaTotalByteLimitPreservesAcquisitionErrors(t *testing.T) {
 	})
 }
 
-func TestExplicitSchemaSourceLimitPrecedesMappingAndOpening(t *testing.T) {
+func TestExplicitSchemaSourceLimitPrecedesNameCheckAndOpening(t *testing.T) {
 	t.Parallel()
 
-	mapperCalls := 0
-	_, err := CompileMappedSources(Options{MaxSchemaSources: 1},
-		[]string{"", "same.xsd"},
-		func(name string) source.Source {
-			mapperCalls++
-			return source.Opener(name, func() (io.ReadCloser, error) {
-				t.Fatal("over-limit explicit source was opened")
-				return nil, nil
-			})
+	unopened := func(name string) source.Source {
+		return source.Opener(name, func() (io.ReadCloser, error) {
+			t.Fatal("over-limit explicit source was opened")
+			return nil, nil
 		})
+	}
+	_, err := Compile(Options{MaxSchemaSources: 1}, []source.Source{unopened(""), unopened("same.xsd")})
 
 	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaLimit {
-		t.Fatalf("CompileMappedSources() error = %v, want schema limit", err)
-	}
-	if mapperCalls != 0 {
-		t.Fatalf("source mapper calls = %d, want 0", mapperCalls)
+		t.Fatalf("Compile() error = %v, want schema limit", err)
 	}
 }
 
-func TestBuiltinNameLimitPrecedesSourceMappingAndOpening(t *testing.T) {
+func TestBuiltinNameLimitPrecedesSourceOpening(t *testing.T) {
 	t.Parallel()
 
-	mapperCalls := 0
-	_, err := CompileMappedSources(Options{MaxSchemaNames: 1}, []string{"schema.xsd"}, func(name string) source.Source {
-		mapperCalls++
-		return source.Opener(name, func() (io.ReadCloser, error) {
-			t.Fatal("source was opened after fixed-name preflight failed")
-			return nil, nil
-		})
-	})
+	_, err := Compile(Options{MaxSchemaNames: 1}, []source.Source{source.Opener("schema.xsd", func() (io.ReadCloser, error) {
+		t.Fatal("source was opened after fixed-name preflight failed")
+		return nil, nil
+	})})
 	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaLimit {
-		t.Fatalf("CompileMappedSources() error = %v, want schema limit", err)
-	}
-	if mapperCalls != 0 {
-		t.Fatalf("source mapper calls = %d, want 0", mapperCalls)
+		t.Fatalf("Compile() error = %v, want schema limit", err)
 	}
 }
 
