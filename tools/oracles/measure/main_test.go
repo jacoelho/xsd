@@ -639,7 +639,7 @@ func TestParseRunReturnsRowsAndReportedVersions(t *testing.T) {
 		"libxml2\t?\terror\tno output\n" +
 		"xmlschema\t4.3.2\tblocked\tnon-file reference\n"
 
-	rows, versions, err := parseRun("project/a", "i", []byte(out))
+	run, err := parseRun("project/a", "i", corpus.Providers(), []byte(out))
 	if err != nil {
 		t.Fatalf("parseRun() error = %v", err)
 	}
@@ -650,12 +650,61 @@ func TestParseRunReturnsRowsAndReportedVersions(t *testing.T) {
 		{CaseID: "project/a", Phase: "i", Provider: corpus.LibXML2, Verdict: corpus.Error, Message: "no output"},
 		{CaseID: "project/a", Phase: "i", Provider: corpus.XMLSchema, Verdict: corpus.Blocked, Message: "non-file reference"},
 	}
-	if !slices.Equal(rows, wantRows) {
-		t.Errorf("rows = %+v, want %+v", rows, wantRows)
+	if !slices.Equal(run.rows, wantRows) {
+		t.Errorf("rows = %+v, want %+v", run.rows, wantRows)
 	}
 	wantVersions := map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2", corpus.DotNet: ".NET 10.0.14", corpus.XMLSchema: "4.3.2"}
-	if !maps.Equal(versions, wantVersions) {
-		t.Errorf("versions = %v, want %v", versions, wantVersions)
+	if !maps.Equal(run.versions, wantVersions) {
+		t.Errorf("versions = %v, want %v", run.versions, wantVersions)
+	}
+	if !run.errored {
+		t.Error("errored = false, want true for a run with an error verdict")
+	}
+}
+
+func TestParseRunYieldsNoRowForAProviderThePhaseIsNotMeasuredWith(t *testing.T) {
+	out := "oracle\tversion\tverdict\tmessage\n" +
+		"xerces\tXerces-J 2.12.2\tvalid\t\n" +
+		"dotnet\t.NET 10.0.14\tschema-invalid\ta.xsd:1: bad\n" +
+		"libxml2\t2.9.13\tschema-invalid\ta.xsd:1: bad\n" +
+		"xmlschema\t4.3.2\tinvalid\ti.xml:2: bad\n"
+	accepted := []corpus.Provider{corpus.Xerces, corpus.XMLSchema}
+
+	run, err := parseRun("project/a", "i", accepted, []byte(out))
+	if err != nil {
+		t.Fatalf("parseRun() error = %v", err)
+	}
+
+	wantRows := []corpus.Row{
+		{CaseID: "project/a", Phase: "i", Provider: corpus.Xerces, Verdict: corpus.Valid},
+		{CaseID: "project/a", Phase: "i", Provider: corpus.XMLSchema, Verdict: corpus.Invalid, Message: "i.xml:2: bad"},
+	}
+	if !slices.Equal(run.rows, wantRows) {
+		t.Errorf("rows = %+v, want %+v", run.rows, wantRows)
+	}
+	if len(run.versions) != 4 {
+		t.Errorf("versions = %v, want one for each provider that reported", run.versions)
+	}
+	if run.errored {
+		t.Error("errored = true for a run without an error verdict")
+	}
+
+	if _, err := parseRun("project/a", "i", corpus.Providers(), []byte(out)); err == nil || !strings.Contains(err.Error(), `schema verdict "schema-invalid" in instance phase "i"`) {
+		t.Errorf("parseRun() error = %v, want the schema verdict of a provider the instance is measured with refused", err)
+	}
+}
+
+func TestParseRunReportsAnErrorVerdictOfAProviderThePhaseIsNotMeasuredWith(t *testing.T) {
+	out := "oracle\tversion\tverdict\tmessage\n" +
+		"xerces\tXerces-J 2.12.2\tvalid\t\n" +
+		"dotnet\t?\terror\ttimeout\n" +
+		"libxml2\t2.9.13\tvalid\t\n" +
+		"xmlschema\t4.3.2\tvalid\t\n"
+
+	run, err := parseRun("project/a", "i", []corpus.Provider{corpus.Xerces}, []byte(out))
+
+	if err != nil || !run.errored || len(run.rows) != 1 {
+		t.Fatalf("parseRun() = %+v, %v; want one row and errored", run, err)
 	}
 }
 
@@ -673,7 +722,7 @@ func TestParseRunRejectsMalformedOutput(t *testing.T) {
 		{name: "substituted provider", out: header + "xerces\tv\tvalid\t\nxerces\tv\tvalid\t\nlibxml2\tv\tvalid\t\nxmlschema\tv\tvalid\t\n", want: "run.sh reported xerces twice"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, _, err := parseRun("project/a", corpus.SchemaPhase, []byte(tt.out)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := parseRun("project/a", "i", corpus.Providers(), []byte(tt.out)); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("parseRun() error = %v, want containing %q", err, tt.want)
 			}
 		})
@@ -746,13 +795,15 @@ func TestMeasureAllStartsNoCaseAfterTheFirstFailure(t *testing.T) {
 	}
 }
 
-// passingRun is a fake run.sh that prints a schema-valid verdict for every
-// provider.
-const passingRun = "printf 'oracle\\tversion\\tverdict\\tmessage\\n" +
-	"xerces\\tX\\tschema-valid\\t\\n" +
-	"dotnet\\tD\\tschema-valid\\t\\n" +
-	"libxml2\\tL\\tschema-valid\\t\\n" +
-	"xmlschema\\tP\\tschema-valid\\t\\n'\n"
+// passingRun is a fake run.sh that prints, for every provider, a schema-valid
+// verdict for a schema and a valid verdict when its last argument is an
+// instance.
+const passingRun = "verdict=schema-valid\ncase \"$*\" in *.xml) verdict=valid ;; esac\n" +
+	"printf 'oracle\\tversion\\tverdict\\tmessage\\n" +
+	"xerces\\tX\\t%s\\t\\n" +
+	"dotnet\\tD\\t%s\\t\\n" +
+	"libxml2\\tL\\t%s\\t\\n" +
+	"xmlschema\\tP\\t%s\\t\\n' \"$verdict\" \"$verdict\" \"$verdict\" \"$verdict\"\n"
 
 func TestMeasurePhaseRunsAndCachesOnlyOnACacheMiss(t *testing.T) {
 	installFakeDocker(t, countingRun(passingRun))
@@ -769,8 +820,7 @@ func TestMeasurePhaseRunsAndCachesOnlyOnACacheMiss(t *testing.T) {
 	cached := filepath.Join(m.cache, key[:2], key+".tsv")
 	measure := func() os.FileInfo {
 		t.Helper()
-		res := caseResult{versions: make(map[corpus.Provider]string)}
-		if _, err := m.measurePhase(context.Background(), "slot", c, corpus.SchemaPhase, "", &res); err != nil {
+		if _, err := m.measurePhase(context.Background(), "slot", c, corpus.SchemaPhase, "", corpus.Providers()); err != nil {
 			t.Fatalf("measurePhase() error = %v", err)
 		}
 		info, err := os.Stat(cached)
@@ -806,9 +856,8 @@ func TestMeasurePhaseFailsOnAnUnreadableCacheWithoutRunning(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(m.cache, key[:2], key+".tsv"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	res := caseResult{versions: make(map[corpus.Provider]string)}
 
-	if _, err := m.measurePhase(context.Background(), "slot", c, corpus.SchemaPhase, "", &res); err == nil || !strings.Contains(err.Error(), "read cache") {
+	if _, err := m.measurePhase(context.Background(), "slot", c, corpus.SchemaPhase, "", corpus.Providers()); err == nil || !strings.Contains(err.Error(), "read cache") {
 		t.Fatalf("measurePhase() error = %v, want a cache read failure", err)
 	}
 	if got := runCalls(t); got != nil {

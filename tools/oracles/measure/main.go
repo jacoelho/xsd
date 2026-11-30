@@ -466,43 +466,49 @@ func (m *measurer) retryErrors(ctx context.Context, slot string, cases []*corpus
 }
 
 // measureCase runs the schema phase and then, if any provider accepted the
-// schema, every instance phase. Instance rows are kept only for providers
-// that accepted the schema.
+// schema, every instance phase, measured with the providers that accepted the
+// schema.
 func (m *measurer) measureCase(ctx context.Context, slot string, c *corpus.Case) (caseResult, error) {
 	res := caseResult{versions: make(map[corpus.Provider]string)}
 	if c.Schema == nil {
 		return res, nil
 	}
-	schemaRows, err := m.measurePhase(ctx, slot, c, corpus.SchemaPhase, "", &res)
+	schema, err := m.measurePhase(ctx, slot, c, corpus.SchemaPhase, "", corpus.Providers())
 	if err != nil {
 		return caseResult{}, err
 	}
-	res.rows = schemaRows
-	accepted := corpus.InstanceProviders(schemaRows)
+	res.add(schema)
+	accepted := corpus.InstanceProviders(schema.rows)
 	if len(accepted) == 0 {
 		return res, nil
 	}
 	for _, inst := range c.Instances {
-		rows, err := m.measurePhase(ctx, slot, c, inst.TestName, inst.File, &res)
+		run, err := m.measurePhase(ctx, slot, c, inst.TestName, inst.File, accepted)
 		if err != nil {
 			return caseResult{}, err
 		}
-		res.rows = append(res.rows, slices.DeleteFunc(rows, func(r corpus.Row) bool {
-			return !slices.Contains(accepted, r.Provider)
-		})...)
+		res.add(run)
 	}
 	return res, nil
 }
 
-func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case, phase, instance string, res *caseResult) ([]corpus.Row, error) {
+func (r *caseResult) add(run phaseRun) {
+	r.rows = append(r.rows, run.rows...)
+	maps.Copy(r.versions, run.versions)
+	r.errored = r.errored || run.errored
+}
+
+// measurePhase returns one phase of c measured with providers, from the cache
+// or a run. A run in which a provider failed is not cached.
+func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case, phase, instance string, providers []corpus.Provider) (phaseRun, error) {
 	in, err := phaseInputs(c, instance)
 	if err != nil {
-		return nil, err
+		return phaseRun{}, err
 	}
 	args := in.args()
 	key, err := m.files.cacheKey(m.digest, c, in)
 	if err != nil {
-		return nil, err
+		return phaseRun{}, err
 	}
 	cached := filepath.Join(m.cache, key[:2], key+".tsv")
 	out, err := os.ReadFile(cached) //nolint:gosec // The cache path is derived from a content hash.
@@ -511,25 +517,21 @@ func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case
 	case fresh:
 		out, err = runOracles(ctx, slot, args)
 		if err != nil {
-			return nil, fmt.Errorf("phase %s: %w", phase, err)
+			return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
 		}
 	case err != nil:
-		return nil, fmt.Errorf("phase %s: read cache: %w", phase, err)
+		return phaseRun{}, fmt.Errorf("phase %s: read cache: %w", phase, err)
 	}
-	rows, versions, err := parseRun(c.ID, phase, out)
+	run, err := parseRun(c.ID, phase, providers, out)
 	if err != nil {
-		return nil, fmt.Errorf("phase %s: %w", phase, err)
+		return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
 	}
-	switch {
-	case slices.ContainsFunc(rows, func(r corpus.Row) bool { return r.Verdict == corpus.Error }):
-		res.errored = true
-	case fresh:
+	if fresh && !run.errored {
 		if err := writeFile(cached, out); err != nil {
-			return nil, err
+			return phaseRun{}, err
 		}
 	}
-	maps.Copy(res.versions, versions)
-	return rows, nil
+	return run, nil
 }
 
 // runInputs is the files of one phase run: the case's schema documents in
@@ -716,44 +718,73 @@ func runOracles(ctx context.Context, slot string, args []string) ([]byte, error)
 	return out, nil
 }
 
-// parseRun converts run.sh output, a header and one row for each provider of
-// corpus.Providers, into observation rows, and returns the version each
-// provider reported.
-func parseRun(caseID, phase string, out []byte) ([]corpus.Row, map[corpus.Provider]string, error) {
-	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	if len(lines) != 1+len(corpus.Providers()) || lines[0] != "oracle\tversion\tverdict\tmessage" {
-		return nil, nil, fmt.Errorf("unexpected run.sh output %q", out)
-	}
-	rows := make([]corpus.Row, 0, len(lines)-1)
-	versions := make(map[corpus.Provider]string)
-	for _, line := range lines[1:] {
-		r, version, err := parseRunRow(caseID, phase, line)
-		if err != nil {
-			return nil, nil, err
-		}
-		if slices.ContainsFunc(rows, func(prev corpus.Row) bool { return prev.Provider == r.Provider }) {
-			return nil, nil, fmt.Errorf("run.sh reported %s twice", r.Provider)
-		}
-		if version != "?" {
-			versions[r.Provider] = version
-		}
-		rows = append(rows, r)
-	}
-	return rows, versions, nil
+// phaseRun is one run.sh run read as a phase of a case: the observation rows
+// of the providers the phase is measured with, the version each provider
+// reported, and whether any provider reported an error verdict.
+type phaseRun struct {
+	versions map[corpus.Provider]string
+	rows     []corpus.Row
+	errored  bool
 }
 
-// parseRunRow converts one provider row of run.sh output into an observation
-// row and the version the provider reported.
-func parseRunRow(caseID, phase, line string) (corpus.Row, string, error) {
-	fields := strings.Split(line, "\t")
-	if len(fields) != 4 {
-		return corpus.Row{}, "", fmt.Errorf("run.sh row %q has %d fields, want 4", line, len(fields))
+// parseRun reads run.sh output as phase of caseID measured with providers. The
+// line of another provider is no observation of the phase and yields no row:
+// a provider that did not accept the schema restates its schema verdict in an
+// instance run.
+func parseRun(caseID, phase string, providers []corpus.Provider, out []byte) (phaseRun, error) {
+	lines, err := parseRunLines(out)
+	if err != nil {
+		return phaseRun{}, err
 	}
-	r := corpus.Row{CaseID: caseID, Phase: phase, Provider: corpus.Provider(fields[0]), Verdict: corpus.Verdict(fields[2]), Message: fields[3]}
-	if err := r.Validate(); err != nil {
-		return corpus.Row{}, "", fmt.Errorf("run.sh row %q: %w", line, err)
+	run := phaseRun{versions: make(map[corpus.Provider]string)}
+	for _, line := range lines {
+		if line.version != "?" {
+			run.versions[line.provider] = line.version
+		}
+		run.errored = run.errored || line.verdict == corpus.Error
+		if !slices.Contains(providers, line.provider) {
+			continue
+		}
+		r := corpus.Row{CaseID: caseID, Phase: phase, Provider: line.provider, Verdict: line.verdict, Message: line.message}
+		if err := r.Validate(); err != nil {
+			return phaseRun{}, fmt.Errorf("run.sh row of %s: %w", line.provider, err)
+		}
+		run.rows = append(run.rows, r)
 	}
-	return r, fields[1], nil
+	return run, nil
+}
+
+// runLine is one provider line of run.sh output.
+type runLine struct {
+	provider corpus.Provider
+	version  string
+	verdict  corpus.Verdict
+	message  string
+}
+
+// parseRunLines splits run.sh output, a header and one line for each provider
+// of corpus.Providers, into its provider lines.
+func parseRunLines(out []byte) ([]runLine, error) {
+	texts := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(texts) != 1+len(corpus.Providers()) || texts[0] != "oracle\tversion\tverdict\tmessage" {
+		return nil, fmt.Errorf("unexpected run.sh output %q", out)
+	}
+	lines := make([]runLine, 0, len(texts)-1)
+	for _, text := range texts[1:] {
+		fields := strings.Split(text, "\t")
+		if len(fields) != 4 {
+			return nil, fmt.Errorf("run.sh row %q has %d fields, want 4", text, len(fields))
+		}
+		line := runLine{provider: corpus.Provider(fields[0]), version: fields[1], verdict: corpus.Verdict(fields[2]), message: fields[3]}
+		switch {
+		case !line.provider.Known():
+			return nil, fmt.Errorf("run.sh row %q: unknown provider %q", text, line.provider)
+		case slices.ContainsFunc(lines, func(prev runLine) bool { return prev.provider == line.provider }):
+			return nil, fmt.Errorf("run.sh reported %s twice", line.provider)
+		}
+		lines = append(lines, line)
+	}
+	return lines, nil
 }
 
 // providerVersions returns the one version each provider reported across

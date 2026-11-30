@@ -86,13 +86,15 @@ type Instance struct {
 
 // Phase is what every schema or instance phase has: its name within its case,
 // the project expectation, the rule that decides it, the hand-written
-// provenance and the diagnosed differences of cross-validator providers.
+// provenance, the diagnosed differences of cross-validator providers and the
+// code of the diagnostic an expected rejection reports first.
 type Phase struct {
 	rule        *Rule
 	oracle      map[string]Provenance
 	Differences map[Provider]Difference
 	Name        string
 	Expected    Expectation
+	errorCode   string
 }
 
 // Document is a schema compilation root. Role is upstream metadata that no
@@ -150,10 +152,10 @@ type Difference struct {
 func (c *Case) Phases() []Phase {
 	phases := make([]Phase, 0, 1+len(c.Instances))
 	if s := c.Schema; s != nil {
-		phases = append(phases, Phase{Name: SchemaPhase, Expected: s.Expected, rule: s.Rule, oracle: s.Oracle, Differences: s.Differences})
+		phases = append(phases, Phase{Name: SchemaPhase, Expected: s.Expected, rule: s.Rule, oracle: s.Oracle, Differences: s.Differences, errorCode: s.ErrorCode})
 	}
 	for _, inst := range c.Instances {
-		phases = append(phases, Phase{Name: inst.TestName, Expected: inst.Expected, rule: inst.Rule, oracle: inst.Oracle, Differences: inst.Differences})
+		phases = append(phases, Phase{Name: inst.TestName, Expected: inst.Expected, rule: inst.Rule, oracle: inst.Oracle, Differences: inst.Differences, errorCode: inst.ErrorCode})
 	}
 	return phases
 }
@@ -299,10 +301,10 @@ func loadShard(fsys fs.FS, name string) ([]Case, error) {
 
 // validateCases checks the case invariants the tests/README.md Corpus Contract
 // states: unique case IDs prefixed by their expected source, known expected
-// values, a schema phase with at least one root, unique schema roots and
-// instance names, an instance file per instance, well-formed provenance whose
-// original expectation differs from the effective one, and well-formed rules
-// and differences.
+// values, an error code only on a phase expected invalid, a schema phase with
+// at least one root, unique schema roots and instance names, an instance file
+// per instance, well-formed provenance whose original expectation differs from
+// the effective one, and well-formed rules and differences.
 func validateCases(cases []Case) error {
 	ids := make(map[string]bool, len(cases))
 	for i := range cases {
@@ -379,20 +381,15 @@ func validateDocuments(id string, docs []Document) error {
 }
 
 func validatePhase(p *Phase) error {
-	if !p.Expected.Known() {
+	switch {
+	case !p.Expected.Known():
 		return fmt.Errorf("unknown expected value %q", p.Expected)
+	case p.Expected == ExpectedValid && p.errorCode != "":
+		return fmt.Errorf("errorCode %q on a phase expected valid", p.errorCode)
 	}
 	for _, key := range slices.Sorted(maps.Keys(p.oracle)) {
-		entry := p.oracle[key]
-		switch {
-		case key != SourceW3C && key != SourceProject:
-			return fmt.Errorf("unknown oracle key %q", key)
-		case !entry.Expected.Known():
-			return fmt.Errorf("oracle %q has unknown expected value %q", key, entry.Expected)
-		case entry.Expected == p.Expected:
-			return fmt.Errorf("oracle %q expectation %q equals the effective expectation, so it corrects nothing", key, entry.Expected)
-		case blank(entry.Reason):
-			return fmt.Errorf("oracle %q has no reason", key)
+		if err := validateProvenance(key, p.oracle[key], p.Expected); err != nil {
+			return err
 		}
 	}
 	if p.rule != nil && blank(p.rule.SpecRef) {
@@ -402,6 +399,20 @@ func validatePhase(p *Phase) error {
 		if err := validateDifference(provider, p.Differences[provider]); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func validateProvenance(key string, entry Provenance, effective Expectation) error {
+	switch {
+	case key != SourceW3C && key != SourceProject:
+		return fmt.Errorf("unknown oracle key %q", key)
+	case !entry.Expected.Known():
+		return fmt.Errorf("oracle %q has unknown expected value %q", key, entry.Expected)
+	case entry.Expected == effective:
+		return fmt.Errorf("oracle %q expectation %q equals the effective expectation, so it corrects nothing", key, entry.Expected)
+	case blank(entry.Reason):
+		return fmt.Errorf("oracle %q has no reason", key)
 	}
 	return nil
 }

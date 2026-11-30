@@ -179,8 +179,11 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
   `unassessed` means the provider ran but produced no validity outcome, such
   as .NET assessing an undeclared root laxly; `blocked` is an execution
   limitation, and an `error` verdict reads as `blocked`. None of the last three
-  is a validity. Rows record observations, never expectations: a measured
-  disagreement never overwrites the project expectation.
+  is a validity. `schema-valid` and `schema-invalid` belong to the schema
+  phase, and `valid`, `invalid` and `unassessed` to an instance phase; a row
+  with a verdict of the other kind of phase does not load. Rows record
+  observations, never expectations: a measured disagreement never overwrites
+  the project expectation.
 - The measured cases are every project case and every W3C case with a phase
   whose `oracle.w3c` expectation differs from its effective `expected`: the
   cases where the corpus departs from the upstream result, so the providers'
@@ -265,7 +268,9 @@ then validate each listed instance against that schema. Expected values are
 
 A schema's or instance's optional `errorCode` checks the first structured diagnostic
 returned by the Go runner. Use it for default-option diagnostic precedence,
-including malformed XML after an earlier schema error. Custom readers, option
+including malformed XML after an earlier schema error. It belongs to a phase
+expected invalid; the inventory does not load with one on a phase expected
+valid. Custom readers, option
 budgets, error causes, and reuse of one session belong in the tests of the
 package that owns them: `internal/schema` for compilation and `internal/validate`
 for validation.
