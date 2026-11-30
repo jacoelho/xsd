@@ -1702,6 +1702,7 @@ func TestSchemaLoaderCanonicalizesURIIdentityComponents(t *testing.T) {
 	for _, names := range [][2]string{
 		{"https://example.test/schema.xsd?q=~", "https://example.test/schema.xsd?q=%7e"},
 		{"urn:item~", "urn:item%7E"},
+		{"urn:a b", "urn:a%20b"},
 		{"https://example.test/schema.xsd#~", "https://example.test/schema.xsd#%7e"},
 	} {
 		if _, err := compileSources(xsdSchema.Options{}, []source.Source{
@@ -1716,14 +1717,19 @@ func TestSchemaLoaderCanonicalizesURIIdentityComponents(t *testing.T) {
 func TestSchemaLoaderRejectsConflictingURIIdentityAliases(t *testing.T) {
 	first := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="first"/></xs:schema>`)
 	second := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="second"/></xs:schema>`)
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
-		source.Bytes("https://example.test/schema.xsd?q=~", first),
-		source.Bytes("https://example.test/schema.xsd?q=%7e", second),
-	})
+	for _, names := range [][2]string{
+		{"https://example.test/schema.xsd?q=~", "https://example.test/schema.xsd?q=%7e"},
+		{"urn:a b", "urn:a%20b"},
+	} {
+		_, err := compileSources(xsdSchema.Options{}, []source.Source{
+			source.Bytes(names[0], first),
+			source.Bytes(names[1], second),
+		})
 
-	expectCode(t, err, xsderrors.CodeSchemaReference)
-	if !strings.Contains(err.Error(), "schema source identity resolves to different document content") {
-		t.Fatalf("Compile() error = %v, want identity-content conflict", err)
+		expectCode(t, err, xsderrors.CodeSchemaReference)
+		if !strings.Contains(err.Error(), "schema source identity resolves to different document content") {
+			t.Errorf("Compile(%q, %q) error = %v, want identity-content conflict", names[0], names[1], err)
+		}
 	}
 }
 

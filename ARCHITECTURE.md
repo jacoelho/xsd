@@ -189,7 +189,10 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
 - `Key` and the built-in fallback canonicalize one spelling of a URI, the
   XLink-escaped one, so a source named `urn:doc:é` is the document a
   `schemaLocation="urn:doc:é"` resolves to
-  (`TestAReferenceSpelledAsASourceNameResolvesToItsKey`).
+  (`TestAReferenceSpelledAsASourceNameResolvesToItsKey`). Source names that
+  differ only by that escaping, such as `urn:a b` and `urn:a%20b`, are
+  therefore one identity, and different content under them is a
+  `schema.reference` error.
 
 ### `internal/uriref`
 
