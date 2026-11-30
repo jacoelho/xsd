@@ -3,6 +3,7 @@ package diagnostictext
 
 import (
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -19,16 +20,21 @@ const (
 // omitted marks a tail left out of a displayed value.
 const omitted = "..."
 
+// quotedValueBytes holds one quoted value: its escaped bytes between two
+// quotes.
+const quotedValueBytes = MaxEscapedValueBytes + len(`""`)
+
 // Quote returns an owned, escaped representation. A suffix outside the quotes
 // marks an omitted tail. It never copies or retains more than MaxValueBytes of
 // input, and preserves complete UTF-8 characters at the truncation boundary.
 func Quote[T ~string | ~[]byte](text T) string {
 	end := valueEnd(text)
-	quoted := strconv.Quote(string(text[:end]))
+	var buffer [quotedValueBytes]byte
+	quoted := strconv.AppendQuote(buffer[:0], string(text[:end]))
 	if end < len(text) {
-		quoted += omitted
+		quoted = append(quoted, omitted...)
 	}
-	return quoted
+	return string(quoted)
 }
 
 // ExpandedName quotes {namespace}local. The namespace and the local name are
@@ -41,19 +47,20 @@ func ExpandedName(namespace, local string) string {
 		return Quote(local)
 	}
 	namespaceEnd, localEnd := valueEnd(namespace), valueEnd(local)
-	name := make([]byte, 0, namespaceEnd+localEnd+len("{...}"))
-	name = append(name, '{')
+	var buffer [2*maxValueBytes + len("{"+omitted+"}")]byte
+	name := append(buffer[:0], '{')
 	name = append(name, namespace[:namespaceEnd]...)
 	if namespaceEnd < len(namespace) {
 		name = append(name, omitted...)
 	}
 	name = append(name, '}')
 	name = append(name, local[:localEnd]...)
-	quoted := strconv.Quote(string(name))
+	var quotedBuffer [2 * quotedValueBytes]byte
+	quoted := strconv.AppendQuote(quotedBuffer[:0], string(name))
 	if localEnd < len(local) {
-		quoted += omitted
+		quoted = append(quoted, omitted...)
 	}
-	return quoted
+	return string(quoted)
 }
 
 // QuoteParts quotes concatenated parts without allocating their complete
@@ -69,28 +76,34 @@ func QuoteParts(parts ...string) string {
 	return Quote(prefix)
 }
 
-// List renders at most MaxAlternatives of count items as a bracketed,
-// comma-separated list; a trailing "..." marks the items past the bound. item
-// returns the text of one item, already bounded and escaped.
-func List(count int, item func(index int) string) string {
-	out := appendItems([]byte{'['}, count, item)
+// WriteList writes at most MaxAlternatives of count items to message as a
+// bracketed, comma-separated list; a trailing "..." marks the items past the
+// bound. item returns the text of one item, already bounded and escaped.
+func WriteList(message *strings.Builder, count int, item func(index int) string) {
+	message.WriteByte('[')
+	writeItems(message, count, item)
 	if count > MaxAlternatives {
-		out = append(out, listEllipsis...)
+		message.WriteString(listEllipsis)
 	}
-	return string(append(out, ']'))
+	message.WriteByte(']')
 }
 
-// QuoteList is List over quoted values.
+// QuoteList is WriteList over quoted values.
 func QuoteList(values []string) string {
-	return List(len(values), quotedItem(values))
+	var list strings.Builder
+	WriteList(&list, len(values), quotedItem(values))
+	return list.String()
 }
 
 // QuoteTruncatedList is QuoteList for values the caller already cut from a
 // longer list: the trailing "..." is always present.
 func QuoteTruncatedList(values []string) string {
-	out := appendItems([]byte{'['}, len(values), quotedItem(values))
-	out = append(out, listEllipsis...)
-	return string(append(out, ']'))
+	var list strings.Builder
+	list.WriteByte('[')
+	writeItems(&list, len(values), quotedItem(values))
+	list.WriteString(listEllipsis)
+	list.WriteByte(']')
+	return list.String()
 }
 
 const listEllipsis = ", ..."
@@ -99,14 +112,13 @@ func quotedItem(values []string) func(index int) string {
 	return func(index int) string { return Quote(values[index]) }
 }
 
-func appendItems(out []byte, count int, item func(index int) string) []byte {
+func writeItems(message *strings.Builder, count int, item func(index int) string) {
 	for i := range min(count, MaxAlternatives) {
 		if i > 0 {
-			out = append(out, ", "...)
+			message.WriteString(", ")
 		}
-		out = append(out, item(i)...)
+		message.WriteString(item(i))
 	}
-	return out
 }
 
 // AppendEscaped appends text escaped as Quote escapes it, without the

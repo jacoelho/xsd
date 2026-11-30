@@ -116,3 +116,13 @@ func TestAppendEscapedMatchesQuote(t *testing.T) {
 		}
 	}
 }
+
+func TestExpandedNameAllocatesOnlyTheQuotedTextAndItsResult(t *testing.T) {
+	namespace, local := "urn:example:orders:2026:purchase", "shippingAddressLine"
+	allocations := testing.AllocsPerRun(100, func() {
+		_ = diagnostictext.ExpandedName(namespace, local)
+	})
+	if allocations > 2 {
+		t.Fatalf("ExpandedName allocations = %v, want at most 2", allocations)
+	}
+}
