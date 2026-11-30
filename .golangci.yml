@@ -409,6 +409,9 @@ linters:
         - pattern: ^strings\.FieldsSeq$
           pkg: ^strings$
           msg: use xmlFieldsSeq for XML/XSD lexical whitespace
+        - pattern: ^filepath\.VolumeName$
+          pkg: ^path/filepath$
+          msg: Windows is not a target (AGENTS.md Project Contract), so a volume name is always empty
 
     gocritic:
       enabled-checks:

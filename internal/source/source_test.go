@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -1189,9 +1188,6 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		{name: "URL encoded separator preserved", base: "https://example.test/a/main.xsd", location: "a%2fb.xsd", wantFallback: "https://example.test/a/a%2Fb.xsd", wantTarget: "https://example.test/a/a%2Fb.xsd"},
 		{name: "URL empty segment preserved", base: "https://example.test/a/main.xsd", location: "x//y.xsd", wantFallback: "https://example.test/a/x//y.xsd", wantTarget: "https://example.test/a/x//y.xsd"},
 	}
-	if runtime.GOOS == "windows" {
-		tests = append(tests, resolutionCase{name: "absolute Windows volume", base: "schemas/main.xsd", location: "C:/schemas/types.xsd", wantFallback: filepath.FromSlash("C:/schemas/types.xsd"), wantTarget: filepath.FromSlash("C:/schemas/types.xsd")})
-	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -1218,21 +1214,16 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		{base: "urn:root", location: "child.xsd"},
 		{base: "https://example.test/%zz/root.xsd", location: "child.xsd"},
 	}
-	if os.IsPathSeparator('\\') {
-		unavailable = append(unavailable, unavailableCase{base: "schemas/main.xsd", location: "child%5cname.xsd"})
-	}
 	for _, tt := range unavailable {
 		resolved, err := Bytes(tt.base, nil).ResolveFrom(NewReferenceBase(tt.base), mustURIReference(t, tt.location))
 		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != "" {
 			t.Fatalf("ResolveFrom(%q, %q) = target %q, supplied %v, %v; want unavailable", tt.base, tt.location, resolved.Target(), supplied, err)
 		}
 	}
-	if !os.IsPathSeparator('\\') {
-		want := filepath.Join("schemas", "child\\name.xsd")
-		resolved, err := Bytes("schemas/main.xsd", nil).ResolveFrom(NewReferenceBase("schemas/main.xsd"), mustURIReference(t, "child%5cname.xsd"))
-		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != want {
-			t.Fatalf("ResolveFrom(backslash) = target %q, supplied %v, %v; want %q without a source", resolved.Target(), supplied, err, want)
-		}
+	backslash := filepath.Join("schemas", "child\\name.xsd")
+	resolved, err := Bytes("schemas/main.xsd", nil).ResolveFrom(NewReferenceBase("schemas/main.xsd"), mustURIReference(t, "child%5cname.xsd"))
+	if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != backslash {
+		t.Fatalf("ResolveFrom(backslash) = target %q, supplied %v, %v; want %q without a source", resolved.Target(), supplied, err, backslash)
 	}
 	for _, name := range []string{"urn:root", "https://example.test/%zz/root.xsd"} {
 		base, err := NewReferenceBase(name).WithXMLBase(mustURIReference(t, "child.xsd"))
@@ -1247,18 +1238,16 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 			t.Fatalf("ResolveFrom(absolute recovery) = target %q, supplied %v, %v; want https://example.test/types.xsd without a source", resolved.Target(), supplied, err)
 		}
 	}
-	if runtime.GOOS != "windows" {
-		for _, tt := range []struct {
-			base string
-			want string
-		}{
-			{base: "/tmp/a#b/main.xsd", want: filepath.Join("/tmp", "a#b", "child.xsd")},
-			{base: "/tmp/a?b/main.xsd", want: filepath.Join("/tmp", "a?b", "child.xsd")},
-		} {
-			resolved, err := Bytes(tt.base, nil).ResolveFrom(NewReferenceBase(tt.base), mustURIReference(t, "child.xsd"))
-			if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != tt.want {
-				t.Fatalf("ResolveFrom(%q) = target %q, supplied %v, %v; want %q without a source", tt.base, resolved.Target(), supplied, err, tt.want)
-			}
+	for _, tt := range []struct {
+		base string
+		want string
+	}{
+		{base: "/tmp/a#b/main.xsd", want: filepath.Join("/tmp", "a#b", "child.xsd")},
+		{base: "/tmp/a?b/main.xsd", want: filepath.Join("/tmp", "a?b", "child.xsd")},
+	} {
+		resolved, err := Bytes(tt.base, nil).ResolveFrom(NewReferenceBase(tt.base), mustURIReference(t, "child.xsd"))
+		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != tt.want {
+			t.Fatalf("ResolveFrom(%q) = target %q, supplied %v, %v; want %q without a source", tt.base, resolved.Target(), supplied, err, tt.want)
 		}
 	}
 }
@@ -1352,15 +1341,6 @@ func TestLocalFileURIPath(t *testing.T) {
 	want := filepath.Clean(filepath.FromSlash("/tmp/a%20schema.xsd"))
 	if got, ok := localFileURIPath(u, uriFragmentAbsent); !ok || got != want {
 		t.Fatalf("localFileURIPath(literal percent) = %q/%v, want %q/true", got, ok, want)
-	}
-	if runtime.GOOS == "windows" {
-		u, err := url.Parse("file:///C:/schemas/a.xsd")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, ok := localFileURIPath(u, uriFragmentAbsent); !ok || got != filepath.Clean(`C:\schemas\a.xsd`) {
-			t.Fatalf("localFileURIPath(drive) = %q/%v", got, ok)
-		}
 	}
 }
 

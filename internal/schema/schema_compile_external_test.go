@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	goruntime "runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -1113,10 +1112,6 @@ func TestArbitrarySourceIdentityIsNotParsedAsURIBase(t *testing.T) {
 }
 
 func TestUnixFileFallbackPreservesEffectiveBase(t *testing.T) {
-	if goruntime.GOOS == "windows" {
-		t.Skip("Unix path semantics")
-	}
-
 	t.Run("query replaced by relative path", func(t *testing.T) {
 		dir := t.TempDir()
 		rootPath := filepath.Join(dir, "root.xsd")
@@ -1850,9 +1845,6 @@ func TestSchemaLoaderMatchesCanonicalURLIdentity(t *testing.T) {
 }
 
 func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
-	if goruntime.GOOS == "windows" {
-		t.Skip("Windows file names cannot contain these URI delimiters")
-	}
 	dir := filepath.Join(t.TempDir(), "schemas#revision?one")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -1874,9 +1866,6 @@ func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
 }
 
 func TestFileSourceResolvesFromRelativePathContainingColon(t *testing.T) {
-	if goruntime.GOOS == "windows" {
-		t.Skip("Windows file names cannot contain colons")
-	}
 	//nolint:usetesting // The path must be relative to the package working directory.
 	dir, err := os.MkdirTemp(".", "schema:relative-")
 	if err != nil {

@@ -513,7 +513,7 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 		}
 		return localResolverBase(base.localPath, query)
 	}
-	if filepath.IsAbs(filepath.FromSlash(path)) || os.IsPathSeparator(path[0]) {
+	if filepath.IsAbs(filepath.FromSlash(path)) {
 		path = filepath.FromSlash(path)
 	} else {
 		dir := filepath.Dir(base.localPath)
@@ -546,9 +546,6 @@ func localResolverBase(path string, query resolverQuery) resolverBase {
 // result means the reference is unavailable to the backend.
 func resolveLocalFallback(base string, reference uriref.Reference) string {
 	escaped := reference.Escaped()
-	if filepath.VolumeName(escaped) != "" && filepath.IsAbs(escaped) {
-		return canonicalLocalReference(escaped, localPathFormOf(escaped))
-	}
 	ref, err := url.Parse(escaped)
 	if err != nil {
 		return ""
@@ -595,11 +592,7 @@ func resolveLocalReference(base string, ref *url.URL, authority uriAuthoritySynt
 
 func resolveLocalReferencePath(base, refPath string) string {
 	resolved := filepath.FromSlash(refPath)
-	switch {
-	case filepath.IsAbs(resolved):
-	case resolved != "" && os.IsPathSeparator(resolved[0]):
-		resolved = filepath.Join(filepath.VolumeName(base), resolved)
-	default:
+	if !filepath.IsAbs(resolved) {
 		resolved = filepath.Join(filepath.Dir(base), resolved)
 	}
 	return canonicalLocalReference(resolved, localPathFormOf(refPath))
@@ -875,8 +868,7 @@ func isURIUnreserved(b byte) bool {
 
 func hasEncodedPathSeparator(path string) bool {
 	lower := strings.ToLower(path)
-	return strings.Contains(lower, "%2f") || strings.Contains(lower, "%00") ||
-		os.IsPathSeparator('\\') && strings.Contains(lower, "%5c")
+	return strings.Contains(lower, "%2f") || strings.Contains(lower, "%00")
 }
 
 func canonicalLocalPath(name string) string {
@@ -984,14 +976,14 @@ func errorsAreOnly(causes []error, target error) bool {
 }
 
 func localSchemaFile(resolved string) (string, bool) {
-	u, err := url.Parse(resolved)
-	if err == nil && u.Scheme != "" {
-		return localFileURIPath(u, uriReferenceSyntaxFor(resolved, u).fragment)
+	if isLocalName(resolved) {
+		return canonicalLocalPath(resolved), true
 	}
-	if !isLocalName(resolved) {
+	u, err := url.Parse(resolved)
+	if err != nil {
 		return "", false
 	}
-	return canonicalLocalPath(resolved), true
+	return localFileURIPath(u, uriReferenceSyntaxFor(resolved, u).fragment)
 }
 
 // localFileURIPath returns the local filesystem path represented by u.
@@ -1006,9 +998,5 @@ func localFileURIPath(u *url.URL, fragment uriFragmentSyntax) (string, bool) {
 	if hasEncodedPathSeparator(u.EscapedPath()) || u.Path == "" || strings.IndexByte(u.Path, 0) >= 0 {
 		return "", false
 	}
-	file := u.Path
-	if filepath.Separator == '\\' && len(file) >= 3 && file[0] == '/' && file[2] == ':' {
-		file = file[1:]
-	}
-	return filepath.Clean(filepath.FromSlash(file)), true
+	return filepath.Clean(filepath.FromSlash(u.Path)), true
 }

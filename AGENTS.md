@@ -27,6 +27,8 @@ path remains; and every remaining follow-up is reported to the user.
 ## Project Contract
 
 - Supported inputs are XSD 1.0, XML 1.0, and UTF-8. Other XML versions are rejected.
+- Supported platforms are linux, darwin, and js/wasm. Windows is not a target:
+  the code carries no Windows-only path handling and no check runs there.
 - Schema sources are explicit. The library never dynamically loads schemas over
   HTTP, another network transport, or instance `xsi:schemaLocation` hints.
 - Compilation, source resolution/opening, and validation are synchronous and

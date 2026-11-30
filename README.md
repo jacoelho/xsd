@@ -13,6 +13,9 @@ The supported language is XSD 1.0 with approved errata and
 [selected corrections](docs/spec/SOURCES.md#selected-corrections). XSD 1.1
 syntax is not supported.
 
+Supported platforms are Linux, macOS and WebAssembly (`GOOS=js GOARCH=wasm`).
+Windows is not a target and is not tested.
+
 The library does not support DTDs, external entities, XML versions other than
 1.0, or `xs:redefine`.
 
