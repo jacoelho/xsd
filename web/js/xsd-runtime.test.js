@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { startRuntime } from "./xsd-runtime.js";
 
-const limits = { maxXMLBytes: 1, maxFormattedXMLBytes: 1, maxXSDBytes: 1, maxValidationErrors: 1 };
+const limits = { maxXMLBytes: 1, maxXSDBytes: 1 };
 
 test("posts ready, then fatal when the Go program exits", async () => {
   const runtime = fakeRuntime();

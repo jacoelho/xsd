@@ -7,36 +7,24 @@ import (
 	"syscall/js"
 )
 
-var jsFuncs []js.Func
-
 type limitCatalog struct {
-	MaxXMLBytes          int64 `json:"maxXMLBytes"`          //nolint:tagliatelle // Browser API uses conventional initialisms.
-	MaxFormattedXMLBytes int64 `json:"maxFormattedXMLBytes"` //nolint:tagliatelle // Browser API uses conventional initialisms.
-	MaxXSDBytes          int64 `json:"maxXSDBytes"`          //nolint:tagliatelle // Browser API uses conventional initialisms.
-	MaxValidationErrors  int   `json:"maxValidationErrors"`
+	MaxXMLBytes int64 `json:"maxXMLBytes"` //nolint:tagliatelle // Browser API uses conventional initialisms.
+	MaxXSDBytes int64 `json:"maxXSDBytes"` //nolint:tagliatelle // Browser API uses conventional initialisms.
 }
 
 func main() {
 	adapter := &validationAdapter{}
-	holdJSFunc("formatXML", formatXMLJS)
-	holdJSFunc("validateXML", adapter.validateXMLJS)
+	js.Global().Set("formatXML", js.FuncOf(formatXMLJS))
+	js.Global().Set("validateXML", js.FuncOf(adapter.validateXMLJS))
 	limitsJSON, err := json.Marshal(limitCatalog{
-		MaxXMLBytes:          maxXMLBytes,
-		MaxFormattedXMLBytes: maxFormattedXMLBytes,
-		MaxXSDBytes:          maxXSDBytes,
-		MaxValidationErrors:  maxValidationErrors,
+		MaxXMLBytes: maxXMLBytes,
+		MaxXSDBytes: maxXSDBytes,
 	})
 	if err != nil {
 		panic("marshal browser limits: " + err.Error())
 	}
 	js.Global().Set("xsdLimits", string(limitsJSON))
 	select {}
-}
-
-func holdJSFunc(name string, fn func(js.Value, []js.Value) any) {
-	f := js.FuncOf(fn)
-	jsFuncs = append(jsFuncs, f)
-	js.Global().Set(name, f)
 }
 
 func formatXMLJS(this js.Value, args []js.Value) any {
@@ -65,6 +53,10 @@ func (a *validationAdapter) validateXMLJS(this js.Value, args []js.Value) any {
 	return marshalResponse(a.validateXMLData(xmlText, xsdText))
 }
 
+// jsStringArgument copies a JavaScript string into Go. A string of more than
+// maxBytes UTF-16 code units has more UTF-8 bytes than that, so it is rejected
+// before the copy; the exact byte limit is applied to the copy by
+// formatXMLData and validateXMLData.
 func jsStringArgument(value js.Value, label string, maxBytes int64) (string, string) {
 	if value.Type() != js.TypeString {
 		return "", label + " must be a string"
@@ -73,11 +65,7 @@ func jsStringArgument(value js.Value, label string, maxBytes int64) (string, str
 	if int64(boxed.Get("length").Int()) > maxBytes {
 		return "", label + " exceeds " + byteLimit(maxBytes) + " limit"
 	}
-	text := value.String()
-	if int64(len(text)) > maxBytes {
-		return "", label + " exceeds " + byteLimit(maxBytes) + " limit"
-	}
-	return text, ""
+	return value.String(), ""
 }
 
 func marshalResponse(v any) string {

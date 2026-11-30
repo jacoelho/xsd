@@ -10,9 +10,7 @@ import {
 
 const limits = Object.freeze({
   maxXMLBytes: 2_097_152,
-  maxFormattedXMLBytes: 2_097_152,
   maxXSDBytes: 1_048_576,
-  maxValidationErrors: 100,
 });
 
 test("starts from the worker-owned immutable limit catalog", async () => {

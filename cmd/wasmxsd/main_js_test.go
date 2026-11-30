@@ -23,13 +23,6 @@ func TestJSStringArgumentAllowsBoundedUTF8ExpansionForExactAPIByteCheck(t *testi
 	}
 }
 
-func TestJSStringArgumentMeasuresUTF8Bytes(t *testing.T) {
-	value, errText := jsStringArgument(js.ValueOf("€"), "XML", 2)
-	if value != "" || errText != "XML exceeds 2 bytes limit" {
-		t.Fatalf("jsStringArgument() = %q, %q; want UTF-8 byte-limit error", value, errText)
-	}
-}
-
 func TestJSStringArgumentRejectsOversizePrimitiveBeforeConversion(t *testing.T) {
 	value, errText := jsStringArgument(js.ValueOf("root"), "XML", 3)
 	if value != "" || errText != "XML exceeds 3 bytes limit" {
@@ -55,6 +48,11 @@ func TestFormatXMLJSRejectsInvalidArguments(t *testing.T) {
 		{
 			name:    "oversize XML",
 			args:    []js.Value{js.ValueOf(strings.Repeat("x", int(maxXMLBytes)+1))},
+			wantErr: "XML exceeds " + byteLimit(maxXMLBytes) + " limit",
+		},
+		{
+			name:    "XML over the byte limit in fewer UTF-16 units",
+			args:    []js.Value{js.ValueOf(strings.Repeat("€", int(maxXMLBytes)/3+1))},
 			wantErr: "XML exceeds " + byteLimit(maxXMLBytes) + " limit",
 		},
 	}
@@ -102,6 +100,16 @@ func TestValidateXMLJSRejectsInvalidArguments(t *testing.T) {
 		{
 			name:    "oversize XSD",
 			args:    []js.Value{js.ValueOf(`<root/>`), js.ValueOf(strings.Repeat("x", int(maxXSDBytes)+1))},
+			wantErr: "XSD exceeds " + byteLimit(maxXSDBytes) + " limit",
+		},
+		{
+			name:    "XML over the byte limit in fewer UTF-16 units",
+			args:    []js.Value{js.ValueOf(strings.Repeat("€", int(maxXMLBytes)/3+1)), js.ValueOf(testSchema)},
+			wantErr: "XML exceeds " + byteLimit(maxXMLBytes) + " limit",
+		},
+		{
+			name:    "XSD over the byte limit in fewer UTF-16 units",
+			args:    []js.Value{js.ValueOf(`<root/>`), js.ValueOf(strings.Repeat("€", int(maxXSDBytes)/3+1))},
 			wantErr: "XSD exceeds " + byteLimit(maxXSDBytes) + " limit",
 		},
 	}
