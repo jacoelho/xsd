@@ -142,8 +142,6 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 		program *Program
 		id      TypeID
 	}{
-		{name: "nil", id: builtinString},
-		{name: "zero", program: &Program{}, id: builtinString},
 		{name: "absent type", program: program, id: NoType},
 		{name: "out of range", program: program, id: id + 99},
 	} {

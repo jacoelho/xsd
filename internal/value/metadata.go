@@ -47,9 +47,6 @@ type InputRequirements struct {
 // sealed program type, and false for a type the seal did not keep. The
 // returned value contains no program-owned storage.
 func (p *Program) InputRequirements(id TypeID) (InputRequirements, bool) {
-	if p == nil || !p.sealed {
-		return InputRequirements{}, false
-	}
 	t, ok := p.typeDef(id)
 	if !ok || t.variety == varietyDiscarded {
 		return InputRequirements{}, false

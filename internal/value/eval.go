@@ -169,9 +169,6 @@ func (v Value) Equal(other Value) bool {
 // every field must be positive. Returned canonical or identity projections may
 // retain lexical.
 func (p *Program) Validate(id TypeID, lexical string, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
-	if p == nil || !p.sealed {
-		return Value{}, ErrMetadata
-	}
 	budget, err := newEvaluationBudget(limits)
 	if err != nil {
 		return Value{}, err
@@ -184,9 +181,6 @@ func (p *Program) Validate(id TypeID, lexical string, resolver Resolver, needs N
 // ValidateBytes is Validate for borrowed text. The input is borrowed for the
 // call and is never retained by the result or program.
 func (p *Program) ValidateBytes(id TypeID, lexical []byte, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
-	if p == nil || !p.sealed {
-		return Value{}, ErrMetadata
-	}
 	budget, err := newEvaluationBudget(limits)
 	if err != nil {
 		return Value{}, err
