@@ -22,7 +22,7 @@ type CompileOptions struct {
 	// MaxSchemaAttributes caps attributes on one schema XML element. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaAttributes int
-	// MaxSchemaTokenBytes caps the bytes held for one schema token and the text accumulated in one element. Zero uses the default.
+	// MaxSchemaTokenBytes caps the bytes held for one schema token. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaTokenBytes int64
 	// MaxSchemaSourceBytes caps bytes read from each schema source. Zero uses the default.

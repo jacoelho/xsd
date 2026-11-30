@@ -3438,35 +3438,6 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 		}
 	})
 
-	t.Run("opaque cumulative text", func(t *testing.T) {
-		for _, test := range []struct {
-			name        string
-			secondBytes int
-			wantLimit   bool
-		}{
-			{name: "at limit", secondBytes: 64},
-			{name: "above limit", secondBytes: 65, wantLimit: true},
-		} {
-			t.Run(test.name, func(t *testing.T) {
-				input := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>` +
-					strings.Repeat("a", 64) + `<?p?>` + strings.Repeat("b", test.secondBytes) +
-					`</xs:documentation></xs:annotation><xs:element name="r" type="xs:string"/></xs:schema>`
-				compiled, compileErr := compileSources(schema.Options{MaxSchemaTokenBytes: 128}, []source.Source{source.Bytes("opaque-cumulative.xsd", []byte(input))})
-				if test.wantLimit {
-					diagnostic, ok := errors.AsType[*xsderrors.Error](compileErr)
-					if compiled != nil || !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit || diagnostic.Path() != "opaque-cumulative.xsd" || diagnostic.Line() != 1 || diagnostic.Column() != 158 {
-						t.Fatalf("Compile() = %v, %v; want schema parse/limit at opaque-cumulative.xsd:1:158", compiled, compileErr)
-					}
-					return
-				}
-				if compileErr != nil || compiled == nil {
-					t.Fatalf("Compile() = %v, %v; want accepted cumulative boundary", compiled, compileErr)
-				}
-				mustValidate(t, compiled, `<r>text</r>`)
-			})
-		}
-	})
-
 	nodeSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:appinfo><payload/></xs:appinfo></xs:annotation></xs:schema>`
 	_, err = compileSources(schema.Options{MaxSchemaInstantiatedNodes: 3}, []source.Source{source.Bytes("schema.xsd", []byte(nodeSchema))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)

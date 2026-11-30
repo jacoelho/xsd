@@ -840,9 +840,7 @@ instance validation, and formatting share one `Reader` contract:
   of the calling code, and the public API rejects it earlier (session misuse,
   option normalisation). A limit and an unsupported feature never classify
   the same error, so their order in a mapping decides nothing. Consumers do not re-check
-  limits already handed to the reader; `internal/schema` owns only the
-  cross-token measure the reader cannot see, character data accumulated in one
-  element under `MaxSchemaTokenBytes`.
+  limits already handed to the reader.
 - The reader owns document topology. It rejects a second root, an end tag
   with no open element and a duplicate expanded attribute name before a
   consumer acts on the token, so consumers keep no check of their own and

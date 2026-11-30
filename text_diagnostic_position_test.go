@@ -56,22 +56,6 @@ func TestElementOnlyTextDiagnosticLocatedAtFirstNonWhitespaceCharacter(t *testin
 	}
 }
 
-func TestSchemaTextLimitDiagnosticLocatedAtFirstTextByte(t *testing.T) {
-	for _, lineBreak := range []string{"\n", "\r", "\r\n"} {
-		head := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>` + strings.Repeat("a", 50) + "<!--c-->"
-		schema := head + lineBreak + strings.Repeat("b", 50) + `</xs:documentation></xs:annotation></xs:schema>`
-		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTokenBytes: 80}, xsd.Bytes("limit.xsd", []byte(schema)))
-		leaves := xsderrors.Flatten(err)
-		if len(leaves) != 1 {
-			t.Fatalf("%q: diagnostics = %v, want one", lineBreak, leaves)
-		}
-		diagnostic, ok := errors.AsType[*xsderrors.Error](leaves[0])
-		if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit || diagnostic.Line() != 1 || diagnostic.Column() != len(head)+1 {
-			t.Fatalf("%q: error = %v, want %s at 1:%d", lineBreak, err, xsderrors.CodeSchemaLimit, len(head)+1)
-		}
-	}
-}
-
 func TestSchemaTextDiagnosticLocatedAtFirstNonWhitespaceCharacter(t *testing.T) {
 	const head = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"><xs:sequence>`
 	for _, test := range []struct {

@@ -3,7 +3,6 @@ package schema
 import (
 	"encoding/xml"
 	"io"
-	"strconv"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
@@ -25,7 +24,6 @@ type typedSchemaParseFrame struct {
 	namespace xmlstream.Handle
 	syntax    schemaSyntaxNode
 	orders    childOrderState
-	textBytes int64
 	content   childContent
 	placement schemaElementPlacement
 	opaque    bool
@@ -165,9 +163,6 @@ func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 	case xmlstream.KindEnd:
 		return s.end()
 	case xmlstream.KindCharData:
-		if err := s.chars(tok.Data, tok.Line, tok.Column); err != nil {
-			return err
-		}
 		if node := s.firstTextNode(tok.Data); node != nil {
 			node.text.line, node.text.column = s.parser.ContentPos()
 		}
@@ -512,20 +507,6 @@ func rejectInvalidSchemaTextTyped(n *schemaNode) error {
 	if n.HasNonWhitespaceText() {
 		path, line, column := n.textLocation()
 		return xsderrors.WithLocation(path, line, column, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:"+diagnostictext.Quote(n.local)+" cannot contain text", nil))
-	}
-	return nil
-}
-
-func (s *typedSchemaParseState) chars(t []byte, line, col int) error {
-	if len(s.stack) == 0 {
-		return nil
-	}
-	last := len(s.stack) - 1
-	s.stack[last].textBytes += int64(len(t))
-	// The reader enforces per-token bytes; only text accumulated across
-	// tokens within one element is invisible to it.
-	if limit := s.limits.MaxSchemaTokenBytes; limit > 0 && s.stack[last].textBytes > limit {
-		return schemaParseAt(line, col, xsderrors.CodeSchemaLimit, "MaxSchemaTokenBytes="+strconv.FormatInt(limit, 10)+" exceeded: schema element character data too large", nil)
 	}
 	return nil
 }

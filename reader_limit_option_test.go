@@ -149,24 +149,25 @@ func TestSchemaTokenLimitBoundaries(t *testing.T) {
 	}
 }
 
-// Character data split across text tokens is invisible to the reader's
-// per-token limit; the schema measures it per element.
-func TestSchemaTokenLimitCountsAccumulatedText(t *testing.T) {
-	doc := func(body string) string {
-		return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>` + body + `</xs:documentation></xs:annotation></xs:schema>`
+func TestSchemaTokenLimitBoundsEachTextTokenNotTheirSum(t *testing.T) {
+	const open = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`
+	var indented strings.Builder
+	indented.WriteString(open)
+	for i := range 40 {
+		indented.WriteString("\n          " + `<xs:element name="e` + strconv.Itoa(i) + `" type="xs:string"/>`)
 	}
-	// The limit sits above every start tag so only the text decides.
-	const half, limit = 100, 150
-	text := strings.Repeat("a", half)
-	for _, part := range []string{text, `<![CDATA[` + text + `]]>`} {
-		if err := compileSchemaAt(doc(part), limit); err != nil {
-			t.Fatalf("one half at limit %d: %v", limit, err)
-		}
+	indented.WriteString("\n</xs:schema>")
+	text := strings.Repeat("a", 100)
+	tests := map[string]string{
+		"white space between children": indented.String(),
+		"text tokens of one element":   open + `<xs:annotation><xs:documentation>` + text + `<![CDATA[` + text + `]]>` + text + `</xs:documentation></xs:annotation></xs:schema>`,
 	}
-	both := doc(text + `<![CDATA[` + text + `]]>`)
-	requireSchemaTokenLimit(t, compileSchemaAt(both, limit), limit)
-	if err := compileSchemaAt(both, 2*half); err != nil {
-		t.Fatalf("accumulated text at limit %d: %v", 2*half, err)
+	for name, src := range tests {
+		t.Run(name, func(t *testing.T) {
+			if err := compileSchemaAt(src, 256); err != nil {
+				t.Fatalf("schema whose longest token is under 256 bytes: %v", err)
+			}
+		})
 	}
 }
 
