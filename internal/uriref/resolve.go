@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// ErrOpaqueBase is returned when a relative path cannot be resolved against
-// a non-hierarchical base URI.
+// ErrOpaqueBase is returned when a non-empty relative path cannot be resolved
+// against a non-hierarchical base URI.
 var ErrOpaqueBase = errors.New("relative URI reference cannot be resolved against an opaque base")
 
 // Parts is the parsed component view of a validated Reference. Presence flags
@@ -30,9 +30,12 @@ func (r Reference) Parts() Parts {
 }
 
 // Resolve resolves ref against base using the validating RFC 2396 section 5.2
-// algorithm. It retains excess leading ".." segments, as shown in RFC 2396
-// Appendix C, and does not normalize dot segments in absolute-path or
-// scheme-bearing references. Resolve fails only with ErrOpaqueBase.
+// algorithm with the repairs that I-058 in docs/spec/INTERPRETATIONS.md lists.
+// One of them changes an RFC 2396 Appendix C result: a reference with an empty
+// path keeps the base path, so "?y" against "http://a/b/c/d;p?q" is
+// "http://a/b/c/d;p?y". It retains excess leading ".." segments, as shown in
+// RFC 2396 Appendix C, and does not normalize dot segments in absolute-path
+// or scheme-bearing references. Resolve fails only with ErrOpaqueBase.
 func Resolve(base, ref Reference) (Reference, error) {
 	b := base.Parts()
 	r := ref.Parts()
@@ -52,16 +55,10 @@ func Resolve(base, ref Reference) (Reference, error) {
 		return compose(r)
 	}
 	switch {
-	case opaque(b):
-		if r.Path != "" {
-			return Reference{}, ErrOpaqueBase
-		}
-		// RFC 2396 permits relative resolution only for hierarchical bases.
-		// Query-only references are retained as a narrow XML Base extension,
-		// preserving the opaque path while replacing its query.
-		r.Path = b.Path
 	case r.Path == "":
 		r.Path = b.Path
+	case opaque(b):
+		return Reference{}, ErrOpaqueBase
 	default:
 		r.Path = resolvePath(b, r.Path)
 	}

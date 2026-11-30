@@ -3420,3 +3420,177 @@ definition that nothing references, the built-in keeps the name, and a second
 declaration of the name is a duplicate.
 
 Cases: `project/composition/builtin-type-redeclaration/*`.
+
+## I-058 — URI composition is RFC 2396 section 5.2 with a closed list of repairs
+
+**Status:** referenced-standard exception, of the kind
+[I-020](#i-020--xml-name-characters-follow-the-fifth-edition) is for XML
+names. The
+[referenced-standard boundaries](SOURCES.md#referenced-standard-boundaries)
+pin RFC 2396 for URI references. Composing a reference with a base departs
+from the steps of
+[RFC 2396 §5.2](https://www.rfc-editor.org/rfc/rfc2396#section-5.2) in the
+five repairs listed here and in nothing else.
+
+`internal/uriref.Resolve` composes each `xml:base` value with the base in
+scope, and each `schemaLocation` with the base that results. Each repair is
+the rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986), whose
+[Appendix D.2](https://www.rfc-editor.org/rfc/rfc3986#appendix-D.2) says its
+algorithm was rewritten to "fix the following issues" of RFC 2396:
+
+1. **A reference with an empty path keeps the base path.** A reference that
+   has a query and no scheme, authority or path keeps the whole base path and
+   takes its own query: `?y` against `http://a/b/c/d;p?q` is
+   `http://a/b/c/d;p?y`. RFC 2396 step 6 merges it as a relative path, and
+   its Appendix C.1 gives `http://a/b/c/?y`. RFC 3986 §5.2.2 sets
+   `T.path = Base.path`, §5.4.1 gives `"?y" = "http://a/b/c/d;p?y"`, and D.2
+   lists: "Restored the behavior of [RFC1808] where, if the reference contains
+   an empty path and a defined query component, the target URI inherits the
+   base URI's path component." The base path is whatever follows the scheme
+   and authority, so the repair needs no hierarchy: `?new` against
+   `urn:root?old` is `urn:root?new`, and `xml:base="?y"` in a schema with
+   the local name `schemas/root.xsd` gives a custom resolver the base
+   `schemas/root.xsd?y`.
+2. **A slash joins a relative path to an authority whose path is empty.** `g`
+   against `http://a` is `http://a/g`. RFC 2396 step 6a copies nothing from
+   an empty base path, so steps 6b and 7 give `http://ag`, another authority.
+   RFC 3986 §5.2.3 returns "a string consisting of "/" concatenated with the
+   reference's path", and D.2 lists: "[RFC2396] section 5.2, step 6a, failed
+   to account for a base URI with no path."
+3. **A path without an authority does not begin with two slashes.** `y`
+   against `file:/.//x` is `file:/.//y`. RFC 2396 step 6c removes the `./`
+   and step 7 gives `file://y`, which reads `y` as an authority. The repair
+   writes `/.` before such a path. RFC 3986 §3.3: "When authority is not
+   present, the path cannot begin with two slash characters ("//")."
+4. **A relative path does not read as a scheme or an authority.** `0` against
+   `x/../a:/` is `./a:/0`, and against `.///` it is `.///0`. RFC 2396 steps
+   6c to 6f leave `a:/0`, which reads `a` as a scheme, and `//0`, which
+   reads `0` as an authority. The repair writes `./` before such a path.
+   RFC 3986 §4.2: "A path segment that contains a colon character (e.g.,
+   "this:that") cannot be used as the first segment of a relative-path
+   reference, as it would be mistaken for a scheme name. Such a segment must
+   be preceded by a dot-segment (e.g., "./this:that") to make a relative-path
+   reference." The case arises only against a base that is itself relative,
+   which RFC 2396 §5.1 does not provide for: a source name may be a relative
+   reference, and the same steps compose with it.
+5. **A reference without a path or a query names the base in scope.** An
+   `xml:base` that is empty or only a fragment leaves the base as it is, and
+   an empty `schemaLocation` names the document at that base: under
+   `xml:base="sub/types.xsd"`, `<xs:include schemaLocation=""/>` includes
+   `sub/types.xsd`. RFC 2396 step 2 calls such a reference "a reference to
+   the current document", which is the including document whatever
+   `xml:base` is in scope. RFC 3986 §5.2.2 resolves it as it does any
+   reference, to the base without its fragment; D.2 lists: "The
+   determination is now based on comparison to the base URI after
+   transforming a reference to absolute form, rather than on the format of
+   the reference itself."
+   [XML Base Second Edition §4.4](https://www.w3.org/TR/2009/REC-xmlbase-20090128/#same-document)
+   says that `xml:base=""` "does not reset the base URI to that of the
+   containing document".
+
+D.2 has no entry for repairs 3 and 4. They keep a composed reference parsing
+into the scheme and authority that steps 3 and 4 of RFC 2396 §5.2 say it
+inherits from the base, which the RFC 2396 grammar already requires: a
+`net_path` begins `//`, and a `rel_segment` holds no colon.
+
+**What is not adopted.** RFC 3986 is not the composition algorithm, and
+nothing else of it is taken:
+
+- Dot segments are removed as RFC 2396 removes them. Excess `..` segments
+  stay, so `../../../g` is `http://a/../g` where RFC 3986 gives
+  `http://a/g`, and the path of an absolute-path, network-path or
+  scheme-bearing reference is not normalised, so `/./g` is `http://a/./g`.
+  Both are the RFC 2396 Appendix C.2 results.
+- A reference that repeats the scheme of its base stays absolute: `http:g`
+  is `http:g`, the result both RFCs give a validating parser, not the
+  backwards-compatible `http://a/b/c/g`.
+- The grammar of a reference stays RFC 2396 as amended by RFC 2732
+  ([I-051](#i-051--a-bare-empty-authority-is-an-anyuri)).
+- [XML Base erratum E04](https://www.w3.org/2001/06/xmlbase-errata) is a
+  proposal of 2006, not an approved erratum. Repair 5 agrees with its
+  clarification of `xml:base=""` and `xml:base="#frag"`; its switch of the
+  reference definition to RFC 3986 and its redescription of the attribute
+  value are not adopted, and neither is XML Base Second Edition (2009), which
+  made them.
+
+**Opaque bases.** A base such as `urn:root` has no hierarchy. Repairs 1 and
+5 apply to it, since neither reads one. A reference with a non-empty relative
+path cannot be composed with it:
+[RFC 2396 §5](https://www.rfc-editor.org/rfc/rfc2396#section-5) says
+"documents can only make use of relative URI when their base URI fits within
+the `<hier_part>` syntax". A custom resolver then receives an empty base, and
+the built-in backend finds the location unavailable
+([I-053](#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
+A network-path or absolute-path reference composes by steps 4, 5 and 7, which
+read no base path: `//example.test/a` against `urn:root` is
+`urn://example.test/a`.
+
+**Why these repairs.** Walking the
+[processor tie-break](#processor-tie-break):
+
+- The specification text does not decide. Structures says nothing on how a
+  `schemaLocation` is resolved: it does not mention RFC 2396, a base URI or
+  `xml:base`.
+  [XML Base 2001 §3](https://www.w3.org/TR/2001/REC-xmlbase-20010627/#syntax)
+  reads an `xml:base` value "as a URI Reference as defined in RFC 2396", and
+  RFC 2396 §5.2 presents its steps as "an example algorithm". Applied as
+  written they give `http://ag` (repair 2) and `file://y` (repair 3), so the
+  steps are not the rule as they stand, and the text does not say which other
+  results are defects.
+- No adopted correction covers it, and no accepted W3C test-suite expectation
+  turns on it: no `schemaLocation` in the suite holds a query, and no schema
+  document of the suite carries an `xml:base`.
+- The measured processors disagree on repair 1, so Xerces-J decides it, and
+  .NET and libxml2 agree with it. Xerces-J also applies repair 2. On repair 5
+  only libxml2 has a result, as the others do not apply `xml:base` to a schema
+  document; libxml2 alone is weak evidence.
+
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+
+- **A query-only `schemaLocation`.** `main.xsd` holds
+  `<xs:include schemaLocation="?v=2"/>` and
+  `<xs:element name="root" type="T"/>`; beside it a file named
+  `main.xsd?v=2` defines `T` with the enumeration value `keeps-path`, and a
+  file named `?v=2` defines it with `drops-segment`. .NET keeps the base
+  path: it reads `main.xsd` again and reports "The global element 'root' has
+  already been declared". libxml2 keeps the base path: it loads the file named
+  `main.xsd?v=2` and accepts `<root>keeps-path</root>`. xmlschema joins a
+  location onto the directory of the including document, loads the file named
+  `?v=2` and accepts `<root>drops-segment</root>`. The Xerces-J adapter
+  reports the reference blocked, because its closure check resolves the
+  location with `java.net.URL`, which names the directory. Measured by a
+  diagnostic probe without that check, Xerces-J keeps the base path: it reads
+  `main.xsd` again under the name `main.xsd?v=2` and reports
+  sch-props-correct.2 for `root`.
+- **Xerces-J `XMLEntityManager.expandSystemId`**, the function that resolves
+  a location, by the same probe: `?y` against `http://a/b/c/d;p?q` is
+  `http://a/b/c/d;p?y`, `?y` against `http://a` is `http://a?y`, `?new`
+  against `urn:root?old` is `urn:root?new`, and `g` against `http://a` is
+  `http://a/g`. It keeps `http://a/../g` and `http://a/./g` as RFC 2396
+  Appendix C.2 gives them. It does not apply repair 3 (`file://y`), and it
+  composes a relative path with an opaque base (`child` against `urn:root`
+  is `urn:child`).
+- **`xml:base` on a schema document.** Xerces-J, .NET and xmlschema do not
+  apply it: with `xml:base="sub/"` on the `schema` element or on the
+  `include`, each resolves `schemaLocation="types.xsd"` beside the including
+  document. libxml2 applies it, keeps the base path under a query-only
+  `xml:base` (with `xml:base="?v=2"` in scope an empty `schemaLocation`
+  loads the file named `main.xsd?v=2`), and behaves as repair 5 says.
+
+The corpus holds repair 5 where its harness can:
+`project/composition/xml-base-same-document/empty-base` and
+`project/composition/xml-base-same-document/fragment-base`. The measurement
+tool rejects the xmlschema row for an empty `schemaLocation`, whose message
+spells the location `file://.`, so that half of repair 5 has no corpus case;
+`TestQueryOnlyXMLBaseKeepsTheBasePathInTheGenericIdentity` in
+`internal/schema` holds it. Repairs 1 to 4 have no corpus witness. Corpus
+sources are files, and the built-in backend represents no local path with a
+query, so a query-only location is an unavailable hint under either reading
+of repair 1; repairs 2 to 4 need a base the file backend never produces. The
+table tests of `internal/uriref` hold all five: one checks every example of
+RFC 2396 Appendix C.1 and C.2 and names the one example a repair changes.
+
+An accepted W3C test-suite expectation that pins `http://a/b/c/?y`, or a
+measurement in which Xerces-J and .NET apply `xml:base` to a schema document
+and merge a query-only value at the last slash, would return repair 1 to the
+Appendix C.1 result.

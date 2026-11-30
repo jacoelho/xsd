@@ -364,3 +364,15 @@ project/composition/xml-base-empty-authority/root-base-bare	valid-root	dotnet	va
 project/composition/xml-base-empty-authority/root-base-bare	valid-root	libxml2	valid	
 project/composition/xml-base-empty-authority/root-base-bare	valid-root	xerces	valid	
 project/composition/xml-base-empty-authority/root-base-bare	valid-root	xmlschema	valid	
+project/composition/xml-base-same-document/empty-base	schema	dotnet	blocked	acquisition blocked: types.xsd
+project/composition/xml-base-same-document/empty-base	schema	libxml2	schema-valid	
+project/composition/xml-base-same-document/empty-base	schema	xerces	blocked	acquisition blocked: types.xsd (base empty-base.xsd)
+project/composition/xml-base-same-document/empty-base	schema	xmlschema	blocked	acquisition blocked: types.xsd | warning: Include schema failed: can't access to resource 'types.xsd': acquisition blocked: types.xsd
+project/composition/xml-base-same-document/empty-base	selected-value	libxml2	valid	
+project/composition/xml-base-same-document/empty-base	wrong-value	libxml2	invalid	empty-base-wrong-value.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'other' is not an element of the set {'intended'}.
+project/composition/xml-base-same-document/fragment-base	schema	dotnet	blocked	acquisition blocked: types.xsd
+project/composition/xml-base-same-document/fragment-base	schema	libxml2	schema-valid	
+project/composition/xml-base-same-document/fragment-base	schema	xerces	blocked	acquisition blocked: types.xsd (base fragment-base.xsd)
+project/composition/xml-base-same-document/fragment-base	schema	xmlschema	blocked	acquisition blocked: types.xsd | warning: Include schema failed: can't access to resource 'types.xsd': acquisition blocked: types.xsd
+project/composition/xml-base-same-document/fragment-base	selected-value	libxml2	valid	
+project/composition/xml-base-same-document/fragment-base	wrong-value	libxml2	invalid	fragment-base-wrong-value.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'other' is not an element of the set {'intended'}.

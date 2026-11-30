@@ -16,6 +16,9 @@ type SchemaSource struct {
 // consulted for every include and import that has a schemaLocation. location
 // is the schemaLocation value after whitespace normalization. base is the
 // referring document's source name with the xml:base values in scope applied.
+// An xml:base that is only a query keeps the path it is applied to:
+// xml:base="?v=2" in a document named "http://h/dir/main.xsd" gives
+// "http://h/dir/main.xsd?v=2" (I-058 in docs/spec/INTERPRETATIONS.md).
 // base is empty when an xml:base cannot be composed with it, for example a
 // relative xml:base in a document named by an opaque URI such as "urn:root".
 //

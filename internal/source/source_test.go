@@ -101,16 +101,28 @@ func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 	}
 }
 
-func TestReferenceBaseUsesRFC2396ForResolverAndFallback(t *testing.T) {
+func TestQueryOnlyXMLBaseKeepsThePathOfItsBase(t *testing.T) {
 	t.Parallel()
 
-	base, err := Bytes("http://a/b/c/d;p?q", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?y"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = "http://a/b/c/d;p?y"
-	if resolver := resolverBaseOf(t, base); resolver != want || base.fallback != want {
-		t.Fatalf("WithXMLBase() = resolver %q fallback %q, want %q", resolver, base.fallback, want)
+	local := filepath.Join("schemas", "root.xsd")
+	for _, tc := range []struct {
+		name, source, resolver, fallback string
+	}{
+		{name: "URI base", source: "http://a/b/c/d;p?q", resolver: "http://a/b/c/d;p?y", fallback: "http://a/b/c/d;p?y"},
+		{name: "URI base without a path", source: "http://a", resolver: "http://a?y", fallback: "http://a?y"},
+		{name: "opaque base", source: "urn:root?q", resolver: "urn:root?y", fallback: "urn:root?y"},
+		{name: "local base", source: local, resolver: local + "?y"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			base, err := Bytes(tc.source, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?y"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resolver := resolverBaseOf(t, base); resolver != tc.resolver || base.fallback != tc.fallback {
+				t.Fatalf("WithXMLBase(?y) = resolver %q fallback %q, want %q and %q", resolver, base.fallback, tc.resolver, tc.fallback)
+			}
+		})
 	}
 }
 

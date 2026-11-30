@@ -1919,7 +1919,7 @@ func TestEmptyIncludeLocationResolvesXMLBaseWithFileSource(t *testing.T) {
 	mustValidate(t, engine, `<from-child/>`)
 }
 
-func TestQueryOnlyXMLBaseUsesRFC2396ForGenericIdentity(t *testing.T) {
+func TestQueryOnlyXMLBaseKeepsTheBasePathInTheGenericIdentity(t *testing.T) {
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:test" xml:base="?y"><xs:include schemaLocation=""/></xs:schema>`
 	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="from-child"/></xs:schema>`
 	engine, err := schema.Compile(schema.Options{}, []source.Source{

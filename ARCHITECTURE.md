@@ -201,7 +201,11 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
 ### `internal/uriref`
 
 `internal/uriref` owns XSD 1.0 URI-reference validity after XLink escaping,
-fragment syntax, and raw-preserving RFC 2396 composition. `Reference.Raw` is the
+fragment syntax, and raw-preserving RFC 2396 composition. `Resolve` composes by
+RFC 2396 section 5.2 with the five repairs of
+[I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs);
+one changes an RFC 2396 Appendix C result, a reference with an empty path
+keeping the base path. `Reference.Raw` is the
 datatype value (`internal/value`) and custom-resolver spelling;
 `Reference.Escaped` is the spelling `internal/source` canonicalizes for source
 identity (`Key`) and for the built-in fallback, so the characters XLink
@@ -215,8 +219,9 @@ a URI base and for its key.
 a bare empty authority
 ([I-051](docs/spec/INTERPRETATIONS.md#i-051--a-bare-empty-authority-is-an-anyuri)).
 Every `Reference` that `WithoutFragment` or `Resolve` returns is one `Parse`
-accepts; `Resolve` fails only with `ErrOpaqueBase`, for a relative path against
-an opaque base (enforced by `FuzzResolveAdmittedFailsOnlyOpaqueBase`).
+accepts; `Resolve` fails only with `ErrOpaqueBase`, for a non-empty relative
+path against an opaque base (enforced by
+`FuzzResolveAdmittedFailsOnlyOpaqueBase`).
 
 ### `internal/schema`
 

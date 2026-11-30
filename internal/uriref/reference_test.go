@@ -128,25 +128,6 @@ func TestParseAndEscape(t *testing.T) {
 	}
 }
 
-func TestResolveRelativePathAgainstEmptyAuthorityPath(t *testing.T) {
-	t.Parallel()
-	base, err := Parse("http://a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ref, err := Parse("g")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolved, err := Resolve(base, ref)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := resolved.Raw(), "http://a/g"; got != want {
-		t.Fatalf("Resolve() = %q, want %q", got, want)
-	}
-}
-
 func TestEscapedEncodesTheCharactersXLinkExcludes(t *testing.T) {
 	t.Parallel()
 	const excluded = "<>\"{}|\\^`"
@@ -345,78 +326,146 @@ func FuzzResolveKeepsInheritedComponents(f *testing.F) {
 	})
 }
 
-func TestResolveRFC2396AppendixC(t *testing.T) {
+const (
+	appendixCBase = "http://a/b/c/d;p?q"
+	// The appendix writes "(current document)"; Resolve spells that document
+	// as its base.
+	appendixCCurrentDocument = appendixCBase
+)
+
+// rfc2396AppendixC holds every example of RFC 2396 Appendix C.1 and C.2 with
+// the result the appendix gives a validating parser.
+var rfc2396AppendixC = []struct{ ref, want string }{
+	{"g:h", "g:h"},
+	{"g", "http://a/b/c/g"},
+	{"./g", "http://a/b/c/g"},
+	{"g/", "http://a/b/c/g/"},
+	{"/g", "http://a/g"},
+	{"//g", "http://g"},
+	{"?y", "http://a/b/c/?y"},
+	{"g?y", "http://a/b/c/g?y"},
+	{"#s", appendixCCurrentDocument + "#s"},
+	{"g#s", "http://a/b/c/g#s"},
+	{"g?y#s", "http://a/b/c/g?y#s"},
+	{";x", "http://a/b/c/;x"},
+	{"g;x", "http://a/b/c/g;x"},
+	{"g;x?y#s", "http://a/b/c/g;x?y#s"},
+	{".", "http://a/b/c/"},
+	{"./", "http://a/b/c/"},
+	{"..", "http://a/b/"},
+	{"../", "http://a/b/"},
+	{"../g", "http://a/b/g"},
+	{"../..", "http://a/"},
+	{"../../", "http://a/"},
+	{"../../g", "http://a/g"},
+	{"", appendixCCurrentDocument},
+	{"../../../g", "http://a/../g"},
+	{"../../../../g", "http://a/../../g"},
+	{"/./g", "http://a/./g"},
+	{"/../g", "http://a/../g"},
+	{"g.", "http://a/b/c/g."},
+	{".g", "http://a/b/c/.g"},
+	{"g..", "http://a/b/c/g.."},
+	{"..g", "http://a/b/c/..g"},
+	{"./../g", "http://a/b/g"},
+	{"./g/.", "http://a/b/c/g/"},
+	{"g/./h", "http://a/b/c/g/h"},
+	{"g/../h", "http://a/b/c/h"},
+	{"g;x=1/./y", "http://a/b/c/g;x=1/y"},
+	{"g;x=1/../y", "http://a/b/c/y"},
+	{"g?y/./x", "http://a/b/c/g?y/./x"},
+	{"g?y/../x", "http://a/b/c/g?y/../x"},
+	{"g#s/./x", "http://a/b/c/g#s/./x"},
+	{"g#s/../x", "http://a/b/c/g#s/../x"},
+	{"http:g", "http:g"},
+}
+
+const (
+	repairEmptyPathKeepsBasePath   = "RFC 3986 section 5.2.2: a reference with an empty path keeps the base path"
+	repairSlashAfterAuthority      = "RFC 3986 section 5.2.3: a slash joins a relative path to an authority whose path is empty"
+	repairPathIsNotAnAuthority     = "RFC 3986 section 3.3: a path without an authority does not begin with two slashes"
+	repairRelativePathKeepsItsRole = "RFC 3986 section 4.2: a relative path does not read as a scheme or an authority"
+)
+
+// appendixCRepairs names the Appendix C examples that a repair recorded in
+// I-058 of docs/spec/INTERPRETATIONS.md answers differently.
+var appendixCRepairs = map[string]struct{ repair, want string }{
+	"?y": {repair: repairEmptyPathKeepsBasePath, want: "http://a/b/c/d;p?y"},
+}
+
+func TestResolveGivesRFC2396AppendixCExceptWhereARecordedRepairApplies(t *testing.T) {
 	t.Parallel()
-	base := mustParse(t, "http://a/b/c/d;p?q")
-	tests := []struct{ ref, want string }{
-		{"g:h", "g:h"},
-		{"g", "http://a/b/c/g"},
-		{"./g", "http://a/b/c/g"},
-		{"g/", "http://a/b/c/g/"},
-		{"/g", "http://a/g"},
-		{"//g", "http://g"},
-		{"?y", "http://a/b/c/d;p?y"},
-		{"?y#s", "http://a/b/c/d;p?y#s"},
-		{"g?y", "http://a/b/c/g?y"},
-		{"#s", "http://a/b/c/d;p?q#s"},
-		{"g#s", "http://a/b/c/g#s"},
-		{"g?y#s", "http://a/b/c/g?y#s"},
-		{";x", "http://a/b/c/;x"},
-		{"g;x", "http://a/b/c/g;x"},
-		{"g;x?y#s", "http://a/b/c/g;x?y#s"},
-		{".", "http://a/b/c/"},
-		{"./", "http://a/b/c/"},
-		{"..", "http://a/b/"},
-		{"../", "http://a/b/"},
-		{"../g", "http://a/b/g"},
-		{"../..", "http://a/"},
-		{"../../", "http://a/"},
-		{"../../g", "http://a/g"},
-		{"", "http://a/b/c/d;p?q"},
-		{"../../../g", "http://a/../g"},
-		{"../../../../g", "http://a/../../g"},
-		{"/./g", "http://a/./g"},
-		{"/../g", "http://a/../g"},
-		{"g.", "http://a/b/c/g."},
-		{".g", "http://a/b/c/.g"},
-		{"g..", "http://a/b/c/g.."},
-		{"..g", "http://a/b/c/..g"},
-		{"./../g", "http://a/b/g"},
-		{"./g/.", "http://a/b/c/g/"},
-		{"g/./h", "http://a/b/c/g/h"},
-		{"g/../h", "http://a/b/c/h"},
-		{"g;x=1/./y", "http://a/b/c/g;x=1/y"},
-		{"g;x=1/../y", "http://a/b/c/y"},
-		{"g?y/./x", "http://a/b/c/g?y/./x"},
-		{"g?y/../x", "http://a/b/c/g?y/../x"},
-		{"g#s/./x", "http://a/b/c/g#s/./x"},
-		{"g#s/../x", "http://a/b/c/g#s/../x"},
-		{"http:g", "http:g"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.ref, func(t *testing.T) {
-			t.Parallel()
-			got, err := Resolve(base, mustParse(t, tt.ref))
-			if err != nil || got.Raw() != tt.want {
-				t.Fatalf("Resolve(%q) = %q, %v; want %q", tt.ref, got.Raw(), err, tt.want)
+	base := mustParse(t, appendixCBase)
+	repaired := 0
+	for _, row := range rfc2396AppendixC {
+		got, err := Resolve(base, mustParse(t, row.ref))
+		if err != nil {
+			t.Errorf("Resolve(%q) error = %v", row.ref, err)
+			continue
+		}
+		repair, ok := appendixCRepairs[row.ref]
+		if !ok {
+			if got.Raw() != row.want {
+				t.Errorf("Resolve(%q) = %q, want the appendix result %q", row.ref, got.Raw(), row.want)
 			}
-		})
+			continue
+		}
+		repaired++
+		switch got.Raw() {
+		case row.want:
+			t.Errorf("Resolve(%q) = %q, the appendix result: the repair entry for it no longer deviates", row.ref, got.Raw())
+		case repair.want:
+		default:
+			t.Errorf("Resolve(%q) = %q, want %q (%s)", row.ref, got.Raw(), repair.want, repair.repair)
+		}
+	}
+	if repaired != len(appendixCRepairs) {
+		t.Errorf("%d of %d repair entries name an Appendix C example", repaired, len(appendixCRepairs))
 	}
 }
 
-func TestResolveOpaqueBasePolicy(t *testing.T) {
+func TestResolveAppliesEachRecordedRepairOutsideAppendixC(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ repair, base, ref, want string }{
+		{repairEmptyPathKeepsBasePath, appendixCBase, "?y#s", "http://a/b/c/d;p?y#s"},
+		{repairEmptyPathKeepsBasePath, "http://a", "?y", "http://a?y"},
+		{repairEmptyPathKeepsBasePath, "dir/main.xsd?q", "?y", "dir/main.xsd?y"},
+		{repairEmptyPathKeepsBasePath, "urn:root?old", "?new", "urn:root?new"},
+		{repairSlashAfterAuthority, "http://a", "g", "http://a/g"},
+		{repairSlashAfterAuthority, "http://a?q", "g/", "http://a/g/"},
+		{repairPathIsNotAnAuthority, "file:/.//x", "y", "file:/.//y"},
+		{repairPathIsNotAnAuthority, "/.//x", "y", "/.//y"},
+		{repairRelativePathKeepsItsRole, "x/../a:/", "0", "./a:/0"},
+		{repairRelativePathKeepsItsRole, ".///", "0", ".///0"},
+	} {
+		got, err := Resolve(mustParse(t, tc.base), mustParse(t, tc.ref))
+		if err != nil || got.Raw() != tc.want {
+			t.Errorf("Resolve(%q, %q) = %q, %v; want %q (%s)", tc.base, tc.ref, got.Raw(), err, tc.want, tc.repair)
+		}
+	}
+}
+
+func TestResolveAgainstAnOpaqueBaseFailsOnlyForANonEmptyRelativePath(t *testing.T) {
 	t.Parallel()
 	base := mustParse(t, "urn:root?old")
-	query, err := Resolve(base, mustParse(t, "?new"))
-	if err != nil || query.Raw() != "urn:root?new" {
-		t.Fatalf("Resolve(query) = %q, %v", query.Raw(), err)
+	for _, ref := range []string{"child", "child?new", "./", ".."} {
+		if got, err := Resolve(base, mustParse(t, ref)); !errors.Is(err, ErrOpaqueBase) {
+			t.Errorf("Resolve(%q) = %q, %v; want ErrOpaqueBase", ref, got.Raw(), err)
+		}
 	}
-	if _, resolveErr := Resolve(base, mustParse(t, "child")); !errors.Is(resolveErr, ErrOpaqueBase) {
-		t.Fatalf("Resolve(relative opaque) error = %v, want ErrOpaqueBase", resolveErr)
-	}
-	authority, err := Resolve(base, mustParse(t, "//example.test/a"))
-	if err != nil || authority.Raw() != "urn://example.test/a" {
-		t.Fatalf("Resolve(authority) = %q, %v", authority.Raw(), err)
+	for _, tc := range []struct{ ref, want string }{
+		{"", "urn:root?old"},
+		{"#s", "urn:root?old#s"},
+		{"?new", "urn:root?new"},
+		{"?new#s", "urn:root?new#s"},
+		{"/a", "urn:/a"},
+		{"//example.test/a", "urn://example.test/a"},
+		{"g:h", "g:h"},
+	} {
+		got, err := Resolve(base, mustParse(t, tc.ref))
+		if err != nil || got.Raw() != tc.want {
+			t.Errorf("Resolve(%q) = %q, %v; want %q", tc.ref, got.Raw(), err, tc.want)
+		}
 	}
 }
 

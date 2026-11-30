@@ -66,7 +66,6 @@ const (
 type resolverBase struct {
 	value     string
 	localPath string
-	query     resolverQuery
 	kind      resolverBaseKind
 }
 
@@ -490,12 +489,9 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 	if parts.HasScheme || parts.HasAuthority {
 		return uriResolverBase(reference)
 	}
+	query := resolverQuery{value: parts.Query, present: parts.HasQuery}
 	path := parts.Path
 	if path == "" {
-		query := base.query
-		if parts.HasQuery {
-			query = resolverQuery{value: parts.Query, present: true}
-		}
 		return localResolverBase(base.localPath, query)
 	}
 	if filepath.IsAbs(filepath.FromSlash(path)) {
@@ -508,7 +504,7 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 		path = filepath.Join(dir, filepath.FromSlash(path))
 	}
 	path = canonicalLocalReference(path, parts.Path)
-	return localResolverBase(path, resolverQuery{value: parts.Query, present: parts.HasQuery})
+	return localResolverBase(path, query)
 }
 
 func localResolverBase(path string, query resolverQuery) resolverBase {
@@ -520,7 +516,7 @@ func localResolverBase(path string, query resolverQuery) resolverBase {
 		return resolverBase{}
 	}
 	return resolverBase{
-		value: value, localPath: path, query: query, kind: resolverBaseLocal,
+		value: value, localPath: path, kind: resolverBaseLocal,
 	}
 }
 

@@ -216,9 +216,12 @@ func compileIncludes() (*xsd.Engine, error) {
 
 The resulting engine accepts `<root/>`. The map uses only `location`. A resolver
 for nested paths should also use `base`: the referring schema's source name with
-any `xml:base` in scope applied. `base` is empty when an `xml:base` cannot be
-composed with that name, for example a relative `xml:base` in a schema named
-`urn:root`.
+any `xml:base` in scope applied. An `xml:base` that is only a query keeps the
+path it is applied to: `xml:base="?v=2"` in a schema named
+`http://h/dir/main.xsd` gives `http://h/dir/main.xsd?v=2`
+([I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)).
+`base` is empty when an `xml:base` cannot be composed with that name, for
+example a relative `xml:base` in a schema named `urn:root`.
 
 Return `xsderrors.ErrSchemaNotFound` for a missing location to allow fallback
 resolution. Wrapping a miss, or joining only misses, also allows fallback. Any
