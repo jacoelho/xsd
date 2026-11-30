@@ -43,7 +43,7 @@ func (e *Error) Unwrap() error {
 	return e.Cause
 }
 
-// DocumentFailure values are stable causes for document-level state errors.
+// The exported sentinels are stable causes for document-level state errors.
 // They are deliberately neutral; consumers choose their public error codes.
 var (
 	ErrNoRoot               = errors.New("XML document has no root element")
@@ -78,8 +78,7 @@ const (
 	pendingEnd
 )
 
-// Namespace serials are nonzero. The reader owns the context store, so
-// checkpoints retain only serials and validate handles against that store.
+// Namespace serials are nonzero, so a zero matchedSerial records no match.
 type pendingEvent struct {
 	matchedSerial uint64
 	kind          pendingKind
@@ -362,7 +361,7 @@ func (r *Reader) CommitEnd(opaque Handle) error {
 	}
 	f := opaque.frame
 	if r.pending.kind == pendingEnd && r.pending.matchedSerial != 0 &&
-		r.pending.matchedSerial == f.serial && r.ns.store == f.store {
+		r.pending.matchedSerial == f.serial && f.owner == &r.ns {
 		// MatchEnd proved this exact top frame. Next and Start cannot mutate
 		// it while an end is pending; Reset and Detach clear the
 		// pending capability. Matching it therefore proves this pop is valid.
@@ -439,8 +438,8 @@ func (r *Reader) Complete() error {
 }
 
 // AttrValue returns the decoded, owned value of attr. It must be called while
-// attr's token is current. It returns ErrAttrValueSkipped for an ordinary
-// attribute when Config.SkipOrdinaryAttrValues is set. attr must be non-nil.
+// attr's token is current. It fails for an ordinary attribute when
+// Config.SkipOrdinaryAttrValues is set. attr must be non-nil.
 func (r *Reader) AttrValue(attr *Attr) (string, error) {
 	return attr.attrValue(&r.values)
 }

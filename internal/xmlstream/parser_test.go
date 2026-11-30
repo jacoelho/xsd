@@ -25,7 +25,7 @@ func (p *parserTestHarness) next() (Token, error) {
 }
 
 // attrValue reads attr through the production accessor; a skipped value yields
-// ErrAttrValueSkipped text so assertions fail visibly.
+// the accessor's error text so assertions fail visibly.
 func (p *parserTestHarness) attrValue(attr *Attr) string {
 	value, err := p.reader.AttrValue(attr)
 	if err != nil {

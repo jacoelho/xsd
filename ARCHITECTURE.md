@@ -788,8 +788,8 @@ exposes no root-package API. Success means the complete document was written.
 ### `internal/xmlstream`
 
 `internal/xmlstream` owns XML 1.0 tokenization, declaration and prolog policy,
-line-ending normalization and positions, namespace admission and retained
-contexts, duplicate-attribute detection, and document topology. Schema parsing,
+line-ending normalization and positions, namespace admission,
+duplicate-attribute detection, and document topology. Schema parsing,
 instance validation, and formatting share one `Reader` contract:
 
 - `Reader.Next` returns one reader-owned, borrowed, read-only token; start and
@@ -820,11 +820,12 @@ instance validation, and formatting share one `Reader` contract:
   `readerLimitOption`, `formatReaderLimitErr`) and report
   `<option>=<n> exceeded`, so a new limit fails the `exhaustive` lint in each
   consumer instead of degrading to a syntax error. Each consumer has one
-  reader-error mapping that classifies limits first: validate `streamError`,
-  schema `schemaStreamError`, format `readerError`. Each maps `IsMisuse` first to
+  reader-error mapping: validate `streamError`, schema `schemaStreamError`,
+  format `readerError`. Each maps `IsMisuse` first to
   `internal.invariant`: a reader lifecycle or configuration misuse is a defect
   of the calling code, and the public API rejects it earlier (session misuse,
-  option normalisation). Consumers do not re-check
+  option normalisation). A limit and an unsupported feature never classify
+  the same error, so their order in a mapping decides nothing. Consumers do not re-check
   limits already handed to the reader; `internal/schema` owns only the
   cross-token measure the reader cannot see, character data accumulated in one
   element under `MaxSchemaTokenBytes`.
@@ -1908,9 +1909,9 @@ graph preserves these ownership rules:
 - Adding document depth to the tokenizer was rejected: the `Reader` already
   owns topology, and lexical text origin supplies the outside-root fact.
 - Linear live namespace lookup was rejected because deep binding chains
-  amplify churn; a second authoritative map was rejected because retained
-  contexts need immutable history, so the active-prefix map is only a
-  projection.
+  amplify churn; a second authoritative map was rejected because the binding
+  chain is the undo log that restores a shadowed prefix when its element
+  closes, so the active-prefix map is only a projection of it.
 - Parser-mode-specific line counters were rejected because CR/CRLF positions
   would diverge; the byte stream owns positions and token modes own payload
   normalization.

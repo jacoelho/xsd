@@ -18,10 +18,6 @@ type binding struct {
 	Symbol uint32
 }
 
-type bindingStore struct {
-	bindings []binding
-}
-
 type stackFrame struct {
 	lexical     lexicalName
 	bindingMark int
@@ -32,12 +28,12 @@ type stackFrame struct {
 // stack owns nested XML namespace frames. Every admitted start returns the
 // capability required to close that exact frame.
 //
-// The bindings in store are authoritative and hold those of the open frames
-// in admission order. active and defaultHead are projections of the bindings
+// The bindings are authoritative and hold those of the open frames in
+// admission order. active and defaultHead are projections of the bindings
 // in scope, restored through PreviousSame; admission, rollback, pop, and Reset
 // update the bindings and both projections together.
 type stack struct {
-	store         *bindingStore
+	bindings      []binding
 	active        map[string]uint32
 	frames        []stackFrame
 	resolvedAttrs []xml.Name
@@ -74,7 +70,7 @@ func (s *stack) namespaceSymbol(uri string) uint32 {
 // frame identifies one admitted namespace frame. Its fields are intentionally
 // opaque so callers cannot synthesize ownership of a live frame.
 type frame struct {
-	store  *bindingStore
+	owner  *stack
 	serial uint64
 }
 
@@ -87,7 +83,7 @@ type Handle struct {
 
 // IsZero reports whether f identifies no admitted frame.
 func (f frame) IsZero() bool {
-	return f.store == nil && f.serial == 0
+	return f.owner == nil && f.serial == 0
 }
 
 // lexicalName is an XML name before namespace expansion.
@@ -188,7 +184,7 @@ func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
 	if frame.IsZero() {
 		return nil, errors.New("namespace frame is empty")
 	}
-	if len(s.frames) == 0 || s.store != frame.store {
+	if len(s.frames) == 0 || s != frame.owner {
 		return nil, errors.New("namespace frame is not owned by this stack")
 	}
 	current := &s.frames[len(s.frames)-1]
@@ -210,8 +206,7 @@ func (s *stack) depth() int {
 }
 
 func (s *stack) beginAdmission() int {
-	s.ensureStore()
-	return len(s.store.bindings)
+	return len(s.bindings)
 }
 
 func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
@@ -219,20 +214,20 @@ func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
 	if s.serial == 0 {
 		s.serial++
 	}
-	admitted := frame{store: s.store, serial: s.serial}
+	admitted := frame{owner: s, serial: s.serial}
 	s.frames = append(s.frames, stackFrame{
 		serial:      admitted.serial,
 		lexical:     lexical,
 		bindingMark: mark,
-		bindingEnd:  len(s.store.bindings),
+		bindingEnd:  len(s.bindings),
 	})
 	return admitted
 }
 
 func (s *stack) rollbackAdmission(mark int) {
-	s.restoreActiveBindings(mark, len(s.store.bindings))
-	clear(s.store.bindings[mark:])
-	s.store.bindings = s.store.bindings[:mark]
+	s.restoreActiveBindings(mark, len(s.bindings))
+	clear(s.bindings[mark:])
+	s.bindings = s.bindings[:mark]
 	s.clearAttributeAdmission()
 }
 
@@ -242,19 +237,13 @@ func (s *stack) pop() {
 	s.frames[i] = stackFrame{}
 	s.frames = s.frames[:i]
 	s.restoreActiveBindings(current.bindingMark, current.bindingEnd)
-	clear(s.store.bindings[current.bindingMark:])
-	s.store.bindings = s.store.bindings[:current.bindingMark]
-}
-
-func (s *stack) ensureStore() {
-	if s.store == nil {
-		s.store = new(bindingStore)
-	}
+	clear(s.bindings[current.bindingMark:])
+	s.bindings = s.bindings[:current.bindingMark]
 }
 
 func (s *stack) restoreActiveBindings(start, end int) {
 	for i := end - 1; i >= start; i-- {
-		current := s.store.bindings[i]
+		current := s.bindings[i]
 		if current.Prefix == "" {
 			s.defaultHead = current.PreviousSame
 			continue
@@ -379,9 +368,7 @@ func (s *stack) Reset(maxRetainedCap int) {
 	s.frames = resetRetainedReferences(s.frames, maxRetainedCap)
 	s.resolvedAttrs = resetRetainedReferences(s.resolvedAttrs, maxRetainedCap)
 	s.seen.resetRetained(maxRetainedCap)
-	if s.store != nil {
-		s.store.bindings = resetRetainedReferences(s.store.bindings, maxRetainedCap)
-	}
+	s.bindings = resetRetainedReferences(s.bindings, maxRetainedCap)
 	if s.activePeak > maxRetainedCap {
 		s.active = nil
 	} else {
@@ -415,7 +402,7 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 	if err != nil {
 		return err
 	}
-	if uint64(len(s.store.bindings)) >= uint64(math.MaxUint32) {
+	if uint64(len(s.bindings)) >= uint64(math.MaxUint32) {
 		return errors.New("namespace binding limit exceeded")
 	}
 	var previousSame uint32
@@ -427,13 +414,13 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 		}
 		previousSame = s.active[prefix]
 	}
-	s.store.bindings = append(s.store.bindings, binding{
+	s.bindings = append(s.bindings, binding{
 		Prefix:       prefix,
 		URI:          uri,
 		PreviousSame: previousSame,
 		Symbol:       s.namespaceSymbol(uri),
 	})
-	head := uint32(len(s.store.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
+	head := uint32(len(s.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
 	if prefix == "" {
 		s.defaultHead = head
 	} else {
@@ -480,13 +467,13 @@ func (s *stack) resolvePrefix(prefix string) (uri string, symbol uint32, ok bool
 	}
 	if prefix == "" {
 		if s.defaultHead != 0 {
-			b := &s.store.bindings[s.defaultHead-1]
+			b := &s.bindings[s.defaultHead-1]
 			return b.URI, b.Symbol, true
 		}
 		return "", s.noNamespace, true
 	}
 	if head, ok := s.active[prefix]; ok {
-		b := &s.store.bindings[head-1]
+		b := &s.bindings[head-1]
 		return b.URI, b.Symbol, true
 	}
 	return "", 0, false
@@ -501,8 +488,7 @@ func isLexicalNamespaceName(name xml.Name) bool {
 // IsExpandedNamespaceName reports whether name is an expanded xmlns
 // declaration name. It is valid after successful namespace admission. It
 // compares the reserved XMLNS namespace URI, so an ordinary attribute whose
-// prefix is bound to the relative namespace name "xmlns" remains ordinary;
-// IsLexicalNamespaceName must not be applied to expanded names.
+// prefix is bound to the relative namespace name "xmlns" remains ordinary.
 func IsExpandedNamespaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLNSNamespaceURI
 }

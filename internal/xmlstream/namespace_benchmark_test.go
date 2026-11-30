@@ -199,9 +199,9 @@ func BenchmarkNamespaceScratchLifecycle(b *testing.B) {
 	}
 }
 
-func newScratchOppFixture(b *testing.B, widths []int, failure string) scratchOppFixture {
+func newScratchOppFixture(b *testing.B, widths []int, failure string) *scratchOppFixture {
 	b.Helper()
-	fixture := scratchOppFixture{}
+	fixture := &scratchOppFixture{}
 	root := StartElement{Name: xml.Name{Local: "root"}, Attr: []Attr{
 		{Name: xml.Name{Space: "xmlns", Local: "p"}, value: scratchOppParentURI},
 		{Name: xml.Name{Space: "xmlns", Local: "q"}, value: scratchOppParentURI},
