@@ -5,7 +5,6 @@ import (
 
 	xsdSchema "github.com/jacoelho/xsd/internal/schema"
 	xsdValue "github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -152,7 +151,7 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 
 func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int) (bool, error) {
 	name := attr.Name
-	if name.Space == "" && name.Local != vocab.XMLNSPrefix {
+	if name.Space == "" {
 		return false, nil
 	}
 	if xmlstream.IsExpandedNamespaceName(name) {
