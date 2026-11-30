@@ -1,6 +1,7 @@
 package format
 
 import (
+	"errors"
 	"io"
 	"strings"
 	"unicode/utf8"
@@ -12,7 +13,7 @@ import (
 // invalidSpan reports a tape span that analysis should have rejected. Rendering
 // replays input the reader already accepted, so it never reports malformed XML.
 func invalidSpan(msg string) error {
-	return internalError("format: "+msg, nil)
+	return errors.New("format: " + msg)
 }
 
 func sourceNameSpan(input string, start, end int) (nameStart, nameEnd int) {

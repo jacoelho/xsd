@@ -45,7 +45,7 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/cmd/xmllint": allowProjectImports("", "xsderrors"),
 		module + "/cmd/xsdweb":  {},
 		module + "/tests": testOnlyImports(
-			"", "internal/corpus", "internal/format", "internal/schema", "internal/validate", "xsderrors"),
+			"", "internal/corpus", "internal/schema", "internal/validate", "xsderrors"),
 		module + "/tests/internal/compilework": allowProjectImports("", "xsderrors"),
 		module + "/tools/oracles/measure":      allowProjectImports("internal/corpus"),
 

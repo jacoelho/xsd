@@ -213,25 +213,22 @@ func TestFormatXMLPreservesWhitespaceOnlyText(t *testing.T) {
 	}
 }
 
-func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderTextAndPosition(t *testing.T) {
+func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderText(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name   string
-		input  string
-		kind   ErrorKind
-		text   string
-		line   int
-		column int
+		name  string
+		input string
+		text  string
 	}{
-		{name: "XML 1.1", input: `<?xml version="1.1"?><root/>`, kind: Unsupported, text: "XML version 1.1 is not supported", line: 1, column: 1},
-		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, kind: Unsupported, text: "xml input must be UTF-8", line: 1, column: 1},
-		{name: "utf16 bom", input: "\xFE\xFF<root/>", kind: Unsupported, text: "xml input must be UTF-8", line: 1, column: 1},
-		{name: "doctype first", input: `<!DOCTYPE root><root/>`, kind: Unsupported, text: "DTD declarations are not supported", line: 1, column: 1},
-		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", kind: Unsupported, text: "DTD declarations are not supported", line: 2, column: 1},
-		{name: "text entity", input: "<root>\n&x;</root>", kind: Unsupported, text: "unsupported entity reference", line: 2, column: 3},
-		{name: "attribute entity", input: "<root\na=\"&x;\"/>", kind: Unsupported, text: "unsupported entity reference", line: 2, column: 6},
-		{name: "colon entity name", input: "<root>\n&a:b;</root>", kind: Malformed, text: "invalid character entity", line: 2, column: 5},
+		{name: "XML 1.1", input: `<?xml version="1.1"?><root/>`, text: "XML version 1.1 is not supported"},
+		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, text: "xml input must be UTF-8"},
+		{name: "utf16 bom", input: "\xFE\xFF<root/>", text: "xml input must be UTF-8"},
+		{name: "doctype first", input: `<!DOCTYPE root><root/>`, text: "DTD declarations are not supported"},
+		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", text: "DTD declarations are not supported"},
+		{name: "text entity", input: "<root>\n&x;</root>", text: "unsupported entity reference"},
+		{name: "attribute entity", input: "<root\na=\"&x;\"/>", text: "unsupported entity reference"},
+		{name: "colon entity name", input: "<root>\n&a:b;</root>", text: "invalid character entity"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -239,45 +236,11 @@ func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderTextAndPosition(t *test
 
 			var out strings.Builder
 			err := XMLWithOptions(&out, tt.input, Options{})
-			failure, ok := errors.AsType[*Error](err)
-			if !ok || failure.Kind != tt.kind || err.Error() != tt.text {
-				t.Fatalf("XMLWithOptions() error = %v, want %s %q", err, tt.kind, tt.text)
-			}
-			if failure.Line != tt.line || failure.Column != tt.column {
-				t.Fatalf("XMLWithOptions() location = %d:%d, want %d:%d", failure.Line, failure.Column, tt.line, tt.column)
+			if err == nil || err.Error() != tt.text {
+				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.text)
 			}
 			if out.Len() != 0 {
 				t.Fatalf("XMLWithOptions() wrote %q before rejecting the input", out.String())
-			}
-		})
-	}
-}
-
-func TestFormatXMLLocatesLineStartFailuresAtColumnOne(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		input string
-		opts  Options
-		code  ErrorKind
-	}{
-		{name: "text outside root", input: "<r/>\nx", code: Malformed},
-		{name: "unclosed element", input: "<root>\n", code: Malformed},
-		{name: "input limit in prolog", input: "<!--a-->\n<r/>", opts: Options{MaxInputBytes: 9}, code: LimitExceeded},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var out strings.Builder
-			err := XMLWithOptions(&out, tt.input, tt.opts)
-			diagnostic, ok := errors.AsType[*Error](err)
-			if !ok || diagnostic.Kind != tt.code {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.code)
-			}
-			if diagnostic.Line != 2 || diagnostic.Column != 1 {
-				t.Fatalf("XMLWithOptions() location = %d:%d, want 2:1", diagnostic.Line, diagnostic.Column)
 			}
 		})
 	}
@@ -751,30 +714,14 @@ func TestFormatXMLRejectsEmptyAndUnclosedDocuments(t *testing.T) {
 	}
 }
 
-func TestFormatXMLLocatesEmptyDocumentAtFirstLineAndColumn(t *testing.T) {
-	t.Parallel()
-
-	var out strings.Builder
-	err := XMLWithOptions(&out, "", Options{})
-	diagnostic, ok := errors.AsType[*Error](err)
-	if !ok || diagnostic.Kind != Malformed {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, Malformed)
-	}
-	if diagnostic.Line != 1 || diagnostic.Column != 1 {
-		t.Fatalf("XMLWithOptions() location = %d:%d, want 1:1", diagnostic.Line, diagnostic.Column)
-	}
-}
-
 func TestFormatXMLRejectsTruncatedTrailingMarkup(t *testing.T) {
 	t.Parallel()
 	for _, suffix := range []string{`</`, `</root `, `<next `} {
 		t.Run(suffix, func(t *testing.T) {
 			t.Parallel()
 			var out strings.Builder
-			err := XMLWithOptions(&out, `<root/>`+suffix, Options{})
-			diagnostic, ok := errors.AsType[*Error](err)
-			if !ok || diagnostic.Kind != Malformed {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, Malformed)
+			if err := XMLWithOptions(&out, `<root/>`+suffix, Options{}); err == nil {
+				t.Fatal("XMLWithOptions() accepted truncated markup after the root")
 			}
 			if out.Len() != 0 {
 				t.Fatalf("XMLWithOptions() wrote %q before rejecting input", out.String())
@@ -800,16 +747,8 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{MaxNodes: 4})
-		diagnostic, ok := errors.AsType[*Error](err)
-		if !ok || diagnostic == nil {
-			t.Fatalf("error = %T %v, want format limit diagnostic", err, err)
-		}
-		if diagnostic.Kind != LimitExceeded || diagnostic.Line != 1 || diagnostic.Column != 18 {
-			t.Fatalf("diagnostic = %v, want format limit at 1:18", diagnostic)
-		}
-		cause := errors.Unwrap(diagnostic)
-		if cause == nil || cause.Error() != "XML node limit exceeded" {
-			t.Fatalf("cause = %v, want XML node limit exceeded", cause)
+		if err == nil || err.Error() != "XML node limit exceeded" {
+			t.Fatalf("error = %v, want XML node limit exceeded", err)
 		}
 		if out.Len() != 0 {
 			t.Fatalf("wrote %q before admitting the complete tape", out.String())
@@ -846,9 +785,6 @@ func TestFormatXMLWithOptionsRejectsOutputBytesAfterPartialWrite(t *testing.T) {
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
-	if diagnostic, ok := errors.AsType[*Error](err); !ok || diagnostic == nil {
-		t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
-	}
 	if !errors.Is(err, errFormatOutputLimit) {
 		t.Fatalf("XMLWithOptions() error = %v, want %v", err, errFormatOutputLimit)
 	}
@@ -857,7 +793,7 @@ func TestFormatXMLWithOptionsRejectsOutputBytesAfterPartialWrite(t *testing.T) {
 	}
 }
 
-func TestFormatXMLReportsEveryOutputLimitWithoutLocation(t *testing.T) {
+func TestFormatXMLReportsTheOutputLimitWhereverOutputIsCut(t *testing.T) {
 	t.Parallel()
 
 	const input = "<?pi data?>\n<root a=\"x &amp; y\">\n  <item>text &#x263A;</item>\n  <!-- c -->\n</root>"
@@ -867,18 +803,14 @@ func TestFormatXMLReportsEveryOutputLimitWithoutLocation(t *testing.T) {
 	}
 	for limit := int64(1); limit < int64(full.Len()); limit++ {
 		var out strings.Builder
-		err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit})
-		diagnostic, ok := errors.AsType[*Error](err)
-		if !ok || diagnostic.Kind != LimitExceeded {
-			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, LimitExceeded)
-		}
-		if diagnostic.Line != 0 || diagnostic.Column != 0 {
-			t.Fatalf("MaxOutputBytes=%d: location = %d:%d, want none", limit, diagnostic.Line, diagnostic.Column)
+		const want = "XML formatted output byte limit exceeded"
+		if err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit}); err == nil || err.Error() != want {
+			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, want)
 		}
 	}
 }
 
-func TestFormatRenderReportsUnreadableTapeAsInternalInvariant(t *testing.T) {
+func TestFormatRenderRejectsAnUnreadableTape(t *testing.T) {
 	t.Parallel()
 
 	const input = "<r><!-- c --></r>"
@@ -899,10 +831,8 @@ func TestFormatRenderReportsUnreadableTapeAsInternalInvariant(t *testing.T) {
 				input: input,
 				tape:  []formatEvent{{start: 0, end: 3, kind: xmlstream.KindStart}, tt.event},
 			}
-			err := f.format()
-			diagnostic, ok := errors.AsType[*Error](err)
-			if !ok || diagnostic.Kind != Internal {
-				t.Fatalf("format() error = %v, want an internal invariant", err)
+			if err := f.format(); err == nil || !strings.HasPrefix(err.Error(), "format") {
+				t.Fatalf("format() error = %v, want a report of the unreadable tape", err)
 			}
 		})
 	}
@@ -1016,11 +946,8 @@ func TestFormatXMLReturnsEveryWriterFailureUnchanged(t *testing.T) {
 			for n := 1; n <= counter.calls; n++ {
 				w, _ := shape.writer(n)
 				err := XMLWithOptions(w, input, Options{})
-				if !errors.Is(err, writeErr) {
-					t.Fatalf("XMLWithOptions() failing write %d of %d: error = %v, want %v", n, counter.calls, err, writeErr)
-				}
-				if diagnostic, ok := errors.AsType[*Error](err); ok {
-					t.Fatalf("XMLWithOptions() failing write %d of %d: diagnostic %q, want the writer error", n, counter.calls, diagnostic.Kind)
+				if err != writeErr { //nolint:errorlint // The contract is the writer's error itself, not a wrapper of it.
+					t.Fatalf("XMLWithOptions() failing write %d of %d: error = %v, want %v itself", n, counter.calls, err, writeErr)
 				}
 			}
 		})
@@ -1034,13 +961,6 @@ func TestFormatXMLWithOptionsRejectsInputBytesAfterSniff(t *testing.T) {
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
-	var xerr *Error
-	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
-	}
-	if xerr.Kind != LimitExceeded {
-		t.Fatalf("XMLWithOptions() code = %q, want %q", xerr.Kind, LimitExceeded)
-	}
 	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitInputBytes {
 		t.Fatalf("XMLWithOptions() error = %v, want input limit", err)
 	}
@@ -1050,10 +970,6 @@ func TestFormatBoundsTheAttributesOfOneStartTagByTheTokenLimit(t *testing.T) {
 	var out strings.Builder
 	input := "<a" + strings.Repeat(` x=""`, 100_000) + "/>"
 	err := XMLWithOptions(&out, input, Options{})
-	diagnostic, ok := errors.AsType[*Error](err)
-	if !ok || diagnostic.Kind != LimitExceeded {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, LimitExceeded)
-	}
 	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitTokenBytes {
 		t.Fatalf("XMLWithOptions() error = %v, want the token limit", err)
 	}
@@ -1077,11 +993,7 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := XMLWithOptions(io.Discard, tt.input, tt.opts)
-			var xerr *Error
-			if !errors.As(err, &xerr) || xerr.Kind != LimitExceeded {
-				t.Fatalf("XMLWithOptions() error = %v, want %s", err, LimitExceeded)
-			}
-			if !strings.Contains(err.Error(), tt.option) {
+			if err == nil || !strings.Contains(err.Error(), tt.option) {
 				t.Fatalf("error %q does not name %s", err, tt.option)
 			}
 		})
@@ -1092,22 +1004,23 @@ func TestFormatXMLWithOptionsRejectsNegativeLimits(t *testing.T) {
 	tests := []struct {
 		name string
 		opts Options
+		want string
 	}{
-		{name: "depth", opts: Options{MaxDepth: -1}},
-		{name: "nodes", opts: Options{MaxNodes: -1}},
-		{name: "input", opts: Options{MaxInputBytes: -1}},
-		{name: "output", opts: Options{MaxOutputBytes: -1}},
-		{name: "token", opts: Options{MaxTokenBytes: -1}},
+		{name: "depth", opts: Options{MaxDepth: -1}, want: "MaxDepth cannot be negative"},
+		{name: "nodes", opts: Options{MaxNodes: -1}, want: "MaxNodes cannot be negative"},
+		{name: "input", opts: Options{MaxInputBytes: -1}, want: "MaxInputBytes cannot be negative"},
+		{name: "output", opts: Options{MaxOutputBytes: -1}, want: "MaxOutputBytes cannot be negative"},
+		{name: "token", opts: Options{MaxTokenBytes: -1}, want: "MaxTokenBytes cannot be negative"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
 			err := XMLWithOptions(&out, `<root/>`, tt.opts)
-			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
+			if err == nil || err.Error() != tt.want {
+				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.want)
 			}
-			if diagnostic, ok := errors.AsType[*Error](err); !ok || diagnostic == nil {
-				t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
+			if out.Len() != 0 {
+				t.Fatalf("XMLWithOptions() wrote %q under a rejected option", out.String())
 			}
 		})
 	}
@@ -1157,35 +1070,6 @@ func TestFormatXMLRejectsExcessiveDepth(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "MaxDepth") {
 		t.Fatalf("XMLWithOptions() error = %v", err)
-	}
-}
-
-func TestFormatXMLReportsLine(t *testing.T) {
-	var out strings.Builder
-	err := XMLWithOptions(&out, "<root>\n  <a></root>", Options{})
-	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
-	}
-
-	var xerr *Error
-	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error type = %T, want *Error", err)
-	}
-	if xerr.Line != 2 {
-		t.Fatalf("Line = %d, want 2", xerr.Line)
-	}
-}
-
-func TestFormatXMLUsesBufferedCharacterFailurePosition(t *testing.T) {
-	t.Parallel()
-	var out strings.Builder
-	err := XMLWithOptions(&out, "<root>\nabcdefgh\x01</root>", Options{})
-	var xerr *Error
-	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error = %T %v, want *Error", err, err)
-	}
-	if xerr.Line != 2 || xerr.Column != 9 {
-		t.Fatalf("XMLWithOptions() location = %d:%d, want 2:9", xerr.Line, xerr.Column)
 	}
 }
 
@@ -1240,9 +1124,8 @@ func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 	for _, input := range []string{`&#32;<root/>`, `<root/>&#x20;`, " \t&#9;\n<root/>"} {
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{})
-		diagnostic, ok := errors.AsType[*Error](err)
-		if !ok || diagnostic.Kind != Malformed || out.Len() != 0 {
-			t.Fatalf("XML(%q) = %v, output %q; want malformed and no output", input, err, out.String())
+		if err == nil || !strings.Contains(err.Error(), "reference outside") || out.Len() != 0 {
+			t.Fatalf("XML(%q) = %v, output %q; want a reference outside the root rejected with no output", input, err, out.String())
 		}
 	}
 }
@@ -1259,10 +1142,6 @@ func TestFormatXMLPreservesInnerReferences(t *testing.T) {
 func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 	var out strings.Builder
 	err := XMLWithOptions(&out, `<r>&;</r>`, Options{})
-	diagnostic, ok := errors.AsType[*Error](err)
-	if !ok || diagnostic.Kind != Malformed {
-		t.Fatalf("XMLWithOptions() error = %v, want malformed", err)
-	}
 	if err == nil {
 		t.Fatal("XMLWithOptions() accepted empty entity reference")
 	}
@@ -1271,22 +1150,21 @@ func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 	}
 }
 
-func TestFormatReportsAnAttributeLimitAsInternalAndKeepsTheReaderError(t *testing.T) {
+func TestFormatReportsAnAttributeLimitAsItsOwnDefectAndKeepsTheReaderError(t *testing.T) {
 	t.Parallel()
 
 	cause := errors.New("reader error")
-	err := formatReaderLimitErr(xmlstream.LimitAttrs, 1, 1, cause, Options{})
-	failure, ok := errors.AsType[*Error](err)
-	if !ok || failure.Kind != Internal || !errors.Is(err, cause) {
-		t.Errorf("error = %v, want an internal failure wrapping the reader error", err)
+	err := formatReaderLimitErr(xmlstream.LimitAttrs, cause, Options{})
+	if err == nil || err.Error() != "format reader has no attribute limit: reader error" || !errors.Is(err, cause) {
+		t.Errorf("error = %v, want the missing attribute limit named and the reader error wrapped", err)
 	}
 }
 
-func TestReaderErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
+func TestReaderErrorReportsReaderMisuseAsMisuse(t *testing.T) {
 	var reader xmlstream.Reader
-	err := readerError(&reader, reader.Complete(), Options{})
-	diagnostic, ok := errors.AsType[*Error](err)
-	if !ok || diagnostic.Kind != Internal {
-		t.Fatalf("error = %v, want an internal failure", err)
+	misuse := reader.Complete()
+	err := readerError(misuse, Options{})
+	if err == nil || !strings.HasPrefix(err.Error(), "xml reader lifecycle misuse: ") || !errors.Is(err, misuse) {
+		t.Fatalf("error = %v, want reader lifecycle misuse wrapping %v", err, misuse)
 	}
 }

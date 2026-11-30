@@ -32,8 +32,6 @@ type formatResponse struct {
 	Status responseStatus `json:"status"`
 	XML    string         `json:"xml,omitempty"`
 	Error  string         `json:"error,omitempty"`
-	Line   int            `json:"line,omitempty"`
-	Column int            `json:"column,omitempty"`
 }
 
 type validateResponse struct {
@@ -61,21 +59,15 @@ type validationAdapter struct {
 
 func formatXMLData(input string) formatResponse {
 	if input == "" {
-		return formatFailure("XML cannot be empty", 1, 1)
+		return formatFailure("XML cannot be empty")
 	}
 	if int64(len(input)) > maxXMLBytes {
-		return formatFailure(fmt.Sprintf("XML exceeds %s limit", byteLimit(maxXMLBytes)), 0, 0)
+		return formatFailure(fmt.Sprintf("XML exceeds %s limit", byteLimit(maxXMLBytes)))
 	}
 
 	var out strings.Builder
-	err := format.XMLWithOptions(&out, input, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
-	if err != nil {
-		resp := formatFailure(err.Error(), 0, 0)
-		if failure, ok := errors.AsType[*format.Error](err); ok {
-			resp.Line = failure.Line
-			resp.Column = failure.Column
-		}
-		return resp
+	if err := format.XMLWithOptions(&out, input, format.Options{MaxOutputBytes: maxFormattedXMLBytes}); err != nil {
+		return formatFailure(err.Error())
 	}
 	return formatResponse{Status: statusOK, XML: out.String()}
 }
@@ -133,8 +125,8 @@ func (a *validationAdapter) compile(xsdText string) (*xsd.Engine, error) {
 	return engine, nil
 }
 
-func formatFailure(message string, line, column int) formatResponse {
-	return formatResponse{Status: statusError, Error: message, Line: line, Column: column}
+func formatFailure(message string) formatResponse {
+	return formatResponse{Status: statusError, Error: message}
 }
 
 func validationFailure(message string) validateResponse {

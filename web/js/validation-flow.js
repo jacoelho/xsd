@@ -1,36 +1,35 @@
+// A valid document that could not be reformatted keeps its text and carries
+// the reason in formatError; no other flow has that field.
 export function runValidationFlow(xml, xsd, { validateXML, formatXML }) {
-  const result = validationResponse(() => validateXML(xml, xsd));
+  const result = checkedResponse(() => validateXML(xml, xsd), isValidationResponse, "validation");
   if (result.status !== "valid") {
     return { result, xml };
   }
-
-  try {
-    const formatted = parseResponse(formatXML(xml));
-    if (isFormatResponse(formatted) && formatted.status === "ok") {
-      return { result, xml: formatted.xml };
-    }
-  } catch (_) {
-    // Formatting is optional after successful validation.
+  const formatted = checkedResponse(() => formatXML(xml), isFormatResponse, "format");
+  if (formatted.status === "ok") {
+    return { result, xml: formatted.xml };
   }
-  return { result, xml };
+  return { result, xml, formatError: formatted.error };
 }
 
 export function isValidationFlow(flow) {
   return flow && typeof flow === "object" && !Array.isArray(flow) &&
-    typeof flow.xml === "string" && isValidationResponse(flow.result);
+    typeof flow.xml === "string" && isValidationResponse(flow.result) &&
+    (!Object.hasOwn(flow, "formatError") ||
+      flow.result.status === "valid" && typeof flow.formatError === "string" && flow.formatError !== "");
 }
 
-function validationResponse(validate) {
-  let result;
+function checkedResponse(call, isResponse, kind) {
+  let response;
   try {
-    result = parseResponse(validate());
+    response = parseResponse(call());
   } catch (err) {
     return { status: "error", error: `Invalid WASM response: ${err}` };
   }
-  if (isValidationResponse(result)) {
-    return result;
+  if (isResponse(response)) {
+    return response;
   }
-  return { status: "error", error: "Invalid WASM validation response" };
+  return { status: "error", error: `Invalid WASM ${kind} response` };
 }
 
 function isValidationResponse(result) {

@@ -779,9 +779,9 @@ Cross-module contracts:
 
 ### `internal/format`
 
-`internal/format` owns repository-internal XML formatting, its finite
-input, token, node, depth, and output bounds, and its failure vocabulary: one
-`format.Error` with a kind, a position and the failure text. It consumes
+`internal/format` owns repository-internal XML formatting and its finite
+input, token, node, depth, and output bounds. A failure is a plain error whose
+text is the whole report: it has no kind and no input position. It consumes
 `internal/xmlstream`, imports no `xsderrors`, is called by `cmd/wasmxsd`, and
 exposes no root-package API. Success means the complete document was written.
 
@@ -808,9 +808,10 @@ instance validation, and formatting share one `Reader` contract:
   over it is exhaustive with no lint suppression.
 - The reader owns the closed unsupported-feature classification
   (`UnsupportedFeatureOf`: DTD, non-UTF-8 encoding, XML version, undeclared
-  entity reference); Schema, instance, and format consumers map every feature in one
+  entity reference); schema and instance consumers map every feature in one
   exhaustive switch and own only the message text, so a new feature fails the
   `exhaustive` lint in each consumer instead of degrading to a syntax error.
+  Format returns the reader's text.
 - The reader owns the closed limit classification (`Limit`, `LimitOf`:
   input bytes, token bytes, attributes, depth); there is no separate
   depth kind. The reader bounds the attribute records of one start tag by
@@ -840,12 +841,13 @@ instance validation, and formatting share one `Reader` contract:
   consumer acts on the token, so consumers keep no check of their own and
   hold one frame for each open reader frame. `Reader.Complete`
   reports `DocumentNoRoot` or `DocumentUnclosedElements` at the reader position, and
-  every consumer renders it from `ErrorPos` in its single mapping, so schema,
-  format and validate locate a rootless or unclosed document identically.
+  schema and validate render it from `ErrorPos` in their single mapping, so
+  they locate a rootless or unclosed document identically. Format reports no
+  position.
 - The reader owns diagnostic positions: `Reader.ErrorPos` locates a reader
   error and `Reader.DiagnosticPos` a failure without a token, both with line
   and column at least 1. The reader's current position and an `Error`'s
-  position are unexported, so schema, validate, and format consumers locate a
+  position are unexported, so schema and validate consumers locate a
   reader failure only through these two methods, inside their one reader-error
   mapping. Token positions (`Token.Line`, `Token.Column`) are exported and
   read directly to locate token diagnostics. Forbidden character content is
@@ -995,18 +997,15 @@ Formatting flow:
    acquire or buffer a reader's complete contents.
 2. One `internal/xmlstream` reader validates the complete input and records
    bounded source spans and layout decisions; malformed input writes nothing.
-   A reader failure becomes a `format.Error` at the reader's position: a
-   reader limit is `LimitExceeded` and names its option, an unsupported
-   feature is `Unsupported` with the reader's text, anything else is
-   `Malformed`.
+   A reader failure is returned with the reader's text; a reader limit names
+   its option first.
 3. Rendering replays those spans from the caller's immutable string and never
    reports malformed input. Output failures are owned by `maxBytesWriter`: it
    returns the writer's error, `io.ErrShortWrite` (joined with that error when
-   there is one) for an incomplete or invalid count, or the output limit,
-   which `XMLWithOptions` reports as `LimitExceeded` without a position. Tape
+   there is one) for an incomplete or invalid count, or the output limit. Tape
    spans rendering cannot read are owned by `invalidSpan`. Writer failures may
    leave partial output; the WASM adapter discards its output builder on any
-   error and copies the failure text and position into its format response.
+   error and copies the failure text into its format response.
 4. Formatting does not belong in the root public `xsd` package.
 
 Diagnostics flow:
@@ -1083,7 +1082,7 @@ Diagnostics flow:
    does not duplicate diagnostic types or codes. The catalog lists only what
    compile and validation can return: every code is named by production code
    behind the facade, and `internal/format`, which the facade does not import,
-   reports its failures in its own type.
+   reports its failures as plain errors.
 4. Missing document roots and forbidden outside-root character data use
    `CodeValidationXML`; a failing or nil caller reader uses the inconclusive
    `CodeValidationRead`. `CodeValidationRoot` and `CodeValidationText` describe
@@ -1113,7 +1112,10 @@ Browser flow:
    alone remains invalid; a later fatal parser failure is an error. Compilation
    failures retain the bounded well-formedness check and XML-first diagnostic
    ordering. The page displays structured diagnostics for either unsuccessful
-   branch and formats only valid documents.
+   branch and formats only valid documents. A valid document that cannot be
+   reformatted keeps its text: the flow in `web/js/validation-flow.js` returns
+   the format failure text beside the valid verdict, and the page shows it
+   under the valid result.
 2. `web/js/xsd-worker.js` wires the worker; `web/js/xsd-runtime.js` owns the
    Go WASM runtime lifecycle. Any settlement of the Go program's `run` is
    fatal; startup failure and run settlement together post at most one
@@ -2070,6 +2072,11 @@ graph preserves these ownership rules:
   change to the public API. A per-feature code for unsupported input was
   rejected with it: the formatter decides nothing by feature, so the reader's
   text is the message and a feature the reader adds needs no formatter edit.
+- A failure kind and an input position on formatter errors were rejected: no
+  consumer branched on the kind, and the page formats only a document the
+  validator's reader accepted under tighter limits, so the one failure a user
+  can cause there is the output limit, which has no position. A format action
+  on text that was not validated first would need the position.
 
 ### Public API, Browser And Tooling
 

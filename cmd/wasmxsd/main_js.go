@@ -41,11 +41,11 @@ func holdJSFunc(name string, fn func(js.Value, []js.Value) any) {
 
 func formatXMLJS(this js.Value, args []js.Value) any {
 	if len(args) != 1 {
-		return marshalResponse(formatFailure("invalid number of arguments", 0, 0))
+		return marshalResponse(formatFailure("invalid number of arguments"))
 	}
 	input, inputErr := jsStringArgument(args[0], "XML", maxXMLBytes)
 	if inputErr != "" {
-		return marshalResponse(formatFailure(inputErr, 0, 0))
+		return marshalResponse(formatFailure(inputErr))
 	}
 	return marshalResponse(formatXMLData(input))
 }

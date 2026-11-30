@@ -99,19 +99,38 @@ test("uses successful formatted output", () => {
   assert.deepEqual(flow, { result: { status: "valid" }, xml: "<root />" });
 });
 
-test("preserves valid input when formatting fails", () => {
+test("reports why a valid document was not reformatted", () => {
   const xml = "<root/>";
-  for (const formatXML of [
-    () => JSON.stringify({ status: "error", error: "format failed" }),
-    () => {
+  const flow = runValidationFlow(xml, "schema", {
+    validateXML: () => JSON.stringify({ status: "valid" }),
+    formatXML: () => JSON.stringify({ status: "error", error: "XML formatted output byte limit exceeded" }),
+  });
+
+  assert.deepEqual(flow, {
+    result: { status: "valid" },
+    xml,
+    formatError: "XML formatted output byte limit exceeded",
+  });
+});
+
+test("reports a format call that throws or answers outside the response contract", () => {
+  const xml = "<root/>";
+  for (const [formatXML, formatError] of [
+    [() => {
       throw new Error("format failed");
-    },
+    }, "Invalid WASM response: Error: format failed"],
+    [() => ({ status: "ok" }), "Invalid WASM format response"],
+    [() => ({ status: "ok", xml: "<root />", error: "contradiction" }), "Invalid WASM format response"],
+    [() => ({ status: "error" }), "Invalid WASM format response"],
+    [() => ({ status: "error", error: "" }), "Invalid WASM format response"],
+    [() => ({ status: "error", error: "failed", xml: "<root />" }), "Invalid WASM format response"],
+    [() => ({ status: "valid" }), "Invalid WASM format response"],
+    [() => null, "Invalid WASM format response"],
   ]) {
     const flow = runValidationFlow(xml, "schema", {
-      validateXML: () => JSON.stringify({ status: "valid" }),
+      validateXML: () => ({ status: "valid" }),
       formatXML,
     });
-    assert.equal(flow.xml, xml);
-    assert.equal(flow.result.status, "valid");
+    assert.deepEqual(flow, { result: { status: "valid" }, xml, formatError });
   }
 });

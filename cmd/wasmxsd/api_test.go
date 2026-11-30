@@ -58,7 +58,7 @@ func TestResponsesMarshalAsDiscriminatedStates(t *testing.T) {
 		want string
 	}{
 		{name: "format success", got: formatResponse{Status: statusOK, XML: "<root/>"}, want: `{"status":"ok","xml":"\u003croot/\u003e"}`},
-		{name: "format error", got: formatFailure("bad XML", 2, 3), want: `{"status":"error","error":"bad XML","line":2,"column":3}`},
+		{name: "format error", got: formatFailure("bad XML"), want: `{"status":"error","error":"bad XML"}`},
 		{name: "valid", got: validateResponse{Status: statusValid}, want: `{"status":"valid"}`},
 		{
 			name: "invalid",
@@ -177,22 +177,20 @@ func TestValidationAdapterFatalAssessmentFailuresRetainCache(t *testing.T) {
 	}
 }
 
-func TestFormatXMLDataReportsTheFormatterMessageAndPosition(t *testing.T) {
+func TestFormatXMLDataReportsTheFormatterMessage(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		xml     string
 		message string
-		line    int
-		column  int
 	}{
-		{name: "mismatched end tag", xml: `<root><v>1</root>`, message: `end element "root" does not match start element "v"`, line: 1, column: 11},
-		{name: "unclosed element", xml: "<root>\n", message: "unexpected EOF before end element </root>", line: 2, column: 1},
-		{name: "DTD after a comment", xml: "<!-- c -->\n<!DOCTYPE root><root/>", message: "DTD declarations are not supported", line: 2, column: 1},
-		{name: "depth limit", xml: strings.Repeat("<a>", 4097), message: "MaxDepth=4096 exceeded: XML nesting depth limit exceeded", line: 1, column: 12289},
+		{name: "mismatched end tag", xml: `<root><v>1</root>`, message: `end element "root" does not match start element "v"`},
+		{name: "unclosed element", xml: "<root>\n", message: "unexpected EOF before end element </root>"},
+		{name: "DTD after a comment", xml: "<!-- c -->\n<!DOCTYPE root><root/>", message: "DTD declarations are not supported"},
+		{name: "depth limit", xml: strings.Repeat("<a>", 4097), message: "MaxDepth=4096 exceeded: XML nesting depth limit exceeded"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got := formatXMLData(test.xml)
-			want := formatResponse{Status: statusError, Error: test.message, Line: test.line, Column: test.column}
+			want := formatResponse{Status: statusError, Error: test.message}
 			if got != want {
 				t.Fatalf("formatXMLData() = %+v, want %+v", got, want)
 			}

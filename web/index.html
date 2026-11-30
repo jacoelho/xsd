@@ -750,7 +750,7 @@
         if (flow.xml !== xml) {
           setEditorValue(xmlEditor, flow.xml);
         }
-        showValidResult();
+        showValidResult(flow.formatError);
         return;
       }
 
@@ -857,13 +857,15 @@
       syntax.style.transform = `translate(${-editor.scrollLeft}px, ${-editor.scrollTop}px)`;
     }
 
-    function showValidResult() {
+    function showValidResult(formatError) {
       xmlErrors = [];
       xsdErrors = [];
       renderAllEditors();
       resultTitle.className = "result-title ok";
       resultTitle.textContent = "Valid XML";
-      resultBody.replaceChildren(textBlock("Document matches schema."));
+      const blocks = [textBlock("Document matches schema.")];
+      if (formatError) blocks.push(textBlock(`Not reformatted: ${formatError}.`));
+      resultBody.replaceChildren(...blocks);
       lastCopyText = null;
       copyErrorsButton.disabled = true;
     }

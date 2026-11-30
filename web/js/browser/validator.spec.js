@@ -72,6 +72,35 @@ test("malformed XML renders assessment diagnostics without formatting", async ({
   await expect(page.locator("#xml-editor")).toHaveValue(malformed);
 });
 
+test("a valid document too large to reformat keeps its text and shows the reason", async ({ page }) => {
+  await page.goto("/");
+  const validate = page.locator("#validate-button");
+  await expect(validate).toBeEnabled({ timeout: 30_000 });
+  await page.locator("#xsd-editor").fill(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="v" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>`);
+  const compactLength = await page.evaluate(() => {
+    const editor = document.querySelector("#xml-editor");
+    editor.value = `<root>${"<v/>\n".repeat(250_000)}</root>`;
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    return editor.value.length;
+  });
+  expect(compactLength).toBe(1_250_013);
+
+  await validate.click();
+  await expect(page.locator("#result-title")).toHaveText("Valid XML");
+  await expect(page.locator("#result-body")).toContainText(
+    "Not reformatted: XML formatted output byte limit exceeded",
+  );
+  expect(await page.evaluate(() => document.querySelector("#xml-editor").value.length)).toBe(compactLength);
+});
+
 test("timeout replaces a warmed WASM worker and the next schema is assessed", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });

@@ -374,7 +374,9 @@ A result is `valid`, `invalid` or `error`:
   resource limit was reached.
 
 Both unsuccessful results can include structured diagnostics. The page formats
-the XML only after a valid result.
+the XML only after a valid result. When a valid document cannot be reformatted,
+for example because the formatted text would exceed the size limit, the page
+keeps the text as entered and shows the reason under the valid result.
 
 Each worker reuses the compiled schema while the XSD text is unchanged.
 Changing the XSD replaces it, and a compilation failure leaves no cached schema.
