@@ -180,7 +180,7 @@ func TestCheckUnsupportedSchemaNode(t *testing.T) {
 			assertSchemaStartFixture(t, err, fixture)
 			if fixture.wantOpaque {
 				annotation := doc.root.firstXS(annotationChild)
-				if annotation == nil || len(annotation.children) != 0 || len(doc.arena) != 2 {
+				if annotation == nil || len(annotation.children) != 0 || retainedNodeCount(doc.root) != 2 {
 					t.Fatalf("opaque payload retained grammar nodes: %#v", doc)
 				}
 			}

@@ -98,28 +98,31 @@ func ParseSchemaRootForTest(data []byte, limits Limits) (*SchemaNode, error) {
 	return doc.root, nil
 }
 
+// retainedNodeCount returns the number of semantic nodes in the tree under n.
+func retainedNodeCount(n *schemaNode) int {
+	count := 1
+	for _, child := range n.children {
+		count += retainedNodeCount(child)
+	}
+	return count
+}
+
 // ChildForTest returns a semantic child by document order for package-boundary
-// parser tests without exposing the source arena representation.
+// parser tests.
 func (n *schemaNode) ChildForTest(index int) *schemaNode {
-	if n == nil || index < 0 || index >= len(n.children) || n.doc == nil {
+	if n == nil || index < 0 || index >= len(n.children) {
 		return nil
 	}
-	return n.doc.node(n.children[index])
+	return n.children[index]
 }
 
 // ChildrenForTest returns semantic children in document order for parser
 // tests. The returned slice is a read-only snapshot.
 func (n *schemaNode) ChildrenForTest() []*schemaNode {
-	if n == nil || n.doc == nil {
+	if n == nil {
 		return nil
 	}
-	children := make([]*schemaNode, 0, len(n.children))
-	for _, id := range n.children {
-		if child := n.doc.node(id); child != nil {
-			children = append(children, child)
-		}
-	}
-	return children
+	return slices.Clone(n.children)
 }
 
 // NamespaceLookupForTest exposes one retained namespace lookup for parser

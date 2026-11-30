@@ -29,7 +29,7 @@ type valuePrefix struct {
 
 // valueNamespacesID names an entry of schemaDocument.valueNamespaces by its
 // position plus one; zero names the empty scope.
-type valueNamespacesID uint32
+type valueNamespacesID int
 
 func (v valueNamespaces) equal(other valueNamespaces) bool {
 	return v.defaultNamespace == other.defaultNamespace && slices.Equal(v.prefixes, other.prefixes)
@@ -91,7 +91,7 @@ func (d *schemaDocument) retainValueNamespaces(scope *xmlstream.Reader, element 
 	if n := len(d.valueNamespaces); n == 0 || !d.valueNamespaces[n-1].equal(retained) {
 		d.valueNamespaces = append(d.valueNamespaces, retained)
 	}
-	return valueNamespacesID(len(d.valueNamespaces)) //nolint:gosec // The table holds at most one entry per node, and node IDs fit uint32.
+	return valueNamespacesID(len(d.valueNamespaces))
 }
 
 // spelledPrefixes collects the bindings of the prefixes that values spell.

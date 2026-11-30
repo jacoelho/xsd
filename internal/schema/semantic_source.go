@@ -17,10 +17,9 @@ type schemaNode struct {
 	semantic schemaSemanticSource
 	doc      *schemaDocument
 	local    string
-	children []schemaNodeID
+	children []*schemaNode
 	line     int
 	column   int
-	id       schemaNodeID
 	// valueNamespaces is the scope of the node's deferred QName-valued
 	// literals (default, fixed and enumeration values), or zero when it has
 	// none; schema QName attributes and identity XPath names are resolved at
@@ -64,14 +63,7 @@ func (n *schemaNode) xsdChildren() iter.Seq[*schemaNode] {
 }
 
 func (n *schemaNode) yieldXSDChildren(yield func(*schemaNode) bool) {
-	if n.doc == nil {
-		return
-	}
-	for _, id := range n.children {
-		child := n.doc.node(id)
-		if child == nil {
-			continue
-		}
+	for _, child := range n.children {
 		if !yield(child) {
 			return
 		}
@@ -593,7 +585,9 @@ func schemaNodeHasQNameAttr(n *schemaSyntaxNode, local string) bool {
 		}
 	case vocab.XSDAttrRefer:
 		return n.Name.Local == vocab.XSDElemKeyref
-	case vocab.XSDAttrSubstitutionGroup, vocab.XSDAttrType:
+	case vocab.XSDAttrSubstitutionGroup:
+		return n.Name.Local == vocab.XSDElemElement
+	case vocab.XSDAttrType:
 		return n.Name.Local == vocab.XSDElemElement || n.Name.Local == vocab.XSDElemAttribute
 	case vocab.XSDAttrMemberTypes:
 		return n.Name.Local == vocab.XSDElemUnion

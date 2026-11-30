@@ -40,9 +40,6 @@ func newSchemaPatterns(limits Limits) schemaPatterns {
 // The steps are charged after Compile spends them, so the budget is overrun by
 // at most one pattern's steps.
 func (p *schemaPatterns) admit(text string) (*xsdregex.Pattern, error) {
-	if p == nil {
-		return nil, xsderrors.InternalInvariant("pattern admission has no schema pattern set", nil)
-	}
 	if pattern, ok := p.byText[text]; ok {
 		return pattern, nil
 	}

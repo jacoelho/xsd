@@ -32,10 +32,6 @@ func (rt *schemaBuild) formatName(q QName) string {
 	return rt.Names.Format(q)
 }
 
-func (rt *schemaBuild) namespaceURI(id namespaceID) string {
-	return rt.Names.Namespace(id)
-}
-
 func (rt *schemaBuild) lookupQName(ns, local string) (QName, bool) {
 	return rt.Names.LookupQName(ns, local)
 }
@@ -119,21 +115,6 @@ func cloneValueConstraint(vc *valueConstraint) *valueConstraint {
 	return &cloned
 }
 
-func (c *compiler) elementCopies() []elementDecl {
-	return slices.Clone(c.rt.Elements)
-}
-
-func (rt *schemaBuild) buildSubstitutionTable(elements []elementDecl, maxEntries int) (substitutionTable, error) {
-	return buildSubstitutionTable(
-		rt,
-		&rt.Names,
-		elements,
-		rt.GlobalElements,
-		maxEntries,
-		rt.spendTypeDerivationWork,
-	)
-}
-
 func (rt *schemaBuild) attributeUse(id AttributeID) attributeUse {
 	decl := rt.Attributes[id]
 	return attributeUse{
@@ -153,18 +134,6 @@ func (rt *schemaBuild) attributeUsesAndWildcardForCompilation(id attributeUseSet
 	}
 	set := rt.AttributeUseSets[id]
 	return slices.Clone(set.Uses), set.Wildcard
-}
-
-func (rt *schemaBuild) identityName(id IdentityConstraintID) QName {
-	return rt.Identities[id].Name
-}
-
-func (c *compiler) validateAttributeDeclNameBuild(q QName) error {
-	return validateAttributeDeclName(&c.rt.Names, q)
-}
-
-func (c *compiler) validateAttributeUseSetBuild(set attributeUseSet) error {
-	return validateAttributeUseSetRecord(&c.rt.Names, &c.rt, set)
 }
 
 // simpleListItemReachesList reports whether the completed type id is a list
@@ -422,10 +391,6 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 	return slices.ContainsFunc(spec.Union, unavailable)
 }
 
-func (c *compiler) completeIdentity(id IdentityConstraintID, identity identityConstraintSpec) {
-	c.rt.Identities[id] = identity
-}
-
 // Admission charges MaxSchemaDependencySteps for every retained record: each
 // particle appended to a content model costs one step, charged before the
 // append by appendModelParticles; admitting a model record costs one step,
@@ -506,14 +471,10 @@ func (c *compiler) installFinalizedElements(elements []elementDecl, substitution
 }
 
 func (c *compiler) indexGlobalAttribute(q QName, component schemaComponent, label string) error {
-	if err := c.validateAttributeDeclNameBuild(q); err != nil {
+	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
 		return invalidAttributeError(err)
 	}
 	return addSchemaComponent(c.attributeComponents, q, component, label)
-}
-
-func (c *compiler) addNotation(q QName, label string) error {
-	return addNotation(c.rt.Notations, q, label)
 }
 
 func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (ComplexTypeID, error) {

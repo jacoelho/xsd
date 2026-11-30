@@ -11,7 +11,6 @@ func TestCompileKindPanics(t *testing.T) {
 		name string
 		call func()
 	}{
-		{name: "invalid simple derivation", call: func() { simpleDerivationOrder(simpleDerivationInvalid) }},
 		{name: "unknown simple derivation", call: func() { simpleDerivationOrder(simpleDerivationKind(99)) }},
 	}
 	for _, tt := range tests {

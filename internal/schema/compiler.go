@@ -78,8 +78,7 @@ func (c *compiler) compileLoaded() (*Schema, error) {
 // set, so locateSetWide places their limit failures.
 // Other diagnostics are returned unchanged.
 func (c *compiler) locateSetWideLimit(err error) error {
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic == nil || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+	if !isSchemaLimit(err) {
 		return err
 	}
 	return locateSetWide(c.plan.documents, err)
@@ -492,7 +491,7 @@ func (c *compiler) referenceQName(ctx *schemaSetDocument, n *schemaNode, name xm
 }
 
 func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {
-	if err := c.validateAttributeDeclNameBuild(q); err != nil {
+	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
 		return withSchemaCompileLocation(n, invalidAttributeError(err))
 	}
 	return nil
@@ -522,7 +521,7 @@ func validateAttributeUseFixedValueAtNode(
 }
 
 func (c *compiler) validateAttributeUseSet(set attributeUseSet) error {
-	if err := c.validateAttributeUseSetBuild(set); err != nil {
+	if err := validateAttributeUseSetRecord(&c.rt.Names, &c.rt, set); err != nil {
 		return invalidAttributeError(err)
 	}
 	return nil

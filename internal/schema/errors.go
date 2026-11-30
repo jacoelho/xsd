@@ -2,7 +2,6 @@ package schema
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -18,16 +17,6 @@ func schemaCompileAt(n schemaLocated, code xsderrors.Code, msg string) error {
 	}
 	path, line, column := n.schemaLocation()
 	return xsderrors.WithLocation(path, line, column, xsderrors.Schema(code, msg, nil))
-}
-
-// wrapUnlessLimit adds context to err, except that a schema.limit diagnostic is
-// returned as is: location is attached only to a direct diagnostic, and a
-// budget failure must stay locatable by the enclosing component scope.
-func wrapUnlessLimit(err error, context string) error {
-	if isSchemaLimit(err) {
-		return err
-	}
-	return fmt.Errorf("%s: %w", context, err)
 }
 
 func isSchemaLimit(err error) bool {

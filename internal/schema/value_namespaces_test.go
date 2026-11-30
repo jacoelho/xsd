@@ -30,7 +30,7 @@ func TestDeferredValueResolvesEveryPrefixItSpells(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseSchemaDocument() error = %v", err)
 	}
-	element := doc.node(doc.root.children[0])
+	element := doc.root.children[0]
 	for i := range prefixes {
 		got, ok := element.resolveQName(fmt.Sprintf("p%d:n", i))
 		if want := fmt.Sprintf("urn:%d", i); !ok || got.Space != want {

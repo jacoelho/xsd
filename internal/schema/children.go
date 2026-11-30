@@ -119,8 +119,7 @@ var simpleTypeChildOrder = checkedChildOrder(childOrder{
 type simpleDerivationKind uint8
 
 const (
-	simpleDerivationInvalid simpleDerivationKind = iota
-	simpleDerivationRestriction
+	simpleDerivationRestriction simpleDerivationKind = iota
 	simpleDerivationList
 	simpleDerivationUnion
 )
@@ -502,8 +501,6 @@ func simpleDerivationOrder(kind simpleDerivationKind) childOrder {
 		derivation = unionChild
 		supplied = unionMemberTypesSupplied
 		missing = "union missing member types"
-	case simpleDerivationInvalid:
-		panic("invalid simple derivation kind")
 	default:
 		panic("unknown simple derivation kind")
 	}

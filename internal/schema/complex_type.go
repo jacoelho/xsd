@@ -357,7 +357,12 @@ func validateRetainedAncestorAttributes(rt *schemaBuild, retained []attributeUse
 			continue
 		}
 		if err := validateAttributeUseRestriction(rt, use, derived.Uses[slot]); err != nil {
-			return wrapUnlessLimit(err, fmt.Sprintf("extension attribute %s violates original ancestor", rt.formatName(use.Name)))
+			// Location is attached only to a direct diagnostic, and a budget
+			// failure must stay locatable by the enclosing component scope.
+			if isSchemaLimit(err) {
+				return err
+			}
+			return fmt.Errorf("extension attribute %s violates original ancestor: %w", rt.formatName(use.Name), err)
 		}
 	}
 	return nil

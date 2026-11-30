@@ -22,7 +22,6 @@ type typedSchemaParseFrame struct {
 	order     *childOrder
 	name      xml.Name
 	namespace xmlstream.Handle
-	syntax    schemaSyntaxNode
 	orders    childOrderState
 	content   childContent
 	placement schemaElementPlacement
@@ -100,12 +99,14 @@ type startTagAttributes struct {
 type typedSchemaParseState struct {
 	parser   *xmlstream.Reader
 	doc      *schemaDocument
-	root     *schemaNode
 	patterns *schemaPatterns
-	ids      schemaIDs
-	stack    []typedSchemaParseFrame
-	limits   Limits
-	nodes    int
+	// syntax is the start tag under admission, read only until start
+	// returns. It lives here because admission lets its address escape.
+	syntax schemaSyntaxNode
+	ids    schemaIDs
+	stack  []typedSchemaParseFrame
+	limits Limits
+	nodes  int
 }
 
 // parseTypedSchemaSourceDocument admits XML directly into compact semantic
@@ -113,9 +114,6 @@ type typedSchemaParseState struct {
 // the active element and its direct children. The caller owns parser and may
 // reuse it sequentially; this function detaches it before returning.
 func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits Limits, parser *xmlstream.Reader, patterns *schemaPatterns) (*schemaDocument, error) {
-	if parser == nil {
-		return nil, xsderrors.InternalInvariant("schema parser reader is nil", nil)
-	}
 	doc := &schemaDocument{name: name, key: key}
 	if err := parser.Reset(input, xmlstream.Config{
 		Limits: xmlstream.Limits{
@@ -132,7 +130,6 @@ func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits Li
 	if err := state.parse(); err != nil {
 		return nil, xsderrors.WithLocation(name, 0, 0, err)
 	}
-	doc.root = state.root
 	doc.nodes = state.nodes
 	return doc, nil
 }
@@ -193,22 +190,21 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 	}
 
 	s.nodes++
-	syntax, err := s.startSyntax(start, line, col)
+	s.syntax, err = s.startSyntax(start, line, col)
 	if err != nil {
 		return err
 	}
 	frame := typedSchemaParseFrame{
 		name:      start.Name,
 		namespace: namespaceFrame,
-		syntax:    syntax,
 		opaque:    opaque,
 	}
 	if start.Name.Space == vocab.XSDNamespaceURI {
 		parentName := typedParentName(parent)
-		frame.placement = schemaElementPlacementOf(&syntax, parentName)
+		frame.placement = schemaElementPlacementOf(&s.syntax, parentName)
 		frame.content, frame.order = childContentFor(start.Name.Local, frame.placement, parentName)
 	}
-	return s.admitTypedFrame(frame, line, col)
+	return s.admitTypedFrame(frame)
 }
 
 func typedParentName(parent *typedSchemaParseFrame) xml.Name {
@@ -223,7 +219,10 @@ func (s *typedSchemaParseState) appendOpaqueFrame(name xml.Name, namespace xmlst
 	s.stack = append(s.stack, typedSchemaParseFrame{name: name, namespace: namespace, opaque: opaque})
 }
 
-func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame, line, col int) error {
+// admitTypedFrame admits the start tag s.syntax of the element initial opens.
+// A failure ends the parse, so the stack is not unwound.
+func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame) error {
+	syntax := &s.syntax
 	parentIndex := len(s.stack) - 1
 	s.stack = append(s.stack, initial)
 	frame := &s.stack[len(s.stack)-1]
@@ -232,25 +231,16 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame, l
 		parent = &s.stack[parentIndex]
 	}
 	values := admittedValues{occurrence: newOccurrenceAdmission(frame.name, typedParentName(parent), s.limits.MaxFiniteOccurs)}
-	if err := admitTypedStart(&frame.syntax, frame.placement, parent, startTagAttributes{values: &values, ids: &s.ids, patterns: s.patterns}); err != nil {
-		s.stack = s.stack[:len(s.stack)-1]
+	if err := admitStart(syntax, frame.placement, parent, startTagAttributes{values: &values, ids: &s.ids, patterns: s.patterns}); err != nil {
 		return err
 	}
-	var node *schemaNode
-	if !frame.opaque {
-		var err error
-		node, err = s.admitTypedNode(frame.name, parent, line, col)
-		if err != nil {
-			s.stack = s.stack[:len(s.stack)-1]
-			return err
-		}
+	if frame.opaque {
+		return nil
 	}
+	node := s.admitTypedNode(frame.name, parent, syntax.Line, syntax.Column)
 	frame.node = node
-	if node != nil {
-		frame.syntax.buildSemanticSource(node, &values)
-		node.valueNamespaces = s.doc.retainValueNamespaces(s.parser, node.local, frame.syntax.Attrs)
-	}
-	frame.syntax.scope = nil
+	syntax.buildSemanticSource(node, &values)
+	node.valueNamespaces = s.doc.retainValueNamespaces(s.parser, node.local, syntax.Attrs)
 	return nil
 }
 
@@ -269,22 +259,11 @@ func (s *typedSchemaParseState) startSyntax(start xmlstream.StartElement, line, 
 	}, nil
 }
 
-func admitTypedStart(n *schemaSyntaxNode, placement schemaElementPlacement, parent *typedSchemaParseFrame, attrs startTagAttributes) error {
-	if !shouldAdmitTypedStart(parent) {
-		return nil
-	}
-	return admitStart(n, placement, parent, attrs)
-}
-
 func (s *typedSchemaParseState) validateStartLimits(line, col int) error {
 	if s.nodes >= s.limits.MaxSchemaInstantiatedNodes {
 		return schemaParseAt(line, col, xsderrors.CodeSchemaLimit, "schema nodes exceed MaxSchemaInstantiatedNodes", nil)
 	}
 	return nil
-}
-
-func shouldAdmitTypedStart(parent *typedSchemaParseFrame) bool {
-	return parent == nil || !parent.opaque
 }
 
 // typedStartOpaque marks xs:appinfo and xs:documentation payload as opaque:
@@ -312,30 +291,23 @@ func isXSDName(name xml.Name, local string) bool {
 	return name.Space == vocab.XSDNamespaceURI && name.Local == local
 }
 
-func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int) (*schemaNode, error) {
-	id, err := schemaNodeIDFor(len(s.doc.arena))
-	if err != nil {
-		return nil, schemaParseAt(line, col, xsderrors.CodeSchemaLimit, err.Error(), err)
-	}
+func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int) *schemaNode {
 	node := &schemaNode{
 		doc:    s.doc,
-		id:     id,
 		local:  name.Local,
 		line:   line,
 		column: col,
 	}
-	s.doc.arena = append(s.doc.arena, node)
 	s.attachTypedNode(node, parent)
-	return node, nil
+	return node
 }
 
 func (s *typedSchemaParseState) attachTypedNode(node *schemaNode, parent *typedSchemaParseFrame) {
 	if parent != nil && parent.node != nil {
-		parent.node.children = append(parent.node.children, node.id)
+		parent.node.children = append(parent.node.children, node)
 		return
 	}
 	if parent == nil {
-		s.root = node
 		s.doc.root = node
 	}
 }
@@ -501,9 +473,6 @@ func completeTypedNode(frame *typedSchemaParseFrame) error {
 }
 
 func rejectInvalidSchemaTextTyped(n *schemaNode) error {
-	if n == nil || n.local == vocab.XSDElemAppinfo || n.local == vocab.XSDElemDocumentation {
-		return nil
-	}
 	if n.HasNonWhitespaceText() {
 		path, line, column := n.textLocation()
 		return xsderrors.WithLocation(path, line, column, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:"+diagnostictext.Quote(n.local)+" cannot contain text", nil))
@@ -518,7 +487,7 @@ func (s *typedSchemaParseState) firstTextNode(t []byte) *schemaNode {
 		return nil
 	}
 	frame := &s.stack[len(s.stack)-1]
-	if frame.node == nil || frame.opaque || frame.node.HasNonWhitespaceText() || lex.IsXMLWhitespaceBytes(t) {
+	if frame.node == nil || frame.node.HasNonWhitespaceText() || lex.IsXMLWhitespaceBytes(t) {
 		return nil
 	}
 	return frame.node

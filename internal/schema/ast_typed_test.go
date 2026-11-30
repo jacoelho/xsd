@@ -29,19 +29,18 @@ func TestTypedParserDoesNotRetainGenericSyntaxTree(t *testing.T) {
 		t.Fatalf("root = %#v, want root with annotation and simpleType", doc.root)
 	}
 	var restriction *schemaNode
-	for _, id := range doc.root.children {
-		n := doc.node(id)
-		if n != nil && n.local == simpleTypeChild {
-			restriction = doc.node(n.children[0])
+	for _, n := range doc.root.children {
+		if n.local == simpleTypeChild {
+			restriction = n.children[0]
 		}
 	}
 	if restriction == nil || restriction.local != restrictionChild {
 		t.Fatalf("restriction node = %#v; want retained admitted XSD node", restriction)
 	}
-	if got := len(doc.arena); got != 5 {
+	if got := retainedNodeCount(doc.root); got != 5 {
 		t.Fatalf("retained semantic nodes = %d, want root, annotation, simpleType, restriction, facet", got)
 	}
-	annotation := doc.node(doc.root.children[0])
+	annotation := doc.root.children[0]
 	if annotation == nil || len(annotation.children) != 0 {
 		t.Fatal("annotation payload was retained as a semantic child")
 	}

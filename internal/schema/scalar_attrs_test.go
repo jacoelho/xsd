@@ -145,7 +145,6 @@ func TestDocumentDefaultsRequireTypedSource(t *testing.T) {
 		name string
 		root *schemaNode
 	}{
-		{name: "missing root"},
 		{name: "missing source", root: &schemaNode{}},
 		{name: "wrong source", root: &schemaNode{semantic: schemaSemanticSource{kind: &schemaElementSource{}}}},
 		{name: "nil document source", root: &schemaNode{semantic: schemaSemanticSource{kind: (*schemaDocumentSource)(nil)}}},
@@ -153,15 +152,10 @@ func TestDocumentDefaultsRequireTypedSource(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			wantMessage := "schema defaults require a parsed root"
-			var wantPath string
-			var wantLine, wantColumn int
-			if tt.root != nil {
-				wantMessage = "schema defaults require a typed document source"
-				wantPath, wantLine, wantColumn = "defaults.xsd", 3, 5
-				tt.root.doc = &schemaDocument{name: wantPath}
-				tt.root.line, tt.root.column = wantLine, wantColumn
-			}
+			wantMessage := "schema defaults require a typed document source"
+			wantPath, wantLine, wantColumn := "defaults.xsd", 3, 5
+			tt.root.doc = &schemaDocument{name: wantPath}
+			tt.root.line, tt.root.column = wantLine, wantColumn
 			got, err := parseDocumentDefaultsNode(tt.root)
 			issue, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || got != (schemaDefaults{}) {

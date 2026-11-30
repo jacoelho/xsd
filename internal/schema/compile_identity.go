@@ -124,12 +124,12 @@ func (c *compiler) declaredIdentityConstraints(ctx *schemaSetDocument, n *schema
 
 func (c *compiler) compileDeclaredIdentityConstraints(ctx *schemaSetDocument, declared []declaredIdentityConstraint, declarer ElementID) error {
 	for _, d := range declared {
-		ic, err := c.compileIdentityConstraint(ctx, d.node, c.rt.identityName(d.id))
+		ic, err := c.compileIdentityConstraint(ctx, d.node, c.rt.Identities[d.id].Name)
 		if err != nil {
 			return err
 		}
 		ic.Declarer = declarer
-		c.completeIdentity(d.id, ic)
+		c.rt.Identities[d.id] = ic
 	}
 	return nil
 }

@@ -2,7 +2,6 @@ package schema
 
 import (
 	"encoding/xml"
-	"errors"
 	"io"
 	"strconv"
 
@@ -14,8 +13,7 @@ import (
 )
 
 type schemaDocument struct {
-	root  *schemaNode
-	arena []*schemaNode
+	root *schemaNode
 	// valueNamespaces holds the namespace scopes of deferred QName values;
 	// a node names its scope by valueNamespacesID.
 	valueNamespaces []valueNamespaces
@@ -26,22 +24,11 @@ type schemaDocument struct {
 	nodes           int
 }
 
-func (d *schemaDocument) node(id schemaNodeID) *schemaNode {
-	if d == nil || !validUint32Index(uint32(id), len(d.arena)) {
-		return nil
-	}
-	return d.arena[id]
-}
-
-// schemaNodeID identifies one immutable semantic node in a source document.
-// IDs are document-local and stable for the lifetime of the compiled graph;
-// target-context views reuse the same IDs instead of copying the source tree.
-type schemaNodeID uint32
-
+// schemaNodeKey identifies a source node in one target-context view. Views
+// share the nodes of a document instead of copying the source tree.
 type schemaNodeKey struct {
-	doc  *schemaDocument
+	node *schemaNode
 	view string
-	id   schemaNodeID
 }
 
 func nodeKey(ctx *schemaSetDocument, n *schemaNode) schemaNodeKey {
@@ -52,7 +39,7 @@ func nodeKey(ctx *schemaSetDocument, n *schemaNode) schemaNodeKey {
 	if ctx != nil {
 		view = ctx.viewKey
 	}
-	return schemaNodeKey{doc: n.doc, id: n.id, view: view}
+	return schemaNodeKey{node: n, view: view}
 }
 
 func schemaGlobalName(source *schemaSemanticSource) (lexicalAttribute, bool) {
@@ -173,9 +160,6 @@ func parseSchemaDocument(name, key string, input io.Reader, limits Limits, parse
 }
 
 func parseDocumentDefaultsNode(root *schemaNode) (schemaDefaults, error) {
-	if root == nil {
-		return schemaDefaults{}, xsderrors.InternalInvariant("schema defaults require a parsed root", nil)
-	}
 	source, ok := root.semantic.kind.(*schemaDocumentSource)
 	if !ok || source == nil {
 		return schemaDefaults{}, withSchemaCompileLocation(root, xsderrors.InternalInvariant("schema defaults require a typed document source", nil))
@@ -237,14 +221,6 @@ func unsupportedSchemaFeature(feature xmlstream.UnsupportedFeature, err error) e
 		return xsderrors.Unsupported(xsderrors.CodeUnsupportedExternal, "schema documents cannot reference undeclared entities", err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
-}
-
-func schemaNodeIDFor(index int) (schemaNodeID, error) {
-	id, ok := newUint32Index(index)
-	if !ok {
-		return 0, errors.New("schema node ID space exhausted")
-	}
-	return schemaNodeID(id), nil
 }
 
 func (n *schemaSyntaxNode) attr(local string) (string, bool) {

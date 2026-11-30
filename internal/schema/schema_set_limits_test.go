@@ -52,8 +52,8 @@ func TestTargetContextViewsShareSemanticSourceArena(t *testing.T) {
 	if commonViews[0].doc != commonViews[1].doc {
 		t.Fatal("chameleon views copied the semantic source document")
 	}
-	if commonViews[0].doc.root != commonViews[1].doc.root || len(commonViews[0].doc.arena) != 2 {
-		t.Fatal("chameleon views do not share one source arena")
+	if commonViews[0].doc.root != commonViews[1].doc.root {
+		t.Fatal("chameleon views do not share one source tree")
 	}
 	if commonViews[0].viewKey == commonViews[1].viewKey {
 		t.Fatal("chameleon views lost effective-context identity")

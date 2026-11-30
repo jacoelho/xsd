@@ -166,9 +166,6 @@ func validateNameTable(rt *schemaValidation) error {
 }
 
 func validateRuntimeGlobals(rt *schemaValidation) error {
-	if rt == nil {
-		return xsderrors.InternalInvariant("runtime globals require schema", nil)
-	}
 	if err := validateGlobalAttributes(rt); err != nil {
 		return err
 	}

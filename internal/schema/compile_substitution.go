@@ -2,6 +2,7 @@ package schema
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -25,7 +26,7 @@ func (c *compiler) compileSubstitutions() error {
 	if err := compilation.finalizeElementConstraints(); err != nil {
 		return err
 	}
-	table, err := c.rt.buildSubstitutionTable(compilation.elements, c.limits.MaxSubstitutionClosureEntries)
+	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.rt.GlobalElements, c.limits.MaxSubstitutionClosureEntries, c.rt.spendTypeDerivationWork)
 	if err != nil {
 		return c.substitutionTableError(err, compilation.elements)
 	}
@@ -44,7 +45,7 @@ type substitutionCompilation struct {
 }
 
 func newSubstitutionCompilation(c *compiler) substitutionCompilation {
-	elements := c.elementCopies()
+	elements := slices.Clone(c.rt.Elements)
 	return substitutionCompilation{
 		compiler: c, elements: elements,
 		members:  make([][]ElementID, len(elements)),
@@ -231,7 +232,7 @@ func (c *compiler) typeQNameKnown(q QName) bool {
 }
 
 func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
-	return c.rt.namespaceURI(q.Namespace) != vocab.XSDNamespaceURI
+	return c.rt.Names.Namespace(q.Namespace) != vocab.XSDNamespaceURI
 }
 
 func (c *compiler) simpleTypeQNameKnown(q QName) bool {
