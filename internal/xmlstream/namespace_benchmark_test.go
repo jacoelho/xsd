@@ -197,9 +197,8 @@ func restoreNamespaceBenchmarkLexicalAttrs(starts []StartElement, names []xml.Na
 const scratchOppParentURI = "urn:parent"
 
 type scratchOppEvent struct {
-	lexical   []Attr
-	attrs     []Attr
-	wantError string
+	lexical []Attr
+	attrs   []Attr
 }
 
 type scratchOppFixture struct {
@@ -211,20 +210,17 @@ type scratchOppFixture struct {
 
 func BenchmarkNamespaceScratchLifecycle(b *testing.B) {
 	cases := []struct {
-		name    string
-		widths  []int
-		failure string
+		name   string
+		widths []int
 	}{
 		{name: "warm16", widths: []int{16}},
 		{name: "warm17", widths: []int{17}},
 		{name: "warm64", widths: []int{64}},
 		{name: "wide_empty_small", widths: []int{64, 0, 1, 17, 64}},
-		{name: "duplicate_recovery", widths: []int{0, 1, 64}, failure: "duplicate"},
-		{name: "unbound_recovery", widths: []int{0, 1, 64}, failure: "unbound"},
 	}
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {
-			fixture := newScratchOppFixture(b, tc.widths, tc.failure)
+			fixture := newScratchOppFixture(b, tc.widths)
 			fixture.run(b, true)
 			b.ReportAllocs()
 			for b.Loop() {
@@ -238,7 +234,7 @@ func BenchmarkNamespaceScratchLifecycle(b *testing.B) {
 	}
 }
 
-func newScratchOppFixture(b *testing.B, widths []int, failure string) *scratchOppFixture {
+func newScratchOppFixture(b *testing.B, widths []int) *scratchOppFixture {
 	b.Helper()
 	fixture := &scratchOppFixture{}
 	root := StartElement{Name: xml.Name{Local: "root"}, Attr: []Attr{
@@ -253,24 +249,6 @@ func newScratchOppFixture(b *testing.B, widths []int, failure string) *scratchOp
 		b.Fatalf("root name = %#v", name)
 	}
 	fixture.parent = parent
-	if failure != "" {
-		attrs := []Attr{
-			{Name: xml.Name{Space: "xmlns", Local: "p"}, value: "urn:shadow"},
-			{Name: xml.Name{Space: "xmlns", Local: "q"}, value: "urn:shadow"},
-		}
-		attrs = append(attrs, scratchOppAttributes(16)...)
-		event := scratchOppEvent{}
-		if failure == "duplicate" {
-			attrs = append(attrs, Attr{Name: xml.Name{Space: "q", Local: "a0"}, value: "value"})
-			event.wantError = `duplicate attribute "{urn:shadow}a0"`
-		} else {
-			attrs = append(attrs, Attr{Name: xml.Name{Space: "missing", Local: "bad"}, value: "value"})
-			event.wantError = `unbound namespace prefix "missing"`
-		}
-		event.lexical = attrs
-		event.attrs = make([]Attr, len(attrs))
-		fixture.events = append(fixture.events, event)
-	}
 	for _, width := range widths {
 		attrs := scratchOppAttributes(width)
 		fixture.events = append(fixture.events, scratchOppEvent{lexical: attrs, attrs: make([]Attr, len(attrs))})
@@ -297,41 +275,20 @@ func (fixture *scratchOppFixture) run(b *testing.B, verify bool) {
 		copy(event.attrs, event.lexical)
 		start := StartElement{Name: xml.Name{Local: "child"}, Attr: event.attrs}
 		admitted, name, err := fixture.namespaces.StartStream(&start, &fixture.values)
-		if event.wantError != "" {
-			if err == nil {
-				b.Fatal("expected namespace admission failure")
-			}
-			if verify {
-				assertScratchOppFailure(b, event, start, err)
-			}
-		} else {
-			if err != nil {
-				b.Fatal(err)
-			}
-			if verify {
-				assertScratchOppSuccess(b, event, start, name)
-			}
-			if endErr := fixture.namespaces.endForTest(admitted, lexicalName{Local: "child"}); endErr != nil {
-				b.Fatal(endErr)
-			}
+		if err != nil {
+			b.Fatal(err)
+		}
+		if verify {
+			assertScratchOppSuccess(b, event, start, name)
+		}
+		if endErr := fixture.namespaces.endForTest(admitted, lexicalName{Local: "child"}); endErr != nil {
+			b.Fatal(endErr)
 		}
 		if verify {
 			if matchErr := fixture.namespaces.matchEndForTest(fixture.parent, lexicalName{Local: "root"}); matchErr != nil {
 				b.Fatal(matchErr)
 			}
 			assertScratchOppParentBindings(b, &fixture.namespaces)
-		}
-	}
-}
-
-func assertScratchOppFailure(b *testing.B, event *scratchOppEvent, start StartElement, err error) {
-	b.Helper()
-	if err.Error() != event.wantError {
-		b.Fatalf("failure = %q, want %q", err, event.wantError)
-	}
-	for i, attr := range start.Attr {
-		if attr.Name != event.lexical[i].Name || attr.value != event.lexical[i].value {
-			b.Fatalf("failed attribute %d changed: %#v", i, attr)
 		}
 	}
 }

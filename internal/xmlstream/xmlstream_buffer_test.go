@@ -358,8 +358,8 @@ func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 			if token != nil || !ok || classOf(boundary) != failureLimit || !isLimit(err, LimitInputBytes) {
 				t.Fatalf("limited PI = %v, %v, want input limit", token, err)
 			}
-			if _, nextErr := reader.Next(); !isLimit(nextErr, LimitInputBytes) {
-				t.Fatalf("repeated Next() = %v, lost input limit", nextErr)
+			if _, nextErr := reader.Next(); !IsMisuse(nextErr) {
+				t.Fatalf("Next() after the limit ended the input = %v, want misuse", nextErr)
 			}
 			continue
 		}

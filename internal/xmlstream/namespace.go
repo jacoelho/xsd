@@ -4,7 +4,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"math"
-	"slices"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -30,20 +29,19 @@ type stackFrame struct {
 //
 // The bindings are authoritative and hold those of the open frames in
 // admission order. active and defaultHead are projections of the bindings
-// in scope, restored through PreviousSame; admission, rollback, pop, and Reset
+// in scope, restored through PreviousSame; admission, pop, and Reset
 // update the bindings and both projections together.
 type stack struct {
-	bindings      []binding
-	active        map[string]uint32
-	frames        []stackFrame
-	resolvedAttrs []xml.Name
 	// symbols gives each binding appended after setSymbols its Symbol.
 	symbols NameSymbols
+	active  map[string]uint32
 	// wideNames holds the resolved attribute names of the start tag being
 	// admitted when it has more than linearDuplicateLimit attributes, and is
 	// empty between start tags. A narrower tag compares its names pairwise
 	// and never reads it, so its cost does not depend on earlier tags.
 	wideNames   map[xml.Name]struct{}
+	bindings    []binding
+	frames      []stackFrame
 	widePeak    int
 	serial      uint64
 	activePeak  int
@@ -102,51 +100,55 @@ func lexicalOf(name xml.Name) lexicalName {
 	return lexicalName{Prefix: name.Space, Local: name.Local}
 }
 
-// StartStream atomically admits a borrowed stream start element. On success it
-// replaces every lexical attribute name with its expanded name. Namespace
-// declaration attributes use the reserved XMLNS namespace URI in that
-// expanded representation; their lexical xmlns sentinel is used only during
-// admission.
+// StartStream admits a borrowed stream start element and replaces every
+// lexical attribute name with its expanded name. Namespace declaration
+// attributes use the reserved XMLNS namespace URI in that expanded
+// representation; their lexical xmlns sentinel is used only during admission.
+//
+// A failed admission leaves the bindings it appended and the names it
+// expanded: the document has ended, and the Reader that owns the stack
+// accepts only Reset and Detach, which clear both.
 func (s *stack) StartStream(start *StartElement, values *cache) (frame, xml.Name, error) {
-	if start == nil {
-		return frame{}, xml.Name{}, errors.New("nil XML start element")
-	}
 	lexical := lexicalOf(start.Name)
-	mark := s.beginAdmission()
-	for i := range start.Attr {
-		attr := &start.Attr[i]
-		if !isLexicalNamespaceName(attr.Name) {
+	mark := len(s.bindings)
+	attrs := start.Attr
+	for i := range attrs {
+		if !isLexicalNamespaceName(attrs[i].Name) {
 			continue
 		}
-		if err := s.appendStreamBinding(attr, values); err != nil {
-			return s.abortAdmission(mark, err)
+		if err := s.appendStreamBinding(&attrs[i], values); err != nil {
+			return frame{}, xml.Name{}, err
 		}
 	}
 	element, err := s.resolveElement(lexical)
 	if err != nil {
-		return s.abortAdmission(mark, err)
+		return frame{}, xml.Name{}, err
 	}
-	resolved := s.prepareAttributeAdmission(len(start.Attr))
-	if len(start.Attr) > linearDuplicateLimit {
-		if err := s.resolveWideAttributes(start.Attr, resolved); err != nil {
-			return s.abortAdmission(mark, err)
-		}
-	} else {
-		for i := range start.Attr {
-			name, err := s.resolveAttribute(start.Attr[i].Name)
-			if err != nil {
-				return s.abortAdmission(mark, err)
-			}
-			if slices.Contains(resolved[:i], name) {
-				return s.abortAdmission(mark, duplicateAttributeError(name))
-			}
-			resolved[i] = name
-		}
+	if err := s.resolveAttributes(attrs); err != nil {
+		return frame{}, xml.Name{}, err
 	}
-	admitted := s.commitAdmission(mark, lexical)
-	replaceStreamAttributeNames(start, resolved)
-	s.clearAttributeAdmission()
-	return admitted, element, nil
+	return s.commitAdmission(mark, lexical), element, nil
+}
+
+// resolveAttributes expands the names of attrs in place and rejects two
+// attributes with one expanded name.
+func (s *stack) resolveAttributes(attrs []Attr) error {
+	if len(attrs) > linearDuplicateLimit {
+		return s.resolveWideAttributes(attrs)
+	}
+	for i := range attrs {
+		name, err := s.resolveAttribute(attrs[i].Name)
+		if err != nil {
+			return err
+		}
+		for j := range attrs[:i] {
+			if attrs[j].Name == name {
+				return duplicateAttributeError(name)
+			}
+		}
+		attrs[i].Name = name
+	}
+	return nil
 }
 
 func (s *stack) appendStreamBinding(attr *Attr, values *cache) error {
@@ -157,16 +159,10 @@ func (s *stack) appendStreamBinding(attr *Attr, values *cache) error {
 	return s.appendBinding(attr.Name, value)
 }
 
-func replaceStreamAttributeNames(start *StartElement, resolved []xml.Name) {
-	for i := range start.Attr {
-		start.Attr[i].Name = resolved[i]
-	}
-}
-
-// resolveWideAttributes resolves the names of a start tag with more than
-// linearDuplicateLimit attributes into resolved, detecting duplicates through
+// resolveWideAttributes expands in place the names of a start tag with more
+// than linearDuplicateLimit attributes, detecting duplicates through
 // wideNames, which it leaves empty.
-func (s *stack) resolveWideAttributes(attrs []Attr, resolved []xml.Name) (err error) {
+func (s *stack) resolveWideAttributes(attrs []Attr) (err error) {
 	if s.wideNames == nil {
 		s.wideNames = make(map[xml.Name]struct{}, len(attrs))
 	}
@@ -181,15 +177,10 @@ func (s *stack) resolveWideAttributes(attrs []Attr, resolved []xml.Name) (err er
 			break
 		}
 		s.wideNames[name] = struct{}{}
-		resolved[i] = name
+		attrs[i].Name = name
 	}
 	clear(s.wideNames)
 	return err
-}
-
-func (s *stack) abortAdmission(mark int, err error) (frame, xml.Name, error) {
-	s.rollbackAdmission(mark)
-	return frame{}, xml.Name{}, err
 }
 
 // matchClosingName validates a lexical closing name against an already-owned frame.
@@ -232,10 +223,6 @@ func (s *stack) depth() int {
 	return len(s.frames)
 }
 
-func (s *stack) beginAdmission() int {
-	return len(s.bindings)
-}
-
 func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
 	s.serial++
 	if s.serial == 0 {
@@ -249,13 +236,6 @@ func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
 		bindingEnd:  len(s.bindings),
 	})
 	return admitted
-}
-
-func (s *stack) rollbackAdmission(mark int) {
-	s.restoreActiveBindings(mark, len(s.bindings))
-	clear(s.bindings[mark:])
-	s.bindings = s.bindings[:mark]
-	s.clearAttributeAdmission()
 }
 
 func (s *stack) pop() {
@@ -281,25 +261,6 @@ func (s *stack) restoreActiveBindings(start, end int) {
 		}
 		s.active[current.Prefix] = current.PreviousSame
 	}
-}
-
-// Attribute workspaces are empty between admissions. Cleanup clears every
-// prepared slot before releasing the range, including partially written ranges.
-func (s *stack) prepareAttributeAdmission(n int) []xml.Name {
-	if cap(s.resolvedAttrs) < n {
-		s.resolvedAttrs = make([]xml.Name, n)
-	} else {
-		s.resolvedAttrs = s.resolvedAttrs[:n]
-	}
-	return s.resolvedAttrs
-}
-
-func (s *stack) clearAttributeAdmission() {
-	if len(s.resolvedAttrs) == 0 {
-		return
-	}
-	clear(s.resolvedAttrs)
-	s.resolvedAttrs = s.resolvedAttrs[:0]
 }
 
 func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
@@ -342,7 +303,6 @@ func duplicateAttributeError(name xml.Name) error {
 // private storage.
 func (s *stack) Reset(maxRetainedCap int) {
 	s.frames = resetRetainedReferences(s.frames, maxRetainedCap)
-	s.resolvedAttrs = resetRetainedReferences(s.resolvedAttrs, maxRetainedCap)
 	if s.widePeak > maxRetainedCap {
 		s.wideNames = nil
 	}

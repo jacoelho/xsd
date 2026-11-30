@@ -112,20 +112,6 @@ func TestNamespaceDefaultLookupUsesShadowAndRollback(t *testing.T) {
 		t.Fatalf("restored default namespace = %q, %v", uri, ok)
 	}
 
-	failedStart := StartElement{
-		Name: xml.Name{Local: "failed"},
-		Attr: []Attr{
-			{Name: xml.Name{Local: "xmlns"}, value: "urn:failed"},
-			{Name: xml.Name{Local: "x"}, value: "1"},
-			{Name: xml.Name{Local: "x"}, value: "2"},
-		},
-	}
-	if _, _, err := namespaceStack.StartStream(&failedStart, &values); err == nil {
-		t.Fatal("StartStream accepted duplicate attributes")
-	}
-	if uri, ok := namespaceStack.Lookup(""); !ok || uri != "urn:root" {
-		t.Fatalf("default namespace after failed start = %q, %v", uri, ok)
-	}
 	if err := namespaceStack.endForTest(rootFrame, lexicalOf(rootStart.Name)); err != nil {
 		t.Fatal(err)
 	}

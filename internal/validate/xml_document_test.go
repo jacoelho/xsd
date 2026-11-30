@@ -247,7 +247,7 @@ func testXMLName(b *strings.Builder, name xml.Name) {
 	b.WriteString(name.Local)
 }
 
-func TestXMLDocumentStatePrepareStartRollsBackNamespaces(t *testing.T) {
+func TestXMLDocumentStatePrepareStartRejectsUnboundElementPrefix(t *testing.T) {
 	var doc emptyXMLDocument
 	var values struct{}
 	_, err := prepareXMLStartForTest(&doc, testXMLStart(
@@ -255,16 +255,11 @@ func TestXMLDocumentStatePrepareStartRollsBackNamespaces(t *testing.T) {
 		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}, "urn:test"),
 	), &values, 0, 2, 3)
 	requireCode(t, err, xsderrors.CodeValidationXML)
-	if _, ok := doc.LookupNamespace("p"); ok {
-		t.Fatal("failed start retained namespace binding")
+	if !strings.Contains(err.Error(), `unbound namespace prefix "missing"`) {
+		t.Fatalf("PrepareStart() error = %v", err)
 	}
 	if doc.Depth() != 0 {
 		t.Fatalf("depth = %d, want 0", doc.Depth())
-	}
-
-	_, err = prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Space: "p", Local: "root"}), &values, 0, 4, 5)
-	if !strings.Contains(err.Error(), `unbound namespace prefix "p"`) {
-		t.Fatalf("PrepareStart() error = %v", err)
 	}
 }
 
@@ -303,9 +298,6 @@ func TestXMLDocumentStateRejectsDuplicateExpandedAttributes(t *testing.T) {
 	if !strings.Contains(err.Error(), `duplicate attribute "{urn:test}id"`) {
 		t.Fatalf("PrepareStart() error = %v", err)
 	}
-	if _, ok := doc.LookupNamespace("p"); ok {
-		t.Fatal("duplicate attribute retained namespace bindings")
-	}
 }
 
 func TestXMLDocumentStateEnforcesDepthLimit(t *testing.T) {
@@ -342,14 +334,6 @@ func TestXMLDocumentStateReportsMultipleRootsBeforeNamespaceErrors(t *testing.T)
 	_, err = prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Space: "p", Local: "b"}), &values, 0, 1, 5)
 	if !strings.Contains(err.Error(), "multiple root elements") {
 		t.Fatalf("PrepareStart() error = %v, want multiple-root error before namespace admission", err)
-	}
-
-	_, err = prepareXMLStartForTest(&doc, testXMLStart(
-		xml.Name{Space: "p", Local: "b"},
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}, "urn:test"),
-	), &values, 0, 1, 5)
-	if !strings.Contains(err.Error(), "multiple root elements") {
-		t.Fatalf("PrepareStart() error = %v", err)
 	}
 }
 
@@ -403,20 +387,6 @@ func TestXMLDocumentStatePathsStayLazyAndRecoverAcrossTransitions(t *testing.T) 
 		t.Fatal(err)
 	}
 	commitDocumentStart(t, &doc, &values, "child")
-
-	_, err := prepareXMLStartForTest(&doc, testXMLStart(
-		xml.Name{Space: "missing", Local: "bad"},
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "temporary"}, "urn:temporary"),
-	), &values, 0, 4, 5)
-	if err == nil {
-		t.Fatal("PrepareStart() succeeded")
-	}
-	if got := doc.PathString(); got != "/root/child" {
-		t.Fatalf("path after failed prepare = %q", got)
-	}
-	if _, ok := doc.LookupNamespace("temporary"); ok {
-		t.Fatal("failed prepare retained temporary namespace")
-	}
 
 	if err := doc.CommitEnd(); err != nil {
 		t.Fatal(err)

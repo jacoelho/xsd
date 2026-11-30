@@ -70,6 +70,18 @@ const (
 	rootClosed
 )
 
+// readerPhase is the lifecycle of a Reader's input. A document error from
+// Next, Start or MatchEnd ends the input: the failed reader keeps its token
+// and position for the diagnostic and accepts no further token transition,
+// only Reset and Detach.
+type readerPhase uint8
+
+const (
+	readerDetached readerPhase = iota
+	readerActive
+	readerFailed
+)
+
 type pendingKind uint8
 
 const (
@@ -86,7 +98,10 @@ type pendingEvent struct {
 
 // Reader owns one XML tokenizer, namespace stack, document topology, and the
 // current borrowed token. It is reusable only through Reset after the previous
-// input has reached EOF or has been detached. The pointer returned by Next and
+// input has reached EOF or has been detached. A document error from Next,
+// Start or MatchEnd ends the input: the token and position stay readable for
+// the diagnostic, and every later token transition is misuse until Reset or
+// Detach. The pointer returned by Next and
 // its fields are borrowed and must be treated as read-only. They remain valid
 // through Start, MatchEnd, and CommitEnd; the next Next, Reset, or
 // Detach invalidates them. Start and end operations use the current token
@@ -103,7 +118,7 @@ type Reader struct {
 	lastLine        int
 	lastColumn      int
 	root            rootPhase
-	active          bool
+	phase           readerPhase
 }
 
 // Reset starts a new XML input with the supplied configuration. It invalidates
@@ -115,7 +130,7 @@ func (r *Reader) Reset(input io.Reader, config Config) error {
 }
 
 func (r *Reader) resetInput(input io.Reader, config Config) error {
-	r.active = false
+	r.phase = readerDetached
 	r.resetDocument(config.Limits.MaxRetained)
 	return r.resetParser(input, config)
 }
@@ -129,7 +144,7 @@ func (r *Reader) resetParser(input io.Reader, config Config) error {
 		line, column := r.parser.pos()
 		return r.resetError(positionedParserError(err, line, column))
 	}
-	r.active = true
+	r.phase = readerActive
 	return nil
 }
 
@@ -137,7 +152,7 @@ func (r *Reader) resetParser(input io.Reader, config Config) error {
 // next input, or removes them when symbols is nil. It stops the current input
 // like Detach and discards the name spellings the reader has cached.
 func (r *Reader) SetNameSymbols(symbols NameSymbols) {
-	if r.active {
+	if r.phase != readerDetached {
 		r.Detach()
 	}
 	r.names = nameCache{symbols: symbols}
@@ -170,13 +185,13 @@ func (r *Reader) AttrSymbols(attr *Attr) (namespace, local uint32) {
 func (r *Reader) Detach() {
 	r.parser.detach()
 	r.resetDocument(r.limits.MaxRetained)
-	r.active = false
+	r.phase = readerDetached
 }
 
 func (r *Reader) resetError(err error) error {
 	r.parser.detach()
 	r.token = Token{}
-	r.active = false
+	r.phase = readerDetached
 	return err
 }
 
@@ -215,7 +230,7 @@ func validateConfig(config Config) error {
 // returned only at a token boundary; call Complete after EOF to validate root
 // state.
 func (r *Reader) Next() (*Token, error) {
-	if !r.active {
+	if r.phase != readerActive {
 		r.token = Token{}
 		return nil, &Error{misuse: true, Cause: errReaderState}
 	}
@@ -235,6 +250,7 @@ func (r *Reader) Next() (*Token, error) {
 		if IsEOF(err) {
 			return nil, io.EOF
 		}
+		r.phase = readerFailed
 		if boundary, ok := ownError(err); ok {
 			return nil, boundary
 		}
@@ -243,6 +259,7 @@ func (r *Reader) Next() (*Token, error) {
 	}
 	r.lastLine, r.lastColumn = r.token.Line, r.token.Column
 	if err := r.acceptToken(&r.token); err != nil {
+		r.phase = readerFailed
 		r.token = Token{}
 		return nil, err
 	}
@@ -278,24 +295,21 @@ func positionedParserError(err error, line, column int) error {
 // and adds one frame to the namespace stack. The frame stays open until its
 // end tag, whatever the consumer decides about the element.
 func (r *Reader) Start() (Handle, xml.Name, error) {
-	if !r.active {
+	if r.phase != readerActive {
 		return Handle{}, xml.Name{}, &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	if r.pending.kind != pendingStart {
 		return Handle{}, xml.Name{}, &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errPendingStart}
 	}
 	if r.root == rootClosed && r.ns.depth() == 0 {
-		r.pending = pendingEvent{}
-		return Handle{}, xml.Name{}, &Error{line: r.lastLine, column: r.lastColumn, Cause: ErrMultipleRoots}
+		return Handle{}, xml.Name{}, r.failStart(ErrMultipleRoots)
 	}
 	if r.limits.MaxDepth > 0 && r.ns.depth()+1 > r.limits.MaxDepth {
-		r.pending = pendingEvent{}
-		return Handle{}, xml.Name{}, &Error{line: r.lastLine, column: r.lastColumn, Cause: errXMLDepthLimit}
+		return Handle{}, xml.Name{}, r.failStart(errXMLDepthLimit)
 	}
 	namespace, element, err := r.ns.StartStream(&r.token.Start, &r.values)
 	if err != nil {
-		r.pending = pendingEvent{}
-		return Handle{}, xml.Name{}, &Error{line: r.lastLine, column: r.lastColumn, Cause: err}
+		return Handle{}, xml.Name{}, r.failStart(err)
 	}
 	r.pending = pendingEvent{}
 	r.lastStartSerial = namespace.serial
@@ -303,6 +317,11 @@ func (r *Reader) Start() (Handle, xml.Name, error) {
 		r.root = rootOpen
 	}
 	return Handle{frame: namespace}, element, nil
+}
+
+func (r *Reader) failStart(cause error) error {
+	r.phase = readerFailed
+	return &Error{line: r.lastLine, column: r.lastColumn, Cause: cause}
 }
 
 // StartLocation identifies the current admitted element and its start position.
@@ -316,7 +335,7 @@ type StartLocation struct {
 // StartLocation reads the current admitted start without changing reader state.
 // It is available after Start succeeds and until Next, Reset, or Detach. Namespace expansion uses the still-active admitted frame.
 func (r *Reader) StartLocation() (StartLocation, error) {
-	if !r.active {
+	if r.phase != readerActive {
 		return StartLocation{}, &Error{misuse: true, Cause: errReaderState}
 	}
 	if r.lastStartSerial == 0 || r.token.Kind != KindStart {
@@ -334,7 +353,7 @@ func (r *Reader) StartLocation() (StartLocation, error) {
 // owned by the Reader; callers must not replace or mutate it between Next and
 // this call.
 func (r *Reader) MatchEnd(opaque Handle) error {
-	if !r.active {
+	if r.phase != readerActive {
 		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	if r.pending.kind != pendingEnd {
@@ -346,6 +365,7 @@ func (r *Reader) MatchEnd(opaque Handle) error {
 		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errInvalidFrame}
 	}
 	if err := r.ns.matchClosingName(current, lexicalOf(r.token.End.Name)); err != nil {
+		r.phase = readerFailed
 		return &Error{line: r.lastLine, column: r.lastColumn, Cause: err}
 	}
 	r.pending.matchedSerial = f.serial
@@ -356,7 +376,7 @@ func (r *Reader) MatchEnd(opaque Handle) error {
 // succeeded. Calling CommitEnd without a successful match cannot mutate the
 // namespace stack.
 func (r *Reader) CommitEnd(opaque Handle) error {
-	if !r.active {
+	if r.phase != readerActive {
 		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	f := opaque.frame
@@ -390,7 +410,7 @@ func (r *Reader) ContentPos() (line, column int) {
 }
 
 func (r *Reader) position() (line, column int) {
-	if !r.active {
+	if r.phase == readerDetached {
 		return r.lastLine, r.lastColumn
 	}
 	return r.parser.pos()
@@ -419,7 +439,7 @@ func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefi
 
 // Complete validates document topology at token-boundary EOF.
 func (r *Reader) Complete() error {
-	if !r.active {
+	if r.phase != readerActive {
 		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
 	}
 	if r.pending.kind != pendingNone || r.lastStartSerial != 0 {

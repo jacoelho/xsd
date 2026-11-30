@@ -110,12 +110,10 @@ func TestReaderEndNamesRequireLexicalEquality(t *testing.T) {
 			t.Fatal(err)
 		}
 		mustNextToken(t, &reader)
-		for range 2 {
-			err := reader.MatchEnd(handle)
-			boundary, ok := errors.AsType[*Error](err)
-			if !ok || classOf(boundary) != failureDocument || !strings.Contains(err.Error(), test.message) || reader.ns.depth() != 1 {
-				t.Fatalf("%q: match = %v, depth %d", test.input, err, reader.ns.depth())
-			}
+		err = reader.MatchEnd(handle)
+		boundary, ok := errors.AsType[*Error](err)
+		if !ok || classOf(boundary) != failureDocument || !strings.Contains(err.Error(), test.message) || reader.ns.depth() != 1 {
+			t.Fatalf("%q: match = %v, depth %d", test.input, err, reader.ns.depth())
 		}
 		reader.Detach()
 	}

@@ -322,7 +322,7 @@ func TestReaderRejectsUnknownCommentModeAsMisuse(t *testing.T) {
 	}
 }
 
-func TestReaderNamespaceAdmissionRollsBackAndRejectsDuplicateExpandedAttributes(t *testing.T) {
+func TestReaderRejectsDuplicateExpandedAttributes(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r xmlns:a="urn" xmlns:b="urn" a:x="1" b:x="2"/>`), Config{}); err != nil {
 		t.Fatal(err)
@@ -335,12 +335,6 @@ func TestReaderNamespaceAdmissionRollsBackAndRejectsDuplicateExpandedAttributes(
 		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 			t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
 		}
-	}
-	if reader.ns.depth() != 0 {
-		t.Fatalf("Depth after failed start = %d, want 0", reader.ns.depth())
-	}
-	if _, ok := reader.Lookup("a"); ok {
-		t.Fatal("failed start retained namespace binding")
 	}
 }
 
@@ -369,54 +363,6 @@ func TestReaderNamespaceDeclarationIdentityDoesNotCollideWithRelativeAttribute(t
 		if attr.Name != want[i] {
 			t.Fatalf("expanded attribute %d = %+v, want %+v", i, attr.Name, want[i])
 		}
-	}
-	_ = mustNextToken(t, &reader)
-	if err := reader.endForTest(frame); err != nil {
-		t.Fatal(err)
-	}
-	if err := reader.Complete(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestReaderNamespaceAdmissionRollbackKeepsLexicalAttributes(t *testing.T) {
-	var reader Reader
-	if err := reader.Reset(strings.NewReader(`<r xmlns:p="xmlns" p:value="v" q:later="x"/>`), Config{}); err != nil {
-		t.Fatal(err)
-	}
-	tok := mustNextToken(t, &reader)
-	if _, _, err := reader.Start(); err == nil {
-		t.Fatal("Start() accepted an unbound later attribute")
-	} else {
-		var boundaryErr *Error
-		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
-			t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
-		}
-	}
-	if reader.ns.depth() != 0 {
-		t.Fatalf("Depth after failed start = %d, want 0", reader.ns.depth())
-	}
-	if _, ok := reader.Lookup("p"); ok {
-		t.Fatal("failed start retained namespace binding")
-	}
-	wantLexical := []xml.Name{
-		{Space: vocab.XMLNSPrefix, Local: "p"},
-		{Space: "p", Local: "value"},
-		{Space: "q", Local: "later"},
-	}
-	for i, attr := range tok.Start.Attr {
-		if attr.Name != wantLexical[i] {
-			t.Fatalf("failed-start attribute %d = %+v, want lexical %+v", i, attr.Name, wantLexical[i])
-		}
-	}
-
-	if err := reader.Reset(strings.NewReader(`<fresh/>`), Config{}); err != nil {
-		t.Fatal(err)
-	}
-	_ = mustNextToken(t, &reader)
-	frame, _, err := reader.Start()
-	if err != nil {
-		t.Fatal(err)
 	}
 	_ = mustNextToken(t, &reader)
 	if err := reader.endForTest(frame); err != nil {
@@ -1173,7 +1119,7 @@ func TestReaderStartLocationRejectsUnavailableStart(t *testing.T) {
 			}
 			_, err := reader.StartLocation()
 			cause := errPendingStart
-			if state == "detach" {
+			if state == "detach" || state == "failed admission" {
 				cause = errReaderState
 			}
 			boundary, ok := errors.AsType[*Error](err)
