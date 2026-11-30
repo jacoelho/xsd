@@ -132,7 +132,8 @@ type compilerIndexState struct {
 	// builtinRedeclarations holds, by name, the type declarations of schema
 	// documents that name a built-in type. The built-in keeps the name
 	// (docs/spec/INTERPRETATIONS.md I-057), and each declaration is compiled
-	// as a type nothing references, so its own rules still apply.
+	// as a type nothing references, so its own rules still apply. The map is
+	// nil until a document holds such a declaration.
 	builtinRedeclarations map[QName]schemaComponent
 }
 
@@ -262,7 +263,6 @@ func newCompiler(limits Limits) (*compiler, error) {
 		attributeComponents:      make(map[QName]schemaComponent),
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
-		builtinRedeclarations:    make(map[QName]schemaComponent),
 		attrGroupDone:            make(map[QName]attributeUseSetID),
 		localDone:                make(map[schemaNodeKey]ElementID),
 		identityDeclared:         make(map[schemaNodeKey]IdentityConstraintID),
@@ -318,6 +318,9 @@ func (c *compiler) compileGlobalTypes() error {
 		if _, err := c.compileComplexByQName(q, nil); err != nil {
 			return err
 		}
+	}
+	if len(c.builtinRedeclarations) == 0 {
+		return nil
 	}
 	for _, q := range sortedBuildQNames(&c.rt, c.builtinRedeclarations) {
 		if err := c.compileBuiltinRedeclaration(q, c.builtinRedeclarations[q]); err != nil {

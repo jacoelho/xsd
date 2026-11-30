@@ -75,6 +75,9 @@ func (c *compiler) indexType(child *schemaNode, q QName, label string, component
 		if _, exists := c.builtinRedeclarations[q]; exists {
 			return withSchemaCompileLocation(child, schemaTypeNameConflictError(label))
 		}
+		if c.builtinRedeclarations == nil {
+			c.builtinRedeclarations = make(map[QName]schemaComponent)
+		}
 		c.builtinRedeclarations[q] = component
 		return nil
 	}
