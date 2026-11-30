@@ -21,7 +21,7 @@ func TestDecimalTotalDigitsCountsSignificantFractionDigitsAfterZeroInteger(t *te
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			program, id := decimalTotalDigitsProgram(t, test.limit)
-			_, err := program.Validate(id, test.lexical, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			_, err := program.Validate(id, test.lexical, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 			if (err == nil) != test.valid {
 				t.Fatalf("Validate(%q) error = %v, valid = %t", test.lexical, err, test.valid)
 			}
@@ -66,7 +66,7 @@ func decimalTotalDigitsProgram(t *testing.T, totalDigits uint32) (*Program, Type
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}

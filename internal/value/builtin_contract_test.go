@@ -8,7 +8,7 @@ import (
 
 func TestBuiltinValueContracts(t *testing.T) {
 	t.Parallel()
-	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := value.SealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,12 +111,12 @@ func TestBuiltinValueContracts(t *testing.T) {
 	} {
 		t.Run(tc.typ+"/"+tc.lexical, func(t *testing.T) {
 			t.Parallel()
-			id, ok := builtinTypeID(tc.typ)
+			id, ok := value.BuiltinTypeByName(tc.typ)
 			if !ok {
 				t.Fatalf("missing builtin %q", tc.typ)
 			}
 			for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
-				_, err := program.Validate(id, tc.lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+				_, err := program.Validate(id, tc.lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 				if (err == nil) != tc.valid {
 					t.Errorf("Validate(%q, needs=%d) = %v, valid = %v", tc.lexical, needs, err, tc.valid)
 				}
@@ -145,21 +145,21 @@ func TestForwardBaseRetainsFacets(t *testing.T) {
 	if err := value.CompleteText(builder, derived, value.TypeText{Base: base, ListItem: value.NoType}); err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := program.Validate(derived, "9", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err := program.Validate(derived, "9", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); err == nil {
 		t.Fatal("derived type accepted value below inherited bound")
 	}
-	if _, err := program.Validate(derived, "10", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := program.Validate(derived, "10", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestValueEqualityUsesValueSpace(t *testing.T) {
 	t.Parallel()
-	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := value.SealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,13 +177,13 @@ func TestValueEqualityUsesValueSpace(t *testing.T) {
 	} {
 		t.Run(tc.leftType+"/"+tc.rightType+"/"+tc.left, func(t *testing.T) {
 			t.Parallel()
-			leftID, _ := builtinTypeID(tc.leftType)
-			rightID, _ := builtinTypeID(tc.rightType)
-			left, err := program.Validate(leftID, tc.left, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			leftID, _ := value.BuiltinTypeByName(tc.leftType)
+			rightID, _ := value.BuiltinTypeByName(tc.rightType)
+			left, err := program.Validate(leftID, tc.left, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			right, err := program.Validate(rightID, tc.right, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			right, err := program.Validate(rightID, tc.right, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -196,7 +196,7 @@ func TestValueEqualityUsesValueSpace(t *testing.T) {
 
 func TestBuiltinEntityUnionFallback(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	entity, _ := builtinTypeID("ENTITY")
+	entity, _ := value.BuiltinTypeByName("ENTITY")
 	stringID := value.BuiltinType(value.PrimitiveString)
 	id, err := builder.Reserve()
 	if err != nil {
@@ -205,16 +205,16 @@ func TestBuiltinEntityUnionFallback(t *testing.T) {
 	if err = value.CompleteText(builder, id, value.TypeText{Union: []value.TypeID{entity, stringID}, Base: value.NoType, ListItem: value.NoType}); err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, bytesInput := range []bool{false, true} {
 		var got value.Value
 		if bytesInput {
-			got, err = program.ValidateBytes(id, []byte("name"), value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			got, err = program.ValidateBytes(id, []byte("name"), value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 		} else {
-			got, err = program.Validate(id, "name", value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			got, err = program.Validate(id, "name", value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 		}
 		if err != nil || got.Type() != id || got.CanonicalText() != "name" {
 			t.Fatalf("bytes=%t: union value=%#v, error=%v; want string fallback", bytesInput, got, err)

@@ -49,7 +49,7 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 			case test.list:
 				spec = value.TypeText{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: test.facets}
 			case test.integer:
-				integer, ok := builtinTypeID("integer")
+				integer, ok := value.BuiltinTypeByName("integer")
 				if !ok {
 					t.Fatal("no builtin integer")
 				}
@@ -78,7 +78,7 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	integer, ok := builtinTypeID("integer")
+	integer, ok := value.BuiltinTypeByName("integer")
 	if !ok {
 		t.Fatal("missing integer builtin")
 	}
@@ -99,7 +99,7 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 			first := completeCanonicalProjectionType(t, builder, test.first)
 			fallback := value.BuiltinType(value.PrimitiveString)
 			union := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{first, fallback}})
-			program, sealErr := sealAll(builder)
+			program, sealErr := value.SealAll(builder)
 			if sealErr != nil {
 				t.Fatal(sealErr)
 			}
@@ -124,10 +124,10 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 
 func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	integer, _ := builtinTypeID("integer")
+	integer, _ := value.BuiltinTypeByName("integer")
 	union := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), integer}})
 	list := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: integer})
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 			}
 		}
 	}
-	_, limitErr := program.Validate(union, strings.Repeat("x", 50), value.Resolver{}, 0, value.EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	_, limitErr := program.Validate(union, strings.Repeat("x", 50), value.Resolver{}, 0, value.EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 	if !errors.Is(limitErr, value.ErrLimit) {
 		t.Fatalf("work error = %v, want terminal limit", limitErr)
 	}
@@ -159,7 +159,7 @@ func TestConstrainedUnionDiagnostic(t *testing.T) {
 	}
 	ready, waiting := member("ready"), member("waiting")
 	union := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{ready, waiting}})
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestListItemFacetDiagnostic(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	item := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}}))
 	list := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: item, Facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}}})
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,9 +217,9 @@ func TestListItemFacetDiagnostic(t *testing.T) {
 func diagnosticValidate(program *value.Program, id value.TypeID, input, api string, needs value.Needs) (value.Value, error) {
 	switch api {
 	case "bytes":
-		return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 	default:
-		return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 	}
 }
 
@@ -267,7 +267,7 @@ func TestOrderedBoundDiagnosticNamesNearestFailedBound(t *testing.T) {
 			}
 		})
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}

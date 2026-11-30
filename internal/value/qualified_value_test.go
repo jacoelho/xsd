@@ -28,7 +28,7 @@ func TestValueQualifiedNamesFollowAcceptedMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestValueQualifiedNamesFollowAcceptedMembers(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			for _, needs := range []Needs{0, NeedCanonical, NeedIdentity, NeedCanonical | NeedIdentity} {
-				got, err := p.Validate(test.typ, test.lexical, resolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+				got, err := p.Validate(test.typ, test.lexical, resolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -62,7 +62,7 @@ func TestValueQualifiedNamesFollowAcceptedMembers(t *testing.T) {
 }
 
 func TestProgramQualifiedPrimitiveIdentity(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,11 +70,11 @@ func TestProgramQualifiedPrimitiveIdentity(t *testing.T) {
 		QName:    func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "item"}, true },
 		Notation: func(namespace, local string) bool { return namespace == "urn:test" && local == "item" },
 	}
-	qname, err := p.Validate(BuiltinType(PrimitiveQName), "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	qname, err := p.Validate(BuiltinType(PrimitiveQName), "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	notation, err := p.Validate(BuiltinType(PrimitiveNotation), "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	notation, err := p.Validate(BuiltinType(PrimitiveNotation), "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,22 +123,22 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fallback, err := p.Validate(union, "p:item", undeclared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	fallback, err := p.Validate(union, "p:item", undeclared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if fallback.Type() != union || !fallback.HasQualifiedNames() || fallback.CanonicalText() != "{urn:test}item" || fallback.IdentityKey() != "\x11\x1e{urn:test}item" {
 		t.Fatalf("QName fallback = %#v", fallback)
 	}
-	_, err = p.Validate(restricted, "p:item", undeclared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	_, err = p.Validate(restricted, "p:item", undeclared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 	if !errors.Is(err, ErrFacet) {
 		t.Fatalf("cross-kind enumeration = %v, want enumeration facet failed", err)
 	}
-	accepted, err := p.Validate(restricted, "p:item", declared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	accepted, err := p.Validate(restricted, "p:item", declared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 }
 
 func TestProgramQualifiedResolverAdmission(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}

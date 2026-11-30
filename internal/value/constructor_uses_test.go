@@ -71,7 +71,7 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	for range 256 {
 		completeConstructorType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetText{}))
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := value.SealAll(builder); err != nil {
 		t.Fatal(err)
 	}
 	assertUses(list, anySimple)

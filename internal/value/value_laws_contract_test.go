@@ -278,14 +278,14 @@ func lawResolver() value.Resolver {
 }
 
 func lawLimits() value.EvaluationLimits {
-	return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}
 }
 
 func TestValueLawTablesCoverEveryPrimitive(t *testing.T) {
 	t.Parallel()
 	covered := make(map[value.TypeID]bool)
 	for _, table := range valueLawTables {
-		id, ok := builtinTypeID(table.builtin)
+		id, ok := value.BuiltinTypeByName(table.builtin)
 		if !ok {
 			t.Fatalf("law table names unknown builtin %q", table.builtin)
 		}
@@ -358,7 +358,7 @@ type valueLaws struct {
 
 func newValueLaws(t *testing.T, table valueLawTable) valueLaws {
 	t.Helper()
-	builtin, ok := builtinTypeID(table.builtin)
+	builtin, ok := value.BuiltinTypeByName(table.builtin)
 	if !ok {
 		t.Fatalf("unknown builtin %q", table.builtin)
 	}
@@ -381,7 +381,7 @@ func (l valueLaws) restricted(description string, facets value.FacetText) (*valu
 	if completeErr := value.CompleteText(builder, id, spec); completeErr != nil {
 		l.t.Fatalf("%s restricted by %s: Complete = %v", l.table.builtin, description, completeErr)
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		l.t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func (l valueLaws) restricted(description string, facets value.FacetText) (*valu
 
 func (l valueLaws) value(lexical string) value.Value {
 	l.t.Helper()
-	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := value.SealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		l.t.Fatal(err)
 	}
@@ -723,7 +723,7 @@ const maxGridFailuresPerLaw = 12
 func newValueLawGrid(t *testing.T, table valueLawTable) *valueLawGrid {
 	t.Helper()
 	g := &valueLawGrid{t: t, table: table, forms: valueLawGrids[table.builtin], failures: map[string]int{}, gapsHit: map[valueLawGap]bool{}}
-	builtin, ok := builtinTypeID(table.builtin)
+	builtin, ok := value.BuiltinTypeByName(table.builtin)
 	if !ok {
 		t.Fatalf("unknown builtin %q", table.builtin)
 	}
@@ -761,7 +761,7 @@ func newValueLawGrid(t *testing.T, table valueLawTable) *valueLawGrid {
 			})
 		}
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -846,7 +846,7 @@ func (g *valueLawGrid) checkCanonical() {
 	if g.table.contextual {
 		return
 	}
-	builtin, _ := builtinTypeID(g.table.builtin)
+	builtin, _ := value.BuiltinTypeByName(g.table.builtin)
 	for i, form := range g.forms {
 		canonical := g.values[i].CanonicalText()
 		again, err := g.program.Validate(builtin, canonical, lawResolver(), value.NeedIdentity, lawLimits(), nil)

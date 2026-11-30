@@ -42,7 +42,7 @@ var valueSpaceResolver = Resolver{
 func builtinRestriction(local string) func(*testing.T) []TypeText {
 	return func(t *testing.T) []TypeText {
 		t.Helper()
-		base, ok := builtinTypeID(local)
+		base, ok := BuiltinTypeByName(local)
 		if !ok {
 			t.Fatalf("no builtin %s", local)
 		}
@@ -52,8 +52,8 @@ func builtinRestriction(local string) func(*testing.T) []TypeText {
 
 func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 	t.Helper()
-	decimal, _ := builtinTypeID("decimal")
-	dateTime, _ := builtinTypeID("dateTime")
+	decimal, _ := BuiltinTypeByName("decimal")
+	dateTime, _ := BuiltinTypeByName("dateTime")
 	listOf := func(item TypeID) func(*testing.T) []TypeText {
 		return func(*testing.T) []TypeText {
 			return []TypeText{{
@@ -147,8 +147,8 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 		// Distinct kinds whose value fields coincide: only the kind separates
 		// their keys.
 		{name: "temporal union", specs: func(*testing.T) []TypeText {
-			gYear, _ := builtinTypeID("gYear")
-			date, _ := builtinTypeID("date")
+			gYear, _ := BuiltinTypeByName("gYear")
+			date, _ := BuiltinTypeByName("date")
 			return []TypeText{{
 				Union: []TypeID{dateTime, date, gYear},
 				Base:  NoType, ListItem: NoType,
@@ -159,7 +159,7 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 		// Mixed with decimal, base64 groups are value-keyed rather than
 		// text-keyed.
 		{name: "base64 union", specs: func(*testing.T) []TypeText {
-			base64, _ := builtinTypeID("base64Binary")
+			base64, _ := BuiltinTypeByName("base64Binary")
 			return []TypeText{{
 				Union: []TypeID{decimal, base64},
 				Base:  NoType, ListItem: NoType,
@@ -282,11 +282,11 @@ var valueSpaceValidators = []struct {
 	validate func(p *Program, id TypeID, input string, needs Needs) error
 }{
 	{name: "Validate", validate: func(p *Program, id TypeID, input string, needs Needs) error {
-		_, err := p.Validate(id, input, valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := p.Validate(id, input, valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 		return err
 	}},
 	{name: "ValidateBytes", validate: func(p *Program, id TypeID, input string, needs Needs) error {
-		_, err := p.ValidateBytes(id, []byte(input), valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := p.ValidateBytes(id, []byte(input), valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 		return err
 	}},
 }
@@ -314,7 +314,7 @@ func TestEnumerationValueKeyLookupAllocatesNothingForLongKeys(t *testing.T) {
 	if !enumerationGroupIndexed(t, program, id) {
 		t.Fatal("QName enumeration group is not indexed")
 	}
-	if _, err := program.Validate(id, "a:l3", resolver, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := program.Validate(id, "a:l3", resolver, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); err != nil {
 		t.Fatalf("Validate(a:l3) error = %v", err)
 	}
 	if allocs := testing.AllocsPerRun(100, func() {

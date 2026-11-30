@@ -22,7 +22,7 @@ func TestDocumentIdentityProjectionAcrossShapes(t *testing.T) {
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	builtin := func(name string) value.TypeID {
-		id, ok := builtinTypeID(name)
+		id, ok := value.BuiltinTypeByName(name)
 		if !ok {
 			t.Fatalf("builtin %s missing", name)
 		}
@@ -88,7 +88,7 @@ func TestDocumentIdentityProjectionAcrossShapes(t *testing.T) {
 		"union(union(int,IDREF),string)": unionOf(unionOf(integer, idref), str),
 		"union(string,ID)":               unionOf(str, id),
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +142,8 @@ func TestDocumentIdentityProjectionAcrossShapes(t *testing.T) {
 				t.Fatalf("InputRequirements = %+v, %t; want DocumentIdentity and CarriesID=%t", input, ok, tc.carriesID)
 			}
 			for _, needs := range []value.Needs{0, value.NeedCanonical, value.NeedIdentity, value.NeedCanonical | value.NeedIdentity} {
-				fromString, stringErr := program.Validate(typ, tc.lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-				fromBytes, bytesErr := program.ValidateBytes(typ, []byte(tc.lexical), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+				fromString, stringErr := program.Validate(typ, tc.lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
+				fromBytes, bytesErr := program.ValidateBytes(typ, []byte(tc.lexical), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 				if tc.facetFailure {
 					if !errors.Is(stringErr, value.ErrFacet) || !errors.Is(bytesErr, value.ErrFacet) {
 						t.Fatalf("needs %d: errors = %v, %v; want facet failure", needs, stringErr, bytesErr)
@@ -162,7 +162,7 @@ func TestDocumentIdentityProjectionAcrossShapes(t *testing.T) {
 						t.Fatalf("needs %d: IDTyped=%t, want %t", needs, got.IDTyped(), tc.carriesID)
 					}
 					if tc.member != "" && needs.Has(value.NeedIdentity) {
-						member, memberErr := program.Validate(shapes[tc.member], tc.lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						member, memberErr := program.Validate(shapes[tc.member], tc.lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 						if memberErr != nil || got.IdentityKey() != member.IdentityKey() {
 							t.Fatalf("needs %d: identity %q, want %s identity %q, %v", needs, got.IdentityKey(), tc.member, member.IdentityKey(), memberErr)
 						}

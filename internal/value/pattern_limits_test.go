@@ -29,7 +29,7 @@ func patternWork(t *testing.T, pattern *xsdregex.Pattern, input string) uint64 {
 
 func patternBudget(t *testing.T, patternWork uint64) *evaluationBudget {
 	t.Helper()
-	budget, err := newEvaluationBudget(EvaluationLimits{Work: 1 << 30, PatternWork: patternWork, PatternTotal: testPatternTotal()})
+	budget, err := newEvaluationBudget(EvaluationLimits{Work: 1 << 30, PatternWork: patternWork, PatternTotal: PatternTotalForTest()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestProgramValidatePatternWorkIsPerValue(t *testing.T) {
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestProgramValidatePatternWorkIsPerValue(t *testing.T) {
 		limit uint64
 		ok    bool
 	}{{"at", work, true}, {"below", work - 1, false}} {
-		limits := EvaluationLimits{Work: 1 << 20, PatternWork: test.limit, PatternTotal: testPatternTotal()}
+		limits := EvaluationLimits{Work: 1 << 20, PatternWork: test.limit, PatternTotal: PatternTotalForTest()}
 		_, strErr := program.Validate(id, input, Resolver{}, 0, limits, nil)
 		_, rawErr := program.ValidateBytes(id, []byte(input), Resolver{}, 0, limits, nil)
 		for _, err := range []error{strErr, rawErr} {
@@ -238,7 +238,7 @@ func TestPatternAccountSaturates(t *testing.T) {
 }
 
 func TestEvaluationRequiresPatternAccount(t *testing.T) {
-	program, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 20, MaxTotalPatternWork: 1 << 20}))
+	program, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 20, MaxTotalPatternWork: 1 << 20}))
 	if err != nil {
 		t.Fatal(err)
 	}

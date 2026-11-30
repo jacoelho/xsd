@@ -20,7 +20,7 @@ func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, MaxLength: CardinalityFacet{Present: true, Value: 3}}})
 	refList := define(TypeText{Base: NoType, ListItem: builtinIDREF})
 	qnameUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinString, builtinQName}})
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}

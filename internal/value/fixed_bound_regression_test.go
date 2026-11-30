@@ -52,7 +52,7 @@ func TestFacetContractUsesNewestInheritedBoundForFixedFacet(t *testing.T) {
 			if err := value.CompleteText(builder, reservedID, leafSpec); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := sealAll(builder); err != nil {
+			if _, err := value.SealAll(builder); err != nil {
 				t.Fatalf("same value as the nearest fixed declaration was rejected: %v", err)
 			}
 		})

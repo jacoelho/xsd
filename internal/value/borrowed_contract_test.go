@@ -263,7 +263,7 @@ func (s borrowedShape) probe(t *testing.T) *borrowedProbe {
 	t.Helper()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, whitespace := restrictBuiltin(t, builder, s.builtin.name, s.facets)
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func (s borrowedShape) probe(t *testing.T) *borrowedProbe {
 // step, and returns the most derived type with the builtin's whitespace mode.
 func restrictBuiltin(t *testing.T, builder *value.Builder, name string, steps ...[]borrowedFacet) (value.TypeID, value.WhitespaceMode) {
 	t.Helper()
-	base, ok := builtinTypeID(name)
+	base, ok := value.BuiltinTypeByName(name)
 	if !ok {
 		t.Fatalf("unknown builtin %q", name)
 	}
@@ -302,7 +302,7 @@ func restrictBuiltin(t *testing.T, builder *value.Builder, name string, steps ..
 }
 
 func (p *borrowedProbe) bytes(form string, work uint64) error {
-	_, err := p.program.ValidateBytes(p.id, []byte(form), lawResolver(), 0, value.EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &p.scratch)
+	_, err := p.program.ValidateBytes(p.id, []byte(form), lawResolver(), 0, value.EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, &p.scratch)
 	return err
 }
 
@@ -335,7 +335,7 @@ func (p *borrowedProbe) copies(form, reason string) {
 		return
 	}
 	raw := []byte(form)
-	limits := value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	limits := value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}
 	allocs := testing.AllocsPerRun(3, func() {
 		if _, err := p.program.ValidateBytes(p.id, raw, lawResolver(), 0, limits, &p.scratch); err != nil {
 			p.t.Fatalf("%s: ValidateBytes(%q) = %v", p.name, form, err)
@@ -449,7 +449,7 @@ func TestBorrowedEntryFollowsEffectiveBound(t *testing.T) {
 			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 			base, _ := restrictBuiltin(t, builder, test.builtin, test.base)
 			derived, whitespace := restrictBuiltin(t, builder, test.builtin, test.base, test.derived)
-			program, err := sealAll(builder)
+			program, err := value.SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -501,7 +501,7 @@ func TestBorrowedUnionEntryAgreesWithStringEntry(t *testing.T) {
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}

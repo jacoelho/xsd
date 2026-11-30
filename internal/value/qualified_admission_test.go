@@ -14,10 +14,10 @@ type qualifiedValueAPI struct {
 func qualifiedValueAPIs(p *Program) []qualifiedValueAPI {
 	return []qualifiedValueAPI{
 		{"Validate", 1, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 		}},
 		{"Bytes", 2, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 		}},
 	}
 }
@@ -41,7 +41,7 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 	}); completionErr != nil {
 		t.Fatal(completionErr)
 	}
-	p, err := sealAll(builder)
+	p, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 }
 
 func TestUnprojectedNotationWithoutQNameResolver(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 }
 
 func TestUnprojectedQNameFailureKeepsOriginalSpelling(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}

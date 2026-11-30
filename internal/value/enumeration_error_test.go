@@ -11,7 +11,7 @@ import (
 )
 
 func TestEnumerationDiagnostic(t *testing.T) {
-	tokenType, _ := builtinTypeID("token")
+	tokenType, _ := value.BuiltinTypeByName("token")
 	// descending declares v<n-1> twice, then down to v0.
 	descending := func(n int) []string {
 		literals := []string{fmt.Sprintf("v%d", n-1)}
@@ -68,9 +68,9 @@ func TestEnumerationDiagnostic(t *testing.T) {
 					var err error
 					switch api {
 					case "string":
-						_, err = program.Validate(id, test.input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						_, err = program.Validate(id, test.input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 					case "bytes":
-						_, err = program.ValidateBytes(id, []byte(test.input), resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						_, err = program.ValidateBytes(id, []byte(test.input), resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 					}
 					if !errors.Is(err, value.ErrFacet) {
 						t.Fatalf("validation error = %v, want facet failure", err)
@@ -90,12 +90,12 @@ func TestEnumerationDiagnosticOwnsBorrowedInput(t *testing.T) {
 	program, id := enumerationDiagnosticProgram(t, spec)
 	raw := []byte("bad")
 	var scratch value.Scratch
-	_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+	_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, &scratch)
 	if !errors.Is(err, value.ErrFacet) {
 		t.Fatalf("validation error = %v, want facet failure", err)
 	}
 	copy(raw, "new")
-	if _, validErr := program.ValidateBytes(id, []byte("ok"), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); validErr != nil {
+	if _, validErr := program.ValidateBytes(id, []byte("ok"), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, &scratch); validErr != nil {
 		t.Fatal(validErr)
 	}
 	if got, want := err.Error(), `value "bad" is not one of ["ok"]`; got != want {
@@ -113,7 +113,7 @@ func enumerationDiagnosticProgram(t *testing.T, spec value.TypeText) (*value.Pro
 	if completionErr := value.CompleteText(builder, id, spec); completionErr != nil {
 		t.Fatal(completionErr)
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}

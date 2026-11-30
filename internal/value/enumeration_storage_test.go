@@ -20,7 +20,7 @@ func sealedEnumeration(maxStorage uint64, base value.TypeID, literals []value.Li
 	if err := value.CompleteText(builder, id, spec); err != nil {
 		return nil, err
 	}
-	return sealAll(builder)
+	return value.SealAll(builder)
 }
 
 func heapInUse() uint64 {

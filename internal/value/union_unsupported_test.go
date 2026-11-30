@@ -10,8 +10,8 @@ import (
 
 func TestUnionWithoutAcceptingMemberReportsUnsupportedEntity(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	entity, _ := builtinTypeID("ENTITY")
-	entities, _ := builtinTypeID("ENTITIES")
+	entity, _ := value.BuiltinTypeByName("ENTITY")
+	entities, _ := value.BuiltinTypeByName("ENTITIES")
 	decimal := value.BuiltinType(value.PrimitiveDecimal)
 	boolean := value.BuiltinType(value.PrimitiveBoolean)
 	union := func(members ...value.TypeID) value.TypeID {
@@ -32,12 +32,12 @@ func TestUnionWithoutAcceptingMemberReportsUnsupportedEntity(t *testing.T) {
 		"list of entities":                 union(decimal, entities),
 	}
 	supported := union(decimal, boolean)
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
 	limits := func() value.EvaluationLimits {
-		return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+		return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}
 	}
 	for name, id := range types {
 		_, stringErr := program.Validate(id, "name", value.Resolver{}, 0, limits(), nil)

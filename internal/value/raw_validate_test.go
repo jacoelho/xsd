@@ -9,7 +9,7 @@ import (
 )
 
 func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	patternProgram, err := sealAll(b)
+	patternProgram, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,11 +126,11 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 }
 
 func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, ok := builtinTypeID("NMTOKENS")
+	id, ok := BuiltinTypeByName("NMTOKENS")
 	if !ok {
 		t.Fatal("missing NMTOKENS builtin")
 	}
@@ -194,7 +194,7 @@ func TestNMTokensListValidatesItemsAtTheLowestDepthLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p, err := sealAll(b)
+			p, err := SealAll(b)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -257,7 +257,7 @@ func TestNMTokensUnionSelectsMembersAtTheLowestDepthLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p, err := sealAll(b)
+			p, err := SealAll(b)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -334,7 +334,7 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +411,7 @@ func TestValidateBytesInheritedStringEnumerationUsesEveryGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,7 +436,7 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +456,7 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 }
 
 func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +481,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err = sealAll(b)
+	p, err = SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func TestValidateBytesDecimalInclusiveBoundsAvoidStringMaterialization(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +543,7 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -591,7 +591,7 @@ func TestValidateBytesUnionChargesFailedAttempts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := sealAll(b)
+		p, err := SealAll(b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -615,7 +615,7 @@ func TestValidateBytesFallbackRetainsRawWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,7 +645,7 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := sealAll(b)
+		p, err := SealAll(b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -679,7 +679,7 @@ func TestValidateBytesChecksCustomIntegerLexicalSpace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -706,7 +706,7 @@ func TestValidateBytesUnionProjectsSelectedIDMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -729,7 +729,7 @@ func TestValidateBytesUnionRetainsIDREFSelectionAndProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -781,7 +781,7 @@ func TestAdmittedNumericBoundNormalization(t *testing.T) {
 			}); completeErr != nil {
 				t.Fatal(completeErr)
 			}
-			program, err := sealAll(builder)
+			program, err := SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -825,7 +825,7 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 	if completeErr := CompleteText(builder, exclusive, spec); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -880,7 +880,7 @@ func TestPresentZeroNumericBoundAndRecovery(t *testing.T) {
 	if err = CompleteText(builder, bounded, spec); err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -937,13 +937,13 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 			}); completeErr != nil {
 				t.Fatal(completeErr)
 			}
-			program, err := sealAll(builder)
+			program, err := SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var scratch Scratch
 			for _, tc := range test.cases {
-				got, err := program.ValidateBytes(id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				got, err := program.ValidateBytes(id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 				if tc.message == "" {
 					if err != nil || got.Type() != id || got.CanonicalText() != "" || got.IdentityKey() != "" {
 						t.Fatalf("ValidateBytes(%q) = %#v, %v", tc.input, got, err)
@@ -956,7 +956,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 						t.Fatalf("ValidateBytes(%q) error %v lacks facet classification", tc.input, err)
 					}
 				}
-				unprojected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				unprojected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 				if unionErr != nil || unprojected.Type() != union {
 					t.Fatalf("union ValidateBytes(%q) type=%d, error=%v; want %d", tc.input, unprojected.Type(), unionErr, union)
 				}
@@ -964,8 +964,8 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 				if tc.message != "" {
 					member = BuiltinType(PrimitiveString)
 				}
-				want, memberErr := program.ValidateBytes(member, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-				projected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				want, memberErr := program.ValidateBytes(member, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
+				projected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 				if memberErr != nil || unionErr != nil || projected.IdentityKey() != want.IdentityKey() {
 					t.Fatalf("union ValidateBytes(%q) identity=%q, error=%v; want member %d identity %q, %v", tc.input, projected.IdentityKey(), unionErr, member, want.IdentityKey(), memberErr)
 				}
@@ -975,7 +975,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 }
 
 func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1020,7 +1020,7 @@ func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
 }
 
 func TestRawPrimitiveTokenValidationReuse(t *testing.T) {
-	program, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1046,7 +1046,7 @@ func TestRawPrimitiveTokenValidationReuse(t *testing.T) {
 }
 
 func TestUnprojectedStringByteResultAndWorkContract(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}

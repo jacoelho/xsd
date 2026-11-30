@@ -25,7 +25,7 @@ func enumerationSubjects() []enumerationSubject {
 			}
 		}
 	}
-	anyURI, _ := builtinTypeID("anyURI")
+	anyURI, _ := BuiltinTypeByName("anyURI")
 	return []enumerationSubject{
 		{name: "string_preserve", spec: testPreservedStringEnumeration, raw: true},
 		{name: "token", spec: derived(builtinToken)},
@@ -65,7 +65,7 @@ func testEnumerationChain(t *testing.T, specs ...TypeText) (*Program, []TypeID) 
 		}
 		ids[i] = id
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func testEnumerationChain(t *testing.T, specs ...TypeText) (*Program, []TypeID) 
 // plus one, and a typed fallback would charge a second visit.
 func requireBorrowedDecision(t *testing.T, program *Program, id TypeID, member string) {
 	t.Helper()
-	limits := EvaluationLimits{Work: uint64(len(member)) + 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	limits := EvaluationLimits{Work: uint64(len(member)) + 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
 	if _, err := program.ValidateBytes(id, []byte(member), Resolver{}, 0, limits, nil); err != nil {
 		t.Fatalf("ValidateBytes(%q) with the work of one visit = %v, want it decided from the borrowed bytes", member, err)
 	}
@@ -90,11 +90,11 @@ var enumerationValidators = []struct {
 	validate func(p *Program, id TypeID, input string) error
 }{
 	{name: "string", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 		return err
 	}},
 	{name: "bytes", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 		return err
 	}},
 }
@@ -251,7 +251,7 @@ func TestEnumerationStringFamilyKeys(t *testing.T) {
 
 func TestEnumerationMixedKindUnionGroups(t *testing.T) {
 	t.Parallel()
-	nmtokens, _ := builtinTypeID("NMTOKENS")
+	nmtokens, _ := BuiltinTypeByName("NMTOKENS")
 	union := func(members ...TypeID) TypeText {
 		return TypeText{
 			Union: members,

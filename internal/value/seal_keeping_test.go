@@ -72,7 +72,7 @@ func discarded(t *testing.T, p *Program, id TypeID, lexical string) bool {
 }
 
 func validateKeeping(p *Program, id TypeID, lexical string) error {
-	_, err := p.Validate(id, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	_, err := p.Validate(id, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 	return err
 }
 
@@ -85,7 +85,7 @@ func TestSealKeepingDropsTheDefinitionOfAnUnkeptType(t *testing.T) {
 	if !discarded(t, p, f.pattern, "ab") {
 		t.Fatal("unkept type is kept, want discarded")
 	}
-	if _, err := p.ValidateBytes(f.pattern, []byte("ab"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := p.ValidateBytes(f.pattern, []byte("ab"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("ValidateBytes(unkept type) error = %v, want ErrMetadata", err)
 	}
 	for _, kept := range []struct {
@@ -112,7 +112,7 @@ func TestUnkeptTypeFailsWithErrMetadataBeforeItsTypeLookupCanFail(t *testing.T) 
 	if err != nil {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
-	exhausted := EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	exhausted := EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
 	for _, test := range []struct {
 		name     string
 		validate func(TypeID) error
@@ -142,7 +142,7 @@ func TestSealKeepingLeavesKeptTypesValidatingAsKeepingEveryType(t *testing.T) {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
 	f := newKeepingFixture(t)
-	all, err := sealAll(f.builder)
+	all, err := SealAll(f.builder)
 	if err != nil {
 		t.Fatalf("sealAll() error = %v", err)
 	}
@@ -189,7 +189,7 @@ func TestSealKeepingRejectsAKeptTypeWhoseDependencyIsNotKept(t *testing.T) {
 			if _, err := f.builder.SealKeeping(f.keep(dropped)); !errors.Is(err, ErrMetadata) {
 				t.Fatalf("SealKeeping(without %s) error = %v, want ErrMetadata", test.name, err)
 			}
-			p, err := sealAll(f.builder)
+			p, err := SealAll(f.builder)
 			if err != nil {
 				t.Fatalf("sealAll() after rejected SealKeeping error = %v, want the builder unchanged", err)
 			}
@@ -212,7 +212,7 @@ func TestSealKeepingRejectsAKeepThatDoesNotCoverEveryType(t *testing.T) {
 	if _, err := f.builder.SealKeeping(nil); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("SealKeeping(nil) error = %v, want ErrMetadata", err)
 	}
-	if _, err := sealAll(f.builder); err != nil {
+	if _, err := SealAll(f.builder); err != nil {
 		t.Fatalf("sealAll() after rejected keeps error = %v, want the builder unchanged", err)
 	}
 }

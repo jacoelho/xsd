@@ -9,7 +9,7 @@ import (
 func TestGValueIdentityMatchesValueSpaceEquality(t *testing.T) {
 	t.Parallel()
 
-	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := value.SealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,15 +35,15 @@ func TestGValueIdentityMatchesValueSpaceEquality(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			id, ok := builtinTypeID(test.typ)
+			id, ok := value.BuiltinTypeByName(test.typ)
 			if !ok {
 				t.Fatalf("missing builtin %q", test.typ)
 			}
-			left, err := program.Validate(id, test.left, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			left, err := program.Validate(id, test.left, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatalf("validate left %q: %v", test.left, err)
 			}
-			right, err := program.Validate(id, test.right, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			right, err := program.Validate(id, test.right, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatalf("validate right %q: %v", test.right, err)
 			}
@@ -60,7 +60,7 @@ func TestGValueIdentityMatchesValueSpaceEquality(t *testing.T) {
 func TestGValueIdentityDistinguishesTimezonePresence(t *testing.T) {
 	t.Parallel()
 
-	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := value.SealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,15 +75,15 @@ func TestGValueIdentityDistinguishesTimezonePresence(t *testing.T) {
 	} {
 		t.Run(test.typ, func(t *testing.T) {
 			t.Parallel()
-			id, ok := builtinTypeID(test.typ)
+			id, ok := value.BuiltinTypeByName(test.typ)
 			if !ok {
 				t.Fatalf("missing builtin %q", test.typ)
 			}
-			without, err := program.Validate(id, test.without, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			without, err := program.Validate(id, test.without, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatalf("validate no-timezone value %q: %v", test.without, err)
 			}
-			with, err := program.Validate(id, test.with, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			with, err := program.Validate(id, test.with, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatalf("validate timezone value %q: %v", test.with, err)
 			}
@@ -98,7 +98,7 @@ func TestGValueIdentityDistinguishesTimezonePresence(t *testing.T) {
 }
 
 func TestGValueIdentityCalendarDefaults(t *testing.T) {
-	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := value.SealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,12 +114,12 @@ func TestGValueIdentityCalendarDefaults(t *testing.T) {
 		{"gMonth", value.PrimitiveGMonth, "--12Z", "2000-12-01T00:00:00Z"},
 	} {
 		t.Run(tc.typ, func(t *testing.T) {
-			id, ok := builtinTypeID(tc.typ)
+			id, ok := value.BuiltinTypeByName(tc.typ)
 			if !ok {
 				t.Fatalf("missing builtin %q", tc.typ)
 			}
 			want := string([]byte{byte(tc.kind), '\x1e'}) + tc.identity
-			got, err := program.Validate(id, tc.lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			got, err := program.Validate(id, tc.lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -127,7 +127,7 @@ func TestGValueIdentityCalendarDefaults(t *testing.T) {
 				t.Fatalf("identity = %q, want %q", got.IdentityKey(), want)
 			}
 			raw := []byte(tc.lexical)
-			got, err = program.ValidateBytes(id, raw, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			got, err = program.ValidateBytes(id, raw, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

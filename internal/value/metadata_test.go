@@ -111,7 +111,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	if _, validateErr := builder.Validate(id, "value", Resolver{}, 0); validateErr != nil {
 		t.Fatalf("builder Validate() = %v", validateErr)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,10 +128,10 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	if _, validationErr := builder.Validate(id, "x", Resolver{}, NeedCanonical); !errors.Is(validationErr, ErrMetadata) {
 		t.Fatalf("Builder Validate after SealKeeping = %v; want ErrMetadata", validationErr)
 	}
-	if repeated, sealErr := sealAll(builder); repeated != nil || !errors.Is(sealErr, ErrMetadata) {
+	if repeated, sealErr := SealAll(builder); repeated != nil || !errors.Is(sealErr, ErrMetadata) {
 		t.Fatalf("repeated SealKeeping = %v, %v; want nil, ErrMetadata", repeated, sealErr)
 	}
-	if got, validationErr := program.Validate(id, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); validationErr != nil || got.CanonicalText() != "x" {
+	if got, validationErr := program.Validate(id, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil); validationErr != nil || got.CanonicalText() != "x" {
 		t.Fatalf("published Validate after rejected Builder calls = %q, %v; want x, nil", got.CanonicalText(), validationErr)
 	}
 	if got, valid := program.InputRequirements(id); !valid || got != requirements {
@@ -176,11 +176,11 @@ func TestBuilderTypeViewOwnsUnionCopy(t *testing.T) {
 	if !valid || !reflect.DeepEqual(again.Union, []TypeID{builtinBoolean, builtinDecimal}) {
 		t.Fatalf("TypeView() after returned-slice mutation = %#v, %v; want boolean, decimal", again, valid)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	validated, err := program.Validate(id, "true", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	validated, err := program.Validate(id, "true", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, nil)
 	if err != nil || validated.Type() != id {
 		t.Fatalf("Validate(true) = type %d, %v; want %d through the boolean member", validated.Type(), err, id)
 	}
@@ -294,7 +294,7 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 		tb.Fatalf("Add(inherited facet) error = %v", err)
 	}
 	types["inherited facet"] = inherited
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		tb.Fatalf("SealKeeping() error = %v", err)
 	}

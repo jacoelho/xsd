@@ -37,11 +37,11 @@ func TestTimeFacetDerivationRejectsWideningAndCanRetry(t *testing.T) {
 			if err = value.CompleteText(builder, id, spec); err != nil {
 				t.Fatalf("Complete after removing invalid bound: %v", err)
 			}
-			program, err := sealAll(builder)
+			program, err := value.SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := program.Validate(id, tc.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+			if _, err := program.Validate(id, tc.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil); err != nil {
 				t.Fatalf("Validate after retry: %v", err)
 			}
 		})
@@ -74,7 +74,7 @@ func TestTimeFacetDerivationAllowsContainedUnknownTimezoneBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := value.SealAll(builder); err != nil {
 		t.Fatalf("contained unknown-timezone bound rejected: %v", err)
 	}
 }
@@ -110,11 +110,11 @@ func TestTimeBoundDiagnosticNamesTheBoundValue(t *testing.T) {
 			if err = value.CompleteText(builder, id, atomicFacetType(value.PrimitiveTime, orderedFacet(tc.facet, tc.bound, false))); err != nil {
 				t.Fatal(err)
 			}
-			program, err := sealAll(builder)
+			program, err := value.SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = program.Validate(id, tc.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			_, err = program.Validate(id, tc.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, nil)
 			if !errors.Is(err, value.ErrFacet) || err.Error() != tc.diagnosis {
 				t.Fatalf("Validate(%q) = %v, want ErrFacet %q", tc.lexical, err, tc.diagnosis)
 			}

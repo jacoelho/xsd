@@ -10,7 +10,7 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 	t.Parallel()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	builtin := func(name string) value.TypeID {
-		id, ok := builtinTypeID(name)
+		id, ok := value.BuiltinTypeByName(name)
 		if !ok {
 			t.Fatalf("builtin %s missing", name)
 		}
@@ -75,7 +75,7 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 		}),
 		lexicals: []string{"1 2 3", "x", ""},
 	})
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
