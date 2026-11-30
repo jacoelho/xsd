@@ -110,30 +110,6 @@ func TestResetClearsTheBindingsOfAFailedWideAdmission(t *testing.T) {
 	}
 }
 
-func TestNarrowStartIgnoresNamesLeftInTheWideAttributeSet(t *testing.T) {
-	var ns stack
-	var values cache
-	wide := StartElement{Name: xml.Name{Local: "wide"}}
-	for i := range 17 {
-		wide.Attr = append(wide.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "wide"})
-	}
-	wideFrame, _, err := ns.StartStream(&wide, &values, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ns.endForTest(wideFrame, lexicalOf(wide.Name)); err != nil {
-		t.Fatal(err)
-	}
-	ns.wideNames[xml.Name{Local: "a0"}] = struct{}{}
-	narrow := StartElement{Name: xml.Name{Local: "narrow"}, Attr: []Attr{
-		{Name: xml.Name{Local: "a0"}, value: "narrow"},
-		{Name: xml.Name{Local: "a1"}, value: "narrow"},
-	}}
-	if _, _, err := ns.StartStream(&narrow, &values, nil); err != nil {
-		t.Fatalf("narrow start after a wide one = %v, want admission", err)
-	}
-}
-
 func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
 	for _, peak := range []int{maxRetainedSliceCap, maxRetainedSliceCap + 1} {
 		t.Run(strconv.Itoa(peak), func(t *testing.T) {

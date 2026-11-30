@@ -76,7 +76,7 @@ func TestReaderAttrValueMatrix(t *testing.T) {
 					if skip && w.ordinary {
 						raw, retained := reader.AttrRawValue(&attrs[i])
 						if !errors.Is(err, errAttrValueSkipped) || value != "" || retained || raw != nil {
-							t.Fatalf("%v skipped AttrValue() = %q, %v; RawValue = %q, %v", w.name, value, err, raw, retained)
+							t.Fatalf("%v skipped AttrValue() = %q, %v; AttrRawValue() = %q, %v", w.name, value, err, raw, retained)
 						}
 						continue
 					}

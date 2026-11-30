@@ -261,7 +261,7 @@ func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
 	}
 }
 
-func TestReaderBoundedDiscardChargesCommentPayloadWithoutRetainingIt(t *testing.T) {
+func TestReaderChargeModeChargesCommentPayloadWithoutRetainingIt(t *testing.T) {
 	for _, test := range []struct {
 		name  string
 		input string
@@ -292,7 +292,7 @@ func TestReaderBoundedDiscardChargesCommentPayloadWithoutRetainingIt(t *testing.
 	}
 }
 
-func TestReaderDiscardCommentModeDoesNotRetainOrChargePayload(t *testing.T) {
+func TestReaderSkipModeDoesNotRetainOrChargeCommentPayload(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r><!--12345--></r>`), Config{Limits: Limits{MaxTokenBytes: 4}}); err != nil {
 		t.Fatal(err)
@@ -314,7 +314,7 @@ func TestReaderDiscardCommentModeDoesNotRetainOrChargePayload(t *testing.T) {
 	}
 }
 
-func TestReaderRejectsUnknownCommentModeAsMisuse(t *testing.T) {
+func TestReaderRejectsUnknownCommentPIModeAsMisuse(t *testing.T) {
 	var reader Reader
 	err := reader.Reset(strings.NewReader(`<r/>`), Config{CommentPI: CommentPIEmit + 1})
 	if !IsMisuse(err) {
@@ -650,7 +650,7 @@ func TestReaderSkipOrdinaryAttrValuesValidatesReferencesAndUTF8(t *testing.T) {
 				t.Fatal(err)
 			}
 			if raw, ok := reader.AttrRawValue(&tok.Start.Attr[0]); ok || raw != nil {
-				t.Fatalf("ordinary attribute RawValue() = %q, %v; want no retained value", raw, ok)
+				t.Fatalf("ordinary attribute AttrRawValue() = %q, %v; want no retained value", raw, ok)
 			}
 			handle, _, err := reader.Start()
 			if err != nil {
@@ -679,10 +679,10 @@ func TestReaderSkipOrdinaryAttrValuesRetainsNamespaceInputs(t *testing.T) {
 	}
 	root := mustNextToken(t, &reader)
 	if raw, ok := reader.AttrRawValue(&root.Start.Attr[2]); ok || raw != nil {
-		t.Fatalf("ordinary attribute RawValue() = %q, %v; want no retained value", raw, ok)
+		t.Fatalf("ordinary attribute AttrRawValue() = %q, %v; want no retained value", raw, ok)
 	}
 	if raw, ok := reader.AttrRawValue(&root.Start.Attr[1]); !ok || string(raw) != "preserve" {
-		t.Fatalf("xml:space RawValue() = %q, %v; want preserve", raw, ok)
+		t.Fatalf("xml:space AttrRawValue() = %q, %v; want preserve", raw, ok)
 	}
 	rootHandle, _, err := reader.Start()
 	if err != nil {
