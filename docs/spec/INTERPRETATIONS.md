@@ -508,7 +508,7 @@ does not mean arbitrary processor choice.
 
 | Boundary | Oracle treatment |
 | --- | --- |
-| Regex Unicode version | Record Unicode version and baseline versus encouraged later support for changed categories/later blocks. A later block is not automatically a mandatory rejection. |
+| Regex Unicode version | Record Unicode version and baseline versus encouraged later support for changed categories/later blocks. A later block is not automatically a mandatory rejection. [I-054](#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins) records the version of each escape. |
 | Canonical zero and union overlap | Generic one-to-one canonical representation needs integration with decimal/integer minus-zero wording and overlapping integer/decimal union members. Conventional outputs are not disproved; two policies are not thereby permitted. Explicit nonPositiveInteger and float/double zero rules remain determined. Acceptance/member metadata cannot prove an ambiguous canonical output. |
 | Unsigned aliases / single-member union / gMonth | Complete Appendix A unsigned definitions supply signed integer aliases with bounds; preserve the prose seam. Concrete component/representation rules allow one union member despite informal “greater than 1”. Published gMonth form is `--MM`; historical deleted `--MM--` is excluded. |
 | <a id="temporal-boundaries"></a>Temporal boundaries | No lexical form has a second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)), so Appendix E's arithmetic for a leap second has no input. **BCE leap years.** A year's leap status is that of [Appendix E](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#adding-durations-to-dateTimes)'s `maximumDayInMonthFor`: the signed year as written is leap when divisible by 400, or by 4 and not by 100, so `-0004` and `-0400` are leap and `-0001`, `-0005`, `-0100` and `-0401` are not. The text is doubtful: §3.2.7 computes values "using the Gregorian algorithm" from 0001-01-01 without settling BCE years, and its note, which calls `-0001` "the year 1 BCE" and 1 BCE "a leap year", supports a proleptic, astronomical count instead. No adopted correction applies and no accepted W3C test has a BCE month-day, so the processor tie-break settles it by Xerces-J, which applies Appendix E. One leap status governs lexical admission of February 29, timezone normalization across a month end, order, bounds, enumeration and equality. There is still no year 0: the day after `-0001-12-31` is `0001-01-01`. Cases: `project/temporal-year-boundaries` (its `bce-*` phases) and `project/datatypes/temporal/bce-leap-year/*`. Xerces-J and libxml2 give the project result in each; xmlschema does too except across the year boundary, where it counts a year 0 and rejects `-0001-12-31T23:00:00-02:00` as `0001-01-01T01:00:00Z`. .NET rejects every negative year, in instances and facet literals, so it gives no evidence either way. Cross-reference time/g* rollover identity needs a source interpretation, not clock-only equality or an invented canonical g* algorithm. Mixed-zone dateTime separation exactly 14 hours is incomparable under the explicit opening rule. Date example sign/direction discrepancies do not override operative offset/interval definitions. |
@@ -3143,3 +3143,44 @@ type.
 Cases: `project/composition/import-location-invalid-port`,
 `project/composition/import-location-escaped-host` and
 `project/composition/import-xml-base-invalid-port` (schemas valid).
+
+## I-054 — category escapes use Unicode 17.0.0, and `\d` and `\w` keep the characters the W3C suite pins
+
+**Status:** decided by the W3C test suite for the characters it tests, and by
+the [processor tie-break](#processor-tie-break) for the rest.
+
+The [character class escapes](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charcter-classes)
+require the character properties of the Unicode database current when the
+recommendation was published and encourage those of any later version. Two
+versions are in use, and each escape has one:
+
+- A category escape (`\p{...}`, `\P{...}`) uses the general categories of
+  Unicode 17.0.0. They are checked-in data, so the Go toolchain that builds
+  the library does not change them. Every character has one two-letter
+  category, and a one-letter class is the union of its categories.
+- `\d` is the `Nd` set of Unicode 3.1, not `\p{Nd}`. The W3C cases `reS38`,
+  `reT17`, `reT38` and `reZ004v` require `\d` to match U+1369 to U+1371,
+  which Unicode 17.0.0 classes as `No`. `reS51` and `reT51` require it to
+  reject U+0BE6, which Unicode 3.1 leaves unassigned and Unicode 17.0.0
+  classes as `Nd`. A later digit the suite does not test, such as U+07C0, is
+  rejected like U+0BE6, as Xerces-J rejects it.
+- `\w` is every XML character outside the Unicode 17.0.0 classes `P`, `Z`
+  and `C`, except U+023F. `reU6` requires `\w` to reject U+023F, which
+  Unicode 3.1 leaves unassigned and Unicode 17.0.0 classes as `Ll`. No other
+  later character is excluded: `\w` matches U+0BE6 and U+07C0, as Xerces-J
+  does.
+
+So `\d` and `\p{Nd}` differ, and `\w` and `[^\p{P}\p{Z}\p{C}]` differ at
+U+023F. Using Unicode 3.1 for every escape would remove both differences, but
+`\p{L}` and `\w` would then reject every character assigned since 2001,
+which Xerces-J, .NET and xmlschema accept.
+
+Xerces-J 2.12.2 agrees except that its `\w` matches U+023F. .NET 10.0.14
+agrees except that its `\w` rejects U+0BE6 and U+07C0. xmlschema 4.3.2
+evaluates `\d` as `\p{Nd}`, so it rejects U+1369 and accepts U+0BE6 and
+U+07C0, and its `\w` matches U+023F. libxml2 2.9.13 has older category data:
+`\p{Nd}` matches U+1369 and rejects U+0BE6 and U+07C0, `\p{No}` rejects
+U+1369, `\p{N}` rejects U+0BE6 and U+07C0, `\p{L}` and `\p{Ll}` reject
+U+023F, and `\w` matches U+023F.
+
+Case: `project/datatypes/regex/category-partition`.

@@ -321,7 +321,7 @@ const simpleSetCacheCapacity = 10 // d, D, s, S, w, W, i, I, c, and C.
 // namedCategorySet accepts the closed category and block catalogs. Both p/P
 // polarities are cached, so this is the exact maximum number of valid keys.
 func categorySetCacheCapacity() int {
-	return 2 * (len(xsdCategoryNames) + len(xsdBlocks))
+	return 2 * (len(generalCategories) + len(xsdBlocks))
 }
 
 type categoryCacheKey struct {
@@ -885,7 +885,7 @@ func classTermsSet(terms []classTerm) rangeSet {
 // charged once, by cap, because the compiled machine retains whole arrays:
 // counted repeats and cached categories share one array, and NFA instructions
 // copy the slice header. Subslices of one array at different offsets, and
-// package-level sets such as xsdDecimalDigits, may be charged more than once;
+// package-level sets such as the general categories, may be charged more than once;
 // that over-count is deliberate and safe. Do not change it into an under-count.
 func (p *parser) setNode(set rangeSet) (*node, error) {
 	if cap(set.ranges) > 0 {

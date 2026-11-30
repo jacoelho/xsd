@@ -633,7 +633,13 @@ immutable and safe to share. Scratch is owned by the caller, and no
 process-wide cache keeps patterns. The block catalog leaves out the XSD 1.0
 surrogate block names, including in complemented escapes. Corpus expectations
 follow that rule, and upstream disagreements are recorded as provenance in the
-authoritative test inventory under `tests/manifest`.
+authoritative test inventory under `tests/manifest`. General categories are
+checked-in data (`generalCategories`, of Unicode `categoryUnicodeVersion`),
+so the toolchain that builds the library does not decide which characters a
+category escape matches; `TestCategoryTablesAreGenerated` regenerates them.
+`\d` (`decimalDigits`) and `\w` (`wordEscape`) are separate sets, and
+[I-054](docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins)
+owns why.
 
 ### `internal/validate`
 
@@ -1689,6 +1695,9 @@ graph preserves these ownership rules:
   because temporary storage would scale with repeated inputs; a global
   named-category cache was rejected because parser-local caching already has
   the needed bounded lifetime.
+- Reading general categories from the `unicode` package was rejected: a Go
+  release that updates its tables would change which documents are valid with
+  no change in this repository.
 - A DFA whose rows are built during matching was rejected: a `Pattern` is
   immutable and shared, so the rows would live in each caller's scratch or
   behind shared mutable state, and match work would depend on what earlier

@@ -7860,6 +7860,86 @@ project/datatypes/regex-dash-subtraction-after-range-end	schema	xerces	schema-in
 project/datatypes/regex-dash-subtraction-after-range-end	schema	xmlschema	schema-valid	
 project/datatypes/regex-dash-subtraction-after-range-end	single-subtracted	xmlschema	invalid	line None: value doesn't match any pattern of ['[a--[b]]'] (path /root/single)
 project/datatypes/regex-dash-subtraction-after-range-end	start-and-dash	xmlschema	valid	
+project/datatypes/regex/category-partition	c-u023f	dotnet	invalid	c-u023f.xml:1:7: The 'c' element is invalid - The value 'ȿ' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	c-u023f	libxml2	invalid	c-u023f.xml:1: element c: Schemas validity error : Element 'c': [facet 'pattern'] The value 'ȿ' is not accepted by the pattern '\p{C}'.
+project/datatypes/regex/category-partition	c-u023f	xerces	invalid	c-u023f.xml:1:9: cvc-pattern-valid: Value 'ȿ' is not facet-valid with respect to pattern '\p{C}' for type '#AnonType_c'.
+project/datatypes/regex/category-partition	c-u023f	xmlschema	invalid	line None: value doesn't match any pattern of ['\\p{C}'] (path /c)
+project/datatypes/regex/category-partition	cn-u023f	dotnet	invalid	cn-u023f.xml:1:8: The 'cn' element is invalid - The value 'ȿ' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	cn-u023f	libxml2	invalid	cn-u023f.xml:1: element cn: Schemas validity error : Element 'cn': [facet 'pattern'] The value 'ȿ' is not accepted by the pattern '\p{Cn}'.
+project/datatypes/regex/category-partition	cn-u023f	xerces	invalid	cn-u023f.xml:1:11: cvc-pattern-valid: Value 'ȿ' is not facet-valid with respect to pattern '\p{Cn}' for type '#AnonType_cn'.
+project/datatypes/regex/category-partition	cn-u023f	xmlschema	invalid	line None: value doesn't match any pattern of ['\\p{Cn}'] (path /cn)
+project/datatypes/regex/category-partition	d-ethiopic-one	dotnet	valid	
+project/datatypes/regex/category-partition	d-ethiopic-one	libxml2	valid	
+project/datatypes/regex/category-partition	d-ethiopic-one	xerces	valid	
+project/datatypes/regex/category-partition	d-ethiopic-one	xmlschema	invalid	line None: value doesn't match any pattern of ['\\d'] (path /d)
+project/datatypes/regex/category-partition	d-nko-zero	dotnet	invalid	d-nko-zero.xml:1:7: The 'd' element is invalid - The value '߀' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	d-nko-zero	libxml2	invalid	d-nko-zero.xml:1: element d: Schemas validity error : Element 'd': [facet 'pattern'] The value '߀' is not accepted by the pattern '\d'.
+project/datatypes/regex/category-partition	d-nko-zero	xerces	invalid	d-nko-zero.xml:1:9: cvc-pattern-valid: Value '߀' is not facet-valid with respect to pattern '\d' for type '#AnonType_d'.
+project/datatypes/regex/category-partition	d-nko-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	d-tamil-zero	dotnet	invalid	d-tamil-zero.xml:1:7: The 'd' element is invalid - The value '௦' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	d-tamil-zero	libxml2	invalid	d-tamil-zero.xml:1: element d: Schemas validity error : Element 'd': [facet 'pattern'] The value '௦' is not accepted by the pattern '\d'.
+project/datatypes/regex/category-partition	d-tamil-zero	xerces	invalid	d-tamil-zero.xml:1:9: cvc-pattern-valid: Value '௦' is not facet-valid with respect to pattern '\d' for type '#AnonType_d'.
+project/datatypes/regex/category-partition	d-tamil-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	l-u023f	dotnet	valid	
+project/datatypes/regex/category-partition	l-u023f	libxml2	invalid	l-u023f.xml:1: element l: Schemas validity error : Element 'l': [facet 'pattern'] The value 'ȿ' is not accepted by the pattern '\p{L}'.
+project/datatypes/regex/category-partition	l-u023f	xerces	valid	
+project/datatypes/regex/category-partition	l-u023f	xmlschema	valid	
+project/datatypes/regex/category-partition	ll-u023f	dotnet	valid	
+project/datatypes/regex/category-partition	ll-u023f	libxml2	invalid	ll-u023f.xml:1: element ll: Schemas validity error : Element 'll': [facet 'pattern'] The value 'ȿ' is not accepted by the pattern '\p{Ll}'.
+project/datatypes/regex/category-partition	ll-u023f	xerces	valid	
+project/datatypes/regex/category-partition	ll-u023f	xmlschema	valid	
+project/datatypes/regex/category-partition	n-ethiopic-one	dotnet	valid	
+project/datatypes/regex/category-partition	n-ethiopic-one	libxml2	valid	
+project/datatypes/regex/category-partition	n-ethiopic-one	xerces	valid	
+project/datatypes/regex/category-partition	n-ethiopic-one	xmlschema	valid	
+project/datatypes/regex/category-partition	n-nko-zero	dotnet	valid	
+project/datatypes/regex/category-partition	n-nko-zero	libxml2	invalid	n-nko-zero.xml:1: element n: Schemas validity error : Element 'n': [facet 'pattern'] The value '߀' is not accepted by the pattern '\p{N}'.
+project/datatypes/regex/category-partition	n-nko-zero	xerces	valid	
+project/datatypes/regex/category-partition	n-nko-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	n-tamil-zero	dotnet	valid	
+project/datatypes/regex/category-partition	n-tamil-zero	libxml2	invalid	n-tamil-zero.xml:1: element n: Schemas validity error : Element 'n': [facet 'pattern'] The value '௦' is not accepted by the pattern '\p{N}'.
+project/datatypes/regex/category-partition	n-tamil-zero	xerces	valid	
+project/datatypes/regex/category-partition	n-tamil-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	nd-ethiopic-one	dotnet	invalid	nd-ethiopic-one.xml:1:8: The 'nd' element is invalid - The value '፩' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	nd-ethiopic-one	libxml2	valid	
+project/datatypes/regex/category-partition	nd-ethiopic-one	xerces	invalid	nd-ethiopic-one.xml:1:11: cvc-pattern-valid: Value '፩' is not facet-valid with respect to pattern '\p{Nd}' for type '#AnonType_nd'.
+project/datatypes/regex/category-partition	nd-ethiopic-one	xmlschema	invalid	line None: value doesn't match any pattern of ['\\p{Nd}'] (path /nd)
+project/datatypes/regex/category-partition	nd-nko-zero	dotnet	valid	
+project/datatypes/regex/category-partition	nd-nko-zero	libxml2	invalid	nd-nko-zero.xml:1: element nd: Schemas validity error : Element 'nd': [facet 'pattern'] The value '߀' is not accepted by the pattern '\p{Nd}'.
+project/datatypes/regex/category-partition	nd-nko-zero	xerces	valid	
+project/datatypes/regex/category-partition	nd-nko-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	nd-tamil-zero	dotnet	valid	
+project/datatypes/regex/category-partition	nd-tamil-zero	libxml2	invalid	nd-tamil-zero.xml:1: element nd: Schemas validity error : Element 'nd': [facet 'pattern'] The value '௦' is not accepted by the pattern '\p{Nd}'.
+project/datatypes/regex/category-partition	nd-tamil-zero	xerces	valid	
+project/datatypes/regex/category-partition	nd-tamil-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	no-ethiopic-one	dotnet	valid	
+project/datatypes/regex/category-partition	no-ethiopic-one	libxml2	invalid	no-ethiopic-one.xml:1: element no: Schemas validity error : Element 'no': [facet 'pattern'] The value '፩' is not accepted by the pattern '\p{No}'.
+project/datatypes/regex/category-partition	no-ethiopic-one	xerces	valid	
+project/datatypes/regex/category-partition	no-ethiopic-one	xmlschema	valid	
+project/datatypes/regex/category-partition	no-tamil-zero	dotnet	invalid	no-tamil-zero.xml:1:8: The 'no' element is invalid - The value '௦' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	no-tamil-zero	libxml2	invalid	no-tamil-zero.xml:1: element no: Schemas validity error : Element 'no': [facet 'pattern'] The value '௦' is not accepted by the pattern '\p{No}'.
+project/datatypes/regex/category-partition	no-tamil-zero	xerces	invalid	no-tamil-zero.xml:1:11: cvc-pattern-valid: Value '௦' is not facet-valid with respect to pattern '\p{No}' for type '#AnonType_no'.
+project/datatypes/regex/category-partition	no-tamil-zero	xmlschema	invalid	line None: value doesn't match any pattern of ['\\p{No}'] (path /no)
+project/datatypes/regex/category-partition	schema	dotnet	schema-valid	
+project/datatypes/regex/category-partition	schema	libxml2	schema-valid	
+project/datatypes/regex/category-partition	schema	xerces	schema-valid	
+project/datatypes/regex/category-partition	schema	xmlschema	schema-valid	
+project/datatypes/regex/category-partition	w-ethiopic-one	dotnet	valid	
+project/datatypes/regex/category-partition	w-ethiopic-one	libxml2	valid	
+project/datatypes/regex/category-partition	w-ethiopic-one	xerces	valid	
+project/datatypes/regex/category-partition	w-ethiopic-one	xmlschema	valid	
+project/datatypes/regex/category-partition	w-nko-zero	dotnet	invalid	w-nko-zero.xml:1:7: The 'w' element is invalid - The value '߀' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	w-nko-zero	libxml2	valid	
+project/datatypes/regex/category-partition	w-nko-zero	xerces	valid	
+project/datatypes/regex/category-partition	w-nko-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	w-tamil-zero	dotnet	invalid	w-tamil-zero.xml:1:7: The 'w' element is invalid - The value '௦' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	w-tamil-zero	libxml2	valid	
+project/datatypes/regex/category-partition	w-tamil-zero	xerces	valid	
+project/datatypes/regex/category-partition	w-tamil-zero	xmlschema	valid	
+project/datatypes/regex/category-partition	w-u023f	dotnet	invalid	w-u023f.xml:1:7: The 'w' element is invalid - The value 'ȿ' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/category-partition	w-u023f	libxml2	valid	
+project/datatypes/regex/category-partition	w-u023f	xerces	valid	
+project/datatypes/regex/category-partition	w-u023f	xmlschema	valid	
 project/datatypes/regex/conformance-block-alphabetic-presentation-forms	bracket-empty	dotnet	invalid	bracket-empty.xml:1:12: The 'bracket' element is invalid - The value '' is invalid according to its datatype 'String' - The Pattern constraint failed.
 project/datatypes/regex/conformance-block-alphabetic-presentation-forms	bracket-empty	libxml2	invalid	bracket-empty.xml:1: element bracket: Schemas validity error : Element 'bracket': [facet 'pattern'] The value '' is not accepted by the pattern '[^\p{IsAlphabeticPresentationForms}]'.
 project/datatypes/regex/conformance-block-alphabetic-presentation-forms	bracket-empty	xerces	invalid	bracket-empty.xml:1:20: cvc-pattern-valid: Value '' is not facet-valid with respect to pattern '[^\p{IsAlphabeticPresentationForms}]' for type '#AnonType_bracket'.

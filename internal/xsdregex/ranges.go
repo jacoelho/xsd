@@ -2,8 +2,6 @@ package xsdregex
 
 import (
 	"sort"
-	"unicode"
-	"unicode/utf8"
 )
 
 // runeRange is inclusive. A rangeSet is kept sorted, disjoint, and immutable
@@ -275,108 +273,20 @@ var xmlCharacters = setFromRanges([]runeRange{
 	{lo: 0x10000, hi: 0x10FFFF},
 })
 
-func rangeTableSet(table *unicode.RangeTable) rangeSet {
-	if table == nil {
-		return rangeSet{}
-	}
-	ranges := make([]runeRange, 0, len(table.R16)+len(table.R32))
-	for _, current := range table.R16 {
-		ranges = appendRange16(ranges, current)
-	}
-	for _, current := range table.R32 {
-		ranges = appendRange32(ranges, current)
-	}
-	return setFromRanges(ranges)
-}
-
-func appendRange16(ranges []runeRange, current unicode.Range16) []runeRange {
-	if current.Lo > current.Hi {
-		return ranges
-	}
-	stride := current.Stride
-	// A unit-stride row is already one contiguous range; expanding it into
-	// one singleton per code point needlessly multiplies compile-time storage.
-	if stride <= 1 {
-		return append(ranges, runeRange{lo: rune(current.Lo), hi: rune(current.Hi)})
-	}
-	for lo := current.Lo; ; {
-		ranges = append(ranges, runeRange{lo: rune(lo), hi: rune(lo)})
-		if current.Hi-lo < stride {
-			break
-		}
-		lo += stride
-	}
-	return ranges
-}
-
-func appendRange32(ranges []runeRange, current unicode.Range32) []runeRange {
-	if current.Lo > current.Hi {
-		return ranges
-	}
-	stride := current.Stride
-	if stride <= 1 {
-		if current.Lo > uint32(utf8.MaxRune) {
-			return ranges
-		}
-		hi := min(current.Hi, uint32(utf8.MaxRune))
-		return append(ranges, runeRange{lo: unicodeRune(current.Lo), hi: unicodeRune(hi)})
-	}
-	for lo := current.Lo; ; {
-		if lo <= uint32(utf8.MaxRune) {
-			ranges = append(ranges, runeRange{lo: unicodeRune(lo), hi: unicodeRune(lo)})
-		}
-		if current.Hi-lo < stride {
-			break
-		}
-		lo += stride
-	}
-	return ranges
-}
-
-func unicodeRune(value uint32) rune {
-	// Unicode.Range32 values are bounded by MaxRune in the standard tables.
-	return rune(value) //nolint:gosec // caller checks the Unicode scalar bound
-}
-
-var xsdCategoryNames = map[string]struct{}{
-	"L": {}, "Lu": {}, "Ll": {}, "Lt": {}, "Lm": {}, "Lo": {},
-	"M": {}, "Mn": {}, "Mc": {}, "Me": {},
-	"N": {}, "Nd": {}, "Nl": {}, "No": {},
-	"P": {}, "Pc": {}, "Pd": {}, "Ps": {}, "Pe": {}, "Pi": {}, "Pf": {}, "Po": {},
-	"Z": {}, "Zs": {}, "Zl": {}, "Zp": {},
-	"S": {}, "Sm": {}, "Sc": {}, "Sk": {}, "So": {},
-	"C": {}, "Cc": {}, "Cf": {}, "Co": {}, "Cn": {},
-}
-
+// categorySet returns the characters of a general category or class. XSD
+// has no Cs: XML exposes characters, not UTF-16 code units.
 func categorySet(name string) (rangeSet, bool) {
-	if _, ok := xsdCategoryNames[name]; !ok {
-		return rangeSet{}, false
-	}
-	if name == "Nd" {
-		return xsdDecimalDigits, true
-	}
-	if name == "C" {
-		// XSD excludes Cs from the category grammar because XML exposes
-		// characters, not UTF-16 code units.
-		return unionMany(
-			rangeTableSet(unicode.Categories["Cc"]),
-			rangeTableSet(unicode.Categories["Cf"]),
-			rangeTableSet(unicode.Categories["Co"]),
-			rangeTableSet(unicode.Categories["Cn"]),
-		), true
-	}
-	return rangeTableSet(unicode.Categories[name]), true
+	set, ok := generalCategories[name]
+	return set, ok
 }
 
 func xsdDigitSet() rangeSet {
-	return xsdDecimalDigits
+	return decimalDigits
 }
 
-// xsdDecimalDigits is the Unicode Nd property from the Unicode version
-// referenced by the XSD 1.0 recommendation. Go's unicode tables are updated
-// independently and classify several characters differently (for example,
-// U+1371 was Nd then but is No today, while U+0BE6 was not assigned then).
-var xsdDecimalDigits = setFromRanges([]runeRange{
+// decimalDigits is \d: the Nd characters of Unicode 3.1, not of
+// categoryUnicodeVersion (docs/spec/INTERPRETATIONS.md, I-054).
+var decimalDigits = rangeSet{ranges: []runeRange{
 	{lo: 0x30, hi: 0x39},
 	{lo: 0x660, hi: 0x669},
 	{lo: 0x6F0, hi: 0x6F9},
@@ -398,26 +308,19 @@ var xsdDecimalDigits = setFromRanges([]runeRange{
 	{lo: 0x1810, hi: 0x1819},
 	{lo: 0xFF10, hi: 0xFF19},
 	{lo: 0x1D7CE, hi: 0x1D7FF},
-})
+}}
 
 func xsdSpaceSet() rangeSet {
 	return setFromRanges([]runeRange{{lo: 0x9, hi: 0x9}, {lo: 0xA, hi: 0xA}, {lo: 0xD, hi: 0xD}, {lo: 0x20, hi: 0x20}})
 }
 
 func xsdWordSet() rangeSet {
-	set := complementXML(unionMany(mustCategory("P"), mustCategory("Z"), mustCategory("C")))
-	// The W3C XSD 1.0 corpus predates Unicode 4.1; U+023F was unassigned
-	// there and must remain outside \\w for compatibility with that corpus.
-	return subtractSets(set, singletonSet(0x023F))
+	return wordEscape
 }
 
-func mustCategory(name string) rangeSet {
-	set, ok := categorySet(name)
-	if !ok {
-		panic("missing XSD category " + name)
-	}
-	return set
-}
+// wordEscape is \w: wordCharacters without U+023F, which Unicode 3.1 leaves
+// unassigned (docs/spec/INTERPRETATIONS.md, I-054).
+var wordEscape = subtractSets(wordCharacters, singletonSet(0x023F))
 
 const specialsBlockName = "Specials"
 

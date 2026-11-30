@@ -95705,6 +95705,371 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/datatypes/regex/category-partition",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/category-partition",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charprop",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-ccesN"
+        ],
+        "description": "Category escapes partition the characters by their Unicode 17.0.0 general category, \\d is the Unicode 3.1 Nd set and \\w excludes U+023F. Covers a digit whose category changed after Unicode 3.1 (U+1369), a later digit the W3C suite pins (U+0BE6), a later digit it does not (U+07C0) and U+023F."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/category-partition/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+          "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "nd-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/nd-ethiopic-one.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "no-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/no-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "n-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/n-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "d-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/d-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "w-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/w-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "nd-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/nd-tamil-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "no-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/no-tamil-zero.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "n-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/n-tamil-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "d-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/d-tamil-zero.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "w-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/w-tamil-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "nd-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/nd-nko-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "n-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/n-nko-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "d-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/d-nko-zero.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "w-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/w-nko-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "l-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/l-u023f.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "ll-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/ll-u023f.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "cn-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/cn-u023f.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "c-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/c-u023f.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "w-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/w-u023f.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-054"
+            },
+            "libxml2": {
+              "record": "I-054"
+            },
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/nd-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/no-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/n-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/d-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/nd-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/no-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/n-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/d-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/nd-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/n-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/d-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/l-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/ll-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/cn-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/c-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-u023f.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

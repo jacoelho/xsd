@@ -1,0 +1,65 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="nd">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\p{Nd}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="no">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\p{No}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="n">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\p{N}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="d">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\d"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="w">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\w"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="l">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\p{L}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="ll">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\p{Ll}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="cn">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\p{Cn}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+  <xs:element name="c">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:pattern value="\p{C}"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+</xs:schema>

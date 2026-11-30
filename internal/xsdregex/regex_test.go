@@ -497,8 +497,8 @@ func TestParserCachesRepeatedSetEscapes(t *testing.T) {
 
 func TestParserCategoryCacheCoversClosedVocabulary(t *testing.T) {
 	t.Parallel()
-	names := make([]string, 0, len(xsdCategoryNames)+len(xsdBlocks))
-	for name := range xsdCategoryNames {
+	names := make([]string, 0, len(generalCategories)+len(xsdBlocks))
+	for name := range generalCategories {
 		names = append(names, name)
 	}
 	for name := range xsdBlocks {

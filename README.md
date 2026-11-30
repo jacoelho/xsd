@@ -322,7 +322,8 @@ Relative namespace names are accepted as an extension and compared exactly.
 They do not change whether an attribute is a namespace declaration.
 
 XSD regular expressions support class subtraction, `\i` and `\c`, and Unicode
-category and block escapes. Compiling and matching patterns have work limits.
+category and block escapes. Category escapes use Unicode 17.0.0 whichever Go
+toolchain builds the library. Compiling and matching patterns have work limits.
 
 ## Validate from the command line
 
