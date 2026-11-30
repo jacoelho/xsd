@@ -61,12 +61,20 @@ var testOnlyExportAllowlist = map[string]string{
 // reported through its type alone, because no other package holds a value to
 // select it from.
 //
+// A consumed field must also be read by production code of some package, its
+// own included, wherever the value came from: by a selector that is not only
+// stored to, by a conversion from its struct, by a comparison of its struct
+// with == or !=, or by an encoder. A composite literal, an assignment, an
+// increment and a conversion to its struct only store to it, so a field that
+// another package sets and nothing reads fails.
+//
 // Fields and methods of unexported types are not checked, nor are the fields
 // of a struct type written inside another type. A struct that reaches an
 // encoder through an interface-typed variable, field or result, a type
-// parameter or a function of another package, and a struct assigned to an
-// unnamed struct type without a conversion, are not recognised, which can
-// only report a field, never hide one.
+// parameter or a function of another package, a struct assigned to an
+// unnamed struct type without a conversion, and a read by a map keyed on the
+// struct or by reflection other than the two encoders, are not recognised,
+// which can only report a field, never hide one.
 func TestInternalExportsHaveProductionUses(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -145,6 +153,11 @@ func (hidden) Method() int { return 5 }
 type Fields struct {
 	Selected   int
 	Keyed      int
+	SetOnly    int
+	Assigned   int
+	Counted    int
+	Ranged     int
+	TestRead   int
 	OwnOnly    int
 	OwnAndTest int
 	Unused     int
@@ -156,6 +169,13 @@ type Converted struct {
 	A int
 	B string
 }
+
+type Received struct {
+	Read    int
+	SetOnly string
+}
+
+type Compared struct{ Key int }
 
 type Embedded struct{ Promoted int }
 
@@ -189,13 +209,13 @@ func relay(v any) { relayOn(v) }
 
 func relayOn(v any) { _, _ = json.Marshal(v) }
 
-var _ = OwnOnly() + Fields{}.OwnOnly + Fields{}.OwnAndTest
+var _ = OwnOnly() + Fields{}.OwnOnly + Fields{}.OwnAndTest + Fields{}.Keyed + Positional{}.First + Positional{}.Second + Received{}.Read
 `
 	const test = `package p
 
 import "encoding/json"
 
-var _ = TestOnly() + T{}.TestOnlyMethod() + T{}.Field + hidden{}.Method() + hidden{}.Exported + Fields{}.OwnAndTest
+var _ = TestOnly() + T{}.TestOnlyMethod() + T{}.Field + hidden{}.Method() + hidden{}.Exported + Fields{}.OwnAndTest + Fields{}.TestRead
 
 var _, _ = json.Marshal(TestEncoded{})
 
@@ -210,18 +230,32 @@ type local struct {
 	B string
 }
 
+type sent struct {
+	Read    int
+	SetOnly string
+}
+
 var (
 	_ = p.Used().Class
 	_ p.T
-	_ = p.Fields{Keyed: 1}.Selected
+	_ = p.Fields{Keyed: 1, SetOnly: 2, TestRead: 3}.Selected
 	_ = p.Positional{1, 2}
-	_ = p.Converted(local{})
+	_ = local(p.Converted{})
+	_ = p.Received(sent{})
+	_ = p.Compared{Key: 1} == p.Compared{}
 	_ = p.Outer{}.Promoted
 	_ p.Encoded
 	_ p.SelfEncoded
 	_ p.Relayed
 	_ p.TestEncoded
 )
+
+func store(f *p.Fields) {
+	f.Assigned = 1
+	f.Counted++
+	for f.Ranged = range 3 {
+	}
+}
 `
 	fset := token.NewFileSet()
 	parse := func(name, src string) *ast.File {
@@ -247,18 +281,24 @@ var (
 	check("m/q", parse("q.go", consumer))
 	got := uses.report(map[string]string{"m/internal/p.Gone": "reason"})
 	want := []string{
-		"p.go:51:2: m/internal/p.Encoded.Omitted is exported but has no use",
-		"p.go:34:2: m/internal/p.Fields.OwnAndTest is exported but used only inside its package and by tests in m/internal/p",
-		"p.go:33:2: m/internal/p.Fields.OwnOnly is exported but used only inside its package",
-		"p.go:35:2: m/internal/p.Fields.Unused is exported but has no use",
+		"p.go:63:2: m/internal/p.Encoded.Omitted is exported but has no use",
+		"p.go:34:2: m/internal/p.Fields.Assigned is exported but no production code reads it",
+		"p.go:35:2: m/internal/p.Fields.Counted is exported but no production code reads it",
+		"p.go:39:2: m/internal/p.Fields.OwnAndTest is exported but used only inside its package and by tests in m/internal/p",
+		"p.go:38:2: m/internal/p.Fields.OwnOnly is exported but used only inside its package",
+		"p.go:36:2: m/internal/p.Fields.Ranged is exported but no production code reads it",
+		"p.go:33:2: m/internal/p.Fields.SetOnly is exported but no production code reads it",
+		"p.go:37:2: m/internal/p.Fields.TestRead is exported but no production code reads it",
+		"p.go:40:2: m/internal/p.Fields.Unused is exported but has no use",
 		"p.go:19:6: m/internal/p.Hidden is exported but used only inside its package",
 		"p.go:8:6: m/internal/p.OwnOnly is exported but used only inside its package",
-		"p.go:57:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
+		"p.go:52:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
+		"p.go:69:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
 		"p.go:21:16: m/internal/p.T.Field is exported but used only by tests in m/internal/p",
 		"p.go:23:10: m/internal/p.T.TestOnlyMethod is exported but used only by tests in m/internal/p",
-		"p.go:63:26: m/internal/p.TestEncoded.Value is exported but used only by tests in m/internal/p",
+		"p.go:75:26: m/internal/p.TestEncoded.Value is exported but used only by tests in m/internal/p",
 		"p.go:6:6: m/internal/p.TestOnly is exported but used only by tests in m/internal/p",
-		"p.go:65:6: m/internal/p.TestType is exported but used only by tests in m/internal/p",
+		"p.go:77:6: m/internal/p.TestType is exported but used only by tests in m/internal/p",
 		"p.go:7:6: m/internal/p.Unused is exported but has no use",
 		"allowlist entry m/internal/p.Gone matches no export outside the consumed surface; remove it",
 	}
@@ -284,7 +324,8 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // another package names, a field an encoder reads, and a type or constant the
 // consumed surface reaches. own holds the exports with a production use
 // inside their package. fields maps each checked field to its struct type;
-// its uses are recorded under its declaration position.
+// its uses are recorded under its declaration position, and read holds the
+// fields production code of any package reads.
 type exportUses struct {
 	decls      map[string]string
 	fields     map[string]string
@@ -294,6 +335,7 @@ type exportUses struct {
 	own        map[string]bool
 	testUsers  map[string]map[string]bool
 	walked     map[types.Type]bool
+	read       map[string]bool
 }
 
 func newExportUses() *exportUses {
@@ -306,6 +348,7 @@ func newExportUses() *exportUses {
 		own:        map[string]bool{},
 		testUsers:  map[string]map[string]bool{},
 		walked:     map[types.Type]bool{},
+		read:       map[string]bool{},
 	}
 }
 
@@ -404,6 +447,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 			}
 		}
 	}
+	stored := storedFieldNames(files)
 	for id, obj := range info.Uses {
 		if obj == nil || obj.Pkg() == nil || !internalPackage(obj.Pkg().Path()) {
 			continue
@@ -414,6 +458,9 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 		}
 		if field, ok := obj.(*types.Var); ok && field.IsField() {
 			u.useField(fset, field, false, site)
+			if !stored[id] {
+				u.readField(fset, field, site)
+			}
 			continue
 		}
 		if key, ok := checkedExportKey(obj); ok {
@@ -435,6 +482,11 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 			case *ast.CallExpr:
 				u.useStructConversion(fset, info, n, site)
 				calls = append(calls, siteCall{call: n, site: site})
+			case *ast.BinaryExpr:
+				if n.Op == token.EQL || n.Op == token.NEQ {
+					u.readCompared(fset, info.Types[n.X].Type, site)
+					u.readCompared(fset, info.Types[n.Y].Type, site)
+				}
 			}
 			return true
 		})
@@ -524,6 +576,13 @@ func (u *exportUses) useKey(key string) string {
 	return key
 }
 
+// unread reports whether key is a field that another package consumes and
+// no production code reads.
+func (u *exportUses) unread(key string) bool {
+	_, field := u.fields[key]
+	return field && u.prod[u.decls[key]] && !u.read[u.decls[key]]
+}
+
 func (u *exportUses) useField(fset *token.FileSet, field *types.Var, anyPackage bool, site useSite) {
 	if field.Exported() && field.Pkg() != nil && internalPackage(field.Pkg().Path()) {
 		u.use(fieldUseKey(fset, field), field.Pkg().Path(), anyPackage, site)
@@ -534,6 +593,66 @@ func (u *exportUses) useFields(fset *token.FileSet, st *types.Struct, site useSi
 	for field := range st.Fields() {
 		u.useField(fset, field, false, site)
 	}
+}
+
+// readField records that production code reads field.
+func (u *exportUses) readField(fset *token.FileSet, field *types.Var, site useSite) {
+	if !site.test {
+		u.read[fieldUseKey(fset, field)] = true
+	}
+}
+
+// readCompared records a read of every field that == or != compares in a
+// value of type t.
+func (u *exportUses) readCompared(fset *token.FileSet, t types.Type, site useSite) {
+	if t == nil {
+		return
+	}
+	switch t := t.Underlying().(type) {
+	case *types.Struct:
+		for field := range t.Fields() {
+			u.readField(fset, field, site)
+			u.readCompared(fset, field.Type(), site)
+		}
+	case *types.Array:
+		u.readCompared(fset, t.Elem(), site)
+	}
+}
+
+// storedFieldNames returns the identifiers that only store to the field they
+// name: the key of a composite literal, and the selector an assignment, an
+// increment or a range clause stores to.
+func storedFieldNames(files []*ast.File) map[*ast.Ident]bool {
+	stored := map[*ast.Ident]bool{}
+	target := func(e ast.Expr) {
+		if e == nil {
+			return
+		}
+		if sel, ok := ast.Unparen(e).(*ast.SelectorExpr); ok {
+			stored[sel.Sel] = true
+		}
+	}
+	for _, file := range files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.AssignStmt:
+				for _, lhs := range n.Lhs {
+					target(lhs)
+				}
+			case *ast.IncDecStmt:
+				target(n.X)
+			case *ast.RangeStmt:
+				target(n.Key)
+				target(n.Value)
+			case *ast.KeyValueExpr:
+				if id, ok := n.Key.(*ast.Ident); ok {
+					stored[id] = true
+				}
+			}
+			return true
+		})
+	}
+	return stored
 }
 
 // usePromotingFields records the embedded fields a selector passes through
@@ -550,6 +669,7 @@ func (u *exportUses) usePromotingFields(fset *token.FileSet, info *types.Info, e
 			return
 		}
 		u.useField(fset, st.Field(i), false, site)
+		u.readField(fset, st.Field(i), site)
 		t = st.Field(i).Type()
 	}
 }
@@ -570,7 +690,8 @@ func (u *exportUses) useUnkeyedLiteral(fset *token.FileSet, info *types.Info, li
 
 // useStructConversion records every field of both structs of a conversion
 // between two struct types, which compiles only while the two declare the
-// same fields in the same order.
+// same fields in the same order. It reads the fields of the struct it
+// converts from.
 func (u *exportUses) useStructConversion(fset *token.FileSet, info *types.Info, call *ast.CallExpr, site useSite) {
 	if len(call.Args) != 1 || !info.Types[call.Fun].IsType() {
 		return
@@ -581,6 +702,9 @@ func (u *exportUses) useStructConversion(fset *token.FileSet, info *types.Info, 
 	}
 	u.useFields(fset, to, site)
 	u.useFields(fset, from, site)
+	for field := range from.Fields() {
+		u.readField(fset, field, site)
+	}
 }
 
 // structEncoders are the standard encoders that read and set the exported
@@ -661,6 +785,7 @@ func (u *exportUses) useEncodedFields(fset *token.FileSet, t types.Type, site us
 				continue
 			}
 			u.useField(fset, field, true, site)
+			u.readField(fset, field, site)
 			u.useEncodedFields(fset, field.Type(), site, seen)
 		}
 	}
@@ -778,7 +903,7 @@ func (u *exportUses) report(allow map[string]string) []string {
 			continue
 		}
 		consumed := u.prod[u.useKey(key)] || u.prod[u.constTypes[key]]
-		if !consumed && (len(u.testUsers[u.useKey(key)]) > 0 || !u.methods[key]) {
+		if !consumed && (len(u.testUsers[u.useKey(key)]) > 0 || !u.methods[key]) || u.unread(key) {
 			keys = append(keys, key)
 		}
 	}
@@ -786,6 +911,10 @@ func (u *exportUses) report(allow map[string]string) []string {
 	var lines []string
 	for _, key := range keys {
 		if _, ok := allow[key]; ok {
+			continue
+		}
+		if u.unread(key) {
+			lines = append(lines, fmt.Sprintf("%s: %s is exported but no production code reads it", u.decls[key], key))
 			continue
 		}
 		testUsers, own := u.testUsers[u.useKey(key)], u.own[u.useKey(key)]
