@@ -40961,6 +40961,7 @@
       },
       "schema": {
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "documents": [
           {
             "file": "corpus/project/datatypes/regex/conformance-invalid-unknown-block/schema.xsd",

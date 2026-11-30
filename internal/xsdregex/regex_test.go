@@ -124,6 +124,8 @@ func TestEscapesAndShorthands(t *testing.T) {
 		{`\s+`, "\u00a0", false},
 		{`\i\c*`, "Name_2", true},
 		{`\i\c*`, "2Name", false},
+		{`\i\c*`, "éclair", true},
+		{`\i\c*`, "", false},
 		{`\c+`, "a-b.c", true},
 		{`\c+`, "a b", false},
 		{`\w+`, "abc123", true},
@@ -184,9 +186,12 @@ func TestBlocksAndSubtraction(t *testing.T) {
 	}{
 		{`\p{IsBasicLatin}+`, "abc123", true},
 		{`\p{IsBasicLatin}+`, "é", false},
+		{`\p{IsBasicLatin}+`, "Ω", false},
 		{`\p{IsGreek}+`, "Ωλ", true},
 		{`[a-z-[aeiou]]+`, "rhythm", true},
 		{`[a-z-[aeiou]]+`, "reader", false},
+		{`[a-z-[aeiou]]+`, "bcdf", true},
+		{`[a-z-[aeiou]]+`, "aeiou", false},
 		{`[\d-[357]]+`, "124689", true},
 		{`[\d-[357]]+`, "123", false},
 		{`[^a-z-[aeiou]]+`, "123!", true},
@@ -227,6 +232,43 @@ func TestUnicodeBlocksAndXMLNameBoundaries(t *testing.T) {
 			got := matchEvery(t, test.pattern, test.input)
 			if got != test.want {
 				t.Fatalf("MatchString(%q) = %v, want %v", test.input, got, test.want)
+			}
+		})
+	}
+}
+
+// The selector and field XPath patterns are those of the schema for schemas
+// (XSD 1.0 Part 1, section 3.11.6).
+func TestIdentityConstraintXPathPatternsCompileWithinFixedLimits(t *testing.T) {
+	t.Parallel()
+	const (
+		step         = `(((child::)?((\i\c*:)?(\i\c*|\*)))|\.)`
+		attribute    = `((attribute::|@)((\i\c*:)?(\i\c*|\*)))`
+		selectorPath = `(\.//)?` + step + `(/` + step + `)*`
+		fieldPath    = `(\.//)?(` + step + `/)*(` + step + `|` + attribute + `)`
+		selector     = selectorPath + `(\|` + selectorPath + `)*`
+		field        = fieldPath + `(\|` + fieldPath + `)*`
+	)
+	tests := []struct {
+		name    string
+		pattern string
+		input   string
+		want    bool
+	}{
+		{"selector", selector, ".//child::a:b/*|c", true},
+		{"selector", selector, ".", true},
+		{"selector", selector, "a//b", false},
+		{"selector", selector, "a/@b", false},
+		{"selector", selector, "", false},
+		{"field", field, ".//a/@b:c|attribute::d", true},
+		{"field", field, "@a/b", false},
+		{"field", field, "a/", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name+"/"+test.input, func(t *testing.T) {
+			t.Parallel()
+			if got := matchEvery(t, test.pattern, test.input); got != test.want {
+				t.Fatalf("%s matches %q = %v, want %v", test.name, test.input, got, test.want)
 			}
 		})
 	}

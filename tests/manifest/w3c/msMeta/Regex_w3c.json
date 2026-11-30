@@ -19355,6 +19355,7 @@
       "schema": {
         "testName": "RegexTest_178",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25668,6 +25669,7 @@
       "schema": {
         "testName": "RegexTest_441",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25697,6 +25699,7 @@
       "schema": {
         "testName": "RegexTest_442",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25726,6 +25729,7 @@
       "schema": {
         "testName": "RegexTest_443",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25755,6 +25759,7 @@
       "schema": {
         "testName": "RegexTest_448",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25784,6 +25789,7 @@
       "schema": {
         "testName": "RegexTest_449",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25842,6 +25848,7 @@
       "schema": {
         "testName": "RegexTest_450",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25871,6 +25878,7 @@
       "schema": {
         "testName": "RegexTest_451",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -25900,6 +25908,7 @@
       "schema": {
         "testName": "RegexTest_458",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26122,6 +26131,7 @@
       "schema": {
         "testName": "RegexTest_464",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26151,6 +26161,7 @@
       "schema": {
         "testName": "RegexTest_465",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26303,6 +26314,7 @@
       "schema": {
         "testName": "RegexTest_469",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26361,6 +26373,7 @@
       "schema": {
         "testName": "RegexTest_470",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26390,6 +26403,7 @@
       "schema": {
         "testName": "RegexTest_471",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26419,6 +26433,7 @@
       "schema": {
         "testName": "RegexTest_472",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26448,6 +26463,7 @@
       "schema": {
         "testName": "RegexTest_473",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26600,6 +26616,7 @@
       "schema": {
         "testName": "RegexTest_477",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -26629,6 +26646,7 @@
       "schema": {
         "testName": "RegexTest_478",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "stable",
         "documents": [
           {
@@ -67815,6 +67833,7 @@
       "schema": {
         "testName": "reK86",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "accepted",
         "documents": [
           {
@@ -67875,6 +67894,7 @@
       "schema": {
         "testName": "reK88",
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "status": "accepted",
         "documents": [
           {
