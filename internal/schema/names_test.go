@@ -63,15 +63,15 @@ func TestNameTableOwnsEmptyNamespaceIdentity(t *testing.T) {
 			t.Fatal(err)
 		}
 		name, ok := names.LookupQName("", "item")
-		if !ok || names.Namespace(name.Namespace) != "" {
-			t.Fatalf("unqualified name with seeds %q resolves to %q, found %v", namespaces, names.Namespace(name.Namespace), ok)
+		if !ok || names.Namespace(name.namespace) != "" {
+			t.Fatalf("unqualified name with seeds %q resolves to %q, found %v", namespaces, names.Namespace(name.namespace), ok)
 		}
-		if name.Namespace != emptyNamespaceID {
-			t.Fatalf("empty namespace ID = %d, want %d", name.Namespace, emptyNamespaceID)
+		if name.namespace != emptyNamespaceID {
+			t.Fatalf("empty namespace ID = %d, want %d", name.namespace, emptyNamespaceID)
 		}
 		view := newNameReadView(&names)
 		frozen, ok := view.LookupQName("", "item")
-		if !ok || view.Namespace(frozen.Namespace) != "" {
+		if !ok || view.Namespace(frozen.namespace) != "" {
 			t.Fatal("published name view changed the unqualified name's namespace")
 		}
 		if err := names.Validate(namespaces, []ExpandedName{{Local: "item"}}); err != nil {
@@ -209,7 +209,7 @@ func TestInternedNamesDoNotRetainTheirSourceString(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotNS, gotLocal := names.Namespace(q.Namespace), names.Local(q.Local); within(gotNS) || within(gotLocal) || gotNS != "urn:only-in-this-attribute" || gotLocal != "cell" {
+	if gotNS, gotLocal := names.Namespace(q.namespace), names.Local(q.local); within(gotNS) || within(gotLocal) || gotNS != "urn:only-in-this-attribute" || gotLocal != "cell" {
 		t.Fatalf("interned {%s}%s shares the backing array of its source string", gotNS, gotLocal)
 	}
 	id, err := interner.InternNamespace(source[2:5])
@@ -246,7 +246,7 @@ func TestInterningDistinctShortNamesAllocatesFarFewerTimesThanThereAreNames(t *t
 				t.Fatal(err)
 			}
 		}
-		if got := names.Local(last.Local); got != source[count-1] {
+		if got := names.Local(last.local); got != source[count-1] {
 			t.Fatalf("last interned local name = %q, want %q", got, source[count-1])
 		}
 	})

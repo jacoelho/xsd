@@ -100,11 +100,11 @@ func validateAttributeDeclRuntime(names *nameTable, decl attributeDecl, limits d
 	}
 	// Start-tag admission rejects the name (checkAttributeDeclarationName);
 	// a published declaration named xmlns is a corrupted build.
-	if names.Local(decl.Name.Local) == vocab.XMLNSPrefix {
+	if names.Local(decl.Name.local) == vocab.XMLNSPrefix {
 		return errors.New("attribute cannot be named xmlns")
 	}
-	if names.Namespace(decl.Name.Namespace) == vocab.XSINamespaceURI {
-		if _, ok := builtinXSIAttributeType(names.Local(decl.Name.Local)); !ok {
+	if names.Namespace(decl.Name.namespace) == vocab.XSINamespaceURI {
+		if _, ok := builtinXSIAttributeType(names.Local(decl.Name.local)); !ok {
 			return errors.New("attribute target namespace cannot be XMLSchema-instance")
 		}
 	}
@@ -116,7 +116,7 @@ func validateAttributeDeclName(names *nameTable, name QName) error {
 	if err := validateAttributeName(names, name); err != nil {
 		return err
 	}
-	if names.Namespace(name.Namespace) == vocab.XSINamespaceURI {
+	if names.Namespace(name.namespace) == vocab.XSINamespaceURI {
 		return errors.New("attribute target namespace cannot be XMLSchema-instance")
 	}
 	return nil

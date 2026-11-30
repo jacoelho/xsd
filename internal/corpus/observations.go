@@ -198,7 +198,7 @@ func ObservationPath(caseID string) (string, error) {
 func (inv *Inventory) ObservationPaths() []string {
 	var paths []string
 	w3c := false
-	for _, name := range inv.Shards {
+	for _, name := range inv.shards {
 		if area, ok := strings.CutPrefix(name, SourceProject+"/"); ok {
 			paths = append(paths, areaObservationPath(area))
 		}

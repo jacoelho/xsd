@@ -17,7 +17,7 @@ func allTermNames(models ...compiledModel) map[ElementID]QName {
 	names := make(map[ElementID]QName)
 	for _, model := range models {
 		for _, term := range model.All {
-			names[term.Particle.Element] = QName{Local: localNameID(term.Particle.Element)}
+			names[term.Particle.Element] = QName{local: localNameID(term.Particle.Element)}
 		}
 	}
 	return names
@@ -32,7 +32,7 @@ func TestAllContentIndexBoundsSubstitutionWork(t *testing.T) {
 	source := dfaRowIndexFixture{
 		elementNames: allTermNames(substituted, plain),
 		substitutionByName: map[ElementID]map[QName]ElementID{
-			head: {{Local: 20}: 2, {Local: 21}: 3},
+			head: {{local: 20}: 2, {local: 21}: 3},
 		},
 	}
 	exhausted := errors.New("content work exhausted")

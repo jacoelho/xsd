@@ -11,22 +11,22 @@ import (
 
 // namespaceNameTest returns the name test prefix:* for the namespace ns.
 func namespaceNameTest(ns namespaceID) identityStep {
-	return identityStep{Name: QName{Namespace: ns, Local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}
+	return identityStep{Name: QName{namespace: ns, local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}
 }
 
 func TestIdentityFieldProgramPartitions(t *testing.T) {
 	t.Parallel()
 
-	elem := QName{Namespace: 1, Local: 1}
-	attr := QName{Namespace: 1, Local: 2}
-	otherAttr := QName{Namespace: 2, Local: 3}
+	elem := QName{namespace: 1, local: 1}
+	attr := QName{namespace: 1, local: 2}
+	otherAttr := QName{namespace: 2, local: 3}
 	fields := []identityField{
 		{Paths: []identityFieldPath{
 			{Steps: []identityStep{{Name: elem}}, Attribute: noIdentityStep()},
 			{Attr: true, Attribute: identityStep{Name: attr}},
 			{Attr: true, Attribute: identityStep{Name: attr}, Steps: []identityStep{{Name: elem}}},
 			{Attr: true, Attribute: identityStep{Name: noQName(), Wildcard: true}},
-			{Attr: true, Attribute: namespaceNameTest(otherAttr.Namespace)},
+			{Attr: true, Attribute: namespaceNameTest(otherAttr.namespace)},
 		}},
 		{Paths: []identityFieldPath{
 			{Attr: true, Attribute: identityStep{Name: otherAttr}},
@@ -55,7 +55,7 @@ func TestIdentityFieldProgramPartitions(t *testing.T) {
 		field: 0,
 		paths: []IdentityPathProgramRead{
 			{attributePath: true, attribute: identityStep{Name: noQName(), Wildcard: true}},
-			{attributePath: true, attribute: namespaceNameTest(otherAttr.Namespace)},
+			{attributePath: true, attribute: namespaceNameTest(otherAttr.namespace)},
 		},
 	}}
 	if got := program.elementFields; !reflect.DeepEqual(got, wantElements) {
@@ -72,10 +72,10 @@ func TestIdentityFieldProgramPartitions(t *testing.T) {
 func TestIdentityFieldProgramDoesNotAliasConstructionSteps(t *testing.T) {
 	t.Parallel()
 
-	elem := QName{Namespace: 1, Local: 1}
-	attr := QName{Namespace: 1, Local: 2}
+	elem := QName{namespace: 1, local: 1}
+	attr := QName{namespace: 1, local: 2}
 	otherNamespace := namespaceID(2)
-	replacement := QName{Namespace: 3, Local: 4}
+	replacement := QName{namespace: 3, local: 4}
 	identity := newIdentityConstraint(IdentityKey, elem, NoIdentityConstraint, nil, []identityField{{
 		Paths: []identityFieldPath{
 			{Steps: []identityStep{{Name: elem}}, Attribute: noIdentityStep()},
@@ -185,7 +185,7 @@ func TestValidateIdentityConstraints(t *testing.T) {
 		{
 			name: "invalid name",
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
-				identities[0].Name = QName{Namespace: namespaceID(99), Local: names["key"].Local}
+				identities[0].Name = QName{namespace: namespaceID(99), local: names["key"].local}
 			},
 			wantErr: "identity constraint references invalid name",
 		},

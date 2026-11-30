@@ -304,7 +304,7 @@ func (index *identityDispatchIndex[B]) add(step identityStep, branch B, names na
 	if index.namespace == nil {
 		index.namespace = make(map[string][]B)
 	}
-	key := names.Namespace(step.Name.Namespace)
+	key := names.Namespace(step.Name.namespace)
 	index.namespace[key] = append(index.namespace[key], branch)
 }
 

@@ -42,7 +42,7 @@ func TestLoadInventoryConcatenatesShardsInIndexOrder(t *testing.T) {
 	if got := phases[0].Differences[Xerces].Record; got != "I-001" {
 		t.Fatalf("schema difference for xerces = %q, want I-001", got)
 	}
-	if got := phases[0].Rule.Clause; got != "r clause 1" {
+	if got := phases[0].rule.Clause; got != "r clause 1" {
 		t.Fatalf("schema rule clause = %q, want %q", got, "r clause 1")
 	}
 }

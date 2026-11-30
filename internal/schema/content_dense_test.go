@@ -20,10 +20,10 @@ func TestDenseDFAAdmissionPolicy(t *testing.T) {
 		{"seven", contentContractNames(7), false}, {"eight", contentContractNames(8), false},
 		{"fifteen", contentContractNames(15), false}, {"sixteen", contentContractNames(16), true},
 		{"seventeen", contentContractNames(17), true}, {"two hundred", contentContractNames(200), true},
-		{"density boundary", append(contentContractNames(15), QName{Local: 32}), true},
-		{"too sparse", append(contentContractNames(15), QName{Local: 33}), false},
-		{"maximum span", append(contentContractNames(127), QName{Local: 256}), true},
-		{"excess span", append(contentContractNames(128), QName{Local: 257}), false},
+		{"density boundary", append(contentContractNames(15), QName{local: 32}), true},
+		{"too sparse", append(contentContractNames(15), QName{local: 33}), false},
+		{"maximum span", append(contentContractNames(127), QName{local: 256}), true},
+		{"excess span", append(contentContractNames(128), QName{local: 257}), false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -44,7 +44,7 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 	t.Parallel()
 	names := contentContractNames(16)
 	for i := range uint32(16) {
-		names[i] = QName{Namespace: 1000, Local: localNameID(math.MaxUint32 - 32 + i*2)}
+		names[i] = QName{namespace: 1000, local: localNameID(math.MaxUint32 - 32 + i*2)}
 	}
 	build := contentContractBuild(t, names)
 	reads := testCompiledModelReads(build.CompiledContent.Models)
@@ -57,14 +57,14 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 		input RuntimeName
 		want  ElementID
 	}{
-		{"first", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 32}}, 0},
-		{"middle", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 16}}, 8},
-		{"last", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 2}}, 15},
-		{"other namespace", RuntimeName{known: true, name: QName{Namespace: 1001, Local: math.MaxUint32 - 2}}, NoElement},
-		{"unknown", RuntimeName{ns: "urn:unknown", name: QName{Namespace: 1000, Local: math.MaxUint32 - 2}}, NoElement},
-		{"below", RuntimeName{known: true, name: QName{Namespace: 1000, Local: 0}}, NoElement},
-		{"hole", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 3}}, NoElement},
-		{"above", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 1}}, NoElement},
+		{"first", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 32}}, 0},
+		{"middle", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 16}}, 8},
+		{"last", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 2}}, 15},
+		{"other namespace", RuntimeName{known: true, name: QName{namespace: 1001, local: math.MaxUint32 - 2}}, NoElement},
+		{"unknown", RuntimeName{ns: "urn:unknown", name: QName{namespace: 1000, local: math.MaxUint32 - 2}}, NoElement},
+		{"below", RuntimeName{known: true, name: QName{namespace: 1000, local: 0}}, NoElement},
+		{"hole", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 3}}, NoElement},
+		{"above", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 1}}, NoElement},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -98,7 +98,7 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	}
 	rt := contentContractSchema(build, reads)
 	st := ContentState{model: 0, present: true}
-	input := ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}
+	input := ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}
 	kind, _ := rt.NextContent(&st, input, &ContentScratch{})
 	if kind != ContentMatchDeclared || st.count != 1 {
 		t.Fatalf("first counted match = %+v/%v", st, kind)
@@ -264,7 +264,7 @@ func TestPublishedMapIndexPreservesWildcardOrder(t *testing.T) {
 				rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
 				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
-				kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
+				kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}, &ContentScratch{})
 				if (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {
 					t.Fatalf("ordered fallback = %v/%v", kind, element)
 				}
@@ -358,7 +358,7 @@ func TestDenseDFAWideMapScanIsOrderIndependent(t *testing.T) {
 		index := make(map[QName]uint32, 16)
 		for i := range uint32(16) {
 			pos := (i + rotation) % 16
-			index[QName{Namespace: namespaceID(pos % 2), Local: localNameID(pos + 1)}] = pos
+			index[QName{namespace: namespaceID(pos % 2), local: localNameID(pos + 1)}] = pos
 		}
 		reads[0].Rows[0].index.nameToEdge = index
 		budget := denseIndexBudget{bytes: 72, work: 90}
@@ -376,7 +376,7 @@ func TestDenseDFAConversionOwnsOneRepresentation(t *testing.T) {
 			t.Parallel()
 			names := contentContractNames(16)
 			if mixed {
-				names[15].Namespace = 1
+				names[15].namespace = 1
 			}
 			build := contentContractBuild(t, names)
 			reads := testPublishedReads(build.CompiledContent.Models...)
@@ -390,7 +390,7 @@ func TestDenseDFAConversionOwnsOneRepresentation(t *testing.T) {
 				t.Fatal("dense conversion retained a competing map")
 			}
 			rt := contentContractSchema(build, reads)
-			build.Elements[15].Name = QName{Local: 99}
+			build.Elements[15].Name = QName{local: 99}
 			st := ContentState{model: 0, present: true}
 			kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: names[15]}}, &ContentScratch{})
 			if kind != ContentMatchDeclared || element != 15 {

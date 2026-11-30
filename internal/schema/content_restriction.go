@@ -589,7 +589,7 @@ func (v contentRestrictionValidator) validateElementRestrictsWildcard(base, deri
 	if err != nil {
 		return err
 	}
-	if !wildcardAllowsNamespace(baseWildcard, derivedName.Namespace) {
+	if !wildcardAllowsNamespace(baseWildcard, derivedName.namespace) {
 		return contentRestrictionMismatch("element restriction is not allowed by wildcard")
 	}
 	return nil

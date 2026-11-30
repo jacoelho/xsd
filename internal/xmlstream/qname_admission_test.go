@@ -145,7 +145,7 @@ var qnameSites = []qnameSite{
 			if err != nil {
 				return xml.Name{}, err
 			}
-			return token.End.Name, nil
+			return token.end.name, nil
 		},
 	},
 }

@@ -119,12 +119,12 @@ func (t *elementReadTable) start(id ElementID) (ElementStartInfo, bool) {
 		return ElementStartInfo{}, false
 	}
 	return ElementStartInfo{
-		Type:     meta.typ,
-		Block:    meta.block,
-		Abstract: meta.flags&elementReadAbstract != 0,
-		Nillable: meta.flags&elementReadNillable != 0,
-		Fixed:    constraint != nil && constraint.kind == valueConstraintFixed,
-		Default:  constraint != nil && constraint.kind == valueConstraintDefault,
+		typ:        meta.typ,
+		Block:      meta.block,
+		Abstract:   meta.flags&elementReadAbstract != 0,
+		Nillable:   meta.flags&elementReadNillable != 0,
+		Fixed:      constraint != nil && constraint.kind == valueConstraintFixed,
+		hasDefault: constraint != nil && constraint.kind == valueConstraintDefault,
 	}, true
 }
 

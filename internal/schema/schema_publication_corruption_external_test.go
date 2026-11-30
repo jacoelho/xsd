@@ -1707,10 +1707,16 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 				if (!test.fixed && fixed != (schema.ValueConstraintRead{})) || (!test.def && def != (schema.ValueConstraintRead{})) {
 					t.Fatalf("absent constraint retained value: fixed %+v, default %+v", fixed, def)
 				}
-				wantStart := schema.ElementStartInfo{Type: test.owner, Block: test.block, Abstract: test.abstract, Nillable: test.nillable, Fixed: test.fixed, Default: test.def}
-				var typeStart schema.TypeStart
-				if start, ok := published.ElementStart(id, &typeStart); !ok || start != wantStart || typeStart.Type != test.owner {
-					t.Fatalf("ElementStart(%d) = %+v, %v, starting type %+v; want %+v", id, start, ok, typeStart.Type, wantStart)
+				var typeStart, wantTypeStart schema.TypeStart
+				if ok := published.TypeStart(test.owner, id, &wantTypeStart); !ok {
+					t.Fatalf("TypeStart(%+v, %d) reported no start", test.owner, id)
+				}
+				start, ok := published.ElementStart(id, &typeStart)
+				if !ok || start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable || start.Fixed != test.fixed {
+					t.Fatalf("ElementStart(%d) = %+v, %v; want block %v, abstract %v, nillable %v, fixed %v", id, start, ok, test.block, test.abstract, test.nillable, test.fixed)
+				}
+				if typeStart != wantTypeStart {
+					t.Fatalf("ElementStart(%d) starts %+v, want the start of its declared type %+v", id, typeStart, wantTypeStart)
 				}
 				if rootID, ok := published.GlobalElement(published.ResolveName("", test.name)); !ok || rootID != id {
 					t.Fatalf("GlobalElement(%q) = %d, %v; want %d", test.name, rootID, ok, id)
@@ -1924,12 +1930,17 @@ func TestPublishSchemaRejectsAGlobalTypeWithAnUninternedName(t *testing.T) {
   <xs:complexType name="complex"/>
   <xs:simpleType name="simple"><xs:restriction base="xs:string"/></xs:simpleType>
 </xs:schema>`
+	const widerXSDText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="complex"/>
+  <xs:simpleType name="simple"><xs:restriction base="xs:string"/></xs:simpleType>
+  <xs:complexType name="foreign"/>
+</xs:schema>`
 	for _, kind := range []string{"complex", "simple"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			build := mutableSchemaBuild(t, xsdText)
 			typ := build.GlobalTypes[mustQName(t, &build.Names, kind)]
-			uninterned := schema.QName{Namespace: 99, Local: 99}
+			uninterned := mustQName(t, &mutableSchemaBuild(t, widerXSDText).Names, "foreign")
 			if id, ok := typ.Complex(); ok {
 				build.ComplexTypes[id].Name = uninterned
 			} else {

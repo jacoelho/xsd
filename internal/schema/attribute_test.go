@@ -183,7 +183,7 @@ func TestAttributeUseSetRead(t *testing.T) {
 	if got, slot, found := set.DeclaredUse(secondName); !found || slot != 1 || got.HasFixedValue() {
 		t.Fatalf("DeclaredUse(second) = %+v slot %d %v, want second slot 1 without a fixed value", got, slot, found)
 	}
-	if got, slot, ok := set.DeclaredUse(QName{Local: 99}); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
+	if got, slot, ok := set.DeclaredUse(QName{local: 99}); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
 		t.Fatalf("DeclaredUse(missing) = %+v slot %d %v, want zero -1 false", got, slot, ok)
 	}
 	for _, slot := range []int{-1, 0, 1, 2} {
@@ -338,14 +338,14 @@ func TestValidateAttributeUseSetRecord(t *testing.T) {
 		{
 			name: "index size drift",
 			mutate: func(set *attributeUseSet) {
-				set.Index[QName{Namespace: emptyNamespaceID, Local: 99}] = 2
+				set.Index[QName{namespace: emptyNamespaceID, local: 99}] = 2
 			},
 			wantErr: "attribute use set index size does not match uses",
 		},
 		{
 			name: "invalid name",
 			mutate: func(set *attributeUseSet) {
-				set.Uses[0].Name = QName{Namespace: 99, Local: 99}
+				set.Uses[0].Name = QName{namespace: 99, local: 99}
 			},
 			wantErr: "attribute use references invalid name or type",
 		},

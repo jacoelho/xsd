@@ -109,7 +109,7 @@ func (d *emptyXMLDocument) rememberLexicalStart(start preparedXMLStart) {
 	d.pendingLexical = xml.Name{}
 }
 
-func (d *emptyXMLDocument) ValidateEnd(end xmlstream.EndElement, line, col int) error {
+func (d *emptyXMLDocument) ValidateEnd(end xml.Name, line, col int) error {
 	if !d.ready {
 		return d.xmlDocument.ValidateEnd(&d.reader)
 	}
@@ -149,7 +149,7 @@ func (d *emptyXMLDocument) CommitEnd() error {
 			lexical = d.lexicalEnds[len(d.lexicalEnds)-1]
 		}
 		d.input.offset = 0
-		d.input.data = appendTestXMLEndBytes(d.input.data[:0], xmlstream.EndElement{Name: lexical})
+		d.input.data = appendTestXMLEndBytes(d.input.data[:0], lexical)
 		tok, err := d.reader.Next()
 		if err != nil {
 			return err
@@ -225,9 +225,9 @@ func appendTestXMLStartBytes(dst []byte, start testXMLStartTag) []byte {
 	return append(dst, '>')
 }
 
-func appendTestXMLEndBytes(dst []byte, end xmlstream.EndElement) []byte {
+func appendTestXMLEndBytes(dst []byte, end xml.Name) []byte {
 	dst = append(dst, '<', '/')
-	dst = appendTestXMLNameBytes(dst, end.Name)
+	dst = appendTestXMLNameBytes(dst, end)
 	return append(dst, '>')
 }
 
@@ -324,7 +324,7 @@ func TestXMLDocumentStateReportsMultipleRootsBeforeNamespaceErrors(t *testing.T)
 		t.Fatal(err)
 	}
 	doc.CommitStart(start)
-	if endErr := doc.ValidateEnd(xmlstream.EndElement{Name: xml.Name{Local: "a"}}, 1, 4); endErr != nil {
+	if endErr := doc.ValidateEnd(xml.Name{Local: "a"}, 1, 4); endErr != nil {
 		t.Fatal(endErr)
 	}
 	if commitErr := doc.CommitEnd(); commitErr != nil {
@@ -349,7 +349,7 @@ func TestXMLDocumentStateRequiresLexicallyMatchingEndTag(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc.CommitStart(start)
-	err = doc.ValidateEnd(xmlstream.EndElement{Name: xml.Name{Space: "q", Local: "root"}}, 4, 5)
+	err = doc.ValidateEnd(xml.Name{Space: "q", Local: "root"}, 4, 5)
 	if !strings.Contains(err.Error(), `end element "q:root" does not match start element "p:root"`) {
 		t.Fatalf("ValidateEnd() error = %v", err)
 	}
@@ -380,7 +380,7 @@ func TestXMLDocumentStatePathsStayLazyAndRecoverAcrossTransitions(t *testing.T) 
 	var values struct{}
 	commitDocumentStart(t, &doc, &values, "root")
 	commitDocumentStart(t, &doc, &values, "child")
-	if err := doc.ValidateEnd(xmlstream.EndElement{Name: xml.Name{Local: "child"}}, 2, 1); err != nil {
+	if err := doc.ValidateEnd(xml.Name{Local: "child"}, 2, 1); err != nil {
 		t.Fatal(err)
 	}
 	if err := doc.CommitEnd(); err != nil {

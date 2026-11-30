@@ -24,8 +24,8 @@ func TestAttributeUseIdentityExhaustion(t *testing.T) {
 func TestAttributeUseCompilationNormalMode(t *testing.T) {
 	t.Parallel()
 
-	first := QName{Namespace: 1, Local: 1}
-	second := QName{Namespace: 1, Local: 2}
+	first := QName{namespace: 1, local: 1}
+	second := QName{namespace: 1, local: 2}
 	rt := attributeUseMergeRuntime()
 
 	t.Run("appends new use", func(t *testing.T) {
@@ -64,9 +64,9 @@ func TestAttributeUseCompilationNormalMode(t *testing.T) {
 func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 	t.Parallel()
 
-	first := QName{Namespace: 1, Local: 1}
-	second := QName{Namespace: 1, Local: 2}
-	foreign := QName{Namespace: 2, Local: 3}
+	first := QName{namespace: 1, local: 1}
+	second := QName{namespace: 1, local: 2}
+	foreign := QName{namespace: 2, local: 3}
 	rt := attributeUseMergeRuntime()
 
 	t.Run("replaces valid restricted use", func(t *testing.T) {
@@ -146,7 +146,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 func TestAttributeUseCompilationProhibitionPreservesExplicitUses(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 1}
+	name := QName{namespace: 1, local: 1}
 	rt := attributeUseMergeRuntime()
 	actual := attributeUse{Name: name, Type: fixtureRestriction}
 	for _, mode := range []derivationKind{derivationKindNone, derivationKindExtension, derivationKindRestriction} {
@@ -175,7 +175,7 @@ func TestAttributeUseCompilationProhibitionPreservesExplicitUses(t *testing.T) {
 func TestAttributeUseCompilationRestrictionWorkFailureAllowsRetry(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 1}
+	name := QName{namespace: 1, local: 1}
 	rt := attributeUseMergeRuntime()
 	c := &compiler{rt: *rt.build()}
 	exhausted := newWorkBudget(dependencyWorkBudget, 0)

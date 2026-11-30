@@ -35,7 +35,7 @@ const SchemaPhase = "schema"
 
 // Inventory is the hand-written corpus inventory: every case, in shard order.
 type Inventory struct {
-	Shards []string
+	shards []string
 	Cases  []Case
 }
 
@@ -88,8 +88,8 @@ type Instance struct {
 // the project expectation, the rule that decides it, the hand-written
 // provenance and the diagnosed differences of cross-validator providers.
 type Phase struct {
-	Rule        *Rule
-	Oracle      map[string]Provenance
+	rule        *Rule
+	oracle      map[string]Provenance
 	Differences map[Provider]Difference
 	Name        string
 	Expected    Expectation
@@ -150,10 +150,10 @@ type Difference struct {
 func (c *Case) Phases() []Phase {
 	phases := make([]Phase, 0, 1+len(c.Instances))
 	if s := c.Schema; s != nil {
-		phases = append(phases, Phase{Name: SchemaPhase, Expected: s.Expected, Rule: s.Rule, Oracle: s.Oracle, Differences: s.Differences})
+		phases = append(phases, Phase{Name: SchemaPhase, Expected: s.Expected, rule: s.Rule, oracle: s.Oracle, Differences: s.Differences})
 	}
 	for _, inst := range c.Instances {
-		phases = append(phases, Phase{Name: inst.TestName, Expected: inst.Expected, Rule: inst.Rule, Oracle: inst.Oracle, Differences: inst.Differences})
+		phases = append(phases, Phase{Name: inst.TestName, Expected: inst.Expected, rule: inst.Rule, oracle: inst.Oracle, Differences: inst.Differences})
 	}
 	return phases
 }
@@ -188,7 +188,7 @@ func (c *Case) Measured() bool {
 		return true
 	case SourceW3C:
 		return slices.ContainsFunc(c.Phases(), func(p Phase) bool {
-			_, ok := p.Oracle[SourceW3C]
+			_, ok := p.oracle[SourceW3C]
 			return ok
 		})
 	}
@@ -251,7 +251,7 @@ func LoadInventory(fsys fs.FS) (Inventory, error) {
 	if idx.Version == "" || idx.Specification == "" || len(idx.Shards) == 0 {
 		return Inventory{}, fmt.Errorf("%s needs a version, a specification and shards", IndexPath)
 	}
-	inv := Inventory{Shards: idx.Shards}
+	inv := Inventory{shards: idx.Shards}
 	seen := make(map[string]bool, len(idx.Shards))
 	for _, name := range idx.Shards {
 		if seen[name] {
@@ -382,8 +382,8 @@ func validatePhase(p *Phase) error {
 	if !p.Expected.Known() {
 		return fmt.Errorf("unknown expected value %q", p.Expected)
 	}
-	for _, key := range slices.Sorted(maps.Keys(p.Oracle)) {
-		entry := p.Oracle[key]
+	for _, key := range slices.Sorted(maps.Keys(p.oracle)) {
+		entry := p.oracle[key]
 		switch {
 		case key != SourceW3C && key != SourceProject:
 			return fmt.Errorf("unknown oracle key %q", key)
@@ -395,7 +395,7 @@ func validatePhase(p *Phase) error {
 			return fmt.Errorf("oracle %q has no reason", key)
 		}
 	}
-	if p.Rule != nil && blank(p.Rule.SpecRef) {
+	if p.rule != nil && blank(p.rule.SpecRef) {
 		return errors.New("rule has no specRef")
 	}
 	for _, provider := range slices.Sorted(maps.Keys(p.Differences)) {
@@ -436,7 +436,7 @@ func blank(s string) bool {
 // directory, of every inventory file: the index, then the shards in order.
 func (inv *Inventory) ShardPaths() []string {
 	paths := []string{IndexPath}
-	for _, name := range inv.Shards {
+	for _, name := range inv.shards {
 		paths = append(paths, path.Clean(shardPath(name)))
 	}
 	return paths

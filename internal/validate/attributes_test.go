@@ -81,11 +81,10 @@ func TestMatchAttributeWildcard(t *testing.T) {
 			t.Fatalf("missing element %s", local)
 		}
 		var start schema.TypeStart
-		declaration, ok := rt.ElementStart(id, &start)
-		if !ok {
+		if _, ok := rt.ElementStart(id, &start); !ok {
 			t.Fatalf("missing declaration %s", local)
 		}
-		uses, has, valid := rt.AttributeUseSetForType(declaration.Type)
+		uses, has, valid := rt.AttributeUseSetForType(start.Type)
 		if !has || !valid {
 			t.Fatalf("attribute uses for %s = has %v, valid %v", local, has, valid)
 		}

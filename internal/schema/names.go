@@ -109,7 +109,7 @@ func (v nameReadView) LookupQName(ns, local string) (QName, bool) {
 	if !ok {
 		return QName{}, false
 	}
-	return QName{Namespace: nsID, Local: localID}, true
+	return QName{namespace: nsID, local: localID}, true
 }
 
 // namespaceID returns the ID of a namespace name; the empty string names no
@@ -277,8 +277,8 @@ func (n *nameTable) validateRequiredNames(required []ExpandedName) error {
 
 // ValidQName reports whether q indexes interned namespace and local names.
 func (n *nameTable) ValidQName(q QName) bool {
-	return validRuntimeID(uint32(q.Namespace), len(n.namespaces)) &&
-		validRuntimeID(uint32(q.Local), len(n.locals))
+	return validRuntimeID(uint32(q.namespace), len(n.namespaces)) &&
+		validRuntimeID(uint32(q.local), len(n.locals))
 }
 
 // ValidNamespaceID reports whether id indexes an interned namespace URI.
@@ -305,7 +305,7 @@ func (n *nameTable) LookupQName(ns, local string) (QName, bool) {
 		if !ok {
 			return QName{}, false
 		}
-		return QName{Namespace: emptyNamespaceID, Local: localID}, true
+		return QName{namespace: emptyNamespaceID, local: localID}, true
 	}
 	nsID, ok := n.LookupNamespace(ns)
 	if !ok {
@@ -315,7 +315,7 @@ func (n *nameTable) LookupQName(ns, local string) (QName, bool) {
 	if !ok {
 		return QName{}, false
 	}
-	return QName{Namespace: nsID, Local: localID}, true
+	return QName{namespace: nsID, local: localID}, true
 }
 
 // Namespace returns the URI for id, or "" when id is not valid.
@@ -336,7 +336,7 @@ func (n *nameTable) Local(id localNameID) string {
 
 // Format returns q as a bounded, escaped expanded name for diagnostics.
 func (n *nameTable) Format(q QName) string {
-	return diagnostictext.ExpandedName(n.Namespace(q.Namespace), n.Local(q.Local))
+	return diagnostictext.ExpandedName(n.Namespace(q.namespace), n.Local(q.local))
 }
 
 // nameInterner interns names into a nameTable. A name the table does not hold
@@ -415,7 +415,7 @@ func (n nameInterner) InternQName(ns, local string) (QName, error) {
 		table.locals = append(table.locals, local)
 		table.localIndex[local] = localID
 	}
-	return QName{Namespace: nsID, Local: localID}, nil
+	return QName{namespace: nsID, local: localID}, nil
 }
 
 func (n *nameTable) checkLimit(need int) error {

@@ -17,14 +17,14 @@ type localNameID uint32
 
 // QName identifies an expanded XML name through runtime name-table IDs.
 type QName struct {
-	Namespace namespaceID
-	Local     localNameID
+	namespace namespaceID
+	local     localNameID
 }
 
 // noQName returns the absent QName: the sentinel of runtime identity paths and
 // the name of an anonymous type, which interns no name.
 func noQName() QName {
-	return QName{Namespace: namespaceID(invalidID), Local: localNameID(invalidID)}
+	return QName{namespace: namespaceID(invalidID), local: localNameID(invalidID)}
 }
 
 // emptyNamespaceID is the name-table ID for the empty namespace URI.
@@ -345,7 +345,7 @@ func (rt *Schema) ResolveSymbols(namespace, local uint32, ns, name string) Runti
 	return RuntimeName{
 		ns:    ns,
 		local: name,
-		name:  QName{Namespace: namespaceID(namespace - 1), Local: localNameID(local - 1)},
+		name:  QName{namespace: namespaceID(namespace - 1), local: localNameID(local - 1)},
 		known: true,
 	}
 }
@@ -395,14 +395,14 @@ func (s identityStep) matchesName(q QName) bool {
 	if !s.Wildcard {
 		return s.Name == q
 	}
-	return !s.NamespaceSet || s.Name.Namespace == q.Namespace
+	return !s.NamespaceSet || s.Name.namespace == q.namespace
 }
 
 // matchesUninterned reports whether the name test admits a name in the
 // namespace URI ns that rt did not intern. A QName test holds an interned
 // name, so only a wildcard admits one.
 func (s identityStep) matchesUninterned(rt *Schema, ns string) bool {
-	return s.Wildcard && (!s.NamespaceSet || rt.program.Names.Namespace(s.Name.Namespace) == ns)
+	return s.Wildcard && (!s.NamespaceSet || rt.program.Names.Namespace(s.Name.namespace) == ns)
 }
 
 // identityField is one identity field with all parsed XPath alternatives.

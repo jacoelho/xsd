@@ -28,7 +28,7 @@ func TestParseIdentityPaths(t *testing.T) {
 	if !paths[1].Descendant || len(paths[1].Steps) != 2 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") || paths[1].Steps[1].Name != xpaths.qname(t, "", "code") {
 		t.Fatalf("second path = %#v, want descendant row/code", paths[1])
 	}
-	if !paths[2].Steps[0].Wildcard || !paths[2].Steps[0].NamespaceSet || paths[2].Steps[0].Name.Namespace != xpaths.namespace(t, "urn:p") {
+	if !paths[2].Steps[0].Wildcard || !paths[2].Steps[0].NamespaceSet || paths[2].Steps[0].Name.namespace != xpaths.namespace(t, "urn:p") {
 		t.Fatalf("third path = %#v, want p:*", paths[2])
 	}
 }

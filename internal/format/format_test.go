@@ -733,7 +733,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 	t.Run("at limit", func(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
-		if err := XMLWithOptions(&out, input, Options{MaxNodes: 5}); err != nil {
+		if err := XMLWithOptions(&out, input, Options{maxNodes: 5}); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := out.String(), "<?p?>\n<r><!--c-->x<a></a></r>"; got != want {
@@ -743,7 +743,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 	t.Run("one below", func(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
-		err := XMLWithOptions(&out, input, Options{MaxNodes: 4})
+		err := XMLWithOptions(&out, input, Options{maxNodes: 4})
 		if want := "MaxNodes=4 exceeded: XML node limit exceeded"; err == nil || err.Error() != want {
 			t.Fatalf("error = %v, want %q", err, want)
 		}
@@ -755,7 +755,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 
 func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<?pi abc?><r/>`, Options{MaxTokenBytes: 5})
+	err := XMLWithOptions(&out, `<?pi abc?><r/>`, Options{maxTokenBytes: 5})
 	if err != nil {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
@@ -767,7 +767,7 @@ func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
 func TestFormatXMLWithOptionsAllowsInputBytesAtLimit(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
-	err := XMLWithOptions(&out, input, Options{MaxInputBytes: int64(len(input))})
+	err := XMLWithOptions(&out, input, Options{maxInputBytes: int64(len(input))})
 	if err != nil {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
@@ -954,7 +954,7 @@ func TestFormatXMLReturnsEveryWriterFailureUnchanged(t *testing.T) {
 func TestFormatXMLWithOptionsRejectsInputBytesAfterSniff(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
-	err := XMLWithOptions(&out, input+"X", Options{MaxInputBytes: int64(len(input))})
+	err := XMLWithOptions(&out, input+"X", Options{maxInputBytes: int64(len(input))})
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
@@ -982,9 +982,9 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 		opts   Options
 		option string
 	}{
-		{name: "depth", input: `<a><b><c/></b></a>`, opts: Options{MaxDepth: 2}, option: "MaxDepth=2 exceeded"},
-		{name: "input", input: `<a>xx</a>`, opts: Options{MaxInputBytes: 4}, option: "MaxInputBytes=4 exceeded"},
-		{name: "token", input: `<a>` + strings.Repeat("x", 17) + `</a>`, opts: Options{MaxTokenBytes: 16}, option: "MaxTokenBytes=16 exceeded"},
+		{name: "depth", input: `<a><b><c/></b></a>`, opts: Options{maxDepth: 2}, option: "MaxDepth=2 exceeded"},
+		{name: "input", input: `<a>xx</a>`, opts: Options{maxInputBytes: 4}, option: "MaxInputBytes=4 exceeded"},
+		{name: "token", input: `<a>` + strings.Repeat("x", 17) + `</a>`, opts: Options{maxTokenBytes: 16}, option: "MaxTokenBytes=16 exceeded"},
 		{name: "token default", input: `<a>` + strings.Repeat("x", int(defaultMaxFormatTokenBytes)+1) + `</a>`, opts: Options{}, option: "MaxTokenBytes=" + strconv.FormatInt(defaultMaxFormatTokenBytes, 10) + " exceeded"},
 	}
 	for _, tt := range tests {
@@ -1003,11 +1003,11 @@ func TestFormatXMLWithOptionsRejectsNegativeLimits(t *testing.T) {
 		opts Options
 		want string
 	}{
-		{name: "depth", opts: Options{MaxDepth: -1}, want: "MaxDepth cannot be negative"},
-		{name: "nodes", opts: Options{MaxNodes: -1}, want: "MaxNodes cannot be negative"},
-		{name: "input", opts: Options{MaxInputBytes: -1}, want: "MaxInputBytes cannot be negative"},
+		{name: "depth", opts: Options{maxDepth: -1}, want: "MaxDepth cannot be negative"},
+		{name: "nodes", opts: Options{maxNodes: -1}, want: "MaxNodes cannot be negative"},
+		{name: "input", opts: Options{maxInputBytes: -1}, want: "MaxInputBytes cannot be negative"},
 		{name: "output", opts: Options{MaxOutputBytes: -1}, want: "MaxOutputBytes cannot be negative"},
-		{name: "token", opts: Options{MaxTokenBytes: -1}, want: "MaxTokenBytes cannot be negative"},
+		{name: "token", opts: Options{maxTokenBytes: -1}, want: "MaxTokenBytes cannot be negative"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1030,11 +1030,11 @@ func TestNormalizeFormatOptionsUsesFiniteDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Options{
-		MaxDepth:       maxFormatDepth,
-		MaxNodes:       defaultMaxFormatNodes,
-		MaxInputBytes:  defaultMaxFormatInputBytes,
+		maxDepth:       maxFormatDepth,
+		maxNodes:       defaultMaxFormatNodes,
+		maxInputBytes:  defaultMaxFormatInputBytes,
 		MaxOutputBytes: defaultMaxFormatOutputBytes,
-		MaxTokenBytes:  defaultMaxFormatTokenBytes,
+		maxTokenBytes:  defaultMaxFormatTokenBytes,
 	}
 	if got != want {
 		t.Fatalf("normalizeFormatOptions() = %+v, want %+v", got, want)

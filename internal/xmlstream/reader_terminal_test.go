@@ -129,7 +129,7 @@ func TestFailedReaderAnswersOnlyItsPosition(t *testing.T) {
 			}
 			if token != nil {
 				var none xml.Name
-				if token.Start.Name != none || len(token.Start.Attr) != 0 || token.End.Name != none || token.Line != 0 || token.Column != 0 {
+				if token.Start.Name != none || len(token.Start.Attr) != 0 || token.end.name != none || token.Line != 0 || token.Column != 0 {
 					t.Errorf("token after a document error = %+v, want the zero token", *token)
 				}
 			}

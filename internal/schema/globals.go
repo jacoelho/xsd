@@ -65,7 +65,7 @@ func notationReadCount(notations map[QName]bool) int {
 
 func notationReadName(names *nameTable, q QName) ExpandedName {
 	return ExpandedName{
-		Namespace: names.Namespace(q.Namespace),
-		Local:     names.Local(q.Local),
+		Namespace: names.Namespace(q.namespace),
+		Local:     names.Local(q.local),
 	}
 }

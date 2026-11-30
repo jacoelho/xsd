@@ -280,7 +280,7 @@ func (a *contentModelAnalysis) cachedParticleAccepts(particle contentParticle, n
 		return ok
 	case particleWildcard:
 		wildcard, ok := wildcardByID(a.rt.Wildcards, particle.Wildcard)
-		return ok && wildcardAllowsNamespace(wildcard, name.Namespace)
+		return ok && wildcardAllowsNamespace(wildcard, name.namespace)
 	case particleModel:
 	}
 	return false
@@ -394,7 +394,7 @@ func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAccepted
 		if err := a.work(1); err != nil {
 			return QName{}, false, err
 		}
-		if wildcardAllowsNamespace(wildcard, name.Namespace) {
+		if wildcardAllowsNamespace(wildcard, name.namespace) {
 			return name, true, nil
 		}
 	}

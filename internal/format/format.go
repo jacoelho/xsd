@@ -29,17 +29,17 @@ var (
 
 // Options controls XML formatting resource limits.
 type Options struct {
-	// MaxDepth limits nested XML elements. Zero uses the default formatter limit.
-	MaxDepth int
-	// MaxNodes limits logical XML items processed by the formatter. Zero uses
+	// maxDepth limits nested XML elements. Zero uses the default formatter limit.
+	maxDepth int
+	// maxNodes limits logical XML items processed by the formatter. Zero uses
 	// the default formatter limit.
-	MaxNodes int
-	// MaxInputBytes limits bytes read from input. Zero uses the default formatter limit.
-	MaxInputBytes int64
+	maxNodes int
+	// maxInputBytes limits bytes read from input. Zero uses the default formatter limit.
+	maxInputBytes int64
 	// MaxOutputBytes limits bytes written to w. Zero uses the default formatter limit.
 	MaxOutputBytes int64
-	// MaxTokenBytes limits retained XML token payload bytes. Zero uses the default formatter limit.
-	MaxTokenBytes int64
+	// maxTokenBytes limits retained XML token payload bytes. Zero uses the default formatter limit.
+	maxTokenBytes int64
 }
 
 // XMLWithOptions writes a consistently indented XML document from the
@@ -90,9 +90,9 @@ func newReader(input string, limits Options) (*xmlstream.Reader, error) {
 func resetReader(reader *xmlstream.Reader, input string, limits Options) error {
 	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
 		Limits: xmlstream.Limits{
-			MaxInputBytes: limits.MaxInputBytes,
-			MaxTokenBytes: limits.MaxTokenBytes,
-			MaxDepth:      limits.MaxDepth,
+			MaxInputBytes: limits.maxInputBytes,
+			MaxTokenBytes: limits.maxTokenBytes,
+			MaxDepth:      limits.maxDepth,
 		},
 		CommentPI: xmlstream.CommentPIEmit,
 		// Ordinary attribute values are decoded from their source spans only
@@ -119,35 +119,35 @@ func readerError(err error, limits Options) error {
 }
 
 func normalizeFormatOptions(opts Options) (Options, error) {
-	if opts.MaxDepth < 0 {
+	if opts.maxDepth < 0 {
 		return Options{}, errors.New("MaxDepth cannot be negative")
 	}
-	if opts.MaxNodes < 0 {
+	if opts.maxNodes < 0 {
 		return Options{}, errors.New("MaxNodes cannot be negative")
 	}
-	if opts.MaxInputBytes < 0 {
+	if opts.maxInputBytes < 0 {
 		return Options{}, errors.New("MaxInputBytes cannot be negative")
 	}
 	if opts.MaxOutputBytes < 0 {
 		return Options{}, errors.New("MaxOutputBytes cannot be negative")
 	}
-	if opts.MaxTokenBytes < 0 {
+	if opts.maxTokenBytes < 0 {
 		return Options{}, errors.New("MaxTokenBytes cannot be negative")
 	}
-	if opts.MaxDepth == 0 {
-		opts.MaxDepth = maxFormatDepth
+	if opts.maxDepth == 0 {
+		opts.maxDepth = maxFormatDepth
 	}
-	if opts.MaxNodes == 0 {
-		opts.MaxNodes = defaultMaxFormatNodes
+	if opts.maxNodes == 0 {
+		opts.maxNodes = defaultMaxFormatNodes
 	}
-	if opts.MaxInputBytes == 0 {
-		opts.MaxInputBytes = defaultMaxFormatInputBytes
+	if opts.maxInputBytes == 0 {
+		opts.maxInputBytes = defaultMaxFormatInputBytes
 	}
 	if opts.MaxOutputBytes == 0 {
 		opts.MaxOutputBytes = defaultMaxFormatOutputBytes
 	}
-	if opts.MaxTokenBytes == 0 {
-		opts.MaxTokenBytes = defaultMaxFormatTokenBytes
+	if opts.maxTokenBytes == 0 {
+		opts.maxTokenBytes = defaultMaxFormatTokenBytes
 	}
 	return opts, nil
 }
@@ -393,8 +393,8 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 }
 
 func (a *formatAnalysis) appendNode() error {
-	if a.nodes+1 > a.limits.MaxNodes {
-		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.MaxNodes)
+	if a.nodes+1 > a.limits.maxNodes {
+		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.maxNodes)
 	}
 	a.nodes++
 	return nil
@@ -554,11 +554,11 @@ func formatReaderLimitErr(limit xmlstream.Limit, err error, opts Options) error 
 	var configured int64
 	switch limit {
 	case xmlstream.LimitInputBytes:
-		option, configured = "MaxInputBytes", opts.MaxInputBytes
+		option, configured = "MaxInputBytes", opts.maxInputBytes
 	case xmlstream.LimitTokenBytes:
-		option, configured = "MaxTokenBytes", opts.MaxTokenBytes
+		option, configured = "MaxTokenBytes", opts.maxTokenBytes
 	case xmlstream.LimitDepth:
-		option, configured = "MaxDepth", int64(opts.MaxDepth)
+		option, configured = "MaxDepth", int64(opts.maxDepth)
 	case xmlstream.LimitAttrs:
 		return fmt.Errorf("format reader has no attribute limit: %w", err)
 	}

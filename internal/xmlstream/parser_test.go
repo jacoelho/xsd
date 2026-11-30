@@ -122,7 +122,7 @@ func TestParserCoalescesLFRunAndPreservesFollowingToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if end.Kind != KindEnd || end.End.Name.Local != "r" {
+	if end.Kind != KindEnd || end.end.name.Local != "r" {
 		t.Fatalf("end token = %+v, want </r>", end)
 	}
 }

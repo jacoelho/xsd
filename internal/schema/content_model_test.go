@@ -347,7 +347,7 @@ func TestContentRestrictionUsesFixedValueIdentity(t *testing.T) {
 		derivedType = fixtureRestriction
 	)
 	one := occurrence{Min: 1, Max: 1}
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	rt := contentRestrictionFixture{
 		models: []contentModelNode{
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
@@ -374,7 +374,7 @@ func TestContentRestrictionRequiresLocalIdentitySubset(t *testing.T) {
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	rt := contentRestrictionFixture{
 		models: []contentModelNode{
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
@@ -400,7 +400,7 @@ func TestContentRestrictionHonorsWorkBudget(t *testing.T) {
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	rt := contentRestrictionFixture{
 		models: []contentModelNode{
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
@@ -440,7 +440,7 @@ func TestContentRestrictionChargesTypeDerivation(t *testing.T) {
 	for i := SimpleTypeID(1); i < depth; i++ {
 		derivations[userSimpleType(i)] = simpleTypeDerivation{Base: userSimpleType(i - 1), Variety: value.Atomic}
 	}
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	rt := contentRestrictionFixture{
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
@@ -474,7 +474,7 @@ func TestContentRestrictionRejectsInvalidElementScope(t *testing.T) {
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	rt := contentRestrictionFixture{
 		models: []contentModelNode{
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
@@ -648,8 +648,8 @@ func TestContentModelRuleDecidersReportCorruptTablesAsInternalInvariant(t *testi
 }
 
 func contentRestrictionRuntimeWith(models []contentModelNode) contentRestrictionFixture {
-	nameA := QName{Namespace: emptyNamespaceID, Local: 1}
-	nameB := QName{Namespace: emptyNamespaceID, Local: 2}
+	nameA := QName{namespace: emptyNamespaceID, local: 1}
+	nameB := QName{namespace: emptyNamespaceID, local: 2}
 	return contentRestrictionFixture{
 		models:   models,
 		elements: []QName{{}, nameA, nameB},

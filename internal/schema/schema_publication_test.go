@@ -12,7 +12,7 @@ import (
 )
 
 func TestPublishSchemaRejectsRawCorruptionWithoutMutation(t *testing.T) {
-	badName := QName{Local: 1}
+	badName := QName{local: 1}
 	build := schemaBuild{
 		GlobalElements: map[QName]ElementID{badName: 0},
 		Elements:       []elementDecl{{Name: badName}},

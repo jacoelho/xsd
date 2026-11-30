@@ -284,7 +284,7 @@ func newAttributeUseRead(names *nameTable, use attributeUse) AttributeUseRead {
 	// makes XSI constraints inapplicable during
 	// validation. Keep them on construction records for schema correctness and
 	// derivation; publication permits only the four intrinsic XSI declarations.
-	if names.Namespace(use.Name.Namespace) == vocab.XSINamespaceURI {
+	if names.Namespace(use.Name.namespace) == vocab.XSINamespaceURI {
 		use.ValueConstraint = nil
 	}
 	constraint, _ := newValueConstraintReadFromConstraint(use.ValueConstraint)

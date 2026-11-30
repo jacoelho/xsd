@@ -42,7 +42,7 @@ func TestParserNamesAcrossReadCuts(t *testing.T) {
 					t.Fatalf("attributes = %+v", start.Start.Attr)
 				}
 				end, err := parser.next()
-				if err != nil || end.Kind != KindEnd || end.End.Name != wantName || end.StartOffset != test.startEnd || end.EndOffset != test.endEnd {
+				if err != nil || end.Kind != KindEnd || end.end.name != wantName || end.StartOffset != test.startEnd || end.EndOffset != test.endEnd {
 					t.Fatalf("end = %+v, %v", end, err)
 				}
 			})

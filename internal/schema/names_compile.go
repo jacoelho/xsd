@@ -40,7 +40,7 @@ func sortNamespaceURIs(uris []string) {
 // compareQNameText orders interned names a and b by compareExpandedName.
 func compareQNameText(names *nameTable, a, b QName) int {
 	return compareExpandedName(
-		ExpandedName{Namespace: names.Namespace(a.Namespace), Local: names.Local(a.Local)},
-		ExpandedName{Namespace: names.Namespace(b.Namespace), Local: names.Local(b.Local)},
+		ExpandedName{Namespace: names.Namespace(a.namespace), Local: names.Local(a.local)},
+		ExpandedName{Namespace: names.Namespace(b.namespace), Local: names.Local(b.local)},
 	)
 }

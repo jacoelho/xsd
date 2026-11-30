@@ -112,16 +112,16 @@ func newDenseIndexData(bounds denseNameBounds, span uint64, positions map[QName]
 	data[denseNamespaceOffset] = uint32(bounds.namespace)
 	data[denseMinLocalOffset] = uint32(bounds.minLocal)
 	for name, pos := range positions {
-		data[uint64(name.Local)-uint64(bounds.minLocal)+denseEdgeSlotsOffset] = pos + 1
+		data[uint64(name.local)-uint64(bounds.minLocal)+denseEdgeSlotsOffset] = pos + 1
 	}
 	return data
 }
 
 func (idx publishedDFAIndex) denseEdge(name QName) int {
-	if name.Namespace != namespaceID(idx.data[denseNamespaceOffset]) || name.Local < localNameID(idx.data[denseMinLocalOffset]) {
+	if name.namespace != namespaceID(idx.data[denseNamespaceOffset]) || name.local < localNameID(idx.data[denseMinLocalOffset]) {
 		return -1
 	}
-	offset := uint64(name.Local) - uint64(idx.data[denseMinLocalOffset])
+	offset := uint64(name.local) - uint64(idx.data[denseMinLocalOffset])
 	slots := idx.data[denseEdgeSlotsOffset:]
 	if offset >= uint64(len(slots)) || slots[offset] == 0 {
 		return -1
@@ -137,13 +137,13 @@ type denseNameBounds struct {
 }
 
 func newDenseNameBounds(name QName) denseNameBounds {
-	return denseNameBounds{namespace: name.Namespace, minLocal: name.Local, maxLocal: name.Local}
+	return denseNameBounds{namespace: name.namespace, minLocal: name.local, maxLocal: name.local}
 }
 
 func (b *denseNameBounds) include(name QName) {
-	b.mixed = b.mixed || name.Namespace != b.namespace
-	b.minLocal = min(b.minLocal, name.Local)
-	b.maxLocal = max(b.maxLocal, name.Local)
+	b.mixed = b.mixed || name.namespace != b.namespace
+	b.minLocal = min(b.minLocal, name.local)
+	b.maxLocal = max(b.maxLocal, name.local)
 }
 
 // span returns the number of local-name IDs a dense index of count names

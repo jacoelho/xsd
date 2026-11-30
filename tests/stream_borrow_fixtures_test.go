@@ -172,7 +172,7 @@ func referenceConversion(tok *xmlstream.Token) {
 }
 func addressIntoToken(tok *xmlstream.Token) {
  state.value = &tok.Line // want field store
- state.value = &tok.End.Name.Space // want field store
+ state.value = &tok.Start.Name.Space // want field store
  state.value = &tok.Data[0] // want field store
 }
 func shallowCopy(tok *xmlstream.Token, destination []any) {

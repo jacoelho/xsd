@@ -248,7 +248,7 @@ func recordToken(reader *Reader, tok *Token) recordedToken {
 		}
 		record.attrs = attrs.String()
 	case KindEnd:
-		record.name = tok.End.Name
+		record.name = tok.end.name
 	case KindCharData, KindComment, KindPI:
 		// Data and Directive above carry these kinds' content.
 	}

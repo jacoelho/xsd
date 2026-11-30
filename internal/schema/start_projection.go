@@ -3,12 +3,12 @@ package schema
 // ElementStartInfo is the runtime-published data needed to start validating an
 // element declaration.
 type ElementStartInfo struct {
-	Type     TypeID
-	Block    DerivationMask
-	Abstract bool
-	Nillable bool
-	Fixed    bool
-	Default  bool
+	typ        TypeID
+	Block      DerivationMask
+	Abstract   bool
+	Nillable   bool
+	Fixed      bool
+	hasDefault bool
 }
 
 // TypeInfo is the runtime-published data needed to start validating a runtime

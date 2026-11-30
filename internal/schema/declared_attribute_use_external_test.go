@@ -28,11 +28,10 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
 		t.Fatal("root is not declared")
 	}
 	var start schema.TypeStart
-	declaration, ok := rt.ElementStart(root, &start)
-	if !ok {
+	if _, ok := rt.ElementStart(root, &start); !ok {
 		t.Fatal("root has no start")
 	}
-	set, present, valid := rt.AttributeUseSetForType(declaration.Type)
+	set, present, valid := rt.AttributeUseSetForType(start.Type)
 	if !present || !valid {
 		t.Fatalf("attribute uses of root = present %v, valid %v", present, valid)
 	}

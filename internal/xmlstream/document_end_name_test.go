@@ -29,7 +29,7 @@ func TestReaderEndNameSurvivesTrailingWhitespaceRefills(t *testing.T) {
 			t.Fatal(err)
 		}
 		token := mustNextToken(t, &reader)
-		if token.Kind != KindEnd || token.End.Name != want || token.StartOffset != len(start) || token.EndOffset != len(input) {
+		if token.Kind != KindEnd || token.end.name != want || token.StartOffset != len(start) || token.EndOffset != len(input) {
 			t.Fatalf("end of %q = %+v", name, token)
 		}
 		if err := reader.endForTest(handle); err != nil {
@@ -53,25 +53,25 @@ func TestReaderPendingEndPreservesLexicalNameUntilInvalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := mustNextToken(t, &reader)
-	if token.End.Name != (xml.Name{Space: "p", Local: "r"}) {
+	if token.end.name != (xml.Name{Space: "p", Local: "r"}) {
 		t.Fatalf("synthetic end = %+v", token)
 	}
 	if rejected, nextErr := reader.Next(); rejected != nil || !errors.Is(nextErr, errPendingEnd) {
 		t.Fatalf("pending advance = %+v, %v", rejected, nextErr)
 	}
-	if token.End.Name != (xml.Name{Space: "p", Local: "r"}) {
-		t.Fatalf("rejected advance changed lexical name to %+v", token.End.Name)
+	if token.end.name != (xml.Name{Space: "p", Local: "r"}) {
+		t.Fatalf("rejected advance changed lexical name to %+v", token.end.name)
 	}
 	if matchErr := reader.MatchEnd(handle); matchErr != nil {
 		t.Fatal(matchErr)
 	}
-	if token.End.Name != (xml.Name{Space: "p", Local: "r"}) {
-		t.Fatalf("match changed lexical name to %+v", token.End.Name)
+	if token.end.name != (xml.Name{Space: "p", Local: "r"}) {
+		t.Fatalf("match changed lexical name to %+v", token.end.name)
 	}
 	if resetErr := reader.Reset(strings.NewReader(`<fresh/>`), Config{}); resetErr != nil {
 		t.Fatal(resetErr)
 	}
-	if token.End.Name != (xml.Name{}) {
+	if token.end.name != (xml.Name{}) {
 		t.Fatalf("reset retained end token: %+v", token)
 	}
 	mustNextToken(t, &reader)
@@ -80,7 +80,7 @@ func TestReaderPendingEndPreservesLexicalNameUntilInvalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	token = mustNextToken(t, &reader)
-	if token.End.Name != (xml.Name{Local: "fresh"}) {
+	if token.end.name != (xml.Name{Local: "fresh"}) {
 		t.Fatalf("reset emitted stale synthetic end: %+v", token)
 	}
 	if err := reader.endForTest(handle); err != nil {
@@ -137,7 +137,7 @@ func TestReaderSyntheticEndDoesNotChargeNameAgain(t *testing.T) {
 			t.Fatal(err)
 		}
 		token := mustNextToken(t, &reader)
-		if token.End.Name != (xml.Name{Local: "r"}) || token.StartOffset != 0 || token.EndOffset != len(test.input) {
+		if token.end.name != (xml.Name{Local: "r"}) || token.StartOffset != 0 || token.EndOffset != len(test.input) {
 			t.Fatalf("synthetic end = %+v", token)
 		}
 		if err := reader.endForTest(handle); err != nil {
@@ -162,7 +162,7 @@ func TestReaderValidatesEndQNameBeforeTagTail(t *testing.T) {
 		}
 		token, err := reader.Next()
 		boundary, ok := errors.AsType[*Error](err)
-		if token != nil || !ok || classOf(boundary) != failureDocument || boundary.Cause.Error() != "invalid XML qualified name" {
+		if token != nil || !ok || classOf(boundary) != failureDocument || boundary.cause.Error() != "invalid XML qualified name" {
 			t.Fatalf("%q: token = %+v, error = %v", end, token, err)
 		}
 		reader.Detach()
@@ -194,7 +194,7 @@ func readEndNames(source io.Reader, limits Limits) ([]xml.Name, error) {
 			}
 			handles = append(handles, handle)
 		case KindEnd:
-			names = append(names, token.End.Name)
+			names = append(names, token.end.name)
 			if err := reader.endForTest(handles[len(handles)-1]); err != nil {
 				return names, err
 			}

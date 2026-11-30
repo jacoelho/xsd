@@ -41,7 +41,7 @@ func TestContentRestrictionSubstitutionNormalizationPreservesBuild(t *testing.T)
 						if len(particles) != 1 || particles[0].Kind != particleWildcard {
 							t.Fatal("base is not the expected single wildcard")
 						}
-						rt.Wildcards[particles[0].Wildcard] = wildcardComponent{Mode: wildcardOther, Process: ProcessSkip, OtherThan: name.Namespace}
+						rt.Wildcards[particles[0].Wildcard] = wildcardComponent{Mode: wildcardOther, Process: ProcessSkip, OtherThan: name.namespace}
 					}
 					before := snapshotRestrictionBuild(rt)
 					semantics := restrictionModelSemantics(t, rt, unlimitedContentModelAnalysis(rt))
@@ -107,7 +107,7 @@ func TestContentRestrictionChoiceWorkFailureAllowsRetry(t *testing.T) {
 		},
 	}
 	for i := range 5 {
-		fixture.elements = append(fixture.elements, QName{Namespace: emptyNamespaceID, Local: localNameID(i + 1)})
+		fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: localNameID(i + 1)})
 		fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{
 			Type: complexRef(0), Scope: declarationScopeNonGlobal,
 		})
@@ -127,7 +127,7 @@ func TestContentRestrictionRecursiveChoiceWorkFailureAllowsRetry(t *testing.T) {
 		{Kind: modelChoice, Occurs: one, Particles: []contentParticle{modelParticle(3, one), elementParticle(4, one)}},
 	})
 	for i := 3; i <= 4; i++ {
-		fixture.elements = append(fixture.elements, QName{Namespace: emptyNamespaceID, Local: localNameID(i)})
+		fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: localNameID(i)})
 		fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0), Scope: declarationScopeNonGlobal})
 	}
 	assertRestrictionWorkFailureAllowsRetry(t, fixture.build(), 4, 5)
@@ -206,7 +206,7 @@ func TestContentRestrictionGroupParticleOccurrences(t *testing.T) {
 					{Kind: kind, Occurs: one, Particles: []contentParticle{modelParticle(0, base), elementParticle(3, one)}},
 					{Kind: kind, Occurs: one, Particles: []contentParticle{modelParticle(1, test.derived), elementParticle(3, one)}},
 				})
-				fixture.elements = append(fixture.elements, QName{Namespace: emptyNamespaceID, Local: 3})
+				fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: 3})
 				fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0), Scope: declarationScopeNonGlobal})
 				rt := fixture.build()
 				err := validateContentRestriction(rt, 2, 3, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt))

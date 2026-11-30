@@ -14,7 +14,7 @@ func TestContentModelAnalysisBoundsAndMemoizesFacts(t *testing.T) {
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(1, one)}},
 			{Kind: modelEmpty},
 		},
-		elements: []QName{{Local: 1}},
+		elements: []QName{{local: 1}},
 	}
 	spent := 0
 	work := func(steps int) error {
@@ -210,9 +210,9 @@ func TestParticlesOverlap(t *testing.T) {
 
 	one := occurrence{Min: 1, Max: 1}
 	optional := occurrence{Min: 0, Max: 1}
-	nameA := QName{Namespace: emptyNamespaceID, Local: 1}
-	nameB := QName{Namespace: emptyNamespaceID, Local: 2}
-	nameC := QName{Namespace: emptyNamespaceID, Local: 3}
+	nameA := QName{namespace: emptyNamespaceID, local: 1}
+	nameB := QName{namespace: emptyNamespaceID, local: 2}
+	nameC := QName{namespace: emptyNamespaceID, local: 3}
 	rt := particleFixture{
 		models: []contentModelNode{
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, optional), elementParticle(2, one)}},

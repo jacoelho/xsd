@@ -11,7 +11,7 @@ import (
 func TestAddSchemaComponentRejectsDuplicate(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 2}
+	name := QName{namespace: 1, local: 2}
 	components := map[QName]string{}
 	if err := addSchemaComponent(components, name, "first", "p:thing"); err != nil {
 		t.Fatalf("AddSchemaComponent(first) error = %v", err)
@@ -114,7 +114,7 @@ func TestSchemaComponentMissingError(t *testing.T) {
 func TestAddNotationRejectsDuplicate(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 2, Local: 3}
+	name := QName{namespace: 2, local: 3}
 	notations := map[QName]bool{}
 	if err := addNotation(notations, name, "p:notation"); err != nil {
 		t.Fatalf("AddNotation(first) error = %v", err)

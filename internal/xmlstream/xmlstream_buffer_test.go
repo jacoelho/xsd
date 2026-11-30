@@ -335,7 +335,7 @@ func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 			}
 			continue
 		}
-		if err != nil || token.Kind != KindEnd || token.End.Name.Local != "r" {
+		if err != nil || token.Kind != KindEnd || token.end.name.Local != "r" {
 			t.Fatalf("skipped PI = %v, %v, want root end", token, err)
 		}
 		if err := reader.endForTest(frame); err != nil {

@@ -143,5 +143,5 @@ func validIdentityStep(names *nameTable, step identityStep) bool {
 	if !step.NamespaceSet {
 		return step.Name == noQName()
 	}
-	return step.Name.Local == localNameID(invalidID) && names.ValidNamespaceID(step.Name.Namespace)
+	return step.Name.local == localNameID(invalidID) && names.ValidNamespaceID(step.Name.namespace)
 }

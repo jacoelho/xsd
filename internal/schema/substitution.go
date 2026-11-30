@@ -551,16 +551,16 @@ func compareSubstitutionEntry(a, b substitutionEntry) int {
 // compareQName is written out because cmp.Compare puts it past the inlining
 // budget, and MemberByName calls it per probe of a validation lookup.
 func compareQName(a, b QName) int {
-	if a.Namespace < b.Namespace {
+	if a.namespace < b.namespace {
 		return -1
 	}
-	if a.Namespace > b.Namespace {
+	if a.namespace > b.namespace {
 		return 1
 	}
-	if a.Local < b.Local {
+	if a.local < b.local {
 		return -1
 	}
-	if a.Local > b.Local {
+	if a.local > b.local {
 		return 1
 	}
 	return 0

@@ -12,10 +12,10 @@ type StartElement struct {
 	Attr []Attr
 }
 
-// EndElement is a parsed XML end element.
-type EndElement struct {
-	// Name.Space is the lexical namespace prefix.
-	Name xml.Name
+// endElement is a parsed XML end element.
+type endElement struct {
+	// name.Space is the lexical namespace prefix.
+	name xml.Name
 }
 
 // errAttrValueSkipped reports that an attribute value was validated but not

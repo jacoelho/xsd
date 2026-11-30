@@ -82,15 +82,15 @@ func contentDispatchBenchmarkFixture(b *testing.B, test contentDispatchBenchmark
 	edges := make([]compiledModelEdge, test.width)
 	for i := range edges {
 		id := ElementID(i + 1)
-		name := QName{Local: localNameID(i + 1)}
+		name := QName{local: localNameID(i + 1)}
 		if test.shape == "sparse" {
-			name.Local = localNameID(1 + 4096*i)
+			name.local = localNameID(1 + 4096*i)
 		}
 		if test.shape == "wildcard-name" || test.shape == "wildcard-skip" {
-			name.Namespace = 1
+			name.namespace = 1
 		}
 		if test.shape == "fullQName" {
-			name = QName{Namespace: namespaceID(i + 1), Local: 1}
+			name = QName{namespace: namespaceID(i + 1), local: 1}
 		}
 		names[id] = name
 		edges[i] = compiledModelEdge{Particle: elementParticle(id, occurrence{Min: 1, Max: 1}), To: 1}
@@ -100,9 +100,9 @@ func contentDispatchBenchmarkFixture(b *testing.B, test contentDispatchBenchmark
 	if test.shape == "substitution" {
 		extra++
 	}
-	names[extra] = QName{Local: localNameID(test.width + 2)}
+	names[extra] = QName{local: localNameID(test.width + 2)}
 	if test.shape == "sparse" {
-		names[extra] = QName{Local: localNameID(1 + 4096*test.width)}
+		names[extra] = QName{local: localNameID(1 + 4096*test.width)}
 	}
 	substitutions := map[ElementID]map[QName]ElementID{extra: {}}
 	selected := ElementID(test.width)
@@ -119,7 +119,7 @@ func contentDispatchBenchmarkFixture(b *testing.B, test contentDispatchBenchmark
 	inputName := names[selected]
 	if test.shape == "substitution" {
 		member := ElementID(test.width + 1)
-		names[member] = QName{Local: 77}
+		names[member] = QName{local: 77}
 		substitutions[selected] = map[QName]ElementID{names[member]: member}
 		inputName, want = names[member], member
 	}
@@ -147,7 +147,7 @@ func contentDispatchBenchmarkFixture(b *testing.B, test contentDispatchBenchmark
 	}
 	model := compiledModel{Kind: compiledModelDFA, Rows: []compiledModelRow{row, {Accept: true}}}
 	rt := publishedContentSchema(contentSchemaFixture{models: map[contentModelID]compiledModel{0: model}, elementNames: names, substitutionLookup: substitutions, wildcards: wildcards})
-	input := ContentInput{Name: RuntimeName{known: true, name: inputName, local: fmt.Sprintf("fixture-%d", inputName.Local)}}
+	input := ContentInput{Name: RuntimeName{known: true, name: inputName, local: fmt.Sprintf("fixture-%d", inputName.local)}}
 	if test.shape == "wildcard-name" {
 		input.Name.ns = "urn:fixture"
 	}
@@ -245,7 +245,7 @@ func contentDispatchBenchmarkMixed(width uint32) ([]ContentInput, []contentDispa
 	wants := make([]contentDispatchBenchmarkWant, 64)
 	for i := range inputs {
 		position := positions[i%4]
-		inputs[i] = ContentInput{Name: RuntimeName{known: true, name: QName{Local: localNameID(position)}, local: fmt.Sprintf("fixture-%d", position)}}
+		inputs[i] = ContentInput{Name: RuntimeName{known: true, name: QName{local: localNameID(position)}, local: fmt.Sprintf("fixture-%d", position)}}
 		wants[i] = contentDispatchBenchmarkWant{ContentMatchDeclared, ElementID(position)}
 		if i%4 == 3 {
 			wants[i] = contentDispatchBenchmarkWant{ContentMatchNone, NoElement}

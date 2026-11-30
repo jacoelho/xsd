@@ -54,7 +54,10 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 	t.Parallel()
 
 	fixture := compiledIdentityRuntimeForTest(t)
-	otherAttr := schema.QName{Namespace: 999, Local: fixture.attrName.Local}
+	otherAttr, ok := fixture.rt.LookupQName("", "id")
+	if !ok {
+		t.Fatal("the schema does not know the unqualified name id")
+	}
 	namePath := []schema.RuntimeName{fixture.elemName}
 
 	constraint, ok := fixture.rt.IdentityDispatch().Program(fixture.constraintID)

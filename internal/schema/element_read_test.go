@@ -13,7 +13,7 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	def := &valueConstraint{Lexical: "default", Canonical: "default", Value: builtinValueForTest(t, "string", "default")}
 	decls := []elementDecl{
 		{
-			Name:            QName{Namespace: 1, Local: 2},
+			Name:            QName{namespace: 1, local: 2},
 			Type:            simpleRef(3),
 			Block:           DerivationRestriction,
 			Identity:        []IdentityConstraintID{5, 6},
@@ -22,7 +22,7 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 			Nillable:        true,
 		},
 		{
-			Name:            QName{Namespace: 7, Local: 8},
+			Name:            QName{namespace: 7, local: 8},
 			Type:            simpleRef(4),
 			ValueConstraint: def,
 		},
@@ -32,12 +32,12 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 		t.Fatalf("name(0) = %v, %v", name, ok)
 	}
 	start, ok := table.start(0)
-	if !ok || start.Type != decls[0].Type || start.Block != decls[0].Block ||
-		!start.Abstract || !start.Nillable || !start.Fixed || start.Default {
+	if !ok || start.typ != decls[0].Type || start.Block != decls[0].Block ||
+		!start.Abstract || !start.Nillable || !start.Fixed || start.hasDefault {
 		t.Fatalf("start(0) = %+v, %v", start, ok)
 	}
 	start, ok = table.start(1)
-	if !ok || start.Fixed || !start.Default {
+	if !ok || start.Fixed || !start.hasDefault {
 		t.Fatalf("start(1) = %+v, %v", start, ok)
 	}
 	ids, ok := table.identityConstraints(0)
@@ -55,7 +55,7 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	decls[0].Name = QName{}
 	decls[0].Identity[0] = 99
 	fixed.Canonical = "poison"
-	if name, _ := table.name(0); name != (QName{Namespace: 1, Local: 2}) {
+	if name, _ := table.name(0); name != (QName{namespace: 1, local: 2}) {
 		t.Fatalf("retained declaration mutation changed name to %v", name)
 	}
 	ids, _ = table.identityConstraints(0)

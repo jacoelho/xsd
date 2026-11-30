@@ -154,7 +154,7 @@ func TestCompiledModelReadProjectionAllocatesOneTablePerKind(t *testing.T) {
 func TestNextContentAnyReturnsGlobalElement(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Local: 1}
+	name := QName{local: 1}
 	elem := ElementID(2)
 	rt := publishedContentSchema(contentSchemaFixture{
 		models:         map[contentModelID]compiledModel{0: {Kind: compiledModelAny}},
@@ -181,7 +181,7 @@ func TestNextContentEmptyAcceptsNoChildAndChangesNothing(t *testing.T) {
 	wantState := state
 	wantBits := slices.Clone(bits)
 	kind, element := rt.NextContent(&state, ContentInput{
-		Name: RuntimeName{known: true, name: QName{Local: 1}, local: "child"},
+		Name: RuntimeName{known: true, name: QName{local: 1}, local: "child"},
 	}, &scratch)
 	if kind != ContentMatchNone || element != NoElement {
 		t.Fatalf("NextContent(empty) = %v/%v, want no match and no element", kind, element)
@@ -221,7 +221,7 @@ func TestNextContentRejectsInvalidModelState(t *testing.T) {
 func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Local: 1}
+	name := QName{local: 1}
 	elem := ElementID(2)
 	model := contentModelID(3)
 	rt := publishedContentSchema(contentSchemaFixture{
@@ -269,7 +269,7 @@ func TestNextContentAllReportsScratchSmallerThanItsTermsAsInvalid(t *testing.T) 
 			names := make(map[ElementID]QName, terms)
 			all := make([]compiledAllTerm, terms)
 			for i := range terms {
-				names[ElementID(i)] = QName{Local: localNameID(i + 1)}
+				names[ElementID(i)] = QName{local: localNameID(i + 1)}
 				all[i] = compiledAllTerm{Particle: elementParticle(ElementID(i), occurrence{Min: 1, Max: 1}), Required: true}
 			}
 			words := (terms + 63) / 64
@@ -295,8 +295,8 @@ func TestNextContentIndexedSubstitutionReturnsMember(t *testing.T) {
 
 	head := ElementID(1)
 	member := ElementID(2)
-	headName := QName{Local: 1}
-	memberName := QName{Local: 2}
+	headName := QName{local: 1}
+	memberName := QName{local: 2}
 	model := contentModelID(3)
 	rt := publishedContentSchema(contentSchemaFixture{
 		models: map[contentModelID]compiledModel{
@@ -335,7 +335,7 @@ func TestNextContentIndexedPreservesWildcardBeforeElement(t *testing.T) {
 
 	elem := ElementID(1)
 	wildcard := WildcardID(2)
-	name := QName{Local: 1}
+	name := QName{local: 1}
 	model := contentModelID(3)
 	rt := publishedContentSchema(contentSchemaFixture{
 		models: map[contentModelID]compiledModel{
@@ -377,7 +377,7 @@ func TestNextContentIndexedPreservesWildcardBeforeElement(t *testing.T) {
 func TestNextContentWildcardProcessContents(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Local: 1}
+	name := QName{local: 1}
 	elem := ElementID(2)
 	model := contentModelID(3)
 	tests := []struct {
@@ -465,8 +465,8 @@ func TestNextContentInvalidParticleReferenceIsInvalidState(t *testing.T) {
 
 	model := contentModelID(4)
 	child := ElementID(3)
-	childName := QName{Namespace: emptyNamespaceID, Local: 1}
-	dense := []uint32{uint32(childName.Namespace), uint32(childName.Local), 1}
+	childName := QName{namespace: emptyNamespaceID, local: 1}
+	dense := []uint32{uint32(childName.namespace), uint32(childName.local), 1}
 	tests := []struct {
 		name  string
 		index *publishedDFAIndex
@@ -538,7 +538,7 @@ func TestCompleteContentInvalidDFAStateIsInvalid(t *testing.T) {
 func TestNextContentCountSaturatesAtUint32Max(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Local: 1}
+	name := QName{local: 1}
 	elem := ElementID(2)
 	model := contentModelID(3)
 	particle := elementParticle(elem, occurrence{Min: 2, Unbounded: true})

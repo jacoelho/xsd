@@ -88,8 +88,8 @@ func TestComplexTypeByID(t *testing.T) {
 	t.Parallel()
 
 	types := []complexTypeMetadata{
-		{Name: QName{Local: 1}},
-		{Name: QName{Local: 2}},
+		{Name: QName{local: 1}},
+		{Name: QName{local: 2}},
 	}
 	got, ok := complexTypeByID(types, 1)
 	if !ok || got.Name != types[1].Name {

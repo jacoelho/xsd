@@ -59,7 +59,7 @@ func (c *compiler) checkIdentityConstraintNameAvailable(name ExpandedName) error
 // resolveIdentityConstraintRefer resolves the keyref refer q against every
 // declared identity constraint, named or not.
 func (c *compiler) resolveIdentityConstraintRefer(q QName) (IdentityConstraintID, error) {
-	id, exists := c.identityNames[ExpandedName{Namespace: c.rt.Names.Namespace(q.Namespace), Local: c.rt.Names.Local(q.Local)}]
+	id, exists := c.identityNames[ExpandedName{Namespace: c.rt.Names.Namespace(q.namespace), Local: c.rt.Names.Local(q.local)}]
 	if !exists {
 		return NoIdentityConstraint, xsderrors.Schema(xsderrors.CodeSchemaReference, "unknown keyref refer "+c.rt.Names.Format(q), nil)
 	}

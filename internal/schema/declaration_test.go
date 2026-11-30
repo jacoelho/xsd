@@ -12,8 +12,8 @@ func TestElementDeclByID(t *testing.T) {
 	t.Parallel()
 
 	decls := []elementDecl{
-		{Name: QName{Local: 1}, Type: simpleRef(0)},
-		{Name: QName{Local: 2}, Type: complexRef(0)},
+		{Name: QName{local: 1}, Type: simpleRef(0)},
+		{Name: QName{local: 2}, Type: complexRef(0)},
 	}
 	got, ok := elementDeclByID(decls, 1)
 	if !ok || got.Name != decls[1].Name {
@@ -62,7 +62,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 		{
 			name: "invalid name",
 			decl: elementDecl{
-				Name: QName{Namespace: 9, Local: 9},
+				Name: QName{namespace: 9, local: 9},
 				Type: simpleRef(0),
 			},
 			wantErr: "element declaration references invalid name or type",
@@ -149,7 +149,7 @@ func TestValidateAttributeDeclRuntime(t *testing.T) {
 		},
 		{
 			name:    "invalid name",
-			decl:    attributeDecl{Name: QName{Namespace: 9, Local: 9}, Type: 0},
+			decl:    attributeDecl{Name: QName{namespace: 9, local: 9}, Type: 0},
 			wantErr: "attribute declaration references invalid name or type",
 		},
 		{

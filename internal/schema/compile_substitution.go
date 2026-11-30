@@ -232,7 +232,7 @@ func (c *compiler) typeQNameKnown(q QName) bool {
 }
 
 func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
-	return c.rt.Names.Namespace(q.Namespace) != vocab.XSDNamespaceURI
+	return c.rt.Names.Namespace(q.namespace) != vocab.XSDNamespaceURI
 }
 
 func (c *compiler) simpleTypeQNameKnown(q QName) bool {

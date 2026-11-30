@@ -216,7 +216,7 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 func TestCheckElementDeclarationsConsistentRejectsSameNameDifferentType(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: map[contentModelID]contentModelNode{
@@ -250,7 +250,7 @@ func TestCheckElementDeclarationsConsistentRejectsSameNameDifferentType(t *testi
 func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: map[contentModelID]contentModelNode{
@@ -273,7 +273,7 @@ func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) 
 		},
 	}
 	build := rt.build()
-	typeName := QName{Namespace: emptyNamespaceID, Local: 2}
+	typeName := QName{namespace: emptyNamespaceID, local: 2}
 	build.ComplexTypes = make([]complexTypeMetadata, 2)
 	build.ComplexTypes[1] = complexTypeMetadata{Name: typeName, Scope: declarationScopeGlobal}
 	build.GlobalTypes = map[QName]TypeID{typeName: complexRef(1)}
@@ -285,7 +285,7 @@ func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) 
 func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -310,8 +310,8 @@ func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T)
 func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 	t.Parallel()
 
-	headName := QName{Namespace: emptyNamespaceID, Local: 1}
-	memberName := QName{Namespace: emptyNamespaceID, Local: 2}
+	headName := QName{namespace: emptyNamespaceID, local: 1}
+	memberName := QName{namespace: emptyNamespaceID, local: 2}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -338,7 +338,7 @@ func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -363,7 +363,7 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -387,7 +387,7 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -412,7 +412,7 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 1}
+	name := QName{namespace: 1, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: map[contentModelID]contentModelNode{

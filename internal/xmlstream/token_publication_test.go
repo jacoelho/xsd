@@ -31,7 +31,7 @@ type publicationSnapshot struct {
 
 func snapshotPublicationToken(token *Token) publicationSnapshot {
 	result := publicationSnapshot{
-		Start: token.Start.Name, End: token.End.Name,
+		Start: token.Start.Name, End: token.end.name,
 		AttrsNil: token.Start.Attr == nil, DataNil: token.Data == nil,
 		Data:        string(token.Data),
 		StartOffset: token.StartOffset, EndOffset: token.EndOffset,
@@ -52,7 +52,7 @@ func assertPublicationSnapshot(t *testing.T, token *Token, want publicationSnaps
 
 func assertPublicationTokenZero(t *testing.T, token *Token) {
 	t.Helper()
-	if token.Start.Name != (xml.Name{}) || token.Start.Attr != nil || token.End.Name != (xml.Name{}) ||
+	if token.Start.Name != (xml.Name{}) || token.Start.Attr != nil || token.end.name != (xml.Name{}) ||
 		token.Data != nil || token.StartOffset != 0 || token.EndOffset != 0 ||
 		token.Line != 0 || token.Column != 0 || token.Kind != KindStart || token.TextKind != CharacterDataInvalid {
 		t.Fatalf("invalidated token is not zero: %+v", token)
@@ -64,8 +64,8 @@ func assertPublicationInactive(t *testing.T, token *Token) {
 	if token.Kind != KindStart && (token.Start.Name != (xml.Name{}) || token.Start.Attr != nil) {
 		t.Fatalf("inactive start payload: %+v", token.Start)
 	}
-	if token.Kind != KindEnd && token.End.Name != (xml.Name{}) {
-		t.Fatalf("inactive end payload: %+v", token.End)
+	if token.Kind != KindEnd && token.end.name != (xml.Name{}) {
+		t.Fatalf("inactive end payload: %+v", token.end)
 	}
 	if token.Kind != KindCharData && token.Data != nil {
 		t.Fatalf("inactive data payload: %q", token.Data)
@@ -155,8 +155,8 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 					}
 					handles = append(handles, handle)
 				case KindEnd:
-					if token.End.Name != expected.name || len(handles) == 0 {
-						t.Fatalf("end event %d = %+v, want %+v", index, token.End, expected.name)
+					if token.end.name != expected.name || len(handles) == 0 {
+						t.Fatalf("end event %d = %+v, want %+v", index, token.end, expected.name)
 					}
 					if err := reader.endForTest(handles[len(handles)-1]); err != nil {
 						t.Fatal(err)

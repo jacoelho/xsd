@@ -56,7 +56,7 @@ const (
 // fields as read-only. Byte slices in token fields are valid only until the
 // next parser call.
 type Token struct {
-	End   EndElement
+	end   endElement
 	Start StartElement
 	// Data is character data. A comment or processing instruction token
 	// carries only its kind, position and source span.
@@ -83,7 +83,7 @@ func (t *Token) begin(kind TokenKind, line, column int) {
 	case KindStart:
 		t.Start = StartElement{}
 	case KindEnd:
-		t.End = EndElement{}
+		t.end = endElement{}
 	case KindCharData:
 		t.Data = nil
 		t.TextKind = CharacterDataInvalid
@@ -118,7 +118,7 @@ type parser struct {
 	// token. It only lets an end tag that spells it skip interning; Reader
 	// still owns topology and the closing-name match.
 	expectedEnd      lexicalName
-	pendingEnd       EndElement
+	pendingEnd       endElement
 	attrs            []Attr
 	nameBuf          []byte
 	attrValueBuf     []byte
@@ -209,7 +209,7 @@ func (p *parser) reset(r io.Reader, names *nameCache, config Config) error {
 	}
 	p.names = names
 	p.expectedEnd = lexicalName{}
-	p.pendingEnd = EndElement{}
+	p.pendingEnd = endElement{}
 	p.pendingEndOffset = 0
 	p.resetBuffers()
 	p.br.reset(r, limits.MaxInputBytes)
@@ -269,7 +269,7 @@ func (p *parser) detach() {
 	p.resetBuffers()
 	p.names = nil
 	p.expectedEnd = lexicalName{}
-	p.pendingEnd = EndElement{}
+	p.pendingEnd = endElement{}
 	p.pendingEndOffset = 0
 	p.inCDATA = false
 	p.cdataOffset = 0
@@ -300,14 +300,14 @@ func (p *parser) next(dst *Token) error {
 		line, col := p.br.nextBytePos()
 		return p.readCDATAChunk(dst, line, col-p.cdataMatched)
 	}
-	if p.pendingEnd.Name.Local != "" {
+	if p.pendingEnd.name.Local != "" {
 		end := p.pendingEnd
 		start := p.pendingEndOffset
-		p.pendingEnd = EndElement{}
+		p.pendingEnd = endElement{}
 		p.pendingEndOffset = 0
 		line, col := p.br.pos()
 		dst.begin(KindEnd, line, col)
-		dst.End = end
+		dst.end = end
 		p.withTokenSpan(dst, start)
 		return nil
 	}
@@ -339,7 +339,7 @@ func (p *parser) next(dst *Token) error {
 			}
 			p.atStart = false
 			dst.begin(KindEnd, line, col)
-			dst.End = end
+			dst.end = end
 			p.withTokenSpan(dst, tokenStart)
 			return nil
 		case '!':
@@ -377,7 +377,7 @@ func (p *parser) next(dst *Token) error {
 			}
 			p.atStart = false
 			if selfClosing {
-				p.pendingEnd = EndElement{Name: name}
+				p.pendingEnd = endElement{name: name}
 				p.pendingEndOffset = tokenStart
 			}
 			dst.begin(KindStart, line, col)
@@ -943,29 +943,29 @@ func IsLexicalXMLSpaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLPrefix && name.Local == vocab.XMLAttrSpace
 }
 
-func (p *parser) readEndElement() (EndElement, error) {
+func (p *parser) readEndElement() (endElement, error) {
 	b, err := p.br.readByte()
 	if err != nil {
-		return EndElement{}, streamSyntaxError("unexpected EOF after </", err)
+		return endElement{}, streamSyntaxError("unexpected EOF after </", err)
 	}
 	if lex.IsXMLWhitespaceByte(b) {
-		return EndElement{}, fmt.Errorf("unexpected whitespace after </")
+		return endElement{}, fmt.Errorf("unexpected whitespace after </")
 	}
 	name, ok, err := p.readExpectedEndName(b)
 	if !ok {
 		name, err = p.readName(b)
 	}
 	if err != nil {
-		return EndElement{}, err
+		return endElement{}, err
 	}
 	b, _, err = p.readPastSpace()
 	if err != nil {
-		return EndElement{}, err
+		return endElement{}, err
 	}
 	if b != '>' {
-		return EndElement{}, fmt.Errorf("expected > after end element name")
+		return endElement{}, fmt.Errorf("expected > after end element name")
 	}
-	return EndElement{Name: name}, nil
+	return endElement{name: name}, nil
 }
 
 // readExpectedEndName admits an end-tag name that spells expectedEnd and ends

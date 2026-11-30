@@ -333,7 +333,7 @@ func TestPublishedSubstitutionTableNamesPublishedMembersAndLeavesTheBuildTable(t
 
 	table := newSubstitutionTable(
 		[]substitutionSpan{{}, {start: 0, count: 1}, {start: 1}},
-		[]substitutionEntry{{name: QName{Local: 1}, member: 2, effective: true}},
+		[]substitutionEntry{{name: QName{local: 1}, member: 2, effective: true}},
 		compareQName,
 	)
 	build := schemaBuild{
@@ -386,7 +386,7 @@ func TestSubstitutionTableSkipsValidatedEmptySpan(t *testing.T) {
 	if called {
 		t.Fatal("ForEachEntry() called callback for an empty span")
 	}
-	if got, ok := table.MemberByName(0, QName{Local: 1}); ok || got != NoElement {
+	if got, ok := table.MemberByName(0, QName{local: 1}); ok || got != NoElement {
 		t.Fatalf("MemberByName() = %d, %v for empty span, want %d, false", got, ok, NoElement)
 	}
 	if table.HasMembers(0) {

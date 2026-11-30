@@ -28,7 +28,7 @@ func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo
 	if !ok {
 		return ElementStartInfo{}, false
 	}
-	return declaration, rt.startOfType(declaration.Type, declaration.Fixed, declaration.Fixed || declaration.Default, start)
+	return declaration, rt.startOfType(declaration.typ, declaration.Fixed, declaration.Fixed || declaration.hasDefault, start)
 }
 
 // TypeStart sets start to the start of an element assessed by typ, the

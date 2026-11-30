@@ -41,10 +41,10 @@ func newDiagnosticNames(build *schemaBuild) diagnosticNames {
 }
 
 func (rt *Schema) diagnosticName(name QName) (ExpandedName, bool) {
-	if !validRuntimeID(uint32(name.Local), len(rt.program.DiagnosticNames.locals)) || !validRuntimeID(uint32(name.Namespace), len(rt.program.Names.namespaces)) {
+	if !validRuntimeID(uint32(name.local), len(rt.program.DiagnosticNames.locals)) || !validRuntimeID(uint32(name.namespace), len(rt.program.Names.namespaces)) {
 		return ExpandedName{}, false
 	}
-	return ExpandedName{Namespace: rt.program.Names.Namespace(name.Namespace), Local: rt.program.DiagnosticNames.locals[name.Local]}, true
+	return ExpandedName{Namespace: rt.program.Names.Namespace(name.namespace), Local: rt.program.DiagnosticNames.locals[name.local]}, true
 }
 
 // DiagnosticElementName returns the expanded declaration name on failure.

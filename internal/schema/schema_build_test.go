@@ -15,7 +15,7 @@ func TestSchemaBuildGlobalRegistrationIsAtomic(t *testing.T) {
 	t.Parallel()
 
 	c := compiler{rt: newTestSchemaBuild(nameTable{})}
-	name := QName{Namespace: 1, Local: 2}
+	name := QName{namespace: 1, local: 2}
 	decl := elementDecl{Name: name}
 	id, err := c.registerGlobalElement(name, decl)
 	if err != nil {
@@ -30,8 +30,8 @@ func TestSchemaBuildPlaceholderCompletionKeepsStableID(t *testing.T) {
 	t.Parallel()
 
 	c := compiler{rt: newTestSchemaBuild(nameTable{})}
-	firstName := QName{Local: 1}
-	secondName := QName{Local: 2}
+	firstName := QName{local: 1}
+	secondName := QName{local: 2}
 	first, err := c.addElement(elementDecl{Name: firstName})
 	if err != nil {
 		t.Fatal(err)
@@ -198,7 +198,7 @@ func TestSchemaBuildConstructionReadsDoNotAliasMutableTopology(t *testing.T) {
 	attribute.ValueConstraint.ResolvedNames[0].Lexical = "changed"
 
 	uses, _ := rt.attributeUsesAndWildcardForCompilation(0)
-	uses[0] = attributeUse{Name: QName{Local: 9}}
+	uses[0] = attributeUse{Name: QName{local: 9}}
 	if rt.Attributes[0].ValueConstraint.ResolvedNames[0].Lexical != "p:fixed" {
 		t.Fatal("attribute-use projection aliases compiler-owned storage")
 	}

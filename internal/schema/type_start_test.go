@@ -82,11 +82,11 @@ func TestElementStartStartsTheDeclaredTypeUnderItsDeclaration(t *testing.T) {
 		{local: "fixedNote", fixed: true, constrained: true},
 	} {
 		id, declaration, start := globalElementStart(t, rt, test.local)
-		if start.Type != declaration.Type {
-			t.Errorf("%s starts type %+v, want its declared type %+v", test.local, start.Type, declaration.Type)
+		if start.Type != declaration.typ {
+			t.Errorf("%s starts type %+v, want its declared type %+v", test.local, start.Type, declaration.typ)
 		}
 		var typeStart TypeStart
-		if ok := rt.TypeStart(declaration.Type, id, &typeStart); !ok || typeStart != start {
+		if ok := rt.TypeStart(declaration.typ, id, &typeStart); !ok || typeStart != start {
 			t.Errorf("TypeStart(declared type, %s) = %+v, %v; want %+v", test.local, typeStart, ok, start)
 		}
 		text := start.Frame.TextContent
@@ -94,8 +94,8 @@ func TestElementStartStartsTheDeclaredTypeUnderItsDeclaration(t *testing.T) {
 			t.Errorf("%s text content: fixed %v, constrained %v; want %v, %v",
 				test.local, text.HasFixedElementValue(), text.HasValueConstraint(), test.fixed, test.constrained)
 		}
-		if declaration.Fixed != test.fixed || declaration.Default != (test.constrained && !test.fixed) {
-			t.Errorf("%s declaration: fixed %v, default %v", test.local, declaration.Fixed, declaration.Default)
+		if declaration.Fixed != test.fixed || declaration.hasDefault != (test.constrained && !test.fixed) {
+			t.Errorf("%s declaration: fixed %v, default %v", test.local, declaration.Fixed, declaration.hasDefault)
 		}
 	}
 }

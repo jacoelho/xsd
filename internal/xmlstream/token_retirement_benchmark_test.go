@@ -141,13 +141,13 @@ func (f retirementBenchFixture) drain(reader *Reader, input *strings.Reader, che
 
 func retirementBenchTokenZero(token *Token) bool {
 	return token.Kind == KindStart && token.Start.Name == (xml.Name{}) && token.Start.Attr == nil &&
-		token.End.Name == (xml.Name{}) && token.Data == nil &&
+		token.end.name == (xml.Name{}) && token.Data == nil &&
 		token.TextKind == CharacterDataInvalid && token.StartOffset == 0 && token.EndOffset == 0 && token.Line == 0 && token.Column == 0
 }
 
 func (f retirementBenchFixture) checkToken(reader *Reader, token *Token, eventIndex, textOffset int) error {
 	if token.Kind != KindStart && (token.Start.Name != (xml.Name{}) || token.Start.Attr != nil) ||
-		token.Kind != KindEnd && token.End.Name != (xml.Name{}) ||
+		token.Kind != KindEnd && token.end.name != (xml.Name{}) ||
 		token.Kind != KindCharData && token.Data != nil ||
 		token.Kind != KindCharData && token.TextKind != CharacterDataInvalid {
 		return errors.New("inactive token payload was retained")
@@ -179,7 +179,7 @@ func (f retirementBenchFixture) checkToken(reader *Reader, token *Token, eventIn
 			}
 		}
 	}
-	if token.Kind == KindEnd && token.End.Name != want.name {
+	if token.Kind == KindEnd && token.end.name != want.name {
 		return fmt.Errorf("publication %d end differs from literal expectation", eventIndex)
 	}
 	return nil

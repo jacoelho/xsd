@@ -255,12 +255,12 @@ func TestValidTypeID(t *testing.T) {
 
 func TestNoQNameReturnsIndependentValue(t *testing.T) {
 	first := noQName()
-	first.Namespace = emptyNamespaceID
-	first.Local = 0
+	first.namespace = emptyNamespaceID
+	first.local = 0
 	if first == noQName() {
 		t.Fatal("mutating returned QName did not change the caller-owned value")
 	}
-	if second := noQName(); second.Namespace != namespaceID(invalidID) || second.Local != localNameID(invalidID) {
+	if second := noQName(); second.namespace != namespaceID(invalidID) || second.local != localNameID(invalidID) {
 		t.Fatalf("NoQName() after caller mutation = %+v", second)
 	}
 }

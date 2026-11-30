@@ -412,7 +412,7 @@ func (b *attributeUseCompilation) inheritedWildcardAllows(name QName) (bool, err
 	if err != nil {
 		return false, err
 	}
-	return wildcardAllowsNamespace(wildcard, name.Namespace), nil
+	return wildcardAllowsNamespace(wildcard, name.namespace), nil
 }
 
 type attributeUseBase struct {
