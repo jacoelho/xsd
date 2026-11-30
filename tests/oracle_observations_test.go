@@ -107,51 +107,26 @@ func indexRows(rows []corpus.Row) map[rowKey]corpus.Row {
 	return out
 }
 
-// requiredRows returns the rows a measured case has, as the
-// tests/README.md Corpus Contract defines measured: every provider on the
-// schema phase, and on each instance phase every provider whose schema-phase
-// verdict is schema-valid.
-func requiredRows(c *corpus.Case, rows map[rowKey]corpus.Row) []rowKey {
-	if c.Schema == nil {
-		return nil
-	}
-	var keys []rowKey
-	for _, p := range corpus.Providers() {
-		schema := rowKey{phaseKey{c.ID, corpus.SchemaPhase}, p}
-		keys = append(keys, schema)
-		if rows[schema].Verdict != corpus.SchemaValid {
-			continue
-		}
-		for _, inst := range c.Instances {
-			keys = append(keys, rowKey{phaseKey{c.ID, inst.TestName}, p})
-		}
-	}
-	return keys
-}
-
 // checkObservationCoverage enforces the oracle rule of the tests/README.md
-// Corpus Contract: every measured case has every required row, and every row
-// names a phase of a measured case and a provider that phase is measured with.
+// Corpus Contract over every observation: the rows of each measured case are
+// the ones corpus.Case.CheckCoverage requires, and no row names another case.
 func checkObservationCoverage(inv *corpus.Inventory, rows []corpus.Row) error {
-	byKey := indexRows(rows)
+	byCase := make(map[string][]corpus.Row)
+	for _, r := range rows {
+		byCase[r.CaseID] = append(byCase[r.CaseID], r)
+	}
 	var errs []error
-	allowed := make(map[rowKey]bool, len(rows))
 	for i := range inv.Cases {
 		c := &inv.Cases[i]
 		if !c.Measured() {
 			continue
 		}
-		for _, k := range requiredRows(c, byKey) {
-			allowed[k] = true
-			if _, ok := byKey[k]; !ok {
-				errs = append(errs, fmt.Errorf("measured case %q has no row for phase %q provider %s", c.ID, k.phase, k.provider))
-			}
-		}
+		errs = append(errs, c.CheckCoverage(byCase[c.ID]))
+		delete(byCase, c.ID)
 	}
-	for _, r := range rows {
-		k := rowKey{phaseKey{r.CaseID, r.Phase}, r.Provider}
-		if !allowed[k] {
-			errs = append(errs, fmt.Errorf("row %s names no phase of a measured case measured with that provider", k))
+	for _, id := range slices.Sorted(maps.Keys(byCase)) {
+		for _, r := range byCase[id] {
+			errs = append(errs, fmt.Errorf("row %s names no phase of a measured case measured with that provider", rowKey{phaseKey{r.CaseID, r.Phase}, r.Provider}))
 		}
 	}
 	return errors.Join(errs...)

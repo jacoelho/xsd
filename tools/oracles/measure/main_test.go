@@ -61,17 +61,17 @@ func TestRecordMeasuresACaseOfAShardWithNoObservationFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	measured := corpus.Row{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaInvalid, Message: "b.xsd:1: bad"}
+	measured := everyProvider(corpus.Row{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaInvalid, Message: "b.xsd:1: bad"})
 	results := map[string]caseResult{"project/area/b": {
 		versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"},
-		rows:     []corpus.Row{measured},
+		rows:     measured,
 	}}
 
 	if err := record(&inv, results, false, testDigest, testDate); err != nil {
 		t.Fatalf("record() error = %v", err)
 	}
 
-	if got, want := readTestTree(t, "oracles/area.tsv"), "project/area/b\tschema\txerces\tschema-invalid\tb.xsd:1: bad\n"; got != want {
+	if got, want := readTestTree(t, "oracles/area.tsv"), rowLines(measured); got != want {
 		t.Fatalf("oracles/area.tsv = %q, want %q", got, want)
 	}
 	if got := readTestTree(t, "oracles/top-level.tsv"); got != keptRow {
@@ -92,17 +92,17 @@ func TestRecordPartialRunDropsRowsOfRemovedCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	measured := corpus.Row{CaseID: "project/renamed", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaValid}
+	measured := everyProvider(corpus.Row{CaseID: "project/renamed", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})
 	results := map[string]caseResult{"project/renamed": {
 		versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"},
-		rows:     []corpus.Row{measured},
+		rows:     measured,
 	}}
 
 	if err := record(&inv, results, false, testDigest, testDate); err != nil {
 		t.Fatalf("record() error = %v", err)
 	}
 
-	if got, want := readTestTree(t, "oracles/top-level.tsv"), keptRow+"project/renamed\tschema\txerces\tschema-valid\t\n"; got != want {
+	if got, want := readTestTree(t, "oracles/top-level.tsv"), keptRow+rowLines(measured); got != want {
 		t.Fatalf("oracles/top-level.tsv = %q, want %q", got, want)
 	}
 }
@@ -127,10 +127,10 @@ func TestRecordPartialRunKeepsW3COverrideRowsAndDropsRowsOfUnmeasuredW3CCases(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	measured := corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaValid}
+	measured := everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})
 	results := map[string]caseResult{"project/a": {
 		versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"},
-		rows:     []corpus.Row{measured},
+		rows:     measured,
 	}}
 
 	if err := record(&inv, results, false, testDigest, testDate); err != nil {
@@ -140,7 +140,7 @@ func TestRecordPartialRunKeepsW3COverrideRowsAndDropsRowsOfUnmeasuredW3CCases(t 
 	if got := readTestTree(t, "oracles/w3c.tsv"); got != overrideRow {
 		t.Fatalf("oracles/w3c.tsv = %q, want only the overridden case's row %q", got, overrideRow)
 	}
-	if got, want := readTestTree(t, "oracles/top-level.tsv"), "project/a\tschema\txerces\tschema-valid\t\n"; got != want {
+	if got, want := readTestTree(t, "oracles/top-level.tsv"), rowLines(measured); got != want {
 		t.Fatalf("oracles/top-level.tsv = %q, want %q", got, want)
 	}
 }
@@ -190,7 +190,7 @@ func TestRecordRefusesAPartialRunAgainstAnotherProfileWithoutWriting(t *testing.
 			before := snapshotTestTree(t)
 			results := map[string]caseResult{"project/area/b": {
 				versions: tt.versions,
-				rows:     []corpus.Row{{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaValid}},
+				rows:     everyProvider(corpus.Row{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid}),
 			}}
 
 			if err := record(&inv, results, false, tt.digest, testDate); err == nil {
@@ -463,15 +463,11 @@ func TestRecordAllRewritesEveryFileAndTheProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rowsA := everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})
+	rowsB := everyProvider(corpus.Row{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaInvalid, Message: "b.xsd:2: bad"})
 	results := map[string]caseResult{
-		"project/a": {
-			versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.3", corpus.DotNet: ".NET 10.0.15"},
-			rows:     []corpus.Row{{CaseID: "project/a", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaValid}},
-		},
-		"project/area/b": {
-			versions: map[corpus.Provider]string{corpus.XMLSchema: "xmlschema 4.3.3", corpus.LibXML2: "libxml2 2.9.14"},
-			rows:     []corpus.Row{{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Provider: corpus.LibXML2, Verdict: corpus.SchemaInvalid, Message: "b.xsd:2: bad"}},
-		},
+		"project/a":      {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.3", corpus.DotNet: ".NET 10.0.15"}, rows: rowsA},
+		"project/area/b": {versions: map[corpus.Provider]string{corpus.XMLSchema: "xmlschema 4.3.3", corpus.LibXML2: "libxml2 2.9.14"}, rows: rowsB},
 	}
 
 	if err := record(&inv, results, true, "sha256:new", testDate); err != nil {
@@ -479,8 +475,8 @@ func TestRecordAllRewritesEveryFileAndTheProfile(t *testing.T) {
 	}
 
 	want := map[string]string{
-		"oracles/top-level.tsv": "project/a\tschema\txerces\tschema-valid\t\n",
-		"oracles/area.tsv":      "project/area/b\tschema\tlibxml2\tschema-invalid\tb.xsd:2: bad\n",
+		"oracles/top-level.tsv": rowLines(rowsA),
+		"oracles/area.tsv":      rowLines(rowsB),
 		corpus.ProfilePath: `{
   "providers": {
     "dotnet": ".NET 10.0.15",
@@ -497,6 +493,65 @@ func TestRecordAllRewritesEveryFileAndTheProfile(t *testing.T) {
 		if got := readTestTree(t, name); got != data {
 			t.Errorf("%s = %q, want %q", name, got, data)
 		}
+	}
+}
+
+// everyProvider returns r once for each provider, in the order an observation
+// file lists them.
+func everyProvider(r corpus.Row) []corpus.Row {
+	providers := []corpus.Provider{corpus.DotNet, corpus.LibXML2, corpus.Xerces, corpus.XMLSchema}
+	rows := make([]corpus.Row, 0, len(providers))
+	for _, p := range providers {
+		r.Provider = p
+		rows = append(rows, r)
+	}
+	return rows
+}
+
+// rowLines returns the observation file text of rows.
+func rowLines(rows []corpus.Row) string {
+	var b strings.Builder
+	for _, r := range rows {
+		b.WriteString(strings.Join([]string{r.CaseID, r.Phase, string(r.Provider), string(r.Verdict), r.Message}, "\t") + "\n")
+	}
+	return b.String()
+}
+
+func TestRecordRefusesRowsOutsideTheMeasuredRowRuleWithoutWriting(t *testing.T) {
+	schema := corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaInvalid, Message: "a.xsd:1: bad"}
+	instance := corpus.Row{CaseID: "project/a", Phase: "i1", Provider: corpus.Xerces, Verdict: corpus.Valid}
+	tests := []struct {
+		name string
+		rows []corpus.Row
+		want string
+	}{
+		{"instance row of a provider that rejected the schema", append(everyProvider(schema), instance), "project/a\ti1\txerces names no phase of a measured case"},
+		{"schema phase without a row for every provider", everyProvider(schema)[1:], `has no row for phase "schema" provider dotnet`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			writeTestTree(t, map[string]string{
+				corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level"]}`,
+				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]},"instances":[{"testName":"i1","file":"i1.xml","expected":"valid"}]}]}`,
+				corpus.ProfilePath:                testProfile,
+				"oracles/top-level.tsv":           "",
+			})
+			inv, err := corpus.LoadInventory(os.DirFS("tests"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := snapshotTestTree(t)
+			results := map[string]caseResult{"project/a": {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"}, rows: tt.rows}}
+
+			if err := record(&inv, results, false, testDigest, testDate); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("record() error = %v, want containing %q", err, tt.want)
+			}
+
+			if after := snapshotTestTree(t); !maps.Equal(after, before) {
+				t.Fatalf("tree after refused run = %q, want %q", after, before)
+			}
+		})
 	}
 }
 
@@ -528,8 +583,8 @@ func TestRecordWritesNothingWhenAnyOutputFileDoesNotValidate(t *testing.T) {
 			}
 			before := snapshotTestTree(t)
 			results := map[string]caseResult{
-				"project/a":    {versions: tt.versions, rows: []corpus.Row{{CaseID: "project/a", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaValid}}},
-				"project/zz/b": {versions: tt.versions, rows: []corpus.Row{{CaseID: "project/zz/b", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaInvalid, Message: tt.message}}},
+				"project/a":    {versions: tt.versions, rows: everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})},
+				"project/zz/b": {versions: tt.versions, rows: everyProvider(corpus.Row{CaseID: "project/zz/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaInvalid, Message: tt.message})},
 			}
 
 			if err := record(&inv, results, tt.all, testDigest, testDate); err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -746,8 +801,8 @@ func TestRecordAllWritesTheProfileOnlyAfterEveryObservationFile(t *testing.T) {
 	}
 	versions := map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.3", corpus.DotNet: ".NET 10.0.15", corpus.XMLSchema: "xmlschema 4.3.3", corpus.LibXML2: "libxml2 2.9.14"}
 	results := map[string]caseResult{
-		"project/a":    {versions: versions, rows: []corpus.Row{{CaseID: "project/a", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaValid}}},
-		"project/zz/b": {versions: versions, rows: []corpus.Row{{CaseID: "project/zz/b", Phase: corpus.SchemaPhase, Provider: corpus.Xerces, Verdict: corpus.SchemaValid}}},
+		"project/a":    {versions: versions, rows: everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})},
+		"project/zz/b": {versions: versions, rows: everyProvider(corpus.Row{CaseID: "project/zz/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})},
 	}
 
 	if err := record(&inv, results, true, "sha256:new", testDate); err == nil {

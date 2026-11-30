@@ -180,9 +180,10 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
   `xerces`, `dotnet`, `xmlschema` and `libxml2`, and each instance phase has a
   row for every provider whose schema-phase verdict is `schema-valid`, and for
   no other; a provider that rejected or could not run the schema has no
-  instance rows. The measurement command produces exactly these rows, and
-  every measured case has them. `TestMeasuredPhasesHaveObservations` enforces
-  the rule and rejects rows that name no such phase and provider.
+  instance rows. `corpus.Case.CheckCoverage` is the one statement of the
+  rule: the measurement command writes nothing when a measured case's rows
+  break it, and `TestMeasuredPhasesHaveObservations` applies it to the
+  checked-in rows and rejects rows of any other case.
 - A row whose validity differs from the phase's project expectation has an
   entry under the phase's `differences`, keyed by provider. Instance phases of
   a case whose schema the project expects invalid have no expectation to differ
