@@ -321,8 +321,9 @@ func orderedFacetUpperRestricts(derivedExclusive, baseExclusive bool, relation o
 	return relation == orderedFacetLess || relation == orderedFacetEqual && (derivedExclusive || !baseExclusive)
 }
 
-// facetCardinalityValue is an optional unsigned facet value.
-type facetCardinalityValue struct {
+// CardinalityFacet is the source and effective form of an optional
+// non-negative facet value.
+type CardinalityFacet struct {
 	Value   uint32
 	Present bool
 }

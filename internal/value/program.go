@@ -14,10 +14,6 @@ import (
 // grouping and inheritance.
 type Pattern = xsdregex.Pattern
 
-// CardinalityFacet is the source and effective form of an optional
-// non-negative facet value.
-type CardinalityFacet = facetCardinalityValue
-
 // EnumerationLiteral is an enumeration facet value that a Builder admitted
 // against a restriction base (Builder.AdmitEnumeration). Only Complete of a
 // restriction of that base, on that builder, accepts it, in any number of
