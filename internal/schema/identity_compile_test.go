@@ -108,7 +108,7 @@ func TestAKeyrefReferResolvesToTheConstraintDeclaredWithItsExpandedName(t *testi
 func TestValidateIdentityReferences(t *testing.T) {
 	t.Parallel()
 
-	field := identityField{Paths: []identityFieldPath{{Attribute: noQName()}}}
+	field := identityField{Paths: []identityFieldPath{{Attribute: noIdentityStep()}}}
 	twoFields := []identityField{field, field}
 
 	tests := []struct {
@@ -259,15 +259,14 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		{Steps: []IdentityStep{{Name: qname("urn:p", "item")}}},
 	}
 	wantFields := []identityFieldPath{
-		{Attr: true, Attribute: qname("", "id")},
-		{Attr: true, Attribute: qname("urn:p", "id"), Steps: []IdentityStep{{Name: qname("urn:p", "code")}}},
+		{Attr: true, Attribute: IdentityStep{Name: qname("", "id")}},
+		{Attr: true, Attribute: IdentityStep{Name: qname("urn:p", "id")}, Steps: []IdentityStep{{Name: qname("urn:p", "code")}}},
 	}
 	sameSelector := func(a, b identityPath) bool {
 		return a.Descendant == b.Descendant && slices.Equal(a.Steps, b.Steps)
 	}
 	sameField := func(a, b identityFieldPath) bool {
-		return a.Attr == b.Attr && a.Attribute == b.Attribute && a.AttrNamespace == b.AttrNamespace &&
-			a.AttrWildcard == b.AttrWildcard && a.AttrNamespaceSet == b.AttrNamespaceSet &&
+		return a.Attr == b.Attr && a.Attribute == b.Attribute &&
 			a.Descendant == b.Descendant && slices.Equal(a.Steps, b.Steps)
 	}
 

@@ -3680,7 +3680,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	aliases.GlobalElements[rootName] = headID
 	aliases.Elements[rootID].Identity[0] = schema.NoIdentityConstraint
 	aliases.Identities[identityID].Selector[0].Steps[0].Name = headName
-	aliases.Identities[identityID].Fields[0].Paths[0].Attribute = itemName
+	aliases.Identities[identityID].Fields[0].Paths[0].Attribute.Name = itemName
 	aliases.Identities[identityID].Fields[0].Paths[1].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[2].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[3].Steps[0].Name = headName

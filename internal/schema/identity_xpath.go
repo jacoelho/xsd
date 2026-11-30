@@ -85,33 +85,28 @@ const (
 )
 
 // internIdentityName interns the names of syntax into names.
-func internIdentityName(names *nameTable, syntax identityNameSyntax) (identityNameTest, error) {
+func internIdentityName(names *nameTable, syntax identityNameSyntax) (IdentityStep, error) {
 	interner := newNameInterner(names)
 	switch syntax.kind {
 	case identityNameNamespace:
 		ns, err := interner.InternNamespace(syntax.namespace)
 		if err != nil {
-			return identityNameTest{}, err
+			return IdentityStep{}, err
 		}
-		return identityNameTest{name: noQName(), wildcard: true, namespaceSet: true, namespace: ns}, nil
+		return IdentityStep{Name: QName{Namespace: ns, Local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}, nil
 	case identityNameQName:
 		q, err := interner.InternQName(syntax.namespace, syntax.local)
 		if err != nil {
-			return identityNameTest{}, err
+			return IdentityStep{}, err
 		}
-		return identityNameTest{name: q}, nil
+		return IdentityStep{Name: q}, nil
 	case identityNameAny:
-		return identityNameTest{name: noQName(), wildcard: true}, nil
+		return IdentityStep{Name: noQName(), Wildcard: true}, nil
 	case identityNameInvalid, identityBranch:
-		return identityNameTest{}, xsderrors.InternalInvariant("identity XPath item is not a name test", nil)
+		return IdentityStep{}, xsderrors.InternalInvariant("identity XPath item is not a name test", nil)
 	default:
-		return identityNameTest{}, xsderrors.InternalInvariant("unknown identity XPath name test kind", nil)
+		return IdentityStep{}, xsderrors.InternalInvariant("unknown identity XPath name test kind", nil)
 	}
-}
-
-// identityStepFor returns the element step of the interned name test test.
-func identityStepFor(test identityNameTest) IdentityStep {
-	return IdentityStep{Name: test.name, Namespace: test.namespace, Wildcard: test.wildcard, NamespaceSet: test.namespaceSet}
 }
 
 // identityXPathSyntax is a selector or field path as its start tag admits it,
@@ -198,13 +193,11 @@ func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, 
 			return nil, err
 		}
 		names := branch.names
-		path := identityFieldPath{Descendant: branch.descendant, Attr: branch.attribute, Attribute: noQName()}
+		path := identityFieldPath{Descendant: branch.descendant, Attr: branch.attribute, Attribute: noIdentityStep()}
 		if branch.attribute {
-			test, nameErr := internIdentityName(table, names[0])
-			if nameErr != nil {
-				return nil, nameErr
+			if path.Attribute, err = internIdentityName(table, names[0]); err != nil {
+				return nil, err
 			}
-			path.Attribute, path.AttrNamespace, path.AttrWildcard, path.AttrNamespaceSet = test.name, test.namespace, test.wildcard, test.namespaceSet
 			names = names[1:]
 		}
 		if path.Steps, err = internIdentitySteps(table, names); err != nil {
@@ -223,11 +216,11 @@ func internIdentitySteps(table *nameTable, names []identityNameSyntax) ([]Identi
 	}
 	steps := make([]IdentityStep, len(names))
 	for i, name := range names {
-		test, err := internIdentityName(table, name)
+		step, err := internIdentityName(table, name)
 		if err != nil {
 			return nil, err
 		}
-		steps[i] = identityStepFor(test)
+		steps[i] = step
 	}
 	return steps, nil
 }
@@ -400,13 +393,6 @@ func parseIdentityDescendantPrefix(path string) (string, bool) {
 		return lex.TrimXMLWhitespaceString(rest), true
 	}
 	return path, false
-}
-
-type identityNameTest struct {
-	name         QName
-	namespace    namespaceID
-	wildcard     bool
-	namespaceSet bool
 }
 
 func parseIdentityNameSyntax[R identityPrefixResolver](lexical string, resolver R) (identityNameSyntax, error) {

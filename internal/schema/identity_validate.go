@@ -133,31 +133,14 @@ func validIdentityPath(names *nameTable, path identityPath) bool {
 }
 
 func validIdentityFieldPath(names *nameTable, path identityFieldPath) bool {
-	if !validIdentityAttributePath(names, path) {
+	if path.Attr {
+		if !validIdentityStep(names, path.Attribute) {
+			return false
+		}
+	} else if path.Attribute != noIdentityStep() {
 		return false
 	}
 	return validIdentitySteps(names, path.Steps)
-}
-
-func validIdentityAttributePath(names *nameTable, path identityFieldPath) bool {
-	if !path.Attr {
-		return !path.AttrWildcard &&
-			!path.AttrNamespaceSet &&
-			path.Attribute == noQName() &&
-			path.AttrNamespace == emptyNamespaceID
-	}
-	if !path.AttrWildcard {
-		return !path.AttrNamespaceSet &&
-			path.AttrNamespace == emptyNamespaceID &&
-			names.ValidQName(path.Attribute)
-	}
-	if path.Attribute != noQName() {
-		return false
-	}
-	if !path.AttrNamespaceSet {
-		return path.AttrNamespace == emptyNamespaceID
-	}
-	return names.ValidNamespaceID(path.AttrNamespace)
 }
 
 func validIdentitySteps(names *nameTable, steps []IdentityStep) bool {
@@ -171,15 +154,10 @@ func validIdentitySteps(names *nameTable, steps []IdentityStep) bool {
 
 func validIdentityStep(names *nameTable, step IdentityStep) bool {
 	if !step.Wildcard {
-		return !step.NamespaceSet &&
-			step.Namespace == emptyNamespaceID &&
-			names.ValidQName(step.Name)
-	}
-	if step.Name != noQName() {
-		return false
+		return !step.NamespaceSet && names.ValidQName(step.Name)
 	}
 	if !step.NamespaceSet {
-		return step.Namespace == emptyNamespaceID
+		return step.Name == noQName()
 	}
-	return names.ValidNamespaceID(step.Namespace)
+	return step.Name.Local == localNameID(invalidID) && names.ValidNamespaceID(step.Name.Namespace)
 }

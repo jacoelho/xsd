@@ -373,12 +373,36 @@ type identityPath struct {
 	Descendant bool
 }
 
-// IdentityStep is one parsed identity XPath name test.
+// IdentityStep is one interned identity XPath name test, of an element step
+// or of the attribute a field path ends in. A QName test holds its name in
+// Name. The test * sets Wildcard and holds no name. The test prefix:* sets
+// Wildcard and NamespaceSet and holds the namespace in Name.Namespace, with no
+// local name.
 type IdentityStep struct {
 	Name         QName
 	Wildcard     bool
 	NamespaceSet bool
-	Namespace    namespaceID
+}
+
+// noIdentityStep is the name test of a path that tests no attribute.
+func noIdentityStep() IdentityStep {
+	return IdentityStep{Name: noQName()}
+}
+
+// matchesName reports whether the name test admits q, a name the schema
+// interned.
+func (s IdentityStep) matchesName(q QName) bool {
+	if !s.Wildcard {
+		return s.Name == q
+	}
+	return !s.NamespaceSet || s.Name.Namespace == q.Namespace
+}
+
+// matchesUninterned reports whether the name test admits a name in the
+// namespace URI ns that rt did not intern. A QName test holds an interned
+// name, so only a wildcard admits one.
+func (s IdentityStep) matchesUninterned(rt *Schema, ns string) bool {
+	return s.Wildcard && (!s.NamespaceSet || rt.program.Names.Namespace(s.Name.Namespace) == ns)
 }
 
 // identityField is one identity field with all parsed XPath alternatives.
@@ -386,13 +410,12 @@ type identityField struct {
 	Paths []identityFieldPath
 }
 
-// identityFieldPath is one parsed field XPath branch.
+// identityFieldPath is one parsed field XPath branch. Attribute is the name
+// test of the attribute the branch ends in when Attr is set, and
+// noIdentityStep otherwise.
 type identityFieldPath struct {
-	Steps            []IdentityStep
-	Attribute        QName
-	AttrNamespace    namespaceID
-	Descendant       bool
-	Attr             bool
-	AttrWildcard     bool
-	AttrNamespaceSet bool
+	Steps      []IdentityStep
+	Attribute  IdentityStep
+	Descendant bool
+	Attr       bool
 }

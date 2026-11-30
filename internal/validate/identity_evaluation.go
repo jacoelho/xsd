@@ -42,11 +42,11 @@ func attributeFieldNameOf(rn schema.RuntimeName) attributeFieldName {
 	return attributeFieldName{namespace: rn.Namespace()}
 }
 
-func (n attributeFieldName) matches(names schema.IdentityNamespaceResolver, path schema.IdentityPathProgramRead) bool {
+func (n attributeFieldName) matches(rt *schema.Schema, path schema.IdentityPathProgramRead) bool {
 	if n.known {
 		return path.KnownAttributeMatches(n.name)
 	}
-	return path.UnknownAttributeMatches(names, n.namespace)
+	return path.UnknownAttributeMatches(rt, n.namespace)
 }
 
 // identityValueTarget is the one borrowed value target active at a time.

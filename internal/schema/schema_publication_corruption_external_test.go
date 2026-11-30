@@ -962,7 +962,7 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
 				ic.Fields[0].Paths[0] = schema.IdentityFieldPath{
-					Attribute: mustQName(t, &rt.Names, "id"),
+					Attribute: schema.IdentityStep{Name: mustQName(t, &rt.Names, "id")},
 				}
 			},
 		},
@@ -975,7 +975,7 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 					Steps: []schema.IdentityStep{{
 						Name: mustQName(t, &rt.Names, "item"),
 					}},
-					Attribute: schema.QName{},
+					Attribute: schema.IdentityStep{},
 				}
 			},
 		},
@@ -984,8 +984,7 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
-				ic.Fields[0].Paths[0].AttrWildcard = true
-				ic.Fields[0].Paths[0].Attribute = mustQName(t, &rt.Names, "id")
+				ic.Fields[0].Paths[0].Attribute = schema.IdentityStep{Name: mustQName(t, &rt.Names, "id"), Wildcard: true}
 			},
 		},
 	}

@@ -35,26 +35,18 @@ func (r IdentityConstraintIDs) IsSubsetOf(base IdentityConstraintIDs) bool {
 	return true
 }
 
-// IdentityNamespaceResolver resolves schema namespace IDs to their URI.
-// Runtime identity paths use URI comparison when an instance name is not
-// interned in the schema name table.
-type IdentityNamespaceResolver interface {
-	Namespace(id namespaceID) string
-}
-
 // IdentityPathProgramRead is the immutable execution projection of one
 // selector or field path. It is built once with the published schema and
 // shared by every validation session using that schema.
 //
 //nolint:recvcheck // Matches avoids copying this immutable program on the hot validation path; accessors remain value reads.
 type IdentityPathProgramRead struct {
-	steps                 []IdentityStep
-	attribute             QName
-	attributeNamespace    namespaceID
-	descendant            bool
-	attributeNamespaceSet bool
-	attributePath         bool
-	attributeWildcard     bool
+	steps []IdentityStep
+	// attribute is the name test of the attribute a field path ends in when
+	// attributePath is set.
+	attribute     IdentityStep
+	descendant    bool
+	attributePath bool
 }
 
 func identitySelectorPathProgramRead(path identityPath) IdentityPathProgramRead {
@@ -66,13 +58,10 @@ func identitySelectorPathProgramRead(path identityPath) IdentityPathProgramRead 
 
 func identityFieldPathProgramRead(path identityFieldPath) IdentityPathProgramRead {
 	return IdentityPathProgramRead{
-		steps:                 slices.Clone(path.Steps),
-		attribute:             path.Attribute,
-		attributeNamespace:    path.AttrNamespace,
-		attributeNamespaceSet: path.AttrNamespaceSet,
-		descendant:            path.Descendant,
-		attributePath:         path.Attr,
-		attributeWildcard:     path.AttrWildcard,
+		steps:         slices.Clone(path.Steps),
+		attribute:     path.Attribute,
+		descendant:    path.Descendant,
+		attributePath: path.Attr,
 	}
 }
 
@@ -108,10 +97,10 @@ func (p IdentityPathProgramRead) Self() bool {
 	return !p.descendant && len(p.steps) == 0 && !p.attributePath
 }
 
-// Matches reports whether the path matches namePath from baseDepth to
+// Matches reports whether the path of rt matches namePath from baseDepth to
 // currentDepth.
 func (p *IdentityPathProgramRead) Matches(
-	names IdentityNamespaceResolver,
+	rt *Schema,
 	namePath []RuntimeName,
 	baseDepth, currentDepth int,
 ) bool {
@@ -129,9 +118,8 @@ func (p *IdentityPathProgramRead) Matches(
 	if !ok {
 		return false
 	}
-	for index := range p.StepCount() {
-		step, ok := p.Step(index)
-		if !ok || !identityProgramStepMatches(names, rel[index], step) {
+	for index, step := range p.steps {
+		if !identityProgramStepMatches(rt, rel[index], step) {
 			return false
 		}
 	}
@@ -160,35 +148,20 @@ func identityDescendantPath(namePath []RuntimeName, baseDepth, currentDepth, ste
 // KnownAttributeMatches reports whether the schema-known attribute name q
 // matches the path's attribute branch.
 func (p IdentityPathProgramRead) KnownAttributeMatches(q QName) bool {
-	if !p.attributePath {
-		return false
-	}
-	if !p.attributeWildcard {
-		return p.attribute == q
-	}
-	return !p.attributeNamespaceSet || p.attributeNamespace == q.Namespace
+	return p.attributePath && p.attribute.matchesName(q)
 }
 
 // UnknownAttributeMatches reports whether an attribute in namespace ns whose
-// name the schema does not know matches the path's attribute branch.
-func (p IdentityPathProgramRead) UnknownAttributeMatches(names IdentityNamespaceResolver, ns string) bool {
-	if !p.attributePath || !p.attributeWildcard {
-		return false
-	}
-	return !p.attributeNamespaceSet || names.Namespace(p.attributeNamespace) == ns
+// name rt does not know matches the attribute branch of the path of rt.
+func (p IdentityPathProgramRead) UnknownAttributeMatches(rt *Schema, ns string) bool {
+	return p.attributePath && p.attribute.matchesUninterned(rt, ns)
 }
 
-func identityProgramStepMatches(names IdentityNamespaceResolver, name RuntimeName, step IdentityStep) bool {
-	if !step.Wildcard {
-		return name.known && name.name == step.Name
-	}
-	if !step.NamespaceSet {
-		return true
-	}
+func identityProgramStepMatches(rt *Schema, name RuntimeName, step IdentityStep) bool {
 	if name.known {
-		return name.name.Namespace == step.Namespace
+		return step.matchesName(name.name)
 	}
-	return name.ns == names.Namespace(step.Namespace)
+	return step.matchesUninterned(rt, name.ns)
 }
 
 // IdentityCompiledFieldProgramRead is an immutable compiled field-path group.
@@ -535,7 +508,7 @@ func addIdentitySelectorDispatch(index *identitySelectorDispatchIndex, step Iden
 	if index.namespace == nil {
 		index.namespace = make(map[string][]IdentitySelectorDispatchRead)
 	}
-	key := names.Namespace(step.Namespace)
+	key := names.Namespace(step.Name.Namespace)
 	index.namespace[key] = append(index.namespace[key], branch)
 }
 
@@ -554,7 +527,7 @@ func addIdentityFieldDispatch(index *identityFieldDispatchIndex, step IdentitySt
 	if index.namespace == nil {
 		index.namespace = make(map[string][]IdentityFieldDispatchRead)
 	}
-	key := names.Namespace(step.Namespace)
+	key := names.Namespace(step.Name.Namespace)
 	index.namespace[key] = append(index.namespace[key], branch)
 }
 
@@ -575,13 +548,13 @@ func newIdentityConstraintProgramRead(identity identityConstraintSpec) IdentityC
 			switch {
 			case !path.Attr:
 				elements = append(elements, compiled)
-			case path.AttrWildcard:
+			case path.Attribute.Wildcard:
 				wildcards = append(wildcards, compiled)
 			default:
 				if exact == nil {
 					exact = make(map[QName][]IdentityPathProgramRead)
 				}
-				exact[path.Attribute] = append(exact[path.Attribute], compiled)
+				exact[path.Attribute.Name] = append(exact[path.Attribute.Name], compiled)
 			}
 		}
 		if len(elements) != 0 {

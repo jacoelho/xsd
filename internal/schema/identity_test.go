@@ -8,6 +8,11 @@ import (
 	"github.com/jacoelho/xsd/internal/source"
 )
 
+// namespaceNameTest returns the name test prefix:* for the namespace ns.
+func namespaceNameTest(ns namespaceID) IdentityStep {
+	return IdentityStep{Name: QName{Namespace: ns, Local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}
+}
+
 func TestIdentityFieldProgramPartitions(t *testing.T) {
 	t.Parallel()
 
@@ -16,40 +21,40 @@ func TestIdentityFieldProgramPartitions(t *testing.T) {
 	otherAttr := QName{Namespace: 2, Local: 3}
 	fields := []identityField{
 		{Paths: []identityFieldPath{
-			{Steps: []IdentityStep{{Name: elem}}, Attribute: noQName()},
-			{Attr: true, Attribute: attr},
-			{Attr: true, Attribute: attr, Steps: []IdentityStep{{Name: elem}}},
-			{Attr: true, AttrWildcard: true, Attribute: noQName()},
-			{Attr: true, AttrWildcard: true, Attribute: noQName(), AttrNamespaceSet: true, AttrNamespace: otherAttr.Namespace},
+			{Steps: []IdentityStep{{Name: elem}}, Attribute: noIdentityStep()},
+			{Attr: true, Attribute: IdentityStep{Name: attr}},
+			{Attr: true, Attribute: IdentityStep{Name: attr}, Steps: []IdentityStep{{Name: elem}}},
+			{Attr: true, Attribute: IdentityStep{Name: noQName(), Wildcard: true}},
+			{Attr: true, Attribute: namespaceNameTest(otherAttr.Namespace)},
 		}},
 		{Paths: []identityFieldPath{
-			{Attr: true, Attribute: otherAttr},
-			{Attr: true, Attribute: attr, Descendant: true, Steps: []IdentityStep{{Name: elem}}},
+			{Attr: true, Attribute: IdentityStep{Name: otherAttr}},
+			{Attr: true, Attribute: IdentityStep{Name: attr}, Descendant: true, Steps: []IdentityStep{{Name: elem}}},
 		}},
 	}
 	identity := newIdentityConstraint(IdentityKey, elem, NoIdentityConstraint, nil, fields)
 	program := newIdentityConstraintProgramRead(identity)
 	wantElements := []IdentityCompiledFieldProgramRead{{
 		field: 0,
-		paths: []IdentityPathProgramRead{{steps: []IdentityStep{{Name: elem}}, attribute: noQName()}},
+		paths: []IdentityPathProgramRead{{steps: []IdentityStep{{Name: elem}}, attribute: noIdentityStep()}},
 	}}
 	wantAttributes := map[QName][]IdentityCompiledFieldProgramRead{
 		attr: {
 			{field: 0, paths: []IdentityPathProgramRead{
-				{attributePath: true, attribute: attr},
-				{attributePath: true, attribute: attr, steps: []IdentityStep{{Name: elem}}},
+				{attributePath: true, attribute: IdentityStep{Name: attr}},
+				{attributePath: true, attribute: IdentityStep{Name: attr}, steps: []IdentityStep{{Name: elem}}},
 			}},
 			{field: 1, paths: []IdentityPathProgramRead{
-				{attributePath: true, attribute: attr, descendant: true, steps: []IdentityStep{{Name: elem}}},
+				{attributePath: true, attribute: IdentityStep{Name: attr}, descendant: true, steps: []IdentityStep{{Name: elem}}},
 			}},
 		},
-		otherAttr: {{field: 1, paths: []IdentityPathProgramRead{{attributePath: true, attribute: otherAttr}}}},
+		otherAttr: {{field: 1, paths: []IdentityPathProgramRead{{attributePath: true, attribute: IdentityStep{Name: otherAttr}}}}},
 	}
 	wantWildcards := []IdentityCompiledFieldProgramRead{{
 		field: 0,
 		paths: []IdentityPathProgramRead{
-			{attributePath: true, attributeWildcard: true, attribute: noQName()},
-			{attributePath: true, attributeWildcard: true, attribute: noQName(), attributeNamespaceSet: true, attributeNamespace: otherAttr.Namespace},
+			{attributePath: true, attribute: IdentityStep{Name: noQName(), Wildcard: true}},
+			{attributePath: true, attribute: namespaceNameTest(otherAttr.Namespace)},
 		},
 	}}
 	if got := program.elementFields; !reflect.DeepEqual(got, wantElements) {
@@ -72,9 +77,9 @@ func TestIdentityFieldProgramDoesNotAliasConstructionSteps(t *testing.T) {
 	replacement := QName{Namespace: 3, Local: 4}
 	identity := newIdentityConstraint(IdentityKey, elem, NoIdentityConstraint, nil, []identityField{{
 		Paths: []identityFieldPath{
-			{Steps: []IdentityStep{{Name: elem}}, Attribute: noQName()},
-			{Attr: true, Attribute: attr, Steps: []IdentityStep{{Name: elem}}},
-			{Attr: true, AttrWildcard: true, Attribute: noQName(), Steps: []IdentityStep{{Name: elem}}, AttrNamespaceSet: true, AttrNamespace: otherNamespace},
+			{Steps: []IdentityStep{{Name: elem}}, Attribute: noIdentityStep()},
+			{Attr: true, Attribute: IdentityStep{Name: attr}, Steps: []IdentityStep{{Name: elem}}},
+			{Attr: true, Attribute: namespaceNameTest(otherNamespace), Steps: []IdentityStep{{Name: elem}}},
 		},
 	}})
 	program := newIdentityConstraintProgramRead(identity)
@@ -109,9 +114,9 @@ func TestIdentityFieldProgramPreservesGroupAndPathOrder(t *testing.T) {
 		for index, name := range wantNames {
 			descendant := index == 1 || index == 3
 			fields[fieldIndex].Paths = append(fields[fieldIndex].Paths,
-				identityFieldPath{Steps: []IdentityStep{{Name: name}}, Attribute: noQName(), Descendant: descendant},
-				identityFieldPath{Steps: []IdentityStep{{Name: name}}, Attr: true, Attribute: names["id"], Descendant: descendant},
-				identityFieldPath{Steps: []IdentityStep{{Name: name}}, Attr: true, Attribute: noQName(), AttrWildcard: true, AttrNamespaceSet: true, AttrNamespace: emptyNamespaceID, Descendant: descendant},
+				identityFieldPath{Steps: []IdentityStep{{Name: name}}, Attribute: noIdentityStep(), Descendant: descendant},
+				identityFieldPath{Steps: []IdentityStep{{Name: name}}, Attr: true, Attribute: IdentityStep{Name: names["id"]}, Descendant: descendant},
+				identityFieldPath{Steps: []IdentityStep{{Name: name}}, Attr: true, Attribute: namespaceNameTest(emptyNamespaceID), Descendant: descendant},
 			)
 		}
 	}
@@ -150,15 +155,15 @@ func TestIdentityFieldProgramPreservesGroupAndPathOrder(t *testing.T) {
 				if !ok || path.StepCount() != 1 || step.Name != wantNames[index] || path.Descendant() != wantDescendant[index] || path.Self() {
 					t.Fatalf("%s field %d path %d lost its ordered name or path flags", partition.name, wantField, index)
 				}
-				if path.attributePath != partition.attribute || path.attributeWildcard != partition.wildcard || path.attributeNamespaceSet != partition.wildcard {
-					t.Fatalf("%s field %d path %d lost its attribute flags", partition.name, wantField, index)
+				wantAttribute := noIdentityStep()
+				switch {
+				case partition.wildcard:
+					wantAttribute = namespaceNameTest(emptyNamespaceID)
+				case partition.attribute:
+					wantAttribute = IdentityStep{Name: names["id"]}
 				}
-				wantAttribute := noQName()
-				if partition.attribute && !partition.wildcard {
-					wantAttribute = names["id"]
-				}
-				if path.attribute != wantAttribute || path.attributeNamespace != emptyNamespaceID {
-					t.Fatalf("%s field %d path %d lost its attribute name or namespace", partition.name, wantField, index)
+				if path.attributePath != partition.attribute || path.attribute != wantAttribute {
+					t.Fatalf("%s field %d path %d lost its attribute test", partition.name, wantField, index)
 				}
 			}
 		}
@@ -252,7 +257,7 @@ func TestValidateIdentityConstraints(t *testing.T) {
 			name: "field path stores inactive attribute",
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
 				identities[0].Fields[0].Paths[0] = identityFieldPath{
-					Attribute: names["id"],
+					Attribute: IdentityStep{Name: names["id"]},
 				}
 			},
 			wantErr: "identity field path has invalid shape",
@@ -262,10 +267,8 @@ func TestValidateIdentityConstraints(t *testing.T) {
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
 				identities[0].Fields = []identityField{{
 					Paths: []identityFieldPath{{
-						Attr:             true,
-						AttrWildcard:     true,
-						AttrNamespaceSet: true,
-						AttrNamespace:    namespaceID(99),
+						Attr:      true,
+						Attribute: namespaceNameTest(namespaceID(99)),
 					}},
 				}}
 			},
@@ -313,7 +316,7 @@ func TestIdentityReadAccessors(t *testing.T) {
 	identities[0].Selector = append(identities[0].Selector, identityPath{})
 	identities[0].Fields[0].Paths = append(identities[0].Fields[0].Paths,
 		identityFieldPath{Steps: []IdentityStep{{Name: names["child"]}}},
-		identityFieldPath{Attr: true, AttrWildcard: true},
+		identityFieldPath{Attr: true, Attribute: IdentityStep{Name: noQName(), Wildcard: true}},
 	)
 	identities[0] = newIdentityConstraint(identities[0].Kind, identities[0].Name, identities[0].Refer, identities[0].Selector, identities[0].Fields)
 	dispatch := newIdentityDispatchRead(identities, newNameReadView(&table))
@@ -335,7 +338,7 @@ func TestIdentityReadAccessors(t *testing.T) {
 	if identitySelectorPathProgramRead(identityPath{Descendant: true}).Self() {
 		t.Fatal("descendant zero-step selector reports Self()")
 	}
-	if identityFieldPathProgramRead(identityFieldPath{Attr: true, Attribute: names["id"]}).Self() {
+	if identityFieldPathProgramRead(identityFieldPath{Attr: true, Attribute: IdentityStep{Name: names["id"]}}).Self() {
 		t.Fatal("zero-step attribute field reports Self()")
 	}
 
@@ -493,5 +496,62 @@ func identityConstraint(name QName, kind IdentityKind, refer IdentityConstraintI
 }
 
 func identityAttrField(attr QName) identityField {
-	return identityField{Paths: []identityFieldPath{{Attr: true, Attribute: attr}}}
+	return identityField{Paths: []identityFieldPath{{Attr: true, Attribute: IdentityStep{Name: attr}}}}
+}
+
+func TestIdentityNameTestAdmitsTheSameNamesAsElementStepAndAttributeTest(t *testing.T) {
+	t.Parallel()
+
+	type expandedName struct{ namespace, local string }
+	// The verdicts are the node tests of XPath 1.0 §2.3.
+	forms := map[string]func(expandedName) bool{
+		"p:a": func(n expandedName) bool { return n == expandedName{"urn:p", "a"} },
+		"a":   func(n expandedName) bool { return n == expandedName{"", "a"} },
+		"*":   func(expandedName) bool { return true },
+		"p:*": func(n expandedName) bool { return n.namespace == "urn:p" },
+	}
+	interned := []expandedName{{"urn:p", "a"}, {"urn:p", "b"}, {"urn:q", "a"}, {"", "a"}}
+	uninterned := []expandedName{{"urn:p", "zzz"}, {"urn:x", "zzz"}, {"", "zzz"}}
+
+	xpaths := newIdentityXPathFixture(t, map[string]string{"p": "urn:p"})
+	elements := make(map[string]IdentityPathProgramRead, len(forms))
+	attributes := make(map[string]IdentityPathProgramRead, len(forms))
+	for form := range forms {
+		selector, err := xpaths.selector(form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		field, err := xpaths.field("@" + form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		elements[form] = identitySelectorPathProgramRead(selector[0])
+		attributes[form] = identityFieldPathProgramRead(field[0])
+	}
+	var instances []RuntimeName
+	for _, name := range interned {
+		q, err := newNameInterner(&xpaths.names).InternQName(name.namespace, name.local)
+		if err != nil {
+			t.Fatal(err)
+		}
+		instances = append(instances, RuntimeName{ns: name.namespace, local: name.local, name: q, known: true})
+	}
+	for _, name := range uninterned {
+		instances = append(instances, RuntimeName{ns: name.namespace, local: name.local})
+	}
+	rt := &Schema{program: schemaProgram{Names: newNameReadView(&xpaths.names)}}
+
+	for form, want := range forms {
+		for _, instance := range instances {
+			element := elements[form]
+			asElement := element.Matches(rt, []RuntimeName{instance}, 0, 1)
+			asAttribute := attributes[form].UnknownAttributeMatches(rt, instance.ns)
+			if instance.known {
+				asAttribute = attributes[form].KnownAttributeMatches(instance.name)
+			}
+			if expected := want(expandedName{instance.ns, instance.local}); asElement != expected || asAttribute != expected {
+				t.Errorf("name test %s on {%s}%s (interned %t): element step %t, attribute test %t, want %t", form, instance.ns, instance.local, instance.known, asElement, asAttribute, expected)
+			}
+		}
+	}
 }

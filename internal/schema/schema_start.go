@@ -121,11 +121,6 @@ func (rt *Schema) LookupQName(ns, local string) (QName, bool) {
 	return rt.program.Names.LookupQName(ns, local)
 }
 
-// Namespace returns the namespace URI for id.
-func (rt *Schema) Namespace(id namespaceID) string {
-	return rt.program.Names.Namespace(id)
-}
-
 // SimpleTypeUnavailable reports whether id contains an intentionally absent
 // schema subcomponent. ok is false only for invalid published metadata.
 func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
