@@ -1,6 +1,9 @@
 package value
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"strings"
+)
 
 // enumerationIndexMinLiterals is the smallest group that gets an index;
 // smaller groups are scanned. Membership work per group visit is therefore at
@@ -57,18 +60,25 @@ type enumerationGroup struct {
 }
 
 // newEnumerationGroup returns the group of the admitted literals of one facet
-// set, which holds at least one.
+// set, which holds at least one. The keys the literals hold inline share one
+// string.
 func newEnumerationGroup(admitted []EnumerationLiteral) enumerationGroup {
 	group := enumerationGroup{literals: make([]enumerationLiteral, len(admitted))}
 	group.textKind, group.text = enumerationTextKind(admitted)
+	var shortKeys strings.Builder
+	shortKeys.Grow(shortKeyBytes(admitted))
 	for i := range admitted {
 		literal := &admitted[i]
-		key := literal.key
-		if literal.text {
+		key := literal.longKey
+		switch {
+		case literal.text && group.text:
 			key = literal.canonical
-			if !group.text {
-				key = textLiteralValueKey(literal.textKind, literal.canonical)
-			}
+		case literal.text:
+			key = textLiteralValueKey(literal.textKind, literal.canonical)
+		case literal.shortKeyBytes != 0:
+			start := shortKeys.Len()
+			shortKeys.Write(literal.shortKey[:literal.shortKeyBytes])
+			key = shortKeys.String()[start:]
 		}
 		group.literals[i] = enumerationLiteral{key: key, canonical: literal.canonical}
 	}
@@ -80,6 +90,15 @@ func newEnumerationGroup(admitted []EnumerationLiteral) enumerationGroup {
 		group.index[group.literals[i].key] = struct{}{}
 	}
 	return group
+}
+
+// shortKeyBytes returns the total length of the keys literals hold inline.
+func shortKeyBytes(literals []EnumerationLiteral) int {
+	total := 0
+	for i := range literals {
+		total += int(literals[i].shortKeyBytes)
+	}
+	return total
 }
 
 // textEnumerationKind reports whether the canonical text of a non-list value

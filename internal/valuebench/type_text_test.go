@@ -77,24 +77,21 @@ func admitText(b *value.Builder, spec typeText) (value.TypeSpec, error) {
 		Whitespace:     source.Whitespace,
 		Fixed:          source.Fixed,
 	}
-	for _, bound := range []struct {
-		text  boundText
-		facet value.FacetMask
-		into  *value.BoundLiteral
-	}{
-		{source.MinInclusive, value.FacetMinInclusive, &facets.MinInclusive},
-		{source.MinExclusive, value.FacetMinExclusive, &facets.MinExclusive},
-		{source.MaxInclusive, value.FacetMaxInclusive, &facets.MaxInclusive},
-		{source.MaxExclusive, value.FacetMaxExclusive, &facets.MaxExclusive},
-	} {
-		if !bound.text.Present {
-			continue
-		}
-		literal, err := b.AdmitBound(spec.Base, bound.facet, bound.text.Lexical)
-		if err != nil {
-			return value.TypeSpec{}, err
-		}
-		*bound.into = literal
+	var err error
+	if facets.MinInclusive, err = admitBoundText(b, spec.Base, value.FacetMinInclusive, source.MinInclusive); err != nil {
+		return value.TypeSpec{}, err
+	}
+	if facets.MinExclusive, err = admitBoundText(b, spec.Base, value.FacetMinExclusive, source.MinExclusive); err != nil {
+		return value.TypeSpec{}, err
+	}
+	if facets.MaxInclusive, err = admitBoundText(b, spec.Base, value.FacetMaxInclusive, source.MaxInclusive); err != nil {
+		return value.TypeSpec{}, err
+	}
+	if facets.MaxExclusive, err = admitBoundText(b, spec.Base, value.FacetMaxExclusive, source.MaxExclusive); err != nil {
+		return value.TypeSpec{}, err
+	}
+	if len(source.Enumeration) != 0 {
+		facets.Enumeration = make([]value.EnumerationLiteral, 0, len(source.Enumeration))
 	}
 	for _, text := range source.Enumeration {
 		literal, err := b.AdmitEnumeration(spec.Base, text.Lexical, text.Resolver)
@@ -104,6 +101,15 @@ func admitText(b *value.Builder, spec typeText) (value.TypeSpec, error) {
 		facets.Enumeration = append(facets.Enumeration, literal)
 	}
 	return value.TypeSpec{Union: spec.Union, Facets: facets, Base: spec.Base, ListItem: spec.ListItem}, nil
+}
+
+// admitBoundText admits text for facet against base, or returns the absent
+// bound when text is not present.
+func admitBoundText(b *value.Builder, base value.TypeID, facet value.FacetMask, text boundText) (value.BoundLiteral, error) {
+	if !text.Present {
+		return value.BoundLiteral{}, nil
+	}
+	return b.AdmitBound(base, facet, text.Lexical)
 }
 
 func (f *facetText) declaresLiteral() bool {

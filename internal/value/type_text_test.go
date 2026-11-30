@@ -75,24 +75,21 @@ func AdmitText(b *Builder, spec TypeText) (TypeSpec, error) {
 		Whitespace:     source.Whitespace,
 		Fixed:          source.Fixed,
 	}
-	for _, bound := range []struct {
-		text  BoundText
-		facet FacetMask
-		into  *BoundLiteral
-	}{
-		{source.MinInclusive, FacetMinInclusive, &facets.MinInclusive},
-		{source.MinExclusive, FacetMinExclusive, &facets.MinExclusive},
-		{source.MaxInclusive, FacetMaxInclusive, &facets.MaxInclusive},
-		{source.MaxExclusive, FacetMaxExclusive, &facets.MaxExclusive},
-	} {
-		if !bound.text.Present {
-			continue
-		}
-		literal, err := b.AdmitBound(spec.Base, bound.facet, bound.text.Lexical)
-		if err != nil {
-			return TypeSpec{}, err
-		}
-		*bound.into = literal
+	var err error
+	if facets.MinInclusive, err = admitBoundText(b, spec.Base, FacetMinInclusive, source.MinInclusive); err != nil {
+		return TypeSpec{}, err
+	}
+	if facets.MinExclusive, err = admitBoundText(b, spec.Base, FacetMinExclusive, source.MinExclusive); err != nil {
+		return TypeSpec{}, err
+	}
+	if facets.MaxInclusive, err = admitBoundText(b, spec.Base, FacetMaxInclusive, source.MaxInclusive); err != nil {
+		return TypeSpec{}, err
+	}
+	if facets.MaxExclusive, err = admitBoundText(b, spec.Base, FacetMaxExclusive, source.MaxExclusive); err != nil {
+		return TypeSpec{}, err
+	}
+	if len(source.Enumeration) != 0 {
+		facets.Enumeration = make([]EnumerationLiteral, 0, len(source.Enumeration))
 	}
 	for _, text := range source.Enumeration {
 		literal, err := b.AdmitEnumeration(spec.Base, text.Lexical, text.Resolver)
@@ -102,6 +99,15 @@ func AdmitText(b *Builder, spec TypeText) (TypeSpec, error) {
 		facets.Enumeration = append(facets.Enumeration, literal)
 	}
 	return TypeSpec{Union: spec.Union, Facets: facets, Base: spec.Base, ListItem: spec.ListItem}, nil
+}
+
+// admitBoundText admits text for facet against base, or returns the absent
+// bound when text is not present.
+func admitBoundText(b *Builder, base TypeID, facet FacetMask, text BoundText) (BoundLiteral, error) {
+	if !text.Present {
+		return BoundLiteral{}, nil
+	}
+	return b.AdmitBound(base, facet, text.Lexical)
 }
 
 func (f *FacetText) declaresLiteral() bool {

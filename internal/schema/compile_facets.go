@@ -5,6 +5,7 @@ import (
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xsdregex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -14,7 +15,7 @@ import (
 // against the base (AdmitBound, AdmitEnumeration); effective inheritance, bound
 // ordering, and fixed-facet derivation are owned by value.Builder.Complete.
 func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft, base SimpleTypeID) error {
-	state := compiledFacetState{unavailable: c.rt.simpleTypeUnavailable[base]}
+	state := compiledFacetState{restriction: parent, unavailable: c.rt.simpleTypeUnavailable[base]}
 	for child := range parent.xsdChildren() {
 		if !isFacetLocal(child.local) {
 			continue
@@ -42,6 +43,8 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 }
 
 type compiledFacetState struct {
+	// restriction is the element whose facet children the state compiles.
+	restriction      *schemaNode
 	valueEnumeration []value.EnumerationLiteral
 	valuePatterns    []*value.Pattern
 	stepFacets       value.FacetMask
@@ -53,7 +56,7 @@ type compiledFacetState struct {
 
 func (s *compiledFacetState) apply(st *simpleTypeDraft) {
 	if len(s.valueEnumeration) != 0 {
-		st.spec.Facets.Enumeration = slices.Clone(s.valueEnumeration)
+		st.spec.Facets.Enumeration = s.valueEnumeration
 	}
 	if len(s.valuePatterns) != 0 {
 		// Patterns declared by one restriction step form one OR group. The
@@ -117,8 +120,23 @@ func (c *compiler) compileEnumerationFacet(child *schemaNode, literalType Simple
 	if err != nil {
 		return withSchemaCompileLocation(child, err)
 	}
+	if state.valueEnumeration == nil {
+		state.valueEnumeration = make([]value.EnumerationLiteral, 0, enumerationFacets(state.restriction))
+	}
 	state.valueEnumeration = append(state.valueEnumeration, literal)
 	return nil
+}
+
+// enumerationFacets returns the number of enumeration facets restriction
+// declares, the capacity that holds its admitted literals without growing.
+func enumerationFacets(restriction *schemaNode) int {
+	count := 0
+	for child := range restriction.xsdChildren() {
+		if child.local == vocab.XSDFacetEnumeration {
+			count++
+		}
+	}
+	return count
 }
 
 // compilePatternFacet adds pattern, which the facet's start tag admitted, to

@@ -199,7 +199,7 @@ func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs N
 		return Value{}, err
 	}
 	return b.program.validateValueWithBudget(id, lexical, &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: &b.scratch, budget: &budget,
+		resolver: resolver, needs: needs, scratch: b.scratch, budget: &budget,
 	})
 }
 
@@ -219,7 +219,7 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 		needs:              NeedCanonical,
 		retainAllListItems: true,
 		enforceFacets:      true,
-		scratch:            &b.scratch,
+		scratch:            b.scratch,
 		work:               &budget,
 	}, &v)
 	if err != nil {
@@ -242,7 +242,11 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 	if key == nil {
 		return EnumerationLiteral{}, ErrMetadata
 	}
-	literal.key = string(key)
+	if len(key) > len(literal.shortKey) {
+		literal.longKey = string(key)
+		return literal, nil
+	}
+	literal.shortKeyBytes = uint8(copy(literal.shortKey[:], key)) //nolint:gosec // copy returns at most enumerationInlineKeyBytes.
 	return literal, nil
 }
 
@@ -279,12 +283,12 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 		return BoundLiteral{}, facetFailure(msgOrderedAtomicRequired)
 	}
 	var v parsedValue
-	normalized, err := p.eval(base, lexical, evalOptions{scratch: &b.scratch, work: &budget}, &v)
+	normalized, err := p.eval(base, lexical, evalOptions{scratch: b.scratch, work: &budget}, &v)
 	if err != nil {
 		return BoundLiteral{}, describeValueFailure(p, base, lexical, &v, err)
 	}
 	admission := newBoundAdmission(&t.facets, facet, &v.atom)
-	if err = admission.applyNonBound(&v, normalized, &b.scratch, &budget); err != nil {
+	if err = admission.applyNonBound(&v, normalized, b.scratch, &budget); err != nil {
 		checked := typeWithFacets(t, admission.nonBoundFacets())
 		return BoundLiteral{}, describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
@@ -296,7 +300,8 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 	if err != nil {
 		return BoundLiteral{}, err
 	}
-	return BoundLiteral{bound: &bound, admission: b.admission(base), lexicalBytes: len(lexical), facet: facet}, nil
+	bound.exclusive = facet&(FacetMinExclusive|FacetMaxExclusive) != 0
+	return BoundLiteral{bound: &[1]boundValue{bound}, admission: b.admission(base), lexicalBytes: len(lexical), facet: facet}, nil
 }
 
 // boundSide names the lower or upper bounds of a type.

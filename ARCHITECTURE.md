@@ -613,8 +613,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `Builder.AdmitEnumeration` or `Builder.AdmitBound` charges it. There is no
   uncharged evaluation path, so `MaxSchemaTotalPatternWork` bounds all
   compile-time pattern matching. The builder also owns the matcher storage
-  (`value.Scratch`) of those evaluations, sized by the largest pattern matched
-  and discarded with the builder, so a literal allocates none of its own. A
+  (`value.Scratch`) of those evaluations, created when it commits the first
+  type that declares a pattern, sized by the largest pattern matched and
+  discarded with the builder, so a literal allocates none of its own. A
   facet literal and a value constraint are each evaluated and charged once.
   Publication audits element and attribute value
   constraints structurally (shape, QName context, resolved-name proof
@@ -1847,8 +1848,19 @@ graph preserves these ownership rules:
   every compiler path made the first call; each literal's patterns were
   matched and charged twice; and the second evaluation needed a replayed name
   resolver, resolver callbacks inside `Complete`, a provisional type record
-  for them to read and a guard against a callback changing the builder. The
-  admitted literal costs one allocation per bound.
+  for them to read and a guard against a callback changing the builder. An
+  admitted bound costs one allocation, the record its completed type keeps,
+  and an admitted enumeration literal costs one only when its value key is
+  longer than the literal holds inline.
+- Holding admitted literals in storage the builder owns and releases (a slice
+  of bounds and a text arena for keys, with an epoch that refuses a stale
+  literal) was rejected: the builder cannot tell a literal its caller dropped
+  from one still awaiting its `Complete`, so a failed or abandoned
+  restriction would hold the storage until `Truncate`, and `Complete` would
+  still copy every bound out of it. A literal is a value instead: `Complete`
+  takes an admitted bound as the type's own entry, and the short keys of an
+  enumeration travel in their literals until the group copies them into one
+  string.
 - Folding bound-literal admission into `Builder.Complete` was rejected:
   bound and enumeration literal errors are located at their facet element,
   while Complete's errors name no facet and are located at the simple type, so

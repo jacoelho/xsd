@@ -20,28 +20,49 @@ type CardinalityFacet = facetCardinalityValue
 
 // EnumerationLiteral is an enumeration facet value that a Builder admitted
 // against a restriction base (Builder.AdmitEnumeration). Only Complete of a
-// restriction of that base, on that builder, accepts it. The zero value was
-// admitted against nothing.
+// restriction of that base, on that builder, accepts it, in any number of
+// restrictions. The zero value was admitted against nothing.
 type EnumerationLiteral struct {
 	// canonical is the literal's canonical text. It is also the equality key
 	// of a text literal: a non-list string, anyURI or base64Binary value.
 	canonical string
-	// key is appendEnumerationKey's encoding of any other literal.
-	key            string
-	admission      literalAdmission
-	lexicalBytes   int
-	listItems      uint32
+	// longKey is appendEnumerationKey's encoding of any other literal when it
+	// does not fit shortKey.
+	longKey      string
+	admission    literalAdmission
+	lexicalBytes int
+	listItems    uint32
+	// shortKey holds an encoding of at most enumerationInlineKeyBytes bytes,
+	// shortKeyBytes of them, so admitting such a literal allocates no key.
+	// newEnumerationGroup copies the short keys of a group into one string.
+	shortKey       [enumerationInlineKeyBytes]byte
+	shortKeyBytes  uint8
 	textKind       PrimitiveKind
 	text           bool
 	containsBase64 bool
 }
 
+// enumerationInlineKeyBytes is the longest value key an EnumerationLiteral
+// holds inline. It fits a decimal of 19 digits and a dateTime with a timezone
+// and microseconds.
+const enumerationInlineKeyBytes = 23
+
+// valueKeyBytes returns the length of the value key of a literal that is not
+// a text literal.
+func (l *EnumerationLiteral) valueKeyBytes() int {
+	return len(l.longKey) + int(l.shortKeyBytes)
+}
+
 // BoundLiteral is an ordered-bound facet value that a Builder admitted
 // against a restriction base for one facet (Builder.AdmitBound). Only
-// Complete of a restriction of that base, on that builder, accepts it, and
-// only in the field of that facet. The zero value is an absent bound.
+// Complete of a restriction of that base, on that builder, accepts it, in any
+// number of restrictions and only in the field of that facet. The zero value
+// is an absent bound.
 type BoundLiteral struct {
-	bound        *boundValue
+	// bound is the compiled bound in the storage a completed type keeps as
+	// its own entry of that side (compileBounds). Nothing writes it after
+	// admission, so every type completed with the literal shares it.
+	bound        *[1]boundValue
 	admission    literalAdmission
 	lexicalBytes int
 	facet        FacetMask
@@ -138,14 +159,16 @@ const (
 // names.
 type Builder struct {
 	program *Program
+	// scratch is the matcher storage of every evaluation the builder runs, so
+	// a literal allocates none of its own. It is nil until Complete commits a
+	// type that declares a pattern: a pattern reaches an evaluation only
+	// through the facets of a committed type, and builtins declare none.
+	scratch *Scratch
 	// forwardReferrer[i] is the lowest ID among the committed types below
 	// user type i that name it as base, list item or union member, or NoType,
 	// which is above every ID. A type above i that names it is removed with
 	// it, so only these can outlive a Truncate of i.
 	forwardReferrer []TypeID
-	// scratch is the matcher storage of every evaluation the builder runs, so
-	// a literal allocates none of its own.
-	scratch Scratch
 	// patternTotal is the only compile-time pattern account; every literal
 	// evaluation is charged to it.
 	patternTotal        PatternAccount
@@ -156,7 +179,7 @@ type Builder struct {
 	prepaidSlots        int
 	// issued counts every user-type ID Reserve has issued, including IDs
 	// Truncate removed, so removal never raises the MaxTypes headroom.
-	issued      uint64
+	issued      uint32
 	maxTypes    uint32
 	truncations uint32
 	maxDepth    uint16
@@ -205,7 +228,7 @@ func (b *Builder) Reserve() (TypeID, error) {
 	if !b.mutable() {
 		return NoType, ErrMetadata
 	}
-	if uint64(BuiltinTypeCount)+b.issued+1 > uint64(b.maxTypes) {
+	if uint64(BuiltinTypeCount)+uint64(b.issued)+1 > uint64(b.maxTypes) {
 		return NoType, ErrLimit
 	}
 	if b.prepaidSlots == 0 {
@@ -298,7 +321,7 @@ func (t *typeDef) referencesOnlyBelow(next TypeID) bool {
 // after a Truncate that removed a type, since the slots it counts would no
 // longer match the IDs issued.
 func (b *Builder) ReserveCapacity(userTypes int) error {
-	if !b.mutable() || userTypes < 0 || b.issued != uint64(len(b.program.types)) {
+	if !b.mutable() || userTypes < 0 || uint64(b.issued) != uint64(len(b.program.types)) {
 		return ErrMetadata
 	}
 	if b.maxTypes < uint32(BuiltinTypeCount) || uint64(userTypes) > uint64(b.maxTypes)-uint64(BuiltinTypeCount) {
@@ -357,6 +380,9 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	}
 	d.needsQName = b.program.typeNeedsQName(&d)
 	d.inputs = inputRequirements(&d)
+	if len(spec.Facets.Patterns) != 0 && b.scratch == nil {
+		b.scratch = new(Scratch)
+	}
 	b.program.types[i] = d
 	b.program.complete[i] = completionCommitted
 	b.storageUsed += charge + inherited
@@ -712,7 +738,7 @@ const enumerationLiteralBytes = uint64(96)
 func (e *storageEstimate) addLiterals(literals []EnumerationLiteral) bool {
 	for i := range literals {
 		literal := &literals[i]
-		key := len(literal.key)
+		key := literal.valueKeyBytes()
 		if literal.text {
 			key = len(literal.canonical)
 		}
@@ -931,17 +957,18 @@ func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 	}
 }
 
+// compileBounds takes the bounds of source as the own entries of a type. A
+// restriction step declares at most one bound of each side
+// (invalidBoundKinds), so a side's entries are the storage of its literal.
 func compileBounds(source FacetSpec, own *facetProgram) {
 	for _, entry := range source.bounds() {
 		if entry.literal.bound == nil {
 			continue
 		}
-		bound := *entry.literal.bound
-		bound.exclusive = entry.facet&(FacetMinExclusive|FacetMaxExclusive) != 0
 		if entry.facet&(FacetMinInclusive|FacetMinExclusive) != 0 {
-			own.lower = append(own.lower, bound)
+			own.lower = entry.literal.bound[:]
 		} else {
-			own.upper = append(own.upper, bound)
+			own.upper = entry.literal.bound[:]
 		}
 	}
 }
@@ -956,7 +983,7 @@ func compileEnumeration(source FacetSpec, own *facetProgram) {
 		own.enumItemLimit = max(own.enumItemLimit, literal.listItems)
 		own.enumBase64 = own.enumBase64 || literal.containsBase64
 	}
-	own.enumGroups = append(own.enumGroups, newEnumerationGroup(source.Enumeration))
+	own.enumGroups = []enumerationGroup{newEnumerationGroup(source.Enumeration)}
 }
 
 func mergeFacetPrograms(base, own facetProgram) facetProgram {
@@ -980,14 +1007,19 @@ func mergeFacetPrograms(base, own facetProgram) facetProgram {
 	return out
 }
 
-// concatExact returns base when own is empty, so a restriction that adds
-// nothing on a side shares its base's entries. Otherwise it returns a new
-// slice of exactly len(base)+len(own) entries, so the capacity that
-// inheritedFacetStorage charges is the capacity retained. Entries are never
-// appended into base, whose backing array other types share.
+// concatExact returns the entries of base followed by those of own, the
+// entries a type adds, which the caller holds in a slice without spare
+// capacity. It allocates only when both have entries: a restriction that adds
+// nothing on a side shares its base's entries, and one whose base has none
+// keeps its own. The result has no spare capacity either, so the capacity
+// that inheritedFacetStorage charges is the capacity retained. Entries are
+// never appended into base, whose backing array other types share.
 func concatExact[T any](base, own []T) []T {
 	if len(own) == 0 {
 		return base
+	}
+	if len(base) == 0 {
+		return own
 	}
 	out := make([]T, len(base)+len(own))
 	copy(out, base)
@@ -1146,10 +1178,13 @@ func validTypeSpecForm(spec TypeSpec) bool {
 	return forms == 1
 }
 
+// clonePatterns returns a copy of in that shares no slice with it and has no
+// spare capacity.
 func clonePatterns(in [][]*Pattern) [][]*Pattern {
 	out := make([][]*Pattern, len(in))
 	for i := range in {
-		out[i] = concatExact(nil, in[i])
+		out[i] = make([]*Pattern, len(in[i]))
+		copy(out[i], in[i])
 	}
 	return out
 }
