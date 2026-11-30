@@ -67,9 +67,6 @@ func TestReaderRejectsForeignHandlesWithoutConsumingTransitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reader.AbortStart(foreign); !errors.Is(err, errInvalidFrame) {
-		t.Fatalf("AbortStart with foreign handle = %v, want %v", err, errInvalidFrame)
-	}
 	_ = mustNextToken(t, &reader)
 	if err := reader.MatchEnd(foreign); !errors.Is(err, errInvalidFrame) {
 		t.Fatalf("MatchEnd with foreign handle = %v, want %v", err, errInvalidFrame)

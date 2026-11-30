@@ -479,7 +479,7 @@ func TestReaderRejectsDuplicateNamespaceDeclarationAndExpandedAlias(t *testing.T
 	}
 }
 
-func TestReaderAbortStartAndResetInvalidateFrames(t *testing.T) {
+func TestReaderResetInvalidatesFrames(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r xmlns:p="urn"><p:c/></r>`), Config{}); err != nil {
 		t.Fatal(err)
@@ -488,15 +488,6 @@ func TestReaderAbortStartAndResetInvalidateFrames(t *testing.T) {
 	frame, _, err := reader.Start()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if err := reader.AbortStart(frame); err != nil {
-		t.Fatal(err)
-	}
-	if reader.ns.depth() != 0 {
-		t.Fatalf("Depth after AbortStart = %d, want 0", reader.ns.depth())
-	}
-	if _, ok := reader.Lookup("p"); ok {
-		t.Fatal("AbortStart retained namespace binding")
 	}
 	if err := reader.Reset(strings.NewReader(`<new/>`), Config{}); err != nil {
 		t.Fatal(err)
@@ -959,40 +950,6 @@ func TestReaderRequiresExplicitTokenTransitions(t *testing.T) {
 	}
 }
 
-func TestReaderKeepsSyntaxFrameAfterAdvanceForRecovery(t *testing.T) {
-	var reader Reader
-	if err := reader.Reset(strings.NewReader(`<r><child/></r>`), Config{}); err != nil {
-		t.Fatal(err)
-	}
-	_ = mustNextToken(t, &reader)
-	rootFrame, _, err := reader.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if abortErr := reader.AbortStart(rootFrame); abortErr != nil {
-		t.Fatal(abortErr)
-	}
-	if reader.ns.depth() != 0 {
-		t.Fatalf("Depth after immediate AbortStart = %d, want 0", reader.ns.depth())
-	}
-
-	if resetErr := reader.Reset(strings.NewReader(`<r><child/></r>`), Config{}); resetErr != nil {
-		t.Fatal(resetErr)
-	}
-	_ = mustNextToken(t, &reader)
-	rootFrame, _, err = reader.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = mustNextToken(t, &reader)
-	if err := reader.AbortStart(rootFrame); !errors.Is(err, errInvalidFrame) {
-		t.Fatalf("AbortStart after advance = %v, want %v", err, errInvalidFrame)
-	}
-	if reader.ns.depth() != 1 {
-		t.Fatalf("Depth after semantic recovery frame = %d, want 1", reader.ns.depth())
-	}
-}
-
 func (r *Reader) endForTest(opaque Handle) error {
 	if err := r.MatchEnd(opaque); err != nil {
 		return err
@@ -1181,7 +1138,7 @@ func TestReaderStartLocationUsesAdmittedNamespacesAndTokenPosition(t *testing.T)
 }
 
 func TestReaderStartLocationRejectsUnavailableStart(t *testing.T) {
-	for _, state := range []string{"before admission", "failed admission", "advance", "abort", "reset", "detach"} {
+	for _, state := range []string{"before admission", "failed admission", "advance", "reset", "detach"} {
 		t.Run(state, func(t *testing.T) {
 			var reader Reader
 			input := `<root/>`
@@ -1193,7 +1150,7 @@ func TestReaderStartLocationRejectsUnavailableStart(t *testing.T) {
 			}
 			mustNextToken(t, &reader)
 			if state != "before admission" {
-				handle, _, err := reader.Start()
+				_, _, err := reader.Start()
 				if state == "failed admission" {
 					if err == nil {
 						t.Fatal("unbound prefix accepted")
@@ -1205,10 +1162,6 @@ func TestReaderStartLocationRejectsUnavailableStart(t *testing.T) {
 					switch state {
 					case "advance":
 						mustNextToken(t, &reader)
-					case "abort":
-						if err := reader.AbortStart(handle); err != nil {
-							t.Fatal(err)
-						}
 					case "reset":
 						if err := reader.Reset(strings.NewReader(`<other/>`), Config{}); err != nil {
 							t.Fatal(err)

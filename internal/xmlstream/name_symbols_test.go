@@ -371,12 +371,6 @@ func TestReaderHoldsNoStartSymbolsOutsideAnAdmittedStart(t *testing.T) {
 			admit(t, reader)
 			next(t, reader)
 		}},
-		{name: "after the start is aborted", document: document, leave: func(t *testing.T, reader *Reader) {
-			t.Helper()
-			if err := reader.AbortStart(admit(t, reader)); err != nil {
-				t.Fatalf("AbortStart() error = %v", err)
-			}
-		}},
 		{name: "after a start that fails with its own binding", document: `<r xmlns="urn:a" p:a="1"/>`, leave: failStart},
 		{name: "after a start that fails under its parent's binding", document: `<p:r xmlns:p="urn:a"><p:b q:a="1"/></p:r>`, leave: func(t *testing.T, reader *Reader) {
 			t.Helper()

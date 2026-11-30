@@ -418,7 +418,7 @@ func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
 		return a.readerError(err)
 	}
 	if err := a.appendNode(tok.Line, tok.Column); err != nil {
-		return a.abortStart(handle, err)
+		return err
 	}
 	startEvent := len(a.tape)
 	if len(a.stack) != 0 {
@@ -472,13 +472,6 @@ func (a *formatAnalysis) appendNode(line, col int) error {
 	}
 	a.nodes++
 	return nil
-}
-
-func (a *formatAnalysis) abortStart(frame xmlstream.Handle, err error) error {
-	if abortErr := a.reader.AbortStart(frame); abortErr != nil {
-		return errors.Join(err, abortErr)
-	}
-	return err
 }
 
 func (f *xmlFormatter) format() error {

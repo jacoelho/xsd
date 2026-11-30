@@ -90,35 +90,6 @@ func TestReaderPendingEndPreservesLexicalNameUntilInvalidation(t *testing.T) {
 	assertPublicationTokenZero(t, token)
 }
 
-func TestReaderAbortedStartRetainsItsSyntheticClosingName(t *testing.T) {
-	var reader Reader
-	if err := reader.Reset(strings.NewReader(`<root><child a="v"/></root>`), Config{}); err != nil {
-		t.Fatal(err)
-	}
-	mustNextToken(t, &reader)
-	parent, _, err := reader.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustNextToken(t, &reader)
-	child, _, err := reader.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if abortErr := reader.AbortStart(child); abortErr != nil {
-		t.Fatal(abortErr)
-	}
-	token := mustNextToken(t, &reader)
-	if token.End.Name != (xml.Name{Local: "child"}) {
-		t.Fatalf("end after abort = %+v", token)
-	}
-	err = reader.MatchEnd(parent)
-	if err == nil || !strings.Contains(err.Error(), `end element "child" does not match start element "root"`) || reader.ns.depth() != 1 {
-		t.Fatalf("match after abort = %v, depth %d", err, reader.ns.depth())
-	}
-	reader.Detach()
-}
-
 func TestReaderEndNamesRequireLexicalEquality(t *testing.T) {
 	for _, test := range []struct {
 		input, message string

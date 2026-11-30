@@ -30,7 +30,7 @@ type stackFrame struct {
 }
 
 // stack owns nested XML namespace frames. Every admitted start returns the
-// capability required to close or abort that exact frame.
+// capability required to close that exact frame.
 //
 // The bindings in store are authoritative and hold those of the open frames
 // in admission order. active and defaultHead are projections of the bindings
@@ -80,7 +80,7 @@ type frame struct {
 
 // Handle is an opaque capability for one admitted element. Only Reader.Start
 // can create a valid handle; Reader validates ownership and top-of-stack
-// position before any end or abort operation.
+// position before any end operation.
 type Handle struct {
 	frame frame
 }
@@ -182,15 +182,6 @@ func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
 		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.Prefix))
 	}
 	return errors.New("end element " + quoteLexical(end) + " does not match start element " + quoteLexical(current.lexical))
-}
-
-// Abort releases the identified top frame without validating a closing name.
-func (s *stack) Abort(frame frame) error {
-	if _, err := s.ownedTop(frame); err != nil {
-		return err
-	}
-	s.pop()
-	return nil
 }
 
 func (s *stack) ownedTop(frame frame) (*stackFrame, error) {

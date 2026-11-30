@@ -89,7 +89,7 @@ type pendingEvent struct {
 // current borrowed token. It is reusable only through Reset after the previous
 // input has reached EOF or has been detached. The pointer returned by Next and
 // its fields are borrowed and must be treated as read-only. They remain valid
-// through Start, MatchEnd, CommitEnd, and AbortStart; the next Next, Reset, or
+// through Start, MatchEnd, and CommitEnd; the next Next, Reset, or
 // Detach invalidates them. Start and end operations use the current token
 // owned by the Reader rather than caller-supplied token copies.
 type Reader struct {
@@ -226,9 +226,6 @@ func (r *Reader) Next() (*Token, error) {
 	if r.pending.kind == pendingEnd {
 		return nil, &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errPendingEnd}
 	}
-	// A start transaction is abortable only until the parser advances. Once
-	// the next token is requested the syntax frame remains authoritative for
-	// recovery, even if semantic state is discarded by the caller.
 	r.lastStartSerial = 0
 	r.parser.expectedEnd = r.ns.currentLexical()
 	err := r.parser.next(&r.token)
@@ -279,9 +276,8 @@ func positionedParserError(err error, line, column int) error {
 }
 
 // Start admits the current borrowed start token, expands its names in place,
-// and adds one frame to the namespace stack. The returned frame can be
-// aborted immediately if a consumer's semantic admission fails. After the
-// next call to Next the syntax frame remains committed for recovery.
+// and adds one frame to the namespace stack. The frame stays open until its
+// end tag, whatever the consumer decides about the element.
 func (r *Reader) Start() (Handle, xml.Name, error) {
 	if !r.active {
 		return Handle{}, xml.Name{}, &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errReaderState}
@@ -319,8 +315,7 @@ type StartLocation struct {
 }
 
 // StartLocation reads the current admitted start without changing reader state.
-// It is available after Start succeeds and until Next, AbortStart, Reset, or
-// Detach. Namespace expansion uses the still-active admitted frame.
+// It is available after Start succeeds and until Next, Reset, or Detach. Namespace expansion uses the still-active admitted frame.
 func (r *Reader) StartLocation() (StartLocation, error) {
 	if !r.active {
 		return StartLocation{}, &Error{misuse: true, Cause: errReaderState}
@@ -368,8 +363,8 @@ func (r *Reader) CommitEnd(opaque Handle) error {
 	f := opaque.frame
 	if r.pending.kind == pendingEnd && r.pending.matchedSerial != 0 &&
 		r.pending.matchedSerial == f.serial && r.ns.store == f.store {
-		// MatchEnd proved this exact top frame. Next, Start, and AbortStart
-		// cannot mutate it while an end is pending; Reset and Detach clear the
+		// MatchEnd proved this exact top frame. Next and Start cannot mutate
+		// it while an end is pending; Reset and Detach clear the
 		// pending capability. Matching it therefore proves this pop is valid.
 		r.ns.pop()
 		r.pending = pendingEvent{}
@@ -382,23 +377,6 @@ func (r *Reader) CommitEnd(opaque Handle) error {
 		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errInvalidFrame}
 	}
 	return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errPendingEnd}
-}
-
-// AbortStart rolls back the most recently admitted start and its namespace
-// bindings. It is valid only before the parser advances to the next token.
-func (r *Reader) AbortStart(opaque Handle) error {
-	f := opaque.frame
-	if !r.active || r.lastStartSerial == 0 || r.lastStartSerial != f.serial || r.ns.store != f.store {
-		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: errInvalidFrame}
-	}
-	if err := r.ns.Abort(f); err != nil {
-		return &Error{misuse: true, line: r.lastLine, column: r.lastColumn, Cause: err}
-	}
-	r.lastStartSerial = 0
-	if r.ns.depth() == 0 {
-		r.root = rootNotSeen
-	}
-	return nil
 }
 
 // ContentPos reports the source position of the current character-data

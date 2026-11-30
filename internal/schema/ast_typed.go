@@ -2,7 +2,6 @@ package schema
 
 import (
 	"encoding/xml"
-	"errors"
 	"io"
 	"strconv"
 
@@ -204,7 +203,7 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 	s.nodes++
 	syntax, err := s.startSyntax(start, line, col)
 	if err != nil {
-		return s.abortStart(namespaceFrame, err)
+		return err
 	}
 	frame := typedSchemaParseFrame{
 		name:      start.Name,
@@ -217,10 +216,7 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 		frame.placement = schemaElementPlacementOf(&syntax, parentName)
 		frame.content, frame.order = childContentFor(start.Name.Local, frame.placement, parentName)
 	}
-	if err := s.admitTypedFrame(frame, line, col); err != nil {
-		return s.abortStart(namespaceFrame, err)
-	}
-	return nil
+	return s.admitTypedFrame(frame, line, col)
 }
 
 func typedParentName(parent *typedSchemaParseFrame) xml.Name {
@@ -548,14 +544,4 @@ func (s *typedSchemaParseState) firstTextNode(t []byte) *schemaNode {
 		return nil
 	}
 	return frame.node
-}
-
-func (s *typedSchemaParseState) abortStart(frame xmlstream.Handle, cause error) error {
-	if cause == nil {
-		return nil
-	}
-	if abortErr := s.parser.AbortStart(frame); abortErr != nil {
-		return errors.Join(cause, abortErr)
-	}
-	return cause
 }
