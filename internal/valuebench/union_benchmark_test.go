@@ -51,7 +51,7 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	raw := []byte("value")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(unionID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch)); err != nil {
+		if _, err := program.ValidateBytes(unionID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
 			b.Fatal(err)
 		}
 	}

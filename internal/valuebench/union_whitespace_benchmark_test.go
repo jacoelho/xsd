@@ -70,7 +70,7 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 			failures := 0
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := program.Validate(id, test.lexical, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch)); err != nil {
+				if _, err := program.Validate(id, test.lexical, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
 					failures++
 				}
 			}

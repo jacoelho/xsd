@@ -17,7 +17,7 @@ func BenchmarkAuditBase64FixedEquality(b *testing.B) {
 				input = auditBase64Whitespace(canonical)
 			}
 			inputBytes := []byte(input)
-			literal, err := program.Validate(id, canonical, value.Resolver{}, value.NeedCanonical|value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
+			literal, err := program.Validate(id, canonical, value.Resolver{}, value.NeedCanonical|value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 			if err != nil {
 				b.Fatalf("fixed literal validation bytes=%d/%s: %v", payloadSize, spelling, err)
 			}
@@ -71,7 +71,7 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if _, err := warmupProgram.Validate(warmupID, literals[0].Lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch)); err != nil {
+				if _, err := warmupProgram.Validate(warmupID, literals[0].Lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
 					b.Fatalf("warmup validation: %v", err)
 				}
 				b.ResetTimer()
@@ -114,9 +114,9 @@ func auditBase64BuiltinProgram(tb testing.TB) (*value.Program, value.TypeID) {
 func validateBase64BenchmarkValue(program *value.Program, id value.TypeID, input string, inputBytes []byte, api string) (value.Value, error) {
 	const needs = value.NeedCanonical | value.NeedIdentity
 	if api == "bytes" {
-		return program.ValidateBytes(id, inputBytes, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
+		return program.ValidateBytes(id, inputBytes, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 	}
-	return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
+	return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 }
 
 func auditBase64LiteralTexts(payloadSize, groupSize int) []literalText {
