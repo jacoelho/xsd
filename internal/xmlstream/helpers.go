@@ -6,13 +6,9 @@ import (
 	"bytes"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 const (
-	xmlPrefix    = vocab.XMLPrefix
-	xmlVersion10 = vocab.XMLVersion10
-
 	maxRetainedSliceCap  = 4096
 	maxRetainedBufferCap = 1 << 20
 )

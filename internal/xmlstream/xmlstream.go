@@ -108,7 +108,7 @@ var (
 
 var (
 	doctypeDirective = []byte("DOCTYPE")
-	xmlPITarget      = []byte(xmlPrefix)
+	xmlPITarget      = []byte(vocab.XMLPrefix)
 )
 
 // parser tokenizes XML into borrowed stream tokens for Reader.
@@ -1385,7 +1385,7 @@ func validateXMLVersionAttribute(content []byte) ([]byte, error) {
 	if !isVersionNum(attr.Value) {
 		return nil, errors.New("invalid XML declaration version " + diagnostictext.Quote(attr.Value))
 	}
-	if attr.Value != xmlVersion10 {
+	if attr.Value != vocab.XMLVersion10 {
 		return nil, newUnsupportedXMLVersionError(attr.Value)
 	}
 	return attr.Rest, nil

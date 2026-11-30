@@ -131,14 +131,16 @@ func (p *parser) appendEntityReference(dst *[]byte) error {
 
 // DecodeEntityReferenceString validates and decodes one XML entity body.
 func DecodeEntityReferenceString(entity string) (rune, error) {
-	if value, ok := predefinedEntityString(entity); ok {
+	// The rules below only read body, so the compiler converts without
+	// copying and the string is decoded by the reader's own byte rules.
+	body := []byte(entity)
+	if value, ok := predefinedEntityBytes(body); ok {
 		return rune(value), nil
 	}
-	if entity == "" || entity[0] != '#' {
-		// Error path only; the conversion cost is irrelevant.
-		return 0, namedEntityError([]byte(entity))
+	if len(body) == 0 || body[0] != '#' {
+		return 0, namedEntityError(body)
 	}
-	r, ok := parseCharRefString(entity[1:])
+	r, ok := parseCharRef(body[1:])
 	if !ok {
 		return 0, fmt.Errorf("invalid character entity")
 	}
@@ -153,9 +155,6 @@ const (
 	predefinedQUOT uint32 = 'q'<<24 | 'u'<<16 | 'o'<<8 | 't'
 )
 
-// Keep one mapping for the five XML predefined names. The byte and string
-// callers build a fixed-width key without converting their input, so the
-// mapping remains authoritative without adding a parser-hot generic loop.
 func predefinedEntityBytes(entity []byte) (byte, bool) {
 	n := len(entity)
 	if n < 2 || n > 4 {
@@ -165,22 +164,6 @@ func predefinedEntityBytes(entity []byte) (byte, bool) {
 	for i := range n {
 		key = key<<8 | uint32(entity[i])
 	}
-	return predefinedEntityKey(key)
-}
-
-func predefinedEntityString(entity string) (byte, bool) {
-	n := len(entity)
-	if n < 2 || n > 4 {
-		return 0, false
-	}
-	var key uint32
-	for i := range n {
-		key = key<<8 | uint32(entity[i])
-	}
-	return predefinedEntityKey(key)
-}
-
-func predefinedEntityKey(key uint32) (byte, bool) {
 	switch key {
 	case predefinedLT:
 		return '<', true
@@ -279,42 +262,6 @@ func parseCharRef(s []byte) (rune, bool) {
 		return 0, false
 	}
 	return r, true
-}
-
-func parseCharRefString(s string) (rune, bool) {
-	s, base, ok := charRefStringDigits(s)
-	if !ok {
-		return 0, false
-	}
-	var v uint64
-	for i := range len(s) {
-		d, ok := charRefDigit(s[i], base)
-		if !ok {
-			return 0, false
-		}
-		v = v*uint64(base) + uint64(d)
-		if v > utf8.MaxRune {
-			return 0, false
-		}
-	}
-	r := rune(v)
-	if !utf8.ValidRune(r) || !lex.IsXMLChar(r) {
-		return 0, false
-	}
-	return r, true
-}
-
-func charRefStringDigits(s string) (string, byte, bool) {
-	if s == "" {
-		return "", 0, false
-	}
-	if s[0] != 'x' {
-		return s, 10, true
-	}
-	if len(s) == 1 {
-		return "", 0, false
-	}
-	return s[1:], 16, true
 }
 
 func charRefDigits(s []byte) ([]byte, byte, bool) {
