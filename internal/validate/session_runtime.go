@@ -510,6 +510,10 @@ func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col 
 	if !s.doc.identity.hasConstraints() {
 		return nil
 	}
+	return s.startConstrainedFrameIdentity(rn, f, line, col)
+}
+
+func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
 	return s.doc.identity.startElement(identityElementStart{
 		Name:    rn,
 		Element: f.Element,

@@ -188,6 +188,9 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 			return true, err
 		}
 	}
+	if !s.doc.identity.hasConstraints() {
+		return true, nil
+	}
 	return true, s.captureXSIAttributeIdentity(&evaluation, lexical)
 }
 
