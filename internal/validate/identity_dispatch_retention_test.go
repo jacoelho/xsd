@@ -12,13 +12,13 @@ import (
 func TestIdentityDispatchResetBoundsRetainedState(t *testing.T) {
 	t.Run("active slice at bound reset", func(t *testing.T) {
 		var evaluation identityEvaluation
-		evaluation.dispatch.activeByConstraint = map[xsdSchema.IdentityConstraintID][]identityActiveScope{
+		evaluation.activeByConstraint = map[xsdSchema.IdentityConstraintID][]identityActiveScope{
 			1: make([]identityActiveScope, 1, maxRetainedSliceCap),
 		}
 
-		evaluation.resetIdentityDispatch(maxRetainedMapLen, maxRetainedSliceCap)
+		evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
 
-		active, retained := evaluation.dispatch.activeByConstraint[1]
+		active, retained := evaluation.activeByConstraint[1]
 		if !retained || len(active) != 0 || cap(active) != maxRetainedSliceCap {
 			t.Fatalf("reset active slice: retained=%t len=%d cap=%d, want retained with len=0 cap=%d", retained, len(active), cap(active), maxRetainedSliceCap)
 		}
@@ -199,11 +199,11 @@ type identityDispatchRetentionState struct {
 
 func identityDispatchRetentionStateForTest(e *identityEvaluation) identityDispatchRetentionState {
 	state := identityDispatchRetentionState{
-		mapNil:      e.dispatch.activeByConstraint == nil,
-		mapLen:      len(e.dispatch.activeByConstraint),
-		selectorCap: cap(e.dispatch.selectorHits),
+		mapNil:      e.activeByConstraint == nil,
+		mapLen:      len(e.activeByConstraint),
+		selectorCap: cap(e.selectorHits),
 	}
-	for _, active := range e.dispatch.activeByConstraint {
+	for _, active := range e.activeByConstraint {
 		if cap(active) > state.activeCap {
 			state.activeCap = cap(active)
 		}

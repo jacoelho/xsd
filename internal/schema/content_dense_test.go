@@ -72,7 +72,7 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 			transition, status := rt.NextContent(st, ContentInput{Name: test.input}, &ContentScratch{})
 			kind, element := transition.Match()
 			if test.want == NoElement {
-				if status != ContentTransitionNoMatch || transition.IsPlanned() {
+				if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
 					t.Fatalf("missing QName = %+v/%v, want no match", transition, status)
 				}
 				return
@@ -109,7 +109,7 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	}
 	before := st
 	transition, status = rt.NextContent(st, input, &ContentScratch{})
-	if status != ContentTransitionNoMatch || transition.IsPlanned() || st != before {
+	if status != ContentTransitionNoMatch || transition != (ContentTransition{}) || st != before {
 		t.Fatalf("exhausted count = %+v/%v, want no match without mutation", st, status)
 	}
 	if rt.CompleteContent(st, &ContentScratch{}) != ContentCompletionComplete {
@@ -148,7 +148,7 @@ func TestDenseDFAExcludesWildcardAndAmbiguousRows(t *testing.T) {
 			}
 			if !ambiguous {
 				rt := contentContractSchema(build, reads)
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: WildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
 				transition, status := rt.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
 				kind, _ := transition.Match()
 				if status != contentTransitionMatched || kind != ContentMatchSkip {
@@ -175,7 +175,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 			elements := make([]elementDecl, 17)
 			for i, name := range expanded {
 				qname, _ := names.LookupQName("", name.Local)
-				elements[i] = elementDecl{Name: qname, Type: ComplexRef(0), SubstitutionGroupAffiliation: NoElement}
+				elements[i] = elementDecl{Name: qname, Type: complexRef(0), SubstitutionGroupAffiliation: NoElement}
 			}
 			elements[16].SubstitutionGroupAffiliation = 0
 			elements[16].Abstract = exclusion == "abstract"
@@ -203,7 +203,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 				if status != contentTransitionMatched || kind != ContentMatchDeclared || member != 16 {
 					t.Fatalf("substitution = %v/%v/%v, want actual member 16", status, kind, member)
 				}
-			} else if status != ContentTransitionNoMatch || transition.IsPlanned() {
+			} else if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
 				t.Fatalf("excluded substitution = %v/%v/%v", status, kind, member)
 			}
 		})
@@ -267,7 +267,7 @@ func TestPublishedMapIndexPreservesWildcardOrder(t *testing.T) {
 				}
 				build := contentContractBuildFor(names, model)
 				rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: WildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
 				transition, status := rt.NextContent(st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
 				kind, element := transition.Match()

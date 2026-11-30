@@ -6,14 +6,11 @@ import "slices"
 // typed facet literals are compiled.  Type shape is the source of truth for
 // facet applicability; the effective program is checked separately after
 // inherited facet values are available.
-func validateFacetSource(spec typeDef, facets FacetSpec, own facetProgram, missing FacetMask) error {
+func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
 	if err := validateFacetShape(spec, own); err != nil {
 		return facetFailure(err.Error())
 	}
-	if missing&(FacetLength|FacetMinLength|FacetMaxLength|FacetTotalDigits|FacetFractionDigits) != 0 {
-		return ErrMetadata
-	}
-	if own.present&^allowedFacetMask(spec.variety, spec.primitive) != 0 {
+	if declared&^allowedFacetMask(spec.variety, spec.primitive) != 0 {
 		return errFacetNotAllowed
 	}
 	if facets.Fixed&(FacetPattern|FacetEnumeration) != 0 {
@@ -61,9 +58,6 @@ func allowedFacetMask(variety Variety, primitive PrimitiveKind) FacetMask {
 // values are compiled; keeping this step focused on inheritance avoids
 // repeating that validation while preserving its original error ordering.
 func deriveFacetProgram(derived, base typeDef, own facetProgram) (facetProgram, error) {
-	if err := validateTypeDerivation(derived.base, derived, base); err != nil {
-		return facetProgram{}, err
-	}
 	if err := validateWhitespaceDerivation(derived.whitespace, base.whitespace); err != nil {
 		return facetProgram{}, err
 	}
@@ -87,41 +81,6 @@ func deriveFacetProgram(derived, base typeDef, own facetProgram) (facetProgram, 
 		return facetProgram{}, err
 	}
 	return candidate, nil
-}
-
-// anySimpleType is the one XSD base whose restriction may choose the variety
-// and primitive family. Once a list, union, or atomic type exists, restriction
-// preserves its semantic value space and item/member structure.
-func validateTypeDerivation(baseID TypeID, derived, base typeDef) error {
-	// anySimpleType is the only XSD base whose restriction may choose a new
-	// variety and primitive family. Its lexical policy is intentionally broad.
-	if baseID == AnySimpleTypeID {
-		return nil
-	}
-	if derived.variety != base.variety || derived.primitive != base.primitive || derived.builtin != base.builtin {
-		return errRestrictionSemantics
-	}
-	return validateTypeShape(derived, base)
-}
-
-func validateTypeShape(derived, base typeDef) error {
-	switch base.variety { //nolint:exhaustive // default rejects varietyDiscarded.
-	case List:
-		if derived.listItem != base.listItem {
-			return errRestrictionListItem
-		}
-	case Union:
-		if !slices.Equal(derived.union, base.union) {
-			return errRestrictionUnionMembers
-		}
-	case Atomic:
-		if derived.listItem != NoType || len(derived.union) != 0 {
-			return errRestrictionAtomicShape
-		}
-	default:
-		return ErrMetadata
-	}
-	return nil
 }
 
 func validateWhitespaceDerivation(derived, base WhitespaceMode) error {
@@ -255,7 +214,7 @@ func compareDerivationBounds(derived, base boundValue) (orderedFacetRelation, bo
 	return compareTimePartial(unwrappedTime(derived), unwrappedTime(base)), true
 }
 
-func unwrappedTime(bound boundValue) TimeValue {
+func unwrappedTime(bound boundValue) timeValue {
 	time := bound.value.time
 	time.second += int(bound.timeDayOffset) * daySeconds
 	return time

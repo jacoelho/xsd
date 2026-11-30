@@ -17,10 +17,7 @@ func TestPublicationChecksCanonicalNotationConstructorEdges(t *testing.T) {
 			}
 			notation := value.BuiltinType(value.PrimitiveNotation)
 			stringType := value.BuiltinType(value.PrimitiveString)
-			typ := simpleTypeDraft{decl: simpleType{Name: name}, spec: value.TypeSpec{
-				Base: value.AnySimpleTypeID, Variety: variety, Primitive: value.PrimitiveString,
-				Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, ListItem: value.NoType,
-			}}
+			typ := simpleTypeDraft{decl: simpleType{Name: name}, spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType}}
 			if variety == value.List {
 				typ.spec.ListItem = notation
 			} else {

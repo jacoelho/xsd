@@ -33,20 +33,20 @@ func newKeepingFixture(t *testing.T) keepingFixture {
 		return id
 	}
 	f := keepingFixture{builder: b}
-	f.pattern = add(TypeSpec{Variety: Atomic, Primitive: PrimitiveString, Base: str, ListItem: NoType, Facets: FacetSpec{
+	f.pattern = add(TypeSpec{Base: str, ListItem: NoType, Facets: FacetSpec{
 		Patterns:    [][]*Pattern{{pattern}},
 		Enumeration: []LiteralSpec{{Lexical: "ab", Type: NoType}, {Lexical: "cd", Type: NoType}},
 	}})
-	f.base = add(TypeSpec{Variety: Atomic, Primitive: PrimitiveString, Base: str, ListItem: NoType, Facets: FacetSpec{
+	f.base = add(TypeSpec{Base: str, ListItem: NoType, Facets: FacetSpec{
 		MaxLength: CardinalityFacet{Value: 3, Present: true},
 	}})
-	f.derived = add(TypeSpec{Variety: Atomic, Primitive: PrimitiveString, Base: f.base, ListItem: NoType, Facets: FacetSpec{
+	f.derived = add(TypeSpec{Base: f.base, ListItem: NoType, Facets: FacetSpec{
 		MinLength: CardinalityFacet{Value: 2, Present: true},
 	}})
-	f.item = add(TypeSpec{Variety: Atomic, Primitive: PrimitiveDecimal, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType})
-	f.list = add(TypeSpec{Variety: List, ListItem: f.item, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType})
-	f.member = add(TypeSpec{Variety: Atomic, Primitive: PrimitiveDecimal, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType})
-	f.union = add(TypeSpec{Variety: Union, Union: []TypeID{f.member, str}, Whitespace: WhitespaceCollapse, WhitespacePresent: true, Base: NoType, ListItem: NoType})
+	f.item = add(TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.list = add(TypeSpec{ListItem: f.item, Base: NoType})
+	f.member = add(TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.union = add(TypeSpec{Union: []TypeID{f.member, str}, Base: NoType, ListItem: NoType})
 	return f
 }
 

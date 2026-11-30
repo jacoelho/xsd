@@ -88,13 +88,6 @@ func attributesOf(read []readSymbol) map[xml.Name]readSymbol {
 // attributes.
 func readSymbols(t *testing.T, reader *Reader, document string) []readSymbol {
 	t.Helper()
-	return readSymbolsAfter(t, reader, document, func() {})
-}
-
-// readSymbolsAfter is readSymbols with afterStart called once each start is
-// admitted, before its symbols are read.
-func readSymbolsAfter(t *testing.T, reader *Reader, document string, afterStart func()) []readSymbol {
-	t.Helper()
 	if err := reader.Reset(strings.NewReader(document), Config{}); err != nil {
 		t.Fatalf("Reset() error = %v", err)
 	}
@@ -118,7 +111,6 @@ func readSymbolsAfter(t *testing.T, reader *Reader, document string, afterStart 
 				t.Fatalf("Start() error = %v", err)
 			}
 			handles = append(handles, handle)
-			afterStart()
 			namespace, local := reader.StartSymbols()
 			read = append(read, readSymbol{name: name, namespace: namespace, local: local})
 			for i := range tok.Start.Attr {
@@ -149,30 +141,19 @@ func TestReaderSymbolsNameTheNamespaceInScopeAndTheLocalName(t *testing.T) {
 		{name: "one spelling as prefix, element and attribute", document: `<a:a xmlns:a="urn:a" a="1"><a xmlns="urn:b" a="2"/><b:a xmlns:b="urn:b" b:a="3"/></a:a>`},
 		{name: "two prefixes for one namespace", document: `<p:r xmlns:p="urn:a" xmlns:q="urn:a"><q:r/><p:r/></p:r>`},
 	}
-	check := func(t *testing.T, document string, publishContext bool) {
-		t.Helper()
-		symbols := newSpellingSymbols(1)
-		var reader Reader
-		reader.SetNameSymbols(symbols)
-		afterStart := func() {}
-		if publishContext {
-			afterStart = func() { _ = reader.Context() }
-		}
-		for _, read := range elementsOf(readSymbolsAfter(t, &reader, document, afterStart)) {
-			if want := symbols.NamespaceSymbol(read.name.Space); read.namespace != want {
-				t.Errorf("%s: namespace symbol = %d, want %d", read, read.namespace, want)
-			}
-			if want := symbols.LocalSymbol(read.name.Local); read.local != want {
-				t.Errorf("%s: local symbol = %d, want %d", read, read.local, want)
-			}
-		}
-	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			check(t, test.document, false)
-		})
-		t.Run(test.name+" with a context published at every start", func(t *testing.T) {
-			check(t, test.document, true)
+			symbols := newSpellingSymbols(1)
+			var reader Reader
+			reader.SetNameSymbols(symbols)
+			for _, read := range elementsOf(readSymbols(t, &reader, test.document)) {
+				if want := symbols.NamespaceSymbol(read.name.Space); read.namespace != want {
+					t.Errorf("%s: namespace symbol = %d, want %d", read, read.namespace, want)
+				}
+				if want := symbols.LocalSymbol(read.name.Local); read.local != want {
+					t.Errorf("%s: local symbol = %d, want %d", read, read.local, want)
+				}
+			}
 		})
 	}
 }
@@ -183,43 +164,34 @@ func TestReaderAttributeSymbols(t *testing.T) {
 		xmlNS    = "http://www.w3.org/XML/1998/namespace"
 		xmlnsNS  = "http://www.w3.org/2000/xmlns/"
 	)
-	check := func(t *testing.T, publishContext bool) {
-		t.Helper()
-		symbols := newSpellingSymbols(1)
-		var reader Reader
-		reader.SetNameSymbols(symbols)
-		afterStart := func() {}
-		if publishContext {
-			afterStart = func() { _ = reader.Context() }
-		}
-		got := attributesOf(readSymbolsAfter(t, &reader, document, afterStart))
+	symbols := newSpellingSymbols(1)
+	var reader Reader
+	reader.SetNameSymbols(symbols)
+	got := attributesOf(readSymbols(t, &reader, document))
 
-		none := symbols.NamespaceSymbol("")
-		want := map[xml.Name][2]uint32{
-			{Local: "a"}:                     {none, symbols.LocalSymbol("a")},
-			{Local: "r"}:                     {none, symbols.LocalSymbol("r")},
-			{Local: "c"}:                     {none, symbols.LocalSymbol("c")},
-			{Space: "urn:b", Local: "a"}:     {0, symbols.LocalSymbol("a")},
-			{Space: xmlNS, Local: "lang"}:    {0, symbols.LocalSymbol("lang")},
-			{Space: xmlnsNS, Local: "xmlns"}: {0, symbols.LocalSymbol("xmlns")},
-			{Space: xmlnsNS, Local: "p"}:     {0, symbols.LocalSymbol("p")},
+	none := symbols.NamespaceSymbol("")
+	want := map[xml.Name][2]uint32{
+		{Local: "a"}:                     {none, symbols.LocalSymbol("a")},
+		{Local: "r"}:                     {none, symbols.LocalSymbol("r")},
+		{Local: "c"}:                     {none, symbols.LocalSymbol("c")},
+		{Space: "urn:b", Local: "a"}:     {0, symbols.LocalSymbol("a")},
+		{Space: xmlNS, Local: "lang"}:    {0, symbols.LocalSymbol("lang")},
+		{Space: xmlnsNS, Local: "xmlns"}: {0, symbols.LocalSymbol("xmlns")},
+		{Space: xmlnsNS, Local: "p"}:     {0, symbols.LocalSymbol("p")},
+	}
+	for name, pair := range want {
+		read, ok := got[name]
+		if !ok {
+			t.Errorf("attribute {%s}%s was not read", name.Space, name.Local)
+			continue
 		}
-		for name, pair := range want {
-			read, ok := got[name]
-			if !ok {
-				t.Errorf("attribute {%s}%s was not read", name.Space, name.Local)
-				continue
-			}
-			if symbols := [2]uint32{read.namespace, read.local}; symbols != pair {
-				t.Errorf("%s: symbols = %v, want %v", read, symbols, pair)
-			}
-		}
-		if len(got) != len(want) {
-			t.Errorf("attributes read = %d, want %d", len(got), len(want))
+		if symbols := [2]uint32{read.namespace, read.local}; symbols != pair {
+			t.Errorf("%s: symbols = %v, want %v", read, symbols, pair)
 		}
 	}
-	t.Run("plain", func(t *testing.T) { check(t, false) })
-	t.Run("with a context published at every start", func(t *testing.T) { check(t, true) })
+	if len(got) != len(want) {
+		t.Errorf("attributes read = %d, want %d", len(got), len(want))
+	}
 }
 
 func TestReaderHoldsNoSymbolForNamesItDoesNotCacheOrBind(t *testing.T) {
@@ -399,22 +371,15 @@ func TestReaderHoldsNoStartSymbolsOutsideAnAdmittedStart(t *testing.T) {
 			admit(t, reader)
 			next(t, reader)
 		}},
-		{name: "after the start is aborted", document: document, leave: func(t *testing.T, reader *Reader) {
-			t.Helper()
-			if err := reader.AbortStart(admit(t, reader)); err != nil {
-				t.Fatalf("AbortStart() error = %v", err)
-			}
-		}},
 		{name: "after a start that fails with its own binding", document: `<r xmlns="urn:a" p:a="1"/>`, leave: failStart},
 		{name: "after a start that fails under its parent's binding", document: `<p:r xmlns:p="urn:a"><p:b q:a="1"/></p:r>`, leave: func(t *testing.T, reader *Reader) {
 			t.Helper()
 			admit(t, reader)
 			failStart(t, reader)
 		}},
-		{name: "after Reset once a context was published", document: document, leave: func(t *testing.T, reader *Reader) {
+		{name: "after Reset", document: document, leave: func(t *testing.T, reader *Reader) {
 			t.Helper()
 			admit(t, reader)
-			_ = reader.Context()
 			if err := reader.Reset(strings.NewReader(document), Config{}); err != nil {
 				t.Fatalf("Reset() error = %v", err)
 			}

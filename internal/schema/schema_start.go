@@ -1,13 +1,5 @@
 package schema
 
-type simpleTypeAvailability uint8
-
-const (
-	simpleTypeAvailabilityInvalid simpleTypeAvailability = iota
-	simpleTypeAvailabilityAvailable
-	simpleTypeAvailabilityUnavailable
-)
-
 // AnyTypeStart returns the start of an element assessed by xs:anyType under no
 // declaration, as an element the schema does not declare is.
 func (rt *Schema) AnyTypeStart() TypeStart {
@@ -83,11 +75,11 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 		},
 	}
 	if textType, simple := read.simpleContent(); simple {
-		availability, present, valid := rt.simpleTypeAvailability(textType)
-		if !valid || !present {
+		unavailable, ok := rt.SimpleTypeUnavailable(textType)
+		if !ok {
 			return false
 		}
-		start.Info.Unavailable = availability == simpleTypeAvailabilityUnavailable
+		start.Info.Unavailable = unavailable
 		start.Frame.SimpleContent = textType
 	}
 	// An invalid set stays incomplete, so attribute validation reports it.
@@ -98,7 +90,7 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 }
 
 func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constrained bool, start *TypeStart) bool {
-	availability, _, valid := rt.simpleTypeAvailability(id)
+	unavailable, valid := rt.SimpleTypeUnavailable(id)
 	if !valid {
 		return false
 	}
@@ -108,7 +100,7 @@ func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constraine
 	}
 	*start = TypeStart{
 		Type: typ,
-		Info: TypeInfo{Unavailable: availability == simpleTypeAvailabilityUnavailable},
+		Info: TypeInfo{Unavailable: unavailable},
 		Frame: ElementFrameRead{
 			SimpleContent: id,
 			TextContent:   ElementTextContent{kind: contentSimple, fixed: fixed, constrained: constrained},
@@ -117,11 +109,6 @@ func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constraine
 		EmptyAttributesComplete: true,
 	}
 	return true
-}
-
-// Type returns the global type for name.
-func (rt *Schema) Type(name QName) (TypeID, bool) {
-	return rt.GlobalType(name)
 }
 
 // GlobalType returns the global type declaration for name.
@@ -139,21 +126,13 @@ func (rt *Schema) Namespace(id namespaceID) string {
 	return rt.program.Names.Namespace(id)
 }
 
-func (rt *Schema) simpleTypeAvailability(id SimpleTypeID) (availability simpleTypeAvailability, present, valid bool) {
-	if rt == nil || rt.program.Value == nil || !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
-		return simpleTypeAvailabilityInvalid, false, false
-	}
-	if rt.program.SimpleTypeUnavailable[id] {
-		return simpleTypeAvailabilityUnavailable, true, true
-	}
-	return simpleTypeAvailabilityAvailable, true, true
-}
-
 // SimpleTypeUnavailable reports whether id contains an intentionally absent
 // schema subcomponent. ok is false only for invalid published metadata.
 func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
-	availability, _, ok := rt.simpleTypeAvailability(id)
-	return availability == simpleTypeAvailabilityUnavailable, ok
+	if rt == nil || rt.program.Value == nil || !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
+		return false, false
+	}
+	return rt.program.SimpleTypeUnavailable[id], true
 }
 
 // TypeDerivationWithScratch reports how derived derives from base while reusing

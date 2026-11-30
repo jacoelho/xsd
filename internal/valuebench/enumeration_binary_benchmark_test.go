@@ -133,9 +133,7 @@ func BenchmarkAuditStringEnumerationCompile(b *testing.B) {
 						b.Fatalf("Reserve() error = %v", reserveErr)
 					}
 					if err := builder.Complete(reservedID, valuepkg.TypeSpec{
-						Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-						Whitespace: valuepkg.WhitespacePreserve, WhitespacePresent: true,
-						Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+						Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
 						Facets: valuepkg.FacetSpec{Enumeration: literals},
 					}); err != nil {
 						b.Fatal(err)
@@ -158,9 +156,7 @@ func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*valu
 		tb.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-		Whitespace: valuepkg.WhitespacePreserve, WhitespacePresent: true,
-		Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+		Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{Enumeration: auditStringLiteralSpecs(values)},
 	})
 	if err != nil {
@@ -187,9 +183,7 @@ func auditBase64EnumerationProgram(tb testing.TB, payloadSize, groupSize int) (*
 		tb.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveBase64Binary,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-		Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+		Base: valuepkg.BuiltinType(valuepkg.PrimitiveBase64Binary), ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{Enumeration: literals},
 	})
 	if err != nil {

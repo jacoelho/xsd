@@ -12,7 +12,7 @@ func TestIdentityEvaluationUsesCompiledDispatchForSelectorAndFields(t *testing.T
 	t.Parallel()
 
 	fixture := compiledIdentityRuntimeForTest(t)
-	evaluation := newIdentityEvaluation(fixture.rt, identityLimits{})
+	evaluation := newIdentityEvaluationForTest(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
 		Context: identityTestContext("/root", 1, 1),
 		Name:    fixture.elemName,

@@ -1,0 +1,33 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:attribute name="a" type="xs:string"/>
+  <xs:attribute name="b" type="xs:int" fixed="1"/>
+  <xs:element name="pa"><xs:complexType><xs:sequence>
+    <xs:element name="c"><xs:complexType>
+      <xs:attribute name="a" type="xs:string"/>
+      <xs:attribute name="b" type="xs:int" fixed="1"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:unique name="UA"><xs:selector xpath="c"/><xs:field xpath="@a|@b"/></xs:unique>
+  </xs:element>
+  <xs:element name="pw"><xs:complexType><xs:sequence>
+    <xs:element name="c"><xs:complexType><xs:anyAttribute processContents="strict"/></xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:unique name="UW"><xs:selector xpath="c"/><xs:field xpath="@a|@b"/></xs:unique>
+  </xs:element>
+  <xs:element name="pe"><xs:complexType><xs:sequence>
+    <xs:element name="c"><xs:complexType><xs:sequence>
+      <xs:element name="e" type="xs:string" minOccurs="0"/>
+      <xs:element name="f" type="xs:int" fixed="1" minOccurs="0"/>
+    </xs:sequence></xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:unique name="UE"><xs:selector xpath="c"/><xs:field xpath="e|f"/></xs:unique>
+  </xs:element>
+  <xs:element name="ps"><xs:complexType><xs:sequence>
+    <xs:element name="c"><xs:complexType>
+      <xs:attribute name="a" type="xs:string"/>
+      <xs:attribute name="b" type="xs:string" fixed="x"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:unique name="US"><xs:selector xpath="c"/><xs:field xpath="@a|@b"/></xs:unique>
+  </xs:element>
+</xs:schema>

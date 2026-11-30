@@ -63,8 +63,8 @@ func TestBitsetMatchWorkAccounting(t *testing.T) {
 
 func assertMatchLimitError(t *testing.T, err error, what string) {
 	t.Helper()
-	failure, ok := errors.AsType[*Error](err)
-	if !ok || *failure != (Error{Kind: ErrorLimit, Offset: -1, What: what}) {
+	failure, ok := errors.AsType[*patternError](err)
+	if !ok || *failure != (patternError{Kind: errorLimit, Offset: -1, What: reason(what)}) {
 		t.Fatalf("error = %v, want limit %q at offset -1", err, what)
 	}
 }
@@ -150,3 +150,17 @@ func TestPatternConcurrentMatchesUseIndependentScratch(t *testing.T) {
 }
 
 var unlimitedWork = MatchOptions{MaxWork: math.MaxUint64}
+
+func TestCorruptedMachineIsAnInternalFailure(t *testing.T) {
+	t.Parallel()
+	pattern := mustCompile(t, `(a|b)*a(a|b){70}`)
+	if modeName(pattern) != "general" {
+		t.Fatalf("runner = %s, want general", modeName(pattern))
+	}
+	pattern.states[pattern.start] = instruction{kind: instructionSplit, out: -1, out1: -1}
+	matched, _, err := pattern.MatchStringWithScratch("ab", unlimitedWork, &Scratch{})
+	failure, ok := errors.AsType[*patternError](err)
+	if matched || !ok || failure.Kind != errorInternal || !IsInternal(err) || IsLimit(err) {
+		t.Fatalf("corrupted machine error = %v, want an internal failure", err)
+	}
+}

@@ -14,31 +14,22 @@ func TestIdentityConstraintKindForLocal(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name        string
-		local       string
-		want        IdentityKind
-		wantMessage string
+		name  string
+		local string
+		want  IdentityKind
 	}{
 		{name: "key", local: vocab.XSDElemKey, want: IdentityKey},
 		{name: "unique", local: vocab.XSDElemUnique, want: IdentityUnique},
 		{name: "keyref", local: vocab.XSDElemKeyref, want: IdentityKeyRef},
-		{name: "invalid", local: "selector", wantMessage: "invalid identity constraint \"selector\""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			got, err := identityConstraintKindForLocal(tt.local)
-			if tt.wantMessage == "" {
-				if err != nil {
-					t.Fatalf("IdentityConstraintKindForLocal() error = %v", err)
-				}
-				if got != tt.want {
-					t.Fatalf("IdentityConstraintKindForLocal() = %v, want %v", got, tt.want)
-				}
-				return
+			if err != nil || got != tt.want {
+				t.Fatalf("identityConstraintKindForLocal(%q) = %v, %v, want %v", tt.local, got, err, tt.want)
 			}
-			expectSchemaIdentityMessage(t, err, tt.wantMessage)
 		})
 	}
 }
@@ -192,19 +183,6 @@ func TestValidateIdentityReferences(t *testing.T) {
 			}
 			expectDiagnostic(t, err, tt.category, tt.code)
 		})
-	}
-}
-
-func expectSchemaIdentityMessage(t *testing.T, err error, message string) {
-	t.Helper()
-	diag, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok {
-		t.Fatalf("error = %T %[1]v, want xsderrors.Error", err)
-	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaIdentity || diag.Message() != message {
-		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)",
-			diag.Category(), diag.Code(), diag.Message(),
-			xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaIdentity, message)
 	}
 }
 

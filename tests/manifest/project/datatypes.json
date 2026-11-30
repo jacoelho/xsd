@@ -40664,6 +40664,7 @@
       },
       "schema": {
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "documents": [
           {
             "file": "corpus/project/datatypes/regex/conformance-invalid-unclosed-group/schema.xsd",
@@ -95702,6 +95703,2479 @@
         },
         {
           "file": "corpus/project/datatypes/unions/conformance-member-facets-on-collapsed-value/timezone-no-decimal.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/category-partition",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/category-partition",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charprop",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-ccesN"
+        ],
+        "description": "Category escapes partition the characters by their Unicode 17.0.0 general category, \\d is the Unicode 3.1 Nd set and \\w excludes U+023F. Covers a digit whose category changed after Unicode 3.1 (U+1369), a later digit the W3C suite pins (U+0BE6), a later digit it does not (U+07C0) and U+023F."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/category-partition/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+          "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "nd-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/nd-ethiopic-one.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "no-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/no-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "n-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/n-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "d-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/d-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "w-ethiopic-one",
+          "file": "corpus/project/datatypes/regex/category-partition/w-ethiopic-one.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "nd-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/nd-tamil-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "no-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/no-tamil-zero.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "n-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/n-tamil-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "d-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/d-tamil-zero.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "w-tamil-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/w-tamil-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "nd-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/nd-nko-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "n-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/n-nko-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "d-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/d-nko-zero.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "w-nko-zero",
+          "file": "corpus/project/datatypes/regex/category-partition/w-nko-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "l-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/l-u023f.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "ll-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/ll-u023f.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-054"
+            }
+          }
+        },
+        {
+          "testName": "cn-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/cn-u023f.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "c-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/c-u023f.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          }
+        },
+        {
+          "testName": "w-u023f",
+          "file": "corpus/project/datatypes/regex/category-partition/w-u023f.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins",
+            "clause": "the Unicode version of each escape in I-054 of docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-054"
+            },
+            "libxml2": {
+              "record": "I-054"
+            },
+            "xmlschema": {
+              "record": "I-054"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/nd-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/no-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/n-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/d-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-ethiopic-one.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/nd-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/no-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/n-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/d-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-tamil-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/nd-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/n-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/d-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-nko-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/l-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/ll-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/cn-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/c-u023f.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/category-partition/w-u023f.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/unions/qname-enumeration-fallback-member",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration"
+        ],
+        "description": "An enumeration literal on a restricted union takes the value of the first member type that validates it: a QName member whose pattern rejects p:item yields to xs:string, so the instance text p:item matches as a string without a prefix binding and p:other matches nothing.",
+        "package": "value",
+        "sourceFile": "tests/corpus/project/datatypes/unions/qname-enumeration-fallback-member/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/unions/qname-enumeration-fallback-member/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes",
+          "clause": "union-datatypes in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated-literal",
+          "file": "corpus/project/datatypes/unions/qname-enumeration-fallback-member/enumerated-literal.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "other-literal",
+          "file": "corpus/project/datatypes/unions/qname-enumeration-fallback-member/other-literal.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/unions/qname-enumeration-fallback-member/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/qname-enumeration-fallback-member/enumerated-literal.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/qname-enumeration-fallback-member/other-literal.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/list-restriction-replace",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#whiteSpace-valid-restriction"
+        ],
+        "description": "A restriction of a list type cannot set whiteSpace to replace: the whiteSpace of a list is collapse and a restriction cannot loosen it.",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/list-restriction-replace/schema.xsd"
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/list-restriction-replace/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#whiteSpace-valid-restriction",
+          "clause": "whiteSpace valid restriction clause 1 in XML Schema Part 2"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-038"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/list-restriction-replace/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/whitespace/simple-content-restriction-loosens-collapse",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-type",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#whiteSpace-valid-restriction"
+        ],
+        "description": "A simpleContent restriction cannot loosen the whiteSpace of its base content type: preserve over a base whose content type is xs:token is rejected.",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/whitespace/simple-content-restriction-loosens-collapse/schema.xsd"
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/whitespace/simple-content-restriction-loosens-collapse/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#whiteSpace-valid-restriction",
+          "clause": "whiteSpace valid restriction clause 1 in XML Schema Part 2"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-038"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/whitespace/simple-content-restriction-loosens-collapse/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/enumeration/attribute-consumer-token-normalization/small-group",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute"
+        ],
+        "description": "An attribute declared in an imported namespace and typed by a 2-literal token enumeration: the attribute value is collapsed before membership is decided, so a padded member is valid and a non-member is not.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/main.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/main.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "member",
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-member",
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/padded-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "nonmember",
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/nonmember.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/main.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/xlink.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/padded-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/small-group/nonmember.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/enumeration/attribute-consumer-token-normalization/large-group",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute"
+        ],
+        "description": "An attribute typed by a 12-literal token enumeration: the attribute value is collapsed before membership is decided, so a padded member is valid and a non-member is not.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/large-group/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/large-group/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "padded-member",
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/large-group/padded-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "nonmember",
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/large-group/nonmember.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/large-group/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/large-group/padded-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/attribute-consumer-token-normalization/large-group/nonmember.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-grammar-range-caret-endpoint",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-regex",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charclass",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#serange"
+        ],
+        "description": "An unescaped ^ that is not at the beginning of a positive character group is an ordinary character and may end a range: [A-^] matches U+0041 through U+005E, so both endpoints are valid and the adjacent U+0040 is not."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange",
+          "clause": "character range in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "positive-0",
+          "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/positive-0.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange",
+            "clause": "character range in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "positive-1",
+          "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/positive-1.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange",
+            "clause": "character range in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "opponent-0",
+          "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/opponent-0.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange",
+            "clause": "character range in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/positive-0.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/positive-1.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-grammar-range-caret-endpoint/opponent-0.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-high-class",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-class",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "[\\p{IsHighSurrogates}] names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-class/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-class/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-high-negated",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-negated",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "\\P{IsHighSurrogates} names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-negated/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-negated/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "[\\P{IsHighSurrogates}] names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-negated-class/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-low-class",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-class",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "[\\p{IsLowSurrogates}] names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-class/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-class/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-low-negated",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-negated",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "\\P{IsLowSurrogates} names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-negated/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-negated/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "[\\P{IsLowSurrogates}] names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-low-negated-class/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "\\p{IsHighPrivateUseSurrogates} names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "[\\p{IsHighPrivateUseSurrogates}] names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-class/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "\\P{IsHighPrivateUseSurrogates} names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charclassesc"
+        ],
+        "description": "[\\P{IsHighPrivateUseSurrogates}] names no block: the block table of Appendix F excludes the HighSurrogates, LowSurrogates and HighPrivateUseSurrogates blocks (I-034), in a positive or a complemented escape, as an atom or inside a character class."
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.facet",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+          "clause": "the block escape in XML Schema Part 2 Appendix F"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-034"
+          },
+          "xmlschema": {
+            "record": "I-034"
+          },
+          "libxml2": {
+            "record": "I-034"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-surrogate-block-high-private-use-negated-class/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/default-padded-zero",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/default-padded-zero/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-padded-zero/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-padded-zero/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-trailing-zeros/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-two-fraction-digits/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/default-three-fraction-digits/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-padded-zero/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-trailing-zeros/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-two-fraction-digits/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct",
+          "clause": "e-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/fixed-three-fraction-digits/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "clause": "enumeration valid restriction in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-padded-zero/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "clause": "enumeration valid restriction in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-trailing-zeros/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "clause": "enumeration valid restriction in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-two-fraction-digits/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits/schema.xsd",
+        "description": "totalDigits counts the digits of the decimal value, not of its literal, when the schema applies a restricted type to an element default, an element fixed value or an enumeration literal: leading and trailing zeros do not count, and a value with more significant digits than the bound is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-totalDigits-valid"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "clause": "enumeration valid restriction in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/digits/total-digits-schema-literals/enumeration-three-fraction-digits/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/facets/fixed-nearest-inherited-mininclusive",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/facets/fixed-nearest-inherited-mininclusive/schema.xsd",
+        "description": "A minInclusive facet fixed by an intermediate type is compared with that nearest declaration, not with the older unfixed value of its base: a derived type that repeats the fixed value is accepted.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dc-minInclusive",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#xr-minInclusive"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/facets/fixed-nearest-inherited-mininclusive/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dc-minInclusive",
+          "clause": "the {fixed} constraint of the minInclusive Schema Component (§4.3.10.1) in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/facets/fixed-nearest-inherited-mininclusive/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/facets/fixed-nearest-inherited-maxinclusive",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/facets/fixed-nearest-inherited-maxinclusive/schema.xsd",
+        "description": "A maxInclusive facet fixed by an intermediate type is compared with that nearest declaration, not with the older unfixed value of its base: a derived type that repeats the fixed value is accepted.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dc-maxInclusive",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#xr-maxInclusive"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/facets/fixed-nearest-inherited-maxinclusive/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dc-maxInclusive",
+          "clause": "the {fixed} constraint of the maxInclusive Schema Component (§4.3.7.1) in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/facets/fixed-nearest-inherited-maxinclusive/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/unions/enumeration-over-list-member",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/unions/enumeration-over-list-member/schema.xsd",
+        "description": "An enumeration over a union with a list member compares a list value with the enumeration literal item by item in the value space: 1 2 equals the literal 1.0 2.0, and 1 3 does not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#list-datatypes"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/unions/enumeration-over-list-member/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-list-value",
+          "file": "corpus/project/datatypes/unions/enumeration-over-list-member/equal-list-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "other-list-value",
+          "file": "corpus/project/datatypes/unions/enumeration-over-list-member/other-list-value.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/unions/enumeration-over-list-member/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/enumeration-over-list-member/equal-list-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/enumeration-over-list-member/other-list-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/unions/enumeration-preserves-string-member-whitespace",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/schema.xsd",
+        "description": "A union enumeration literal and the instance value are normalized by the member that validates them: the xs:string member preserves whitespace, so only the padded spelling equals the padded literal.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "clause": "§4.3.6 whiteSpace: union normalization is controlled by the member against which the union validates, then cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "padded-literal",
+          "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/padded-literal.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+            "clause": "§4.3.6 whiteSpace: union normalization is controlled by the member against which the union validates, then cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "unpadded-literal",
+          "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/unpadded-literal.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+            "clause": "§4.3.6 whiteSpace: union normalization is controlled by the member against which the union validates, then cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "padded-integer",
+          "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/padded-integer.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+            "clause": "§4.3.6 whiteSpace: union normalization is controlled by the member against which the union validates, then cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/padded-literal.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/unpadded-literal.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/unions/enumeration-preserves-string-member-whitespace/padded-integer.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/qname/constraint-union-declared-instance-scope/default",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/schema.xsd",
+        "description": "An element default that the declared union accepts as a string is read as a QName when xsi:type selects a QName type, with the namespace bindings of the instance: the prefix must be bound there, to the namespace the actual type's enumeration admits.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "bound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/bound-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "missing-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/missing-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "rebound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/rebound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/bound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/missing-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/default/rebound-prefix.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/qname/constraint-union-declared-instance-scope/fixed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/schema.xsd",
+        "description": "An element fixed that the declared union accepts as a string is read as a QName when xsi:type selects a QName type, with the namespace bindings of the instance: the prefix must be bound there, to the namespace the actual type's enumeration admits.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "bound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/bound-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "missing-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/missing-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "rebound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/rebound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/bound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/missing-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-union-declared-instance-scope/fixed/rebound-prefix.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/qname/constraint-spelling-unresolved-in-schema",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/schema.xsd",
+        "description": "A string default may spell a prefix the schema does not bind. The schema is valid and the default applies as a string; when xsi:type selects a QName type the instance must bind the prefix for the supplied default.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "declared-type",
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/declared-type.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "explicit-content-bound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/explicit-content-bound-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "supplied-bound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/supplied-bound-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "supplied-unbound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/supplied-unbound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/declared-type.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/explicit-content-bound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/supplied-bound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-spelling-unresolved-in-schema/supplied-unbound-prefix.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/qname/constraint-unprefixed-instance-default-namespace",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/schema.xsd",
+        "description": "An unprefixed QName value constraint applied under xsi:type takes the default namespace of the instance, not of the schema document: it matches the actual type's enumeration only where the instance default namespace is the one the enumeration names.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "same-default-namespace",
+          "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/same-default-namespace.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "other-default-namespace",
+          "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/other-default-namespace.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "no-default-namespace",
+          "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/no-default-namespace.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/same-default-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/other-default-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-unprefixed-instance-default-namespace/no-default-namespace.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/qname/constraint-identity-instance-expanded-name",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/schema.xsd",
+        "description": "A defaulted QName enters identity constraints with the expanded name its spelling has in the instance scope, under the declared type and under an xsi:type restriction of it: a keyref matches the instance expanded name and not the one the schema document would give.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "declared-type-instance-name",
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/declared-type-instance-name.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-013"
+            },
+            "dotnet": {
+              "record": "I-013"
+            }
+          }
+        },
+        {
+          "testName": "declared-type-schema-name",
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/declared-type-schema-name.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-013"
+            },
+            "dotnet": {
+              "record": "I-013"
+            }
+          }
+        },
+        {
+          "testName": "changed-type-instance-name",
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/changed-type-instance-name.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-013"
+            }
+          }
+        },
+        {
+          "testName": "changed-type-schema-name",
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/changed-type-schema-name.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-013"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/declared-type-instance-name.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/declared-type-schema-name.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/changed-type-instance-name.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-identity-instance-expanded-name/changed-type-schema-name.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/qname/constraint-implicit-anytype-instance-scope",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/schema.xsd",
+        "description": "A default on an element of the implicit ur-type is read as a QName when xsi:type selects a QName type, with the namespace bindings of the instance.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "bound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/bound-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "missing-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/missing-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "rebound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/rebound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/bound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/missing-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-implicit-anytype-instance-scope/rebound-prefix.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/qname/constraint-list-instance-scope",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/qname/constraint-list-instance-scope/schema.xsd",
+        "description": "Each item of a defaulted QName list is resolved with the namespace bindings of the instance when the default is applied under xsi:type.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#list-datatypes"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "bound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/bound-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "missing-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/missing-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        },
+        {
+          "testName": "rebound-prefix",
+          "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/rebound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/bound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/missing-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/qname/constraint-list-instance-scope/rebound-prefix.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/notation/constraint-instance-scope",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/notation/constraint-instance-scope/schema.xsd",
+        "description": "A defaulted NOTATION value applied under xsi:type is resolved with the namespace bindings of the instance, and an explicit NOTATION value must still name an enumerated, declared notation.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NOTATION"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/notation/constraint-instance-scope/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+        }
+      },
+      "instances": [
+        {
+          "testName": "bound-prefix",
+          "file": "corpus/project/datatypes/notation/constraint-instance-scope/bound-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "explicit-undeclared-notation",
+          "file": "corpus/project/datatypes/notation/constraint-instance-scope/explicit-undeclared-notation.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "rebound-prefix",
+          "file": "corpus/project/datatypes/notation/constraint-instance-scope/rebound-prefix.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "I-013 in docs/spec/INTERPRETATIONS.md (an element value constraint applied under xsi:type resolves its QName spelling in instance scope)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/notation/constraint-instance-scope/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/notation/constraint-instance-scope/bound-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/notation/constraint-instance-scope/explicit-undeclared-notation.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/notation/constraint-instance-scope/rebound-prefix.xml",
           "role": "instance"
         }
       ]

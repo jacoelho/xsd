@@ -95,9 +95,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	}
 	assertUnavailable(builder, id)
 	spec := TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 	}
 	if completeErr := builder.Complete(id, spec); completeErr != nil {
 		t.Fatal(completeErr)
@@ -164,8 +162,6 @@ func TestBuilderTypeViewOwnsUnionCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completeErr := builder.Complete(id, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: NoType, ListItem: NoType,
 		Union: []TypeID{builtinBoolean, builtinDecimal},
 	}); completeErr != nil {
@@ -192,7 +188,7 @@ func TestBuilderTypeViewOwnsUnionCopy(t *testing.T) {
 
 func TestBuilderTypeViewReportsEffectiveEnumeration(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	base := NoType
+	base := BuiltinType(PrimitiveString)
 	for _, test := range []struct {
 		name   string
 		facets FacetSpec
@@ -208,8 +204,6 @@ func TestBuilderTypeViewReportsEffectiveEnumeration(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := builder.Complete(id, TypeSpec{
-				Variety: Atomic, Primitive: PrimitiveString,
-				Whitespace: WhitespacePreserve, WhitespacePresent: true,
 				Base: base, ListItem: NoType, Facets: test.facets,
 			}); err != nil {
 				t.Fatal(err)
@@ -251,52 +245,33 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 	types := make(map[string]TypeID)
 	for name, spec := range map[string]TypeSpec{
 		"derived": {
-			Variety:           Atomic,
-			Primitive:         PrimitiveString,
-			Base:              builtinString,
-			ListItem:          NoType,
-			WhitespacePresent: false,
+			Base:     builtinString,
+			ListItem: NoType,
 		},
 		"identity": {
-			Variety:   Atomic,
-			Primitive: PrimitiveString,
-			Builtin:   builtinNCNameLexical,
-			Base:      builtinID,
-			ListItem:  NoType,
+			Base:     builtinID,
+			ListItem: NoType,
 		},
 		"reference": {
-			Variety:   Atomic,
-			Primitive: PrimitiveString,
-			Builtin:   builtinNCNameLexical,
-			Base:      builtinIDREF,
-			ListItem:  NoType,
+			Base:     builtinIDREF,
+			ListItem: NoType,
 		},
 		"facet": {
-			Variety:           Atomic,
-			Primitive:         PrimitiveString,
-			Whitespace:        WhitespacePreserve,
-			WhitespacePresent: true,
-			Base:              NoType,
-			ListItem:          NoType,
+			Base:     BuiltinType(PrimitiveString),
+			ListItem: NoType,
 			Facets: FacetSpec{Enumeration: []LiteralSpec{{
 				Type:    NoType,
 				Lexical: "value",
 			}}},
 		},
 		"union": {
-			Variety:           Union,
-			Union:             []TypeID{builtinString, builtinInt},
-			Whitespace:        WhitespaceCollapse,
-			WhitespacePresent: true,
-			Base:              NoType,
-			ListItem:          NoType,
+			Union:    []TypeID{builtinString, builtinInt},
+			Base:     NoType,
+			ListItem: NoType,
 		},
 		"list": {
-			Variety:           List,
-			Whitespace:        WhitespaceCollapse,
-			WhitespacePresent: true,
-			Base:              NoType,
-			ListItem:          builtinString,
+			Base:     NoType,
+			ListItem: builtinString,
 		},
 	} {
 		id, err := builder.Reserve()
@@ -315,7 +290,7 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 		tb.Fatalf("Reserve() error = %v", err)
 	}
 	if err = builder.Complete(inherited, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString, Base: types["facet"], ListItem: NoType,
+		Base: types["facet"], ListItem: NoType,
 	}); err != nil {
 		tb.Fatalf("Add(inherited facet) error = %v", err)
 	}
@@ -347,11 +322,11 @@ func TestBuilderUnionHasFacetsRequiresCompletionAndIncludesInheritance(t *testin
 			if constrained, available := builder.UnionHasFacets(id); available || constrained {
 				t.Fatalf("reserved union facets = %v, %v, want false, false", constrained, available)
 			}
-			if err := builder.Complete(id, TypeSpec{
-				Variety: Union, Base: base, ListItem: NoType,
-				Union: []TypeID{builtinInteger}, Facets: test.facets,
-				Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-			}); err != nil {
+			spec := TypeSpec{Base: base, ListItem: NoType, Facets: test.facets}
+			if base == NoType {
+				spec.Union = []TypeID{builtinInteger}
+			}
+			if err := builder.Complete(id, spec); err != nil {
 				t.Fatal(err)
 			}
 			if constrained, available := builder.UnionHasFacets(id); !available || constrained != test.want {

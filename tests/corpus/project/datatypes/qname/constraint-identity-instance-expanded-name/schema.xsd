@@ -1,0 +1,13 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p">
+  <xs:simpleType name="Actual"><xs:restriction base="xs:QName"/></xs:simpleType>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="source" type="xs:QName" default="p:x"/>
+      <xs:element name="ref"><xs:complexType>
+        <xs:attribute name="value" type="xs:QName" use="required"/>
+      </xs:complexType></xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:key name="sourceName"><xs:selector xpath="source"/><xs:field xpath="."/></xs:key>
+    <xs:keyref name="sourceRef" refer="sourceName"><xs:selector xpath="ref"/><xs:field xpath="@value"/></xs:keyref>
+  </xs:element>
+</xs:schema>

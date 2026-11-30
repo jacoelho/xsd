@@ -13,7 +13,7 @@ type identitySelectionCandidate struct {
 }
 
 // Scratch is rebuilt from pending selections for each value. It never becomes
-// another writer of selection membership or participates in start rollback.
+// another writer of selection membership.
 // It is pointer-free and proportional to admitted selections plus one bit per
 // admitted field slot; a collection without matches allocates no bitmap.
 type identityFieldDispatchScratch struct {

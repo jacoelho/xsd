@@ -99,25 +99,16 @@ func TestParseDerivationSet(t *testing.T) {
 	}
 }
 
-func TestParseDerivationAttrWithDefault(t *testing.T) {
+func TestAbsentDerivationAttributeTakesTheSchemaDefaultOfItsClass(t *testing.T) {
 	t.Parallel()
 
-	def := derivationBlockDefaultMask
-	got, err := parseDerivationAttrWithDefault(lexicalAttribute{}, def, complexTypeBlockDerivation())
-	if err != nil {
-		t.Fatalf("ParseDerivationAttrWithDefault(absent) error = %v", err)
+	allowed := complexTypeBlockDerivation().Allowed
+	if got, want := (optionalDerivation{}).or(derivationBlockDefaultMask, allowed), DerivationExtension|DerivationRestriction; got != want {
+		t.Fatalf("absent block = %08b, want %08b", got, want)
 	}
-	want := DerivationExtension | DerivationRestriction
-	if got != want {
-		t.Fatalf("ParseDerivationAttrWithDefault(absent) = %08b, want %08b", got, want)
-	}
-
-	got, err = parseDerivationAttrWithDefault(lexicalAttribute{Value: "extension", Present: true}, def, complexTypeBlockDerivation())
-	if err != nil {
-		t.Fatalf("ParseDerivationAttrWithDefault(present) error = %v", err)
-	}
-	if got != DerivationExtension {
-		t.Fatalf("ParseDerivationAttrWithDefault(present) = %08b, want extension", got)
+	present := optionalDerivation{Mask: DerivationExtension, Present: true}
+	if got := present.or(derivationBlockDefaultMask, allowed); got != DerivationExtension {
+		t.Fatalf("present block = %08b, want extension", got)
 	}
 }
 

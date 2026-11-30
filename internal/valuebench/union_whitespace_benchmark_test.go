@@ -35,9 +35,8 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 					b.Fatalf("Reserve() error = %v", err)
 				}
 				err = builder.Complete(collapsed, value.TypeSpec{
-					Variety: value.Atomic, Primitive: value.PrimitiveString,
-					Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-					Whitespace: whitespace, WhitespacePresent: true,
+					Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: whitespace, Present: true}},
+					Base:   value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
 				})
 				if err != nil {
 					b.Fatal(err)
@@ -57,10 +56,8 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 				b.Fatalf("Reserve() error = %v", err)
 			}
 			err = builder.Complete(id, value.TypeSpec{
-				Variety: value.Union, Primitive: value.PrimitiveString,
 				Union: members,
 				Base:  value.NoType, ListItem: value.NoType,
-				Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
 				Facets: facets,
 			})
 			if err != nil {

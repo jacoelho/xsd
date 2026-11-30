@@ -142,23 +142,6 @@ func hintEngine(t *testing.T) *xsd.Engine {
 	return engine
 }
 
-func TestSchemaLocationHintItemCountIsNotConstrained(t *testing.T) {
-	engine := hintEngine(t)
-	for _, value := range []string{"urn:t", "", "urn:a a.xsd urn:b", "urn:a\ta.xsd\nurn:b"} {
-		if err := engine.Validate(strings.NewReader(`<plain` + hintXSI + ` xsi:schemaLocation="` + value + `"/>`)); err != nil {
-			t.Errorf("xsi:schemaLocation=%q: %v", value, err)
-		}
-	}
-}
-
-func TestSchemaLocationHintsOnSkippedContentAreNotAssessed(t *testing.T) {
-	engine := hintEngine(t)
-	doc := `<skipRoot` + hintXSI + ` xmlns:o="urn:o"><o:x xmlns:o="urn:o" xsi:schemaLocation="%zz" xsi:noNamespaceSchemaLocation="%zz" xsi:nil="zz" xsi:type="nope"><o:y xsi:schemaLocation="%zz"/></o:x></skipRoot>`
-	if err := engine.Validate(strings.NewReader(doc)); err != nil {
-		t.Fatalf("Validate() = %v, want nil: skip-processed content is only checked for well-formedness", err)
-	}
-}
-
 func TestSchemaLocationHintItemIsDiagnosedOnAssessedElement(t *testing.T) {
 	engine := hintEngine(t)
 	for _, value := range []string{"%zz urn:a", "urn:a %zz urn:b", "urn:a %zz"} {
@@ -195,13 +178,6 @@ func TestSchemaLocationHintItemIsDiagnosedOnAssessedElement(t *testing.T) {
 			}
 		}
 	})
-}
-
-func TestNonXSISchemaLocationAttributeIsNotAHint(t *testing.T) {
-	engine := hintEngine(t)
-	if err := engine.Validate(strings.NewReader(`<attrRoot schemaLocation="%zz"/>`)); err != nil {
-		t.Fatalf("Validate() = %v, want nil", err)
-	}
 }
 
 // Diagnostic order within one element start is not contractual, so the

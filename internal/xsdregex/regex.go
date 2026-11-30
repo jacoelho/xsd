@@ -3,9 +3,9 @@
 //
 // It deliberately does not translate XSD syntax into a host regexp dialect.
 // XSD character sets (including subtraction) are normalized to immutable rune
-// ranges. Patterns compile to a bounded linear matcher or Thompson NFA, and
-// matching evaluates the chosen form with caller-owned scratch storage and
-// explicit work limits.
+// ranges. Each pattern compiles to the one matcher its text selects, as the
+// Pattern doc describes, and matching evaluates it with caller-owned scratch
+// storage and explicit work limits.
 package xsdregex
 
 import (
@@ -15,39 +15,54 @@ import (
 	"unicode/utf8"
 )
 
-// ErrorKind identifies a pattern compilation or matching failure.
-type ErrorKind uint8
+// errorKind identifies a pattern compilation or matching failure.
+type errorKind uint8
 
 const (
-	// ErrorSyntax indicates that a pattern is not valid XSD 1.0 syntax.
-	ErrorSyntax ErrorKind = iota + 1
-	// ErrorLimit indicates that an explicit resource limit was exceeded.
-	ErrorLimit
+	// errorSyntax indicates that a pattern is not valid XSD 1.0 syntax.
+	errorSyntax errorKind = iota + 1
+	// errorLimit indicates that an explicit resource limit was exceeded.
+	errorLimit
+	// errorInternal indicates a state Compile never builds: a defect of this
+	// package or of its caller, never of the pattern or the input.
+	errorInternal
 )
 
-// Error is returned for invalid patterns and bounded resource failures.
-type Error struct {
-	What   string
+// patternError is returned for invalid patterns and bounded resource failures.
+type patternError struct {
+	What   reason
 	Offset int
-	Kind   ErrorKind
+	Kind   errorKind
 }
+
+// reason is the text of a failure. Every reason is a constant, so an error
+// never carries text taken from the pattern: Offset locates the failure.
+type reason string
 
 const (
 	nilPatternError     = "nil pattern"
 	matchWorkLimitError = "match work limit exceeded"
 )
 
-func (e *Error) Error() string {
+func (e *patternError) Error() string {
 	if e.Offset >= 0 {
-		return fmt.Sprintf("xsdregex: %s at rune %d", e.What, e.Offset)
+		return fmt.Sprintf("xsdregex: %s at rune %d", string(e.What), e.Offset)
 	}
-	return "xsdregex: " + e.What
+	return "xsdregex: " + string(e.What)
 }
 
 // IsLimit reports whether err is a compile or match resource-limit error.
 func IsLimit(err error) bool {
-	var e *Error
-	return errors.As(err, &e) && e.Kind == ErrorLimit
+	var e *patternError
+	return errors.As(err, &e) && e.Kind == errorLimit
+}
+
+// IsInternal reports whether err is a defect of this package or of its
+// caller, such as a nil Pattern, and not a property of the pattern text or
+// the input. A match fails only with a limit or an internal error.
+func IsInternal(err error) bool {
+	var e *patternError
+	return errors.As(err, &e) && e.Kind == errorInternal
 }
 
 // compileLimits are the fixed structural bounds of one compiled pattern. They
@@ -102,7 +117,7 @@ var fixedCompileLimits = compileLimits{
 //     72*(runes+1)*tracked states, where a state inside a counted repeat is
 //     tracked once per iteration count it can hold.
 //
-// Zero admits no work: every match returns an ErrorLimit error. Work depends
+// Zero admits no work: every match fails with a limit error. Work depends
 // only on the pattern and the input.
 type MatchOptions struct {
 	MaxWork uint64
@@ -166,10 +181,10 @@ func Compile(source string) (*Pattern, error) {
 
 func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if uint64(len(source)) > options.patternBytes {
-		return nil, &Error{Kind: ErrorLimit, Offset: -1, What: "pattern exceeds byte limit"}
+		return nil, &patternError{Kind: errorLimit, Offset: -1, What: "pattern exceeds byte limit"}
 	}
 	if !utf8.ValidString(source) {
-		return nil, &Error{Kind: ErrorSyntax, Offset: -1, What: "pattern is not valid UTF-8"}
+		return nil, &patternError{Kind: errorSyntax, Offset: -1, What: "pattern is not valid UTF-8"}
 	}
 	p := parser{
 		source: []rune(source),
@@ -179,9 +194,9 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if err != nil {
 		return nil, err
 	}
-	atoms, isLinear := linearAtoms(root, options)
+	atoms, isLinear := linearAtoms(root)
 	if literal, ok := linearLiteral(atoms); isLinear && ok {
-		return &Pattern{source: source, linear: newLiteralPattern(atoms, literal), mode: modeLinear, retainedRanges: p.retainedRanges}, nil
+		return &Pattern{source: source, linear: newLiteralPattern(literal), mode: modeLinear}, nil
 	}
 	plan := newRepeatPlan(root, p.nodes)
 	table, steps, err := compileDFA(root, plan.unrolled, options)
@@ -242,10 +257,10 @@ func (p *Pattern) Source() string {
 // meaningful only when err is nil. Equal inputs report equal work.
 func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	if p == nil {
-		return false, 0, &Error{Kind: ErrorSyntax, Offset: -1, What: nilPatternError}
+		return false, 0, &patternError{Kind: errorInternal, Offset: -1, What: nilPatternError}
 	}
 	if options.MaxWork == 0 {
-		return false, 0, &Error{Kind: ErrorLimit, Offset: -1, What: matchWorkLimitError}
+		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
 	return matchString(p, input, options, scratch)
 }
@@ -256,10 +271,10 @@ func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scr
 // MatchStringWithScratch.
 func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	if p == nil {
-		return false, 0, &Error{Kind: ErrorSyntax, Offset: -1, What: nilPatternError}
+		return false, 0, &patternError{Kind: errorInternal, Offset: -1, What: nilPatternError}
 	}
 	if options.MaxWork == 0 {
-		return false, 0, &Error{Kind: ErrorLimit, Offset: -1, What: matchWorkLimitError}
+		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
 	return matchBytes(p, input, options, scratch)
 }
@@ -306,7 +321,7 @@ const simpleSetCacheCapacity = 10 // d, D, s, S, w, W, i, I, c, and C.
 // namedCategorySet accepts the closed category and block catalogs. Both p/P
 // polarities are cached, so this is the exact maximum number of valid keys.
 func categorySetCacheCapacity() int {
-	return 2 * (len(xsdCategoryNames) + len(xsdBlocks))
+	return 2 * (len(generalCategories) + len(xsdBlocks))
 }
 
 type categoryCacheKey struct {
@@ -618,7 +633,7 @@ func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
 	}
 	set, ok := namedCategorySet(name)
 	if !ok {
-		return rangeSet{}, false, p.syntax("unknown category or block " + name)
+		return rangeSet{}, false, p.syntax("unknown category or block")
 	}
 	if kind == 'P' {
 		set = complementXML(set)
@@ -870,7 +885,7 @@ func classTermsSet(terms []classTerm) rangeSet {
 // charged once, by cap, because the compiled machine retains whole arrays:
 // counted repeats and cached categories share one array, and NFA instructions
 // copy the slice header. Subslices of one array at different offsets, and
-// package-level sets such as xsdDecimalDigits, may be charged more than once;
+// package-level sets such as the general categories, may be charged more than once;
 // that over-count is deliberate and safe. Do not change it into an under-count.
 func (p *parser) setNode(set rangeSet) (*node, error) {
 	if cap(set.ranges) > 0 {
@@ -948,7 +963,7 @@ func (p *parser) repeat(child *node, minRepeat, maxRepeat uint64, unbounded bool
 }
 
 // newNode admits every AST constructor before allocating it, including nodes
-// that concat or alt later flatten away, so MaxNodes bounds parser
+// that concat or alt later flatten away, so the node limit bounds parser
 // allocation. A failed admission stops parsing at the current rune offset.
 func (p *parser) newNode(kind nodeKind, set rangeSet, children []*node, minRepeat, maxRepeat uint64) (*node, error) {
 	if p.nodes >= p.limits.nodes {
@@ -966,12 +981,12 @@ func (p *parser) take(want rune) bool {
 	return false
 }
 
-func (p *parser) syntax(message string) error {
-	return &Error{Kind: ErrorSyntax, Offset: p.pos, What: message}
+func (p *parser) syntax(message reason) error {
+	return &patternError{Kind: errorSyntax, Offset: p.pos, What: message}
 }
 
-func (p *parser) limit(message string) error {
-	return &Error{Kind: ErrorLimit, Offset: p.pos, What: message}
+func (p *parser) limit(message reason) error {
+	return &patternError{Kind: errorLimit, Offset: p.pos, What: message}
 }
 
 // trackedSlots is the number of distinct threads the general runner can

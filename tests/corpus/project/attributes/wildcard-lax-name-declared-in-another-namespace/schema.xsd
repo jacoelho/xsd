@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" elementFormDefault="qualified">
+  <xs:element name="local"><xs:complexType><xs:anyAttribute namespace="##local" processContents="lax"/></xs:complexType></xs:element>
+  <xs:element name="other"><xs:complexType><xs:anyAttribute namespace="##other" processContents="lax"/></xs:complexType></xs:element>
+  <xs:element name="strict"><xs:complexType><xs:anyAttribute namespace="##targetNamespace" processContents="strict"/></xs:complexType></xs:element>
+  <xs:attribute name="code" type="xs:int"/>
+</xs:schema>

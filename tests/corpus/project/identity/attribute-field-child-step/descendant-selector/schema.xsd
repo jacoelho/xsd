@@ -1,0 +1,30 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:attributeGroup name="xy">
+    <xs:attribute name="x" type="xs:string"/>
+    <xs:attribute name="y" type="xs:string"/>
+  </xs:attributeGroup>
+  <xs:element name="a">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="a" minOccurs="0" maxOccurs="unbounded"/>
+        <xs:element name="b" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType mixed="true"><xs:attributeGroup ref="xy"/></xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attributeGroup ref="xy"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="s" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence><xs:element ref="a" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+            <xs:attributeGroup ref="xy"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:unique name="u4"><xs:selector xpath=".//s"/><xs:field xpath="a/@x"/></xs:unique>
+  </xs:element>
+</xs:schema>

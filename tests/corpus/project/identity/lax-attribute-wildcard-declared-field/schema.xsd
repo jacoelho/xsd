@@ -1,0 +1,9 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:attribute name="code" type="xs:string"/>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:anyAttribute processContents="lax"/></xs:complexType></xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:unique name="u"><xs:selector xpath="row"/><xs:field xpath="@code"/></xs:unique>
+  </xs:element>
+</xs:schema>

@@ -18,9 +18,9 @@ type EndElement struct {
 	Name xml.Name
 }
 
-// ErrAttrValueSkipped reports that an attribute value was validated but not
+// errAttrValueSkipped reports that an attribute value was validated but not
 // retained because Config.SkipOrdinaryAttrValues was set.
-var ErrAttrValueSkipped = errors.New("xmlstream: attribute value skipped by reader configuration")
+var errAttrValueSkipped = errors.New("xmlstream: attribute value skipped by reader configuration")
 
 // Attr is a parsed attribute. Its value may be backed by raw parser storage
 // that is valid only through the current token; read it with Reader.AttrValue,
@@ -40,7 +40,7 @@ type Attr struct {
 // cache on first use.
 func (a *Attr) attrValue(cache *cache) (string, error) {
 	if a.skipped {
-		return "", ErrAttrValueSkipped
+		return "", errAttrValueSkipped
 	}
 	if a.value == "" && len(a.raw) != 0 {
 		a.value = cache.Intern(a.raw)

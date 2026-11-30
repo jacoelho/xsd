@@ -57,11 +57,6 @@ const (
 	PrimitiveNotation
 )
 
-// validPrimitiveKind reports whether kind names a supported primitive family.
-func validPrimitiveKind(kind PrimitiveKind) bool {
-	return kind <= PrimitiveNotation
-}
-
 // Variety identifies the shape of a simple type.
 type Variety uint8
 

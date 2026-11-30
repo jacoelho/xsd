@@ -102,9 +102,9 @@ type Row struct {
 	Message  string
 }
 
-// CompareRows orders rows by case ID, phase and provider: the order of an
+// compareRows orders rows by case ID, phase and provider: the order of an
 // observation file.
-func CompareRows(a, b *Row) int {
+func compareRows(a, b *Row) int {
 	return cmp.Or(
 		strings.Compare(a.CaseID, b.CaseID),
 		strings.Compare(a.Phase, b.Phase),
@@ -112,9 +112,9 @@ func CompareRows(a, b *Row) int {
 	)
 }
 
-// ParseRow parses one tab-separated observation line and validates the row
+// parseRow parses one tab-separated observation line and validates the row
 // as Row.Validate does.
-func ParseRow(line string) (Row, error) {
+func parseRow(line string) (Row, error) {
 	fields := strings.Split(line, "\t")
 	if len(fields) != 5 {
 		return Row{}, fmt.Errorf("row has %d fields, want 5", len(fields))
@@ -156,7 +156,7 @@ func (r *Row) Validate() error {
 // case, phase and provider of another.
 func FormatRows(name string, rows []Row) ([]byte, error) {
 	sorted := slices.Clone(rows)
-	slices.SortFunc(sorted, func(a, b Row) int { return CompareRows(&a, &b) })
+	slices.SortFunc(sorted, func(a, b Row) int { return compareRows(&a, &b) })
 	var buf bytes.Buffer
 	for i := range sorted {
 		r := &sorted[i]
@@ -166,7 +166,7 @@ func FormatRows(name string, rows []Row) ([]byte, error) {
 		if err := checkRowFile(name, r); err != nil {
 			return nil, err
 		}
-		if i > 0 && CompareRows(&sorted[i-1], r) == 0 {
+		if i > 0 && compareRows(&sorted[i-1], r) == 0 {
 			return nil, fmt.Errorf("case %q phase %q has two rows for %s", r.CaseID, r.Phase, r.Provider)
 		}
 		buf.WriteString(strings.Join([]string{r.CaseID, r.Phase, string(r.Provider), string(r.Verdict), r.Message}, "\t"))
@@ -179,7 +179,7 @@ func FormatRows(name string, rows []Row) ([]byte, error) {
 // project or W3C case caseID, relative to the tests directory. Project files
 // are sharded like the project inventory; every W3C case shares one file.
 func ObservationPath(caseID string) (string, error) {
-	name, err := ShardName(caseID)
+	name, err := shardName(caseID)
 	if err != nil {
 		return "", err
 	}
@@ -299,7 +299,7 @@ func parseRows(name, data string) ([]Row, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: %w", name, i+1, err)
 		}
-		if i > 0 && CompareRows(&rows[i-1], &r) >= 0 {
+		if i > 0 && compareRows(&rows[i-1], &r) >= 0 {
 			return nil, fmt.Errorf("%s line %d is not sorted after line %d, or repeats its case, phase and provider", name, i+1, i)
 		}
 		rows = append(rows, r)
@@ -308,7 +308,7 @@ func parseRows(name, data string) ([]Row, error) {
 }
 
 func parseShardRow(name, line string) (Row, error) {
-	r, err := ParseRow(line)
+	r, err := parseRow(line)
 	if err != nil {
 		return Row{}, err
 	}

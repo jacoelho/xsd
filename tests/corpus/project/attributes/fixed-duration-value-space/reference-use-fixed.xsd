@@ -1,0 +1,2 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:test" targetNamespace="urn:test" elementFormDefault="qualified">
+  <xs:attribute name="v" type="xs:duration" fixed="P1Y"/><xs:element name="root"><xs:complexType><xs:attribute ref="t:v" fixed="P12M"/></xs:complexType></xs:element></xs:schema>

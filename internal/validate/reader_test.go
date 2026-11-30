@@ -58,14 +58,16 @@ func TestParserPreflightRejectsNilReader(t *testing.T) {
 	requireCode(t, streamError(startContext{}, reader.Reset(nil, xmlstream.Config{}), Limits{}), xsderrors.CodeValidationRead)
 }
 
+const xmlDeclarationProbeLen = len("<?xml ")
+
 func TestParserPreflightDoesNotReadWholeDocumentWithoutDeclaration(t *testing.T) {
 	r := &oneByteReader{s: `<root>` + strings.Repeat("x", 1024)}
 	var reader xmlstream.Reader
 	if err := reader.Reset(r, xmlstream.Config{}); err != nil {
 		t.Fatalf("Reader.Reset() error = %v", err)
 	}
-	if r.reads > xmlstream.XMLDeclarationPrefixLen {
-		t.Fatalf("Reader.Reset() reads = %d, want at most %d", r.reads, xmlstream.XMLDeclarationPrefixLen)
+	if r.reads > xmlDeclarationProbeLen {
+		t.Fatalf("Reader.Reset() reads = %d, want at most %d", r.reads, xmlDeclarationProbeLen)
 	}
 }
 

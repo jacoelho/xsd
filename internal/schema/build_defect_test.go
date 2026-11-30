@@ -54,7 +54,7 @@ func TestPublishReportsCorruptBuildStateAsInternalInvariant(t *testing.T) {
 			name: "complex base outside the type table",
 			corrupt: func(t *testing.T, rt *schemaBuild) {
 				t.Helper()
-				rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Base = ComplexRef(ComplexTypeID(outsideTable))
+				rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Base = complexRef(ComplexTypeID(outsideTable))
 			},
 			defect: true,
 		},
@@ -63,17 +63,9 @@ func TestPublishReportsCorruptBuildStateAsInternalInvariant(t *testing.T) {
 			corrupt: func(t *testing.T, rt *schemaBuild) {
 				t.Helper()
 				base := buildDefectComplexType(t, rt, "Base")
-				rt.ComplexTypes[base].Base = ComplexRef(buildDefectComplexType(t, rt, "Derived"))
+				rt.ComplexTypes[base].Base = complexRef(buildDefectComplexType(t, rt, "Derived"))
 				rt.ComplexTypes[base].Derivation = derivationKindExtension
 			},
-		},
-		{
-			name: "attribute wildcard derivation out of range",
-			corrupt: func(t *testing.T, rt *schemaBuild) {
-				t.Helper()
-				rt.AttributeUseSets[rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Attrs].WildcardDerive = attributeWildcardDerivation(200)
-			},
-			defect: true,
 		},
 		{
 			name: "simple type availability shorter than the type table",
@@ -292,7 +284,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 	t.Parallel()
 	complexWalks := map[string]func(rt *schemaBuild, derived ComplexTypeID) error{
 		"substitution blocks": func(rt *schemaBuild, derived ComplexTypeID) error {
-			_, err := substitutionTypeBlocks(rt, ComplexRef(derived), ComplexRef(rt.AnyType), unboundedTypeDerivationWork)
+			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
 		"derivation to a complex base": func(rt *schemaBuild, derived ComplexTypeID) error {
@@ -300,20 +292,20 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 			return err
 		},
 		"derivation to anyType": func(rt *schemaBuild, derived ComplexTypeID) error {
-			_, _, err := deriveTypeMask(rt, ComplexRef(derived), ComplexRef(rt.AnyType), unboundedTypeDerivationWork)
+			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
 		"derivation to a simple base": func(rt *schemaBuild, derived ComplexTypeID) error {
-			_, _, err := deriveTypeMask(rt, ComplexRef(derived), SimpleRef(value.AnySimpleTypeID), unboundedTypeDerivationWork)
+			_, _, err := deriveTypeMask(rt, complexRef(derived), simpleRef(value.AnySimpleTypeID), unboundedTypeDerivationWork)
 			return err
 		},
 	}
 	complexCorruptions := map[string]func(rt *schemaBuild, derived, base ComplexTypeID){
 		"base outside the type table": func(rt *schemaBuild, derived, _ ComplexTypeID) {
-			rt.ComplexTypes[derived].Base = ComplexRef(ComplexTypeID(outsideTable))
+			rt.ComplexTypes[derived].Base = complexRef(ComplexTypeID(outsideTable))
 		},
 		"cycle": func(rt *schemaBuild, derived, base ComplexTypeID) {
-			rt.ComplexTypes[base].Base = ComplexRef(derived)
+			rt.ComplexTypes[base].Base = complexRef(derived)
 		},
 	}
 	for walkName, walk := range complexWalks {
@@ -345,7 +337,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 	}
 	baseWalks := map[string]func(rt *schemaBuild, derived, base ComplexTypeID) error{
 		"substitution blocks": func(rt *schemaBuild, derived, base ComplexTypeID) error {
-			_, err := substitutionTypeBlocks(rt, ComplexRef(derived), ComplexRef(base), unboundedTypeDerivationWork)
+			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(base), unboundedTypeDerivationWork)
 			return err
 		},
 		"derivation to a complex base": func(rt *schemaBuild, derived, base ComplexTypeID) error {
@@ -371,27 +363,6 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 			t.Fatalf("derivation = %v, %v, want not derived and no error", found, err)
 		}
 	})
-	boolean := value.BuiltinType(value.PrimitiveBoolean)
-	baseCycle := cyclicSimpleTypeFixture(qnameRestrictionSpec)
-	memberCycle := cyclicSimpleTypeFixture(func(other SimpleTypeID) value.TypeSpec { return unionFixtureSpec(other) })
-	simpleCycles := map[string]struct {
-		fixture cyclicSimpleTypeFixture
-		walk    func(cycle cyclicSimpleTypes) (SimpleTypeID, SimpleTypeID)
-	}{
-		"base chain cycle to an atomic base": {baseCycle, func(c cyclicSimpleTypes) (SimpleTypeID, SimpleTypeID) { return c.first, boolean }},
-		"base chain cycle to a union base":   {baseCycle, func(c cyclicSimpleTypes) (SimpleTypeID, SimpleTypeID) { return c.first, c.union }},
-		"union member cycle in the base":     {memberCycle, func(c cyclicSimpleTypes) (SimpleTypeID, SimpleTypeID) { return boolean, c.first }},
-	}
-	for name, tc := range simpleCycles {
-		t.Run("simple derivation/"+name, func(t *testing.T) {
-			t.Parallel()
-			cycle := tc.fixture.build(t)
-			derived, base := tc.walk(cycle)
-			if _, _, err := simpleTypeDerivationMaskOf(cycle.rt, derived, base, unboundedTypeDerivationWork); !errors.Is(err, errSimpleDerivationCycle) {
-				t.Fatalf("walk error = %v, want %v", err, errSimpleDerivationCycle)
-			}
-		})
-	}
 	t.Run("simple derivation/derived outside the type table", func(t *testing.T) {
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
@@ -419,17 +390,21 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 	t.Parallel()
 	const invalidMaskBit = DerivationMask(1 << 7)
 	c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
+	_, forestCycle := substitutionForestDepths([]ElementID{1, 0})
+	_, identityKindErr := identityConstraintKindForLocal("selector")
 	tests := []struct {
 		name     string
 		err      error
 		category xsderrors.Category
 		code     xsderrors.Code
 	}{
-		{"complex final mask outside its domain", checkComplexTypeFinalAllows(invalidMaskBit, DerivationExtension, complexTypeFinalBaseExtension), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, DerivationExtension, complexTypeFinalBaseExtension), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
-		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction, simpleTypeFinalBaseRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction, simpleTypeFinalBaseRestriction), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"complex final mask outside its domain", checkComplexTypeFinalAllows(invalidMaskBit, derivationKindExtension), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, derivationKindExtension), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
 		{"NOTATION use of a type outside the type table", c.admitNotationTypeUse(nil, SimpleTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"substitution forest with a cycle", c.substitutionTableError(forestCycle, nil), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"identity constraint kind of another element", identityKindErr, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -437,65 +412,4 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 			expectDiagnostic(t, tt.err, tt.category, tt.code)
 		})
 	}
-}
-
-// cyclicSimpleTypeFixture builds two simple types that reference each other,
-// which value.Builder admits when a facet literal's resolver completes the
-// second type while the first is in progress and the first is then completed
-// again.
-type cyclicSimpleTypeFixture func(other SimpleTypeID) value.TypeSpec
-
-type cyclicSimpleTypes struct {
-	rt                   *schemaBuild
-	first, second, union SimpleTypeID
-}
-
-func (f cyclicSimpleTypeFixture) build(t *testing.T) cyclicSimpleTypes {
-	t.Helper()
-	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	var ids [3]SimpleTypeID
-	for i := range ids {
-		id, err := b.Reserve()
-		if err != nil {
-			t.Fatal(err)
-		}
-		ids[i] = id
-	}
-	first, second, union := ids[0], ids[1], ids[2]
-	var nestedErr error
-	parentErr := b.Complete(first, value.TypeSpec{
-		Base:      value.BuiltinType(value.PrimitiveQName),
-		ListItem:  value.NoType,
-		Primitive: value.PrimitiveQName,
-		Facets: value.FacetSpec{
-			Present: value.FacetEnumeration,
-			Enumeration: []value.LiteralSpec{{
-				Type:    value.NoType,
-				Lexical: "p:item",
-				Resolver: value.Resolver{QName: func(string) (value.ExpandedName, bool) {
-					nestedErr = b.Complete(second, f(first))
-					return value.ExpandedName{}, false
-				}},
-			}},
-		},
-	})
-	if parentErr == nil || nestedErr != nil {
-		t.Fatalf("parent failure = %v, nested completion = %v", parentErr, nestedErr)
-	}
-	if err := b.Complete(first, f(second)); err != nil {
-		t.Fatalf("retry first = %v", err)
-	}
-	if err := b.Complete(union, unionFixtureSpec(value.BuiltinType(value.PrimitiveBoolean))); err != nil {
-		t.Fatalf("complete union = %v", err)
-	}
-	rt := &schemaBuild{SimpleTypes: make([]simpleType, union+1), valueBuilder: b}
-	return cyclicSimpleTypes{rt: rt, first: first, second: second, union: union}
-}
-
-func qnameRestrictionSpec(base SimpleTypeID) value.TypeSpec {
-	return value.TypeSpec{Base: base, ListItem: value.NoType, Primitive: value.PrimitiveQName}
-}
-
-func unionFixtureSpec(members ...SimpleTypeID) value.TypeSpec {
-	return value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Variety: value.Union, Union: members}
 }

@@ -86,10 +86,10 @@ type parsedValue struct {
 type atomicValue struct {
 	expandedName ExpandedName
 	lexical      lexicalValue
-	time         TimeValue
+	time         timeValue
 	duration     durationValue
-	temporal     TemporalValue
-	decimal      DecimalValue
+	temporal     temporalValue
+	decimal      decimalValue
 	g            gValue
 	float        float64
 	kind         PrimitiveKind
@@ -127,7 +127,7 @@ func (v Value) IdentityKey() string {
 	if v.flags&valueList != 0 {
 		return framedListIdentityKey(v.identity)
 	}
-	return PrimitiveIdentityKey(v.identityKind, v.identity)
+	return primitiveIdentityKey(v.identityKind, v.identity)
 }
 
 // IDs returns the space-separated xs:ID document-identity projection.
@@ -555,7 +555,7 @@ func (b *evaluationBudget) settle(matched bool, work uint64, err error, perRem, 
 			}
 			return false, ErrPatternLimit
 		}
-		return false, err
+		return false, errors.Join(ErrMetadata, err)
 	}
 	b.chargePattern(work)
 	return matched, nil
@@ -736,9 +736,9 @@ func validatePrimitiveLexicalBytes(primitive PrimitiveKind, text []byte) error {
 	case PrimitiveBoolean:
 		return validateBooleanLexical(text)
 	case PrimitiveFloat:
-		return ValidateFloatLexical(text, 32)
+		return validateFloatLexical(text, 32)
 	case PrimitiveDouble:
-		return ValidateFloatLexical(text, 64)
+		return validateFloatLexical(text, 64)
 	case PrimitiveDuration:
 		return validateDurationLexical(text)
 	case PrimitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
@@ -830,7 +830,7 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 // have a text-level check only where the value space is the text (string
 // lengths and preserved-string enumerations) or decimal digits.
 func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
-	supported := FacetWhiteSpace | FacetPattern
+	supported := FacetPattern
 	switch kind {
 	case rawPlanString:
 		supported |= FacetLength | FacetMinLength | FacetMaxLength
@@ -1426,7 +1426,7 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 		out.atom.boolean = v
 		return err
 	case PrimitiveDecimal:
-		v, err := ParseDecimalValue(normalized)
+		v, err := parseDecimalValue(normalized)
 		if needs.Has(primitiveNeedCanonical) && err == nil {
 			v.Canonical = v.CanonicalText()
 			v.IntegerCanonical = v.IntegerCanonicalText()
@@ -1434,7 +1434,7 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 		out.atom.decimal = v
 		return err
 	case PrimitiveFloat, PrimitiveDouble:
-		v, err := ParseFloatValue(kind, normalized, needs)
+		v, err := parseFloatValue(kind, normalized, needs)
 		out.atom.float = v.Value
 		out.canonical = v.Canonical
 		return err
@@ -1451,7 +1451,7 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 	//nolint:exhaustive // parseAtomic routes only temporal primitive kinds here.
 	switch kind {
 	case primitiveDate:
-		v, err := ParseDateValue(normalized)
+		v, err := parseDateValue(normalized)
 		if err != nil {
 			return err
 		}
@@ -1461,7 +1461,7 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 		}
 		return nil
 	case PrimitiveDateTime:
-		v, err := ParseDateTimeValue(normalized)
+		v, err := parseDateTimeValue(normalized)
 		if err != nil {
 			return err
 		}
@@ -1471,7 +1471,7 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 		}
 		return nil
 	case primitiveTime:
-		v, err := ParseTimeValue(normalized)
+		v, err := parseTimeValue(normalized)
 		out.atom.time = v
 		return err
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
@@ -1517,7 +1517,7 @@ func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, r
 // qnameFailure separates a lexical QName syntax error from a well-formed name
 // whose prefix has no binding. It runs only after admission has failed.
 func qnameFailure(normalized string) error {
-	if !lex.SplitQName(normalized).Valid {
+	if _, ok := lex.SplitQName(normalized); !ok {
 		return errors.New(msgInvalidQName)
 	}
 	return errors.New(msgUnresolvedQName)
@@ -1656,7 +1656,7 @@ func compareAtomic(a, b *atomicValue) (orderedFacetRelation, bool) {
 	}
 	switch a.kind {
 	case PrimitiveDecimal:
-		return orderedFacetRelationFromInt(CompareDecimalValues(a.decimal, b.decimal)), true
+		return orderedFacetRelationFromInt(compareDecimalValues(a.decimal, b.decimal)), true
 	case PrimitiveFloat, PrimitiveDouble:
 		return floatRelation(a.float, b.float), true
 	case PrimitiveDuration:
@@ -1786,9 +1786,6 @@ func applyPatternFacets(patterns [][]*Pattern, normalized string, scratch *Scrat
 
 func matchPatternGroupString(group []*Pattern, lexical string, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	for _, pattern := range group {
-		if pattern == nil {
-			continue
-		}
 		matcherScratch := (*xsdregex.Scratch)(nil)
 		if scratch != nil {
 			matcherScratch = &scratch.pattern

@@ -83,8 +83,8 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	}
 	var members []contentParticle
 	var err error
-	v.rt.Substitutions.ForEachMember(p.Element, func(id ElementID) bool {
-		err = n.appendActualMember(&members, p.Element, id)
+	v.rt.Substitutions.forEachEntryByName(p.Element, func(entry substitutionEntry) bool {
+		err = n.appendActualMember(&members, entry)
 		return err == nil
 	})
 	if err = v.finish(err); err != nil {
@@ -102,26 +102,24 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	return n.substitutionChoice(p.Occurs, members)
 }
 
-func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, head, id ElementID) error {
+func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, entry substitutionEntry) error {
 	v := n.validator
 	if err := v.charge(); err != nil {
 		return err
 	}
-	if !validElementID(id, len(v.rt.Elements)) {
+	if !validElementID(entry.member, len(v.rt.Elements)) {
 		return newBuildDefect("substitution group references missing element")
 	}
 	if err := v.charge(); err != nil {
 		return err
 	}
-	member, allowed := v.rt.Substitutions.MemberByName(head, v.rt.Elements[id].Name)
-	if !allowed || member != id {
+	if !entry.effective {
 		return nil
 	}
-
-	return n.appendLiteralMember(members, id)
+	return n.appendLiteralMember(members, entry.member)
 }
 
-// Generated groups are in expanded-name order (substitutionTable.ForEachMember),
+// Generated groups are in expanded-name order (substitutionTable.forEachEntryByName),
 // including the concrete head, so the work spent before the first failing
 // member does not depend on the order names were interned. Comparison spans waive only generated order; explicit source
 // choice boundaries remain ordered.

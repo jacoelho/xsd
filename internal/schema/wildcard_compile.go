@@ -17,123 +17,100 @@ const (
 	wildcardNamespaceTargetNamespace = "##targetNamespace"
 )
 
-// wildcardAttrs is the raw wildcard attribute projection from xs:any or
-// xs:anyAttribute.
-type wildcardAttrs struct {
-	Namespace          string
-	ProcessContents    string
-	TargetNamespace    string
-	HasNamespace       bool
-	HasProcessContents bool
+// wildcardNamespaceSyntax is a wildcard namespace attribute as its start tag
+// admitted it. The zero value is ##any, which an absent attribute means.
+// ##targetNamespace stays symbolic because a chameleon document is compiled
+// once per target namespace it adopts.
+type wildcardNamespaceSyntax struct {
+	// members is the admitted list when mode is wildcardList: each field is
+	// ##local, ##targetNamespace or a namespace name.
+	members string
+	mode    wildcardMode
 }
 
-// parseWildcard parses the admitted namespace and processContents attributes
-// of a wildcard and interns its namespaces.
-func parseWildcard(names nameInterner, attrs wildcardAttrs) (wildcardRuntime, error) {
-	wildcard, err := parseWildcardNamespace(names, attrs)
-	if err != nil {
-		return wildcardRuntime{}, err
+// parseWildcardNamespaceSyntax parses a wildcard namespace attribute: ##any
+// or ##other alone, or a list of namespace names, ##local and
+// ##targetNamespace.
+func parseWildcardNamespaceSyntax(nsSpec string) (wildcardNamespaceSyntax, error) {
+	switch nsSpec {
+	case wildcardNamespaceAny:
+		return wildcardNamespaceSyntax{mode: wildcardAny}, nil
+	case wildcardNamespaceOther:
+		return wildcardNamespaceSyntax{mode: wildcardOther}, nil
 	}
-	process, err := parseWildcardProcessContents(attrs)
-	if err != nil {
-		return wildcardRuntime{}, admittedValueInvariant(err)
+	for part := range lex.XMLFieldsSeq(nsSpec) {
+		if err := checkWildcardNamespaceMember(part); err != nil {
+			return wildcardNamespaceSyntax{}, err
+		}
 	}
-	wildcard.Process = process
+	return wildcardNamespaceSyntax{members: nsSpec, mode: wildcardList}, nil
+}
+
+// newWildcardRuntime builds the wildcard that an admitted namespace attribute
+// and processContents mode denote in a document whose target namespace is
+// targetNS, and interns its namespaces.
+func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, process ProcessContents, targetNS string) (wildcardRuntime, error) {
+	wildcard := wildcardRuntime{Mode: namespace.mode, Process: process}
+	switch namespace.mode {
+	case wildcardAny:
+	case wildcardOther:
+		ns, err := internWildcardNamespace(names, targetNS)
+		if err != nil {
+			return wildcardRuntime{}, err
+		}
+		wildcard.OtherThan = ns
+	case wildcardList:
+		var namespaces []namespaceID
+		for part := range lex.XMLFieldsSeq(namespace.members) {
+			ns, err := internWildcardNamespace(names, wildcardNamespaceMember(part, targetNS))
+			if err != nil {
+				return wildcardRuntime{}, err
+			}
+			namespaces = append(namespaces, ns)
+		}
+		wildcard.Namespaces = normalizeNamespaceList(namespaces)
+	default:
+		return wildcardRuntime{}, xsderrors.InternalInvariant("unknown wildcard namespace mode", nil)
+	}
 	return wildcard, nil
 }
 
-func parseWildcardNamespace(names nameInterner, attrs wildcardAttrs) (wildcardRuntime, error) {
-	nsSpec := wildcardNamespaceAny
-	if attrs.HasNamespace {
-		nsSpec = attrs.Namespace
-	}
-	switch nsSpec {
-	case wildcardNamespaceAny:
-		return wildcardRuntime{Mode: WildcardAny}, nil
-	case wildcardNamespaceOther:
-		ns, err := internWildcardNamespace(names, attrs.TargetNamespace)
-		if err != nil {
-			return wildcardRuntime{}, err
-		}
-		return wildcardRuntime{Mode: WildcardOther, OtherThan: ns}, nil
+// wildcardNamespaceMember returns the namespace name that part, a member of
+// an admitted namespace list, denotes.
+func wildcardNamespaceMember(part, targetNS string) string {
+	switch part {
 	case wildcardNamespaceLocal:
-		return wildcardRuntime{Mode: WildcardLocal}, nil
+		return ""
 	case wildcardNamespaceTargetNamespace:
-		ns, err := internWildcardNamespace(names, attrs.TargetNamespace)
-		if err != nil {
-			return wildcardRuntime{}, err
-		}
-		return wildcardRuntime{Mode: WildcardTargetNamespace, Namespaces: []namespaceID{ns}}, nil
+		return targetNS
 	default:
-		namespaces, err := parseWildcardNamespaceList(names, attrs.TargetNamespace, nsSpec)
-		if err != nil {
-			return wildcardRuntime{}, err
-		}
-		return wildcardRuntime{Mode: WildcardList, Namespaces: namespaces}, nil
+		return part
 	}
 }
 
-// checkWildcardNamespaceSyntax checks the lexical form of a wildcard
-// namespace attribute: ##any or ##other alone, or a list of namespace names,
-// ##local and ##targetNamespace.
-func checkWildcardNamespaceSyntax(nsSpec string) error {
-	if nsSpec == wildcardNamespaceAny || nsSpec == wildcardNamespaceOther {
+func checkWildcardNamespaceMember(part string) error {
+	switch part {
+	case wildcardNamespaceLocal, wildcardNamespaceTargetNamespace:
 		return nil
 	}
-	for part := range lex.XMLFieldsSeq(nsSpec) {
-		if _, err := wildcardNamespaceURI(part, ""); err != nil {
-			return err
-		}
+	if strings.HasPrefix(part, "##") {
+		return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
+	}
+	if _, err := uriref.Check(part); err != nil {
+		return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
 	}
 	return nil
 }
 
-func parseWildcardNamespaceList(names nameInterner, targetNS, nsSpec string) ([]namespaceID, error) {
-	var namespaces []namespaceID
-	for part := range lex.XMLFieldsSeq(nsSpec) {
-		uri, err := wildcardNamespaceURI(part, targetNS)
-		if err != nil {
-			return nil, admittedValueInvariant(err)
-		}
-		ns, err := internWildcardNamespace(names, uri)
-		if err != nil {
-			return nil, err
-		}
-		namespaces = append(namespaces, ns)
-	}
-	return normalizeNamespaceList(namespaces), nil
-}
-
-func wildcardNamespaceURI(part, targetNS string) (string, error) {
-	switch part {
-	case wildcardNamespaceLocal:
-		return "", nil
-	case wildcardNamespaceTargetNamespace:
-		return targetNS, nil
-	default:
-		if strings.HasPrefix(part, "##") {
-			return "", xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
-		}
-		if _, err := uriref.Check(part); err != nil {
-			return "", xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
-		}
-		return part, nil
-	}
-}
-
-func parseWildcardProcessContents(attrs wildcardAttrs) (ProcessContents, error) {
-	const processContentsStrict = "strict"
-
-	process := processContentsStrict
-	if attrs.HasProcessContents {
-		process = attrs.ProcessContents
-	}
+// parseWildcardProcessContents parses a processContents attribute. An absent
+// attribute means strict, the zero ProcessContents.
+func parseWildcardProcessContents(process string) (ProcessContents, error) {
 	switch process {
 	case "skip":
 		return ProcessSkip, nil
 	case "lax":
 		return ProcessLax, nil
-	case processContentsStrict:
+	case "strict":
 		return processStrict, nil
 	default:
 		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid processContents", nil)

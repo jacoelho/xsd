@@ -3,7 +3,6 @@ package xsdregex
 import (
 	"slices"
 	"testing"
-	"unicode"
 )
 
 func TestUnionMany(t *testing.T) {
@@ -62,28 +61,6 @@ func TestUnionManyRepeatedRangesKeepsTemporaryAllocationsBounded(t *testing.T) {
 	})
 	if allocations > 64 {
 		t.Fatalf("repeated union allocations = %v, want bounded temporary storage", allocations)
-	}
-}
-
-func TestRangeTableSetPreservesStridedRows(t *testing.T) {
-	t.Parallel()
-	got := rangeTableSet(&unicode.RangeTable{
-		R16: []unicode.Range16{
-			{Lo: 'a', Hi: 'f', Stride: 1},
-			{Lo: 'h', Hi: 'n', Stride: 2},
-		},
-		R32: []unicode.Range32{{Lo: 0x10000, Hi: 0x10002, Stride: 1}},
-	})
-	want := []runeRange{
-		{lo: 'a', hi: 'f'},
-		{lo: 'h', hi: 'h'},
-		{lo: 'j', hi: 'j'},
-		{lo: 'l', hi: 'l'},
-		{lo: 'n', hi: 'n'},
-		{lo: 0x10000, hi: 0x10002},
-	}
-	if !slices.Equal(got.ranges, want) {
-		t.Fatalf("rangeTableSet() = %v, want %v", got.ranges, want)
 	}
 }
 

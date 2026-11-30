@@ -35,7 +35,7 @@ func TestPatternFacetAlternativesIntersectInheritedGroups(t *testing.T) {
 	if !known {
 		t.Fatal("missing Derived name")
 	}
-	typeID, known := compiled.Type(name)
+	typeID, known := compiled.GlobalType(name)
 	if !known {
 		t.Fatal("missing Derived type")
 	}

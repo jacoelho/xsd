@@ -54,11 +54,10 @@ func (d *xmlDocument[P]) retainedPathString(p retainedPath) string {
 }
 
 // documentPathStore holds document-owned, parent-linked encoded path suffixes
-// that share live prefixes. Each live element is encoded at most once between
-// rollback or pop boundaries (its pathRef), consecutive equal siblings share
+// that share live prefixes. Each live element is encoded at most once before
+// it is popped (its pathRef), consecutive equal siblings share
 // one node, and namespace URIs are stored once per suffix, not per occurrence. References never outlive the validation
-// call: a fatal start rollback clears references into new nodes and truncates
-// them, semantic discard releases all of them, and reset drops capacity above
+// call: semantic discard releases all of them, and reset drops capacity above
 // the session high-water bound.
 type documentPathStore struct {
 	namespaceScratch map[string]int
@@ -115,44 +114,6 @@ type preparedXMLStart struct {
 	handle xmlstream.Handle
 }
 
-type xmlDocumentCheckpoint struct {
-	depth          int
-	pathNamespaces int
-	pathNodes      int
-}
-
-func (d *xmlDocument[P]) startCheckpoint() xmlDocumentCheckpoint {
-	return xmlDocumentCheckpoint{
-		depth:          d.Depth(),
-		pathNamespaces: len(d.retainedPaths.namespaces),
-		pathNodes:      len(d.retainedPaths.nodes),
-	}
-}
-
-func (d *xmlDocument[P]) rollbackStart(checkpoint xmlDocumentCheckpoint) {
-	for i := range checkpoint.depth {
-		if d.elements[i].pathRef.node > checkpoint.pathNodes {
-			d.elements[i].pathRef = documentPathRef{}
-		}
-		if d.elements[i].childPathNode > checkpoint.pathNodes {
-			d.elements[i].childPathNode = 0
-		}
-	}
-	clear(d.elements[checkpoint.depth:])
-	d.elements = d.elements[:checkpoint.depth]
-	d.truncatePathText(checkpoint.depth)
-	d.retainedPaths.truncate(checkpoint.pathNodes)
-	d.retainedPaths.truncateNamespaces(checkpoint.pathNamespaces)
-}
-
-func (d *xmlDocument[P]) clearCurrentPayload() {
-	if len(d.elements) == 0 {
-		return
-	}
-	var zero P
-	d.elements[len(d.elements)-1].payload = zero
-}
-
 func (d *xmlDocument[P]) PrepareStart(
 	reader *xmlstream.Reader,
 	limits Limits,
@@ -160,9 +121,6 @@ func (d *xmlDocument[P]) PrepareStart(
 ) (preparedXMLStart, error) {
 	handle, element, err := reader.Start()
 	if err != nil {
-		if errors.Is(err, xmlstream.ErrMultipleRoots) {
-			return preparedXMLStart{}, validation(d.context(line, col), xsderrors.CodeValidationXML, msgMultipleRoots)
-		}
 		return preparedXMLStart{}, streamError(d.context(line, col), err, limits)
 	}
 	return preparedXMLStart{name: element, handle: handle}, nil
@@ -185,15 +143,7 @@ func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMod
 	})
 }
 
-func (*xmlDocument[P]) AbortStart(reader *xmlstream.Reader, start preparedXMLStart) error {
-	return reader.AbortStart(start.handle)
-}
-
-func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader, line, col int) error {
-	if d.Depth() == 0 {
-		return validation(d.context(line, col), xsderrors.CodeValidationXML, msgUnexpectedEnd)
-	}
-
+func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader) error {
 	return reader.MatchEnd(d.elements[len(d.elements)-1].handle)
 }
 

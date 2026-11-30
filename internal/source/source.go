@@ -359,7 +359,9 @@ func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Referenc
 // the raw source bytes consumed, including a first byte beyond maxBytes when
 // the limit is exceeded. Together they are the content identity callers
 // compare across reopenings; equality relies on SHA-256 collision resistance,
-// not an exact byte comparison.
+// not an exact byte comparison. Err holds only what the source's opener,
+// reader and closer returned; crossing maxBytes sets LimitExceeded and is not
+// an error of the source.
 type ReadResult struct {
 	Err           error
 	Bytes         int64
@@ -400,7 +402,7 @@ func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
 	switch s.kind {
 	case sourceBytes:
 		if int64(len(s.data)) > maxBytes {
-			return nil, ReadResult{Err: schemaSourceLimitError(s.name), LimitExceeded: true}
+			return nil, ReadResult{LimitExceeded: true}
 		}
 		return newBytesInput(s.name, s.data, s.digest, maxBytes), ReadResult{}
 	case sourceOpener, sourceFile:
@@ -438,30 +440,26 @@ func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
 
 const maxConsecutiveEmptySchemaReads = 100
 
-// schemaSourceLimitError attaches the source path before any read or close
-// cause is joined, so presentation that preserves wrappers keeps the location.
-func schemaSourceLimitError(name string) error {
-	msg := "schema source exceeds MaxSchemaSourceBytes"
-	if name != "" {
-		msg = "schema source " + name + " exceeds MaxSchemaSourceBytes"
-	}
-	return xsderrors.WithLocation(name, 0, 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, msg, nil))
-}
-
 // Key canonicalizes a schema source name for loaded-document identity (see
 // I-019 in docs/spec/INTERPRETATIONS.md). Scheme-less names are canonicalized
-// as local paths without URI parsing. URI names keep an explicit empty
+// as local paths without URI parsing. A URI name is canonicalized from its
+// escaped spelling, the one a reference to it resolves to, so a name and a
+// schemaLocation spelled alike give one key. URI names keep an explicit empty
 // authority, query, or fragment delimiter and the case of an IPv6 zone
 // identifier, because those spellings can name distinct resources.
 func Key(name string) string {
 	if isLocalName(name) {
 		return canonicalLocalPath(name)
 	}
-	u, err := url.Parse(name)
+	spelling := name
+	if reference, err := uriref.Parse(name); err == nil {
+		spelling = reference.Escaped()
+	}
+	u, err := url.Parse(spelling)
 	if err != nil {
 		return name
 	}
-	syntax := uriReferenceSyntaxFor(name, u)
+	syntax := uriReferenceSyntaxFor(spelling, u)
 	if file, ok := localFileURIPath(u, syntax.fragment); ok {
 		return file
 	}

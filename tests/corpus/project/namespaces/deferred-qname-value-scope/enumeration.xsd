@@ -1,0 +1,12 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:t" xmlns:p="urn:outer" targetNamespace="urn:t">
+  <xs:simpleType name="choice">
+    <xs:restriction base="xs:QName" xmlns:p="urn:restriction">
+      <xs:enumeration value="p:a"/>
+      <xs:enumeration value="p:b" xmlns:p="urn:own"/>
+      <xs:enumeration value="c" xmlns="urn:own-default"/>
+      <xs:enumeration value="d" xmlns=""/>
+      <xs:enumeration value="e"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="root" type="choice"/>
+</xs:schema>

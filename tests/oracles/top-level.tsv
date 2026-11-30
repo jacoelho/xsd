@@ -2257,6 +2257,10 @@ project/numeric-false-facet-fixed	too-short	dotnet	invalid	too-short.xml:1:8: Th
 project/numeric-false-facet-fixed	too-short	libxml2	invalid	too-short.xml:1: element r: Schemas validity error : Element 'r': [facet 'minLength'] The value has a length of '2'; this underruns the allowed minimum length of '3'.
 project/numeric-false-facet-fixed	too-short	xerces	invalid	too-short.xml:1:10: cvc-minLength-valid: Value 'ab' with length = '2' is not facet-valid with respect to minLength '3' for type 'Derived'.
 project/numeric-false-facet-fixed	too-short	xmlschema	invalid	line None: value length cannot be lesser than 3 (path /r)
+project/pattern-retained-default-admits-unicode-category-patterns	schema	dotnet	schema-valid	
+project/pattern-retained-default-admits-unicode-category-patterns	schema	libxml2	schema-valid	
+project/pattern-retained-default-admits-unicode-category-patterns	schema	xerces	schema-valid	
+project/pattern-retained-default-admits-unicode-category-patterns	schema	xmlschema	schema-valid	
 project/prohibited-fixed-extension-inherited-ordinary-default	inherited-false	dotnet	valid	
 project/prohibited-fixed-extension-inherited-ordinary-default	inherited-false	libxml2	valid	warning: extension-inherited-ordinary-default.xsd:1: element attribute: Schemas parser warning : Element '{http://www.w3.org/2001/XMLSchema}attribute': Skipping attribute use prohibition, since it is pointless when extending a type.
 project/prohibited-fixed-extension-inherited-ordinary-default	inherited-false	xerces	valid	

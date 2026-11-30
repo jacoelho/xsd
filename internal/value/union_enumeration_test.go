@@ -33,9 +33,7 @@ func TestProgramUnionEnumerationEnforcesQNameMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(qname, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveQName,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
 		Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
@@ -47,9 +45,8 @@ func TestProgramUnionEnumerationEnforcesQNameMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(union, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString, Union: members,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: members,
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -59,8 +56,6 @@ func TestProgramUnionEnumerationEnforcesQNameMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(restricted, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString, Union: members,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: union, ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{
 			Lexical: "p:item", Type: NoType, Resolver: resolver,
@@ -90,9 +85,7 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(item, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
@@ -103,8 +96,6 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(list, TypeSpec{
-		Variety: List, Primitive: PrimitiveString,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: NoType, ListItem: item,
 	})
 	if err != nil {
@@ -116,9 +107,8 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(union, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString, Union: members,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: members,
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -128,8 +118,6 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(restricted, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString, Union: members,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: union, ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "x", Type: NoType}}},
 	})
@@ -158,9 +146,7 @@ func TestProgramNestedUnionEnumerationEnforcesNestedMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(qname, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveQName,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
 		Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
@@ -171,10 +157,8 @@ func TestProgramNestedUnionEnumerationEnforcesNestedMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(inner, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString,
-		Union:      []TypeID{qname, builtinString},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{qname, builtinString},
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -184,10 +168,8 @@ func TestProgramNestedUnionEnumerationEnforcesNestedMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(outer, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString,
-		Union:      []TypeID{inner},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{inner},
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -197,9 +179,6 @@ func TestProgramNestedUnionEnumerationEnforcesNestedMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(restricted, TypeSpec{
-		Variety: Union, Primitive: PrimitiveString,
-		Union:      []TypeID{inner},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: outer, ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{
 			Lexical: "p:item", Type: NoType, Resolver: resolver,
@@ -224,12 +203,8 @@ func TestProgramUnionEnumerationRetainsListMemberItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(item, TypeSpec{
-		Variety:           Atomic,
-		Primitive:         PrimitiveDecimal,
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Base:     BuiltinType(PrimitiveDecimal),
+		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -239,11 +214,8 @@ func TestProgramUnionEnumerationRetainsListMemberItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(list, TypeSpec{
-		Variety:           List,
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          item,
+		Base:     NoType,
+		ListItem: item,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -253,12 +225,9 @@ func TestProgramUnionEnumerationRetainsListMemberItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(union, TypeSpec{
-		Variety:           Union,
-		Union:             []TypeID{list, builtinInt},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Union:    []TypeID{list, builtinInt},
+		Base:     NoType,
+		ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{
 			Lexical: "1.0 2.0",
 			Type:    NoType,
@@ -311,12 +280,8 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(item, TypeSpec{
-		Variety:           Atomic,
-		Primitive:         PrimitiveDecimal,
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Base:     BuiltinType(PrimitiveDecimal),
+		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -326,11 +291,8 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(list, TypeSpec{
-		Variety:           List,
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          item,
+		Base:     NoType,
+		ListItem: item,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -340,12 +302,9 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(nested, TypeSpec{
-		Variety:           Union,
-		Union:             []TypeID{list, builtinInt},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Union:    []TypeID{list, builtinInt},
+		Base:     NoType,
+		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -355,12 +314,9 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(baseUnion, TypeSpec{
-		Variety:           Union,
-		Union:             []TypeID{nested, builtinString},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Union:    []TypeID{nested, builtinString},
+		Base:     NoType,
+		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -370,12 +326,8 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(restricted, TypeSpec{
-		Variety:           Union,
-		Union:             []TypeID{nested, builtinString},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              baseUnion,
-		ListItem:          NoType,
+		Base:     baseUnion,
+		ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{
 			Lexical: "1.0 2.0",
 			Type:    NoType,
@@ -389,12 +341,8 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(derived, TypeSpec{
-		Variety:           Union,
-		Union:             []TypeID{nested, builtinString},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              restricted,
-		ListItem:          NoType,
+		Base:     restricted,
+		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)

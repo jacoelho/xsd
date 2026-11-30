@@ -43,7 +43,7 @@ type retirementBenchFixture struct {
 	config         Config
 	want           retirementBenchSample
 	origin         CharacterDataKind
-	failure        errorKind
+	failure        failureClass
 	scenario       retirementBenchScenario
 }
 
@@ -64,7 +64,7 @@ func (f retirementBenchFixture) drain(reader *Reader, input *strings.Reader, che
 		if err != nil {
 			if f.scenario == retirementBenchFailure {
 				var boundary *Error
-				if !errors.As(err, &boundary) || boundary.kind != f.failure || (f.failure == errorLimit && !isLimit(err, LimitTokenBytes)) {
+				if !errors.As(err, &boundary) || classOf(boundary) != f.failure || (f.failure == failureLimit && !isLimit(err, LimitTokenBytes)) {
 					return sample, fmt.Errorf("failure class = %w, want %v", err, f.failure)
 				}
 				if check == retirementBenchFull && (token != nil || held == nil || !retirementBenchTokenZero(held)) {
@@ -301,14 +301,14 @@ func BenchmarkReaderTokenRetirement(b *testing.B) {
 	})
 	b.Run("syntax_reset", func(b *testing.B) {
 		benchmarkRetirementReader(b, retirementBenchFixture{
-			document: `<?p body?><r a="`, config: Config{EmitPI: true}, scenario: retirementBenchFailure, failure: errorSyntax,
+			document: `<?p body?><r a="`, config: Config{EmitPI: true}, scenario: retirementBenchFailure, failure: failureDocument,
 			want: retirementBenchSample{starts: 1, ends: 1, pis: 1, targetBytes: 1, directiveBytes: 4},
 		})
 	})
 	b.Run("token_limit_reset", func(b *testing.B) {
 		benchmarkRetirementReader(b, retirementBenchFixture{
 			document: `<?p body?><r>123456789</r>`, config: Config{EmitPI: true, Limits: Limits{MaxTokenBytes: 8}},
-			scenario: retirementBenchFailure, failure: errorLimit,
+			scenario: retirementBenchFailure, failure: failureLimit,
 			want: retirementBenchSample{starts: 2, ends: 1, pis: 1, targetBytes: 1, directiveBytes: 4},
 		})
 	})
@@ -332,7 +332,7 @@ func BenchmarkParserTokenRetirement(b *testing.B) {
 				return errors.New("raw first publication differs from literal PI")
 			}
 			err := reader.parser.next(&token)
-			if boundary, ok := errors.AsType[*Error](err); !ok || boundary.kind != errorUnsupported {
+			if boundary, ok := errors.AsType[*Error](err); !ok || classOf(boundary) != failureUnsupported {
 				return fmt.Errorf("raw second publication = %w, want the unsupported DTD error", err)
 			}
 			return nil

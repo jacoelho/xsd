@@ -14,12 +14,8 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(booleanID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveBoolean,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveBoolean),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -29,12 +25,9 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(stringID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Facets:   valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -44,12 +37,9 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(unionID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Union,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
-		Union:             []valuepkg.TypeID{booleanID, stringID},
+		Base:     valuepkg.NoType,
+		ListItem: valuepkg.NoType,
+		Union:    []valuepkg.TypeID{booleanID, stringID},
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -81,31 +71,23 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 		first       valuepkg.TypeSpec
 	}{
 		{name: "Enumeration", input: "waiting", first: valuepkg.TypeSpec{
-			Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-			Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-			Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{Enumeration: []valuepkg.LiteralSpec{{Lexical: "ready", Type: valuepkg.NoType}}},
+			Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
+			Facets: valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}, Enumeration: []valuepkg.LiteralSpec{{Lexical: "ready", Type: valuepkg.NoType}}},
 		}},
 		{name: "Pattern", input: "other", first: valuepkg.TypeSpec{
-			Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString,
-			Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-			Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{Patterns: [][]*valuepkg.Pattern{{pattern}}},
+			Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
+			Facets: valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}, Patterns: [][]*valuepkg.Pattern{{pattern}}},
 		}},
 		{name: "IntegerBound", input: "9", first: valuepkg.TypeSpec{
-			Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal, Builtin: valuepkg.BuiltinInteger,
-			Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-			Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+			Base: integerID, ListItem: valuepkg.NoType,
 			Facets: valuepkg.FacetSpec{MinInclusive: valuepkg.BoundFacet{
 				LiteralSpec: valuepkg.LiteralSpec{Lexical: "10", Type: valuepkg.NoType}, Present: true,
 			}},
 		}},
 		{name: "ListItem", input: "1 other", first: valuepkg.TypeSpec{
-			Variety: valuepkg.List, Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
 			Base: valuepkg.NoType, ListItem: integerID,
 		}},
 		{name: "ListLength", input: "1 2 3", first: valuepkg.TypeSpec{
-			Variety: valuepkg.List, Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
 			Base: valuepkg.NoType, ListItem: integerID,
 			Facets: valuepkg.FacetSpec{Length: valuepkg.CardinalityFacet{Value: 2, Present: true}},
 		}},
@@ -125,7 +107,6 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 				b.Fatal(reserveErr)
 			}
 			if completeErr := builder.Complete(unionID, valuepkg.TypeSpec{
-				Variety: valuepkg.Union, Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
 				Base: valuepkg.NoType, ListItem: valuepkg.NoType,
 				Union: []valuepkg.TypeID{firstID, stringID},
 			}); completeErr != nil {

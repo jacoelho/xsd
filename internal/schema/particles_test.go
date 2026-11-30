@@ -223,9 +223,9 @@ func TestParticlesOverlap(t *testing.T) {
 		},
 		elements: []QName{nameA, nameB, nameC},
 		wildcards: []wildcardRuntime{
-			{Mode: WildcardLocal, Process: processStrict},
-			{Mode: WildcardTargetNamespace, Namespaces: []namespaceID{1}, Process: processStrict},
-			{Mode: WildcardAny, Process: processStrict},
+			{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict},
+			{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
+			{Mode: wildcardAny, Process: processStrict},
 		},
 		substitutions: map[ElementID][]ElementID{
 			0: {2},

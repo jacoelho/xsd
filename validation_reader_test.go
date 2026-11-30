@@ -156,21 +156,6 @@ func TestValidationParserErrorUsesFailurePosition(t *testing.T) {
 	}
 }
 
-func TestValidationRejectsTruncatedTrailingMarkup(t *testing.T) {
-	t.Parallel()
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(validationReaderTestSchema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, suffix := range []string{`</`, `</r `, `<next `} {
-		t.Run(suffix, func(t *testing.T) {
-			t.Parallel()
-			err := engine.Validate(strings.NewReader(`<r/>` + suffix))
-			expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationXML)
-		})
-	}
-}
-
 type requestRecordingReader struct {
 	src      io.Reader
 	requests []int

@@ -11,23 +11,20 @@ func TestCheckComplexTypeFinalAllows(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		final      DerivationMask
-		derivation DerivationMask
-		role       complexTypeFinalRole
 		msg        string
+		final      DerivationMask
+		derivation derivationKind
 	}{
 		{
 			name:       "extension",
 			final:      DerivationExtension,
-			derivation: DerivationExtension,
-			role:       complexTypeFinalBaseExtension,
+			derivation: derivationKindExtension,
 			msg:        "base complex type final blocks extension",
 		},
 		{
 			name:       "restriction",
 			final:      DerivationRestriction,
-			derivation: DerivationRestriction,
-			role:       complexTypeFinalBaseRestriction,
+			derivation: derivationKindRestriction,
 			msg:        "base complex type final blocks restriction",
 		},
 	}
@@ -35,10 +32,10 @@ func TestCheckComplexTypeFinalAllows(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if err := checkComplexTypeFinalAllows(0, tt.derivation, tt.role); err != nil {
+			if err := checkComplexTypeFinalAllows(0, tt.derivation); err != nil {
 				t.Fatalf("CheckComplexTypeFinalAllows(allowed) error = %v", err)
 			}
-			err := checkComplexTypeFinalAllows(tt.final, tt.derivation, tt.role)
+			err := checkComplexTypeFinalAllows(tt.final, tt.derivation)
 			expectCompileDiagnostic(t, err, xsderrors.CodeSchemaReference, tt.msg)
 		})
 	}
@@ -67,10 +64,10 @@ func TestCheckComplexContentRestrictionBase(t *testing.T) {
 func TestCheckSimpleContentSimpleBase(t *testing.T) {
 	t.Parallel()
 
-	if err := checkSimpleContentSimpleBase(contentDerivationExtension); err != nil {
+	if err := checkSimpleContentSimpleBase(derivationKindExtension); err != nil {
 		t.Fatalf("CheckSimpleContentSimpleBase(extension) error = %v", err)
 	}
-	err := checkSimpleContentSimpleBase(contentDerivationRestriction)
+	err := checkSimpleContentSimpleBase(derivationKindRestriction)
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "simpleContent restriction base must be complex type")
 }
 
@@ -84,10 +81,10 @@ func TestSimpleContentComplexBaseMissingError(t *testing.T) {
 func TestCheckSimpleContentDerivationBase(t *testing.T) {
 	t.Parallel()
 
-	if err := checkSimpleContentDerivationBase(nil, complexTypeMetadata{ContentKind: contentSimple}, contentDerivationExtension); err != nil {
+	if err := checkSimpleContentDerivationBase(nil, complexTypeMetadata{ContentKind: contentSimple}, derivationKindExtension); err != nil {
 		t.Fatalf("CheckSimpleContentDerivationBase(simple content) error = %v", err)
 	}
-	err := checkSimpleContentDerivationBase(nil, complexTypeMetadata{ContentKind: contentElementOnly}, contentDerivationExtension)
+	err := checkSimpleContentDerivationBase(nil, complexTypeMetadata{ContentKind: contentElementOnly}, derivationKindExtension)
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "simpleContent base must have simple content")
 }
 
@@ -116,9 +113,9 @@ func TestCheckSimpleContentRestrictionTextType(t *testing.T) {
 func TestCheckComplexContentMixedDerivationBase(t *testing.T) {
 	t.Parallel()
 
-	if err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentMixed}, contentDerivationExtension, contentMixed); err != nil {
+	if err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentMixed}, derivationKindExtension, contentMixed); err != nil {
 		t.Fatalf("CheckComplexContentMixedDerivationBase(mixed base) error = %v", err)
 	}
-	err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentElementOnly}, contentDerivationRestriction, contentMixed)
+	err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentElementOnly}, derivationKindRestriction, contentMixed)
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base")
 }

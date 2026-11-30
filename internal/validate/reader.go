@@ -68,6 +68,7 @@ var xmlSentinelMessages = [...]struct {
 	{xmlstream.ErrTextOutsideRoot, msgTextOutsideRoot, true},
 	{xmlstream.ErrCDATOutsideRoot, msgCDATAOutsideRoot, true},
 	{xmlstream.ErrReferenceOutsideRoot, msgReferenceOutsideRoot, true},
+	{xmlstream.ErrMultipleRoots, msgMultipleRoots, false},
 	{xmlstream.ErrNoRoot, msgNoRoot, false},
 	{xmlstream.ErrUnclosedElements, msgUnclosedElement, false},
 }

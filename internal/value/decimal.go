@@ -7,9 +7,9 @@ import (
 
 const decimalZeroCanonical = "0.0"
 
-// DecimalValue is the parsed xs:decimal value-space representation used by
+// decimalValue is the parsed xs:decimal value-space representation used by
 // compile, freeze, and validation.
-type DecimalValue struct {
+type decimalValue struct {
 	Canonical        string
 	IntegerCanonical string
 	text             string
@@ -24,31 +24,31 @@ type DecimalValue struct {
 	FractionDigits   uint32
 }
 
-// ParseDecimalCanonical parses an xs:decimal lexical value and precomputes both
+// parseDecimalCanonical parses an xs:decimal lexical value and precomputes both
 // decimal and integer canonical strings.
-func ParseDecimalCanonical(s string) (DecimalValue, error) {
-	out, err := ParseDecimalValue(s)
+func parseDecimalCanonical(s string) (decimalValue, error) {
+	out, err := parseDecimalValue(s)
 	if err != nil {
-		return DecimalValue{}, err
+		return decimalValue{}, err
 	}
 	out.Canonical = out.CanonicalText()
 	out.IntegerCanonical = out.IntegerCanonicalText()
 	return out, nil
 }
 
-// ParseDecimalValue parses an xs:decimal lexical value without precomputing
+// parseDecimalValue parses an xs:decimal lexical value without precomputing
 // canonical strings.
-func ParseDecimalValue(s string) (DecimalValue, error) {
+func parseDecimalValue(s string) (decimalValue, error) {
 	scan, err := scanDecimalText(s)
 	if err != nil {
-		return DecimalValue{}, err
+		return decimalValue{}, err
 	}
 	digits := significantDecimalDigits(s, scan)
 	total, fraction, err := digits.counts(scan)
 	if err != nil {
-		return DecimalValue{}, err
+		return decimalValue{}, err
 	}
-	out := DecimalValue{
+	out := decimalValue{
 		text:           s,
 		start:          scan.start,
 		intEnd:         scan.intEnd,
@@ -95,7 +95,7 @@ func (d decimalDigits) counts(scan decimalTextScan) (total, fraction uint32, err
 }
 
 // CanonicalText returns the xs:decimal canonical lexical value.
-func (d DecimalValue) CanonicalText() string {
+func (d decimalValue) CanonicalText() string {
 	if d.Canonical != "" {
 		return d.Canonical
 	}
@@ -113,7 +113,7 @@ func (d DecimalValue) CanonicalText() string {
 	return d.canonicalTextWithZeroPart(intDigits, fracDigits)
 }
 
-func (d DecimalValue) canonicalTextWithBothParts(intDigits, fracDigits int) string {
+func (d decimalValue) canonicalTextWithBothParts(intDigits, fracDigits int) string {
 	if !d.negative {
 		return d.text[d.intTrimStart:d.fracTrimEnd]
 	}
@@ -129,7 +129,7 @@ func (d DecimalValue) canonicalTextWithBothParts(intDigits, fracDigits int) stri
 	return b.String()
 }
 
-func (d DecimalValue) canonicalTextWithZeroPart(intDigits, fracDigits int) string {
+func (d decimalValue) canonicalTextWithZeroPart(intDigits, fracDigits int) string {
 	intPart := "0"
 	if intDigits > 0 {
 		intPart = d.text[d.intTrimStart:d.intEnd]
@@ -153,7 +153,7 @@ func (d DecimalValue) canonicalTextWithZeroPart(intDigits, fracDigits int) strin
 
 // IntegerCanonicalText returns the xs:integer canonical lexical value for an
 // already-validated integer-family decimal value.
-func (d DecimalValue) IntegerCanonicalText() string {
+func (d decimalValue) IntegerCanonicalText() string {
 	if d.IntegerCanonical != "" {
 		return d.IntegerCanonical
 	}
@@ -173,21 +173,21 @@ func (d DecimalValue) IntegerCanonicalText() string {
 	return d.text[d.intTrimStart:d.intEnd]
 }
 
-func (d DecimalValue) intDigits() int {
+func (d decimalValue) intDigits() int {
 	return d.intEnd - d.intTrimStart
 }
 
-func (d DecimalValue) fracDigits() int {
+func (d decimalValue) fracDigits() int {
 	return d.fracTrimEnd - d.fracStart
 }
 
 // IsNegative reports whether the decimal value is less than zero.
-func (d DecimalValue) IsNegative() bool {
+func (d decimalValue) IsNegative() bool {
 	return d.negative
 }
 
-// CompareDecimalValues compares two xs:decimal value-space values.
-func CompareDecimalValues(a, b DecimalValue) int {
+// compareDecimalValues compares two xs:decimal value-space values.
+func compareDecimalValues(a, b decimalValue) int {
 	aNeg := a.IsNegative()
 	bNeg := b.IsNegative()
 	if aNeg != bNeg {
@@ -204,27 +204,27 @@ func CompareDecimalValues(a, b DecimalValue) int {
 }
 
 // equalDecimalValues reports whether CompareDecimalValues ranks a and b equal.
-func equalDecimalValues(a, b DecimalValue) bool {
-	return CompareDecimalValues(a, b) == 0
+func equalDecimalValues(a, b decimalValue) bool {
+	return compareDecimalValues(a, b) == 0
 }
 
 // appendDecimalEnumerationKey appends what CompareDecimalValues compares: the
 // sign, the integer digits without leading zeros and the fraction digits
 // without trailing zeros.
-func appendDecimalEnumerationKey(b []byte, d *DecimalValue) []byte {
+func appendDecimalEnumerationKey(b []byte, d *decimalValue) []byte {
 	b = appendKeyBool(b, d.negative)
 	b = appendKeyText(b, d.text[d.intTrimStart:d.intEnd])
 	return appendKeyText(b, d.text[d.fracStart:d.fracTrimEnd])
 }
 
-func comparePositiveDecimalValues(a, b DecimalValue) int {
+func comparePositiveDecimalValues(a, b decimalValue) int {
 	if n := compareIntegerMagnitudeText(a.text[a.intTrimStart:a.intEnd], b.text[b.intTrimStart:b.intEnd]); n != 0 {
 		return n
 	}
 	return compareDecimalFractionValues(a, b)
 }
 
-func compareDecimalFractionValues(a, b DecimalValue) int {
+func compareDecimalFractionValues(a, b decimalValue) int {
 	return compareFraction(a.text[a.fracStart:a.fracTrimEnd], b.text[b.fracStart:b.fracTrimEnd])
 }
 

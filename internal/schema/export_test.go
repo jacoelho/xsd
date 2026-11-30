@@ -21,11 +21,7 @@ func compileSources(opts Options, sources []source.Source) (*Schema, error) {
 // ValidateBuildForTest checks construction invariants without consuming the
 // value builder, so fault-injection tests can validate then mutate a fixture.
 func ValidateBuildForTest(build *schemaBuild) error {
-	analysis, err := newContentModelAnalysis(build, unlimitedContentModelWork)
-	if err != nil {
-		return err
-	}
-	return validateSchema(&schemaValidation{build: build, contentModelWork: unlimitedContentModelWork, contentAnalysis: analysis})
+	return validateSchema(&schemaValidation{build: build, contentModelWork: unlimitedContentModelWork})
 }
 
 // SchemaNode exposes parsed semantic nodes to package-boundary white-box tests.
@@ -120,10 +116,10 @@ func (n *schemaNode) ChildrenForTest() []*schemaNode {
 // isolation tests. Nodes without deferred QName interpretation intentionally
 // return no bindings.
 func (n *schemaNode) NamespaceLookupForTest(prefix string) (string, bool) {
-	if n == nil {
+	if n == nil || n.valueNamespaces == 0 {
 		return "", false
 	}
-	return n.namespace.Lookup(prefix)
+	return n.lookupValuePrefix(prefix)
 }
 
 // FreezeCompilerRuntimeForTest freezes a compiler runtime for white-box tests.
@@ -153,6 +149,8 @@ const (
 	NoContentModel            = noContentModel
 	ParticleElement           = particleElement
 	ProcessStrict             = processStrict
+	WildcardList              = wildcardList
+	WildcardOther             = wildcardOther
 )
 
 type (
@@ -179,6 +177,8 @@ type (
 )
 
 var (
+	ComplexRef                 = complexRef
+	SimpleRef                  = simpleRef
 	ModelParticle              = modelParticle
 	NewNameInterner            = newNameInterner
 	NewValueConstraintIdentity = newValueConstraintIdentity

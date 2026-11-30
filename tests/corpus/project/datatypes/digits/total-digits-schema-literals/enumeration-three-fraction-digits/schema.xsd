@@ -1,0 +1,4 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="OneDigit"><xs:restriction base="xs:decimal"><xs:totalDigits value="1"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Choice"><xs:restriction base="OneDigit"><xs:enumeration value="-0.005"/></xs:restriction></xs:simpleType>
+</xs:schema>

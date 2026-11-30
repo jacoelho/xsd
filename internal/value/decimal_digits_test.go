@@ -38,7 +38,7 @@ func TestDecimalParseCountsLeadingFractionZeros(t *testing.T) {
 		{lexical: "0.005", want: 3},
 		{lexical: "0.0", want: 1},
 	} {
-		parsed, err := ParseDecimalValue(test.lexical)
+		parsed, err := parseDecimalValue(test.lexical)
 		if err != nil {
 			t.Fatalf("ParseDecimalValue(%q): %v", test.lexical, err)
 		}
@@ -56,12 +56,8 @@ func decimalTotalDigitsProgram(t *testing.T, totalDigits uint32) (*Program, Type
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, TypeSpec{
-		Variety:           Atomic,
-		Primitive:         PrimitiveDecimal,
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Base:     BuiltinType(PrimitiveDecimal),
+		ListItem: NoType,
 		Facets: FacetSpec{TotalDigits: CardinalityFacet{
 			Value:   totalDigits,
 			Present: true,
@@ -78,25 +74,25 @@ func decimalTotalDigitsProgram(t *testing.T, totalDigits uint32) (*Program, Type
 }
 
 func TestDecimalComparisonValueSpace(t *testing.T) {
-	parse := func(t *testing.T, lexical string) DecimalValue {
+	parse := func(t *testing.T, lexical string) decimalValue {
 		t.Helper()
-		parsed, err := ParseDecimalValue(lexical)
+		parsed, err := parseDecimalValue(lexical)
 		if err != nil {
 			t.Fatalf("ParseDecimalValue(%q): %v", lexical, err)
 		}
 		return parsed
 	}
-	check := func(t *testing.T, left, right DecimalValue, want int) {
+	check := func(t *testing.T, left, right decimalValue, want int) {
 		t.Helper()
-		if got := CompareDecimalValues(left, right); got != want {
+		if got := compareDecimalValues(left, right); got != want {
 			t.Errorf("CompareDecimalValues(left, right) = %d, want %d", got, want)
 		}
-		if got := CompareDecimalValues(right, left); got != -want {
+		if got := compareDecimalValues(right, left); got != -want {
 			t.Errorf("CompareDecimalValues(right, left) = %d, want %d", got, -want)
 		}
 	}
 	t.Run("zero value and signed zero", func(t *testing.T) {
-		check(t, DecimalValue{}, parse(t, "-000.000"), 0)
+		check(t, decimalValue{}, parse(t, "-000.000"), 0)
 	})
 	prefix := strings.Repeat("7", 1024)
 	for _, test := range []struct {
@@ -125,11 +121,11 @@ func TestDecimalComparisonValueSpace(t *testing.T) {
 }
 
 func TestDecimalProjectionIndependence(t *testing.T) {
-	zeroValue := DecimalValue{}
+	zeroValue := decimalValue{}
 	if zeroValue.CanonicalText() != "0.0" || zeroValue.IntegerCanonicalText() != "0" {
 		t.Fatal("zero-value canonical projections")
 	}
-	negative, err := ParseDecimalValue("-00012")
+	negative, err := parseDecimalValue("-00012")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,25 +134,25 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 	if negative.CanonicalText() != "999.0" || negative.IntegerCanonicalText() != "999" {
 		t.Fatal("canonical cache overrides were not preserved")
 	}
-	equal, err := ParseDecimalValue("-12")
+	equal, err := parseDecimalValue("-12")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !negative.IsNegative() || CompareDecimalValues(negative, equal) != 0 {
+	if !negative.IsNegative() || compareDecimalValues(negative, equal) != 0 {
 		t.Fatal("public projections changed the admitted negative value")
 	}
 	for _, lexical := range []string{"-0", "-.000", "-000."} {
 		t.Run(lexical, func(t *testing.T) {
-			zero, parseErr := ParseDecimalValue(lexical)
+			zero, parseErr := parseDecimalValue(lexical)
 			if parseErr != nil {
 				t.Fatal(parseErr)
 			}
-			if zero.CanonicalText() != "0.0" || zero.IsNegative() || CompareDecimalValues(zero, DecimalValue{}) != 0 {
+			if zero.CanonicalText() != "0.0" || zero.IsNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
 				t.Fatal("signed zero differs from the zero value")
 			}
 			zero.Canonical, zero.IntegerCanonical = "999.0", "999"
 			zero.TotalDigits, zero.FractionDigits = 9, 9
-			if zero.IsNegative() || CompareDecimalValues(zero, DecimalValue{}) != 0 {
+			if zero.IsNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
 				t.Fatal("public projections changed the admitted zero value")
 			}
 		})
@@ -172,7 +168,7 @@ func TestDecimalFactoryCanonicalCaches(t *testing.T) {
 		{"-00012.3400", "-12.34"},
 	} {
 		t.Run(test.lexical, func(t *testing.T) {
-			plain, err := ParseDecimalValue(test.lexical)
+			plain, err := parseDecimalValue(test.lexical)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -182,7 +178,7 @@ func TestDecimalFactoryCanonicalCaches(t *testing.T) {
 			if got := plain.CanonicalText(); got != test.canonical {
 				t.Fatalf("value-only canonical = %q, want %q", got, test.canonical)
 			}
-			cached, err := ParseDecimalCanonical(test.lexical)
+			cached, err := parseDecimalCanonical(test.lexical)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -206,15 +202,15 @@ func TestDecimalNormalizedFractionOrdering(t *testing.T) {
 		{"long late difference", "0." + prefix + "8", "0." + prefix + "9", -1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			left, err := ParseDecimalValue(test.left)
+			left, err := parseDecimalValue(test.left)
 			if err != nil {
 				t.Fatal(err)
 			}
-			right, err := ParseDecimalValue(test.right)
+			right, err := parseDecimalValue(test.right)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := CompareDecimalValues(left, right); got != test.want {
+			if got := compareDecimalValues(left, right); got != test.want {
 				t.Fatalf("CompareDecimalValues(%q, %q) = %d, want %d", test.left, test.right, got, test.want)
 			}
 		})

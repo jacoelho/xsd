@@ -80,7 +80,7 @@ func (c *compiler) addBuiltinSimpleType(builder *value.Builder, id SimpleTypeID)
 	// addSimpleType starts declarations as non-global; builtins have global
 	// names fixed by the value program.
 	c.rt.SimpleTypes[id].Scope = declarationScopeGlobal
-	c.rt.GlobalTypes[q] = SimpleRef(id)
+	c.rt.GlobalTypes[q] = simpleRef(id)
 	return nil
 }
 

@@ -92,7 +92,7 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		return 0, err
 	}
 	defer scope.leave(&err)
-	id, err := c.registerGlobalElement(q, elementDecl{Name: q, Type: ComplexRef(c.rt.AnyType)})
+	id, err := c.registerGlobalElement(q, elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
 		return 0, err
 	}
@@ -125,7 +125,7 @@ func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (r
 	if err != nil {
 		return 0, err
 	}
-	id, err := c.addElement(elementDecl{Name: q, Type: ComplexRef(c.rt.AnyType)})
+	id, err := c.addElement(elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
 		return 0, err
 	}
@@ -146,16 +146,8 @@ func localElementName(ctx *schemaSetDocument, n *schemaNode) (ExpandedName, erro
 	if err != nil {
 		return ExpandedName{}, err
 	}
-	qualified, err := parseElementFormAttr(formAttr{
-		Value:            source.Form.Value,
-		HasValue:         source.Form.Present,
-		DefaultQualified: ctx.doc.defaults.ElementQualified,
-	})
-	if err != nil {
-		return ExpandedName{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
 	name := ExpandedName{Local: source.Global.Name.Value}
-	if qualified {
+	if source.Form.or(ctx.doc.defaults.ElementQualified) {
 		name.Namespace = ctx.effectiveTargetNS
 	}
 	return name, nil
@@ -210,14 +202,6 @@ func (c *compiler) compileElementProperties(ctx *schemaSetDocument, n *schemaNod
 	if err != nil {
 		return compiledElementProperties{}, err
 	}
-	nillable, err := parseBooleanAttr(booleanAttr{Name: vocab.XSDAttrNillable, Value: source.Nillable.Value, HasValue: source.Nillable.Present})
-	if err != nil {
-		return compiledElementProperties{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
-	abstract, err := parseBooleanAttr(booleanAttr{Name: vocab.XSDAttrAbstract, Value: source.Abstract.Value, HasValue: source.Abstract.Present})
-	if err != nil {
-		return compiledElementProperties{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
 	typ, err := c.compileElementDeclType(ctx, n, q)
 	if err != nil {
 		return compiledElementProperties{}, err
@@ -227,7 +211,7 @@ func (c *compiler) compileElementProperties(ctx *schemaSetDocument, n *schemaNod
 			return compiledElementProperties{}, err
 		}
 	}
-	return compiledElementProperties{typ: typ, nillable: nillable, abstract: abstract}, nil
+	return compiledElementProperties{typ: typ, nillable: source.Nillable.Value, abstract: source.Abstract.Value}, nil
 }
 
 func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode, q QName) (TypeID, error) {
@@ -240,13 +224,13 @@ func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode,
 	}
 	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
 		id, err := c.compileAnonymousSimple(ctx, simple)
-		return SimpleRef(id), err
+		return simpleRef(id), err
 	}
 	if complexType := n.firstXS(vocab.XSDElemComplexType); complexType != nil {
 		id, err := c.reserveAnonymousComplexType(ctx, complexType, elementComplexTypeLabel(q))
-		return ComplexRef(id), err
+		return complexRef(id), err
 	}
-	return ComplexRef(c.rt.AnyType), nil
+	return complexRef(c.rt.AnyType), nil
 }
 
 func applyElementDerivationMasks(ctx *schemaSetDocument, n *schemaNode, decl *elementDecl) error {
@@ -254,16 +238,8 @@ func applyElementDerivationMasks(ctx *schemaSetDocument, n *schemaNode, decl *el
 	if err != nil {
 		return err
 	}
-	block, err := derivationMaskWithDefaultChecked(n, source.Block, ctx.doc.defaults.BlockDefault, elementBlockDerivation())
-	if err != nil {
-		return err
-	}
-	decl.Block = block
-	final, err := derivationMaskWithDefaultChecked(n, source.Final, ctx.doc.defaults.FinalDefault, elementFinalDerivation())
-	if err != nil {
-		return err
-	}
-	decl.Final = final
+	decl.Block = source.Block.or(ctx.doc.defaults.BlockDefault, elementBlockDerivation().Allowed)
+	decl.Final = source.Final.or(ctx.doc.defaults.FinalDefault, elementFinalDerivation().Allowed)
 	return nil
 }
 
@@ -295,19 +271,19 @@ func (c *compiler) compileElementTypeAttribute(ctx *schemaSetDocument, n *schema
 		if compileErr != nil {
 			return TypeID{}, withSchemaCompileLocation(n, compileErr)
 		}
-		return SimpleRef(id), nil
+		return simpleRef(id), nil
 	case c.complexTypeQNameKnown(typeQName):
 		id, reserveErr := c.reserveNamedComplexType(typeQName)
 		if reserveErr != nil {
 			return TypeID{}, withSchemaCompileLocation(n, reserveErr)
 		}
-		return ComplexRef(id), nil
+		return complexRef(id), nil
 	}
 	missing, err := c.unresolvedTypeReference(n, typeQName, schemaComponentType)
 	if err != nil {
 		return TypeID{}, err
 	}
-	return SimpleRef(missing), nil
+	return simpleRef(missing), nil
 }
 
 func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode, unavailable []bool) error {

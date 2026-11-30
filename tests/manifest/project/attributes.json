@@ -17706,6 +17706,1462 @@
           "role": "principal"
         }
       ]
+    },
+    {
+      "id": "project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-au"
+        ],
+        "description": "A fixed xs:duration attribute constraint compares values in the instance: P12M satisfies a fixed P1Y, and P1Y a fixed P12M, through a referenced declaration, a strict wildcard, a local use, a use-owned fixed value and an attribute group inherited by extension, with or without a unique field over the attribute.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-value",
+          "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field-equal-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+            "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field-equal-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/fixed-duration-value-space/declaration-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-au"
+        ],
+        "description": "A fixed xs:duration attribute constraint compares values in the instance: P12M satisfies a fixed P1Y, and P1Y a fixed P12M, through a referenced declaration, a strict wildcard, a local use, a use-owned fixed value and an attribute group inherited by extension, with or without a unique field over the attribute.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-duration-value-space/declaration-reference.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-value",
+          "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference-equal-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+            "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/declaration-reference-equal-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-au"
+        ],
+        "description": "A fixed xs:duration attribute constraint compares values in the instance: P12M satisfies a fixed P1Y, and P1Y a fixed P12M, through a referenced declaration, a strict wildcard, a local use, a use-owned fixed value and an attribute group inherited by extension, with or without a unique field over the attribute.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-value",
+          "file": "corpus/project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field-equal-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+            "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field-equal-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/fixed-duration-value-space/local-use",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-au"
+        ],
+        "description": "A fixed xs:duration attribute constraint compares values in the instance: P12M satisfies a fixed P1Y, and P1Y a fixed P12M, through a referenced declaration, a strict wildcard, a local use, a use-owned fixed value and an attribute group inherited by extension, with or without a unique field over the attribute.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-duration-value-space/local-use.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-duration-value-space/local-use.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-009--fixed-attribute-use-values",
+          "clause": "I-009 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-value",
+          "file": "corpus/project/attributes/fixed-duration-value-space/local-use-equal-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-009--fixed-attribute-use-values",
+            "clause": "I-009 in docs/spec/INTERPRETATIONS.md"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/local-use.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/local-use-equal-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/fixed-duration-value-space/reference-use-fixed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-au"
+        ],
+        "description": "A fixed xs:duration attribute constraint compares values in the instance: P12M satisfies a fixed P1Y, and P1Y a fixed P12M, through a referenced declaration, a strict wildcard, a local use, a use-owned fixed value and an attribute group inherited by extension, with or without a unique field over the attribute.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-duration-value-space/reference-use-fixed.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-duration-value-space/reference-use-fixed.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-009--fixed-attribute-use-values",
+          "clause": "I-009 in docs/spec/INTERPRETATIONS.md"
+        },
+        "differences": {
+          "xmlschema": {
+            "record": "I-030"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-value",
+          "file": "corpus/project/attributes/fixed-duration-value-space/reference-use-fixed-equal-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-009--fixed-attribute-use-values",
+            "clause": "I-009 in docs/spec/INTERPRETATIONS.md"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/reference-use-fixed.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/reference-use-fixed-equal-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/fixed-duration-value-space/group-and-extension",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal",
+          "https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-au"
+        ],
+        "description": "A fixed xs:duration attribute constraint compares values in the instance: P12M satisfies a fixed P1Y, and P1Y a fixed P12M, through a referenced declaration, a strict wildcard, a local use, a use-owned fixed value and an attribute group inherited by extension, with or without a unique field over the attribute.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-duration-value-space/group-and-extension.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-duration-value-space/group-and-extension.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "equal-value",
+          "file": "corpus/project/attributes/fixed-duration-value-space/group-and-extension-equal-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+            "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/group-and-extension.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-duration-value-space/group-and-extension-equal-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-lax-name-declared-in-another-namespace",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace",
+        "description": "A lax attribute wildcard admits a name the schema lacks and does not assess an attribute against a declaration of the same local name in another namespace; the namespace constraint and strict assessment of the declared name still apply.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 3.2.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "local-unknown",
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/local-unknown.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "local-declared-in-target-namespace",
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/local-declared-in-target-namespace.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "other-unknown",
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/other-unknown.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "other-declared-in-target-namespace",
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/other-declared-in-target-namespace.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "local-refuses-target-namespace",
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/local-refuses-target-namespace.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "strict-declared-takes-type",
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/strict-declared-takes-type.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-datatype-valid",
+            "clause": "cvc-datatype-valid clause 1 in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/local-unknown.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/local-declared-in-target-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/other-unknown.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/other-declared-in-target-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/local-refuses-target-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-lax-name-declared-in-another-namespace/strict-declared-takes-type.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/xml-reference-without-import-implicit-prefix",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/attributes/xml-reference-without-import-implicit-prefix",
+        "description": "A reference to xml:lang through the implicitly bound xml prefix, in a document that does not import the XML namespace, is unresolved even when another explicit root declares the attribute. project/namespace-declarations-xml-reference-without-import holds the same rule with the prefix declared explicitly.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-resolve"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/xml-reference-without-import-implicit-prefix/schema.xsd",
+            "role": "principal"
+          },
+          {
+            "file": "corpus/project/attributes/xml-reference-without-import-implicit-prefix/xml.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-resolve",
+          "clause": "src-resolve clause 4 in XML Schema Part 1"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-006"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/attributes/xml-reference-without-import-implicit-prefix/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/xml-reference-without-import-implicit-prefix/xml.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/fixed-use-lexical-variants",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-use-lexical-variants/schema.xsd",
+        "description": "A fixed attribute value is compared with the instance value after the whitespace normalization of the attribute type, however the characters are spelled: padded, character-reference and alias spellings of a fixed integer match through an attribute use, a referenced global declaration and a strict wildcard, opposite float and double zeros match global fixed declarations, and xs:string keeps its whitespace.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-use-lexical-variants/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "canonical-after-collapse",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/canonical-after-collapse.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "canonical-character-reference",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/canonical-character-reference.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "canonical-character-reference-whitespace",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/canonical-character-reference-whitespace.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "alias-after-collapse",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/alias-after-collapse.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "alias-through-character-reference",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/alias-through-character-reference.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "declaration-typed-alias",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/declaration-typed-alias.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+            "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "wildcard-declaration-typed-alias",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/wildcard-declaration-typed-alias.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+            "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "string-preserves-whitespace",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/string-preserves-whitespace.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "declaration-zero-aliases",
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/declaration-zero-aliases.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-attribute",
+            "clause": "cvc-attribute clause 4 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/canonical-after-collapse.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/canonical-character-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/canonical-character-reference-whitespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/alias-after-collapse.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/alias-through-character-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/declaration-typed-alias.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/wildcard-declaration-typed-alias.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/string-preserves-whitespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-use-lexical-variants/declaration-zero-aliases.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/fixed-qualified-value-policy",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/fixed-qualified-value-policy/qualified-fixed.xsd",
+        "description": "Fixed attribute values of NOTATION, list and union types compare by the value of the member that validates them: expanded names for QName and NOTATION members whatever the prefix, item order for lists, the numeric value for an integer member and the spelling for a string member.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#QName",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NOTATION",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#list-datatypes",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/fixed-qualified-value-policy/qualified-fixed.xsd",
+            "role": "principal"
+          },
+          {
+            "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-a.xsd",
+            "role": "principal"
+          },
+          {
+            "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-b.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+          "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+        },
+        "differences": {
+          "xerces": {
+            "record": "I-019"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "notation-same-spelling",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-same-spelling.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "notation-equivalent-prefix",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-equivalent-prefix.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-009"
+            }
+          }
+        },
+        {
+          "testName": "notation-other-enumerated-namespace",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-other-enumerated-namespace.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-009"
+            }
+          }
+        },
+        {
+          "testName": "notation-other-enumerated-local",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-other-enumerated-local.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "qname-list-aliases",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/qname-list-aliases.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-009"
+            }
+          }
+        },
+        {
+          "testName": "qname-list-order",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/qname-list-order.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "notation-list-aliases",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-list-aliases.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-009"
+            }
+          }
+        },
+        {
+          "testName": "notation-list-order",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-list-order.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "numeric-member-canonical",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/numeric-member-canonical.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "numeric-member-alias",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/numeric-member-alias.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "selected-qname-member",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/selected-qname-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "mixed-list-compatibility",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/mixed-list-compatibility.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "mixed-list-order",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/mixed-list-order.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "rejected-qname-then-string",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/rejected-qname-then-string.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-009"
+            }
+          }
+        },
+        {
+          "testName": "selected-string-ignores-prefix-binding",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/selected-string-ignores-prefix-binding.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "selected-string-distinguishes-spelling",
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/selected-string-distinguishes-spelling.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-au",
+            "clause": "Attribute Locally Valid (Use): actual value equals the fixed value in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/qualified-fixed.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-a.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-b.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-same-spelling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-equivalent-prefix.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-other-enumerated-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-other-enumerated-local.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/qname-list-aliases.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/qname-list-order.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-list-aliases.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/notation-list-order.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/numeric-member-canonical.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/numeric-member-alias.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/selected-qname-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/mixed-list-compatibility.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/mixed-list-order.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/rejected-qname-then-string.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/selected-string-ignores-prefix-binding.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/fixed-qualified-value-policy/selected-string-distinguishes-spelling.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/derived-declared-id",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/derived-declared-id/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-declared-id/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-declared-id/wildcard-attribute.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-declared-id/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-declared-id/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/derived-wildcard-id",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/derived-wildcard-id/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-wildcard-id/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-wildcard-id/wildcard-attribute.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-wildcard-id/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/derived-wildcard-id/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/group-reference",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/group-reference/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/group-reference/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/group-reference/wildcard-attribute.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/group-reference/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/group-reference/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/inherited-use",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/inherited-use/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/inherited-use/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/inherited-use/wildcard-attribute.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/inherited-use/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/inherited-use/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/restriction-removes-use",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/restriction-removes-use/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/restriction-removes-use/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/restriction-removes-use/wildcard-attribute.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/restriction-removes-use/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/restriction-removes-use/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use/wildcard-attribute.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/declared-union-carries-id",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/declared-union-carries-id/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/declared-union-carries-id/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+          "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/declared-union-carries-id/wildcard-attribute.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-016"
+            },
+            "xmlschema": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/declared-union-carries-id/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/declared-union-carries-id/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id/schema.xsd",
+        "description": "A wildcard-matched attribute whose declaration carries ID is rejected when the element has an attribute use that carries ID. The rule reads effective uses and ID-carrying types: derived and union ID types, group-supplied and inherited uses count; a prohibited use and a use removed by restriction do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+          "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+        }
+      },
+      "instances": [
+        {
+          "testName": "wildcard-attribute",
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id/wildcard-attribute.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness",
+            "clause": "I-016 in docs/spec/INTERPRETATIONS.md"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-016"
+            },
+            "xmlschema": {
+              "record": "I-016"
+            },
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id/wildcard-attribute.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/attributes/empty-start-tag-attribute-uses",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/attributes/empty-start-tag-attribute-uses/schema.xsd",
+        "description": "An element with no attributes at all is assessed against its attribute uses: optional uses and a strict wildcard admit it, a required use rejects it, and a default or fixed value constraint supplies the value a key field selects.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/empty-start-tag-attribute-uses/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "ordinary-empty",
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/ordinary-empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "wildcard-empty",
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/wildcard-empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "required-missing",
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/required-missing.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "default-omitted",
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/default-omitted.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.2.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "fixed-omitted",
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/fixed-omitted.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.2.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/ordinary-empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/wildcard-empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/required-missing.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/default-omitted.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/empty-start-tag-attribute-uses/fixed-omitted.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

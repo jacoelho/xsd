@@ -1,0 +1,5 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:m="urn:missing">
+  <xs:import namespace="urn:missing"/>
+  <xs:element name="head" type="m:T"/>
+  <xs:element name="member" substitutionGroup="head" default="not-a-value-for-the-unavailable-type"/>
+</xs:schema>

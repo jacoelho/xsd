@@ -322,7 +322,8 @@ Relative namespace names are accepted as an extension and compared exactly.
 They do not change whether an attribute is a namespace declaration.
 
 XSD regular expressions support class subtraction, `\i` and `\c`, and Unicode
-category and block escapes. Compiling and matching patterns have work limits.
+category and block escapes. Category escapes use Unicode 17.0.0 whichever Go
+toolchain builds the library. Compiling and matching patterns have work limits.
 
 ## Validate from the command line
 
@@ -335,6 +336,15 @@ go run ./cmd/xmllint --schema schema.xsd document.xml
 `--schema` is required. The optional flags `--max-errors`,
 `--max-identity-entries` and `--max-instance-bytes` set validation limits. Zero
 selects the library default from [resource limits](docs/RESOURCE_LIMITS.md). Run `make xmllint` to build `bin/xmllint`.
+
+The exit status classifies the run:
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The document is valid. |
+| 1 | The document was assessed and violates the schema. |
+| 2 | The arguments are wrong. |
+| 3 | The document was not assessed: the schema did not compile, the document could not be opened, read or closed, a limit was reached, the document is not well-formed, or the result could not be written. |
 
 ## Validate in a browser
 

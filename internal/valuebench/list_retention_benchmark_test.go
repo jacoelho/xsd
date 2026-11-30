@@ -35,13 +35,9 @@ func benchmarkListProgram(b *testing.B, facets value.FacetSpec) (*value.Program,
 	b.Helper()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	spec := value.TypeSpec{
-		Variety:           value.List,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.BuiltinType(value.PrimitiveString),
-		Facets:            facets,
+		Base:     value.NoType,
+		ListItem: value.BuiltinType(value.PrimitiveString),
+		Facets:   facets,
 	}
 	id, err := builder.Reserve()
 	if err != nil {
@@ -66,12 +62,8 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(listID, value.TypeSpec{
-		Variety:           value.List,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.BuiltinType(value.PrimitiveString),
+		Base:     value.NoType,
+		ListItem: value.BuiltinType(value.PrimitiveString),
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -81,13 +73,9 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(innerID, value.TypeSpec{
-		Variety:           value.Union,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.NoType,
-		Union:             []value.TypeID{listID, value.BuiltinType(value.PrimitiveString)},
+		Base:     value.NoType,
+		ListItem: value.NoType,
+		Union:    []value.TypeID{listID, value.BuiltinType(value.PrimitiveString)},
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -97,13 +85,9 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(outerID, value.TypeSpec{
-		Variety:           value.Union,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.NoType,
-		Union:             []value.TypeID{innerID},
+		Base:     value.NoType,
+		ListItem: value.NoType,
+		Union:    []value.TypeID{innerID},
 		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{{
 			Lexical: "a",
 			Type:    value.NoType,

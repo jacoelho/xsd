@@ -82,7 +82,7 @@ func TestElementCompilationFailureKeepsReservedPlaceholder(t *testing.T) {
 	if !ok {
 		t.Fatal("failed element did not retain its reserved global ID")
 	}
-	want := elementDecl{Name: q, Type: ComplexRef(c.rt.AnyType), Scope: declarationScopeGlobal}
+	want := elementDecl{Name: q, Type: complexRef(c.rt.AnyType), Scope: declarationScopeGlobal}
 	if got := c.rt.Elements[id]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("failed element = %#v, want reserved placeholder %#v", got, want)
 	}
@@ -107,7 +107,7 @@ func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	typ := ComplexRef(c.rt.AnyType)
+	typ := complexRef(c.rt.AnyType)
 	head, err := c.registerGlobalElement(headName, elementDecl{Name: headName, Type: typ, SubstitutionGroupAffiliation: NoElement})
 	if err != nil {
 		t.Fatal(err)
@@ -152,7 +152,7 @@ func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 		t.Fatalf("xs:anyType ID = %d", c.rt.AnyType)
 	}
 	anyType := c.rt.ComplexTypes[c.rt.AnyType]
-	if got, ok := c.rt.GlobalTypes[anyType.Name]; !ok || got != ComplexRef(c.rt.AnyType) {
+	if got, ok := c.rt.GlobalTypes[anyType.Name]; !ok || got != complexRef(c.rt.AnyType) {
 		t.Fatalf("xs:anyType global = %v, %v", got, ok)
 	}
 	simpleNames := []string{
@@ -172,7 +172,7 @@ func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 		if got := c.rt.Names.Format(declaration.Name); got != `"{`+vocab.XSDNamespaceURI+`}`+local+`"` {
 			t.Fatalf("builtin ID %d name = %s, want xs:%s", id, got, local)
 		}
-		if got, ok := c.rt.GlobalTypes[declaration.Name]; !ok || got != SimpleRef(id) {
+		if got, ok := c.rt.GlobalTypes[declaration.Name]; !ok || got != simpleRef(id) {
 			t.Fatalf("xs:%s global = %v, %v", local, got, ok)
 		}
 	}

@@ -13,27 +13,27 @@ const (
 	xsdFloatNaN    = "NaN"
 )
 
-// FloatValue is the value-space projection for xs:float and xs:double values.
+// floatValue is the value-space projection for xs:float and xs:double values.
 // NaN equals itself and is incomparable with every other value (Datatypes
 // §3.2.4), so equality is not the IEEE 754 comparison and the order is
 // partial. floatRelation ranks equal exactly the values equalFloatValues
 // equates.
-type FloatValue struct {
+type floatValue struct {
 	Canonical string
 	Value     float64
 }
 
-// ParseFloatValue parses normalized as an XML Schema float/double primitive value.
-func ParseFloatValue(kind PrimitiveKind, normalized string, needs primitiveValueNeed) (FloatValue, error) {
+// parseFloatValue parses normalized as an XML Schema float/double primitive value.
+func parseFloatValue(kind PrimitiveKind, normalized string, needs primitiveValueNeed) (floatValue, error) {
 	bits, ok := floatBits(kind)
 	if !ok {
-		return FloatValue{}, errors.New(msgInvalidFloatPrimitive)
+		return floatValue{}, errors.New(msgInvalidFloatPrimitive)
 	}
 	value, err := parseFloatLexical(normalized, bits)
 	if err != nil {
-		return FloatValue{}, err
+		return floatValue{}, err
 	}
-	out := FloatValue{Value: value}
+	out := floatValue{Value: value}
 	if needs.Has(primitiveNeedCanonical) {
 		out.Canonical = formatFloatCanonical(value, bits)
 	}
@@ -174,9 +174,9 @@ func floatBits(kind PrimitiveKind) (int, bool) {
 	return 0, false
 }
 
-// ValidateFloatLexical validates raw as an XML Schema float/double lexical
+// validateFloatLexical validates raw as an XML Schema float/double lexical
 // value. bits must be 32 for xs:float or 64 for xs:double.
-func ValidateFloatLexical[T byteText](raw T, bits int) error {
+func validateFloatLexical[T byteText](raw T, bits int) error {
 	switch {
 	case string(raw) == xsdFloatINF,
 		string(raw) == xsdFloatNegINF,

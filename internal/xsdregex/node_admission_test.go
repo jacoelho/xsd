@@ -50,7 +50,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 		name    string
 		source  string
 		options compileLimits
-		kind    ErrorKind
+		kind    errorKind
 		what    string
 		offset  int
 	}{
@@ -60,7 +60,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			options: compileLimits{
 				nodes: 1,
 			},
-			kind:   ErrorLimit,
+			kind:   errorLimit,
 			what:   "compiled node count exceeds limit",
 			offset: 2,
 		},
@@ -70,7 +70,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			options: compileLimits{
 				nodes: 2,
 			},
-			kind:   ErrorSyntax,
+			kind:   errorSyntax,
 			what:   "unclosed character class",
 			offset: 2,
 		},
@@ -81,7 +81,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 				nodes:          1,
 				retainedRanges: 1,
 			},
-			kind:   ErrorLimit,
+			kind:   errorLimit,
 			what:   "pattern retained character-range count exceeds limit",
 			offset: 3,
 		},
@@ -92,7 +92,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 				nodes: 1,
 				depth: 1,
 			},
-			kind:   ErrorLimit,
+			kind:   errorLimit,
 			what:   "group nesting exceeds limit",
 			offset: 3,
 		},
@@ -103,7 +103,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 				nodes:        1,
 				patternBytes: 1,
 			},
-			kind:   ErrorLimit,
+			kind:   errorLimit,
 			what:   "pattern exceeds byte limit",
 			offset: -1,
 		},
@@ -113,7 +113,7 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			options: compileLimits{
 				nodes: 1,
 			},
-			kind:   ErrorSyntax,
+			kind:   errorSyntax,
 			what:   "pattern is not valid UTF-8",
 			offset: -1,
 		},
@@ -124,11 +124,11 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			if pattern != nil {
 				t.Fatalf("Compile(%q) returned a pattern with error %v", test.source, err)
 			}
-			var regexErr *Error
+			var regexErr *patternError
 			if !errors.As(err, &regexErr) {
-				t.Fatalf("Compile(%q) error = %v, want *Error", test.source, err)
+				t.Fatalf("Compile(%q) error = %v, want a pattern error", test.source, err)
 			}
-			if regexErr.Kind != test.kind || regexErr.What != test.what || regexErr.Offset != test.offset {
+			if regexErr.Kind != test.kind || string(regexErr.What) != test.what || regexErr.Offset != test.offset {
 				t.Fatalf("Compile(%q) error = (%d, %q, %d), want (%d, %q, %d)", test.source, regexErr.Kind, regexErr.What, regexErr.Offset, test.kind, test.what, test.offset)
 			}
 		})

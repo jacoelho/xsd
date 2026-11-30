@@ -26,7 +26,7 @@ the violated contract, not preserve incidental control flow.
 - `harness_test.go`: Go test runner for this corpus.
 - `harness_manifest_test.go`: verifies the manifest closure: every referenced file exists and every corpus file is referenced.
 - `oracle_observations_test.go`: verifies the oracle rules of the [Corpus Contract](#corpus-contract) against the observations.
-- `internal/compilework/`: the command that `content_model_compile_work_test.go`, `attribute_use_audit_work_test.go` and `shared_attribute_group_work_test.go` build with coverage counters to count the statements and charged steps of one compilation, compiled or rejected.
+- `internal/compilework/`: the command that `content_model_compile_work_test.go`, `attribute_derivation_work_test.go` and `shared_attribute_group_work_test.go` build with coverage counters to count the statements and charged steps of one compilation, compiled or rejected.
 - `oracle-backlog.txt`: sorted, unique IDs of measured cases with a provider difference that no record owns yet.
 - `corpus/`: all schema, XML, and auxiliary files referenced by the manifest.
 - `corpus/w3c`: copied W3C files with original relative layout preserved.
@@ -180,9 +180,10 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
   `xerces`, `dotnet`, `xmlschema` and `libxml2`, and each instance phase has a
   row for every provider whose schema-phase verdict is `schema-valid`, and for
   no other; a provider that rejected or could not run the schema has no
-  instance rows. The measurement command produces exactly these rows, and
-  every measured case has them. `TestMeasuredPhasesHaveObservations` enforces
-  the rule and rejects rows that name no such phase and provider.
+  instance rows. `corpus.Case.CheckCoverage` is the one statement of the
+  rule: the measurement command writes nothing when a measured case's rows
+  break it, and `TestMeasuredPhasesHaveObservations` applies it to the
+  checked-in rows and rejects rows of any other case.
 - A row whose validity differs from the phase's project expectation has an
   entry under the phase's `differences`, keyed by provider. Instance phases of
   a case whose schema the project expects invalid have no expectation to differ

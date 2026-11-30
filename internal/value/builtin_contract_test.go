@@ -137,13 +137,12 @@ func TestForwardBaseRetainsFacets(t *testing.T) {
 		t.Fatal(reserveErr)
 	}
 	if err := builder.Complete(base, value.TypeSpec{
-		Variety: value.Atomic, Primitive: value.PrimitiveDecimal,
 		Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
 		Facets: value.FacetSpec{MinInclusive: value.BoundFacet{Present: true, LiteralSpec: value.LiteralSpec{Lexical: "10", Type: value.NoType}}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(derived, value.TypeSpec{Variety: value.Atomic, Primitive: value.PrimitiveDecimal, Base: base, ListItem: value.NoType}); err != nil {
+	if err := builder.Complete(derived, value.TypeSpec{Base: base, ListItem: value.NoType}); err != nil {
 		t.Fatal(err)
 	}
 	program, err := sealAll(builder)
@@ -203,7 +202,7 @@ func TestBuiltinEntityUnionFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(id, value.TypeSpec{Variety: value.Union, Union: []value.TypeID{entity, stringID}, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.NoType}); err != nil {
+	if err = builder.Complete(id, value.TypeSpec{Union: []value.TypeID{entity, stringID}, Base: value.NoType, ListItem: value.NoType}); err != nil {
 		t.Fatal(err)
 	}
 	program, err := sealAll(builder)
@@ -244,11 +243,7 @@ func TestBooleanValues(t *testing.T) {
 
 func TestNamedLexicalInputs(t *testing.T) {
 	type booleanText string
-	type floatBytes []byte
 	if got, err := value.ParseBooleanValue(booleanText("true")); err != nil || !got {
 		t.Fatalf("named boolean = %t, %v; want true", got, err)
-	}
-	if err := value.ValidateFloatLexical(floatBytes("1.25e2"), 64); err != nil {
-		t.Fatalf("named float bytes: %v", err)
 	}
 }

@@ -32,7 +32,7 @@ func testRawNode(name xml.Name, attrs []testSchemaAttr) *schemaSyntaxNode {
 		tag.WriteByte('"')
 	}
 	tag.WriteString("/>")
-	var reader xmlstream.Reader
+	reader := new(xmlstream.Reader)
 	if err := reader.Reset(strings.NewReader(tag.String()), xmlstream.Config{}); err != nil {
 		panic(err)
 	}
@@ -43,12 +43,13 @@ func testRawNode(name xml.Name, attrs []testSchemaAttr) *schemaSyntaxNode {
 	if _, _, startErr := reader.Start(); startErr != nil {
 		panic(startErr)
 	}
-	normalized, err := schemaAttributesStream(&reader, name, token.Start.Attr)
+	normalized, err := schemaAttributesStream(reader, name, token.Start.Attr)
 	if err != nil {
 		panic(err)
 	}
 	return &schemaSyntaxNode{
 		Name:  name,
+		scope: reader,
 		Attrs: normalized,
 	}
 }

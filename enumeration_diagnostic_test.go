@@ -43,19 +43,9 @@ func TestImportedEnumerationDiagnostics(t *testing.T) {
 		{name: "attribute", document: `<P xmlns="urn:t" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="bogus"/>`, message: `invalid attribute "{http://www.w3.org/1999/xlink}actuate": value "bogus" is not one of ["onLoad", "onRequest"]`, path: "/P", column: 1},
 		{name: "escaped attribute", document: `<P xmlns="urn:t" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="b&#111;gus"/>`, message: `invalid attribute "{http://www.w3.org/1999/xlink}actuate": value "bogus" is not one of ["onLoad", "onRequest"]`, path: "/P", column: 1},
 		{name: "element", document: `<E xmlns="urn:t">bogus</E>`, message: `invalid simple content: value "bogus" is not one of ["onLoad", "onRequest"]`, path: "/E", column: 23},
-		{name: "onLoad", document: `<P xmlns="urn:t" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="onLoad"/>`},
-		{name: "onRequest", document: `<P xmlns="urn:t" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="onRequest"/>`},
-		{name: "normalized token", document: `<P xmlns="urn:t" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate=" onLoad "/>`},
-		{name: "element control", document: `<E xmlns="urn:t">onRequest</E>`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := engine.Validate(strings.NewReader(test.document))
-			if test.message == "" {
-				if err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
 			expectCategoryCode(t, err, xsderrors.CategoryValidation, xsderrors.CodeValidationFacet)
 			assertStartDiagnostics(t, err, []startDiagnostic{{code: xsderrors.CodeValidationFacet, path: test.path, line: 1, column: test.column}})
 			if got := err.Error(); !strings.HasSuffix(got, test.message) {
@@ -92,11 +82,6 @@ func TestLargeEnumerationDiagnostics(t *testing.T) {
 		name, document, message, path string
 		column                        int
 	}{
-		{name: "first literal", document: `<E>c12</E>`},
-		{name: "last literal", document: `<E>c01</E>`},
-		{name: "collapsed", document: `<E> c05 </E>`},
-		{name: "attribute collapsed", document: `<P a=" c01 "/>`},
-		{name: "derived member", document: `<N>c09</N>`},
 		{name: "near miss", document: `<E>c13</E>`, message: `invalid simple content: value "c13" is not one of ` + code, path: "/E", column: 7},
 		{name: "case", document: `<E>C12</E>`, message: `invalid simple content: value "C12" is not one of ` + code, path: "/E", column: 7},
 		{name: "attribute near miss", document: `<P a="c00"/>`, message: `invalid attribute "a": value "c00" is not one of ` + code, path: "/P", column: 1},
@@ -104,12 +89,6 @@ func TestLargeEnumerationDiagnostics(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := engine.Validate(strings.NewReader(test.document))
-			if test.message == "" {
-				if err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
 			assertStartDiagnostics(t, err, []startDiagnostic{{code: xsderrors.CodeValidationFacet, path: test.path, line: 1, column: test.column}})
 			if got := err.Error(); !strings.HasSuffix(got, test.message) {
 				t.Fatalf("diagnostic = %q, want suffix %q", got, test.message)

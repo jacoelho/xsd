@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -13,18 +14,18 @@ func TestParseQNameParts(t *testing.T) {
 	tests := []struct {
 		name    string
 		lexical string
-		want    qNameParts
+		want    lex.QName
 		wantMsg string
 	}{
 		{
 			name:    "unprefixed",
 			lexical: " name ",
-			want:    qNameParts{Local: "name"},
+			want:    lex.QName{Local: "name"},
 		},
 		{
 			name:    "prefixed",
 			lexical: "p:name",
-			want:    qNameParts{Prefix: "p", Local: "name", Prefixed: true},
+			want:    lex.QName{Prefix: "p", Local: "name"},
 		},
 		{name: "empty", lexical: " ", wantMsg: invalidQNameMessagePrefix + `""`},
 		{name: "bad unprefixed", lexical: "1bad", wantMsg: invalidQNameMessagePrefix + "\"1bad\""},

@@ -19,8 +19,8 @@ type emptyXMLDocument struct {
 
 	reader         xmlstream.Reader
 	input          testXMLInput
-	lexicalEnds    []xmlstream.LexicalName
-	pendingLexical xmlstream.LexicalName
+	lexicalEnds    []xml.Name
+	pendingLexical xml.Name
 	ready          bool
 	endReady       bool
 }
@@ -58,7 +58,7 @@ func (d *emptyXMLDocument) ensureReader(start testXMLStartTag) error {
 	if d.ready {
 		return nil
 	}
-	if len(d.input.data) < xmlstream.XMLDeclarationPrefixLen {
+	if len(d.input.data) < xmlDeclarationProbeLen {
 		// Reader.Reset peeks six bytes to classify the XML prolog. Keep the
 		// synthetic input long enough without introducing a visible token.
 		d.input.data = append(d.input.data, []byte("<!--x-->")...)
@@ -83,7 +83,7 @@ func (d *emptyXMLDocument) PrepareStart(start testXMLStartTag, _ *struct{}, maxD
 	}
 	prepared, err := d.xmlDocument.PrepareStart(&d.reader, Limits{InstanceDepth: maxDepth}, line, col)
 	if err == nil {
-		d.pendingLexical = xmlstream.Lexical(start.name)
+		d.pendingLexical = start.name
 	}
 	return prepared, err
 }
@@ -103,24 +103,15 @@ func (d *emptyXMLDocument) CommitExpandedStart(start preparedXMLStart, payload s
 func (d *emptyXMLDocument) rememberLexicalStart(start preparedXMLStart) {
 	lexical := d.pendingLexical
 	if lexical.Local == "" {
-		lexical = xmlstream.Lexical(start.name)
+		lexical = start.name
 	}
 	d.lexicalEnds = append(d.lexicalEnds, lexical)
-	d.pendingLexical = xmlstream.LexicalName{}
-}
-
-func (d *emptyXMLDocument) rollbackStart(checkpoint xmlDocumentCheckpoint) {
-	d.xmlDocument.rollbackStart(checkpoint)
-	if checkpoint.depth < len(d.lexicalEnds) {
-		clear(d.lexicalEnds[checkpoint.depth:])
-		d.lexicalEnds = d.lexicalEnds[:checkpoint.depth]
-	}
-	d.pendingLexical = xmlstream.LexicalName{}
+	d.pendingLexical = xml.Name{}
 }
 
 func (d *emptyXMLDocument) ValidateEnd(end xmlstream.EndElement, line, col int) error {
 	if !d.ready {
-		return d.xmlDocument.ValidateEnd(&d.reader, line, col)
+		return d.xmlDocument.ValidateEnd(&d.reader)
 	}
 	d.input.offset = 0
 	d.input.data = appendTestXMLEndBytes(d.input.data[:0], end)
@@ -128,7 +119,7 @@ func (d *emptyXMLDocument) ValidateEnd(end xmlstream.EndElement, line, col int) 
 	if err != nil {
 		return err
 	}
-	if err := d.xmlDocument.ValidateEnd(&d.reader, line, col); err != nil {
+	if err := d.xmlDocument.ValidateEnd(&d.reader); err != nil {
 		return err
 	}
 	d.endReady = true
@@ -153,12 +144,12 @@ func (d *emptyXMLDocument) CommitEnd() error {
 	}
 	if !d.endReady {
 		current := d.elements[len(d.elements)-1]
-		lexical := xmlstream.Lexical(current.name)
+		lexical := current.name
 		if len(d.lexicalEnds) != 0 {
 			lexical = d.lexicalEnds[len(d.lexicalEnds)-1]
 		}
 		d.input.offset = 0
-		d.input.data = appendTestXMLEndBytes(d.input.data[:0], xmlstream.EndElement{Name: xml.Name{Space: lexical.Prefix, Local: lexical.Local}})
+		d.input.data = appendTestXMLEndBytes(d.input.data[:0], xmlstream.EndElement{Name: lexical})
 		tok, err := d.reader.Next()
 		if err != nil {
 			return err
@@ -166,7 +157,7 @@ func (d *emptyXMLDocument) CommitEnd() error {
 		if tok.Kind != xmlstream.KindEnd {
 			return errors.New("test XML input did not produce an end token")
 		}
-		if err := d.xmlDocument.ValidateEnd(&d.reader, 0, 0); err != nil {
+		if err := d.xmlDocument.ValidateEnd(&d.reader); err != nil {
 			return err
 		}
 	}
@@ -183,7 +174,7 @@ func (d *emptyXMLDocument) popLexicalEnd() {
 		return
 	}
 	i := len(d.lexicalEnds) - 1
-	d.lexicalEnds[i] = xmlstream.LexicalName{}
+	d.lexicalEnds[i] = xml.Name{}
 	d.lexicalEnds = d.lexicalEnds[:i]
 }
 
@@ -203,7 +194,7 @@ func (d *emptyXMLDocument) Reset(maxRetainedCap int) {
 	d.input = testXMLInput{}
 	clear(d.lexicalEnds)
 	d.lexicalEnds = d.lexicalEnds[:0]
-	d.pendingLexical = xmlstream.LexicalName{}
+	d.pendingLexical = xml.Name{}
 	d.ready = false
 	d.endReady = false
 }
@@ -773,61 +764,6 @@ func TestXMLDocumentRetainedSiblingPathsShareNodesOnlyWhenEqual(t *testing.T) {
 		if got := doc.retainedPathString(path); got != siblings[i].want {
 			t.Fatalf("retained path %d = %q, want %q", i, got, siblings[i].want)
 		}
-	}
-}
-
-func TestXMLDocumentStartRollbackForgetsSiblingPathNode(t *testing.T) {
-	t.Parallel()
-
-	var doc emptyXMLDocument
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}}, struct{}{})
-	_ = doc.retainPathAtDepth(1)
-	checkpoint := doc.startCheckpoint()
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "a"}}, struct{}{})
-	_ = doc.retainPathAtDepth(2)
-	doc.rollbackStart(checkpoint)
-	if doc.elements[0].childPathNode != 0 {
-		t.Fatalf("rollback kept sibling path node %d", doc.elements[0].childPathNode)
-	}
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "b"}}, struct{}{})
-	if got, want := doc.retainedPathString(doc.retainPathAtDepth(2)), "/root/b"; got != want {
-		t.Fatalf("path after rollback = %q, want %q", got, want)
-	}
-	if err := doc.CommitEnd(); err != nil {
-		t.Fatal(err)
-	}
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "b"}}, struct{}{})
-	if got, want := doc.retainedPathString(doc.retainPathAtDepth(2)), "/root/b"; got != want {
-		t.Fatalf("sibling path after rollback = %q, want %q", got, want)
-	}
-	if got, want := len(doc.retainedPaths.nodes), 2; got != want {
-		t.Fatalf("retained nodes = %d, want %d", got, want)
-	}
-}
-
-func TestXMLDocumentStartRollbackRemovesRetainedPathNodes(t *testing.T) {
-	t.Parallel()
-
-	var doc emptyXMLDocument
-	root := strings.Repeat("r", 100)
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: root}}, struct{}{})
-	checkpoint := doc.startCheckpoint()
-	doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:test", Local: "child"}}, struct{}{})
-	_ = doc.retainPathAtDepth(2)
-	if len(doc.retainedPaths.nodes) != 1 || len(doc.retainedPaths.namespaces) != 1 || doc.elements[0].pathRef.node == 0 {
-		t.Fatal("test setup did not retain child path")
-	}
-	doc.rollbackStart(checkpoint)
-	if len(doc.retainedPaths.nodes) != 0 || len(doc.retainedPaths.namespaces) != 0 || doc.elements[0].pathRef != (documentPathRef{}) {
-		t.Fatalf(
-			"rollback retained path state: nodes=%d names=%d root=%+v",
-			len(doc.retainedPaths.nodes),
-			len(doc.retainedPaths.namespaces),
-			doc.elements[0].pathRef,
-		)
-	}
-	if got := doc.retainedPathString(doc.retainPathAtDepth(1)); got != "/"+root {
-		t.Fatalf("root path after rollback = %q", got)
 	}
 }
 

@@ -1,0 +1,21 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:a" xmlns:b="urn:b">
+  <xs:import namespace="urn:a"/>
+  <xs:import namespace="urn:b"/>
+  <xs:simpleType name="N"><xs:restriction base="xs:NOTATION"><xs:enumeration value="p:n"/><xs:enumeration value="p:m"/><xs:enumeration value="b:n"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="LQ"><xs:list itemType="xs:QName"/></xs:simpleType>
+  <xs:simpleType name="LN"><xs:list itemType="N"/></xs:simpleType>
+  <xs:simpleType name="IQ"><xs:union memberTypes="xs:integer xs:QName"/></xs:simpleType>
+  <xs:simpleType name="NestedIQ"><xs:union memberTypes="IQ"/></xs:simpleType>
+  <xs:simpleType name="LIQ"><xs:list itemType="NestedIQ"/></xs:simpleType>
+  <xs:simpleType name="QS"><xs:union memberTypes="xs:QName xs:string"/></xs:simpleType>
+  <xs:simpleType name="SQ"><xs:union memberTypes="xs:string xs:QName"/></xs:simpleType>
+  <xs:element name="q"><xs:complexType><xs:attribute name="v" type="xs:QName" fixed="p:n"/></xs:complexType></xs:element>
+  <xs:element name="n"><xs:complexType><xs:attribute name="v" type="N" fixed="p:n"/></xs:complexType></xs:element>
+  <xs:element name="lq"><xs:complexType><xs:attribute name="v" type="LQ" fixed="p:n p:m"/></xs:complexType></xs:element>
+  <xs:element name="ln"><xs:complexType><xs:attribute name="v" type="LN" fixed="p:n p:m"/></xs:complexType></xs:element>
+  <xs:element name="number"><xs:complexType><xs:attribute name="v" type="IQ" fixed="1"/></xs:complexType></xs:element>
+  <xs:element name="union"><xs:complexType><xs:attribute name="v" type="NestedIQ" fixed="p:n"/></xs:complexType></xs:element>
+  <xs:element name="mixed-list"><xs:complexType><xs:attribute name="v" type="LIQ" fixed="p:n 1"/></xs:complexType></xs:element>
+  <xs:element name="fallback"><xs:complexType><xs:attribute name="v" type="QS" fixed="p:n"/></xs:complexType></xs:element>
+  <xs:element name="string"><xs:complexType><xs:attribute name="v" type="SQ" fixed="p:n"/></xs:complexType></xs:element>
+</xs:schema>

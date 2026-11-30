@@ -2,7 +2,6 @@ package schema
 
 import (
 	"errors"
-	"slices"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	valuepkg "github.com/jacoelho/xsd/internal/value"
@@ -219,8 +218,8 @@ type valueConstraintNameReplay struct {
 func newValueConstraintNameReplay(entries []resolvedValueName) (valueConstraintNameReplay, error) {
 	seen := make(map[string]resolvedValueName, len(entries))
 	for _, entry := range entries {
-		parts := resolvedValueNameLexicalParts(entry.Lexical)
-		if !parts.Valid || entry.Local != parts.Local || !lex.IsNCName(entry.Local) {
+		parts, valid := resolvedValueNameLexicalParts(entry.Lexical)
+		if !valid || entry.Local != parts.Local {
 			return valueConstraintNameReplay{}, newBuildDefect("resolved name proof is not deterministic")
 		}
 		prev, ok := seen[entry.Lexical]
@@ -240,15 +239,15 @@ func newValueConstraintNameReplay(entries []resolvedValueName) (valueConstraintN
 
 // ResolveQName replays one captured QName resolution.
 func (r *valueConstraintNameReplay) ResolveQName(lexical string) (valuepkg.ExpandedName, bool) {
-	parts := resolvedValueNameLexicalParts(lexical)
-	if !parts.Valid || parts.Prefixed && parts.Prefix == "" {
+	parts, ok := resolvedValueNameLexicalParts(lexical)
+	if !ok {
 		return valuepkg.ExpandedName{}, false
 	}
 	for i, resolved := range r.entries {
 		if r.used[i] || resolved.Lexical != lexical {
 			continue
 		}
-		if resolved.Local != parts.Local || !lex.IsNCName(resolved.Local) {
+		if resolved.Local != parts.Local {
 			return valuepkg.ExpandedName{}, false
 		}
 		r.used[i] = true
@@ -257,12 +256,8 @@ func (r *valueConstraintNameReplay) ResolveQName(lexical string) (valuepkg.Expan
 	return valuepkg.ExpandedName{}, false
 }
 
-func resolvedValueNameLexicalParts(lexical string) lex.QNameParts {
-	trimmed := lex.TrimXMLWhitespaceString(lexical)
-	if trimmed == "" {
-		return lex.QNameParts{}
-	}
-	return lex.SplitQName(trimmed)
+func resolvedValueNameLexicalParts(lexical string) (lex.QName, bool) {
+	return lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
 }
 
 // constraintIdentity is the equality projection used when runtime rules
@@ -288,24 +283,6 @@ func newValueConstraintIdentity(vc *valueConstraint) constraintIdentity {
 		Value:         vc.Value,
 		Present:       true,
 	})
-}
-
-// valueConstraintIdentityEqual reports whether two value-constraint identity
-// projections preserve the same validated constraint.
-func valueConstraintIdentityEqual(a, b constraintIdentity) bool {
-	if a.Present != b.Present {
-		return false
-	}
-	if !a.Present {
-		return true
-	}
-	if a.Lexical != b.Lexical || a.Canonical != b.Canonical || !slices.Equal(a.ResolvedNames, b.ResolvedNames) {
-		return false
-	}
-	if a.Value.Type() == valuepkg.NoType || b.Value.Type() == valuepkg.NoType {
-		return a.Value.Type() == b.Value.Type()
-	}
-	return a.Value.Equal(b.Value)
 }
 
 // fixedValueConstraintEqual reports whether two fixed value constraints carry
@@ -364,39 +341,21 @@ func newValueConstraintComplexTypeForComplexType(ct complexTypeMetadata) valueCo
 }
 
 // elementValueConstraintType returns the simple type that must own an element's
-// value constraint. NoSimpleType means the constraint is allowed only as mixed
-// lexical text.
+// value constraint, admitting mixed content only when it is emptiable.
+// NoSimpleType means the constraint is allowed only as mixed lexical text.
 func elementValueConstraintType(
 	rt *schemaBuild,
 	analysis *contentModelAnalysis,
 	typ TypeID,
 ) (SimpleTypeID, error) {
-	if id, ok := typ.Simple(); ok {
-		return id, nil
+	owner, mixed, err := elementValueConstraintOwner(rt, typ)
+	if err != nil || !mixed.present {
+		return owner, err
 	}
-	id, ok := typ.Complex()
-	if !ok || rt == nil {
-		return NoSimpleType, newBuildDefect("element value constraint references invalid type")
-	}
-	ct, ok := rt.ValueConstraintComplexType(id)
-	if !ok {
-		return NoSimpleType, newBuildDefect("element value constraint references invalid type")
-	}
-	switch {
-	case ct.ContentKind.Simple():
-		return ct.TextType, nil
-	case ct.ContentKind.Mixed():
-		return mixedElementValueConstraintType(analysis, ct.Content)
-	default:
-		return NoSimpleType, errors.New("element value constraint requires simple content")
-	}
-}
-
-func mixedElementValueConstraintType(analysis *contentModelAnalysis, content contentModelID) (SimpleTypeID, error) {
 	if analysis == nil {
 		return NoSimpleType, newBuildDefect("content model analysis is nil")
 	}
-	emptiable, err := analysis.ModelEmptiable(content)
+	emptiable, err := analysis.ModelEmptiable(mixed.content)
 	if err != nil {
 		return NoSimpleType, err
 	}
@@ -404,6 +363,38 @@ func mixedElementValueConstraintType(analysis *contentModelAnalysis, content con
 		return NoSimpleType, errors.New("element value constraint requires simple content")
 	}
 	return NoSimpleType, nil
+}
+
+// mixedValueConstraintContent is the content model of a mixed complex type
+// that an element value constraint applies to as lexical text.
+type mixedValueConstraintContent struct {
+	content contentModelID
+	present bool
+}
+
+// elementValueConstraintOwner returns the simple type the records of typ give
+// an element's value constraint: the type itself, the text type of simple
+// content, or NoSimpleType with the content model of mixed content.
+func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mixedValueConstraintContent, error) {
+	if id, ok := typ.Simple(); ok {
+		return id, mixedValueConstraintContent{}, nil
+	}
+	id, ok := typ.Complex()
+	if !ok || rt == nil {
+		return NoSimpleType, mixedValueConstraintContent{}, newBuildDefect("element value constraint references invalid type")
+	}
+	ct, ok := rt.ValueConstraintComplexType(id)
+	if !ok {
+		return NoSimpleType, mixedValueConstraintContent{}, newBuildDefect("element value constraint references invalid type")
+	}
+	switch {
+	case ct.ContentKind.Simple():
+		return ct.TextType, mixedValueConstraintContent{}, nil
+	case ct.ContentKind.Mixed():
+		return NoSimpleType, mixedValueConstraintContent{content: ct.Content, present: true}, nil
+	default:
+		return NoSimpleType, mixedValueConstraintContent{}, errors.New("element value constraint requires simple content")
+	}
 }
 
 // validateValueConstraintShape validates cached value-constraint metadata that
@@ -451,7 +442,7 @@ func validateResolvedNameProof(application string, names []resolvedValueName) er
 		if _, ok := fields[entry.Lexical]; !ok {
 			return newBuildDefect("resolved name proof is not used by the value constraint")
 		}
-		if !resolvedValueNameLexicalParts(entry.Lexical).Valid {
+		if _, ok := resolvedValueNameLexicalParts(entry.Lexical); !ok {
 			return newBuildDefect("resolved name proof is not a valid QName")
 		}
 	}

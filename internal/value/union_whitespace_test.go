@@ -14,13 +14,9 @@ func TestUnionUsesSelectedMemberWhitespace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(union, TypeSpec{
-		Variety:           Union,
-		Primitive:         PrimitiveString,
-		Union:             []TypeID{builtinInt, builtinString},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Union:    []TypeID{builtinInt, builtinString},
+		Base:     NoType,
+		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -66,14 +62,10 @@ func TestUnionPatternUsesSelectedMemberWhitespaceWithoutProjection(t *testing.T)
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(union, TypeSpec{
-		Variety:           Union,
-		Primitive:         PrimitiveString,
-		Union:             []TypeID{builtinToken, builtinString},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
-		Facets:            FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Union:    []TypeID{builtinToken, builtinString},
+		Base:     NoType,
+		ListItem: NoType,
+		Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -98,13 +90,9 @@ func TestUnionEnumerationUsesSelectedMemberValue(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(union, TypeSpec{
-		Variety:           Union,
-		Primitive:         PrimitiveString,
-		Union:             []TypeID{builtinString, builtinInt},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Union:    []TypeID{builtinString, builtinInt},
+		Base:     NoType,
+		ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{
 			Lexical: "  x  ",
 			Type:    NoType,
@@ -203,8 +191,8 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 					t.Fatalf("Reserve() error = %v", listErr)
 				}
 				listErr = b.Complete(list, TypeSpec{
-					Variety: List, Primitive: PrimitiveString, Base: NoType,
-					ListItem: builtinString, Whitespace: WhitespaceCollapse, WhitespacePresent: true,
+					Base:     NoType,
+					ListItem: builtinString,
 				})
 				if listErr != nil {
 					t.Fatal(listErr)
@@ -216,14 +204,10 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 				t.Fatalf("Reserve() error = %v", err)
 			}
 			err = b.Complete(union, TypeSpec{
-				Variety:           Union,
-				Primitive:         PrimitiveString,
-				Union:             test.members,
-				Whitespace:        WhitespaceCollapse,
-				WhitespacePresent: true,
-				Base:              NoType,
-				ListItem:          NoType,
-				Facets:            FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+				Union:    test.members,
+				Base:     NoType,
+				ListItem: NoType,
+				Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -275,13 +259,9 @@ func TestNestedUnionPatternUsesTerminalMemberWhitespace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(inner, TypeSpec{
-		Variety:           Union,
-		Primitive:         PrimitiveString,
-		Union:             []TypeID{builtinToken, builtinString},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
+		Union:    []TypeID{builtinToken, builtinString},
+		Base:     NoType,
+		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -291,14 +271,10 @@ func TestNestedUnionPatternUsesTerminalMemberWhitespace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = b.Complete(outer, TypeSpec{
-		Variety:           Union,
-		Primitive:         PrimitiveString,
-		Union:             []TypeID{inner, builtinString},
-		Whitespace:        WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              NoType,
-		ListItem:          NoType,
-		Facets:            FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Union:    []TypeID{inner, builtinString},
+		Base:     NoType,
+		ListItem: NoType,
+		Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,18 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:attribute name="v" type="xs:integer" fixed="1"/>
+  <xs:attribute name="gfloat" type="xs:float" fixed="-0"/>
+  <xs:attribute name="gdouble" type="xs:double" fixed="0"/>
+  <xs:element name="use"><xs:complexType><xs:attribute name="v" type="xs:integer" fixed="1"/></xs:complexType>
+    <xs:unique name="U"><xs:selector xpath="."/><xs:field xpath="@v"/></xs:unique>
+  </xs:element>
+  <xs:element name="decl"><xs:complexType><xs:attribute ref="v"/></xs:complexType></xs:element>
+  <xs:element name="wild"><xs:complexType><xs:anyAttribute processContents="strict"/></xs:complexType></xs:element>
+  <xs:element name="string"><xs:complexType><xs:attribute name="v" type="xs:string" fixed="x"/></xs:complexType></xs:element>
+  <xs:element name="zero"><xs:complexType><xs:sequence>
+    <xs:element name="float" type="xs:float" fixed="-0"/>
+    <xs:element name="double" type="xs:double" fixed="0"/>
+  </xs:sequence><xs:attribute name="float" type="xs:float" fixed="-0"/>
+    <xs:attribute name="double" type="xs:double" fixed="0"/>
+  </xs:complexType></xs:element>
+  <xs:element name="zero-decl"><xs:complexType><xs:attribute ref="gfloat"/><xs:attribute ref="gdouble"/></xs:complexType></xs:element>
+</xs:schema>

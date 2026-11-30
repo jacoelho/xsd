@@ -47,7 +47,7 @@ type tagIdentityPrefixResolver struct {
 }
 
 func (r tagIdentityPrefixResolver) ResolveIdentityPrefix(prefix string) (string, error) {
-	ns, ok := r.node.NS.Lookup(prefix)
+	ns, ok := r.node.scope.Lookup(prefix)
 	if !ok {
 		return "", schemaCompileAt(r.node, xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(prefix))
 	}
@@ -430,7 +430,7 @@ func parseIdentityNameSyntax[R identityPrefixResolver](lexical string, resolver 
 		return identityNameSyntax{}, err
 	}
 	ns := ""
-	if parts.Prefixed {
+	if parts.Prefix != "" {
 		if ns, err = resolver.ResolveIdentityPrefix(parts.Prefix); err != nil {
 			return identityNameSyntax{}, err
 		}

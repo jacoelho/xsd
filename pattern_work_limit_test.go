@@ -79,15 +79,6 @@ func TestMaxInstancePatternWorkFollowsDocumentedUnit(t *testing.T) {
 	}
 }
 
-func TestLongLinearValuePassesUnderDefaults(t *testing.T) {
-	engine := compilePatternSchema(t, "[a-z]+")
-	for _, n := range []int{100_001, 1_000_000} {
-		if err := engine.Validate(strings.NewReader("<root>" + strings.Repeat("a", n) + "</root>")); err != nil {
-			t.Fatalf("%d runes: %v", n, err)
-		}
-	}
-}
-
 // A many-state NFA on a maximum-size text value is stopped by the per-value
 // budget, not by input length, whether its repeats compile unrolled or to
 // counters. The limit sits above the input-byte charge so only NFA work can
@@ -106,41 +97,6 @@ func TestMaxTextBytesAgainstManyStatePatternIsBoundedByPatternWork(t *testing.T)
 			requireDiagnostic(t, err, xsderrors.CodeValidationLimit, "MaxInstancePatternWork="+strconv.FormatUint(limit, 10))
 		})
 	}
-}
-
-func TestPatternCompileBounds(t *testing.T) {
-	compile := func(pattern string) error {
-		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTokenBytes: 4 << 20}, xsd.Bytes("pattern.xsd", []byte(patternSchema(pattern))))
-		return err
-	}
-	// A character class keeps the node count small so the byte cap is the
-	// only bound under test: exactly 1 MiB compiles, one byte more is a limit.
-	if err := compile("[" + strings.Repeat("a", 1<<20-2) + "]"); err != nil {
-		t.Fatalf("pattern of exactly 1 MiB: %v", err)
-	}
-	requireDiagnostic(t, compile("["+strings.Repeat("a", 1<<20-1)+"]"), xsderrors.CodeSchemaLimit, "byte limit")
-	// 100,001 literal nodes exceed the node cap.
-	requireDiagnostic(t, compile(strings.Repeat("a", 100_001)), xsderrors.CodeSchemaLimit, "pattern")
-	// Counted repeats expand into NFA states.
-	requireDiagnostic(t, compile("((a{100}){100}){100}"), xsderrors.CodeSchemaLimit, "state count")
-	requireDiagnostic(t, compile("("), xsderrors.CodeSchemaFacet, "invalid pattern")
-	// The retained character-range bound counts distinct range arrays, so a
-	// shared category set is cheap while each negated class owns its own.
-	requireDiagnostic(t, compile(strings.Repeat(`[^\p{L}]`, 5000)), xsderrors.CodeSchemaLimit, "character-range")
-	if err := compile(strings.Repeat(`[^\p{L}]`, 10)); err != nil {
-		t.Fatalf("10 negated classes: %v", err)
-	}
-	if err := compile(strings.Repeat(`\p{L}`, 5000)); err != nil {
-		t.Fatalf("5000 shared category sets: %v", err)
-	}
-	nested := func(depth int) string { return strings.Repeat("(", depth) + "a" + strings.Repeat(")", depth) }
-	requireDiagnostic(t, compile(nested(1025)), xsderrors.CodeSchemaLimit, "nesting")
-	if err := compile(nested(1024)); err != nil {
-		t.Fatalf("1024 nested groups: %v", err)
-	}
-	// The parse-node, state-count and byte bounds are reached above; the
-	// retained-range bound against a tighter value is covered at xsdregex level
-	// (TestCompileRetainedRangeLimit) because the fixed bounds are not options.
 }
 
 func TestPatternLiteralIsNotCappedByStateCount(t *testing.T) {

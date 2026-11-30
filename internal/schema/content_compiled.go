@@ -112,11 +112,6 @@ func (t ContentTransition) Match() (ContentMatchKind, ElementID) {
 	return t.match.kind, t.match.element
 }
 
-// IsPlanned reports whether the transition was produced by a successful match.
-func (t ContentTransition) IsPlanned() bool {
-	return t.valid
-}
-
 // CanCommit reports whether state and scratch still match the transition's
 // preconditions.
 func (t ContentTransition) CanCommit(state ContentState, scratch *ContentScratch) bool {

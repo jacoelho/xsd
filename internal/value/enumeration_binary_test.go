@@ -19,9 +19,7 @@ func TestRawStringEnumerationMembershipAcrossShapes(t *testing.T) {
 					t.Fatalf("Reserve() error = %v", err)
 				}
 				err = builder.Complete(id, TypeSpec{
-					Variety: Atomic, Primitive: PrimitiveString,
-					Whitespace: WhitespacePreserve, WhitespacePresent: true,
-					Base: NoType, ListItem: NoType,
+					Base: BuiltinType(PrimitiveString), ListItem: NoType,
 					Facets: FacetSpec{Enumeration: testStringLiteralSpecs(values)},
 				})
 				if err != nil {
@@ -76,9 +74,7 @@ func TestLargeRawStringEnumerationRetainsDuplicateAndEmpty(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: testStringLiteralSpecs(values)},
 	})
 	if err != nil {
@@ -122,9 +118,7 @@ func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(base, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: testStringLiteralSpecs(baseValues)},
 	})
 	if err != nil {
@@ -135,10 +129,8 @@ func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(derived, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
 		Base: base, ListItem: NoType,
-		Facets: FacetSpec{Enumeration: testStringLiteralSpecs(derivedValues)},
+		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, Enumeration: testStringLiteralSpecs(derivedValues)},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -215,9 +207,7 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ==", Type: NoType}}},
 	})
 	if err != nil {
@@ -302,9 +292,7 @@ func TestBase64ListEnumerationPreparesRetainedItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(itemID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -314,8 +302,6 @@ func TestBase64ListEnumerationPreparesRetainedItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(listID, TypeSpec{
-		Variety: List, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: NoType, ListItem: itemID,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ== Yg==", Type: NoType}}},
 	})
@@ -355,9 +341,7 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(base64ID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -367,10 +351,8 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(itemUnionID, TypeSpec{
-		Variety: Union, Primitive: PrimitiveBase64Binary,
-		Union:      []TypeID{base64ID, builtinString},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{base64ID, builtinString},
+		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -380,8 +362,6 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(listID, TypeSpec{
-		Variety: List, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: NoType, ListItem: itemUnionID,
 	})
 	if err != nil {
@@ -392,10 +372,8 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(outerID, TypeSpec{
-		Variety: Union, Primitive: PrimitiveBase64Binary,
-		Union:      []TypeID{listID, builtinString},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{listID, builtinString},
+		Base:  NoType, ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ== Zg==", Type: NoType}}},
 	})
 	if err != nil {
@@ -468,9 +446,7 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(baseID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ==", Type: NoType}}},
 	})
 	if err != nil {
@@ -481,19 +457,15 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(derivedID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: baseID, ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "Yg==", Type: NoType}}},
+		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Enumeration: []LiteralSpec{{Lexical: "Yg==", Type: NoType}}},
 	})
 	if !errors.Is(err, ErrFacet) || err.Error() != "enumeration facet cannot loosen base restriction" {
 		t.Fatalf("Complete(derived) error = %v, want base enumeration narrowing rejection", err)
 	}
 	err = builder.Complete(derivedID, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 		Base: baseID, ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: " YQ== ", Type: NoType}}},
+		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Enumeration: []LiteralSpec{{Lexical: " YQ== ", Type: NoType}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -584,9 +556,7 @@ func TestBase64EmptyEnumerationAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completeErr := builder.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveBase64Binary,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "", Type: NoType}}},
 	}); completeErr != nil {
 		t.Fatal(completeErr)
@@ -627,8 +597,6 @@ func TestExplicitBase64EnumerationPreservesUnionSelection(t *testing.T) {
 			members[0], members[1] = members[1], members[0]
 		}
 		if completeErr := builder.Complete(id, TypeSpec{
-			Variety: Union, Primitive: PrimitiveString,
-			Whitespace: WhitespaceCollapse, WhitespacePresent: true,
 			Base: NoType, ListItem: NoType, Union: members,
 			Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ==", Type: BuiltinType(PrimitiveBase64Binary)}}},
 		}); completeErr != nil {

@@ -129,6 +129,12 @@ type compilerIndexState struct {
 	attributeComponents      map[QName]schemaComponent
 	groupComponents          map[QName]schemaComponent
 	attributeGroupComponents map[QName]schemaComponent
+	// builtinRedeclarations holds, by name, the type declarations of schema
+	// documents that name a built-in type. The built-in keeps the name
+	// (docs/spec/INTERPRETATIONS.md I-057), and each declaration is compiled
+	// as a type nothing references, so its own rules still apply. The map is
+	// nil until a document holds such a declaration.
+	builtinRedeclarations map[QName]schemaComponent
 }
 
 type compilerBuildState struct {
@@ -313,7 +319,28 @@ func (c *compiler) compileGlobalTypes() error {
 			return err
 		}
 	}
+	if len(c.builtinRedeclarations) == 0 {
+		return nil
+	}
+	for _, q := range sortedBuildQNames(&c.rt, c.builtinRedeclarations) {
+		if err := c.compileBuiltinRedeclaration(q, c.builtinRedeclarations[q]); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func (c *compiler) compileBuiltinRedeclaration(q QName, raw schemaComponent) error {
+	n := raw.sourceNode()
+	if n.local == vocab.XSDElemSimpleType {
+		_, err := c.compileAnonymousSimple(raw.ctx, n)
+		return err
+	}
+	id, err := c.reserveAnonymousComplexType(raw.ctx, n, namedComplexTypeLabel(q))
+	if err != nil {
+		return err
+	}
+	return c.completeComplexDefinition(id)
 }
 
 func (c *compiler) compileGlobalAttributeAndModelGroups() error {
@@ -462,25 +489,12 @@ func contentRestrictionCompileError(err error) error {
 	}
 }
 
-func complexBlockMaskWithDefault(n *schemaNode, def DerivationMask) (DerivationMask, error) {
-	typed, err := requiredSemanticSource[*schemaComplexTypeSource](n)
-	if err != nil {
-		return 0, err
-	}
-	return derivationMaskWithDefaultChecked(n, typed.Block, def, complexTypeBlockDerivation())
-}
-
 func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (DerivationMask, error) {
 	typedSource, ok := n.semantic.kind.(*schemaSimpleTypeSource)
 	if !ok || typedSource == nil {
 		return 0, withSchemaCompileLocation(n, xsderrors.InternalInvariant("simpleType node has no typed simpleType source", nil))
 	}
-	return derivationMaskWithDefaultChecked(n, typedSource.Final, def, simpleTypeFinalDerivation())
-}
-
-func derivationMaskWithDefaultChecked(n *schemaNode, attr lexicalAttribute, def DerivationMask, rule derivationAttrRule) (DerivationMask, error) {
-	mask, err := parseDerivationAttrWithDefault(attr, def, rule)
-	return mask, withSchemaCompileLocation(n, err)
+	return typedSource.Final.or(def, simpleTypeFinalDerivation().Allowed), nil
 }
 
 // referenceQName applies effective-context rules without changing the shared
@@ -653,7 +667,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 	if err = checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
 	}
-	if err = checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction, simpleTypeFinalBaseRestriction); err != nil {
+	if err = checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
 	}
 	st, err := c.rt.derivedSimpleType(baseID, name)
@@ -663,8 +677,8 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 	if err = withSchemaCompileLocation(n, c.compileFacetChildren(n, &st, baseID)); err != nil {
 		return simpleTypeDraft{}, err
 	}
-	if st.spec.Variety == value.Union {
-		if err = c.chargeSimpleUnionMemberEntries(n, len(st.spec.Union)); err != nil {
+	if st.restricted.Variety == value.Union {
+		if err = c.chargeSimpleUnionMemberEntries(n, len(st.restricted.Union)); err != nil {
 			return simpleTypeDraft{}, err
 		}
 	}
@@ -727,16 +741,12 @@ func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName
 	}
 	return simpleTypeDraft{
 		decl: simpleType{Name: name},
-		spec: value.TypeSpec{
-			Variety: value.List, Primitive: value.PrimitiveString,
-			Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
-			Base: value.AnySimpleTypeID, ListItem: item,
-		},
+		spec: value.TypeSpec{Base: value.NoType, ListItem: item},
 	}, nil
 }
 
 func (c *compiler) admitListItemType(n *schemaNode, item SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), derivationList, simpleTypeFinalListItem); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), derivationList); err != nil {
 		return withSchemaCompileLocation(n, err)
 	}
 	reachesList, err := c.simpleListItemReachesList(item)
@@ -783,11 +793,7 @@ func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QNam
 		ctx:      ctx,
 		typeDef: simpleTypeDraft{
 			decl: simpleType{Name: name},
-			spec: value.TypeSpec{
-				Variety: value.Union, Primitive: value.PrimitiveString,
-				Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
-				Base: value.AnySimpleTypeID, ListItem: value.NoType,
-			},
+			spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType},
 		},
 		seen: make(map[SimpleTypeID]struct{}),
 	}
@@ -841,7 +847,7 @@ func (c *simpleUnionCompilation) addAnonymous(node *schemaNode) error {
 }
 
 func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), derivationUnion, simpleTypeFinalUnionMember); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), derivationUnion); err != nil {
 		return withSchemaCompileLocation(node, err)
 	}
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {

@@ -1,0 +1,4 @@
+<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <source xsi:noNamespaceSchemaLocation="&#x9; " xsi:schemaLocation="urn:a a.xsd urn:b b.xsd"/>
+  <ref single="" many="urn:a a.xsd urn:b b.xsd"/>
+</root>

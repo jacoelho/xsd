@@ -1,0 +1,7 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:attribute name="known" type="xs:string"/>
+  <xs:element name="root">
+    <xs:complexType><xs:anyAttribute processContents="skip"/></xs:complexType>
+    <xs:unique name="u"><xs:selector xpath="."/><xs:field xpath="@known"/></xs:unique>
+  </xs:element>
+</xs:schema>

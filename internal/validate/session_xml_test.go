@@ -47,7 +47,7 @@ func nextStartForTest(t *testing.T, s *session, start testXMLStartTag) (*xmlstre
 	state := sessionXMLState(s)
 	state.input.offset = 0
 	state.input.data = appendTestXMLStartBytes(state.input.data[:0], start)
-	if !state.ready && len(state.input.data) < xmlstream.XMLDeclarationPrefixLen {
+	if !state.ready && len(state.input.data) < xmlDeclarationProbeLen {
 		state.input.data = append(state.input.data, []byte("<!--x-->")...)
 	}
 	if !state.ready {
@@ -56,7 +56,7 @@ func nextStartForTest(t *testing.T, s *session, start testXMLStartTag) (*xmlstre
 		}
 	}
 	tok, err := s.reader.Next()
-	if errors.Is(err, xmlstream.ErrReaderState) {
+	if xmlstream.IsMisuse(err) {
 		state.ready = false
 		if resetErr := resetSessionXMLReader(s, state); resetErr != nil {
 			return nil, resetErr

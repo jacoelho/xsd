@@ -126,8 +126,8 @@ func TestCompileContentModelExecutesReducedLaxAnyContentWithoutDFA(t *testing.T)
 			rt := compiledModelFixture{
 				models: test.models,
 				wildcards: map[WildcardID]wildcardRuntime{
-					lax:    {Mode: WildcardAny, Process: ProcessLax},
-					strict: {Mode: WildcardAny, Process: ProcessStrict},
+					lax:    {Mode: wildcardAny, Process: ProcessLax},
+					strict: {Mode: wildcardAny, Process: ProcessStrict},
 				},
 			}
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
@@ -239,8 +239,8 @@ func TestCheckElementDeclarationsConsistentRejectsSameNameDifferentType(t *testi
 			2: name,
 		},
 		elementTypes: map[ElementID]TypeID{
-			1: SimpleRef(1),
-			2: SimpleRef(2),
+			1: simpleRef(1),
+			2: simpleRef(2),
 		},
 	}
 	err := checkElementDeclarationsConsistent(rt.build(), rt.models[0])
@@ -268,15 +268,15 @@ func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) 
 			2: name,
 		},
 		elementTypes: map[ElementID]TypeID{
-			1: ComplexRef(1),
-			2: ComplexRef(1),
+			1: complexRef(1),
+			2: complexRef(1),
 		},
 	}
 	build := rt.build()
 	typeName := QName{Namespace: emptyNamespaceID, Local: 2}
 	build.ComplexTypes = make([]complexTypeMetadata, 2)
 	build.ComplexTypes[1] = complexTypeMetadata{Name: typeName, Scope: declarationScopeGlobal}
-	build.GlobalTypes = map[QName]TypeID{typeName: ComplexRef(1)}
+	build.GlobalTypes = map[QName]TypeID{typeName: complexRef(1)}
 	if err := checkElementDeclarationsConsistent(build, rt.models[0]); err != nil {
 		t.Fatalf("CheckElementDeclarationsConsistent() error = %v", err)
 	}
@@ -297,8 +297,8 @@ func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T)
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: SimpleRef(1), Scope: declarationScopeNonGlobal},
-			2: {Type: SimpleRef(1), Scope: declarationScopeNonGlobal, Nillable: true},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
+			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Nillable: true},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
@@ -323,8 +323,8 @@ func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 			2: memberName,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: SimpleRef(1), Scope: declarationScopeGlobal},
-			2: {Type: SimpleRef(2), Scope: declarationScopeGlobal, Nillable: true},
+			1: {Type: simpleRef(1), Scope: declarationScopeGlobal},
+			2: {Type: simpleRef(2), Scope: declarationScopeGlobal, Nillable: true},
 		},
 		substitutions: map[ElementID]map[QName]ElementID{
 			1: {memberName: 2},
@@ -350,8 +350,8 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: SimpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "base")},
-			2: {Type: SimpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "derived")},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "base")},
+			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "derived")},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
@@ -375,8 +375,8 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: SimpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1 2 3")},
-			2: {Type: SimpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1   2   3")},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1 2 3")},
+			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1   2   3")},
 		},
 	}
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork)); err != nil {
@@ -399,8 +399,8 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: SimpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "decimal", "5.0")},
-			2: {Type: SimpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "integer", "5")},
+			1: {Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "decimal", "5.0")},
+			2: {Type: simpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "integer", "5")},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
@@ -431,10 +431,10 @@ func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 			1: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: SimpleRef(1), Scope: declarationScopeNonGlobal},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
 		},
 		wildcards: map[WildcardID]wildcardRuntime{
-			1: {Mode: WildcardLocal},
+			1: {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
@@ -741,7 +741,7 @@ func compiledModelRuntimeFixture(t *testing.T, kind modelKind) compiledModelFixt
 		elementTypes: make(map[ElementID]TypeID, len(elementNames)),
 	}
 	for id := range elementNames {
-		rt.elementTypes[id] = SimpleRef(userSimpleType(SimpleTypeID(id)))
+		rt.elementTypes[id] = simpleRef(userSimpleType(SimpleTypeID(id)))
 	}
 	return rt
 }

@@ -1,0 +1,4 @@
+ 
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+<![CDATA[ ]]>&#32;<xs:annotation><xs:documentation><![CDATA[annotation]]>&#32;</xs:documentation></xs:annotation>
+<xs:element name="root" type="xs:string"/></xs:schema>	

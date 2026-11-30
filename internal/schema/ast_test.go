@@ -77,7 +77,7 @@ func TestNormalizeSchemaAttributeUsesExpandedNamespaceDeclarationIdentity(t *tes
 func TestSchemaNodeResolveQNameReturnsXMLName(t *testing.T) {
 	t.Parallel()
 
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:default" xmlns:p="urn:prefixed"><xs:element name="root" default="item"/></xs:schema>`
+	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:default" xmlns:p="urn:prefixed"><xs:element name="root" default="item p:item missing:item"/></xs:schema>`
 	limits, err := NormalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -239,8 +239,8 @@ func TestSchemaSemanticSourceResolvesQNameAttributes(t *testing.T) {
 	if got := testSemanticSource[*schemaElementSource](t, &sequenceChildren[0].semantic).Ref.Name; got.Space != "urn:test" || got.Local != "member" {
 		t.Fatalf("particle ref = %#v, want urn:test:member", got)
 	}
-	if got := testSemanticSource[*schemaWildcardSource](t, &sequenceChildren[1].semantic).ProcessContents.Value; got != "lax" {
-		t.Fatalf("wildcard processContents = %q, want lax", got)
+	if got := testSemanticSource[*schemaWildcardSource](t, &sequenceChildren[1].semantic).ProcessContents; got != ProcessLax {
+		t.Fatalf("wildcard processContents = %d, want lax", got)
 	}
 	qnameAttributes := []struct {
 		name    string

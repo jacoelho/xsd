@@ -1,0 +1,1 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:import namespace="http://www.w3.org/2001/XMLSchema" schemaLocation="builtins.xsd"/><xs:element name="root" type="xs:anyType"/></xs:schema>

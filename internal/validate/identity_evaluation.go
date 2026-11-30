@@ -64,16 +64,20 @@ func (t identityValueTarget) needsIdentity() bool {
 }
 
 type identityElementStart struct {
-	Context       startContext
-	Name          xsdSchema.RuntimeName
-	Element       xsdSchema.ElementID
-	Mode          elementMode
-	Nilled        bool
-	SimpleContent bool
+	Context startContext
+	Name    xsdSchema.RuntimeName
+	Element xsdSchema.ElementID
+	Mode    elementMode
 }
 
+// identityElementEnd carries the ending element's facts from its frame, the
+// one place they are stored.
 type identityElementEnd struct {
 	Context           startContext
+	Element           xsdSchema.ElementID
+	Mode              elementMode
+	Nilled            bool
+	SimpleContent     bool
 	ContentCaptured   bool
 	AssessmentInvalid bool
 }
@@ -90,75 +94,65 @@ const (
 	identityElementAssessmentInvalid
 )
 
-type identityElementState struct {
-	element       xsdSchema.ElementID
-	mode          elementMode
-	nilled        bool
-	simpleContent bool
-	seenID        bool
-}
-
 type identityActiveScope struct {
 	index int
 	order int
-}
-
-type identityDispatchState struct {
-	activeByConstraint map[xsdSchema.IdentityConstraintID][]identityActiveScope
-	selectorHits       []identitySelectorHit
-	index              xsdSchema.IdentityDispatchRead
-}
-
-func newIdentityDispatchState(index xsdSchema.IdentityDispatchRead) identityDispatchState {
-	return identityDispatchState{
-		index: index,
-	}
 }
 
 // identityEvaluation owns all document-local XML and XSD identity state.
 //
 // Rejected: a generic event-sink or matcher/evaluator interface, because there
 // is one evaluator and one validation caller; it would hide the required
-// transaction and element-lifecycle sequencing without creating a
-// substitution boundary.
+// element-lifecycle sequencing without creating a substitution boundary.
 type identityEvaluation struct {
-	identityState
+	identityDocument
 
-	rt                 *xsdSchema.Schema
-	targetKey          string
-	path               []xsdSchema.RuntimeName
-	elements           []identityElementState
-	attributeScratch   []identityFieldMatch
-	fieldDispatch      identityFieldDispatchScratch
-	dispatch           identityDispatchState
-	limits             identityLimits
-	maxScopes          int
-	targetTextBytes    int
+	rt       *xsdSchema.Schema
+	dispatch xsdSchema.IdentityDispatchRead
+	limits   identityLimits
+	// generation outlives a document so a target borrowed before a reset or
+	// discard never matches a later one.
 	generation         uint64
-	targetKind         identityValueKind
-	targetPhase        identityValuePhase
+	maxScopes          int
 	constraintsEnabled bool
-	// documentIdentityActive is independent of schema identity constraints.
-	// A document without key/unique/keyref declarations only needs this state
-	// after a validated ID or IDREF value is observed.
-	documentIdentityActive bool
 }
 
-func newIdentityEvaluation(rt *xsdSchema.Schema, limits identityLimits) identityEvaluation {
+// identityDocument is the evaluator's state for one document. reset and
+// discard rebuild it with a composite literal, so a field they do not name is
+// zero for the next document; naming a field only opts it into capacity reuse.
+//
+//nolint:govet // The embedded state leads, so its trailing counters precede this struct's pointers.
+type identityDocument struct {
+	identityState
+
+	activeByConstraint map[xsdSchema.IdentityConstraintID][]identityActiveScope
+	targetKey          string
+	path               []xsdSchema.RuntimeName
+	attributeScratch   []identityFieldMatch
+	selectorHits       []identitySelectorHit
+	fieldDispatch      identityFieldDispatchScratch
+	targetTextBytes    int
+	targetKind         identityValueKind
+	targetPhase        identityValuePhase
+	// seenIDAttribute reports that the attribute pass in progress recorded an
+	// ID-typed attribute (cvc-complex-type 5.1).
+	seenIDAttribute bool
+}
+
+func newIdentityEvaluation(rt *xsdSchema.Schema) identityEvaluation {
 	dispatch := xsdSchema.IdentityDispatchRead{}
 	if rt != nil {
 		dispatch = rt.IdentityDispatch()
 	}
 	return identityEvaluation{
 		rt:                 rt,
-		dispatch:           newIdentityDispatchState(dispatch),
-		limits:             limits,
+		dispatch:           dispatch,
 		constraintsEnabled: rt.HasIdentityConstraints(),
 	}
 }
 
 func (e *identityEvaluation) ensureIdentityProgram(id xsdSchema.IdentityConstraintID) (identityConstraintProgram, error) {
-	program, ok := e.dispatch.index.Program(id)
+	program, ok := e.dispatch.Program(id)
 	if !ok {
 		return identityConstraintProgram{}, internalIdentityMetadataError("identity constraint metadata is invalid")
 	}
@@ -178,10 +172,10 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		if _, err := e.ensureIdentityProgram(id); err != nil {
 			return err
 		}
-		if e.dispatch.activeByConstraint == nil {
-			e.dispatch.activeByConstraint = make(map[xsdSchema.IdentityConstraintID][]identityActiveScope)
+		if e.activeByConstraint == nil {
+			e.activeByConstraint = make(map[xsdSchema.IdentityConstraintID][]identityActiveScope)
 		}
-		e.dispatch.activeByConstraint[id] = append(e.dispatch.activeByConstraint[id], identityActiveScope{index: scopeIndex, order: order})
+		e.activeByConstraint[id] = append(e.activeByConstraint[id], identityActiveScope{index: scopeIndex, order: order})
 	}
 	return nil
 }
@@ -194,7 +188,7 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 		if !ok {
 			continue
 		}
-		active := e.dispatch.activeByConstraint[id]
+		active := e.activeByConstraint[id]
 		if len(active) == 0 {
 			continue
 		}
@@ -204,7 +198,7 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 			continue
 		}
 		active[last] = identityActiveScope{}
-		e.dispatch.activeByConstraint[id] = active[:last]
+		e.activeByConstraint[id] = active[:last]
 	}
 }
 
@@ -243,23 +237,23 @@ func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext) error {
 		return nil
 	}
 	depth := len(e.path)
-	hits := e.dispatch.selectorHits[:0]
+	hits := e.selectorHits[:0]
 	name := e.path[len(e.path)-1]
 	if q, known := name.QName(); known {
-		hits = e.appendIdentitySelectorHits(hits, e.dispatch.index.SelectorExact(q), depth)
+		hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorExact(q), depth)
 	}
-	hits = e.appendIdentitySelectorHits(hits, e.dispatch.index.SelectorNamespace(name.Namespace()), depth)
-	hits = e.appendIdentitySelectorHits(hits, e.dispatch.index.SelectorAny(), depth)
+	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorNamespace(name.Namespace()), depth)
+	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorAny(), depth)
 	hits, err := e.appendSelfSelectorHits(hits, depth)
 	if err != nil {
-		e.dispatch.selectorHits = hits[:0]
+		e.selectorHits = hits[:0]
 		return err
 	}
 	if err := e.startSelectorHits(ctx, hits, depth); err != nil {
-		e.dispatch.selectorHits = hits[:0]
+		e.selectorHits = hits[:0]
 		return err
 	}
-	e.dispatch.selectorHits = hits[:0]
+	e.selectorHits = hits[:0]
 	return nil
 }
 
@@ -289,7 +283,7 @@ func (e *identityEvaluation) appendScopeSelfSelectorHits(hits []identitySelector
 		if !ok {
 			return hits, xsderrors.InternalInvariant("identity scope metadata is invalid", nil)
 		}
-		program, ok := e.dispatch.index.Program(id)
+		program, ok := e.dispatch.Program(id)
 		if !ok {
 			return hits, internalIdentityMetadataError("identity constraint metadata is invalid")
 		}
@@ -334,7 +328,7 @@ func sortIdentitySelectorHits(hits []identitySelectorHit) {
 }
 
 func (e *identityEvaluation) startIdentitySelectorHit(ctx startContext, hit identitySelectorHit, depth int) error {
-	program, ok := e.dispatch.index.Program(hit.constraint)
+	program, ok := e.dispatch.Program(hit.constraint)
 	if !ok {
 		return xsderrors.InternalInvariant("identity field count metadata is invalid", nil)
 	}
@@ -363,7 +357,7 @@ func (e *identityEvaluation) appendSelectorBranchHits(
 ) []identitySelectorHit {
 	constraint := branch.Constraint()
 	path := branch.Path()
-	for _, active := range e.dispatch.activeByConstraint[constraint] {
+	for _, active := range e.activeByConstraint[constraint] {
 		if active.index < 0 || active.index >= len(e.scopes) {
 			continue
 		}
@@ -402,13 +396,13 @@ func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch 
 	}
 	depth := len(e.path)
 	name := e.path[depth-1]
-	self := e.dispatch.index.ElementSelf()
+	self := e.dispatch.ElementSelf()
 	exact := xsdSchema.IdentityFieldDispatchReads{}
 	if q, known := name.QName(); known {
-		exact = e.dispatch.index.ElementExact(q)
+		exact = e.dispatch.ElementExact(q)
 	}
-	ns := e.dispatch.index.ElementNamespace(name.Namespace())
-	anyName := e.dispatch.index.ElementAny()
+	ns := e.dispatch.ElementNamespace(name.Namespace())
+	anyName := e.dispatch.ElementAny()
 	matches := e.matches[:0]
 	if self.Len()+exact.Len()+ns.Len()+anyName.Len() == 0 || len(e.selections) == 0 {
 		e.matches = matches
@@ -489,17 +483,17 @@ func (e *identityEvaluation) appendIndexedFieldMatches(
 }
 
 func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldName) ([]identityFieldMatch, error) {
-	if len(e.path) == 0 || len(e.selections) == 0 || e.elements[len(e.elements)-1].mode == elementWildcardSkipped {
+	if len(e.path) == 0 || len(e.selections) == 0 {
 		return nil, nil
 	}
 	// Selections are ordered by depth, so the schema-wide base-depth window is
 	// one contiguous run; selections outside it cannot match any attribute field.
-	from, to := e.dispatch.index.AttributeFieldBaseDepths(len(e.path))
+	from, to := e.dispatch.AttributeFieldBaseDepths(len(e.path))
 	start, _ := e.selectionStartAtDepth(from)
 	matches := e.attributeScratch[:0]
 	for index := start; index < len(e.selections) && e.selections[index].depth < to; index++ {
 		sel := e.selections[index]
-		program, ok := e.dispatch.index.Program(sel.constraint)
+		program, ok := e.dispatch.Program(sel.constraint)
 		if !ok {
 			e.clearIdentityFieldMatches(matches)
 			return nil, internalIdentityMetadataError("identity attribute dispatch metadata is invalid")
@@ -540,129 +534,26 @@ func (e *identityEvaluation) appendAttributeProgramFieldMatches(
 	return matches
 }
 
-func (e *identityEvaluation) resetIdentityDispatch(maxRetainedMapLen, maxRetainedSliceCap int) {
-	// Programs and candidate indexes remain reusable across documents. Only
-	// active scope membership is document-local; retain its bounded slices so
-	// session reuse does not allocate on every reset.
-	if len(e.dispatch.activeByConstraint) > maxRetainedMapLen {
-		// A wide schema must not pin its one-off dispatch map across documents.
-		e.dispatch.activeByConstraint = nil
-	} else {
-		for id, active := range e.dispatch.activeByConstraint {
-			e.dispatch.activeByConstraint[id] = resetRetainedValues(active, maxRetainedSliceCap)
-		}
+// recycledActiveScopes empties the scope membership of a finished document
+// and keeps its bounded capacity, so session reuse does not allocate on every
+// reset. A wide schema does not pin its one-off map across documents.
+func recycledActiveScopes(active map[xsdSchema.IdentityConstraintID][]identityActiveScope, maxRetainedMapLen, maxRetainedSliceCap int) map[xsdSchema.IdentityConstraintID][]identityActiveScope {
+	if len(active) > maxRetainedMapLen {
+		return nil
 	}
-	e.dispatch.selectorHits = resetRetainedValues(e.dispatch.selectorHits, maxRetainedSliceCap)
+	for id, scopes := range active {
+		active[id] = resetRetainedValues(scopes, maxRetainedSliceCap)
+	}
+	return active
 }
 
 func (e *identityEvaluation) hasConstraints() bool {
 	return e != nil && e.constraintsEnabled
 }
 
-// active reports whether document-local identity state must participate in
-// element transitions. Constraint-free documents remain dormant until a
-// validated ID or IDREF projection activates them.
-func (e *identityEvaluation) active() bool {
-	return e != nil && (e.constraintsEnabled || e.documentIdentityActive)
-}
-
-func (e *identityEvaluation) beginStart() error {
-	if e.startJournal.active {
-		return xsderrors.InternalInvariant("identity start transaction already active", nil)
-	}
-	if e.targetPhase != identityTargetInactive {
-		return xsderrors.InternalInvariant("identity value target remains active at element start", nil)
-	}
-	j := &e.startJournal
-	if !e.constraintsEnabled && !e.documentIdentityActive {
-		// A dormant document has no identity stack or mutable identity state.
-		// Keep only the activation bit so a first ID/IDREF record can still be
-		// rolled back if the enclosing XML start fails fatally. The previous
-		// transaction already cleared the retained undo buffers.
-		j.identityStartCheckpoint = identityStartCheckpoint{active: true}
-		return nil
-	}
-	clear(j.addedIDs)
-	clear(j.fieldUndos)
-	clear(j.scopeUndos)
-	j.addedIDs = j.addedIDs[:0]
-	j.fieldUndos = j.fieldUndos[:0]
-	j.scopeUndos = j.scopeUndos[:0]
-	j.identityStartCheckpoint = identityStartCheckpoint{
-		active:                 true,
-		documentIdentityActive: e.documentIdentityActive,
-		pathLen:                len(e.path),
-		elementsLen:            len(e.elements),
-		idrefsLen:              len(e.idrefs),
-		scopesLen:              len(e.scopes),
-		selectionsLen:          len(e.selections),
-		fieldValuesLen:         len(e.fieldValues),
-		entries:                e.entries,
-		nextNodeID:             e.nextNodeID,
-	}
-	return nil
-}
-
-func (e *identityEvaluation) validateStartCommit() error {
-	if !e.startJournal.active {
-		return xsderrors.InternalInvariant("identity start transaction is not active", nil)
-	}
-	if e.targetPhase != identityTargetInactive {
-		return xsderrors.InternalInvariant("identity value target remains active at start commit", nil)
-	}
-	return nil
-}
-
-func (e *identityEvaluation) commitStart() {
-	e.clearStartJournal()
-}
-
-func (e *identityEvaluation) abortStart() {
-	j := &e.startJournal
-	if !j.active {
-		return
-	}
-	for _, undo := range slices.Backward(j.fieldUndos) {
-		e.fieldValues[undo.index] = undo.value
-	}
-	for _, undo := range slices.Backward(j.scopeUndos) {
-		e.scopes[undo.index].invalid = undo.invalid
-	}
-	for _, id := range j.addedIDs {
-		delete(e.ids, id)
-	}
-	clear(e.idrefs[j.idrefsLen:])
-	e.idrefs = e.idrefs[:j.idrefsLen]
-	for index := len(e.scopes) - 1; index >= j.scopesLen; index-- {
-		e.unregisterIdentityScope(index, e.scopes[index].constraints)
-	}
-	clear(e.scopes[j.scopesLen:])
-	e.scopes = e.scopes[:j.scopesLen]
-	clear(e.selections[j.selectionsLen:])
-	e.selections = e.selections[:j.selectionsLen]
-	clear(e.fieldValues[j.fieldValuesLen:])
-	e.fieldValues = e.fieldValues[:j.fieldValuesLen]
-	clear(e.path[j.pathLen:])
-	e.path = e.path[:j.pathLen]
-	clear(e.elements[j.elementsLen:])
-	e.elements = e.elements[:j.elementsLen]
-	e.entries = j.entries
-	e.nextNodeID = j.nextNodeID
-	e.documentIdentityActive = j.documentIdentityActive
-	e.releaseTarget()
-	e.generation++
-	e.clearStartJournal()
-}
-
-func (e *identityEvaluation) clearStartJournal() {
-	j := &e.startJournal
-	clear(j.addedIDs)
-	clear(j.fieldUndos)
-	clear(j.scopeUndos)
-	j.addedIDs = j.addedIDs[:0]
-	j.fieldUndos = j.fieldUndos[:0]
-	j.scopeUndos = j.scopeUndos[:0]
-	j.identityStartCheckpoint = identityStartCheckpoint{}
+// beginAttributes starts the attribute pass of one element start.
+func (e *identityEvaluation) beginAttributes() {
+	e.seenIDAttribute = false
 }
 
 func (e *identityEvaluation) startElement(in identityElementStart) error {
@@ -674,22 +565,11 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	default:
 		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
-	if !e.constraintsEnabled && !e.documentIdentityActive {
-		// Document ID/IDREF state is dormant until a validated value requires
-		// it. The XML document owner remains authoritative for depth and path.
-		return nil
-	}
-	e.elements = append(e.elements, identityElementState{
-		element:       in.Element,
-		mode:          in.Mode,
-		nilled:        in.Nilled,
-		simpleContent: in.SimpleContent,
-	})
 	if !e.constraintsEnabled {
 		return nil
 	}
 	e.path = append(e.path, in.Name)
-	// Skipped subtrees retain structural depth for end/rollback, but contribute
+	// Skipped subtrees retain structural depth for the element end, but contribute
 	// no identity nodes, scopes, or selector rows; their fields stay absent, so
 	// an assessed ancestor's key still requires complete fields.
 	if in.Mode != elementAssessed {
@@ -722,15 +602,14 @@ func (e *identityEvaluation) prepareDeclaredAttributeValue(name xsdSchema.QName,
 	return e.prepareValue(identityAttributeValue, attributeFieldName{name: name, known: true}, depth)
 }
 
+// prepareValue returns the target of a value at depth. Without identity
+// constraints no field can match, so the target only locates the value's IDs
+// and IDREFs.
 func (e *identityEvaluation) prepareValue(kind identityValueKind, name attributeFieldName, depth int) (identityValueTarget, error) {
-	if e.dormant(depth) {
+	if !e.constraintsEnabled && depth > 0 {
 		return identityValueTarget{depth: depth, kind: kind}, nil
 	}
 	return e.prepareFieldValue(kind, name, depth)
-}
-
-func (e *identityEvaluation) dormant(depth int) bool {
-	return !e.constraintsEnabled && e.targetPhase == identityTargetInactive && depth > 0
 }
 
 func (e *identityEvaluation) prepareFieldValue(kind identityValueKind, name attributeFieldName, depth int) (identityValueTarget, error) {
@@ -740,13 +619,10 @@ func (e *identityEvaluation) prepareFieldValue(kind identityValueKind, name attr
 	if depth <= 0 {
 		return identityValueTarget{}, xsderrors.InternalInvariant("identity value depth is invalid", nil)
 	}
-	if e.constraintsEnabled && len(e.elements) == 0 {
+	if len(e.path) == 0 {
 		return identityValueTarget{}, xsderrors.InternalInvariant("identity value has no active element", nil)
 	}
 	target := identityValueTarget{depth: depth, kind: kind}
-	if !e.constraintsEnabled {
-		return target, nil
-	}
 	var (
 		matches []identityFieldMatch
 		err     error
@@ -842,51 +718,16 @@ func (e *identityEvaluation) recordDocumentIdentityValue(ctx startContext, targe
 	ids, idrefs := value.IDs(), value.IDRefs()
 	// cvc-complex-type 5.1 counts attributes by their ID-carrying type, not
 	// by the member a union value selected (I-016).
-	idAttribute := target.kind == identityAttributeValue && value.IDTyped()
-	if !e.constraintsEnabled && (ids != "" || idrefs != "" || idAttribute) {
-		if err := e.activateDocumentIdentity(target.depth); err != nil {
-			return err
-		}
-	}
-	if idAttribute {
-		current := &e.elements[len(e.elements)-1]
-		if current.seenID {
+	if target.kind == identityAttributeValue && value.IDTyped() {
+		if e.seenIDAttribute {
 			err := validation(ctx, xsderrors.CodeValidationType, msgMultipleIDAttributes)
 			return e.rejectAfterRecordFailure(target, err)
 		}
-		current.seenID = true
+		e.seenIDAttribute = true
 	}
-	if err := e.recordIdentityFields(ctx, ids, idrefs); err != nil {
+	if err := e.recordIdentityFields(ctx, target.depth, ids, idrefs); err != nil {
 		return e.rejectAfterRecordFailure(target, err)
 	}
-	return nil
-}
-
-// activateDocumentIdentity initializes the same element stack used by
-// constraint identity evaluation. The XML document owns the authoritative
-// depth because constraint-free validation does not retain an identity path
-// while it is dormant.
-func (e *identityEvaluation) activateDocumentIdentity(depth int) error {
-	if depth <= 0 {
-		return xsderrors.InternalInvariant("identity activation depth is invalid", nil)
-	}
-	if e.documentIdentityActive {
-		if len(e.elements) != depth {
-			return xsderrors.InternalInvariant("identity activation depth does not match element stack", nil)
-		}
-		return nil
-	}
-	if len(e.elements) != 0 {
-		return xsderrors.InternalInvariant("identity activation found a non-empty dormant stack", nil)
-	}
-	if e.startJournal.active {
-		// The checkpoint stores the prior activation state. Keep activation
-		// itself free of the large identity journal so the dormant fast path
-		// pays only this one bit of transactional state.
-		e.startJournal.documentIdentityActive = e.documentIdentityActive
-	}
-	e.elements = append(e.elements, make([]identityElementState, depth)...)
-	e.documentIdentityActive = true
 	return nil
 }
 
@@ -1028,7 +869,9 @@ func (e *identityEvaluation) releaseTarget() {
 	e.targetTextBytes = 0
 }
 
-func (e *identityEvaluation) recordIdentityFields(ctx startContext, ids, idrefs string) error {
+// recordIdentityFields records the IDs and IDREFs of a value of the element at
+// depth.
+func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, ids, idrefs string) error {
 	if ids == "" && idrefs == "" {
 		return nil
 	}
@@ -1048,7 +891,7 @@ func (e *identityEvaluation) recordIdentityFields(ctx startContext, ids, idrefs 
 	if len(pendingIDs) == 0 && len(pendingRefs) == 0 {
 		return nil
 	}
-	path := ctx.retainPathAtDepth(len(e.elements))
+	path := ctx.retainPathAtDepth(depth)
 	e.commitIdentityFields(ctx, pendingIDs, pendingRefs, path)
 	return nil
 }
@@ -1083,7 +926,7 @@ func (e *identityEvaluation) stageIdentityRefs(ctx startContext, idrefs string) 
 
 func (e *identityEvaluation) stageIdentityField(ctx startContext, value string) error {
 	staged := len(e.fieldStaging.values)
-	if e.limits.Entries > 0 && (e.entries >= e.limits.Entries || staged >= e.limits.Entries-e.entries) {
+	if e.entries >= e.limits.Entries || staged >= e.limits.Entries-e.entries {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", "MaxIdentityEntries", int64(e.entries)+int64(staged)+1, int64(e.limits.Entries)))
 	}
 	if err := checkIdentityTextBytes(ctx, int64(len(value)), e.limits); err != nil {
@@ -1099,7 +942,6 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 		e.ids = make(map[string]retainedPath, len(pendingIDs))
 	}
 	for _, canonical := range pendingIDs {
-		e.rememberAddedID(canonical)
 		e.ids[canonical] = path
 	}
 	for _, canonical := range pendingRefs {
@@ -1123,19 +965,18 @@ func (e *identityEvaluation) endElement(in identityElementEnd, report func(error
 	if e.targetPhase != identityTargetInactive {
 		return result, xsderrors.InternalInvariant("identity value target remains active at element end", nil)
 	}
-	if !e.constraintsEnabled && !e.documentIdentityActive {
+	if !e.constraintsEnabled {
 		return result, nil
 	}
-	if len(e.elements) == 0 {
+	if len(e.path) == 0 {
 		return result, xsderrors.InternalInvariant("identity element stack is empty", nil)
 	}
-	element := e.elements[len(e.elements)-1]
 	defer e.popElement()
-	if !e.constraintsEnabled || element.mode == elementWildcardSkipped {
+	if in.Mode == elementWildcardSkipped {
 		return result, nil
 	}
 	depth := len(e.path)
-	if err := e.finishCurrentIdentityScope(element, in, depth, report); err != nil {
+	if err := e.finishCurrentIdentityScope(in, depth, report); err != nil {
 		return result, err
 	}
 	invalid, err := e.closeScopes(depth, in.Context.document, report)
@@ -1147,19 +988,19 @@ func (e *identityEvaluation) endElement(in identityElementEnd, report func(error
 		assessment = identityElementAssessmentInvalid
 	}
 	return e.finishAncestorIdentitySelections(ancestorIdentityFinish{
-		result: result, element: element, end: in, depth: depth, assessment: assessment,
+		result: result, end: in, depth: depth, assessment: assessment,
 	}, report)
 }
 
-func (e *identityEvaluation) finishCurrentIdentityScope(element identityElementState, in identityElementEnd, depth int, report func(error) error) error {
-	if err := e.finishElementValue(element, in, report); err != nil {
+func (e *identityEvaluation) finishCurrentIdentityScope(in identityElementEnd, depth int, report func(error) error) error {
+	if err := e.finishElementValue(in, report); err != nil {
 		return err
 	}
 	assessment := identityElementAssessmentValid
 	if in.AssessmentInvalid {
 		assessment = identityElementAssessmentInvalid
 	}
-	if err := e.finishNillableKeyFields(element, assessment); err != nil {
+	if err := e.finishNillableKeyFields(in.Element, assessment); err != nil {
 		return err
 	}
 	return e.finishSelections(in.Context, depth, identitySelectionsOwnedByCurrentScope, report)
@@ -1168,7 +1009,6 @@ func (e *identityEvaluation) finishCurrentIdentityScope(element identityElementS
 type ancestorIdentityFinish struct {
 	end        identityElementEnd
 	depth      int
-	element    identityElementState
 	result     identityElementResult
 	assessment identityElementAssessment
 }
@@ -1178,7 +1018,7 @@ func (e *identityEvaluation) finishAncestorIdentitySelections(in ancestorIdentit
 	case identityElementAssessmentValid:
 	case identityElementAssessmentInvalid:
 		in.result.AssessmentInvalid = true
-		if err := e.finishNillableKeyFields(in.element, identityElementAssessmentInvalid); err != nil {
+		if err := e.finishNillableKeyFields(in.end.Element, identityElementAssessmentInvalid); err != nil {
 			return in.result, err
 		}
 	case identityElementAssessmentUnknown:
@@ -1193,19 +1033,15 @@ func (e *identityEvaluation) finishAncestorIdentitySelections(in ancestorIdentit
 	return in.result, nil
 }
 
-func (e *identityEvaluation) finishElementValue(
-	element identityElementState,
-	in identityElementEnd,
-	report func(error) error,
-) error {
-	switch element.mode {
+func (e *identityEvaluation) finishElementValue(in identityElementEnd, report func(error) error) error {
+	switch in.Mode {
 	case elementWildcardSkipped:
 		return xsderrors.InternalInvariant("skipped element reached identity value assessment", nil)
 	case elementAssessed:
 	default:
 		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
-	action := endIdentityCapture(element, in)
+	action := endIdentityCapture(in)
 	switch action {
 	case endIdentityCaptureNone:
 		return nil
@@ -1218,11 +1054,11 @@ func (e *identityEvaluation) finishElementValue(
 	}
 }
 
-func (e *identityEvaluation) finishNillableKeyFields(element identityElementState, assessment identityElementAssessment) error {
-	if element.element == xsdSchema.NoElement {
+func (e *identityEvaluation) finishNillableKeyFields(element xsdSchema.ElementID, assessment identityElementAssessment) error {
+	if element == xsdSchema.NoElement {
 		return nil
 	}
-	decl, ok := e.rt.Element(element.element)
+	decl, ok := e.rt.Element(element)
 	if !ok {
 		return xsderrors.InternalInvariant("element declaration metadata is invalid", nil)
 	}
@@ -1297,7 +1133,7 @@ func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel iden
 	if ownedHere != (ownership == identitySelectionsOwnedByCurrentScope) {
 		return identitySelectionFinishResult{keep: true, consumed: true}, nil
 	}
-	program, ok := e.dispatch.index.Program(sel.constraint)
+	program, ok := e.dispatch.Program(sel.constraint)
 	if !ok {
 		return identitySelectionFinishResult{consumed: true}, e.finishSelectionError(sel, xsderrors.InternalInvariant("identity constraint metadata is invalid", nil), report)
 	}
@@ -1340,37 +1176,28 @@ func (e *identityEvaluation) endDocument(paths pathSource, report func(error) er
 }
 
 func (e *identityEvaluation) popElement() {
-	index := len(e.elements) - 1
-	e.elements[index] = identityElementState{}
-	e.elements = e.elements[:index]
-	if !e.constraintsEnabled || len(e.path) == 0 {
-		return
-	}
 	pathIndex := len(e.path) - 1
 	e.path[pathIndex] = xsdSchema.RuntimeName{}
 	e.path = e.path[:pathIndex]
 }
 
 func (e *identityEvaluation) reset(maxRetainedIDs, maxRetainedSlices int) {
-	e.identityState.reset(maxRetainedIDs, maxRetainedSlices)
-	e.path = resetRetainedReferences(e.path, maxRetainedSlices)
-	e.elements = resetRetainedValues(e.elements, maxRetainedSlices)
-	e.attributeScratch = resetRetainedValues(e.attributeScratch, maxRetainedSlices)
 	e.fieldDispatch.reset(maxRetainedSlices)
-	e.releaseTarget()
-	e.documentIdentityActive = false
-	e.resetIdentityDispatch(maxRetainedIDs, maxRetainedSlices)
+	e.identityDocument = identityDocument{
+		identityState:      e.recycled(maxRetainedIDs, maxRetainedSlices),
+		path:               resetRetainedReferences(e.path, maxRetainedSlices),
+		attributeScratch:   resetRetainedValues(e.attributeScratch, maxRetainedSlices),
+		fieldDispatch:      e.fieldDispatch,
+		activeByConstraint: recycledActiveScopes(e.activeByConstraint, maxRetainedIDs, maxRetainedSlices),
+		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSlices),
+	}
 	e.generation++
 }
 
 func (e *identityEvaluation) discard() {
-	e.identityState = identityState{}
-	e.path = nil
-	e.elements = nil
-	e.attributeScratch = nil
-	e.fieldDispatch = identityFieldDispatchScratch{}
-	e.releaseTarget()
-	e.documentIdentityActive = false
-	e.resetIdentityDispatch(maxRetainedMapLen, maxRetainedSliceCap)
+	e.identityDocument = identityDocument{
+		activeByConstraint: recycledActiveScopes(e.activeByConstraint, maxRetainedMapLen, maxRetainedSliceCap),
+		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+	}
 	e.generation++
 }

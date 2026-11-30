@@ -50,6 +50,7 @@ func TestSchemaDiagnosticsBoundHostileText(t *testing.T) {
 		{"whiteSpace facet", restrict("xs:string", `<xs:whiteSpace value="`+value+`"/>`)},
 		{"unsupported facet", restrict("xs:string", `<xs:`+name+` value="1"/>`)},
 		{"enumeration", restrict("xs:int", `<xs:enumeration value="`+value+`"/>`)},
+		{"pattern category", restrict("xs:string", `<xs:pattern value="\p{`+value+`}"/>`)},
 		{"element fixed", wrap(`<xs:element name="e" type="xs:int" fixed="` + value + `"/>`)},
 		{"element default", wrap(`<xs:element name="e" type="xs:int" default="` + value + `"/>`)},
 		{"attribute default", wrap(`<xs:attribute name="a" type="xs:int" default="` + value + `"/>`)},

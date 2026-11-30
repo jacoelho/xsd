@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -308,8 +307,7 @@ func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 	b := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	bare := valuepkg.BuiltinType(valuepkg.PrimitiveNotation)
 	enumerated := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{
-		Base: bare, ListItem: valuepkg.NoType, Primitive: valuepkg.PrimitiveNotation,
-		Facets: valuepkg.FacetSpec{Present: valuepkg.FacetEnumeration, Enumeration: []valuepkg.LiteralSpec{{
+		Base: bare, ListItem: valuepkg.NoType, Facets: valuepkg.FacetSpec{Enumeration: []valuepkg.LiteralSpec{{
 			Type: valuepkg.NoType, Lexical: "p:item",
 			Resolver: valuepkg.Resolver{
 				QName: func(string) (valuepkg.ExpandedName, bool) {
@@ -327,10 +325,9 @@ func TestValidateValueConstraintShape(t *testing.T) {
 	b := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
 	unionID := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-		Variety: valuepkg.Union, Union: []valuepkg.TypeID{stringID}})
-	shared := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Variety: valuepkg.Union, Union: []valuepkg.TypeID{unionID, unionID}})
+		Union: []valuepkg.TypeID{stringID}})
+	shared := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{unionID, unionID}})
 	rt := &schemaBuild{valueBuilder: b}
-	cycle, cycleID := compileOwnerCallbackCycleFixture(t)
 	needs := valuepkg.NeedCanonical | valuepkg.NeedIdentity
 	valid := valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, valuepkg.PrimitiveString, "value")}
 	unionValue, err := b.Validate(unionID, "value", valuepkg.Resolver{}, needs, nil)
@@ -354,7 +351,6 @@ func TestValidateValueConstraintShape(t *testing.T) {
 		{"union owner rejects member actual type", rt, valid, unionID, "value type does not match owner type"},
 		{"shared union rejects member actual type", rt, valid, shared, "value type does not match owner type"},
 		{"union owner stores owner type", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: unionValue}, unionID, ""},
-		{"cyclic union owner rejected", cycle, valid, cycleID, "value type does not match owner type"},
 		{"nil runtime rejected", nil, valid, stringID, "value type does not match owner type"},
 	}
 	for _, tt := range tests {
@@ -404,39 +400,39 @@ func TestElementValueConstraintType(t *testing.T) {
 		{
 			name: "simple owner",
 			rt:   rt,
-			typ:  SimpleRef(1),
+			typ:  simpleRef(1),
 			want: 1,
 		},
 		{
 			name: "complex simple-content owner",
 			rt:   rt,
-			typ:  ComplexRef(0),
+			typ:  complexRef(0),
 			want: 1,
 		},
 		{
 			name: "mixed emptiable owner is lexical text",
 			rt:   rt,
-			typ:  ComplexRef(1),
+			typ:  complexRef(1),
 			want: NoSimpleType,
 		},
 		{
 			name:    "mixed non-emptiable owner rejected",
 			rt:      rt,
-			typ:     ComplexRef(2),
+			typ:     complexRef(2),
 			want:    NoSimpleType,
 			wantErr: "element value constraint requires simple content",
 		},
 		{
 			name:    "element-only owner rejected",
 			rt:      rt,
-			typ:     ComplexRef(3),
+			typ:     complexRef(3),
 			want:    NoSimpleType,
 			wantErr: "element value constraint requires simple content",
 		},
 		{
 			name:    "invalid complex owner",
 			rt:      rt,
-			typ:     ComplexRef(99),
+			typ:     complexRef(99),
 			want:    NoSimpleType,
 			wantErr: "element value constraint references invalid type",
 		},
@@ -450,7 +446,7 @@ func TestElementValueConstraintType(t *testing.T) {
 		{
 			name:    "nil runtime",
 			rt:      nil,
-			typ:     ComplexRef(0),
+			typ:     complexRef(0),
 			want:    NoSimpleType,
 			wantErr: "element value constraint references invalid type",
 		},
@@ -477,67 +473,12 @@ func TestElementValueConstraintType(t *testing.T) {
 	}
 }
 
-func compileOwnerCallbackCycleFixture(t *testing.T) (*schemaBuild, SimpleTypeID) {
-	t.Helper()
-	b := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	a, err := b.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := b.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var nestedErr error
-	parentErr := b.Complete(a, valuepkg.TypeSpec{
-		Base:      valuepkg.BuiltinType(valuepkg.PrimitiveQName),
-		ListItem:  valuepkg.NoType,
-		Primitive: valuepkg.PrimitiveQName,
-		Facets: valuepkg.FacetSpec{
-			Present: valuepkg.FacetEnumeration,
-			Enumeration: []valuepkg.LiteralSpec{{
-				Type:    valuepkg.NoType,
-				Lexical: "p:item",
-				Resolver: valuepkg.Resolver{QName: func(string) (valuepkg.ExpandedName, bool) {
-					nestedErr = b.Complete(c, valuepkg.TypeSpec{
-						Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-						Variety: valuepkg.Union, Union: []valuepkg.TypeID{a},
-					})
-					return valuepkg.ExpandedName{}, false
-				}},
-			}},
-		},
-	})
-	if parentErr == nil || nestedErr != nil {
-		t.Fatalf("parent failure = %v, nested completion = %v", parentErr, nestedErr)
-	}
-	if _, available := b.TypeView(a); available {
-		t.Fatal("failed parent remains available")
-	}
-	if _, available := b.TypeView(c); !available {
-		t.Fatal("successful nested type was lost after parent failure")
-	}
-	if err := b.Complete(a, valuepkg.TypeSpec{
-		Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-		Variety: valuepkg.Union, Union: []valuepkg.TypeID{c},
-	}); err != nil {
-		t.Fatalf("retry parent = %v", err)
-	}
-	for id, member := range map[valuepkg.TypeID]valuepkg.TypeID{a: c, c: a} {
-		view, available := b.TypeView(id)
-		if !available || view.Variety != valuepkg.Union || !slices.Equal(view.Union, []valuepkg.TypeID{member}) {
-			t.Fatalf("cyclic type %d = %+v, %v", id, view, available)
-		}
-	}
-	return &schemaBuild{valueBuilder: b}, a
-}
-
 func TestValueConstraintNestedSharedUnionKeepsExactOwner(t *testing.T) {
 	t.Parallel()
 	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
 	makeUnion := func(members ...valuepkg.TypeID) valuepkg.TypeID {
-		return completeConstraintFixtureType(t, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Variety: valuepkg.Union, Union: members})
+		return completeConstraintFixtureType(t, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: members})
 	}
 	shared := makeUnion(stringID)
 	left := makeUnion(shared)

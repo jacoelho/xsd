@@ -1,0 +1,12 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:test">
+  <xs:simpleType name="QNameWithNopePattern">
+    <xs:restriction base="xs:QName"><xs:pattern value="nope"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="UnionValue">
+    <xs:union memberTypes="QNameWithNopePattern xs:string"/>
+  </xs:simpleType>
+  <xs:simpleType name="EnumeratedUnion">
+    <xs:restriction base="UnionValue"><xs:enumeration value="p:item"/></xs:restriction>
+  </xs:simpleType>
+  <xs:element name="root" type="EnumeratedUnion"/>
+</xs:schema>

@@ -9,11 +9,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// substitutionCycleError reports a cyclic substitution group rooted at Element.
-type substitutionCycleError struct {
-	Element ElementID
-}
-
 // substitutionClosureLimitError reports that the aggregate number of raw
 // head/member ancestor pairs exceeds the configured bound.
 type substitutionClosureLimitError struct {
@@ -232,7 +227,8 @@ func (t substitutionTable) published(elements publishedElements) (substitutionTa
 }
 
 // forEachEntryByName iterates head's raw transitive entries in expanded-name
-// order until fn returns false.
+// order until fn returns false. Abstract and blocked members are yielded with
+// effective false, so a compilation check charges for them and skips them.
 func (t substitutionTable) forEachEntryByName(head ElementID, fn func(substitutionEntry) bool) {
 	span, ok := t.span(head)
 	if !ok || span.count == 0 {
@@ -243,15 +239,6 @@ func (t substitutionTable) forEachEntryByName(head ElementID, fn func(substituti
 			return
 		}
 	}
-}
-
-// ForEachMember iterates all raw transitive members for head in expanded-name
-// order until fn returns false. Abstract and blocked members remain visible to
-// compilation checks.
-func (t substitutionTable) ForEachMember(head ElementID, fn func(ElementID) bool) {
-	t.forEachEntryByName(head, func(entry substitutionEntry) bool {
-		return fn(entry.member)
-	})
 }
 
 // ForEachEntry iterates effective name/member entries for head until fn returns
@@ -463,7 +450,7 @@ func traceSubstitutionPath(
 ) ([]ElementID, error) {
 	for current := start; current != NoElement && state[current] != 2; current = affiliations[current] {
 		if state[current] == 1 {
-			return nil, substitutionCycleError{Element: current}
+			return nil, newBuildDefect("substitution group affiliations form a cycle")
 		}
 		state[current] = 1
 		path = append(path, current)
@@ -585,13 +572,6 @@ func int64Compare(a, b int64) int {
 		return 1
 	}
 	return 0
-}
-
-// Error returns the stable substitution-cycle message.
-//
-//nolint:revive // The receiver is required by error and carries type identity.
-func (e substitutionCycleError) Error() string {
-	return "cyclic substitution group"
 }
 
 // Error returns the stable substitution closure limit message.

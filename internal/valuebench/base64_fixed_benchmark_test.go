@@ -61,9 +61,7 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 					b.Fatalf("Reserve() error = %v", err)
 				}
 				err = warmupBuilder.Complete(warmupID, valuepkg.TypeSpec{
-					Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveBase64Binary,
-					Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-					Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+					Base: valuepkg.BuiltinType(valuepkg.PrimitiveBase64Binary), ListItem: valuepkg.NoType,
 					Facets: valuepkg.FacetSpec{Enumeration: literals},
 				})
 				if err != nil {
@@ -84,9 +82,7 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 						b.Fatalf("Reserve() error = %v", err)
 					}
 					err = builder.Complete(id, valuepkg.TypeSpec{
-						Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveBase64Binary,
-						Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-						Base: valuepkg.NoType, ListItem: valuepkg.NoType,
+						Base: valuepkg.BuiltinType(valuepkg.PrimitiveBase64Binary), ListItem: valuepkg.NoType,
 						Facets: valuepkg.FacetSpec{Enumeration: literals},
 					})
 					if err != nil || id == valuepkg.NoType {

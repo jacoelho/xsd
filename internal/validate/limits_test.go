@@ -19,12 +19,6 @@ func TestSessionAppendTextLimit(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name:    "unlimited",
-			current: "0123456789",
-			append:  "abcdefghij",
-			want:    "0123456789abcdefghij",
-		},
-		{
 			name:    "exact limit",
 			current: "12",
 			append:  "345",

@@ -8,19 +8,12 @@ import (
 
 const invalidQNameMessagePrefix = "invalid QName "
 
-// qNameParts is a parsed lexical QName.
-type qNameParts struct {
-	Prefix   string
-	Local    string
-	Prefixed bool
-}
-
 // parseQNameParts parses and validates a lexical QName.
-func parseQNameParts(lexical string) (qNameParts, error) {
+func parseQNameParts(lexical string) (lex.QName, error) {
 	lexical = lex.TrimXMLWhitespaceString(lexical)
-	parts := lex.SplitQName(lexical)
-	if !parts.Valid {
-		return qNameParts{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
+	parts, ok := lex.SplitQName(lexical)
+	if !ok {
+		return lex.QName{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
 	}
-	return qNameParts{Prefix: parts.Prefix, Local: parts.Local, Prefixed: parts.Prefixed}, nil
+	return parts, nil
 }

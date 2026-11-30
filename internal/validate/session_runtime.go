@@ -41,7 +41,7 @@ type Session struct {
 func initializeSession(s *session, rt *xsdSchema.Schema, limits Limits) {
 	s.rt = rt
 	s.reader.SetNameSymbols(rt)
-	s.doc.identity = newIdentityEvaluation(rt, identityLimits{})
+	s.doc.identity = newIdentityEvaluation(rt)
 	s.setLimits(limits)
 }
 
@@ -102,7 +102,6 @@ type documentState struct {
 }
 
 type frame struct {
-	Index             int
 	BitBase           int
 	BitLen            int
 	TextStart         int
@@ -114,7 +113,6 @@ type frame struct {
 	Nilled            bool
 	Mode              elementMode
 	HasChild          bool
-	HasText           bool
 	AssessmentInvalid bool
 }
 
@@ -296,9 +294,9 @@ func (s *session) recover(err error) error {
 	if !xsderrors.IsConclusiveValidation(err) {
 		return err
 	}
-	if !recoveryLimitReached(len(s.doc.errors), s.limits.Errors) {
+	if len(s.doc.errors) < s.limits.Errors {
 		s.doc.errors = append(s.doc.errors, err)
-		if recoveryLimitReached(len(s.doc.errors), s.limits.Errors) {
+		if len(s.doc.errors) >= s.limits.Errors {
 			s.doc.syntaxOnly = true
 			return errSemanticStop
 		}
@@ -338,245 +336,65 @@ func (s *session) discardSemanticState() {
 	s.attributeSeen = nil
 }
 
-type startTransactionPhase uint8
-
-const (
-	startTransactionPrepared startTransactionPhase = iota
-	startTransactionXMLCommitted
-	startTransactionDone
-)
-
-// sessionStartTransaction makes one element start atomic across the XML and
-// namespace stacks, the parent's content-model state, all-group bits, recovery state, and identity state. A fatal failure (abort)
-// rolls every owner back to the checkpoint and aborts the reader's namespace
-// frame. A semantic stop (MaxErrors reached) instead keeps only the committed
-// XML syntax state needed to parse the remainder and discards semantic state.
-//
-//nolint:govet // Fields are grouped by the state restored together.
-type sessionStartTransaction struct {
-	s                 *session
-	xml               xmlDocumentCheckpoint
-	transition        xsdSchema.ContentTransition
-	handle            xmlstream.Handle
-	allBitsLen        int
-	errorsLen         int
-	parentIndex       int
-	syntaxOnly        bool
-	invalidatesParent bool
-	phase             startTransactionPhase
-}
-
-// begin checkpoints every owner except identity; the caller must call
-// identity.beginStart next. It assigns fields in place: building the
-// transaction as a value and copying it costs about 3% of streaming CPU.
-func (t *sessionStartTransaction) begin(s *session, xmlCheckpoint xmlDocumentCheckpoint, handle xmlstream.Handle) {
-	t.s = s
-	t.xml = xmlCheckpoint
-	t.transition = xsdSchema.ContentTransition{}
-	t.handle = handle
-	t.allBitsLen = len(s.doc.allBits)
-	t.errorsLen = len(s.doc.errors)
-	t.parentIndex = xmlCheckpoint.depth - 1
-	t.syntaxOnly = s.doc.syntaxOnly
-	t.invalidatesParent = false
-	t.phase = startTransactionPrepared
-}
-
-func (t *sessionStartTransaction) stageContent(accepted *acceptedChild) {
-	t.transition = accepted.transition
-	t.invalidatesParent = accepted.invalidatesParent
-}
-
-func (t *sessionStartTransaction) commitXMLStart(start preparedXMLStart, pathMode xmlPathMode, payload frame) error {
-	if t.phase != startTransactionPrepared || t.s.doc.Depth() != t.xml.depth {
-		return xsderrors.InternalInvariant("XML start transaction phase is invalid", nil)
-	}
-	switch pathMode {
-	case xmlPathLexical:
-		t.s.doc.CommitStart(start, payload)
-	case xmlPathExpanded:
-		t.s.doc.CommitExpandedStart(start, payload)
-	case xmlPathInvalid:
-		return xsderrors.InternalInvariant("XML path mode is invalid", nil)
-	default:
-		err := xsderrors.InternalInvariant("XML path mode is invalid", nil)
-		return err
-	}
-	t.phase = startTransactionXMLCommitted
-	return nil
-}
-
-func (t *sessionStartTransaction) commit() error {
-	if t.phase != startTransactionXMLCommitted {
-		return xsderrors.InternalInvariant("start transaction commit phase is invalid", nil)
-	}
-	parent, _, err := t.parentFrame()
-	if err != nil {
-		return err
-	}
-	if err := t.s.doc.identity.validateStartCommit(); err != nil {
-		return err
-	}
-	if err := t.commitContentTransition(parent); err != nil {
-		return err
-	}
-	t.s.doc.identity.commitStart()
-	t.commitParentState(parent)
-	t.phase = startTransactionDone
-	return nil
-}
-
-func (t *sessionStartTransaction) parentFrame() (*frame, bool, error) {
-	if t.parentIndex < 0 {
-		return nil, false, nil
-	}
-	if t.parentIndex >= len(t.s.doc.elements) {
-		return nil, false, xsderrors.InternalInvariant("start transaction parent frame is invalid", nil)
-	}
-	return &t.s.doc.elements[t.parentIndex].payload, true, nil
-}
-
-func (t *sessionStartTransaction) commitContentTransition(parent *frame) error {
-	if !t.transition.IsPlanned() {
-		return nil
-	}
-	if parent == nil {
-		return xsderrors.InternalInvariant("root start has a parent content transition", nil)
-	}
-	scratch := t.s.contentScratch(parent)
-	if !t.transition.Commit(&parent.Content, &scratch) {
-		return xsderrors.InternalInvariant("parent content transition commit failed", nil)
-	}
-	return nil
-}
-
-func (t *sessionStartTransaction) commitParentState(parent *frame) {
-	if parent != nil {
-		if t.invalidatesParent {
-			parent.AssessmentInvalid = true
-		}
-		parent.HasChild = true
-	}
-}
-
-func (t *sessionStartTransaction) stopSemanticValidation(start preparedXMLStart) error {
-	t.restoreStartState()
-	switch t.phase {
-	case startTransactionPrepared:
-		if err := t.commitXMLStart(start, xmlPathLexical, frame{}); err != nil {
-			return err
-		}
-	case startTransactionXMLCommitted:
-		t.s.doc.clearCurrentPayload()
-	case startTransactionDone:
-		return xsderrors.InternalInvariant("start transaction stop phase is invalid", nil)
-	default:
-		err := xsderrors.InternalInvariant("start transaction stop phase is invalid", nil)
-		return err
-	}
-	t.phase = startTransactionDone
-	return nil
-}
-
-func (t *sessionStartTransaction) abort() error {
-	if t.phase == startTransactionDone {
-		return nil
-	}
-	t.restoreStartState()
-	t.restoreRecoveryState()
-	t.s.doc.rollbackStart(t.xml)
-	var err error
-	if abortErr := t.s.reader.AbortStart(t.handle); abortErr != nil {
-		err = errors.Join(err, abortErr)
-	}
-	t.phase = startTransactionDone
-	return err
-}
-
-func (t *sessionStartTransaction) restoreStartState() {
-	t.s.doc.identity.abortStart()
-	clear(t.s.doc.allBits[t.allBitsLen:])
-	t.s.doc.allBits = t.s.doc.allBits[:t.allBitsLen]
-}
-
-func (t *sessionStartTransaction) restoreRecoveryState() {
-	clear(t.s.doc.errors[t.errorsLen:])
-	t.s.doc.errors = t.s.doc.errors[:t.errorsLen]
-	t.s.doc.syntaxOnly = t.syntaxOnly
-}
-
+// start assesses one element start. An error ends the document: the session
+// is reset before it validates again, so no owner restores what the start
+// changed. A semantic stop (MaxErrors reached) keeps the element on the XML
+// stack for the syntax-only remainder; validateTokens then discards semantic
+// state. A failure that still lacks a location is located on the admitted
+// start before the element joins the XML stack and on the current element
+// afterwards.
 func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	if s.doc.syntaxOnly {
 		return s.syntaxStart(line, col)
 	}
-	xmlCheckpoint := s.doc.startCheckpoint()
 	se, err := s.doc.PrepareStart(&s.reader, s.limits, line, col)
 	if err != nil {
 		return err
 	}
-	var transaction sessionStartTransaction
-	transaction.begin(s, xmlCheckpoint, se.handle)
-	if err := s.doc.identity.beginStart(); err != nil {
-		if abortErr := s.doc.AbortStart(&s.reader, se); abortErr != nil {
-			return errors.Join(err, abortErr)
-		}
-		return err
-	}
-	resultErr := s.runStartTransaction(&transaction, se, attrs, line, col)
-	if abortErr := transaction.abort(); abortErr != nil {
-		return errors.Join(resultErr, abortErr)
-	}
-	return resultErr
-}
-
-func (s *session) runStartTransaction(
-	transaction *sessionStartTransaction,
-	se preparedXMLStart,
-	attrs []xmlstream.Attr,
-	line, col int,
-) error {
 	xsiFlags := xsiStartAttributeFlagsFor(attrs)
 	// Resolved here: a helper around ResolveSymbols is too large to inline
 	// and costs every element start a call.
 	namespace, local := s.reader.StartSymbols()
 	rn := s.rt.ResolveSymbols(namespace, local, se.name.Space, se.name.Local)
-	var accepted acceptedChild
-	err := s.startType(rn, attrs, xsiFlags, line, col, &accepted)
+	var start schemaStart
+	if err = s.startType(rn, attrs, xsiFlags, line, col, &start); err != nil {
+		return s.failPendingStart(se, elementWildcardSkipped, err)
+	}
+	nilled, err := s.assessElementStart(&start, attrs, xsiFlags)
 	if err != nil {
-		return transaction.fail(se, elementWildcardSkipped, line, col, err)
+		return s.failPendingStart(se, start.mode, err)
 	}
-	transaction.stageContent(&accepted)
-	start := &accepted.start
-	nilled, err := s.assessElementStart(start, attrs, xsiFlags)
-	if err != nil {
-		return transaction.fail(se, start.mode, line, col, err)
+	schemaFrame := s.newSchemaFrame(&start, nilled)
+	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
+		s.doc.CommitExpandedStart(se, schemaFrame)
+	} else {
+		s.doc.CommitStart(se, schemaFrame)
 	}
-	schemaFrame := s.newSchemaFrame(start, nilled)
-	if err := transaction.commitXMLStart(se, expandedInstancePath(start.mode, rn), schemaFrame); err != nil {
-		return err
+	if err = s.startFrameIdentity(rn, &schemaFrame, line, col); err != nil {
+		return s.failCommittedStart(line, col, err)
 	}
-	if identityErr := s.startFrameIdentity(rn, &schemaFrame, line, col); identityErr != nil {
-		return transaction.fail(se, start.mode, line, col, identityErr)
+	if err = s.validateStartAttributes(&start, attrs, line, col); err != nil {
+		return s.failCommittedStart(line, col, err)
 	}
-	if attrErr := s.validateStartAttributes(start, attrs, line, col); attrErr != nil {
-		return transaction.fail(se, start.mode, line, col, attrErr)
-	}
-	return transaction.commit()
+	return nil
 }
 
-// fail routes a start failure. A semantic stop discards semantic state; every
-// other failure is located when it still lacks a location: on the admitted
-// start before its XML commit, on the committed element afterwards. mode is
-// the assessment mode selected for the start; before selection callers pass
-// elementWildcardSkipped.
-func (t *sessionStartTransaction) fail(start preparedXMLStart, mode elementMode, line, col int, err error) error {
+// failPendingStart handles a failure before the element joins the XML stack.
+// mode is the assessment mode selected for the start; before selection
+// callers pass elementWildcardSkipped.
+func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err error) error {
 	if errors.Is(err, errSemanticStop) {
-		return t.stopSemanticValidation(start)
+		s.doc.CommitStart(se, frame{})
+		return nil
 	}
-	if t.phase == startTransactionPrepared {
-		return t.s.locatePendingStart(err, mode)
+	return s.locatePendingStart(err, mode)
+}
+
+func (s *session) failCommittedStart(line, col int, err error) error {
+	if errors.Is(err, errSemanticStop) {
+		return nil
 	}
-	return t.s.locateCurrent(err, line, col)
+	return s.locateCurrent(err, line, col)
 }
 
 func (s *session) assessElementStart(
@@ -686,16 +504,14 @@ func expandedInstancePath(mode elementMode, rn xsdSchema.RuntimeName) xmlPathMod
 }
 
 func (s *session) startFrameIdentity(rn xsdSchema.RuntimeName, f *frame, line, col int) error {
-	if !s.doc.identity.active() {
+	if !s.doc.identity.hasConstraints() {
 		return nil
 	}
 	return s.doc.identity.startElement(identityElementStart{
-		Name:          rn,
-		Element:       f.Element,
-		Mode:          f.Mode,
-		Context:       s.startContext(line, col),
-		Nilled:        f.Nilled,
-		SimpleContent: f.SimpleContent != xsdSchema.NoSimpleType,
+		Name:    rn,
+		Element: f.Element,
+		Mode:    f.Mode,
+		Context: s.startContext(line, col),
 	})
 }
 
@@ -705,6 +521,7 @@ func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.
 		if len(attrs) == 0 && start.selected.EmptyAttributesComplete {
 			return nil
 		}
+		s.doc.identity.beginAttributes()
 		return s.validateAttributes(start.selected.Type, attrs, line, col)
 	case elementWildcardSkipped:
 		return nil
@@ -876,26 +693,24 @@ func wildcardSkippedSchemaStart() schemaStart {
 	return schemaStart{element: xsdSchema.NoElement, mode: elementWildcardSkipped}
 }
 
-// accepted is caller-owned and is consumed only after this method succeeds.
-// Child recovery may fill a complete recovery result before returning an error.
-func (s *session) startType(rn xsdSchema.RuntimeName, attrs []xmlstream.Attr, flags xsiStartAttributeFlags, line, col int, accepted *acceptedChild) error {
-	if s.doc.Depth() == 0 {
-		*accepted = acceptedChild{}
-		return s.rootStartType(rn, attrs, line, col, &accepted.start)
-	}
+// startType selects the assessment of the start into the caller-owned start
+// and, for a child, advances the parent: its content model takes the child and
+// a recovered content failure invalidates its assessment.
+func (s *session) startType(rn xsdSchema.RuntimeName, attrs []xmlstream.Attr, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
 	parent, ok := s.doc.Current()
 	if !ok {
-		return xsderrors.InternalInvariant("child start has no parent frame", nil)
+		return s.rootStartType(rn, attrs, line, col, start)
 	}
-	err := s.acceptChild(parent, rn, flags, line, col, accepted)
-	if err == nil {
-		return nil
+	if err := s.acceptChild(parent, rn, flags, line, col, start); err != nil {
+		invalidatesParent := assessmentFailure(err)
+		if recoverErr := s.recover(err); recoverErr != nil {
+			return recoverErr
+		}
+		if invalidatesParent {
+			parent.AssessmentInvalid = true
+		}
 	}
-	invalidatesParent := assessmentFailure(err)
-	if recoverErr := s.recover(err); recoverErr != nil {
-		return recoverErr
-	}
-	accepted.invalidatesParent = invalidatesParent
+	parent.HasChild = true
 	return nil
 }
 
@@ -1022,14 +837,10 @@ func (s *session) validateAssessedCharacterData(f *frame, data []byte, line, col
 	if content.IsEmptyContent() {
 		return false, validation(s.startContext(line, col), xsderrors.CodeValidationText, msgEmptyText)
 	}
-	whitespace := lex.IsXMLWhitespaceBytes(data)
-	if !whitespace {
-		f.HasText = true
-	}
 	if content.AllowsMixedContent() {
 		return false, s.captureMixedCharacterData(content, data, line, col)
 	}
-	return !whitespace, nil
+	return !lex.IsXMLWhitespaceBytes(data), nil
 }
 
 func (s *session) captureMixedCharacterData(content xsdSchema.ElementTextContent, data []byte, line, col int) error {
@@ -1040,7 +851,7 @@ func (s *session) captureMixedCharacterData(content xsdSchema.ElementTextContent
 }
 
 func (s *session) appendText(data []byte, line, col int) error {
-	if s.limits.InstanceTextBytes > 0 && int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(data)) {
+	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(data)) {
 		return validation(s.startContext(line, col), xsderrors.CodeValidationLimit, limitMessage("instance text byte", "MaxInstanceTextBytes", int64(len(s.doc.text))+int64(len(data)), s.limits.InstanceTextBytes))
 	}
 	s.doc.text = append(s.doc.text, data...)

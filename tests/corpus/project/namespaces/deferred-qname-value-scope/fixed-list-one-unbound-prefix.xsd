@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p">
+  <xs:simpleType name="names">
+    <xs:list itemType="xs:QName"/>
+  </xs:simpleType>
+  <xs:attribute name="list" type="names" fixed="p:x q:y"/>
+</xs:schema>

@@ -5,20 +5,20 @@ import (
 	"slices"
 )
 
-// wildcardMode identifies the namespace set represented by a wildcard.
+// wildcardMode identifies the form of a wildcard's namespace constraint
+// (Structures §3.10.1): any, a negation, or a set. Each namespace set has one
+// representation, so two wildcards admit the same namespaces exactly when
+// their mode, negated namespace and list are equal.
 type wildcardMode uint8
 
 const (
-	// WildcardAny allows every namespace.
-	WildcardAny wildcardMode = iota
-	// WildcardOther allows every non-empty namespace except OtherThan.
-	WildcardOther
-	// WildcardLocal allows only the empty namespace.
-	WildcardLocal
-	// WildcardTargetNamespace allows the single namespace in Namespaces.
-	WildcardTargetNamespace
-	// WildcardList allows the sorted namespace IDs in Namespaces.
-	WildcardList
+	// wildcardAny allows every namespace.
+	wildcardAny wildcardMode = iota
+	// wildcardOther allows every non-empty namespace except OtherThan.
+	wildcardOther
+	// wildcardList allows the sorted namespace IDs in Namespaces, the empty
+	// ID standing for the absent namespace.
+	wildcardList
 )
 
 // ProcessContents identifies how wildcard matches are validated.
@@ -72,11 +72,11 @@ func newWildcardView(names *nameTable, wildcard *wildcardRuntime) WildcardView {
 		valid:   true,
 	}
 	switch wildcard.Mode {
-	case WildcardAny, WildcardLocal:
+	case wildcardAny:
 		return view
-	case WildcardOther:
+	case wildcardOther:
 		return newOtherWildcardView(view, names, wildcard.OtherThan)
-	case WildcardTargetNamespace, WildcardList:
+	case wildcardList:
 		return newFiniteWildcardView(view, names, wildcard.Namespaces)
 	default:
 		view.valid = false
@@ -133,15 +133,14 @@ func (v WildcardView) AllowsURI(uri string) bool {
 		return false
 	}
 	switch v.mode {
-	case WildcardAny:
+	case wildcardAny:
 		return true
-	case WildcardOther:
+	case wildcardOther:
 		return uri != "" && uri != v.otherThan
-	case WildcardLocal:
-		return uri == ""
-	case WildcardTargetNamespace:
-		return len(v.namespaces) != 0 && v.namespaces[0] == uri
-	case WildcardList:
+	case wildcardList:
+		if len(v.namespaces) == 1 {
+			return v.namespaces[0] == uri
+		}
 		_, found := slices.BinarySearch(v.namespaces, uri)
 		return found
 	default:
@@ -180,13 +179,11 @@ func validProcessContents(process ProcessContents) bool {
 
 func validateWildcardNamespaceShape(names *nameTable, w wildcardRuntime) error {
 	switch w.Mode {
-	case WildcardAny, WildcardLocal:
+	case wildcardAny:
 		return validateInactiveWildcardNamespaces(w)
-	case WildcardOther:
+	case wildcardOther:
 		return validateOtherWildcardNamespace(names, w)
-	case WildcardTargetNamespace:
-		return validateTargetWildcardNamespace(names, w)
-	case WildcardList:
+	case wildcardList:
 		return validateListWildcardNamespaces(names, w)
 	default:
 		return newBuildDefect("wildcard has invalid mode")
@@ -203,13 +200,6 @@ func validateInactiveWildcardNamespaces(w wildcardRuntime) error {
 func validateOtherWildcardNamespace(names *nameTable, w wildcardRuntime) error {
 	if len(w.Namespaces) != 0 || !names.ValidNamespaceID(w.OtherThan) {
 		return newBuildDefect("wildcard other namespace is invalid")
-	}
-	return nil
-}
-
-func validateTargetWildcardNamespace(names *nameTable, w wildcardRuntime) error {
-	if len(w.Namespaces) != 1 || w.OtherThan != emptyNamespaceID || !names.ValidNamespaceID(w.Namespaces[0]) {
-		return newBuildDefect("targetNamespace wildcard has invalid namespace")
 	}
 	return nil
 }
@@ -252,9 +242,7 @@ func normalizeNamespaceList(namespaces []namespaceID) []namespaceID {
 // the range the other list spans, since no namespace outside it can match;
 // subset looks up each namespace of the subset list; union merges both lists;
 // intersection with ##other copies the finite list; equality compares lists
-// of equal length. Union and intersection of two lists of the same mode
-// charge no separate equality check: their result has the length of both
-// lists exactly when the lists are equal. Membership of one namespace is one
+// of equal length. Membership of one namespace is one
 // binary search, and a list compared with ##other, which rejects at most two
 // namespaces, visits at most three; callers do these once per item they have
 // already charged, a name, a particle pair or an attribute use. Unique
@@ -278,13 +266,11 @@ func wildcardNamespaceEqual(a, b wildcardRuntime, spend func(int) error) (bool, 
 // wildcardAllowsNamespace reports whether w admits namespace id.
 func wildcardAllowsNamespace(w wildcardRuntime, ns namespaceID) bool {
 	switch w.Mode {
-	case WildcardAny:
+	case wildcardAny:
 		return true
-	case WildcardOther:
+	case wildcardOther:
 		return ns != emptyNamespaceID && ns != w.OtherThan
-	case WildcardLocal:
-		return ns == emptyNamespaceID
-	case WildcardTargetNamespace, WildcardList:
+	case wildcardList:
 		return containsNamespace(w.Namespaces, ns)
 	default:
 		return false
@@ -302,15 +288,11 @@ func wildcardSubset(derived, base wildcardRuntime, spend func(int) error) (bool,
 
 func wildcardNamespaceSubset(derived, base wildcardRuntime, spend func(int) error) (bool, error) {
 	switch derived.Mode {
-	case WildcardAny:
-		return base.Mode == WildcardAny, nil
-	case WildcardOther:
-		return base.Mode == WildcardAny || (base.Mode == WildcardOther && base.OtherThan == derived.OtherThan), nil
-	case WildcardLocal:
-		return wildcardAllowsNamespace(base, emptyNamespaceID), nil
-	case WildcardTargetNamespace:
-		return len(derived.Namespaces) != 0 && wildcardAllowsNamespace(base, derived.Namespaces[0]), nil
-	case WildcardList:
+	case wildcardAny:
+		return base.Mode == wildcardAny, nil
+	case wildcardOther:
+		return base.Mode == wildcardAny || (base.Mode == wildcardOther && base.OtherThan == derived.OtherThan), nil
+	case wildcardList:
 		return wildcardAllowsNamespaces(base, derived.Namespaces, spend)
 	default:
 		return false, nil
@@ -319,13 +301,11 @@ func wildcardNamespaceSubset(derived, base wildcardRuntime, spend func(int) erro
 
 func wildcardAllowsNamespaces(w wildcardRuntime, namespaces []namespaceID, spend func(int) error) (bool, error) {
 	switch w.Mode {
-	case WildcardAny:
+	case wildcardAny:
 		return true, nil
-	case WildcardOther:
+	case wildcardOther:
 		return !containsNamespace(namespaces, emptyNamespaceID) && !containsNamespace(namespaces, w.OtherThan), nil
-	case WildcardLocal:
-		return len(namespaces) == 0 || len(namespaces) == 1 && namespaces[0] == emptyNamespaceID, nil
-	case WildcardTargetNamespace, WildcardList:
+	case wildcardList:
 		return sortedNamespaceSubset(namespaces, w.Namespaces, spend)
 	default:
 		return len(namespaces) == 0, nil
@@ -334,38 +314,25 @@ func wildcardAllowsNamespaces(w wildcardRuntime, namespaces []namespaceID, spend
 
 // wildcardsOverlap reports whether two wildcards can admit the same namespace.
 func wildcardsOverlap(a, b wildcardRuntime, spend func(int) error) (bool, error) {
-	if a.Mode == WildcardList && len(a.Namespaces) == 0 ||
-		b.Mode == WildcardList && len(b.Namespaces) == 0 {
+	if a.Mode == wildcardList && len(a.Namespaces) == 0 ||
+		b.Mode == wildcardList && len(b.Namespaces) == 0 {
 		return false, nil
 	}
 	if wildcardsAlwaysOverlap(a, b) {
 		return true, nil
 	}
-	if a.Mode == WildcardOther {
-		return otherAllowsAnyNamespace(a, wildcardFiniteNamespaces(b)), nil
+	if a.Mode == wildcardOther {
+		return otherAllowsAnyNamespace(a, b.Namespaces), nil
 	}
-	if b.Mode == WildcardOther {
-		return otherAllowsAnyNamespace(b, wildcardFiniteNamespaces(a)), nil
-	}
-	if overlap, handled := localWildcardOverlap(a, b); handled {
-		return overlap, nil
+	if b.Mode == wildcardOther {
+		return otherAllowsAnyNamespace(b, a.Namespaces), nil
 	}
 	return sortedNamespacesOverlap(a.Namespaces, b.Namespaces, spend)
 }
 
 func wildcardsAlwaysOverlap(a, b wildcardRuntime) bool {
-	return a.Mode == WildcardAny || b.Mode == WildcardAny ||
-		a.Mode == WildcardOther && b.Mode == WildcardOther
-}
-
-func localWildcardOverlap(a, b wildcardRuntime) (overlap, handled bool) {
-	if a.Mode == WildcardLocal {
-		return wildcardAllowsNamespace(b, emptyNamespaceID), true
-	}
-	if b.Mode == WildcardLocal {
-		return wildcardAllowsNamespace(a, emptyNamespaceID), true
-	}
-	return false, false
+	return a.Mode == wildcardAny || b.Mode == wildcardAny ||
+		a.Mode == wildcardOther && b.Mode == wildcardOther
 }
 
 func otherAllowsAnyNamespace(other wildcardRuntime, namespaces []namespaceID) bool {
@@ -380,74 +347,52 @@ func otherAllowsAnyNamespace(other wildcardRuntime, namespaces []namespaceID) bo
 // unionWildcard returns the union of two wildcard namespace sets.
 func unionWildcard(wa, wb wildcardRuntime, process ProcessContents, spend func(int) error) (wildcardRuntime, error) {
 	switch {
-	case sameNamespaceListMode(wa, wb):
+	case wa.Mode == wildcardList && wb.Mode == wildcardList:
 		namespaces, err := mergeNamespaceLists(wa.Namespaces, wb.Namespaces, spend)
 		if err != nil {
 			return wildcardRuntime{}, err
 		}
-		return namespaceListResult(wa, wb, namespaces, process), nil
+		return wildcardRuntime{Mode: wildcardList, Namespaces: namespaces, Process: process}, nil
 	case sameUnlistedNamespaces(wa, wb):
 		wa.Process = process
 		return wa, nil
-	case wa.Mode == WildcardAny || wb.Mode == WildcardAny:
-		return wildcardRuntime{Mode: WildcardAny, Process: process}, nil
-	case wa.Mode == WildcardOther && wb.Mode == WildcardOther:
-		return wildcardRuntime{Mode: WildcardOther, OtherThan: emptyNamespaceID, Process: process}, nil
-	case wa.Mode == WildcardOther:
+	case wa.Mode == wildcardAny || wb.Mode == wildcardAny:
+		return wildcardRuntime{Mode: wildcardAny, Process: process}, nil
+	case wa.Mode == wildcardOther && wb.Mode == wildcardOther:
+		return wildcardRuntime{Mode: wildcardOther, OtherThan: emptyNamespaceID, Process: process}, nil
+	case wa.Mode == wildcardOther:
 		return unionOtherWithFinite(wa, wb, process)
-	case wb.Mode == WildcardOther:
+	default:
 		return unionOtherWithFinite(wb, wa, process)
 	}
-	namespaces, err := mergeNamespaceLists(wildcardFiniteNamespaces(wa), wildcardFiniteNamespaces(wb), spend)
-	if err != nil {
-		return wildcardRuntime{}, err
-	}
-	return wildcardRuntime{Mode: WildcardList, Namespaces: namespaces, Process: process}, nil
 }
 
 // intersectWildcard returns the intersection of two wildcard namespace sets.
 func intersectWildcard(wa, wb wildcardRuntime, process ProcessContents, spend func(int) error) (wildcardRuntime, error) {
 	switch {
-	case sameNamespaceListMode(wa, wb):
+	case wa.Mode == wildcardList && wb.Mode == wildcardList:
 		namespaces, err := intersectNamespaceLists(wa.Namespaces, wb.Namespaces, spend)
 		if err != nil {
 			return wildcardRuntime{}, err
 		}
-		return namespaceListResult(wa, wb, namespaces, process), nil
-	case sameUnlistedNamespaces(wa, wb), wb.Mode == WildcardAny:
+		return wildcardRuntime{Mode: wildcardList, Namespaces: namespaces, Process: process}, nil
+	case sameUnlistedNamespaces(wa, wb), wb.Mode == wildcardAny:
 		wa.Process = process
 		return wa, nil
-	case wa.Mode == WildcardAny:
+	case wa.Mode == wildcardAny:
 		wb.Process = process
 		return wb, nil
-	case wa.Mode == WildcardOther && wb.Mode == WildcardOther:
+	case wa.Mode == wildcardOther && wb.Mode == wildcardOther:
 		return intersectOtherWildcards(wa, wb, process)
-	case wa.Mode == WildcardOther:
+	case wa.Mode == wildcardOther:
 		return intersectOtherWithFinite(wa, wb, process, spend)
-	case wb.Mode == WildcardOther:
+	default:
 		return intersectOtherWithFinite(wb, wa, process, spend)
 	}
-	namespaces, err := intersectNamespaceLists(wildcardFiniteNamespaces(wa), wildcardFiniteNamespaces(wb), spend)
-	if err != nil {
-		return wildcardRuntime{}, err
-	}
-	return wildcardRuntime{Mode: WildcardList, Namespaces: namespaces, Process: process}, nil
-}
-
-func sameNamespaceListMode(wa, wb wildcardRuntime) bool {
-	return wa.Mode == wb.Mode && (wa.Mode == WildcardTargetNamespace || wa.Mode == WildcardList)
 }
 
 func sameUnlistedNamespaces(wa, wb wildcardRuntime) bool {
 	return wa.Mode == wb.Mode && wa.OtherThan == wb.OtherThan && len(wa.Namespaces) == 0 && len(wb.Namespaces) == 0
-}
-
-func namespaceListResult(wa, wb wildcardRuntime, namespaces []namespaceID, process ProcessContents) wildcardRuntime {
-	if len(namespaces) == len(wa.Namespaces) && len(namespaces) == len(wb.Namespaces) {
-		wa.Process = process
-		return wa
-	}
-	return wildcardRuntime{Mode: WildcardList, Namespaces: namespaces, Process: process}
 }
 
 func intersectOtherWildcards(wa, wb wildcardRuntime, process ProcessContents) (wildcardRuntime, error) {
@@ -463,7 +408,7 @@ func intersectOtherWildcards(wa, wb wildcardRuntime, process ProcessContents) (w
 }
 
 func intersectOtherWithFinite(other, finite wildcardRuntime, process ProcessContents, spend func(int) error) (wildcardRuntime, error) {
-	candidates := wildcardFiniteNamespaces(finite)
+	candidates := finite.Namespaces
 	if err := spend(len(candidates)); err != nil {
 		return wildcardRuntime{}, err
 	}
@@ -473,42 +418,29 @@ func intersectOtherWithFinite(other, finite wildcardRuntime, process ProcessCont
 			namespaces = append(namespaces, ns)
 		}
 	}
-	return wildcardRuntime{Mode: WildcardList, Namespaces: namespaces, Process: process}, nil
+	return wildcardRuntime{Mode: wildcardList, Namespaces: namespaces, Process: process}, nil
 }
 
 func unionOtherWithFinite(other, finite wildcardRuntime, process ProcessContents) (wildcardRuntime, error) {
-	namespaces := wildcardFiniteNamespaces(finite)
+	namespaces := finite.Namespaces
 	hasAbsent := containsNamespace(namespaces, emptyNamespaceID)
 	hasNegated := containsNamespace(namespaces, other.OtherThan)
 	if other.OtherThan == emptyNamespaceID {
 		if hasAbsent {
-			return wildcardRuntime{Mode: WildcardAny, Process: process}, nil
+			return wildcardRuntime{Mode: wildcardAny, Process: process}, nil
 		}
-		return wildcardRuntime{Mode: WildcardOther, OtherThan: other.OtherThan, Process: process}, nil
+		return wildcardRuntime{Mode: wildcardOther, OtherThan: other.OtherThan, Process: process}, nil
 	}
 	switch {
 	case hasAbsent && hasNegated:
-		return wildcardRuntime{Mode: WildcardAny, Process: process}, nil
+		return wildcardRuntime{Mode: wildcardAny, Process: process}, nil
 	case hasNegated:
-		return wildcardRuntime{Mode: WildcardOther, OtherThan: emptyNamespaceID, Process: process}, nil
+		return wildcardRuntime{Mode: wildcardOther, OtherThan: emptyNamespaceID, Process: process}, nil
 	case hasAbsent:
 		return wildcardRuntime{}, errors.New("attribute wildcard union is not expressible")
 	default:
-		return wildcardRuntime{Mode: WildcardOther, OtherThan: other.OtherThan, Process: process}, nil
+		return wildcardRuntime{Mode: wildcardOther, OtherThan: other.OtherThan, Process: process}, nil
 	}
-}
-
-func wildcardFiniteNamespaces(w wildcardRuntime) []namespaceID {
-	switch w.Mode {
-	case WildcardLocal:
-		return []namespaceID{emptyNamespaceID}
-	case WildcardTargetNamespace, WildcardList:
-		return w.Namespaces
-	case WildcardAny, WildcardOther:
-		return nil
-	default:
-	}
-	return nil
 }
 
 func containsNamespace(namespaces []namespaceID, ns namespaceID) bool {

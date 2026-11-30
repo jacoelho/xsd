@@ -169,12 +169,6 @@ func (s *substitutionCompilation) finalizeElementConstraint(pending pendingEleme
 }
 
 func (c *compiler) substitutionTableError(err error, elements []elementDecl) error {
-	if cycle, ok := errors.AsType[substitutionCycleError](err); ok {
-		name, nameOK := c.rt.ElementName(cycle.Element)
-		if nameOK {
-			return c.atGlobalElement(name, xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "cyclic substitution group "+c.rt.formatName(name), nil))
-		}
-	}
 	if limitErr, ok := errors.AsType[substitutionClosureLimitError](err); ok {
 		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds MaxSubstitutionClosureEntries ("+strconv.Itoa(limitErr.Limit)+")", nil)
 	}

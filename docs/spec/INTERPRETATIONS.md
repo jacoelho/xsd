@@ -35,6 +35,13 @@ integers across these declarations and retains the nonsimple negative. This is
 an explicit correction to the literal baseline, not an additional published
 Second Edition erratum.
 
+A mixed complex type has no simple content either, so a field that selects an
+element of one is invalid, whether the element holds text, also the text its
+`fixed` constraint requires, or is nilled. Observed: xmlschema 4.3.2 accepts a
+`unique` field that selects such an element; Xerces-J 2.12.2, .NET 10.0.14 and
+libxml2 2.9.13 reject it. Cases:
+`project/identity/field-mixed-complex-element/*`.
+
 ## I-002 — fields inside a skipped subtree
 
 **Status:** explicitly adopt [issue 1937](https://www.w3.org/Bugs/Public/show_bug.cgi?id=1937)
@@ -163,7 +170,9 @@ lookup still enforces the requested kind and expanded name; missing components
 retain their ordinary error or unavailability policy.
 A supplied custom component in the XSD namespace therefore needs an explicit
 source but no import; matching a built-in type's local name in another symbol
-space cannot select that type. Canonical builtins remain immutable, and supplied
+space cannot select that type. Canonical builtins remain immutable, also beside a
+declaration of their name
+([I-057](#i-057--a-declaration-of-a-built-in-types-name-leaves-the-built-in-in-force)), and supplied
 XSI attribute declarations remain forbidden. The four intrinsic XSI declarations
 are available without obtaining an XSI schema document. Unknown XSI attribute
 references still fail lookup.
@@ -186,6 +195,7 @@ sources do not supply. Xerces-J 2.12.2 and libxml2 2.9.13 agree with the
 project. Cases: `project/namespace-declarations-xml-missing-ref`,
 `project/namespace-declarations-xml-missing-wildcard-strict`,
 `project/namespace-declarations-xml-reference-without-import`,
+`project/attributes/xml-reference-without-import-implicit-prefix`,
 `project/runtime-rejects-undeclared-xml-namespace-attributes` and
 `project/structures-simple-four-xsi-attributes`.
 
@@ -271,8 +281,9 @@ below, so processor results do not. Observed with Xerces-J 2.12.2, .NET
   supplied declarations in the XSI namespace, including a qualified local one,
   and an invalid default or fixed `xsi:nil` value. It compares `@xsi:type` and
   `@xsi:nil` fields by spelling, compares an `@xsi:schemaLocation` field as a
-  string that equals no anyURI list, and does not reject an invalid anyURI item
-  in `xsi:schemaLocation`.
+  string that equals no anyURI list, finds no anyURI keyref value in a key over
+  an `@xsi:noNamespaceSchemaLocation` field, and does not reject an invalid
+  anyURI item in `xsi:schemaLocation`.
 - .NET, xmlschema and libxml2 accept the item `%zz` in `xsi:schemaLocation` and
   `xsi:noNamespaceSchemaLocation`, also on an unknown element that a lax
   wildcard admits; Xerces-J rejects it.
@@ -295,6 +306,7 @@ Cases: `project/builtin-xsi-absent-defaults-no-intrinsic-replay`,
 `project/builtin-xsi-physical-type-unique`,
 `project/builtin-xsi-present-fixed-value-exemption`,
 `project/builtin-xsi-unknown-instance-skip`,
+`project/identity/xsi-hint-anyuri-keys`,
 `project/xsi-schema-location-hint-syntax` and
 `project/xsi-schema-location-hint-lax-unknown`.
 
@@ -409,7 +421,14 @@ constraint's literal belongs to DCS-Q001's Simple Default Valid correction.
 
 Observed: xmlschema 4.3.2 compares a fixed QName by spelling, so an instance
 value whose prefix binds the same namespace fails; Xerces-J 2.12.2 gives the
-project result. Cases: `project/corrections-fixed-qname`.
+project result. Cases: `project/corrections-fixed-qname`. On
+`project/attributes/fixed-qualified-value-policy` xmlschema rejects an equal
+fixed NOTATION and equal lists of QName and of NOTATION items written with
+another prefix, and accepts the fixed spelling `p:n` when the instance binds `p`
+to another enumerated namespace and when the instance leaves `p` unbound, so
+that only the string member of a `union(QName, string)` validates it. .NET
+10.0.14 gives the project result there, and Xerces-J rejects the schema
+([I-019](#i-019--schema-document-identity-is-the-resolved-location)).
 
 ## I-010 — restricted unions retain their constraints
 
@@ -508,7 +527,7 @@ does not mean arbitrary processor choice.
 
 | Boundary | Oracle treatment |
 | --- | --- |
-| Regex Unicode version | Record Unicode version and baseline versus encouraged later support for changed categories/later blocks. A later block is not automatically a mandatory rejection. |
+| Regex Unicode version | Record Unicode version and baseline versus encouraged later support for changed categories/later blocks. A later block is not automatically a mandatory rejection. [I-054](#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins) records the version of each escape. |
 | Canonical zero and union overlap | Generic one-to-one canonical representation needs integration with decimal/integer minus-zero wording and overlapping integer/decimal union members. Conventional outputs are not disproved; two policies are not thereby permitted. Explicit nonPositiveInteger and float/double zero rules remain determined. Acceptance/member metadata cannot prove an ambiguous canonical output. |
 | Unsigned aliases / single-member union / gMonth | Complete Appendix A unsigned definitions supply signed integer aliases with bounds; preserve the prose seam. Concrete component/representation rules allow one union member despite informal “greater than 1”. Published gMonth form is `--MM`; historical deleted `--MM--` is excluded. |
 | <a id="temporal-boundaries"></a>Temporal boundaries | No lexical form has a second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)), so Appendix E's arithmetic for a leap second has no input. **BCE leap years.** A year's leap status is that of [Appendix E](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#adding-durations-to-dateTimes)'s `maximumDayInMonthFor`: the signed year as written is leap when divisible by 400, or by 4 and not by 100, so `-0004` and `-0400` are leap and `-0001`, `-0005`, `-0100` and `-0401` are not. The text is doubtful: §3.2.7 computes values "using the Gregorian algorithm" from 0001-01-01 without settling BCE years, and its note, which calls `-0001` "the year 1 BCE" and 1 BCE "a leap year", supports a proleptic, astronomical count instead. No adopted correction applies and no accepted W3C test has a BCE month-day, so the processor tie-break settles it by Xerces-J, which applies Appendix E. One leap status governs lexical admission of February 29, timezone normalization across a month end, order, bounds, enumeration and equality. There is still no year 0: the day after `-0001-12-31` is `0001-01-01`. Cases: `project/temporal-year-boundaries` (its `bce-*` phases) and `project/datatypes/temporal/bce-leap-year/*`. Xerces-J and libxml2 give the project result in each; xmlschema does too except across the year boundary, where it counts a year 0 and rejects `-0001-12-31T23:00:00-02:00` as `0001-01-01T01:00:00Z`. .NET rejects every negative year, in instances and facet literals, so it gives no evidence either way. Cross-reference time/g* rollover identity needs a source interpretation, not clock-only equality or an invented canonical g* algorithm. Mixed-zone dateTime separation exactly 14 hours is incomparable under the explicit opening rule. Date example sign/direction discrepancies do not override operative offset/interval definitions. |
@@ -588,6 +607,24 @@ uses the schema value and accepts them; the library follows Xerces-J.
 xmlschema rejects an attribute default whose prefix the instance does not bind
 (`attribute-default-missing-prefix`); Xerces-J, .NET and libxml2 accept it, and
 so does the library.
+
+The value that validation gives the spelling is the element's identity-constraint
+value.
+[cvc-identity-constraint](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint)
+clause 3 takes a key-sequence from "the type-determined values (as defined in
+[XML Schemas: Datatypes]) of the [schema normalized value]", and under
+[E1-56](corrected-reading.md#e1-56-applied-reading) that property of an element
+to which clause 5.1 applied is the constraint's lexical form, read as if it were
+the element's content. A defaulted QName therefore enters a key with the
+expanded name its spelling has in the instance scope, under the declared type
+and under `xsi:type`. Given the instance-scope reading above, clause 3 and the
+correction decide it, so processor results do not.
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+Xerces-J enters the expanded name the schema document gives the constraint,
+with or without `xsi:type`, and .NET does so without `xsi:type`, so each rejects
+a keyref that names the instance expanded name and accepts one that names the
+schema's. xmlschema and libxml2 give the project result. Case:
+`project/datatypes/qname/constraint-identity-instance-expanded-name`.
 
 ## I-014 — xsi:type under element wildcards
 
@@ -773,15 +810,18 @@ attribute naming no ID is accepted), tracks only attribute IDs (two `xs:ID`
 elements with equal content are accepted), and treats only `xs:ID` itself, not
 its restrictions, as ID for the value-constraint and one-ID-per-attribute-set
 rules. On the wildcard rule of cvc-complex-type clause 5.2 it reports
-"Unimplemented block". xmlschema 4.3.2 applies clause 5.2 only to ID attributes
+"Unimplemented block", or nothing when either attribute's type is a restriction
+of `xs:ID` or a union with an ID member.
+xmlschema 4.3.2 applies clause 5.2 only to ID attributes
 that are present, while the rule counts every ID-carrying use in {attribute
 uses}. Xerces-J 2.12.2 reports each. .NET 10.0.14 and xmlschema report the
 unresolved IDREF and the element ID duplicates. Their list and union
 differences are the carriage differences described above. .NET adds no ID for
 an item of a list of `union(int, ID)`, so it accepts a repeated item and
 rejects an IDREF naming one, and it resolves no item of a list of
-`union(int, IDREF)`, so it accepts an attribute or element default of that type
-naming no ID. xmlschema reports distinct ID items of a list of `union(int, ID)`
+`union(int, IDREF)`, so it accepts an attribute or element value of that type,
+physical or defaulted, naming no ID.
+xmlschema reports distinct ID items of a list of `union(int, ID)`
 as duplicated, and counts each item of an `xs:ID` list attribute as an ID
 attribute, so it rejects a two-item value as more than one ID attribute. Cases:
 `project/identity/conformance-idrefs-repeated-builtin`,
@@ -796,8 +836,11 @@ attribute, so it rejects a two-item value as more than one ID attribute. Cases:
 `project/attributes/conformance-global-id-derived-fixed`,
 `project/attributes/conformance-group-distinct-uses-two-id-types`,
 `project/attributes/wildcard-id-declared-lax`,
-`project/attributes/wildcard-id-declared-strict` and
-`project/attributes/wildcard-id-use-order`.
+`project/attributes/wildcard-id-declared-strict`,
+`project/attributes/wildcard-id-use-order`,
+`project/attributes/wildcard-id-effective-uses/*` (the declared use or the
+wildcard attribute is derived from `xs:ID`, or the use comes from an attribute
+group or a base type) and `project/identity/id-carriers/union-idref/*`.
 
 On the carriage cases Xerces-J 2.12.2 gives the project result, and the
 [processor tie-break](#processor-tie-break) supports the selected reading.
@@ -805,7 +848,12 @@ On the carriage cases Xerces-J 2.12.2 gives the project result, and the
 including one whose ID member is declared later in the document. On wildcard
 attributes .NET, xmlschema 4.3.2 and libxml2 accept two union attributes whose
 values select the `int` member, and a list and a union carrier together, and
-libxml2 accepts a list carrier beside a declared ID. libxml2 also accepts a
+libxml2 accepts a list carrier beside a declared ID. .NET, xmlschema and
+libxml2 also accept a wildcard attribute beside a declared use when one of the
+two is `xs:ID` and the other a `union(ID, int)`
+(`project/attributes/wildcard-id-effective-uses/declared-union-carries-id`,
+`project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id`).
+libxml2 also accepts a
 dangling IDREF under an enumeration of `xs:IDREF`. Cases:
 `project/identity/id-carriers/forward-member-default-id`,
 `project/identity/id-carriers/union-id-default`,
@@ -857,8 +905,13 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2
   equal items whatever their item types.
 - libxml2 fails on every empty-list attribute ("No precomputed value
   available").
+- xmlschema keeps the one-item `xs:duration` lists `P1Y` and `P12M` distinct
+  when a union validates them through its list member, and equates them as
+  values of the list type itself
+  ([Duration equality and order](#duration-equality-and-order)).
 
-Cases: `project/identity/list-identity-keys` and
+Cases: `project/identity/list-identity-keys`,
+`project/identity/duration-value-space/unique-union-of-list` and
 `project/identity/list-identity-item-types/*` (key, unique and keyref over
 empty and one-item lists of `xs:int`, `xs:integer`, `xs:string` and union item
 types, against each other and against atomic values).
@@ -951,9 +1004,12 @@ schema to the instance, application or user", and the explicit sources are the
 caller's identification. The text delegates identification rather than
 leaving a reading doubtful, so the [processor tie-break](#processor-tie-break)
 is not reached. The library's identification is the whole root set, so the
-verdict does not depend on root order; `TestNamespaceAttributeSourceResolution`
-in `schema_namespace_attributes_test.go` compiles the same sources through a
-resolver, as explicit roots and as reversed roots, and load-order dependence is
+verdict does not depend on root order:
+`project/namespace-declarations-xml-locationless-roots`,
+`project/namespace-declarations-xlink-locationless-roots` and their `-reversed`
+twins compile one source set in both root orders,
+`TestNamespaceAttributeSourceResolution` in `schema_namespace_attributes_test.go`
+compiles it through a resolver, and load-order dependence is
 a rejected alternative in [ARCHITECTURE.md](../../ARCHITECTURE.md). Xerces-J
 2.12.2 (`XMLSchemaFactory.newSchema(Source[])`) loads roots in order and
 reports `src-resolve` when the referencing root precedes the supplier, so it
@@ -963,6 +1019,8 @@ explicit `schemaLocation`. .NET 10.0.14 and xmlschema 4.3.2 accept in either
 order, and libxml2 2.9.13 takes one root and reports blocked. Cases:
 `project/attribute-group-wildcard-expressible`,
 `project/local-attribute-wildcard-expressible`,
+`project/attributes/fixed-qualified-value-policy` (the root whose enumeration
+names the notations precedes the roots that declare them),
 `project/namespace-declarations-xlink-locationless-roots`,
 `project/namespace-declarations-xml-locationless-roots`, their supplier-first
 variants `project/attribute-group-wildcard-expressible-reversed`,
@@ -1162,7 +1220,7 @@ behaviour, so their results are manifest `oracle` metadata on those cases.
 | --- | --- | --- |
 | `type` on an element declaration, list `itemType` | Loads; an item assessed against the declaration or type is invalid | W3C `missing001`, `missing003`, `missing006` |
 | `substitutionGroup` | Loads; the member has no substitution group affiliation and, without its own type, validates as `anyType` (below) | W3C `missing002`, both of whose instances are valid |
-| `type` on an attribute declaration; union `memberTypes`; `default` or `fixed` on a declaration whose type is missing | Loads; an item assessed against the declaration or union is invalid, and the value constraint is not checked (`project/composition/unresolved-references/attribute-type-missing`, `project/composition/unresolved-references/union-member-missing`, `project/composition/unresolved-references/element-type-missing-default`, `project/composition/unresolved-references/attribute-type-missing-value-constraint`, and a list of such a union, `project/unavailable-scalar-union-list`) | §5.3: a failed resolution leaves the property “absent”, and only an item “validated with respect to a component [...] any of whose properties has or contains such an absent value” fails. The text decides it, as W3C `missing001` and `missing006` confirm for element `type` and list `itemType`, so processor results do not; Xerces-J, .NET, xmlschema and libxml2 reject each schema, which the cases record as `oracle` metadata |
+| `type` on an attribute declaration; union `memberTypes`; `default` or `fixed` on a declaration whose type is missing | Loads; an item assessed against the declaration or union is invalid, and the value constraint is not checked (`project/composition/unresolved-references/attribute-type-missing`, `project/composition/unresolved-references/union-member-missing`, `project/composition/unresolved-references/element-type-missing-default`, `project/composition/unresolved-references/attribute-type-missing-value-constraint`, a substitution-group member that takes the missing type of its head, `project/composition/unresolved-references/substitution-member-unavailable-head-*`, and a list of such a union, `project/unavailable-scalar-union-list`) | §5.3: a failed resolution leaves the property “absent”, and only an item “validated with respect to a component [...] any of whose properties has or contains such an absent value” fails. The text decides it, as W3C `missing001` and `missing006` confirm for element `type` and list `itemType`, so processor results do not; Xerces-J, .NET, xmlschema and libxml2 reject each schema, which the cases record as `oracle` metadata |
 | `base` | Rejected | W3C `missing004`, `missing005` |
 | `ref` of an `xs:element`, `xs:group`, `xs:attribute` (use other than prohibited) or `xs:attributeGroup` that maps to a component; keyref `refer` | Rejected (`project/composition/unresolved-references/element-ref-missing`, `group-ref-missing`, `attribute-ref-missing`, `attribute-group-ref-missing`, `keyref-refer-missing`) | W3C `elemL002`, `groupB008`, `attE002`, `attgC008`, `idC038`; Xerces-J, .NET, xmlschema and libxml2 reject each project case |
 | `xs:group ref` with `minOccurs` and `maxOccurs` 0; `xs:attribute ref` with `use="prohibited"` | Not resolved and not import-authorized, and a group that refers to itself only through such a reference is not circular (`project/composition/unresolved-references/group-ref-zero-unimported`, `project/group-zero-occurrence-absent-content`, `project/group-zero-occurrence-choice`, `project/group-zero-occurrence-mutual`, `project/group-zero-occurrence-self`, `project/prohibited-no-component-missing-imported-attribute-prohibited`) | §3.7.2: such a group reference "corresponds to no component at all", and [I-008](#i-008--prohibited-attribute-use-with-fixed), so there is no reference to resolve and no particle for Model Group Correct clause 2 to follow. The text decides it, so processor results do not; .NET accepts the group reference, Xerces-J, xmlschema and libxml2 reject it, and Xerces-J and xmlschema report a circular group through it. Xerces-J, xmlschema and libxml2 reject a prohibited attribute `ref` that names no declaration, which .NET ignores with a warning |
@@ -1251,8 +1309,10 @@ schemas and a common authoring pattern, and no measured processor applies it.
 Fixtures: `project/structures-edc-reused-anonymous` and
 `project/content-models/edc-same-declaration/*`; the distinct-declaration
 opponents are `project/structures-edc-two-anonymous`,
-`project/content-models/edc-same-declaration/global-ref-and-local-anonymous`
-and `project/content-models/edc-same-declaration/two-groups-distinct-local-anonymous`.
+`project/content-models/edc-same-declaration/global-ref-and-local-anonymous`,
+`project/content-models/edc-same-declaration/two-groups-distinct-local-anonymous`,
+`project/content-models/edc-content-model-scope/model-and-its-nested-group` and
+`project/content-models/edc-content-model-scope/model-and-its-named-group`.
 libxml2 2.9.13 accepts every distinct-declaration opponent, same-named
 declarations whose types are distinct, anonymous or named, including
 `project/content-models/edc-same-declaration/local-different-named-types`;
@@ -1866,6 +1926,11 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 - xmlschema accepts a default on a reference to a fixed declaration, and
   resolves the prefix of a reference's fixed QName in the instance element's
   namespace scope instead of the reference's.
+- xmlschema resolves the prefixes of an absent attribute's fixed QName list in
+  the instance element's namespace scope, and accepts a fixed QName list with a
+  prefix the schema does not bind.
+- .NET gives an unprefixed item of a fixed QName list no namespace, whatever
+  default namespace is in scope at its tag.
 - .NET, xmlschema and libxml2 compare a string fixed value after the `xsi:type`
   token normalization.
 - libxml2 ignores `fixed` on an attribute reference at instance time (a
@@ -1881,14 +1946,18 @@ Cases: `project/attributes/conformance-global-fixed-qname`,
 `project/attributes/continuation-independent-default-fixed-*`,
 `project/attributes/continuation-matrix24-*-bf1-*`,
 `project/attributes/continuation-use-fixed-*`,
+`project/attributes/fixed-duration-value-space/reference-use-fixed`,
 `project/attributes/fixed-value-space-attribute-reference/*`,
 `project/attributes/fixed-value-space-attribute-restriction/*`,
 `project/attributes/use-value-constraint/*`,
 `project/content-models/fixed-value-space-element-restriction/*`,
 `project/content-models/properties-fixed-value-controls`,
 `project/content-models/properties-fixed-value-opponent`,
+`project/elements/changed-type-constraint-actual-facets`,
+`project/elements/changed-type-constraint-simple-content/fixed`,
 `project/empty-attribute-reference-default`, `project/empty-attribute-reference-fixed`,
-`project/fixed-constraint-actual-whitespace` and
+`project/fixed-constraint-actual-whitespace`,
+`project/namespaces/deferred-qname-value-scope/fixed-list*` and
 `project/prohibited-no-component-reference-fixed-mismatch-optional`.
 
 ## I-031 — identity-constraint tables and keyref resolution
@@ -1933,9 +2002,12 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   `KeyError` on an element without a binding. It accepts a keyref value that
   matches no entry on an element with no complete row of its own whose table
   takes entries from a descendant.
-- .NET, xmlschema and libxml2 do not apply clause 4.2.3.
+- .NET, xmlschema and libxml2 do not apply clause 4.2.3. xmlschema also accepts
+  the key when the selected nillable element is nilled.
 
 Cases: `project/identity/joins-key-tables`, `project/identity/joins-unique-tables`,
+`project/identity/key-nillable-field-nilled`,
+`project/identity/selector-self-recursive-local-key-keyref`,
 `project/chameleon-defaults-and-identity`, `project/structures-field-cardinality-keyref`,
 `project/structures-key-nillable-field-true`, `project/structures-recursive-key-tables-*`
 `project/identity/chameleon-xpath-name-tests`,
@@ -1965,10 +2037,15 @@ field branches as several matches. libxml2 2.9.13 omits the context element
 from `.//.`. .NET 10.0.14 and xmlschema 4.3.2 follow the XPath meaning.
 Xerces-J also accepts a field `@a|@b` that selects two attributes of one
 element, whether or not either attribute has a fixed value, although clause 3
-asks for exactly one member; the other three reject it.
+asks for exactly one member; the other three reject it. For a field `./a/@x`
+Xerces-J reports equal `x` attributes of `a` elements nested below the child
+`a` as duplicates when the child itself has none, where the field selects no
+node.
 
 Cases: `project/identity/fixed-value-field/declared-attribute`,
+`project/identity/fixed-value-field/string-attribute`,
 `project/identity/fixed-value-field/wildcard-attribute`,
+`project/identity/attribute-field-child-step/explicit-self-step`,
 `project/identity/field-union-nodes/overlap`,
 `project/identity/selector-self-descendant-scopes` and
 `project/identity/selector-self-descendant-union-single-selection`.
@@ -1994,6 +2071,13 @@ enumerations (`form`, `use`, `processContents`, the `whiteSpace` facet value)
 collapse, so ` e ` names the declaration `e`, ` +02 ` is the occurrence 2 and
 ` true ` is true, while a U+00A0 around a name or a number survives and makes
 the value invalid.
+
+Clause 2.3 governs the element-only content of schema documents too. The
+[Infoset](https://www.w3.org/TR/2004/REC-xml-infoset-20040204/#infoitem.character)
+has "a character information item for each data character that appears in the
+document, whether literally, as a character reference, or within a CDATA
+section", so white space between the children of `xs:schema` is admitted in any
+of the three spellings.
 
 For a union, [whiteSpace](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace)
 "does not apply directly; however, the normalization behavior of ·union· types
@@ -2039,6 +2123,12 @@ On schema-document attributes:
   padded duplicate declarations, the padded fixed facet and a padded `xmlns`
   attribute name.
 
+On schema-document content:
+
+- .NET and libxml2 reject a schema document whose `xs:schema` holds, between
+  its children, a space in a CDATA section and a space written as `&#32;`; .NET
+  reports the CDATA space as text.
+
 Cases: `project/datatypes/lists/conformance-whole-list-pattern-multiple-items`,
 `project/datatypes/lists/xml10-whitespace-boundaries/*`,
 `project/datatypes/unions/outer-pattern-member-order/*`,
@@ -2050,8 +2140,9 @@ Cases: `project/datatypes/lists/conformance-whole-list-pattern-multiple-items`,
 `project/content-models/contrasts-mixed-priority-outer-absent-inner-absent`,
 `project/schema-syntax/attribute-values/padded-*`,
 `project/schema-syntax/attribute-values/nbsp-padded-*`,
-`project/schema-syntax/facet-values/whitespace-padded-mode` and
-`project/schema-syntax/xmlns-attribute-name/local-padded-name*`.
+`project/schema-syntax/facet-values/whitespace-padded-mode`,
+`project/schema-syntax/xmlns-attribute-name/local-padded-name*` and
+`project/xml/outer-nonliteral-whitespace/schema-literal-whitespace`.
 
 ## I-034 — regular expressions follow the XSD grammar over characters
 
@@ -2095,7 +2186,7 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   (`[a-z-[aeiou]]` works). It rejects empty repetitions of a nullable atom and
   admits unknown block names.
 
-Cases: `project/datatypes/regex/conformance-escape-01-atom`, `project/datatypes/regex/conformance-escape-01-class`, `project/datatypes/regex/conformance-grammar-dot`, `project/datatypes/regex/conformance-grammar-negated-class`, `project/datatypes/regex/conformance-grammar-range-supplementary`, `project/datatypes/regex/conformance-invalid-extra-class-close`, `project/datatypes/regex/conformance-invalid-raw-nested-class`, `project/datatypes/regex/conformance-invalid-surrogate-category`, `project/datatypes/regex/conformance-invalid-unknown-block`, `project/datatypes/regex/conformance-invalid-unknown-escape`, `project/datatypes/regex/conformance-counted-repeat-nullable-minimum`, `project/datatypes/regex/conformance-repeat-closed-nullable`, `project/datatypes/regex/conformance-repeat-exact-nullable`, `project/datatypes/regex/conformance-repeat-open-nullable`, `project/datatypes/regex/conformance-shorthand-nonspace`, `project/datatypes/regex/conformance-shorthand-nonword`, `project/datatypes/regex/conformance-shorthand-space`, `project/datatypes/regex/conformance-shorthand-word`, `project/datatypes/regex/conformance-subtraction-empty-result`, `project/datatypes/regex/conformance-subtraction-empty-result-star`, `project/datatypes/regex/conformance-subtraction-negative-subtrahend` and `project/datatypes/regex/conformance-subtraction-nested`.
+Cases: `project/datatypes/regex/conformance-escape-01-atom`, `project/datatypes/regex/conformance-escape-01-class`, `project/datatypes/regex/conformance-grammar-dot`, `project/datatypes/regex/conformance-grammar-negated-class`, `project/datatypes/regex/conformance-grammar-range-supplementary`, `project/datatypes/regex/conformance-invalid-extra-class-close`, `project/datatypes/regex/conformance-invalid-raw-nested-class`, `project/datatypes/regex/conformance-invalid-surrogate-block-*`, `project/datatypes/regex/conformance-invalid-surrogate-category`, `project/datatypes/regex/conformance-invalid-unknown-block`, `project/datatypes/regex/conformance-invalid-unknown-escape`, `project/datatypes/regex/conformance-counted-repeat-nullable-minimum`, `project/datatypes/regex/conformance-repeat-closed-nullable`, `project/datatypes/regex/conformance-repeat-exact-nullable`, `project/datatypes/regex/conformance-repeat-open-nullable`, `project/datatypes/regex/conformance-shorthand-nonspace`, `project/datatypes/regex/conformance-shorthand-nonword`, `project/datatypes/regex/conformance-shorthand-space`, `project/datatypes/regex/conformance-shorthand-word`, `project/datatypes/regex/conformance-subtraction-empty-result`, `project/datatypes/regex/conformance-subtraction-empty-result-star`, `project/datatypes/regex/conformance-subtraction-negative-subtrahend` and `project/datatypes/regex/conformance-subtraction-nested`.
 
 ## I-035 — length facets measure by primitive
 
@@ -2214,7 +2305,20 @@ NaN equals itself, and a float literal denotes the nearest float value
 (`0.100000001` and `0.1` are the same float). NOTATION and QName values are
 expanded names: schema literals resolve in schema scope and instance values in
 instance scope, including the default namespace for an unprefixed NOTATION
-value.
+value. The schema scope of a literal is the in-scope namespaces of the element
+that carries it
+([QName Interpretation](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-qname)):
+the prefix bindings and the default namespace in force at its `xs:enumeration`
+start tag. A prefix bound only by a child or a sibling of that tag is not in
+scope, and the literal is then not a QName.
+
+An enumeration literal on a union, like an instance value, has the value of the
+first member type that validates it: "During validation, an element or
+attribute's value is validated against the ·memberTypes· in the order in which
+they appear in the definition until a match is found"
+([§2.5.1.3](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes)).
+A QName member that rejects the literal, for an unbound prefix or by its
+pattern, yields to the next member.
 
 A timezoned temporal value is its normalized instant, so
 `2000-01-01T13:00:00+01:00` equals `2000-01-01T12:00:00Z`. A value without a
@@ -2239,6 +2343,24 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 - libxml2 ignores the default namespace for an unprefixed NOTATION value, keeps
   a dateTime hour 24 distinct from the next day's midnight and does not
   normalize a zoned `time` for equality.
+- .NET gives an unprefixed QName literal no namespace, whatever default
+  namespace is in scope at its tag. A QName `fixed` value `x` validated under
+  `xsi:type` against the enumeration `x` therefore passes in an instance with no
+  default namespace and fails in one whose default namespace is the one in
+  scope at the literal.
+- libxml2 rejects an instance value with an unbound prefix under an enumerated
+  union of a QName restriction and `xs:string`, reporting the prefix, although
+  the QName member's pattern rejects the value and the string member validates
+  it.
+- xmlschema resolves every QName literal with the namespace declarations of the
+  `xs:schema` element, ignoring those of the elements between, and accepts a
+  literal whose prefix is not bound.
+- libxml2 gives a QName literal under `xmlns=""` the empty namespace name and
+  equates it only with an instance value that is itself under `xmlns=""`.
+  Minimal reproduction: `<xs:enumeration value="d" xmlns=""/>` in a schema
+  whose default namespace is its target namespace rejects `d` in an instance
+  with no default namespace and accepts it once the instance element carries
+  `xmlns=""`.
 - Xerces-J gives the project result in every case listed.
 
 Cases: `project/datatypes/enumeration/large-group-decimal-list-value-space`,
@@ -2248,8 +2370,13 @@ Cases: `project/datatypes/enumeration/large-group-decimal-list-value-space`,
 `project/datatypes/enumeration/large-group-temporal-union-members`,
 `project/datatypes/enumeration/large-group-temporal-zones`,
 `project/datatypes/lists/conformance-multiplicity-and-order-enumeration`,
-`project/datatypes/notation/envelopes-namespace-enumeration-consumers` and
-`project/datatypes/temporal/midnight-year-rollover`.
+`project/datatypes/notation/constraint-instance-scope`,
+`project/datatypes/notation/envelopes-namespace-enumeration-consumers`,
+`project/datatypes/qname/constraint-unprefixed-instance-default-namespace`,
+`project/datatypes/temporal/midnight-year-rollover`,
+`project/datatypes/unions/qname-enumeration-fallback-member`,
+`project/namespaces/deferred-qname-value-scope/enumeration` and
+`project/namespaces/deferred-qname-value-scope/prefix-declared-by-*`.
 
 ## I-038 — restriction steps read the base's effective facets
 
@@ -2317,7 +2444,9 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   step. The clause and the correction decide against it.
 - libxml2 rejects the b23 shape and accepts the b26 shape.
 - xmlschema skips the `length`, `minLength` and `maxLength` coexistence rule.
-- libxml2 admits `whiteSpace` replace under a builtin non-string type.
+- libxml2 admits `whiteSpace` replace under a builtin non-string type and under
+  a list type, and `preserve` in a simple-content restriction of a base whose
+  content type is `xs:token`.
 - .NET, xmlschema and libxml2 apply the immediate-base reading of {fixed}.
 
 Cases: `project/datatypes/bounds/continuation-b20-equal`,
@@ -2330,8 +2459,10 @@ Cases: `project/datatypes/bounds/continuation-b20-equal`,
 inherited opposite bound: invalid when either bound is exclusive, valid for two
 inclusive bounds, also through a facet-only middle step),
 `project/datatypes/facets/conformance-inherit-length-less`,
-`project/datatypes/length/continuation-both-maximum-numeric-false`, `project/datatypes/length/continuation-both-minimum-numeric-false`, `project/datatypes/length/continuation-fixed-length-equal-false-middle-change`, `project/datatypes/length/continuation-fixed-maxlength-equal-false-middle-change`, `project/datatypes/length/continuation-fixed-minlength-equal-false-middle-change`, `project/datatypes/length/continuation-inherit-length-empty-middle-less`, `project/datatypes/length/continuation-maximum-changed-in-length-step`, `project/datatypes/length/continuation-maximum-numeric-false`, `project/datatypes/length/continuation-minimum-changed-in-length-step`, `project/datatypes/length/continuation-minimum-numeric-false` and
-`project/datatypes/whitespace/conformance-nonstring-*-replace`.
+`project/datatypes/length/continuation-both-maximum-numeric-false`, `project/datatypes/length/continuation-both-minimum-numeric-false`, `project/datatypes/length/continuation-fixed-length-equal-false-middle-change`, `project/datatypes/length/continuation-fixed-maxlength-equal-false-middle-change`, `project/datatypes/length/continuation-fixed-minlength-equal-false-middle-change`, `project/datatypes/length/continuation-inherit-length-empty-middle-less`, `project/datatypes/length/continuation-maximum-changed-in-length-step`, `project/datatypes/length/continuation-maximum-numeric-false`, `project/datatypes/length/continuation-minimum-changed-in-length-step`, `project/datatypes/length/continuation-minimum-numeric-false`,
+`project/datatypes/whitespace/conformance-nonstring-*-replace`,
+`project/datatypes/whitespace/list-restriction-replace` and
+`project/datatypes/whitespace/simple-content-restriction-loosens-collapse`.
 
 ## I-039 — schema-document syntax
 
@@ -2609,6 +2740,7 @@ Cases: `project/namespaces/exact-uri-identity/attributes`,
 | [cvc-elt](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt) clause 5.1: a value constraint applies when "the item has neither element nor character [children]"; comments, processing instructions and an empty CDATA section supply no character, so the default applies | libxml2 2.9.13 treats an empty CDATA section as content | `project/elements/default-ignored-markup` |
 | [Particle Correct](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#p-props-correct) clause 2.1: {min occurs} is not greater than {max occurs}, and an absent `minOccurs` maps to 1 | .NET 10.0.14 accepts `maxOccurs="0"` without `minOccurs` on an element or a sequence | `project/schema-syntax/occurrence-values/max-zero-default-min`, `project/schema-syntax/occurrence-values/sequence-max-zero-default-min` |
 | [cvc-identity-constraint](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint) clause 4.2.1: for a key "every member of the ·target node set· is also a member of the ·qualified node set·", in every scope, including a selector `.` on a recursive element | xmlschema 4.3.2 accepts a missing key field on an outer or middle element whose descendant repeats the key | `project/identity/selector-self-key-recursive-scopes` |
+| [cvc-identity-constraint](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint) clauses 1, 4.1 and 4.3: the selector is evaluated "with the element information item as the context node" for each element of the declaration, and in that scope no two members of a `unique` "have ·key-sequences· whose members are pairwise equal" and each keyref member needs an equal entry, also when the declaration is recursive | xmlschema 4.3.2 accepts, on a recursive element, equal `.//row` rows that lie in two child elements of the same declaration, and a keyref row that matches no key on an element whose children are elements of the same declaration | `project/identity/recursive-descendant-unique-scopes`, `project/identity/selector-self-recursive-local-key-keyref` |
 
 ## I-045 — a time value is its timezone-normalized time of day
 
@@ -3119,3 +3251,154 @@ type.
 Cases: `project/composition/import-location-invalid-port`,
 `project/composition/import-location-escaped-host` and
 `project/composition/import-xml-base-invalid-port` (schemas valid).
+
+## I-054 — category escapes use Unicode 17.0.0, and `\d` and `\w` keep the characters the W3C suite pins
+
+**Status:** decided by the W3C test suite for the characters it tests, and by
+the [processor tie-break](#processor-tie-break) for the rest.
+
+The [character class escapes](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charcter-classes)
+require the character properties of the Unicode database current when the
+recommendation was published and encourage those of any later version. Two
+versions are in use, and each escape has one:
+
+- A category escape (`\p{...}`, `\P{...}`) uses the general categories of
+  Unicode 17.0.0. They are checked-in data, so the Go toolchain that builds
+  the library does not change them. Every character has one two-letter
+  category, and a one-letter class is the union of its categories.
+- `\d` is the `Nd` set of Unicode 3.1, not `\p{Nd}`. The W3C cases `reS38`,
+  `reT17`, `reT38` and `reZ004v` require `\d` to match U+1369 to U+1371,
+  which Unicode 17.0.0 classes as `No`. `reS51` and `reT51` require it to
+  reject U+0BE6, which Unicode 3.1 leaves unassigned and Unicode 17.0.0
+  classes as `Nd`. A later digit the suite does not test, such as U+07C0, is
+  rejected like U+0BE6, as Xerces-J rejects it.
+- `\w` is every XML character outside the Unicode 17.0.0 classes `P`, `Z`
+  and `C`, except U+023F. `reU6` requires `\w` to reject U+023F, which
+  Unicode 3.1 leaves unassigned and Unicode 17.0.0 classes as `Ll`. No other
+  later character is excluded: `\w` matches U+0BE6 and U+07C0, as Xerces-J
+  does.
+
+So `\d` and `\p{Nd}` differ, and `\w` and `[^\p{P}\p{Z}\p{C}]` differ at
+U+023F. Using Unicode 3.1 for every escape would remove both differences, but
+`\p{L}` and `\w` would then reject every character assigned since 2001,
+which Xerces-J, .NET and xmlschema accept.
+
+Xerces-J 2.12.2 agrees except that its `\w` matches U+023F. .NET 10.0.14
+agrees except that its `\w` rejects U+0BE6 and U+07C0. xmlschema 4.3.2
+evaluates `\d` as `\p{Nd}`, so it rejects U+1369 and accepts U+0BE6 and
+U+07C0, and its `\w` matches U+023F. libxml2 2.9.13 has older category data:
+`\p{Nd}` matches U+1369 and rejects U+0BE6 and U+07C0, `\p{No}` rejects
+U+1369, `\p{N}` rejects U+0BE6 and U+07C0, `\p{L}` and `\p{Ll}` reject
+U+023F, and `\w` matches U+023F.
+
+Case: `project/datatypes/regex/category-partition`.
+
+## I-055 — a value constraint under `xsi:type` is validated in its canonical form
+
+**Status:** published XSD 1.0 rule; the text decides, so the
+[processor tie-break](#processor-tie-break) is not reached.
+
+[cvc-elt](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt)
+clause 5.1.1 requires, when `xsi:type` selects the actual type, that "the
+canonical lexical representation of the {value constraint} value must be a valid
+default for the ·actual type definition·", and clause 5.1.2 validates the
+element "with the canonical lexical representation of the {value constraint}
+value used as its ·normalized value·".
+The changes of [E1-56](corrected-reading.md#e1-56-applied-reading) are to
+§3.2.5, §3.3.1 and §3.3.5, so both clauses stand as published. For a type that has a
+canonical representation the actual type therefore checks that form and not the
+schema spelling: an `xs:int` `default="01"` is `1`, which an `xsi:type` with
+pattern `1` accepts and one with pattern `01` rejects. The same holds for
+`fixed`, for boolean `1` (`true`) and decimal `+01.00` (`1.0`), and for a
+declared complex type with simple content under a restriction of it. For a
+union the form is that of the member that validates the spelling: ` true ` under
+a union of a QName restriction and `xs:boolean` is `true`. A QName has no
+canonical representation and follows
+[I-013](#i-013--qname-element-constraints-in-instance-scope); the constraint's
+validity against the declared type at schema time is [DCS-Q001](#dcs-q001)'s.
+
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+Xerces-J gives the project result in every case. .NET, xmlschema and libxml2
+validate the schema spelling, so they reject each constraint whose canonical
+form alone matches the pattern and accept each whose spelling alone matches.
+.NET also rejects the padded union default, applying the pattern `true` before
+the member's normalization
+([I-033](#i-033--whitespace-normalization)); xmlschema and libxml2 accept it.
+
+Cases: `project/elements/changed-type-constraint-canonical-form/*`,
+`project/elements/changed-type-constraint-simple-content/*` and
+`project/elements/changed-type-constraint-accepted-union-member`.
+
+## I-056 — only comments, processing instructions and white space follow the root element
+
+**Status:** published XML 1.0 grammar; the text decides, so the
+[processor tie-break](#processor-tie-break) is not reached.
+
+[Production 1](https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document) is
+`document ::= prolog element Misc*`, and
+[production 27](https://www.w3.org/TR/2008/REC-xml-20081126/#NT-Misc) is
+`Misc ::= Comment | PI | S`, where `S` is literal white space. A second
+element, a CDATA section and a character reference after the root element match
+none of them, even when the CDATA section is empty or the reference names a
+white space character, so a schema document that ends with one is not
+well-formed and is rejected as XML input.
+
+Observed: .NET 10.0.14 accepts a schema document whose `xs:schema` element is
+followed by a second `xs:schema` element, by an empty or blank CDATA section, or
+by `&#32;`, `&#x20;` or `&#9;`, and reports nothing. Xerces-J 2.12.2, xmlschema
+4.3.2 and libxml2 2.9.13 reject each.
+
+Cases: `project/xml/schema-second-root` and
+`project/xml/outer-nonliteral-whitespace/schema-after-*`.
+
+## I-057 — a declaration of a built-in type's name leaves the built-in in force
+
+**Status:** XSD 1.0 text read with its normative schema for schemas; where the
+text is silent, the [processor tie-break](#processor-tie-break) decides.
+
+[§3.4.7](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself)
+says "There is a complex type definition nearly equivalent to the ·ur-type
+definition· present in every schema by definition", and
+[§3.14.7](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself)
+that the built-in primitive datatypes "are present by definition in every
+schema" and the built-in derived datatypes likewise, "with properties as
+specified in [XML Schemas: Datatypes] and as represented in XML in Schema for
+Schemas (normative) (§A)". That
+[schema for schemas](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema)
+is a schema document whose target namespace is the XML Schema namespace, and it
+declares `<xs:complexType name="anyType" mixed="true">` with the annotation "Not
+the real urType, but as close an approximation as we can get in the XML
+representation". A type declaration that names a built-in is therefore a
+representation of a component the schema already holds, not a second component.
+[sch-props-correct](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct)
+clause 2, "must not contain two or more schema components with the same {name}
+and {target namespace}", is not breached by it, and the built-in keeps the
+properties the specification gives it
+([I-006](#i-006--xsdxsi-schema-references)). A reading that rejects the
+declaration rejects the normative schema for schemas.
+
+The text does not say what a declaration that differs from the built-in does.
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+
+- All four accept a schema document that declares `anyType` or `string`, as a
+  complex or as a simple type, except that .NET reports a circular reference for
+  a simple type `string` that restricts `xs:string`, and xmlschema fails with an
+  internal error on a complex type named `string`.
+- Xerces-J, xmlschema and libxml2 resolve every reference to the built-in: an
+  element of type `xs:anyType` admits element children beside an empty
+  declaration of `anyType`, and one of type `xs:string` admits `ab` beside a
+  declaration of `string` that restricts `xs:decimal`. .NET agrees for
+  `anyType` and lets the simple type declaration replace `string`, so it
+  rejects `ab`.
+- Xerces-J and .NET still apply
+  [src-resolve](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-resolve)
+  to the declaration and reject a base it cannot resolve; xmlschema and libxml2
+  accept it.
+- All four reject two declarations of one built-in name; Xerces-J cites
+  sch-props-correct clause 2.
+
+The library follows Xerces-J: the declaration is compiled and checked as a type
+definition that nothing references, the built-in keeps the name, and a second
+declaration of the name is a duplicate.
+
+Cases: `project/composition/builtin-type-redeclaration/*`.

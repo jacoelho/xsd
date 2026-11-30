@@ -32,9 +32,6 @@ func BenchmarkRecordIdentityValueIDREFS(b *testing.B) {
 			if path := recorder.PathString(); path != "/root/refs" {
 				b.Fatalf("PathString() = %q, want /root/refs", path)
 			}
-			if activateErr := recorder.session.doc.identity.activateDocumentIdentity(recorder.session.doc.Depth()); activateErr != nil {
-				b.Fatal(activateErr)
-			}
 			if recordErr := recorder.RecordIdentityValue(validated, 1, 1); recordErr != nil {
 				b.Fatal(recordErr)
 			}

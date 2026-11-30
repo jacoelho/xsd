@@ -2,7 +2,6 @@ package schema
 
 import (
 	"encoding/xml"
-	"errors"
 	"io"
 	"strconv"
 
@@ -136,11 +135,6 @@ func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits Li
 	if err := state.parse(); err != nil {
 		return nil, xsderrors.WithLocation(name, 0, 0, err)
 	}
-	if state.root == nil {
-		line, col := parser.DiagnosticPos()
-		return nil, xsderrors.WithLocation(name, 0, 0,
-			schemaParseAt(line, col, xsderrors.CodeSchemaRoot, "empty schema document", nil))
-	}
 	doc.root = state.root
 	doc.nodes = state.nodes
 	return doc, nil
@@ -159,9 +153,8 @@ func (s *typedSchemaParseState) parse() error {
 			return err
 		}
 	}
-	if len(s.stack) != 0 {
-		line, col := s.parser.DiagnosticPos()
-		return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "unclosed schema element", nil)
+	if err := s.parser.Complete(); err != nil {
+		return schemaStreamError(s.parser, err, s.limits)
 	}
 	return nil
 }
@@ -171,7 +164,7 @@ func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 	case xmlstream.KindStart:
 		return s.start(tok.Start, tok.Line, tok.Column)
 	case xmlstream.KindEnd:
-		return s.end(tok.Line, tok.Column)
+		return s.end()
 	case xmlstream.KindCharData:
 		if err := s.chars(tok.Data, tok.Line, tok.Column); err != nil {
 			return err
@@ -201,9 +194,6 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 	start.Name = element
 
 	parent := s.parentFrame()
-	if rootErr := s.validateRootStart(parent, line, col); rootErr != nil {
-		return s.abortStart(namespaceFrame, rootErr)
-	}
 	opaque := typedStartOpaque(parent, start.Name)
 	if typedOpaqueDescendant(parent) {
 		s.appendOpaqueFrame(start.Name, namespaceFrame, opaque)
@@ -213,7 +203,7 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 	s.nodes++
 	syntax, err := s.startSyntax(start, line, col)
 	if err != nil {
-		return s.abortStart(namespaceFrame, err)
+		return err
 	}
 	frame := typedSchemaParseFrame{
 		name:      start.Name,
@@ -226,10 +216,7 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 		frame.placement = schemaElementPlacementOf(&syntax, parentName)
 		frame.content, frame.order = childContentFor(start.Name.Local, frame.placement, parentName)
 	}
-	if err := s.admitTypedFrame(frame, line, col); err != nil {
-		return s.abortStart(namespaceFrame, err)
-	}
-	return nil
+	return s.admitTypedFrame(frame, line, col)
 }
 
 func typedParentName(parent *typedSchemaParseFrame) xml.Name {
@@ -269,14 +256,9 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame, l
 	frame.node = node
 	if node != nil {
 		frame.syntax.buildSemanticSource(node, &values)
+		node.valueNamespaces = s.doc.retainValueNamespaces(s.parser, node.local, frame.syntax.Attrs)
 	}
-	return nil
-}
-
-func (s *typedSchemaParseState) validateRootStart(parent *typedSchemaParseFrame, line, col int) error {
-	if parent == nil && s.root != nil {
-		return schemaParseAt(line, col, xsderrors.CodeSchemaRoot, "schema document has multiple roots", nil)
-	}
+	frame.syntax.scope = nil
 	return nil
 }
 
@@ -288,7 +270,7 @@ func (s *typedSchemaParseState) startSyntax(start xmlstream.StartElement, line, 
 	return schemaSyntaxNode{
 		doc:    s.doc,
 		Name:   start.Name,
-		NS:     s.parser.Context(),
+		scope:  s.parser,
 		Attrs:  attrs,
 		Line:   line,
 		Column: col,
@@ -344,12 +326,11 @@ func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchem
 		return nil, schemaParseAt(line, col, xsderrors.CodeSchemaLimit, err.Error(), err)
 	}
 	node := &schemaNode{
-		doc:       s.doc,
-		id:        id,
-		local:     name.Local,
-		line:      line,
-		column:    col,
-		namespace: s.parser.Context(),
+		doc:    s.doc,
+		id:     id,
+		local:  name.Local,
+		line:   line,
+		column: col,
 	}
 	s.doc.arena = append(s.doc.arena, node)
 	s.attachTypedNode(node, parent)
@@ -498,10 +479,7 @@ func admitXSDChildStart(n *schemaSyntaxNode, placement schemaElementPlacement, a
 	return checkAttributeDeclarationName(n, attrs.values.use)
 }
 
-func (s *typedSchemaParseState) end(line, col int) error {
-	if len(s.stack) == 0 {
-		return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "unexpected end element", nil)
-	}
+func (s *typedSchemaParseState) end() error {
 	index := len(s.stack) - 1
 	frame := &s.stack[index]
 	if err := s.parser.MatchEnd(frame.namespace); err != nil {
@@ -521,9 +499,6 @@ func (s *typedSchemaParseState) end(line, col int) error {
 // element precedes its end tag, so a text violation wins over a missing
 // required child.
 func completeTypedNode(frame *typedSchemaParseFrame) error {
-	if !schemaNodeNeedsDeferredQNameContext(frame.node, frame.syntax.Attrs) {
-		frame.node.namespace = xmlstream.Context{}
-	}
 	if err := rejectInvalidSchemaTextTyped(frame.node); err != nil {
 		return err
 	}
@@ -531,33 +506,6 @@ func completeTypedNode(frame *typedSchemaParseFrame) error {
 		return nil
 	}
 	return frame.orders.rejectMissingChild(frame.order, frame.node)
-}
-
-// schemaNodeNeedsDeferredQNameContext identifies source values whose QName
-// interpretation is intentionally deferred until the owning type is compiled:
-// value constraints and enumeration values. Schema QName attributes and
-// selector and field paths are resolved while the element is active, so their
-// namespace bindings do not need to survive admission.
-func schemaNodeNeedsDeferredQNameContext(n *schemaNode, attrs []schemaAttribute) bool {
-	if n == nil {
-		return false
-	}
-	has := func(local string) bool {
-		for _, attr := range attrs {
-			if attr.Name.Space == "" && attr.Name.Local == local {
-				return true
-			}
-		}
-		return false
-	}
-	switch n.local {
-	case vocab.XSDElemElement, vocab.XSDElemAttribute:
-		return has(vocab.XSDAttrDefault) || has(vocab.XSDAttrFixed)
-	case vocab.XSDFacetEnumeration:
-		return has(vocab.XSDAttrValue)
-	default:
-		return false
-	}
 }
 
 func rejectInvalidSchemaTextTyped(n *schemaNode) error {
@@ -596,14 +544,4 @@ func (s *typedSchemaParseState) firstTextNode(t []byte) *schemaNode {
 		return nil
 	}
 	return frame.node
-}
-
-func (s *typedSchemaParseState) abortStart(frame xmlstream.Handle, cause error) error {
-	if cause == nil {
-		return nil
-	}
-	if abortErr := s.parser.AbortStart(frame); abortErr != nil {
-		return errors.Join(cause, abortErr)
-	}
-	return cause
 }

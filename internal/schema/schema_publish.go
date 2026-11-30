@@ -37,16 +37,8 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err := validateSchemaBuildOwnership(build); err != nil {
 		return nil, err
 	}
-	contentAnalysis, err := newContentModelAnalysis(build, work)
-	if err != nil {
-		return nil, auditError("", err)
-	}
-	validation := schemaValidation{
-		build:            build,
-		contentModelWork: work,
-		contentAnalysis:  contentAnalysis,
-	}
-	if err = validateSchema(&validation); err != nil {
+	validation := schemaValidation{build: build, contentModelWork: work}
+	if err := validateSchema(&validation); err != nil {
 		return nil, err
 	}
 	program, err := newSchemaProgram(build, work)
@@ -68,7 +60,7 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	}
 	program.Value = valueProgram
 	published := &Schema{program: program}
-	if !published.TypeStart(ComplexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart) {
+	if !published.TypeStart(complexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart) {
 		return nil, xsderrors.InternalInvariant("schema anyType start metadata is invalid", nil)
 	}
 	// Dense conversion rewrites rows that build still shares, so it follows

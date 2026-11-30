@@ -89,8 +89,8 @@ func (rt *schemaBuild) appendFlattenedUnionMember(
 }
 
 // derivedSimpleType starts a restriction step of the completed type id: its
-// declaration facts from the build and its value structure, without facets
-// or an explicit whitespace, from the value builder.
+// declaration facts from the build, and the value structure the restriction
+// inherits, which the value builder derives again from the base.
 func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	view, ok := rt.valueBuilder.TypeView(id)
 	if !ok || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
@@ -100,16 +100,9 @@ func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTyp
 	decl.Name = name
 	decl.Final = 0
 	return simpleTypeDraft{
-		decl: decl,
-		spec: value.TypeSpec{
-			Union:      view.Union,
-			Base:       id,
-			ListItem:   view.ListItem,
-			Variety:    view.Variety,
-			Primitive:  view.Primitive,
-			Whitespace: view.Whitespace,
-			Builtin:    view.Builtin,
-		},
+		decl:       decl,
+		restricted: view,
+		spec:       value.TypeSpec{Base: id, ListItem: value.NoType},
 	}, nil
 }
 
@@ -206,7 +199,7 @@ func (c *compiler) registerGlobalComplexType(q QName, typ complexTypeMetadata) (
 		return noComplexType, err
 	}
 	c.rt.ComplexTypes[id].Scope = declarationScopeGlobal
-	c.rt.GlobalTypes[q] = ComplexRef(id)
+	c.rt.GlobalTypes[q] = complexRef(id)
 	return id, nil
 }
 
@@ -216,7 +209,7 @@ func (c *compiler) registerGlobalSimpleType(q QName, typ simpleType) (SimpleType
 		return NoSimpleType, err
 	}
 	c.rt.SimpleTypes[id].Scope = declarationScopeGlobal
-	c.rt.GlobalTypes[q] = SimpleRef(id)
+	c.rt.GlobalTypes[q] = simpleRef(id)
 	return id, nil
 }
 
@@ -365,8 +358,9 @@ func (c *compiler) simpleTypeHolders() simpleTypeHolderCounts {
 // dropSimpleTypesFrom removes the simple types whose ID is next or above
 // from the build and the value builder, except the missing-type placeholder,
 // which moves to ID next; the next added type takes the ID after the last
-// remaining one. The caller guarantees that nothing outside the removed types
-// names them or the placeholder's old ID. Their names stay interned and their
+// remaining one. The value builder refuses the removal when a remaining simple
+// type names a removed type or the placeholder's old ID; the caller guarantees
+// that no other build record does. Their names stay interned and their
 // charges stay spent, and publication still makes its per-type charges for
 // them (droppedSimpleTypeCharges), so dropping changes no diagnostic or limit
 // verdict.
@@ -418,7 +412,7 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 	unavailable := func(id SimpleTypeID) bool {
 		return validSimpleTypeID(id, len(c.rt.simpleTypeUnavailable)) && c.rt.simpleTypeUnavailable[id]
 	}
-	if unavailable(spec.Base) || (spec.Variety == value.List && unavailable(spec.ListItem)) {
+	if unavailable(spec.Base) || unavailable(spec.ListItem) {
 		return true
 	}
 	return slices.ContainsFunc(spec.Union, unavailable)

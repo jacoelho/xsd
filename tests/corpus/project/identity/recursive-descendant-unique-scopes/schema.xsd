@@ -1,0 +1,3 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+<xs:element name="root"><xs:complexType><xs:choice minOccurs="0" maxOccurs="unbounded"><xs:element ref="root"/><xs:element name="row" type="xs:string"/></xs:choice></xs:complexType>
+<xs:unique name="u"><xs:selector xpath=".//row"/><xs:field xpath="."/></xs:unique></xs:element></xs:schema>

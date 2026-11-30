@@ -4,16 +4,17 @@ import "github.com/jacoelho/xsd/internal/diagnostictext"
 
 // WildcardDescription describes the elements a wildcard expectation admits.
 // It is the one wording of a wildcard's namespace constraint in schema and
-// instance diagnostics; the absent namespace is written "".
+// instance diagnostics; in a list the absent namespace is written "".
 func (e ContentExpectation) WildcardDescription() string {
 	switch e.WildcardMode {
-	case WildcardAny:
+	case wildcardAny:
 		return "any element"
-	case WildcardLocal:
-		return "an element with no namespace"
-	case WildcardOther:
+	case wildcardOther:
 		return "an element in a non-empty namespace other than " + diagnostictext.Quote(e.ExcludedNamespace)
-	case WildcardTargetNamespace, WildcardList:
+	case wildcardList:
+		if len(e.Namespaces) == 1 && e.Namespaces[0] == "" && !e.MoreNamespaces {
+			return "an element with no namespace"
+		}
 		if e.MoreNamespaces {
 			return "an element in namespace " + diagnostictext.QuoteTruncatedList(e.Namespaces)
 		}
@@ -26,11 +27,11 @@ func (e ContentExpectation) WildcardDescription() string {
 func wildcardExpectation(names *nameTable, wildcard wildcardRuntime) ContentExpectation {
 	expectation := ContentExpectation{IsWildcard: true, WildcardMode: wildcard.Mode}
 	switch wildcard.Mode {
-	case WildcardOther:
+	case wildcardOther:
 		expectation.ExcludedNamespace = names.Namespace(wildcard.OtherThan)
-	case WildcardTargetNamespace, WildcardList:
+	case wildcardList:
 		expectation.Namespaces, expectation.MoreNamespaces = firstNamespacesInTextOrder(names, wildcard.Namespaces)
-	case WildcardAny, WildcardLocal:
+	case wildcardAny:
 	}
 	return expectation
 }

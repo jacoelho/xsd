@@ -56,7 +56,7 @@ func TestReaderPendingEndPreservesLexicalNameUntilInvalidation(t *testing.T) {
 	if token.End.Name != (xml.Name{Space: "p", Local: "r"}) {
 		t.Fatalf("synthetic end = %+v", token)
 	}
-	if rejected, nextErr := reader.Next(); rejected != nil || !errors.Is(nextErr, ErrPendingEnd) {
+	if rejected, nextErr := reader.Next(); rejected != nil || !errors.Is(nextErr, errPendingEnd) {
 		t.Fatalf("pending advance = %+v, %v", rejected, nextErr)
 	}
 	if token.End.Name != (xml.Name{Space: "p", Local: "r"}) {
@@ -90,35 +90,6 @@ func TestReaderPendingEndPreservesLexicalNameUntilInvalidation(t *testing.T) {
 	assertPublicationTokenZero(t, token)
 }
 
-func TestReaderAbortedStartRetainsItsSyntheticClosingName(t *testing.T) {
-	var reader Reader
-	if err := reader.Reset(strings.NewReader(`<root><child a="v"/></root>`), Config{}); err != nil {
-		t.Fatal(err)
-	}
-	mustNextToken(t, &reader)
-	parent, _, err := reader.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustNextToken(t, &reader)
-	child, _, err := reader.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if abortErr := reader.AbortStart(child); abortErr != nil {
-		t.Fatal(abortErr)
-	}
-	token := mustNextToken(t, &reader)
-	if token.End.Name != (xml.Name{Local: "child"}) {
-		t.Fatalf("end after abort = %+v", token)
-	}
-	err = reader.MatchEnd(parent)
-	if err == nil || !strings.Contains(err.Error(), `end element "child" does not match start element "root"`) || reader.ns.depth() != 1 {
-		t.Fatalf("match after abort = %v, depth %d", err, reader.ns.depth())
-	}
-	reader.Detach()
-}
-
 func TestReaderEndNamesRequireLexicalEquality(t *testing.T) {
 	for _, test := range []struct {
 		input, message string
@@ -142,7 +113,7 @@ func TestReaderEndNamesRequireLexicalEquality(t *testing.T) {
 		for range 2 {
 			err := reader.MatchEnd(handle)
 			boundary, ok := errors.AsType[*Error](err)
-			if !ok || boundary.kind != errorSyntax || !strings.Contains(err.Error(), test.message) || reader.ns.depth() != 1 {
+			if !ok || classOf(boundary) != failureDocument || !strings.Contains(err.Error(), test.message) || reader.ns.depth() != 1 {
 				t.Fatalf("%q: match = %v, depth %d", test.input, err, reader.ns.depth())
 			}
 		}
@@ -193,7 +164,7 @@ func TestReaderValidatesEndQNameBeforeTagTail(t *testing.T) {
 		}
 		token, err := reader.Next()
 		boundary, ok := errors.AsType[*Error](err)
-		if token != nil || !ok || boundary.kind != errorSyntax || boundary.Cause.Error() != "invalid XML qualified name" {
+		if token != nil || !ok || classOf(boundary) != failureDocument || boundary.Cause.Error() != "invalid XML qualified name" {
 			t.Fatalf("%q: token = %+v, error = %v", end, token, err)
 		}
 		reader.Detach()

@@ -90,10 +90,10 @@ func untypedFailure(err error) error {
 	return xsderrors.InternalInvariant("compilation failed without a diagnostic", err)
 }
 
-// auditError translates a failure of the publication audit. The audit
-// re-checks state that compilation already admitted, so any failure other than
-// a schema.limit diagnostic or an internal invariant, including a schema
-// diagnostic, is a defect of this package.
+// auditError translates a failure of the publication audit. The audit checks
+// records that compilation produced, so any failure other than a schema.limit
+// diagnostic or an internal invariant, including a schema diagnostic, is a
+// defect of this package.
 func auditError(subject string, err error) error {
 	if err == nil {
 		return nil
@@ -112,16 +112,6 @@ func withSchemaCompileLocation(n schemaLocated, err error) error {
 	}
 	path, line, column := n.schemaLocation()
 	return xsderrors.WithLocation(path, line, column, err)
-}
-
-// admittedValueInvariant converts err, the failure of a lexical parser on an
-// attribute value whose start tag was admitted, into an internal invariant:
-// checkSchemaAttributeValueSyntax owns the diagnostic of such a value.
-func admittedValueInvariant(err error) error {
-	if err == nil {
-		return nil
-	}
-	return xsderrors.InternalInvariant("start tag admitted an invalid attribute value", err)
 }
 
 func unsupportedAtSchemaNode(n schemaLocated, code xsderrors.Code, msg string) error {

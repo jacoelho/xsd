@@ -67,7 +67,7 @@ func rawNumericBoundAllowed(bound *boundValue, kind rawEvaluationKind) bool {
 
 // admittedRawNumericBound returns the bound rawBoundFacets admitted on a
 // side, or nil for an unbounded side.
-func admittedRawNumericBound(bounds []boundValue) *DecimalValue {
+func admittedRawNumericBound(bounds []boundValue) *decimalValue {
 	bound := effectiveDecimalBound(bounds)
 	if bound == nil {
 		return nil
@@ -102,21 +102,21 @@ func validateIntegerText(f *facetProgram, raw []byte) error {
 	return validateIntegerUpperBound(raw, digitsStart, scan.intEnd, negative, admittedRawNumericBound(f.upper))
 }
 
-func validateIntegerLowerBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *DecimalValue) error {
+func validateIntegerLowerBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *decimalValue) error {
 	if bound == nil || compareIntegerBytesToBound(raw, digitsStart, digitsEnd, negative, bound) >= 0 {
 		return nil
 	}
 	return errMinInclusiveFacet
 }
 
-func validateIntegerUpperBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *DecimalValue) error {
+func validateIntegerUpperBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *decimalValue) error {
 	if bound == nil || compareIntegerBytesToBound(raw, digitsStart, digitsEnd, negative, bound) <= 0 {
 		return nil
 	}
 	return errMaxInclusiveFacet
 }
 
-func compareIntegerBytesToBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *DecimalValue) int {
+func compareIntegerBytesToBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *decimalValue) int {
 	if bool(negative) != bound.negative {
 		if negative {
 			return -1
@@ -230,7 +230,7 @@ func scanDecimalBody[T byteText](raw T, start int) (dot, digits int, err error) 
 	return dot, digits, nil
 }
 
-func validateDecimalTextNonNegativeBounds(raw []byte, scan decimalTextScan, digits decimalDigits, minBound, maxBound *DecimalValue) error {
+func validateDecimalTextNonNegativeBounds(raw []byte, scan decimalTextScan, digits decimalDigits, minBound, maxBound *decimalValue) error {
 	if scan.negative && digits.nonZero(scan) {
 		if minBound != nil {
 			return errMinInclusiveFacet
@@ -246,7 +246,7 @@ func validateDecimalTextNonNegativeBounds(raw []byte, scan decimalTextScan, digi
 	return nil
 }
 
-func comparePositiveDecimalTextToBound[T byteText](raw T, intTrimStart, intEnd, fracStart, fracTrimEnd int, bound *DecimalValue) int {
+func comparePositiveDecimalTextToBound[T byteText](raw T, intTrimStart, intEnd, fracStart, fracTrimEnd int, bound *decimalValue) int {
 	if order := compareIntegerMagnitudeText(raw[intTrimStart:intEnd], bound.text[bound.intTrimStart:bound.intEnd]); order != 0 {
 		return order
 	}

@@ -180,13 +180,13 @@ type TypeID struct {
 	id   uint32
 }
 
-// SimpleRef returns a runtime reference to a simple type.
-func SimpleRef(id SimpleTypeID) TypeID {
+// simpleRef returns a runtime reference to a simple type.
+func simpleRef(id SimpleTypeID) TypeID {
 	return TypeID{kind: typeSimple, id: uint32(id)}
 }
 
-// ComplexRef returns a runtime reference to a complex type.
-func ComplexRef(id ComplexTypeID) TypeID {
+// complexRef returns a runtime reference to a complex type.
+func complexRef(id ComplexTypeID) TypeID {
 	return TypeID{kind: typeComplex, id: uint32(id)}
 }
 

@@ -29,14 +29,14 @@ const (
 	endIdentityCaptureComplexElement
 )
 
-func endIdentityCapture(element identityElementState, in identityElementEnd) endIdentityCaptureAction {
+func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
 	if in.ContentCaptured {
 		return endIdentityCaptureNone
 	}
-	if !element.simpleContent {
+	if !in.SimpleContent {
 		return endIdentityCaptureComplexElement
 	}
-	if element.nilled && element.element != xsdSchema.NoElement {
+	if in.Nilled && in.Element != xsdSchema.NoElement {
 		return endIdentityCaptureNilledElement
 	}
 	return endIdentityCaptureNone
@@ -54,8 +54,6 @@ func simpleValueIdentityKey(v xsdValue.Value) (string, bool) {
 
 // identityState stores the evaluator's document-wide ID/IDREF and
 // key/unique/keyref data.
-//
-//nolint:govet // State is grouped by identity lifecycle.
 type identityState struct {
 	ids          map[string]retainedPath
 	idrefs       []identityRef
@@ -68,7 +66,6 @@ type identityState struct {
 	matches      []identityFieldMatch
 	entries      int
 	nextNodeID   uint64
-	startJournal identityStartJournal
 }
 
 // identityFieldStaging owns the temporary ID/IDREF batch until validation
@@ -88,43 +85,6 @@ func (s *identityFieldStaging) reset(maxRetainedIDs, maxRetainedValues int) {
 	s.values = resetRetainedReferences(s.values, maxRetainedValues)
 }
 
-type identityFieldUndo struct {
-	value identityFieldValue
-	index int
-}
-
-type identityScopeUndo struct {
-	index   int
-	invalid bool
-}
-
-// identityStartJournal records only mutations to state that predates the
-// current element. Appended state is restored from the captured lengths.
-//
-//nolint:govet // The embedded pointer-free checkpoint is reset independently of retained buffers.
-type identityStartJournal struct {
-	identityStartCheckpoint
-
-	addedIDs   []string
-	fieldUndos []identityFieldUndo
-	scopeUndos []identityScopeUndo
-}
-
-// Keep the checkpoint pointer-free: element transitions must not rewrite the
-// unchanged undo-buffer pointers while concurrent GC marking is active.
-type identityStartCheckpoint struct {
-	active                 bool
-	documentIdentityActive bool
-	pathLen                int
-	elementsLen            int
-	idrefsLen              int
-	scopesLen              int
-	selectionsLen          int
-	fieldValuesLen         int
-	entries                int
-	nextNodeID             uint64
-}
-
 type identityRef struct {
 	Value string
 	Path  retainedPath
@@ -138,7 +98,7 @@ type identityScope struct {
 	refs        []identityTupleRef
 	depth       int
 	// Implicit table frames inherit this prefix count without consuming a
-	// declared-scope allowance. Truncation restores it on pop or start abort.
+	// declared-scope allowance. Truncation restores it on pop.
 	declaredScopes   int
 	mayHaveConflicts bool
 	tablesMerged     bool
@@ -219,23 +179,9 @@ type identityFieldMatch struct {
 	Field     int
 }
 
-// Reset clears document identity state, retaining bounded map/slice capacity.
-func (s *identityState) reset(maxRetainedIDs, maxRetainedSlices int) {
-	if s == nil {
-		return
-	}
-	if len(s.ids) > maxRetainedIDs {
-		s.ids = nil
-	} else {
-		clear(s.ids)
-	}
-	if cap(s.idrefs) > maxRetainedSlices {
-		s.idrefs = nil
-	} else {
-		clear(s.idrefs)
-		s.idrefs = s.idrefs[:0]
-	}
-	s.fieldStaging.reset(maxRetainedIDs, maxRetainedSlices)
+// recycled returns the state for the next document. Fields named in the
+// literal keep bounded capacity; every other field is zero.
+func (s *identityState) recycled(maxRetainedIDs, maxRetainedSlices int) identityState {
 	if cap(s.idleRefs) > maxRetainedSlices {
 		s.idleRefs = nil
 	}
@@ -248,48 +194,29 @@ func (s *identityState) reset(maxRetainedIDs, maxRetainedSlices int) {
 			s.retainRootTable(&scope)
 		}
 	}
-	s.scopes = resetRetainedReferences(s.scopes, maxRetainedSlices)
-	s.selections = resetRetainedReferences(s.selections, maxRetainedSlices)
-	s.fieldValues = resetRetainedReferences(s.fieldValues, maxRetainedSlices)
-	s.matches = resetRetainedValues(s.matches, maxRetainedSlices)
-	s.entries = 0
-	s.nextNodeID = 0
-	s.startJournal = identityStartJournal{
-		addedIDs:   resetRetainedValues(s.startJournal.addedIDs, maxRetainedSlices),
-		fieldUndos: resetRetainedValues(s.startJournal.fieldUndos, maxRetainedSlices),
-		scopeUndos: resetRetainedValues(s.startJournal.scopeUndos, maxRetainedSlices),
+	s.fieldStaging.reset(maxRetainedIDs, maxRetainedSlices)
+	ids := s.ids
+	if len(ids) > maxRetainedIDs {
+		ids = nil
+	} else {
+		clear(ids)
 	}
-}
-
-func (s *identityState) rememberAddedID(id string) {
-	if s.startJournal.active {
-		s.startJournal.addedIDs = append(s.startJournal.addedIDs, id)
+	return identityState{
+		ids:          ids,
+		idrefs:       resetRetainedReferences(s.idrefs, maxRetainedSlices),
+		idleRefs:     s.idleRefs,
+		idleTable:    s.idleTable,
+		fieldStaging: s.fieldStaging,
+		scopes:       resetRetainedReferences(s.scopes, maxRetainedSlices),
+		selections:   resetRetainedReferences(s.selections, maxRetainedSlices),
+		fieldValues:  resetRetainedReferences(s.fieldValues, maxRetainedSlices),
+		matches:      resetRetainedValues(s.matches, maxRetainedSlices),
 	}
-}
-
-func (s *identityState) rememberField(index int) {
-	if !s.startJournal.active || index >= s.startJournal.fieldValuesLen {
-		return
-	}
-	s.startJournal.fieldUndos = append(s.startJournal.fieldUndos, identityFieldUndo{
-		index: index,
-		value: s.fieldValues[index],
-	})
-}
-
-func (s *identityState) markScopeInvalid(index int) {
-	if s.startJournal.active && index < s.startJournal.scopesLen {
-		s.startJournal.scopeUndos = append(s.startJournal.scopeUndos, identityScopeUndo{
-			index:   index,
-			invalid: s.scopes[index].invalid,
-		})
-	}
-	s.scopes[index].invalid = true
 }
 
 // reserveEntry reserves one identity entry against global identity limits.
 func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) error {
-	if limits.Entries > 0 && s.entries >= limits.Entries {
+	if s.entries >= limits.Entries {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", "MaxIdentityEntries", int64(s.entries)+1, int64(limits.Entries)))
 	}
 	s.entries++
@@ -318,7 +245,7 @@ func (s *identityState) startScope(ctx startContext, constraints xsdSchema.Ident
 		return nil
 	}
 	declared := s.declaredScopeCount()
-	if maxScopes > 0 && declared >= maxScopes {
+	if declared >= maxScopes {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity scope", "MaxIdentityScopes", int64(declared)+1, int64(maxScopes)))
 	}
 	s.scopes = append(s.scopes, identityScope{
@@ -344,8 +271,7 @@ func (s *identityState) startElementScope(ctx startContext, rt *xsdSchema.Schema
 // startSelection starts collecting fields for one matched identity selector
 // after enforcing the pending-selection and field-value bounds.
 func (s *identityState) startSelection(ctx startContext, scope, depth int, constraint xsdSchema.IdentityConstraintID, fieldCount, maxEntries int) error {
-	if maxEntries > 0 &&
-		(len(s.selections) >= maxEntries || fieldCount > maxEntries-len(s.fieldValues)) {
+	if len(s.selections) >= maxEntries || fieldCount > maxEntries-len(s.fieldValues) {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity pending selection or field entry", "MaxIdentityEntries", max(int64(len(s.selections))+1, int64(len(s.fieldValues))+int64(fieldCount)), int64(maxEntries)))
 	}
 	if len(s.selections) != 0 && s.selections[len(s.selections)-1].depth > depth {
@@ -396,7 +322,7 @@ func (s *identityState) captureFields(ctx startContext, rt *xsdSchema.Schema, ma
 		if !multiple {
 			continue
 		}
-		s.markScopeInvalid(sel.scope)
+		s.scopes[sel.scope].invalid = true
 		if duplicatePath == "" {
 			duplicatePath = sel.pathString(ctx)
 			duplicateConstraint = sel.constraint
@@ -418,12 +344,10 @@ func (s *identityState) captureField(fieldIndex int, captured identityFieldValue
 	case identityFieldAbsent, identityFieldUnknown:
 		if captured.state == identityFieldUnknown {
 			if field.state == identityFieldAbsent {
-				s.rememberField(fieldIndex)
 				field.state = identityFieldUnknown
 			}
 			return false, nil
 		}
-		s.rememberField(fieldIndex)
 		field.value = captured.value
 		field.textBytes = captured.textBytes
 		field.state = captured.state
@@ -432,7 +356,6 @@ func (s *identityState) captureField(fieldIndex int, captured identityFieldValue
 		if captured.state == identityFieldUnknown {
 			return false, nil
 		}
-		s.rememberField(fieldIndex)
 		field.value = ""
 		field.textBytes = 0
 		field.state = identityFieldInvalid
@@ -496,12 +419,11 @@ func (s *identityState) invalidateFields(matches []identityFieldMatch) error {
 	for _, match := range matches {
 		sel := &s.selections[match.Selection]
 		fieldIndex := sel.fieldStart + match.Field
-		s.rememberField(fieldIndex)
 		field := &s.fieldValues[fieldIndex]
 		field.value = ""
 		field.textBytes = 0
 		field.state = identityFieldInvalid
-		s.markScopeInvalid(sel.scope)
+		s.scopes[sel.scope].invalid = true
 	}
 	return nil
 }
@@ -771,7 +693,7 @@ func (s *identityState) truncateFieldValues() {
 // checkIdentityTextBytes enforces MaxIdentityTupleBytes, the one rule that
 // measures an identity entry by the canonical text of its values.
 func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLimits) error {
-	if limits.TupleBytes > 0 && textBytes > limits.TupleBytes {
+	if textBytes > limits.TupleBytes {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", "MaxIdentityTupleBytes", textBytes, limits.TupleBytes))
 	}
 	return nil

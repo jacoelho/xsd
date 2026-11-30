@@ -49,9 +49,7 @@ func TestBuilderValueValidationUsesFreshConstructionBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := builder.Complete(id, TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -68,9 +66,7 @@ func TestBuilderValueValidationUsesFreshConstructionBudget(t *testing.T) {
 func TestBuilderFacetBatchSharesConstructionBudget(t *testing.T) {
 	makeSpec := func() TypeSpec {
 		return TypeSpec{
-			Variety: Atomic, Primitive: PrimitiveDecimal,
-			Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-			Base: NoType, ListItem: NoType,
+			Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 			Facets: FacetSpec{
 				MinInclusive: BoundFacet{
 					LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType},
@@ -120,9 +116,7 @@ func TestBuilderCompleteGetsFreshFacetBudgetAfterFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveDecimal,
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 		Facets: FacetSpec{
 			MinInclusive: BoundFacet{
 				LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType},
@@ -202,9 +196,8 @@ func TestBorrowedRawListBudgetRouting(t *testing.T) {
 		t.Fatal(reserveErr)
 	}
 	if completeErr := builder.Complete(unionID, TypeSpec{
-		Variety: Union, Union: []TypeID{listID, BuiltinType(PrimitiveString)},
-		Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Union: []TypeID{listID, BuiltinType(PrimitiveString)},
+		Base:  NoType, ListItem: NoType,
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}

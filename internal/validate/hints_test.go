@@ -1,12 +1,19 @@
 package validate
 
 import (
+	"encoding/xml"
 	"errors"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
+
+func checkHintForTest(t *testing.T, local, value string) error {
+	t.Helper()
+	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	return checkSchemaLocationHint(startContext{}, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, value, testEval(), nil)
+}
 
 func TestSchemaLocationHintsAcceptWellFormedHints(t *testing.T) {
 	t.Parallel()
@@ -24,7 +31,7 @@ func TestSchemaLocationHintsAcceptWellFormedHints(t *testing.T) {
 		{vocab.XSIAttrNoNamespaceSchemaLocation, ""},
 		{vocab.XSIAttrNoNamespaceSchemaLocation, " \t\n\r"},
 	} {
-		if err := checkSchemaLocationHint(tc.local, tc.value); err != nil {
+		if err := checkHintForTest(t, tc.local, tc.value); err != nil {
 			t.Fatalf("%s=%q: %v", tc.local, tc.value, err)
 		}
 	}
@@ -63,11 +70,43 @@ func TestSchemaLocationHintsRejectMalformedHints(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := checkSchemaLocationHint(tc.local, tc.value)
+			err := checkHintForTest(t, tc.local, tc.value)
 			expectXSDCode(t, err, xsderrors.CodeValidationAttribute)
 			expectXSDMessage(t, err, tc.message)
 		})
 	}
+}
+
+func TestSchemaLocationHintIsReportedExactlyWhenTheAttributeHasNoIdentityKey(t *testing.T) {
+	t.Parallel()
+
+	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	values := []string{"", " ", "a", " a ", "a  b", "\ta\nb\r", "%zz", "a %zz", "%zz a", " %zz ", "a\u00a0b", "http://[bad]/", "a http://[bad]/ b", "%"}
+	for _, local := range []string{vocab.XSIAttrSchemaLocation, vocab.XSIAttrNoNamespaceSchemaLocation} {
+		name := xml.Name{Space: vocab.XSINamespaceURI, Local: local}
+		for _, value := range values {
+			hintErr := checkSchemaLocationHint(startContext{}, rt, name, value, testEval(), nil)
+			identity, identityErr := xsiAttributeIdentityKey(startContext{}, rt, name, value, nil, testEval())
+			if (hintErr == nil) != identity.present || (hintErr == nil) != (identityErr == nil) {
+				t.Errorf("%s=%q: hint error = %v, identity present = %t, identity error = %v", local, value, hintErr, identity.present, identityErr)
+			}
+			if hintErr != nil && hintErr.Error() != identityErr.Error() {
+				t.Errorf("%s=%q: hint error = %v, identity error = %v", local, value, hintErr, identityErr)
+			}
+		}
+	}
+}
+
+func TestSchemaLocationHintItemsEachGetTheValueWorkBudget(t *testing.T) {
+	t.Parallel()
+
+	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	name := xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrSchemaLocation}
+	eval := Limits{InstanceValueWork: 2, InstancePatternWork: defaultMaxInstancePatternWork}.evaluation(testPatternTotal())
+	if err := checkSchemaLocationHint(startContext{}, rt, name, "a b c", eval, nil); err != nil {
+		t.Fatalf("three one-byte items under a two-unit budget: %v", err)
+	}
+	expectXSDCode(t, checkSchemaLocationHint(startContext{}, rt, name, "a bc", eval, nil), xsderrors.CodeValidationLimit)
 }
 
 func expectXSDMessage(t *testing.T, err error, message string) {

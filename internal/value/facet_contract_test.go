@@ -9,15 +9,8 @@ import (
 )
 
 func atomicFacetType(primitive value.PrimitiveKind, facets value.FacetSpec) value.TypeSpec {
-	return value.TypeSpec{
-		Variety:           value.Atomic,
-		Primitive:         primitive,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.NoType,
-		Facets:            facets,
-	}
+	facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}
+	return value.TypeSpec{Base: value.BuiltinType(primitive), ListItem: value.NoType, Facets: facets}
 }
 
 func boundFacet(lexical string) value.FacetSpec {
@@ -79,24 +72,16 @@ func TestFacetContractRejectsFixedFacetChanges(t *testing.T) {
 		{
 			name: "whiteSpace",
 			base: value.TypeSpec{
-				Variety:           value.Atomic,
-				Primitive:         value.PrimitiveString,
-				Whitespace:        value.WhitespaceCollapse,
-				WhitespacePresent: true,
-				Base:              value.NoType,
-				ListItem:          value.NoType,
-				Facets: value.FacetSpec{
-					Present: value.FacetWhiteSpace,
-					Fixed:   value.FacetWhiteSpace,
+				Base:     value.BuiltinType(value.PrimitiveString),
+				ListItem: value.NoType,
+				Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true},
+					Fixed: value.FacetWhiteSpace,
 				},
 			},
 			derived: value.TypeSpec{
-				Variety:           value.Atomic,
-				Primitive:         value.PrimitiveString,
-				Whitespace:        value.WhitespaceReplace,
-				WhitespacePresent: true,
-				Base:              value.NoType,
-				ListItem:          value.NoType,
+				Facets:   value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceReplace, Present: true}},
+				Base:     value.BuiltinType(value.PrimitiveString),
+				ListItem: value.NoType,
 			},
 		},
 	}
@@ -174,14 +159,12 @@ func TestFacetContractRejectsWideningRestrictions(t *testing.T) {
 	}{
 		name: "whiteSpace",
 		base: value.TypeSpec{
-			Variety: value.Atomic, Primitive: value.PrimitiveString,
-			Whitespace: value.WhitespaceReplace, WhitespacePresent: true,
-			Base: value.NoType, ListItem: value.NoType,
+			Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceReplace, Present: true}},
+			Base:   value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
 		},
 		derived: value.TypeSpec{
-			Variety: value.Atomic, Primitive: value.PrimitiveString,
-			Whitespace: value.WhitespacePreserve, WhitespacePresent: true,
-			Base: value.NoType, ListItem: value.NoType,
+			Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}},
+			Base:   value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
 		},
 	})
 
@@ -226,12 +209,8 @@ func TestFacetContractSupportsListAndUnionFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(listID, value.TypeSpec{
-		Variety:           value.List,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.BuiltinType(value.PrimitiveString),
+		Base:     value.NoType,
+		ListItem: value.BuiltinType(value.PrimitiveString),
 		Facets: value.FacetSpec{
 			Length:   value.CardinalityFacet{Value: 2, Present: true},
 			Patterns: [][]*value.Pattern{{pattern}},
@@ -245,13 +224,9 @@ func TestFacetContractSupportsListAndUnionFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(unionID, value.TypeSpec{
-		Variety:           value.Union,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.NoType,
-		Union:             []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), value.BuiltinType(value.PrimitiveString)},
+		Base:     value.NoType,
+		ListItem: value.NoType,
+		Union:    []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), value.BuiltinType(value.PrimitiveString)},
 		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{
 			{Lexical: "1", Type: value.NoType},
 			{Lexical: "yes", Type: value.NoType},
@@ -298,11 +273,11 @@ func TestFacetContractRejectsForbiddenFacetFamilies(t *testing.T) {
 		{name: "decimal length", wantErr: "length facets require a length-capable type", spec: atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{Length: value.CardinalityFacet{Value: 1, Present: true}})},
 		{name: "string bound", wantErr: "ordered facets require an ordered atomic type", spec: atomicFacetType(value.PrimitiveString, value.FacetSpec{MinInclusive: value.BoundFacet{Lexical: "x", Type: value.NoType, Present: true}})},
 		{name: "string digits", wantErr: "digit facets require atomic decimal type", spec: atomicFacetType(value.PrimitiveString, value.FacetSpec{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}})},
-		{name: "list bound", wantErr: "ordered facets require an ordered atomic type", spec: value.TypeSpec{Variety: value.List, Primitive: value.PrimitiveString, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: value.FacetSpec{MinInclusive: value.BoundFacet{Lexical: "1", Type: value.NoType, Present: true}}}},
-		{name: "list digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeSpec{Variety: value.List, Primitive: value.PrimitiveString, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: value.FacetSpec{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
-		{name: "union length", wantErr: "length facets are not valid on union types", spec: value.TypeSpec{Variety: value.Union, Primitive: value.PrimitiveString, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 1, Present: true}}}},
-		{name: "union whitespace", wantErr: "facet is not allowed for simple type", spec: value.TypeSpec{Variety: value.Union, Primitive: value.PrimitiveString, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetSpec{Present: value.FacetWhiteSpace}}},
-		{name: "union digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeSpec{Variety: value.Union, Primitive: value.PrimitiveString, Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}, TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
+		{name: "list bound", wantErr: "ordered facets require an ordered atomic type", spec: value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: value.FacetSpec{MinInclusive: value.BoundFacet{Lexical: "1", Type: value.NoType, Present: true}}}},
+		{name: "list digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: value.FacetSpec{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
+		{name: "union length", wantErr: "length facets are not valid on union types", spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 1, Present: true}}}},
+		{name: "union whitespace", wantErr: "facet is not allowed for simple type", spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}}}},
+		{name: "union digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}, TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -386,8 +361,6 @@ func TestBooleanListAndUnionEnumeration(t *testing.T) {
 				t.Fatal(err)
 			}
 			spec := value.TypeSpec{
-				Variety: test.variety, Primitive: value.PrimitiveBoolean,
-				Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
 				Base: value.NoType, ListItem: value.NoType,
 				Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: test.literal, Type: value.NoType}}},
 			}
@@ -413,40 +386,6 @@ func TestBooleanListAndUnionEnumeration(t *testing.T) {
 					t.Errorf("Validate(%q) = %v; want enumeration rejection", lexical, validationErr)
 				}
 			}
-		})
-	}
-}
-
-func TestFacetContractRejectsPrimitiveAndVarietyChanges(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		base    value.TypeSpec
-		derived value.TypeSpec
-	}{
-		{
-			name:    "primitive",
-			base:    atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{}),
-			derived: atomicFacetType(value.PrimitiveString, value.FacetSpec{}),
-		},
-		{
-			name: "variety",
-			base: atomicFacetType(value.PrimitiveString, value.FacetSpec{}),
-			derived: value.TypeSpec{
-				Variety:           value.List,
-				Primitive:         value.PrimitiveString,
-				Whitespace:        value.WhitespaceCollapse,
-				WhitespacePresent: true,
-				Base:              value.NoType,
-				ListItem:          value.BuiltinType(value.PrimitiveString),
-			},
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			assertFacetDerivationRejected(t, test.base, test.derived)
 		})
 	}
 }
@@ -482,13 +421,9 @@ func TestFacetContractUsesORWithinStepAndANDAcrossAncestors(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(derived, value.TypeSpec{
-		Variety:           value.Atomic,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              base,
-		ListItem:          value.NoType,
-		Facets:            value.FacetSpec{Patterns: [][]*value.Pattern{{derivedA, derivedB}}},
+		Base:     base,
+		ListItem: value.NoType,
+		Facets:   value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: [][]*value.Pattern{{derivedA, derivedB}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -535,12 +470,8 @@ func TestFacetContractAllowsExplicitSelfTypedBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err = builder.Complete(id, value.TypeSpec{
-		Variety:           value.Atomic,
-		Primitive:         value.PrimitiveDecimal,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              value.NoType,
-		ListItem:          value.NoType,
+		Base:     value.BuiltinType(value.PrimitiveDecimal),
+		ListItem: value.NoType,
 		Facets: value.FacetSpec{MinInclusive: value.BoundFacet{
 			Lexical: "1", Type: id,
 			Present: true,
@@ -557,60 +488,6 @@ func TestFacetContractAllowsExplicitSelfTypedBound(t *testing.T) {
 	}
 	if _, err := program.Validate(id, "0", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
 		t.Fatal("self-typed bound accepted a value below its boundary")
-	}
-}
-
-func TestFacetContractAllowsDirectAnySimpleTypeVarietyDerivation(t *testing.T) {
-	t.Parallel()
-
-	anySimpleType, ok := builtinTypeID("anySimpleType")
-	if !ok {
-		t.Fatal("anySimpleType builtin is missing")
-	}
-	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	list, err := builder.Reserve()
-	if err != nil {
-		t.Fatalf("Reserve() error = %v", err)
-	}
-	err = builder.Complete(list, value.TypeSpec{
-		Variety:           value.List,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              anySimpleType,
-		ListItem:          value.BuiltinType(value.PrimitiveString),
-		Facets: value.FacetSpec{
-			Length: value.CardinalityFacet{Value: 2, Present: true},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	union, err := builder.Reserve()
-	if err != nil {
-		t.Fatalf("Reserve() error = %v", err)
-	}
-	err = builder.Complete(union, value.TypeSpec{
-		Variety:           value.Union,
-		Primitive:         value.PrimitiveString,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              anySimpleType,
-		ListItem:          value.NoType,
-		Union:             []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), value.BuiltinType(value.PrimitiveString)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	program, err := sealAll(builder)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := program.Validate(list, "a b", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
-		t.Fatalf("list derived from anySimpleType rejected: %v", err)
-	}
-	if _, err := program.Validate(union, "1", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
-		t.Fatalf("union derived from anySimpleType rejected: %v", err)
 	}
 }
 
@@ -636,13 +513,9 @@ func TestFacetContractUsesValueSpaceForFixedAndPartialOrderedBounds(t *testing.T
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(derived, value.TypeSpec{
-		Variety:           value.Atomic,
-		Primitive:         value.PrimitiveDecimal,
-		Whitespace:        value.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              base,
-		ListItem:          value.NoType,
-		Facets:            boundFacet("1.00"),
+		Base:     base,
+		ListItem: value.NoType,
+		Facets:   boundFacet("1.00"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -674,13 +547,9 @@ func TestFacetContractUsesValueSpaceForFixedAndPartialOrderedBounds(t *testing.T
 				t.Fatalf("Reserve() error = %v", reserveErr)
 			}
 			err = b.Complete(reservedID, value.TypeSpec{
-				Variety:           value.Atomic,
-				Primitive:         value.PrimitiveDuration,
-				Whitespace:        value.WhitespaceCollapse,
-				WhitespacePresent: true,
-				Base:              baseID,
-				ListItem:          value.NoType,
-				Facets:            boundFacet(test.lexical),
+				Base:     baseID,
+				ListItem: value.NoType,
+				Facets:   boundFacet(test.lexical),
 			})
 			if (err != nil) != test.wantErr {
 				t.Fatalf("Complete() error = %v, wantErr=%v", err, test.wantErr)
@@ -908,7 +777,7 @@ func TestFixedWhitespaceRejectsStrengtheningAndCompletionCanRetry(t *testing.T) 
 		t.Fatal(err)
 	}
 	base := atomicFacetType(value.PrimitiveString, value.FacetSpec{Fixed: value.FacetWhiteSpace})
-	base.Whitespace = value.WhitespacePreserve
+	base.Facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}
 	if completionErr := builder.Complete(baseID, base); completionErr != nil {
 		t.Fatal(completionErr)
 	}
@@ -925,7 +794,7 @@ func TestFixedWhitespaceRejectsStrengtheningAndCompletionCanRetry(t *testing.T) 
 	if _, available := builder.InputRequirements(derivedID); available {
 		t.Fatal("failed completion exposed type metadata")
 	}
-	derived.Whitespace = value.WhitespacePreserve
+	derived.Facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}
 	if completionErr := builder.Complete(derivedID, derived); completionErr != nil {
 		t.Fatalf("Complete() retry = %v", completionErr)
 	}
@@ -1056,14 +925,11 @@ func TestProgramLexicalPayloadLengthFacets(t *testing.T) {
 				t.Fatal(reserveErr)
 			}
 			if completeErr := builder.Complete(id, value.TypeSpec{
-				Variety:           value.Atomic,
-				Primitive:         tc.primitive,
-				Whitespace:        value.WhitespaceCollapse,
-				WhitespacePresent: true,
-				Base:              value.NoType,
-				ListItem:          value.NoType,
+				Base:     value.BuiltinType(tc.primitive),
+				ListItem: value.NoType,
 				Facets: value.FacetSpec{
-					Length: value.CardinalityFacet{Value: tc.length, Present: true},
+					Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true},
+					Length:     value.CardinalityFacet{Value: tc.length, Present: true},
 				},
 			}); completeErr != nil {
 				t.Fatal(completeErr)

@@ -49,8 +49,6 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	}
 	assertUses(atomic)
 	if err := builder.Complete(reserved, value.TypeSpec{
-		Variety: value.List, Primitive: value.PrimitiveString,
-		Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
 		Base: value.NoType, ListItem: anySimple,
 	}); err != nil {
 		t.Fatal(err)
@@ -62,8 +60,6 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	assertUses(list, anySimple)
 	members := []value.TypeID{boolean, anySimple, boolean}
 	unionID := completeConstructorType(t, builder, value.TypeSpec{
-		Variety: value.Union, Primitive: value.PrimitiveString,
-		Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
 		Base: value.NoType, ListItem: value.NoType, Union: members,
 	})
 	union, ok := builder.ConstructorUses(unionID)

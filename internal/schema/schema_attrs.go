@@ -476,56 +476,77 @@ func schemaElementAttributeAllowed(element, attr string) bool {
 	}
 }
 
-// checkSchemaAttributeValueSyntax checks the value of attr, an unqualified
+// admitLexicalAttributeValue checks the value of attr, an unqualified
 // attribute of the XSD element named element, against the lexical form the
-// element gives it: a boolean, a form, a derivation set, a wildcard namespace
-// list, a processContents mode, or a
-// namespace name that cannot be empty. An attribute with none of these forms
-// passes. Start-tag admission decides these violations. The typed source
-// record keeps these values lexical, and compilation parses the admitted value
-// again with the same parsers.
-func checkSchemaAttributeValueSyntax(element, attr, value string) error {
+// element gives it, and admits what it parses into values: a boolean, a form,
+// a derivation set, a wildcard namespace list or a processContents mode. A
+// target or import namespace is only checked not to be empty. An attribute
+// with none of these forms passes. Start-tag admission decides these
+// violations, and compilation reads the admitted values.
+func admitLexicalAttributeValue(element, attr, value string, values *admittedValues) error {
 	if rule, ok := derivationAttrRuleOf(element, attr); ok {
-		_, err := parseDerivationSet(value, rule.Label, rule.Allowed)
+		mask, err := parseDerivationSet(value, rule.Label, rule.Allowed)
+		admitted := optionalDerivation{Mask: mask, Present: true}
+		switch attr {
+		case vocab.XSDAttrBlock, vocab.XSDAttrBlockDefault:
+			values.block = admitted
+		default:
+			values.final = admitted
+		}
 		return err
 	}
 	var err error
 	switch attr {
-	case vocab.XSDAttrNillable, vocab.XSDAttrAbstract, vocab.XSDAttrMixed:
-		_, err = parseBooleanAttr(booleanAttr{Name: attr, Value: value, HasValue: true})
+	case vocab.XSDAttrNillable:
+		values.nillable, err = admitBoolean(attr, value)
+	case vocab.XSDAttrAbstract:
+		values.abstract, err = admitBoolean(attr, value)
+	case vocab.XSDAttrMixed:
+		values.mixed, err = admitBoolean(attr, value)
 	case vocab.XSDAttrForm:
-		err = checkFormSyntax(element, value)
-	case vocab.XSDAttrElementFormDefault, vocab.XSDAttrAttributeFormDefault:
-		_, err = parseFormDefaultAttr(formAttr{Name: attr, Value: value, HasValue: true})
+		values.form, err = admitForm(element, value)
+	case vocab.XSDAttrElementFormDefault:
+		values.elementQualified, err = parseFormDefault(attr, value)
+	case vocab.XSDAttrAttributeFormDefault:
+		values.attributeQualified, err = parseFormDefault(attr, value)
 	case vocab.XSDAttrProcessContents:
-		_, err = parseWildcardProcessContents(wildcardAttrs{ProcessContents: value, HasProcessContents: true})
+		values.process, err = parseWildcardProcessContents(value)
 	case vocab.XSDAttrNamespace:
-		err = checkNamespaceAttributeSyntax(element, value)
+		err = admitNamespaceAttribute(element, value, values)
 	case vocab.XSDAttrTargetNamespace:
 		err = validateSchemaTargetNamespace(lexicalAttribute{Value: value, Present: true})
 	}
 	return err
 }
 
-func checkFormSyntax(element, value string) error {
-	var err error
-	switch element {
-	case vocab.XSDElemElement:
-		_, err = parseElementFormAttr(formAttr{Value: value, HasValue: true})
-	case vocab.XSDElemAttribute:
-		_, err = parseAttributeFormAttr(formAttr{Value: value, HasValue: true})
-	}
-	return err
+func admitBoolean(name, value string) (optionalBool, error) {
+	parsed, err := parseBooleanValue(name, value)
+	return optionalBool{Value: parsed, Present: true}, err
 }
 
-func checkNamespaceAttributeSyntax(element, value string) error {
+func admitForm(element, value string) (optionalBool, error) {
+	var invalidPrefix string
+	switch element {
+	case vocab.XSDElemElement:
+		invalidPrefix = elementFormInvalidPrefix
+	case vocab.XSDElemAttribute:
+		invalidPrefix = attributeFormInvalidPrefix
+	default:
+		return optionalBool{}, nil
+	}
+	qualified, err := parseForm(value, invalidPrefix)
+	return optionalBool{Value: qualified, Present: true}, err
+}
+
+func admitNamespaceAttribute(element, value string, values *admittedValues) error {
+	var err error
 	switch element {
 	case vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
-		return checkWildcardNamespaceSyntax(value)
+		values.wildcardNamespace, err = parseWildcardNamespaceSyntax(value)
 	case vocab.XSDElemImport:
-		return validateSchemaImportNamespace(lexicalAttribute{Value: value, Present: true})
+		err = validateSchemaImportNamespace(lexicalAttribute{Value: value, Present: true})
 	}
-	return nil
+	return err
 }
 
 func schemaAnyURIAttribute(element, attr string) bool {

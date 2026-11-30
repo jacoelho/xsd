@@ -1,0 +1,18 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded">
+      <xs:complexType><xs:sequence>
+        <xs:element name="v" type="xs:string" minOccurs="0"/>
+        <xs:element name="w" type="xs:string" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="a" type="xs:string"/>
+      <xs:attribute name="b" type="xs:string"/>
+      <xs:attribute name="c" type="xs:string"/>
+      </xs:complexType>
+    </xs:element></xs:sequence></xs:complexType>
+    <xs:unique name="attributeBefore"><xs:selector xpath="row"/><xs:field xpath="@a"/></xs:unique>
+    <xs:unique name="mixed"><xs:selector xpath="row"/><xs:field xpath="@b | w"/></xs:unique>
+    <xs:unique name="element"><xs:selector xpath="row"/><xs:field xpath="v"/></xs:unique>
+    <xs:unique name="attributeAfter"><xs:selector xpath="row"/><xs:field xpath="@c"/></xs:unique>
+  </xs:element>
+</xs:schema>

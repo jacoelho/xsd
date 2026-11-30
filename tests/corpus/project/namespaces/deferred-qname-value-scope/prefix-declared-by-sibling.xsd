@@ -1,0 +1,8 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="choice">
+    <xs:restriction base="xs:QName">
+      <xs:enumeration value="a" xmlns:p="urn:p"/>
+      <xs:enumeration value="p:b"/>
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

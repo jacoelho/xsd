@@ -4,24 +4,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// attributeMergeMode identifies how local attribute uses combine with inherited
-// uses during compile-time derivation.
-type attributeMergeMode uint8
-
-const (
-	// attributeMergeInvalid is not a valid attribute derivation operation.
-	attributeMergeInvalid attributeMergeMode = iota
-	// attributeMergeDirect appends locally declared uses without inheriting a
-	// wildcard.
-	attributeMergeDirect
-	// attributeMergeExtension appends local uses and unions local and inherited
-	// wildcards.
-	attributeMergeExtension
-	// attributeMergeRestriction validates local uses and wildcard declarations
-	// as restrictions of inherited attributes.
-	attributeMergeRestriction
-)
-
 // schemaAttributeWildcardRuntime supplies compile-time wildcard metadata, stores
 // wildcard values produced by intersection or union, and charges the
 // namespace-list work of comparing wildcards.
@@ -32,26 +14,23 @@ type schemaAttributeWildcardRuntime interface {
 }
 
 // attributeWildcardBuilder owns compile-time attribute-wildcard construction.
+// Its mode is how local uses and wildcards combine with inherited ones: none
+// declares them without inheriting, extension appends uses and unions
+// wildcards, restriction validates both against the inherited ones.
 type attributeWildcardBuilder struct {
 	wildcard          WildcardID
 	inheritedWildcard WildcardID
-	mode              attributeMergeMode
+	mode              derivationKind
 }
 
 // newAttributeWildcardBuilder creates a builder for local attribute wildcard
 // declarations over an optional inherited wildcard.
-func newAttributeWildcardBuilder(inherited WildcardID, mode attributeMergeMode) attributeWildcardBuilder {
+func newAttributeWildcardBuilder(inherited WildcardID, mode derivationKind) attributeWildcardBuilder {
 	return attributeWildcardBuilder{
 		wildcard:          NoWildcard,
 		inheritedWildcard: inherited,
 		mode:              mode,
 	}
-}
-
-// declared returns the wildcard produced by local anyAttribute and attribute
-// group declarations before extension inheritance is applied.
-func (b *attributeWildcardBuilder) declared() WildcardID {
-	return b.wildcard
 }
 
 // addGroup merges an attribute group's wildcard into the local declaration.
@@ -115,16 +94,14 @@ func (b *attributeWildcardBuilder) add(rt schemaAttributeWildcardRuntime, id Wil
 // finish returns the wildcard produced by the builder's derivation operation.
 func (b *attributeWildcardBuilder) finish(rt schemaAttributeWildcardRuntime) (WildcardID, error) {
 	switch b.mode {
-	case attributeMergeDirect:
+	case derivationKindNone:
 		return b.wildcard, nil
-	case attributeMergeExtension:
+	case derivationKindExtension:
 		return b.finishExtension(rt)
-	case attributeMergeRestriction:
+	case derivationKindRestriction:
 		return b.finishRestriction(rt)
-	case attributeMergeInvalid:
-		return NoWildcard, xsderrors.InternalInvariant("invalid attribute merge mode", nil)
 	default:
-		return NoWildcard, xsderrors.InternalInvariant("unknown attribute merge mode", nil)
+		return NoWildcard, xsderrors.InternalInvariant("unknown attribute derivation", nil)
 	}
 }
 
@@ -173,23 +150,6 @@ func (b *attributeWildcardBuilder) finishRestriction(rt schemaAttributeWildcardR
 		return NoWildcard, xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "attribute wildcard restriction is not subset of base", nil)
 	}
 	return b.wildcard, nil
-}
-
-// schemaAttributeWildcardDerivation returns the provenance kind stored on the
-// compiled attribute-use set.
-func schemaAttributeWildcardDerivation(mode attributeMergeMode) (attributeWildcardDerivation, error) {
-	switch mode {
-	case attributeMergeDirect:
-		return attributeWildcardNone, nil
-	case attributeMergeExtension:
-		return attributeWildcardExtension, nil
-	case attributeMergeRestriction:
-		return attributeWildcardRestriction, nil
-	case attributeMergeInvalid:
-		return attributeWildcardNone, xsderrors.InternalInvariant("invalid attribute merge mode", nil)
-	default:
-		return attributeWildcardNone, xsderrors.InternalInvariant("unknown attribute merge mode", nil)
-	}
 }
 
 // wildcardOperationError reports an inexpressible union or intersection as a

@@ -96,10 +96,20 @@ func (r *IdentityRecorderForTest) PathString() string {
 func (r *IdentityRecorderForTest) ResetIdentity() {
 	// Keep the active document fixture in place while resetting only the
 	// retained identity values measured by the benchmark.
-	r.session.doc.identity.identityState.reset(maxRetainedMapLen, maxRetainedSliceCap)
+	r.session.doc.identity.identityState = r.session.doc.identity.recycled(maxRetainedMapLen, maxRetainedSliceCap)
 }
 
 // RecordIdentityValue records one simple value identity payload.
 func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col int) error {
-	return r.session.doc.identity.recordIdentityFields(r.session.startContext(line, col), v.IDs(), v.IDRefs())
+	return r.session.doc.identity.recordIdentityFields(r.session.startContext(line, col), r.session.doc.Depth(), v.IDs(), v.IDRefs())
+}
+
+// testIdentityLimits admits everything the identity unit tests build.
+var testIdentityLimits = identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: defaultMaxIdentityTupleBytes}
+
+func newIdentityEvaluationForTest(rt *xsdSchema.Schema) identityEvaluation {
+	evaluation := newIdentityEvaluation(rt)
+	evaluation.limits = testIdentityLimits
+	evaluation.maxScopes = defaultMaxIdentityScopes
+	return evaluation
 }

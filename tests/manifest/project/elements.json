@@ -73942,6 +73942,802 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/default-integer",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/default-integer/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-integer/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-integer/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-integer/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-integer/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/default-boolean",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/default-boolean/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-boolean/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-boolean/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-boolean/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-boolean/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/default-decimal",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/default-decimal/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-decimal/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-decimal/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-decimal/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-decimal/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/default-source-only-pattern",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/default-source-only-pattern/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-source-only-pattern/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-source-only-pattern/empty.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-source-only-pattern/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/default-source-only-pattern/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/fixed-integer",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/fixed-integer/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-integer/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-integer/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-integer/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-integer/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/fixed-boolean",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/fixed-boolean/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-boolean/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-boolean/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-boolean/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-boolean/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/fixed-decimal",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/fixed-decimal/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-decimal/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-decimal/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-decimal/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-decimal/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern/schema.xsd",
+        "description": "A value constraint applied to an empty element under xsi:type is validated against the actual type in its canonical lexical form: a pattern of the actual type that matches the canonical form accepts it, and a pattern that matches only the schema spelling rejects it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern/empty.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-simple-content/default",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-simple-content/default/schema.xsd",
+        "description": "A value constraint on an element whose declared type is a complex type with simple content is validated, for an empty element, against the restricted simple content of the xsi:type in canonical form; explicit content is validated by the same restricted content.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-simple-content/default/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/default/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        },
+        {
+          "testName": "noncanonical-content",
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/default/noncanonical-content.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "canonical-content",
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/default/canonical-content.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/default/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/default/empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/default/noncanonical-content.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/default/canonical-content.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-simple-content/fixed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-simple-content/fixed/schema.xsd",
+        "description": "A value constraint on an element whose declared type is a complex type with simple content is validated, for an empty element, against the restricted simple content of the xsi:type in canonical form; explicit content is validated by the same restricted content.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            },
+            "xmlschema": {
+              "record": "I-055"
+            },
+            "libxml2": {
+              "record": "I-055"
+            }
+          }
+        },
+        {
+          "testName": "noncanonical-content",
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/noncanonical-content.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
+            "clause": "cvc-pattern-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "canonical-content",
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/canonical-content.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.2.2.2.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-030"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/noncanonical-content.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-simple-content/fixed/canonical-content.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-actual-facets",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-actual-facets/schema.xsd",
+        "description": "A schema-supplied fixed string is normalized and checked by the facets of the xsi:type: a token type whose pattern matches the collapsed value accepts it and one whose pattern does not rejects it; explicit content, including whitespace-only content, is still compared with the fixed value.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-whiteSpace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-actual-facets/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "supplied-value-accepted",
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/supplied-value-accepted.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "explicit-content-differs",
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/explicit-content-differs.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.2.2.2.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-030"
+            },
+            "xmlschema": {
+              "record": "I-030"
+            }
+          }
+        },
+        {
+          "testName": "supplied-value-rejected",
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/supplied-value-rejected.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "whitespace-only-content",
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/whitespace-only-content.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.2.2.2.2 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/supplied-value-accepted.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/explicit-content-differs.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/supplied-value-rejected.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-actual-facets/whitespace-only-content.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/changed-type-constraint-accepted-union-member",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/changed-type-constraint-accepted-union-member/schema.xsd",
+        "description": "A default applied under an xsi:type restriction of a union is validated by the member that accepts it: the boolean member accepts the padded default after the QName member rejects it, and the canonical form of that member matches the pattern of the actual type.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/changed-type-constraint-accepted-union-member/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/changed-type-constraint-accepted-union-member/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 5.1.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-055"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/changed-type-constraint-accepted-union-member/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/changed-type-constraint-accepted-union-member/empty.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

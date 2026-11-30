@@ -49,32 +49,7 @@ func TestElementConsistencyChargesExcludedMembersAndRetriesAfterFailure(t *testi
 	}
 }
 
-func TestPublishSchemaChecksImplicitSubstitutionConsistencyAndAllowsRetry(t *testing.T) {
-	t.Parallel()
-	const document = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="head" type="xs:string"/>
-  <xs:element name="member" type="xs:string" substitutionGroup="head"/>
-  <xs:element name="root"><xs:complexType><xs:sequence>
-    <xs:element ref="head"/><xs:element name="member" type="xs:string"/>
-  </xs:sequence></xs:complexType></xs:element>
-</xs:schema>`
-	c, _ := newEmptyComplexTypePublicationCompiler(t, document)
-	if err := c.compileReachedContentModelsForTest(); err != nil {
-		t.Fatal(err)
-	}
-	local, original := changeConsistencyLocalType(t, &c.rt, "member", "int")
-	published, err := c.publishSchema()
-	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	if published != nil || len(c.rt.Models) == 0 {
-		t.Fatal("failed EDC publication returned a schema or consumed the build")
-	}
-	c.rt.Elements[local].Type = original
-	if published, err := c.publishSchema(); err != nil || published == nil {
-		t.Fatalf("publication retry = %v, %v", published, err)
-	}
-}
-
-func changeConsistencyLocalType(t *testing.T, build *schemaBuild, local, builtin string) (ElementID, TypeID) {
+func changeConsistencyLocalType(t *testing.T, build *schemaBuild, local, builtin string) {
 	t.Helper()
 	name, ok := build.Names.LookupQName("", local)
 	if !ok {
@@ -91,9 +66,8 @@ func changeConsistencyLocalType(t *testing.T, build *schemaBuild, local, builtin
 	for id, declaration := range build.Elements {
 		if declaration.Name == name && declaration.Scope == declarationScopeNonGlobal {
 			build.Elements[id].Type = typ
-			return ElementID(id), declaration.Type
+			return
 		}
 	}
 	t.Fatalf("missing local element %q", local)
-	return NoElement, TypeID{}
 }

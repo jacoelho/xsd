@@ -22,14 +22,27 @@ import (
 var testOnlyExportAllowlist = map[string]string{
 	"github.com/jacoelho/xsd/internal/corpus.Inventory.ShardPaths": "the corpus inventory's consumer is the tests harness, which is test code",
 	"github.com/jacoelho/xsd/internal/corpus.Verdict.Expectation":  "the corpus inventory's consumer is the tests harness, which is test code",
+	"github.com/jacoelho/xsd/internal/corpus.IndexPath":            "tests of the measure tool write an inventory tree and name its index file through the owner",
+	"github.com/jacoelho/xsd/internal/corpus.SourceProject":        "tests of the measure tool build cases and name their expected source through the owner",
+	"github.com/jacoelho/xsd/internal/corpus.SourceW3C":            "tests of the measure tool build cases and name their expected source through the owner",
+	"github.com/jacoelho/xsd/internal/schema.Limits":               "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
+	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":     "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
+	"github.com/jacoelho/xsd/internal/validate.Limits":             "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
+	"github.com/jacoelho/xsd/internal/validate.NormalizeOptions":   "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
+	"github.com/jacoelho/xsd/internal/value.ErrFacet":              "internal/valuebench asserts that a benchmarked rejection is a facet failure, not a lexical one",
 }
 
-// TestInternalExportsHaveProductionUses fails when an exported identifier of an
-// internal package is used only by tests: such an export lets tests reach past
-// the module's real surface. A use in the host build or the js/wasm build
-// counts as production. Struct fields and methods of unexported types are not
-// checked, because other packages cannot name them and an interface can reach
-// such a method with no static use.
+// TestInternalExportsHaveProductionUses fails when an exported package-level
+// identifier of an internal package is not part of the surface another package
+// consumes: one only tests use lets tests reach past the module's real
+// surface, and one only its own package uses is surface no consumer asked for.
+// The consumed surface is every identifier production code of another package
+// names, in the host build or the js/wasm build, and every type that the
+// signature, fields or methods of a consumed identifier mention, with the
+// constants of such a type. A method needs a production use in any package,
+// and is reported only when tests use it, because an interface can reach a
+// method with no static use. Struct fields and methods of unexported types are
+// not checked, because other packages cannot name them.
 func TestInternalExportsHaveProductionUses(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -74,58 +87,105 @@ func TestInternalExportUseClassification(t *testing.T) {
 	t.Parallel()
 	const prod = `package p
 
-func Used() int { return 1 }
+func Used() Result { return Result{} }
 func TestOnly() int { return 2 }
 func Unused() int { return 3 }
+func OwnOnly() int { return 7 }
+
+type Result struct {
+	Class  Kind
+	hidden Hidden
+}
+
+type Kind int
+
+const KindA Kind = 1
+
+type Hidden struct{}
 
 type T struct{ Field int }
 
 func (T) TestOnlyMethod() int { return 4 }
+func (T) UnusedMethod() int   { return 6 }
 
 type hidden struct{}
 
 func (hidden) Method() int { return 5 }
 
-var _ = Used()
+var _ = OwnOnly()
 `
 	const test = `package p
 
 var _ = TestOnly() + T{}.TestOnlyMethod() + T{}.Field + hidden{}.Method()
 `
+	const consumer = `package q
+
+import "m/internal/p"
+
+var (
+	_ = p.Used()
+	_ p.T
+)
+`
 	fset := token.NewFileSet()
-	var files []*ast.File
-	for name, src := range map[string]string{"p.go": prod, "p_test.go": test} {
+	parse := func(name, src string) *ast.File {
 		file, err := parser.ParseFile(fset, name, src, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		files = append(files, file)
+		return file
 	}
 	uses := newExportUses()
 	info := newExportUseInfo()
-	if _, err := (&types.Config{}).Check("m/internal/p", fset, files, info); err != nil {
+	p, err := (&types.Config{}).Check("m/internal/p", fset, []*ast.File{parse("p.go", prod), parse("p_test.go", test)}, info)
+	if err != nil {
 		t.Fatal(err)
 	}
 	uses.record(fset, info, "m/internal/p")
+	info = newExportUseInfo()
+	if _, err := (&types.Config{Importer: testVariantImporter{path: "m/internal/p", pkg: p}}).Check("m/q", fset, []*ast.File{parse("q.go", consumer)}, info); err != nil {
+		t.Fatal(err)
+	}
+	uses.record(fset, info, "m/q")
 	got := uses.report(map[string]string{"m/internal/p.Gone": "reason"})
 	want := []string{
-		"p.go:9:10: m/internal/p.T.TestOnlyMethod is exported but used only by tests in m/internal/p",
+		"p.go:17:6: m/internal/p.Hidden is exported but used only inside its package",
+		"p.go:6:6: m/internal/p.OwnOnly is exported but used only inside its package",
+		"p.go:21:10: m/internal/p.T.TestOnlyMethod is exported but used only by tests in m/internal/p",
 		"p.go:4:6: m/internal/p.TestOnly is exported but used only by tests in m/internal/p",
-		"allowlist entry m/internal/p.Gone matches no test-only export; remove it",
+		"p.go:5:6: m/internal/p.Unused is exported but has no use",
+		"allowlist entry m/internal/p.Gone matches no export outside the consumed surface; remove it",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("report =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
+// exportUses records, per checked export, where it is declared and who uses
+// it. prod holds the consumed exports: a method with a production use in any
+// package, a package-level identifier that production code of another package
+// names, and a type or constant the consumed surface reaches. own holds the
+// package-level identifiers with a production use inside their package.
 type exportUses struct {
-	decls     map[string]string
-	prod      map[string]bool
-	testUsers map[string]map[string]bool
+	decls      map[string]string
+	methods    map[string]bool
+	constTypes map[string]string
+	prod       map[string]bool
+	own        map[string]bool
+	testUsers  map[string]map[string]bool
+	walked     map[types.Type]bool
 }
 
 func newExportUses() *exportUses {
-	return &exportUses{decls: map[string]string{}, prod: map[string]bool{}, testUsers: map[string]map[string]bool{}}
+	return &exportUses{
+		decls:      map[string]string{},
+		methods:    map[string]bool{},
+		constTypes: map[string]string{},
+		prod:       map[string]bool{},
+		own:        map[string]bool{},
+		testUsers:  map[string]map[string]bool{},
+		walked:     map[types.Type]bool{},
+	}
 }
 
 // packageVariant is one set of a directory's files type-checked as one package.
@@ -206,30 +266,109 @@ func (u *exportUses) record(fset *token.FileSet, info *types.Info, user string) 
 		}
 		if pos := fset.Position(obj.Pos()); !strings.HasSuffix(pos.Filename, "_test.go") {
 			u.decls[key] = pos.String()
+			if isMethod(obj) {
+				u.methods[key] = true
+			}
+			if c, ok := obj.(*types.Const); ok {
+				if typeKey, ok := internalTypeKey(c.Type()); ok {
+					u.constTypes[key] = typeKey
+				}
+			}
 		}
 	}
 	for id, obj := range info.Uses {
+		if obj == nil || obj.Pkg() == nil || !internalPackage(obj.Pkg().Path()) {
+			continue
+		}
+		test := strings.HasSuffix(fset.Position(id.Pos()).Filename, "_test.go")
+		if !test && user != obj.Pkg().Path() {
+			u.consume(obj.Type())
+		}
 		key, ok := checkedExportKey(obj)
 		if !ok {
 			continue
 		}
-		if !strings.HasSuffix(fset.Position(id.Pos()).Filename, "_test.go") {
+		switch {
+		case !test && (isMethod(obj) || user != obj.Pkg().Path()):
 			u.prod[key] = true
-			continue
+		case !test:
+			u.own[key] = true
+		default:
+			if u.testUsers[key] == nil {
+				u.testUsers[key] = map[string]bool{}
+			}
+			u.testUsers[key][user] = true
 		}
-		if u.testUsers[key] == nil {
-			u.testUsers[key] = map[string]bool{}
-		}
-		u.testUsers[key][user] = true
 	}
 }
 
-// report returns one line per test-only export the allowlist does not name and
-// one per allowlist entry that names none, so the allowlist cannot go stale.
+// consume marks every exported type of an internal package that t mentions as
+// consumed, with the types its exported fields and exported methods mention.
+func (u *exportUses) consume(t types.Type) {
+	if t == nil || u.walked[t] {
+		return
+	}
+	u.walked[t] = true
+	switch t := t.(type) {
+	case *types.Alias:
+		if key, ok := internalTypeKey(t); ok {
+			u.prod[key] = true
+		}
+		u.consume(types.Unalias(t))
+	case *types.Named:
+		if key, ok := internalTypeKey(t); ok {
+			u.prod[key] = true
+			for method := range t.Methods() {
+				if method.Exported() {
+					u.consume(method.Type())
+				}
+			}
+		}
+		for arg := range t.TypeArgs().Types() {
+			u.consume(arg)
+		}
+		u.consume(t.Underlying())
+	case *types.Pointer:
+		u.consume(t.Elem())
+	case *types.Slice:
+		u.consume(t.Elem())
+	case *types.Array:
+		u.consume(t.Elem())
+	case *types.Chan:
+		u.consume(t.Elem())
+	case *types.Map:
+		u.consume(t.Key())
+		u.consume(t.Elem())
+	case *types.Signature:
+		u.consume(t.Params())
+		u.consume(t.Results())
+	case *types.Tuple:
+		for v := range t.Variables() {
+			u.consume(v.Type())
+		}
+	case *types.Struct:
+		for field := range t.Fields() {
+			if field.Exported() {
+				u.consume(field.Type())
+			}
+		}
+	case *types.Interface:
+		for method := range t.Methods() {
+			if method.Exported() {
+				u.consume(method.Type())
+			}
+		}
+	}
+}
+
+// report returns one line per export outside the consumed surface that the
+// allowlist does not name and one per allowlist entry that names none, so the
+// allowlist cannot go stale.
 func (u *exportUses) report(allow map[string]string) []string {
 	var keys []string
 	for key := range u.decls {
-		if !u.prod[key] && len(u.testUsers[key]) > 0 {
+		consumed := u.prod[key] || u.prod[u.constTypes[key]]
+		if !consumed && (len(u.testUsers[key]) > 0 || !u.methods[key]) {
 			keys = append(keys, key)
 		}
 	}
@@ -237,6 +376,14 @@ func (u *exportUses) report(allow map[string]string) []string {
 	var lines []string
 	for _, key := range keys {
 		if _, ok := allow[key]; ok {
+			continue
+		}
+		if len(u.testUsers[key]) == 0 {
+			reason := "has no use"
+			if u.own[key] {
+				reason = "used only inside its package"
+			}
+			lines = append(lines, fmt.Sprintf("%s: %s is exported but %s", u.decls[key], key, reason))
 			continue
 		}
 		users := make([]string, 0, len(u.testUsers[key]))
@@ -254,15 +401,42 @@ func (u *exportUses) report(allow map[string]string) []string {
 	}
 	slices.Sort(stale)
 	for _, key := range stale {
-		lines = append(lines, fmt.Sprintf("allowlist entry %s matches no test-only export; remove it", key))
+		lines = append(lines, fmt.Sprintf("allowlist entry %s matches no export outside the consumed surface; remove it", key))
 	}
 	return lines
+}
+
+func isMethod(obj types.Object) bool {
+	f, ok := obj.(*types.Func)
+	return ok && f.Signature().Recv() != nil
+}
+
+func internalPackage(importPath string) bool {
+	return strings.Contains(importPath+"/", "/internal/")
+}
+
+// internalTypeKey identifies an exported named type or alias declared at
+// package level in an internal package.
+func internalTypeKey(t types.Type) (string, bool) {
+	var obj *types.TypeName
+	switch t := t.(type) {
+	case *types.Alias:
+		obj = t.Obj()
+	case *types.Named:
+		obj = t.Obj()
+	default:
+		return "", false
+	}
+	if obj.Pkg() == nil || !obj.Exported() || !internalPackage(obj.Pkg().Path()) || obj.Parent() != obj.Pkg().Scope() {
+		return "", false
+	}
+	return obj.Pkg().Path() + "." + obj.Name(), true
 }
 
 // checkedExportKey identifies an exported package-level identifier, or an
 // exported method of an exported type, declared in an internal package.
 func checkedExportKey(obj types.Object) (string, bool) {
-	if obj == nil || obj.Pkg() == nil || !obj.Exported() || !strings.Contains(obj.Pkg().Path()+"/", "/internal/") {
+	if obj == nil || obj.Pkg() == nil || !obj.Exported() || !internalPackage(obj.Pkg().Path()) {
 		return "", false
 	}
 	pkg := obj.Pkg().Path()

@@ -284,8 +284,7 @@ func restrictBuiltin(t *testing.T, builder *value.Builder, name string, steps ..
 			t.Fatal(err)
 		}
 		if completeErr := builder.Complete(id, value.TypeSpec{
-			Variety: value.Atomic, Primitive: view.Primitive, Builtin: view.Builtin,
-			Whitespace: view.Whitespace, Base: base, ListItem: value.NoType, Facets: facets,
+			Base: base, ListItem: value.NoType, Facets: facets,
 		}); completeErr != nil {
 			t.Fatalf("restriction of %s: Complete = %v", name, completeErr)
 		}
@@ -496,8 +495,8 @@ func TestBorrowedUnionEntryAgreesWithStringEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completeErr := builder.Complete(union, value.TypeSpec{
-		Variety: value.Union, Union: members,
-		Whitespace: value.WhitespaceCollapse, WhitespacePresent: true, Base: value.NoType, ListItem: value.NoType,
+		Union: members,
+		Base:  value.NoType, ListItem: value.NoType,
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}

@@ -476,7 +476,7 @@ func (m *measurer) measureCase(ctx context.Context, slot string, c *corpus.Case)
 		return caseResult{}, err
 	}
 	res.rows = schemaRows
-	accepted := acceptedProviders(schemaRows)
+	accepted := corpus.InstanceProviders(schemaRows)
 	if len(accepted) == 0 {
 		return res, nil
 	}
@@ -490,16 +490,6 @@ func (m *measurer) measureCase(ctx context.Context, slot string, c *corpus.Case)
 		})...)
 	}
 	return res, nil
-}
-
-func acceptedProviders(schemaRows []corpus.Row) []corpus.Provider {
-	var accepted []corpus.Provider
-	for _, r := range schemaRows {
-		if r.Verdict == corpus.SchemaValid {
-			accepted = append(accepted, r.Provider)
-		}
-	}
-	return accepted
 }
 
 func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case, phase, instance string, res *caseResult) ([]corpus.Row, error) {
@@ -876,8 +866,8 @@ func recordedObservations(inv *corpus.Inventory) (fs.FS, error) {
 
 // write replaces every observation file with the rows of results and kept,
 // and the profile with profile unless it is nil. It renders every file before
-// writing any, so a row or profile that does not validate leaves the tree
-// unchanged. It writes the profile last: after a failed write the earlier
+// writing any, so a row or profile that does not validate, or a measured case
+// whose rows break the measured-row rule, leaves the tree unchanged. It writes the profile last: after a failed write the earlier
 // profile remains, and its image digest refuses a partial run of a new image.
 func write(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.Row, profile *corpus.Profile) error {
 	files, profileText, err := render(inv, results, kept, profile)
@@ -912,14 +902,32 @@ func rowsByFile(inv *corpus.Inventory, rows []corpus.Row) (map[string][]corpus.R
 	return byFile, nil
 }
 
+// measuredRows returns the rows of results, which obey the measured-row rule
+// of corpus.Case.CheckCoverage.
+func measuredRows(inv *corpus.Inventory, results map[string]caseResult) ([]corpus.Row, error) {
+	var rows []corpus.Row
+	for i := range inv.Cases {
+		c := &inv.Cases[i]
+		res, measured := results[c.ID]
+		if !measured {
+			continue
+		}
+		if err := c.CheckCoverage(res.rows); err != nil {
+			return nil, err
+		}
+		rows = append(rows, res.rows...)
+	}
+	return rows, nil
+}
+
 // render returns the text of every observation file, keyed by path relative
 // to the tests directory, and of the profile unless profile is nil.
 func render(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.Row, profile *corpus.Profile) (files map[string][]byte, profileText []byte, err error) {
-	rows := kept
-	for _, res := range results {
-		rows = append(rows, res.rows...)
+	measured, err := measuredRows(inv, results)
+	if err != nil {
+		return nil, nil, err
 	}
-	byFile, err := rowsByFile(inv, rows)
+	byFile, err := rowsByFile(inv, append(kept, measured...))
 	if err != nil {
 		return nil, nil, err
 	}

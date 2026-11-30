@@ -176,7 +176,7 @@ func TestAnyTypeStartIsTheStartOfAnyTypeUnderNoDeclaration(t *testing.T) {
 
 	rt := compileStartSchema(t, `<xs:element name="root"><xs:complexType><xs:sequence><xs:any processContents="lax"/></xs:sequence></xs:complexType></xs:element>`)
 	var want TypeStart
-	if !rt.TypeStart(ComplexRef(rt.program.TypeDerivations.AnyTypeID()), NoElement, &want) {
+	if !rt.TypeStart(complexRef(rt.program.TypeDerivations.AnyTypeID()), NoElement, &want) {
 		t.Fatal("TypeStart(xs:anyType, NoElement) is missing")
 	}
 	if got := rt.AnyTypeStart(); got != want {

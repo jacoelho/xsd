@@ -37986,6 +37986,534 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/content-models/all-required-substitution-head/width-4",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/all-required-substitution-head/width-4/schema.xsd",
+        "description": "An all group holds a required reference to an abstract substitution head beside 4 optional particles. A member satisfies the reference in any position and the optional particles may all be absent; a missing member, the abstract head itself, a repeated particle, a repeated member and an unknown child are rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/all-required-substitution-head/width-4/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+          "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "reverse-with-substitution",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/reverse-with-substitution.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "optional-absent",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/optional-absent.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "required-absent",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/required-absent.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "abstract-head",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/abstract-head.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "repeated-element",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/repeated-element.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "repeated-substitution",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/repeated-substitution.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "unknown-child",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/unknown-child.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/reverse-with-substitution.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/optional-absent.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/required-absent.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/abstract-head.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/repeated-element.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/repeated-substitution.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-4/unknown-child.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/all-required-substitution-head/width-256",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/all-required-substitution-head/width-256/schema.xsd",
+        "description": "An all group holds a required reference to an abstract substitution head beside 256 optional particles. A member satisfies the reference in any position and the optional particles may all be absent; a missing member, the abstract head itself, a repeated particle, a repeated member and an unknown child are rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/all-required-substitution-head/width-256/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+          "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "reverse-with-substitution",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/reverse-with-substitution.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "optional-absent",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/optional-absent.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "required-absent",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/required-absent.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "abstract-head",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/abstract-head.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "repeated-element",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/repeated-element.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "repeated-substitution",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/repeated-substitution.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "unknown-child",
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/unknown-child.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group",
+            "clause": "cvc-model-group clause 3 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/reverse-with-substitution.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/optional-absent.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/required-absent.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/abstract-head.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/repeated-element.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/repeated-substitution.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/all-required-substitution-head/width-256/unknown-child.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/edc-content-model-scope/sibling-models",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/edc-content-model-scope/sibling-models/schema.xsd",
+        "description": "Element Declarations Consistent compares the element declarations of one content model. Two content models may each declare a name with distinct anonymous types, directly, in a nested group or through a shared named group; a content model that reaches two such declarations of one name, through a nested group or through a named group it references, is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/edc-content-model-scope/sibling-models/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent",
+          "clause": "cos-element-consistent in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/edc-content-model-scope/sibling-models/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/edc-content-model-scope/nested-group-and-next-model",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/edc-content-model-scope/nested-group-and-next-model/schema.xsd",
+        "description": "Element Declarations Consistent compares the element declarations of one content model. Two content models may each declare a name with distinct anonymous types, directly, in a nested group or through a shared named group; a content model that reaches two such declarations of one name, through a nested group or through a named group it references, is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/edc-content-model-scope/nested-group-and-next-model/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent",
+          "clause": "cos-element-consistent in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/edc-content-model-scope/nested-group-and-next-model/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/edc-content-model-scope/named-group-in-two-models",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/edc-content-model-scope/named-group-in-two-models/schema.xsd",
+        "description": "Element Declarations Consistent compares the element declarations of one content model. Two content models may each declare a name with distinct anonymous types, directly, in a nested group or through a shared named group; a content model that reaches two such declarations of one name, through a nested group or through a named group it references, is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/edc-content-model-scope/named-group-in-two-models/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent",
+          "clause": "cos-element-consistent in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/edc-content-model-scope/named-group-in-two-models/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/edc-content-model-scope/model-and-its-nested-group",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/edc-content-model-scope/model-and-its-nested-group/schema.xsd",
+        "description": "Element Declarations Consistent compares the element declarations of one content model. Two content models may each declare a name with distinct anonymous types, directly, in a nested group or through a shared named group; a content model that reaches two such declarations of one name, through a nested group or through a named group it references, is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/edc-content-model-scope/model-and-its-nested-group/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.content_model",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent",
+          "clause": "cos-element-consistent in XML Schema Part 1"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-026"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/edc-content-model-scope/model-and-its-nested-group/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/edc-content-model-scope/model-and-its-named-group",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/edc-content-model-scope/model-and-its-named-group/schema.xsd",
+        "description": "Element Declarations Consistent compares the element declarations of one content model. Two content models may each declare a name with distinct anonymous types, directly, in a nested group or through a shared named group; a content model that reaches two such declarations of one name, through a nested group or through a named group it references, is rejected.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/edc-content-model-scope/model-and-its-named-group/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.content_model",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-element-consistent",
+          "clause": "cos-element-consistent in XML Schema Part 1"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-026"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/edc-content-model-scope/model-and-its-named-group/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/element-zero-occurrence/complex-types-beside-live-types",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/schema.xsd",
+        "description": "Inline complex types of elements with minOccurs and maxOccurs 0 (empty content, a simple-content restriction and an all group) leave the live types declared beside them unchanged: the live simple-content type, empty type and all group validate as they do alone, and the zero-count element is not admitted.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-element",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-element",
+          "clause": "I-008 in docs/spec/INTERPRETATIONS.md: the inline type definition of an xs:element with minOccurs and maxOccurs 0 maps on its own, and a sibling declaration is assessed against its own type; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [
+        {
+          "testName": "live-siblings",
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/live-siblings.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-element",
+            "clause": "I-008 in docs/spec/INTERPRETATIONS.md: the inline type definition of an xs:element with minOccurs and maxOccurs 0 maps on its own, and a sibling declaration is assessed against its own type; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "shared-base-attribute-type",
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/shared-base-attribute-type.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-element",
+            "clause": "I-008 in docs/spec/INTERPRETATIONS.md: the inline type definition of an xs:element with minOccurs and maxOccurs 0 maps on its own, and a sibling declaration is assessed against its own type; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "live-empty-content",
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/live-empty-content.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-element",
+            "clause": "I-008 in docs/spec/INTERPRETATIONS.md: the inline type definition of an xs:element with minOccurs and maxOccurs 0 maps on its own, and a sibling declaration is assessed against its own type; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "live-all-group-incomplete",
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/live-all-group-incomplete.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-element",
+            "clause": "I-008 in docs/spec/INTERPRETATIONS.md: the inline type definition of an xs:element with minOccurs and maxOccurs 0 maps on its own, and a sibling declaration is assessed against its own type; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "zero-count-element-present",
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/zero-count-element-present.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-element",
+            "clause": "I-008 in docs/spec/INTERPRETATIONS.md: the inline type definition of an xs:element with minOccurs and maxOccurs 0 maps on its own, and a sibling declaration is assessed against its own type; this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/live-siblings.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/shared-base-attribute-type.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/live-empty-content.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/live-all-group-incomplete.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/element-zero-occurrence/complex-types-beside-live-types/zero-count-element-present.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

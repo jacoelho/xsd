@@ -13,35 +13,31 @@ import (
 type binding struct {
 	Prefix       string
 	URI          string
-	Parent       uint32
 	PreviousSame uint32
 	// Symbol is the symbol the stack's NameSymbols gave URI, or zero.
 	Symbol uint32
 }
 
-type contextStore struct {
+type bindingStore struct {
 	bindings []binding
 }
 
 type stackFrame struct {
-	lexical     LexicalName
-	previous    uint32
+	lexical     lexicalName
 	bindingMark int
 	bindingEnd  int
 	serial      uint64
 }
 
 // stack owns nested XML namespace frames. Every admitted start returns the
-// capability required to close or abort that exact frame.
+// capability required to close that exact frame.
 //
-// The binding chain in store is authoritative. active and
-// defaultHead are projections of the bindings visible from head, restored
-// through PreviousSame; admission, rollback, pop, and Reset update the chain
-// and both projections together. Once Context publishes the store
-// (persistent), the chain becomes append-only: pop no longer truncates it and
-// Reset detaches it instead of reusing it.
+// The bindings in store are authoritative and hold those of the open frames
+// in admission order. active and defaultHead are projections of the bindings
+// in scope, restored through PreviousSame; admission, rollback, pop, and Reset
+// update the bindings and both projections together.
 type stack struct {
-	store         *contextStore
+	store         *bindingStore
 	active        map[string]uint32
 	frames        []stackFrame
 	resolvedAttrs []xml.Name
@@ -50,7 +46,6 @@ type stack struct {
 	seen        nameSet
 	serial      uint64
 	activePeak  int
-	head        uint32
 	defaultHead uint32
 	// noNamespace is the symbol of no namespace. elementNamespace is the
 	// namespace symbol of the element resolveElement last resolved and
@@ -58,7 +53,6 @@ type stack struct {
 	// admitted. Zero in either stands for a symbol the stack does not hold.
 	noNamespace      uint32
 	elementNamespace uint32
-	persistent       bool
 }
 
 // setSymbols attaches symbols to bindings appended from here on. The caller
@@ -80,13 +74,13 @@ func (s *stack) namespaceSymbol(uri string) uint32 {
 // frame identifies one admitted namespace frame. Its fields are intentionally
 // opaque so callers cannot synthesize ownership of a live frame.
 type frame struct {
-	store  *contextStore
+	store  *bindingStore
 	serial uint64
 }
 
 // Handle is an opaque capability for one admitted element. Only Reader.Start
 // can create a valid handle; Reader validates ownership and top-of-stack
-// position before any end or abort operation.
+// position before any end operation.
 type Handle struct {
 	frame frame
 }
@@ -96,22 +90,15 @@ func (f frame) IsZero() bool {
 	return f.store == nil && f.serial == 0
 }
 
-// LexicalName is an XML name before namespace expansion.
-type LexicalName struct {
+// lexicalName is an XML name before namespace expansion.
+type lexicalName struct {
 	Prefix string
 	Local  string
 }
 
-// Context is an immutable namespace projection retained beyond stack mutation.
-type Context struct {
-	store       *contextStore
-	head        uint32
-	defaultHead uint32
-}
-
-// Lexical converts the repository's lexical xml.Name spelling to an explicit name.
-func Lexical(name xml.Name) LexicalName {
-	return LexicalName{Prefix: name.Space, Local: name.Local}
+// lexicalOf converts the repository's lexical xml.Name spelling to an explicit name.
+func lexicalOf(name xml.Name) lexicalName {
+	return lexicalName{Prefix: name.Space, Local: name.Local}
 }
 
 // StartStream atomically admits a borrowed stream start element. On success it
@@ -123,30 +110,30 @@ func (s *stack) StartStream(start *StartElement, values *cache) (frame, xml.Name
 	if start == nil {
 		return frame{}, xml.Name{}, errors.New("nil XML start element")
 	}
-	lexical := Lexical(start.Name)
-	mark, previous := s.beginAdmission()
+	lexical := lexicalOf(start.Name)
+	mark := s.beginAdmission()
 	for i := range start.Attr {
 		attr := &start.Attr[i]
-		if !IsLexicalNamespaceName(attr.Name) {
+		if !isLexicalNamespaceName(attr.Name) {
 			continue
 		}
 		if err := s.appendStreamBinding(attr, values); err != nil {
-			return s.abortAdmission(mark, previous, err)
+			return s.abortAdmission(mark, err)
 		}
 	}
 	element, err := s.resolveElement(lexical)
 	if err != nil {
-		return s.abortAdmission(mark, previous, err)
+		return s.abortAdmission(mark, err)
 	}
 	resolved := s.prepareAttributeAdmission(len(start.Attr))
 	for i := range start.Attr {
 		name, err := s.resolveStreamAttribute(start.Attr[i].Name)
 		if err != nil {
-			return s.abortAdmission(mark, previous, err)
+			return s.abortAdmission(mark, err)
 		}
 		resolved[i] = name
 	}
-	admitted := s.commitAdmission(mark, previous, lexical)
+	admitted := s.commitAdmission(mark, lexical)
 	replaceStreamAttributeNames(start, resolved)
 	s.clearAttributeAdmission()
 	return admitted, element, nil
@@ -177,8 +164,8 @@ func (s *stack) resolveStreamAttribute(lexical xml.Name) (xml.Name, error) {
 	return name, nil
 }
 
-func (s *stack) abortAdmission(mark int, previous uint32, err error) (frame, xml.Name, error) {
-	s.rollbackAdmission(mark, previous)
+func (s *stack) abortAdmission(mark int, err error) (frame, xml.Name, error) {
+	s.rollbackAdmission(mark)
 	return frame{}, xml.Name{}, err
 }
 
@@ -187,7 +174,7 @@ func (s *stack) abortAdmission(mark int, previous uint32, err error) (frame, xml
 // stack to mutate before this call. Keeping that proof at the Reader boundary
 // preserves its invalid-frame error classification without checking ownership
 // twice.
-func (s *stack) matchClosingName(current *stackFrame, end LexicalName) error {
+func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
 	if end == current.lexical {
 		return nil
 	}
@@ -195,15 +182,6 @@ func (s *stack) matchClosingName(current *stackFrame, end LexicalName) error {
 		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.Prefix))
 	}
 	return errors.New("end element " + quoteLexical(end) + " does not match start element " + quoteLexical(current.lexical))
-}
-
-// Abort releases the identified top frame without validating a closing name.
-func (s *stack) Abort(frame frame) error {
-	if _, err := s.ownedTop(frame); err != nil {
-		return err
-	}
-	s.pop()
-	return nil
 }
 
 func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
@@ -220,9 +198,9 @@ func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
 	return current, nil
 }
 
-func (s *stack) currentLexical() LexicalName {
+func (s *stack) currentLexical() lexicalName {
 	if len(s.frames) == 0 {
-		return LexicalName{}
+		return lexicalName{}
 	}
 	return s.frames[len(s.frames)-1].lexical
 }
@@ -231,12 +209,12 @@ func (s *stack) depth() int {
 	return len(s.frames)
 }
 
-func (s *stack) beginAdmission() (int, uint32) {
+func (s *stack) beginAdmission() int {
 	s.ensureStore()
-	return len(s.store.bindings), s.head
+	return len(s.store.bindings)
 }
 
-func (s *stack) commitAdmission(mark int, previous uint32, lexical LexicalName) frame {
+func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
 	s.serial++
 	if s.serial == 0 {
 		s.serial++
@@ -245,18 +223,16 @@ func (s *stack) commitAdmission(mark int, previous uint32, lexical LexicalName) 
 	s.frames = append(s.frames, stackFrame{
 		serial:      admitted.serial,
 		lexical:     lexical,
-		previous:    previous,
 		bindingMark: mark,
 		bindingEnd:  len(s.store.bindings),
 	})
 	return admitted
 }
 
-func (s *stack) rollbackAdmission(mark int, previous uint32) {
+func (s *stack) rollbackAdmission(mark int) {
 	s.restoreActiveBindings(mark, len(s.store.bindings))
 	clear(s.store.bindings[mark:])
 	s.store.bindings = s.store.bindings[:mark]
-	s.head = previous
 	s.clearAttributeAdmission()
 }
 
@@ -265,17 +241,14 @@ func (s *stack) pop() {
 	current := s.frames[i]
 	s.frames[i] = stackFrame{}
 	s.frames = s.frames[:i]
-	s.head = current.previous
 	s.restoreActiveBindings(current.bindingMark, current.bindingEnd)
-	if !s.persistent {
-		clear(s.store.bindings[current.bindingMark:])
-		s.store.bindings = s.store.bindings[:current.bindingMark]
-	}
+	clear(s.store.bindings[current.bindingMark:])
+	s.store.bindings = s.store.bindings[:current.bindingMark]
 }
 
 func (s *stack) ensureStore() {
 	if s.store == nil {
-		s.store = new(contextStore)
+		s.store = new(bindingStore)
 	}
 }
 
@@ -314,7 +287,7 @@ func (s *stack) clearAttributeAdmission() {
 	s.resolvedAttrs = s.resolvedAttrs[:0]
 }
 
-func (s *stack) resolveElement(lexical LexicalName) (xml.Name, error) {
+func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
 	uri, symbol, ok := s.resolvePrefix(lexical.Prefix)
 	if !ok {
 		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.Prefix))
@@ -324,7 +297,7 @@ func (s *stack) resolveElement(lexical LexicalName) (xml.Name, error) {
 }
 
 func (s *stack) resolveAttribute(name xml.Name) (xml.Name, error) {
-	if IsLexicalNamespaceName(name) {
+	if isLexicalNamespaceName(name) {
 		return expandedNamespaceName(name), nil
 	}
 	resolved, ok := s.resolveName(name, attributeName)
@@ -335,28 +308,11 @@ func (s *stack) resolveAttribute(name xml.Name) (xml.Name, error) {
 }
 
 // quoteLexical quotes prefix:local without allocating the full name first.
-func quoteLexical(name LexicalName) string {
+func quoteLexical(name lexicalName) string {
 	if name.Prefix == "" {
 		return diagnostictext.Quote(name.Local)
 	}
 	return diagnostictext.QuoteParts(name.Prefix, ":", name.Local)
-}
-
-// Context returns a constant-time immutable view of all active bindings. The
-// default-namespace head is captured with the chain head because lookup
-// resolves the empty prefix from it directly, so later shadowing cannot change
-// the captured resolution.
-func (s *stack) Context() Context {
-	if s.store == nil {
-		return Context{}
-	}
-	s.persistent = true
-	return Context{store: s.store, head: s.head, defaultHead: s.defaultHead}
-}
-
-// Lookup resolves a prefix in an immutable context.
-func (c Context) Lookup(prefix string) (string, bool) {
-	return lookup(c.store, c.head, c.defaultHead, prefix)
 }
 
 const nameSetLinearLimit = 16
@@ -418,14 +374,12 @@ func duplicateAttributeError(name xml.Name) error {
 }
 
 // Reset invalidates live frames and clears the stack while retaining bounded
-// private storage. A store published through Context is detached, never reused.
+// private storage.
 func (s *stack) Reset(maxRetainedCap int) {
 	s.frames = resetRetainedReferences(s.frames, maxRetainedCap)
 	s.resolvedAttrs = resetRetainedReferences(s.resolvedAttrs, maxRetainedCap)
 	s.seen.resetRetained(maxRetainedCap)
-	if s.persistent {
-		s.store = nil
-	} else if s.store != nil {
+	if s.store != nil {
 		s.store.bindings = resetRetainedReferences(s.store.bindings, maxRetainedCap)
 	}
 	if s.activePeak > maxRetainedCap {
@@ -433,10 +387,8 @@ func (s *stack) Reset(maxRetainedCap int) {
 	} else {
 		clear(s.active)
 	}
-	s.head = 0
 	s.defaultHead = 0
 	s.activePeak = 0
-	s.persistent = false
 }
 
 func resetRetainedReferences[T any](values []T, maxRetainedCap int) []T {
@@ -478,15 +430,14 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 	s.store.bindings = append(s.store.bindings, binding{
 		Prefix:       prefix,
 		URI:          uri,
-		Parent:       s.head,
 		PreviousSame: previousSame,
 		Symbol:       s.namespaceSymbol(uri),
 	})
-	s.head = uint32(len(s.store.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
+	head := uint32(len(s.store.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
 	if prefix == "" {
-		s.defaultHead = s.head
+		s.defaultHead = head
 	} else {
-		s.active[prefix] = s.head
+		s.active[prefix] = head
 		s.activePeak = max(s.activePeak, len(s.active))
 	}
 	return nil
@@ -541,29 +492,9 @@ func (s *stack) resolvePrefix(prefix string) (uri string, symbol uint32, ok bool
 	return "", 0, false
 }
 
-func lookup(store *contextStore, head, defaultHead uint32, prefix string) (string, bool) {
-	if prefix == vocab.XMLPrefix {
-		return vocab.XMLNamespaceURI, true
-	}
-	if prefix == "" {
-		if defaultHead != 0 {
-			return store.bindings[defaultHead-1].URI, true
-		}
-		return "", true
-	}
-	for head != 0 {
-		current := store.bindings[head-1]
-		if current.Prefix == prefix {
-			return current.URI, true
-		}
-		head = current.Parent
-	}
-	return "", false
-}
-
-// IsLexicalNamespaceName reports whether name uses the parser's lexical
+// isLexicalNamespaceName reports whether name uses the parser's lexical
 // sentinel for an xmlns declaration. It is valid before namespace expansion.
-func IsLexicalNamespaceName(name xml.Name) bool {
+func isLexicalNamespaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLNSPrefix || (name.Space == "" && name.Local == vocab.XMLNSPrefix)
 }
 

@@ -325,56 +325,6 @@ func (a *contentModelTableAudit) advance() error {
 	return nil
 }
 
-// complexContentExtendsBase reports whether derived's {content type}, its
-// variety and particle, is the one Structures §3.4.2 complex content clause
-// 3.2 gives an extension of base: any content over an empty base (3.2.2), and
-// otherwise the base variety (Derivation Valid (Extension) clause 1.4.3.2.2.1)
-// with the base particle itself (3.2.1) or a 1..1 sequence whose first
-// particle is the base particle (3.2.3).
-func complexContentExtendsBase(rt *schemaBuild, base, derived complexTypeMetadata) bool {
-	if base.ContentKind == contentEmpty {
-		return true
-	}
-	if derived.ContentKind != base.ContentKind {
-		return false
-	}
-	if derived.Content == base.Content {
-		return true
-	}
-	model, ok := contentModelByID(rt.Models, derived.Content)
-	if !ok || model.Kind != modelSequence || !model.Occurs.IsExactlyOne() || len(model.Particles) != 2 {
-		return false
-	}
-	first := model.Particles[0]
-	baseModel, ok := contentModelByID(rt.Models, base.Content)
-	if !ok {
-		return false
-	}
-	if baseModel.Kind == modelEmpty {
-		return first.Kind == particleModel && first.Occurs.IsExactlyOne() &&
-			validContentModelID(first.Model, len(rt.Models)) && emptySequence(rt.Models[first.Model])
-	}
-	return modelParticlePreservesBase(rt.Models, first, base.Content, baseModel)
-}
-
-func emptySequence(model contentModelNode) bool {
-	return model.Kind == modelSequence && model.Occurs.IsExactlyOne() && len(model.Particles) == 0
-}
-
-func modelParticlePreservesBase(models []contentModelNode, particle contentParticle, baseID contentModelID, base contentModelNode) bool {
-	if base.Occurs.IsExactlyOne() {
-		return particle == modelParticle(baseID, base.Occurs)
-	}
-	if particle.Kind != particleModel || particle.Occurs != base.Occurs || !validContentModelID(particle.Model, len(models)) {
-		return false
-	}
-	// CompileModelParticle moves the base occurrence onto the reference and
-	// retains its term in an exactly-one clone. Compare that term, not its ID.
-	normalized := models[particle.Model]
-	return normalized.Occurs.IsExactlyOne() && normalized.Kind == base.Kind &&
-		slices.Equal(normalized.Particles, base.Particles)
-}
-
 func spendContentModelWork(work contentModelWork) error {
 	if err := requireContentModelWork(work); err != nil {
 		return err

@@ -17,10 +17,9 @@ type enumerationSubject struct {
 }
 
 func enumerationSubjects() []enumerationSubject {
-	derived := func(base TypeID, primitive PrimitiveKind, whitespace WhitespaceMode) func([]LiteralSpec) TypeSpec {
+	derived := func(base TypeID) func([]LiteralSpec) TypeSpec {
 		return func(literals []LiteralSpec) TypeSpec {
 			return TypeSpec{
-				Variety: Atomic, Primitive: primitive, Whitespace: whitespace,
 				Base: base, ListItem: NoType,
 				Facets: FacetSpec{Enumeration: literals},
 			}
@@ -29,9 +28,9 @@ func enumerationSubjects() []enumerationSubject {
 	anyURI, _ := builtinTypeID("anyURI")
 	return []enumerationSubject{
 		{name: "string_preserve", spec: testPreservedStringEnumeration, raw: true},
-		{name: "token", spec: derived(builtinToken, PrimitiveString, WhitespaceCollapse)},
-		{name: "normalizedString", spec: derived(builtinNormalizedString, PrimitiveString, WhitespaceReplace)},
-		{name: "anyURI", spec: derived(anyURI, PrimitiveAnyURI, WhitespaceCollapse)},
+		{name: "token", spec: derived(builtinToken)},
+		{name: "normalizedString", spec: derived(builtinNormalizedString)},
+		{name: "anyURI", spec: derived(anyURI)},
 		{name: "string_maxlen", spec: func(literals []LiteralSpec) TypeSpec {
 			spec := testPreservedStringEnumeration(literals)
 			spec.Facets.MaxLength = CardinalityFacet{Value: 64, Present: true}
@@ -42,9 +41,7 @@ func enumerationSubjects() []enumerationSubject {
 
 func testPreservedStringEnumeration(literals []LiteralSpec) TypeSpec {
 	return TypeSpec{
-		Variety: Atomic, Primitive: PrimitiveString,
-		Whitespace: WhitespacePreserve, WhitespacePresent: true,
-		Base: NoType, ListItem: NoType,
+		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 		Facets: FacetSpec{Enumeration: literals},
 	}
 }
@@ -61,7 +58,7 @@ func testEnumerationChain(t *testing.T, specs ...TypeSpec) (*Program, []TypeID) 
 			t.Fatalf("Reserve() error = %v", err)
 		}
 		if i > 0 {
-			spec.Base = ids[i-1]
+			spec = TypeSpec{Base: ids[i-1], ListItem: NoType, Facets: spec.Facets}
 		}
 		if err := builder.Complete(id, spec); err != nil {
 			t.Fatalf("Complete(type %d) error = %v", i, err)
@@ -261,9 +258,8 @@ func TestEnumerationMixedKindUnionGroups(t *testing.T) {
 	nmtokens, _ := builtinTypeID("NMTOKENS")
 	union := func(members ...TypeID) TypeSpec {
 		return TypeSpec{
-			Variety: Union, Primitive: PrimitiveString, Union: members,
-			Whitespace: WhitespaceCollapse, WhitespacePresent: true,
-			Base: NoType, ListItem: NoType,
+			Union: members,
+			Base:  NoType, ListItem: NoType,
 		}
 	}
 	type membership = enumerationMembership
@@ -374,7 +370,9 @@ func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
 					t.Fatalf("Reserve() error = %v", err)
 				}
 				spec := testPreservedStringEnumeration(testStringLiteralSpecs(literals))
-				spec.Base = base
+				if base != NoType {
+					spec.Base = base
+				}
 				if err := builder.Complete(id, spec); err != nil {
 					t.Fatal(err)
 				}

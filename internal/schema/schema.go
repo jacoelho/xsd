@@ -207,15 +207,6 @@ func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
 	return rt.typeWork.spend(steps)
 }
 
-// SimpleTypeFinal returns compiler-owned simple-type final constraints.
-func (rt *schemaBuild) SimpleTypeFinal(id SimpleTypeID) (DerivationMask, bool) {
-	st, ok := usableSimpleType(rt.SimpleTypes, id)
-	if !ok {
-		return 0, false
-	}
-	return st.Final, true
-}
-
 // SimpleTypeDerivation returns the derivation of the simple type id, and
 // false for a missing type, which derives from nothing. An id outside the
 // build, or a type the value builder has not completed, is a build defect.

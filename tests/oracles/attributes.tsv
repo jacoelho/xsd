@@ -2280,6 +2280,153 @@ project/attributes/continuation-wildcard18-strict-strict-wider	schema	dotnet	sch
 project/attributes/continuation-wildcard18-strict-strict-wider	schema	libxml2	schema-invalid	schema.xsd:1: element complexType: Schemas parser error : complex type 'R': The attribute wildcard is not a valid subset of the wildcard in the base complex type definition 'B'.␊WXS schema schema.xsd failed to compile
 project/attributes/continuation-wildcard18-strict-strict-wider	schema	xerces	schema-invalid	schema.xsd:1:295: derivation-ok-restriction.4.2: Error for type 'R'. The wildcard in the derivation is not a valid wildcard subset of the one in the base.
 project/attributes/continuation-wildcard18-strict-strict-wider	schema	xmlschema	schema-invalid	Attribute wildcard is not a restriction of the base wildcard:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="R"><xs:complexContent><xs:restriction base="B"><xs:anyAttribute namespace="urn:u urn:v" processContents="strict" /></xs:restriction></xs:complexContent></xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: schema.xsd
+project/attributes/empty-start-tag-attribute-uses	default-omitted	dotnet	valid	
+project/attributes/empty-start-tag-attribute-uses	default-omitted	libxml2	valid	
+project/attributes/empty-start-tag-attribute-uses	default-omitted	xerces	valid	
+project/attributes/empty-start-tag-attribute-uses	default-omitted	xmlschema	valid	
+project/attributes/empty-start-tag-attribute-uses	fixed-omitted	dotnet	valid	
+project/attributes/empty-start-tag-attribute-uses	fixed-omitted	libxml2	valid	
+project/attributes/empty-start-tag-attribute-uses	fixed-omitted	xerces	valid	
+project/attributes/empty-start-tag-attribute-uses	fixed-omitted	xmlschema	valid	
+project/attributes/empty-start-tag-attribute-uses	ordinary-empty	dotnet	valid	
+project/attributes/empty-start-tag-attribute-uses	ordinary-empty	libxml2	valid	
+project/attributes/empty-start-tag-attribute-uses	ordinary-empty	xerces	valid	
+project/attributes/empty-start-tag-attribute-uses	ordinary-empty	xmlschema	valid	
+project/attributes/empty-start-tag-attribute-uses	required-missing	dotnet	invalid	required-missing.xml:1:2: The required attribute 'value' is missing.
+project/attributes/empty-start-tag-attribute-uses	required-missing	libxml2	invalid	required-missing.xml:1: element required: Schemas validity error : Element 'required': The attribute 'value' is required but missing.
+project/attributes/empty-start-tag-attribute-uses	required-missing	xerces	invalid	required-missing.xml:1:12: cvc-complex-type.4: Attribute 'value' must appear on element 'required'.
+project/attributes/empty-start-tag-attribute-uses	required-missing	xmlschema	invalid	line None: missing required attribute 'value' (path /required)
+project/attributes/empty-start-tag-attribute-uses	schema	dotnet	schema-valid	
+project/attributes/empty-start-tag-attribute-uses	schema	libxml2	schema-valid	
+project/attributes/empty-start-tag-attribute-uses	schema	xerces	schema-valid	
+project/attributes/empty-start-tag-attribute-uses	schema	xmlschema	schema-valid	
+project/attributes/empty-start-tag-attribute-uses	wildcard-empty	dotnet	valid	
+project/attributes/empty-start-tag-attribute-uses	wildcard-empty	libxml2	valid	
+project/attributes/empty-start-tag-attribute-uses	wildcard-empty	xerces	valid	
+project/attributes/empty-start-tag-attribute-uses	wildcard-empty	xmlschema	valid	
+project/attributes/fixed-duration-value-space/declaration-reference	equal-value	dotnet	valid	
+project/attributes/fixed-duration-value-space/declaration-reference	equal-value	libxml2	valid	
+project/attributes/fixed-duration-value-space/declaration-reference	equal-value	xerces	valid	
+project/attributes/fixed-duration-value-space/declaration-reference	equal-value	xmlschema	valid	
+project/attributes/fixed-duration-value-space/declaration-reference	schema	dotnet	schema-valid	
+project/attributes/fixed-duration-value-space/declaration-reference	schema	libxml2	schema-valid	
+project/attributes/fixed-duration-value-space/declaration-reference	schema	xerces	schema-valid	
+project/attributes/fixed-duration-value-space/declaration-reference	schema	xmlschema	schema-valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	equal-value	dotnet	valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	equal-value	libxml2	valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	equal-value	xerces	valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	equal-value	xmlschema	valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	schema	dotnet	schema-valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	schema	libxml2	schema-valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	schema	xerces	schema-valid	
+project/attributes/fixed-duration-value-space/declaration-reference-with-unique-field	schema	xmlschema	schema-valid	
+project/attributes/fixed-duration-value-space/group-and-extension	equal-value	dotnet	valid	
+project/attributes/fixed-duration-value-space/group-and-extension	equal-value	libxml2	valid	
+project/attributes/fixed-duration-value-space/group-and-extension	equal-value	xerces	valid	
+project/attributes/fixed-duration-value-space/group-and-extension	equal-value	xmlschema	valid	
+project/attributes/fixed-duration-value-space/group-and-extension	schema	dotnet	schema-valid	
+project/attributes/fixed-duration-value-space/group-and-extension	schema	libxml2	schema-valid	
+project/attributes/fixed-duration-value-space/group-and-extension	schema	xerces	schema-valid	
+project/attributes/fixed-duration-value-space/group-and-extension	schema	xmlschema	schema-valid	
+project/attributes/fixed-duration-value-space/local-use	equal-value	dotnet	valid	
+project/attributes/fixed-duration-value-space/local-use	equal-value	libxml2	valid	
+project/attributes/fixed-duration-value-space/local-use	equal-value	xerces	valid	
+project/attributes/fixed-duration-value-space/local-use	equal-value	xmlschema	valid	
+project/attributes/fixed-duration-value-space/local-use	schema	dotnet	schema-valid	
+project/attributes/fixed-duration-value-space/local-use	schema	libxml2	schema-valid	
+project/attributes/fixed-duration-value-space/local-use	schema	xerces	schema-valid	
+project/attributes/fixed-duration-value-space/local-use	schema	xmlschema	schema-valid	
+project/attributes/fixed-duration-value-space/reference-use-fixed	equal-value	dotnet	valid	
+project/attributes/fixed-duration-value-space/reference-use-fixed	equal-value	libxml2	valid	warning: Unimplemented block at ../../xmlschemas.c:25929
+project/attributes/fixed-duration-value-space/reference-use-fixed	equal-value	xerces	valid	
+project/attributes/fixed-duration-value-space/reference-use-fixed	schema	dotnet	schema-valid	
+project/attributes/fixed-duration-value-space/reference-use-fixed	schema	libxml2	schema-valid	
+project/attributes/fixed-duration-value-space/reference-use-fixed	schema	xerces	schema-valid	
+project/attributes/fixed-duration-value-space/reference-use-fixed	schema	xmlschema	schema-invalid	referenced attribute has a different fixed value 'P1Y':␊␊Schema component:␊␊  <xs:attribute xmlns:xs="http://www.w3.org/2001/XMLSchema" ref="t:v" fixed="P12M" />␊␊Path: /xs:schema/xs:element/xs:complexType/xs:attribute␊␊Schema URL: reference-use-fixed.xsd
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	equal-value	dotnet	valid	
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	equal-value	libxml2	valid	
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	equal-value	xerces	valid	
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	equal-value	xmlschema	valid	
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	schema	dotnet	schema-valid	
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	schema	libxml2	schema-valid	
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	schema	xerces	schema-valid	
+project/attributes/fixed-duration-value-space/strict-wildcard-with-unique-field	schema	xmlschema	schema-valid	
+project/attributes/fixed-qualified-value-policy	mixed-list-compatibility	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	mixed-list-compatibility	xmlschema	valid	
+project/attributes/fixed-qualified-value-policy	mixed-list-order	dotnet	invalid	mixed-list-order.xml:1:29: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-qualified-value-policy	mixed-list-order	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n 1' (path /mixed-list)
+project/attributes/fixed-qualified-value-policy	notation-equivalent-prefix	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	notation-equivalent-prefix	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n' (path /n)
+project/attributes/fixed-qualified-value-policy	notation-list-aliases	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	notation-list-aliases	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n p:m' (path /ln)
+project/attributes/fixed-qualified-value-policy	notation-list-order	dotnet	invalid	notation-list-order.xml:1:21: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-qualified-value-policy	notation-list-order	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n p:m' (path /ln)
+project/attributes/fixed-qualified-value-policy	notation-other-enumerated-local	dotnet	invalid	notation-other-enumerated-local.xml:1:20: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-qualified-value-policy	notation-other-enumerated-local	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n' (path /n)
+project/attributes/fixed-qualified-value-policy	notation-other-enumerated-namespace	dotnet	invalid	notation-other-enumerated-namespace.xml:1:20: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-qualified-value-policy	notation-other-enumerated-namespace	xmlschema	valid	
+project/attributes/fixed-qualified-value-policy	notation-same-spelling	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	notation-same-spelling	xmlschema	valid	
+project/attributes/fixed-qualified-value-policy	numeric-member-alias	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	numeric-member-alias	xmlschema	valid	
+project/attributes/fixed-qualified-value-policy	numeric-member-canonical	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	numeric-member-canonical	xmlschema	valid	
+project/attributes/fixed-qualified-value-policy	qname-list-aliases	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	qname-list-aliases	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n p:m' (path /lq)
+project/attributes/fixed-qualified-value-policy	qname-list-order	dotnet	invalid	qname-list-order.xml:1:21: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-qualified-value-policy	qname-list-order	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n p:m' (path /lq)
+project/attributes/fixed-qualified-value-policy	rejected-qname-then-string	dotnet	invalid	rejected-qname-then-string.xml:1:11: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-qualified-value-policy	rejected-qname-then-string	xmlschema	valid	
+project/attributes/fixed-qualified-value-policy	schema	dotnet	schema-valid	
+project/attributes/fixed-qualified-value-policy	schema	libxml2	blocked	xmllint --schema accepts one schema root; 3 given
+project/attributes/fixed-qualified-value-policy	schema	xerces	schema-invalid	qualified-fixed.xsd:4:91: src-resolve: Cannot resolve the name 'p:n' to a(n) 'notation' component.
+project/attributes/fixed-qualified-value-policy	schema	xmlschema	schema-valid	
+project/attributes/fixed-qualified-value-policy	selected-qname-member	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	selected-qname-member	xmlschema	valid	
+project/attributes/fixed-qualified-value-policy	selected-string-distinguishes-spelling	dotnet	invalid	selected-string-distinguishes-spelling.xml:1:25: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-qualified-value-policy	selected-string-distinguishes-spelling	xmlschema	invalid	line None: attribute 'v' has a fixed value 'p:n' (path /string)
+project/attributes/fixed-qualified-value-policy	selected-string-ignores-prefix-binding	dotnet	valid	
+project/attributes/fixed-qualified-value-policy	selected-string-ignores-prefix-binding	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	alias-after-collapse	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	alias-after-collapse	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	alias-after-collapse	xerces	valid	
+project/attributes/fixed-use-lexical-variants	alias-after-collapse	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	alias-through-character-reference	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	alias-through-character-reference	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	alias-through-character-reference	xerces	valid	
+project/attributes/fixed-use-lexical-variants	alias-through-character-reference	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	canonical-after-collapse	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	canonical-after-collapse	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	canonical-after-collapse	xerces	valid	
+project/attributes/fixed-use-lexical-variants	canonical-after-collapse	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference	xerces	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference-whitespace	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference-whitespace	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference-whitespace	xerces	valid	
+project/attributes/fixed-use-lexical-variants	canonical-character-reference-whitespace	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	declaration-typed-alias	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	declaration-typed-alias	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	declaration-typed-alias	xerces	valid	
+project/attributes/fixed-use-lexical-variants	declaration-typed-alias	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	declaration-zero-aliases	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	declaration-zero-aliases	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	declaration-zero-aliases	xerces	valid	
+project/attributes/fixed-use-lexical-variants	declaration-zero-aliases	xmlschema	valid	
+project/attributes/fixed-use-lexical-variants	schema	dotnet	schema-valid	
+project/attributes/fixed-use-lexical-variants	schema	libxml2	schema-valid	
+project/attributes/fixed-use-lexical-variants	schema	xerces	schema-valid	
+project/attributes/fixed-use-lexical-variants	schema	xmlschema	schema-valid	
+project/attributes/fixed-use-lexical-variants	string-preserves-whitespace	dotnet	invalid	string-preserves-whitespace.xml:1:9: The value of the 'v' attribute does not equal its fixed value.
+project/attributes/fixed-use-lexical-variants	string-preserves-whitespace	libxml2	invalid	string-preserves-whitespace.xml:1: element string: Schemas validity error : Element 'string', attribute 'v': The value ' x ' does not match the fixed value constraint 'x'.
+project/attributes/fixed-use-lexical-variants	string-preserves-whitespace	xerces	invalid	string-preserves-whitespace.xml:1:18: cvc-complex-type.3.1: Value ' x ' of attribute 'v' of element 'string' is not valid with respect to the corresponding attribute use. Attribute 'v' has a fixed value of 'x'.
+project/attributes/fixed-use-lexical-variants	string-preserves-whitespace	xmlschema	invalid	line None: attribute 'v' has a fixed value 'x' (path /string)
+project/attributes/fixed-use-lexical-variants	wildcard-declaration-typed-alias	dotnet	valid	
+project/attributes/fixed-use-lexical-variants	wildcard-declaration-typed-alias	libxml2	valid	
+project/attributes/fixed-use-lexical-variants	wildcard-declaration-typed-alias	xerces	valid	
+project/attributes/fixed-use-lexical-variants	wildcard-declaration-typed-alias	xmlschema	valid	
 project/attributes/fixed-value-space-attribute-reference/decimal-different	schema	dotnet	schema-invalid	decimal-different.xsd:4:6: The fixed value constraint on the 'a' attribute reference must match the fixed value constraint on the declaration.
 project/attributes/fixed-value-space-attribute-reference/decimal-different	schema	libxml2	schema-valid	
 project/attributes/fixed-value-space-attribute-reference/decimal-different	schema	xerces	schema-invalid	decimal-different.xsd:4:40: au-props-correct.2: In the attribute declaration of 'a', a fixed value of '1.0' was specified. So if the attribute use referring to 'a' also has a {value constraint}, it must be fixed and its value must be '1.0'.
@@ -3009,6 +3156,70 @@ project/attributes/wildcard-id-declared-strict	schema	dotnet	schema-valid
 project/attributes/wildcard-id-declared-strict	schema	libxml2	schema-valid	
 project/attributes/wildcard-id-declared-strict	schema	xerces	schema-valid	
 project/attributes/wildcard-id-declared-strict	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	schema	dotnet	schema-valid	
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	wildcard-attribute	dotnet	valid	
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	wildcard-attribute	xerces	invalid	wildcard-attribute.xml:1:14: cvc-complex-type.5.2: In element 'root', attribute 'b' is a Wild ID. But there is already an attribute 'a' derived from ID among the {attribute uses}.
+project/attributes/wildcard-id-effective-uses/declared-union-carries-id	wildcard-attribute	xmlschema	valid	
+project/attributes/wildcard-id-effective-uses/derived-declared-id	schema	dotnet	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-declared-id	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-declared-id	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-declared-id	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-declared-id	wildcard-attribute	dotnet	invalid	wildcard-attribute.xml:1:7: It is an error if there is a member of the attribute uses of a type definition with type xs:ID or derived from xs:ID and another attribute with type xs:ID matches an attribute wildcard.
+project/attributes/wildcard-id-effective-uses/derived-declared-id	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/derived-declared-id	wildcard-attribute	xerces	invalid	wildcard-attribute.xml:1:14: cvc-complex-type.5.2: In element 'root', attribute 'b' is a Wild ID. But there is already an attribute 'a' derived from ID among the {attribute uses}.
+project/attributes/wildcard-id-effective-uses/derived-declared-id	wildcard-attribute	xmlschema	valid	
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	schema	dotnet	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	wildcard-attribute	dotnet	invalid	wildcard-attribute.xml:1:7: It is an error if there is a member of the attribute uses of a type definition with type xs:ID or derived from xs:ID and another attribute with type xs:ID matches an attribute wildcard.
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	wildcard-attribute	xerces	invalid	wildcard-attribute.xml:1:14: cvc-complex-type.5.2: In element 'root', attribute 'b' is a Wild ID. But there is already an attribute 'a' derived from ID among the {attribute uses}.
+project/attributes/wildcard-id-effective-uses/derived-wildcard-id	wildcard-attribute	xmlschema	valid	
+project/attributes/wildcard-id-effective-uses/group-reference	schema	dotnet	schema-valid	
+project/attributes/wildcard-id-effective-uses/group-reference	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/group-reference	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/group-reference	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/group-reference	wildcard-attribute	dotnet	invalid	wildcard-attribute.xml:1:7: It is an error if there is a member of the attribute uses of a type definition with type xs:ID or derived from xs:ID and another attribute with type xs:ID matches an attribute wildcard.
+project/attributes/wildcard-id-effective-uses/group-reference	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/group-reference	wildcard-attribute	xerces	invalid	wildcard-attribute.xml:1:14: cvc-complex-type.5.2: In element 'root', attribute 'b' is a Wild ID. But there is already an attribute 'a' derived from ID among the {attribute uses}.
+project/attributes/wildcard-id-effective-uses/group-reference	wildcard-attribute	xmlschema	valid	
+project/attributes/wildcard-id-effective-uses/inherited-use	schema	dotnet	schema-valid	
+project/attributes/wildcard-id-effective-uses/inherited-use	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/inherited-use	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/inherited-use	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/inherited-use	wildcard-attribute	dotnet	invalid	wildcard-attribute.xml:1:7: It is an error if there is a member of the attribute uses of a type definition with type xs:ID or derived from xs:ID and another attribute with type xs:ID matches an attribute wildcard.
+project/attributes/wildcard-id-effective-uses/inherited-use	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/inherited-use	wildcard-attribute	xerces	invalid	wildcard-attribute.xml:1:14: cvc-complex-type.5.2: In element 'root', attribute 'b' is a Wild ID. But there is already an attribute 'a' derived from ID among the {attribute uses}.
+project/attributes/wildcard-id-effective-uses/inherited-use	wildcard-attribute	xmlschema	valid	
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	schema	dotnet	schema-valid	warning: schema.xsd:6:210: The 'a' attribute is ignored, because the value of 'prohibited' for attribute use only prevents inheritance of an identically named attribute from the base type definition.
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	wildcard-attribute	dotnet	valid	
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	wildcard-attribute	xerces	valid	
+project/attributes/wildcard-id-effective-uses/prohibited-source-has-no-use	wildcard-attribute	xmlschema	valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	schema	dotnet	schema-valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	wildcard-attribute	dotnet	valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	wildcard-attribute	xerces	valid	
+project/attributes/wildcard-id-effective-uses/restriction-removes-use	wildcard-attribute	xmlschema	valid	
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	schema	dotnet	schema-valid	
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	schema	libxml2	schema-valid	
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	schema	xerces	schema-valid	
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	schema	xmlschema	schema-valid	
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	wildcard-attribute	dotnet	valid	
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	wildcard-attribute	libxml2	valid	
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	wildcard-attribute	xerces	invalid	wildcard-attribute.xml:1:14: cvc-complex-type.5.2: In element 'root', attribute 'b' is a Wild ID. But there is already an attribute 'a' derived from ID among the {attribute uses}.
+project/attributes/wildcard-id-effective-uses/wildcard-union-carries-id	wildcard-attribute	xmlschema	valid	
 project/attributes/wildcard-id-use-order	declared-only	dotnet	valid	
 project/attributes/wildcard-id-use-order	declared-only	libxml2	valid	
 project/attributes/wildcard-id-use-order	declared-only	xerces	valid	
@@ -3033,3 +3244,35 @@ project/attributes/wildcard-id-use-order	schema	dotnet	schema-valid
 project/attributes/wildcard-id-use-order	schema	libxml2	schema-valid	
 project/attributes/wildcard-id-use-order	schema	xerces	schema-valid	
 project/attributes/wildcard-id-use-order	schema	xmlschema	schema-valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-declared-in-target-namespace	dotnet	valid	warning: local-declared-in-target-namespace.xml:1:42: Could not find schema information for the attribute 'code'.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-declared-in-target-namespace	libxml2	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-declared-in-target-namespace	xerces	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-declared-in-target-namespace	xmlschema	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-refuses-target-namespace	dotnet	invalid	local-refuses-target-namespace.xml:1:42: The 'urn:a:code' attribute is not allowed.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-refuses-target-namespace	libxml2	invalid	local-refuses-target-namespace.xml:1: element local: Schemas validity error : Element '{urn:a}local', attribute '{urn:a}code': The attribute '{urn:a}code' is not allowed.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-refuses-target-namespace	xerces	invalid	local-refuses-target-namespace.xml:1:54: cvc-complex-type.3.2.2: Attribute 'a:code' is not allowed to appear in element 'a:local'.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-refuses-target-namespace	xmlschema	invalid	line None: attribute '{urn:a}code' not allowed (path /a:local)
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-unknown	dotnet	valid	warning: local-unknown.xml:1:42: Could not find schema information for the attribute 'unknown'.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-unknown	libxml2	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-unknown	xerces	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	local-unknown	xmlschema	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-declared-in-target-namespace	dotnet	valid	warning: other-declared-in-target-namespace.xml:1:42: Could not find schema information for the attribute 'urn:b:code'.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-declared-in-target-namespace	libxml2	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-declared-in-target-namespace	xerces	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-declared-in-target-namespace	xmlschema	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-unknown	dotnet	valid	warning: other-unknown.xml:1:42: Could not find schema information for the attribute 'urn:b:unknown'.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-unknown	libxml2	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-unknown	xerces	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	other-unknown	xmlschema	valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	schema	dotnet	schema-valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	schema	libxml2	schema-valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	schema	xerces	schema-valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	schema	xmlschema	schema-valid	
+project/attributes/wildcard-lax-name-declared-in-another-namespace	strict-declared-takes-type	dotnet	invalid	strict-declared-takes-type.xml:1:43: The 'urn:a:code' attribute is invalid - The value 'x' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:int' - The string 'x' is not a valid Int32 value.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	strict-declared-takes-type	libxml2	invalid	strict-declared-takes-type.xml:1: element strict: Schemas validity error : Element '{urn:a}strict', attribute '{urn:a}code': 'x' is not a valid value of the atomic type 'xs:int'.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	strict-declared-takes-type	xerces	invalid	strict-declared-takes-type.xml:1:55: cvc-datatype-valid.1.2.1: 'x' is not a valid value for 'integer'.
+project/attributes/wildcard-lax-name-declared-in-another-namespace	strict-declared-takes-type	xmlschema	invalid	line None: attribute a:code='x': invalid literal for int() with base 10: 'x' (path /a:strict)
+project/attributes/xml-reference-without-import-implicit-prefix	schema	dotnet	schema-valid	warning: schema.xsd:2:44: Namespace 'http://www.w3.org/XML/1998/namespace' is not available to be referenced in this schema.
+project/attributes/xml-reference-without-import-implicit-prefix	schema	libxml2	blocked	xmllint --schema accepts one schema root; 2 given
+project/attributes/xml-reference-without-import-implicit-prefix	schema	xerces	schema-invalid	schema.xsd:2:73: src-resolve.4.2: Error resolving component 'xml:lang'. It was detected that 'xml:lang' is in namespace 'http://www.w3.org/XML/1998/namespace', but components from this namespace are not referenceable from schema document 'schema.xsd'. If this is the incorrect namespace, perhaps the prefix of 'xml:lang' needs to be changed. If this is the correct namespace, then an appropriate 'import' tag should be added to 'schema.xsd'.
+project/attributes/xml-reference-without-import-implicit-prefix	schema	xmlschema	schema-invalid	the QName 'xml:lang' is mapped to the namespace 'http://www.w3.org/XML/1998/namespace', but this namespace has not an xs:import statement in the schema:␊␊Schema component:␊␊  <xs:attribute xmlns:xs="http://www.w3.org/2001/XMLSchema" ref="xml:lang" />␊␊Path: /xs:schema/xs:element/xs:complexType/xs:attribute␊␊Schema URL: schema.xsd

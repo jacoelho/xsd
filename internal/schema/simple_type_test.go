@@ -17,10 +17,7 @@ func TestMissingSimpleType(t *testing.T) {
 	if got.decl != (simpleType{Name: name, Missing: true}) {
 		t.Fatalf("missingSimpleType().decl = %+v", got.decl)
 	}
-	if got.spec.Variety != value.Atomic ||
-		got.spec.Primitive != value.PrimitiveString ||
-		got.spec.Whitespace != value.WhitespaceCollapse ||
-		!got.spec.WhitespacePresent ||
+	if got.spec.Facets.Whitespace != (value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}) ||
 		got.spec.Base != value.BuiltinType(value.PrimitiveString) || got.spec.ListItem != value.NoType {
 		t.Fatalf("missingSimpleType().spec = %+v", got.spec)
 	}
@@ -91,24 +88,6 @@ func TestSimpleTypeByID(t *testing.T) {
 		if ok || got != nil {
 			t.Fatalf("SimpleTypeByID(%d) = %+v, %v; want nil, false", id, got, ok)
 		}
-	}
-}
-
-func TestUsableSimpleTypeRejectsMissingSentinel(t *testing.T) {
-	t.Parallel()
-
-	types := []simpleType{
-		{Name: QName{Local: 1}},
-		missingSimpleType(QName{Local: 2}).decl,
-	}
-	if got, ok := usableSimpleType(types, 0); !ok || got.Name != types[0].Name {
-		t.Fatalf("UsableSimpleType(valid) = %+v, %v; want type 0, true", got, ok)
-	}
-	if got, ok := usableSimpleType(types, 1); ok || got != nil {
-		t.Fatalf("UsableSimpleType(missing) = %+v, %v; want nil, false", got, ok)
-	}
-	if got, ok := usableSimpleType(types, NoSimpleType); ok || got != nil {
-		t.Fatalf("UsableSimpleType(invalid) = %+v, %v; want nil, false", got, ok)
 	}
 }
 

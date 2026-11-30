@@ -31,7 +31,7 @@ func TestAttributeUseCompilationNormalMode(t *testing.T) {
 	t.Run("appends new use", func(t *testing.T) {
 		t.Parallel()
 
-		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, NoWildcard, attributeMergeDirect)
+		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, NoWildcard, derivationKindNone)
 		if err := compilation.mergeUse(attributeUse{Name: first, Type: fixtureRoot}); err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func TestAttributeUseCompilationNormalMode(t *testing.T) {
 	t.Run("rejects duplicate use", func(t *testing.T) {
 		t.Parallel()
 
-		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, NoWildcard, attributeMergeDirect)
+		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, NoWildcard, derivationKindNone)
 		if err := compilation.mergeUse(attributeUse{Name: first, Type: fixtureRoot}); err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +75,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 		uses := []attributeUse{
 			{Name: first, Type: fixtureRoot, Required: true},
 		}
-		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, uses, NoWildcard, attributeMergeRestriction)
+		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, uses, NoWildcard, derivationKindRestriction)
 
 		err := compilation.mergeUse(attributeUse{Name: first, Type: fixtureRestriction, Required: true})
 		if err != nil {
@@ -96,7 +96,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 		uses := []attributeUse{
 			{Name: first, Type: fixtureRoot, Required: true},
 		}
-		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, uses, NoWildcard, attributeMergeRestriction)
+		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, uses, NoWildcard, derivationKindRestriction)
 
 		err := compilation.mergeUse(attributeUse{Name: first, Type: fixtureUnrelated})
 		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
@@ -109,7 +109,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 	t.Run("admits new use through inherited wildcard", func(t *testing.T) {
 		t.Parallel()
 
-		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, 1, attributeMergeRestriction)
+		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, 1, derivationKindRestriction)
 		err := compilation.mergeUse(attributeUse{Name: second, Type: fixtureRestriction})
 		if err != nil {
 			t.Fatalf("mergeUse() error = %v", err)
@@ -123,7 +123,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 	t.Run("rejects new use without inherited wildcard", func(t *testing.T) {
 		t.Parallel()
 
-		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, NoWildcard, attributeMergeRestriction)
+		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, NoWildcard, derivationKindRestriction)
 		err := compilation.mergeUse(attributeUse{Name: second, Type: fixtureRestriction})
 		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
 		if compilation.uses != nil {
@@ -134,7 +134,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 	t.Run("rejects new use outside inherited wildcard", func(t *testing.T) {
 		t.Parallel()
 
-		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, 1, attributeMergeRestriction)
+		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, 1, derivationKindRestriction)
 		err := compilation.mergeUse(attributeUse{Name: foreign, Type: fixtureRestriction})
 		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
 		if compilation.uses != nil {
@@ -149,10 +149,10 @@ func TestAttributeUseCompilationProhibitionPreservesExplicitUses(t *testing.T) {
 	name := QName{Namespace: 1, Local: 1}
 	rt := attributeUseMergeRuntime()
 	actual := attributeUse{Name: name, Type: fixtureRestriction}
-	for _, mode := range []attributeMergeMode{attributeMergeDirect, attributeMergeExtension, attributeMergeRestriction} {
+	for _, mode := range []derivationKind{derivationKindNone, derivationKindExtension, derivationKindRestriction} {
 		for _, prohibitFirst := range []bool{true, false} {
 			var inherited []attributeUse
-			if mode == attributeMergeRestriction {
+			if mode == derivationKindRestriction {
 				inherited = []attributeUse{{Name: name, Type: fixtureRoot}}
 			}
 			compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, inherited, NoWildcard, mode)
@@ -180,7 +180,7 @@ func TestAttributeUseCompilationRestrictionWorkFailureAllowsRetry(t *testing.T) 
 	c := &compiler{rt: *rt.build()}
 	exhausted := newWorkBudget(dependencyWorkBudget, 0)
 	c.rt.typeWork = &exhausted
-	compilation := newAttributeUseCompilation(nil, c, []attributeUse{{Name: name, Type: fixtureRoot, Required: true}}, NoWildcard, attributeMergeRestriction)
+	compilation := newAttributeUseCompilation(nil, c, []attributeUse{{Name: name, Type: fixtureRoot, Required: true}}, NoWildcard, derivationKindRestriction)
 
 	err := compilation.mergeUse(attributeUse{Name: name, Type: fixtureRestriction, Required: true})
 	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
@@ -220,7 +220,7 @@ func attributeUseMergeRuntime() compiledModelFixture {
 			0: {Kind: derivationKindNone},
 		},
 		wildcards: map[WildcardID]wildcardRuntime{
-			1: {Mode: WildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
+			1: {Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
 		},
 	}
 }

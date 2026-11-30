@@ -42,11 +42,7 @@ func builtinXSIAttributeType(local string) (SimpleTypeID, bool) {
 }
 
 func builtinSchemaLocationTypeSpec() value.TypeSpec {
-	return value.TypeSpec{
-		Variety: value.List, Primitive: value.PrimitiveString,
-		Whitespace: value.WhitespaceCollapse, WhitespacePresent: true,
-		Base: value.AnySimpleTypeID, ListItem: value.BuiltinType(value.PrimitiveAnyURI),
-	}
+	return value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)}
 }
 
 // builtinAnyTypeLocalName returns the fixed local name for xs:anyType.
@@ -57,7 +53,7 @@ func builtinAnyTypeLocalName() string {
 // builtinAnyTypeWildcard returns the lax ##any wildcard that xs:anyType uses
 // for both its attribute wildcard and its content particle.
 func builtinAnyTypeWildcard() wildcardRuntime {
-	return wildcardRuntime{Mode: WildcardAny, Process: ProcessLax}
+	return wildcardRuntime{Mode: wildcardAny, Process: ProcessLax}
 }
 
 // builtinAnyTypeWildcardShape reports whether w admits the elements or
@@ -70,11 +66,7 @@ func builtinAnyTypeWildcardShape(w wildcardRuntime) bool {
 // builtinAnyTypeAttributeUseSet returns the attribute-use set used by
 // xs:anyType.
 func builtinAnyTypeAttributeUseSet(wildcard WildcardID) attributeUseSet {
-	return attributeUseSet{
-		Wildcard:         wildcard,
-		WildcardBase:     NoWildcard,
-		WildcardDeclared: wildcard,
-	}
+	return attributeUseSet{Wildcard: wildcard}
 }
 
 // builtinAnyTypeContentModel returns the 1..1 sequence that is the

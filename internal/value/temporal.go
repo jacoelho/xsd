@@ -21,32 +21,32 @@ type xsdYear struct {
 	neg    bool
 }
 
-// DateValue is the value-space projection for xs:date values.
-type DateValue struct {
+// dateValue is the value-space projection for xs:date values.
+type dateValue struct {
 	point xsdDateTimePoint
 	hasTZ bool
 }
 
-// DateTimeValue is the value-space projection for xs:dateTime values.
-type DateTimeValue struct {
+// dateTimeValue is the value-space projection for xs:dateTime values.
+type dateTimeValue struct {
 	instant xsdDateTimePoint
 	hasTZ   bool
 }
 
-// TemporalValue is the shared ordered value projection for xs:date and
+// temporalValue is the shared ordered value projection for xs:date and
 // xs:dateTime.
-type TemporalValue struct {
+type temporalValue struct {
 	instant xsdDateTimePoint
 	hasTZ   bool
 }
 
-// TimeValue is the value-space projection for xs:time values. Like
+// timeValue is the value-space projection for xs:time values. Like
 // xsdDateTimePoint, it keeps fractional seconds as a digit string rather than
 // a fixed-precision number. second is the timezone-normalized time of day; a
 // parsed value has it below daySeconds, so 24:00:00 is 00:00:00 (Time
 // midnight in docs/spec/INTERPRETATIONS.md). The day that the hour 24 or a
 // timezone moves a time to is not part of the value.
-type TimeValue struct {
+type timeValue struct {
 	frac   string
 	second int
 	hasTZ  bool
@@ -86,15 +86,15 @@ func validateTemporalLexical[T byteText](kind PrimitiveKind, raw T) error {
 	return errors.New(msgInvalidTemporalPrimitive)
 }
 
-// ParseDateValue parses s as an XML Schema xs:date value.
-func ParseDateValue(s string) (DateValue, error) {
+// parseDateValue parses s as an XML Schema xs:date value.
+func parseDateValue(s string) (dateValue, error) {
 	date, next, err := parseXSDDatePart(s)
 	if err != nil {
-		return DateValue{}, err
+		return dateValue{}, err
 	}
 	tz, err := parseXSDTimezoneToEnd(s, next, "date")
 	if err != nil {
-		return DateValue{}, err
+		return dateValue{}, err
 	}
 	point := xsdDateTimePoint{
 		year:  date.year,
@@ -104,16 +104,16 @@ func ParseDateValue(s string) (DateValue, error) {
 	if tz.present {
 		point = addMinutes(point, -tz.minutes)
 	}
-	return DateValue{point: point, hasTZ: tz.present}, nil
+	return dateValue{point: point, hasTZ: tz.present}, nil
 }
 
 // Temporal returns the ordered facet value for v.
-func (v DateValue) Temporal() TemporalValue {
-	return TemporalValue{instant: v.point, hasTZ: v.hasTZ}
+func (v dateValue) Temporal() temporalValue {
+	return temporalValue{instant: v.point, hasTZ: v.hasTZ}
 }
 
 // CanonicalText returns the XML Schema canonical lexical form for v.
-func (v DateValue) CanonicalText() string {
+func (v dateValue) CanonicalText() string {
 	if !v.hasTZ {
 		return fmt.Sprintf("%s-%02d-%02d", formatYear(v.point.year), v.point.month, v.point.day)
 	}
@@ -123,18 +123,18 @@ func (v DateValue) CanonicalText() string {
 	return fmt.Sprintf("%s-%02d-%02d%s", formatYear(canonicalDate.year), canonicalDate.month, canonicalDate.day, formatTimezone(offset))
 }
 
-// ParseDateTimeValue parses s as an XML Schema xs:dateTime value.
-func ParseDateTimeValue(s string) (DateTimeValue, error) {
+// parseDateTimeValue parses s as an XML Schema xs:dateTime value.
+func parseDateTimeValue(s string) (dateTimeValue, error) {
 	date, next, err := parseXSDDatePart(s)
 	if err != nil {
-		return DateTimeValue{}, err
+		return dateTimeValue{}, err
 	}
 	if next >= len(s) || s[next] != 'T' {
-		return DateTimeValue{}, errors.New(msgInvalidDateTime)
+		return dateTimeValue{}, errors.New(msgInvalidDateTime)
 	}
 	tm, err := parseXSDTimeParts(s[next+1:])
 	if err != nil {
-		return DateTimeValue{}, errors.New(msgInvalidDateTime)
+		return dateTimeValue{}, errors.New(msgInvalidDateTime)
 	}
 	dayOffset, second := divModDay(tm.rawSecond())
 	point := xsdDateTimePoint{
@@ -145,16 +145,16 @@ func ParseDateTimeValue(s string) (DateTimeValue, error) {
 		frac:   tm.frac,
 	}
 	point = addDays(point, dayOffset)
-	return DateTimeValue{instant: point, hasTZ: tm.tz.present}, nil
+	return dateTimeValue{instant: point, hasTZ: tm.tz.present}, nil
 }
 
 // Temporal returns the ordered facet value for v.
-func (v DateTimeValue) Temporal() TemporalValue {
-	return TemporalValue(v)
+func (v dateTimeValue) Temporal() temporalValue {
+	return temporalValue(v)
 }
 
 // CanonicalText returns the XML Schema canonical lexical form for v.
-func (v DateTimeValue) CanonicalText() string {
+func (v dateTimeValue) CanonicalText() string {
 	out := formatXSDDateTimePoint(v.instant)
 	if v.hasTZ {
 		out += "Z"
@@ -164,7 +164,7 @@ func (v DateTimeValue) CanonicalText() string {
 
 // compareTemporalValues compares xs:date/xs:dateTime values using the XML
 // Schema partial order.
-func compareTemporalValues(a, b TemporalValue) orderedFacetRelation {
+func compareTemporalValues(a, b temporalValue) orderedFacetRelation {
 	if a.hasTZ == b.hasTZ {
 		return orderedFacetRelationFromInt(compareXSDDateTimePoint(a.instant, b.instant))
 	}
@@ -192,18 +192,18 @@ func compareTemporalValues(a, b TemporalValue) orderedFacetRelation {
 
 // equalTemporalValues reports whether compareTemporalValues ranks a and b
 // equal, which it does only for values of equal timezone presence.
-func equalTemporalValues(a, b TemporalValue) bool {
+func equalTemporalValues(a, b temporalValue) bool {
 	return a.hasTZ == b.hasTZ && compareXSDDateTimePoint(a.instant, b.instant) == 0
 }
 
 // appendTemporalEnumerationKey appends what equalTemporalValues compares.
-func appendTemporalEnumerationKey(b []byte, v TemporalValue) []byte {
+func appendTemporalEnumerationKey(b []byte, v temporalValue) []byte {
 	b = appendKeyBool(b, v.hasTZ)
 	return appendKeyDateTimePoint(b, v.instant)
 }
 
-// ParseTimeValue parses s as an XML Schema xs:time value.
-func ParseTimeValue(s string) (TimeValue, error) {
+// parseTimeValue parses s as an XML Schema xs:time value.
+func parseTimeValue(s string) (timeValue, error) {
 	t, _, err := parseTimeOnDay(s)
 	return t, err
 }
@@ -213,17 +213,17 @@ func ParseTimeValue(s string) (TimeValue, error) {
 // timezone offset can each carry it across midnight. The day is not
 // part of the value; only the restriction order of bound facets reads it
 // (boundValue.timeDayOffset).
-func parseTimeOnDay(s string) (TimeValue, int, error) {
+func parseTimeOnDay(s string) (timeValue, int, error) {
 	tm, err := parseXSDTimeParts(s)
 	if err != nil {
-		return TimeValue{}, 0, err
+		return timeValue{}, 0, err
 	}
 	days, second := divModDay(tm.rawSecond())
-	return TimeValue{second: second, frac: tm.frac, hasTZ: tm.tz.present}, days, nil
+	return timeValue{second: second, frac: tm.frac, hasTZ: tm.tz.present}, days, nil
 }
 
 // CanonicalText returns the XML Schema canonical lexical form for v.
-func (v TimeValue) CanonicalText() string {
+func (v timeValue) CanonicalText() string {
 	hour := v.second / 3600
 	minute := v.second / 60 % 60
 	second := v.second % 60
@@ -236,7 +236,7 @@ func (v TimeValue) CanonicalText() string {
 
 // compareTimeValues orders xs:time values of equal timezone presence by
 // their normalized time of day.
-func compareTimeValues(a, b TimeValue) int {
+func compareTimeValues(a, b timeValue) int {
 	if n := cmp.Compare(a.second, b.second); n != 0 {
 		return n
 	}
@@ -245,7 +245,7 @@ func compareTimeValues(a, b TimeValue) int {
 
 // compareTimePartial compares xs:time values using the XML Schema partial
 // order.
-func compareTimePartial(a, b TimeValue) orderedFacetRelation {
+func compareTimePartial(a, b timeValue) orderedFacetRelation {
 	if a.hasTZ == b.hasTZ {
 		return orderedFacetRelationFromInt(compareTimeValues(a, b))
 	}
@@ -254,12 +254,12 @@ func compareTimePartial(a, b TimeValue) orderedFacetRelation {
 
 // equalTimeValues reports whether compareTimePartial ranks a and b equal,
 // which it does only for values of equal timezone presence.
-func equalTimeValues(a, b TimeValue) bool {
+func equalTimeValues(a, b timeValue) bool {
 	return a.hasTZ == b.hasTZ && compareTimeValues(a, b) == 0
 }
 
 // appendTimeEnumerationKey appends what equalTimeValues compares.
-func appendTimeEnumerationKey(b []byte, v TimeValue) []byte {
+func appendTimeEnumerationKey(b []byte, v timeValue) []byte {
 	b = appendKeyBool(b, v.hasTZ)
 	b = binary.AppendVarint(b, int64(v.second))
 	return appendKeyText(b, v.frac)
@@ -629,7 +629,7 @@ func parseFraction(s string, i int) (string, int, error) {
 	return frac, i, nil
 }
 
-func xsdTimeTemporalValue(t TimeValue) TemporalValue {
+func xsdTimeTemporalValue(t timeValue) temporalValue {
 	days, second := divModDay(t.second)
 	point := xsdDateTimePoint{
 		year:   xsdYear{digits: "2000"},
@@ -638,7 +638,7 @@ func xsdTimeTemporalValue(t TimeValue) TemporalValue {
 		second: second,
 		frac:   t.frac,
 	}
-	return TemporalValue{instant: addDays(point, days), hasTZ: t.hasTZ}
+	return temporalValue{instant: addDays(point, days), hasTZ: t.hasTZ}
 }
 
 func formatFraction(frac string) string {

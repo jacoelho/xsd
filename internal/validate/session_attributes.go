@@ -81,7 +81,7 @@ func (s *session) validateAttribute(ctx startContext, set xsdSchema.AttributeUse
 		}
 		return err
 	}
-	// Resolved here, as in runStartTransaction: a helper would not inline.
+	// Resolved here, as in session.start: a helper would not inline.
 	namespace, local := s.reader.AttrSymbols(attr)
 	rn := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local)
 	handled, err = s.validateDeclaredAttribute(ctx, set, seen, rn, attr)
@@ -115,9 +115,7 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set xsdSchema.Attr
 	if !ok {
 		return false, nil
 	}
-	if !seen.mark(slot) {
-		return true, s.recoverAssessment(attributeValidation(ctx, duplicateAttributeMessage(rn)))
-	}
+	seen.mark(slot)
 	return true, s.recoverAssessment(s.validateDeclaredAttributeUse(ctx, &use, rn, attr))
 }
 
@@ -168,7 +166,8 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 		return true, err
 	}
 	if isSchemaLocationHintName(name) {
-		if err := s.recoverAssessment(s.locateCurrent(checkSchemaLocationHint(name.Local, value), line, col)); err != nil {
+		hintErr := checkSchemaLocationHint(s.startContext(line, col), s.rt, name, value, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+		if err := s.recoverAssessment(hintErr); err != nil {
 			return true, err
 		}
 	}

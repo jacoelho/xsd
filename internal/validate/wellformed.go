@@ -78,7 +78,7 @@ func (c *xmlWellFormedChecker) start(line, col int) error {
 }
 
 func (c *xmlWellFormedChecker) end(line, col int) error {
-	if err := c.doc.ValidateEnd(&c.reader, line, col); err != nil {
+	if err := c.doc.ValidateEnd(&c.reader); err != nil {
 		return c.doc.EndError(err, line, col, c.limits)
 	}
 	return c.doc.CommitEnd(&c.reader)

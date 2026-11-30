@@ -14,16 +14,18 @@ func TestChildPolicies(t *testing.T) {
 		t.Fatalf("childFramePolicy(nilled) = %+v", got)
 	}
 
-	name := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`).ResolveName("", "child")
+	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	name := rt.ResolveName("", "child")
+	simpleType, complexType := builtinTypeForTest(t, rt, "string"), builtinTypeForTest(t, rt, "anyType")
 	tests := []struct {
 		name          string
 		typ           xsdSchema.TypeID
 		simpleContent xsdSchema.SimpleTypeID
 		code          xsderrors.Code
 	}{
-		{name: "simple type", typ: xsdSchema.SimpleRef(0), simpleContent: xsdSchema.NoSimpleType, code: xsderrors.CodeValidationContent},
-		{name: "simple content", typ: xsdSchema.ComplexRef(0), simpleContent: 0, code: xsderrors.CodeValidationContent},
-		{name: "no model", typ: xsdSchema.ComplexRef(0), simpleContent: xsdSchema.NoSimpleType, code: xsderrors.CodeValidationElement},
+		{name: "simple type", typ: simpleType, simpleContent: xsdSchema.NoSimpleType, code: xsderrors.CodeValidationContent},
+		{name: "simple content", typ: complexType, simpleContent: 0, code: xsderrors.CodeValidationContent},
+		{name: "no model", typ: complexType, simpleContent: xsdSchema.NoSimpleType, code: xsderrors.CodeValidationElement},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -38,10 +40,24 @@ func TestChildPolicies(t *testing.T) {
 func TestContentCompletionRequiredPolicy(t *testing.T) {
 	t.Parallel()
 
-	if contentCompletionRequired(false, xsdSchema.ComplexRef(1), xsdSchema.ContentState{}) {
+	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	if contentCompletionRequired(false, builtinTypeForTest(t, rt, "anyType"), xsdSchema.ContentState{}) {
 		t.Fatal("contentCompletionRequired(no model) = true")
 	}
-	if contentCompletionRequired(false, xsdSchema.SimpleRef(1), xsdSchema.ContentState{}) {
+	if contentCompletionRequired(false, builtinTypeForTest(t, rt, "string"), xsdSchema.ContentState{}) {
 		t.Fatal("contentCompletionRequired(simple type) = true")
 	}
+}
+
+func builtinTypeForTest(t *testing.T, rt *xsdSchema.Schema, local string) xsdSchema.TypeID {
+	t.Helper()
+	name, ok := rt.LookupQName("http://www.w3.org/2001/XMLSchema", local)
+	if !ok {
+		t.Fatalf("LookupQName(xs:%s) did not find the name", local)
+	}
+	typ, ok := rt.GlobalType(name)
+	if !ok {
+		t.Fatalf("Type(xs:%s) did not find the type", local)
+	}
+	return typ
 }

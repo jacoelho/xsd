@@ -106,14 +106,14 @@ func TestIdentityStateRecordIDREFSReusesStaging(t *testing.T) {
 			}}
 			value := strings.Repeat("id ", refs)
 			ctx := identityTestContext("/refs", 2, 3)
-			if err := evaluation.recordIdentityFields(ctx, "", value); err != nil {
+			if err := evaluation.recordIdentityFields(ctx, 0, "", value); err != nil {
 				t.Fatal(err)
 			}
 			evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
 
 			var recordErr error
 			allocs := testing.AllocsPerRun(100, func() {
-				recordErr = evaluation.recordIdentityFields(ctx, "", value)
+				recordErr = evaluation.recordIdentityFields(ctx, 0, "", value)
 				evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
 			})
 			if recordErr != nil {
@@ -134,8 +134,8 @@ func TestIdentityStateLimitsBoundStaging(t *testing.T) {
 		message   string
 		maxStaged int
 	}{
-		{name: "entries", limits: identityLimits{Entries: 1}, refs: "a b c", message: "identity entry limit exceeded: 2 exceeds MaxIdentityEntries=1", maxStaged: 1},
-		{name: "tuple bytes", limits: identityLimits{TupleBytes: 1}, refs: "aa bb", message: "identity tuple byte limit exceeded: 2 exceeds MaxIdentityTupleBytes=1", maxStaged: 0},
+		{name: "entries", limits: identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}, refs: "a b c", message: "identity entry limit exceeded: 2 exceeds MaxIdentityEntries=1", maxStaged: 1},
+		{name: "tuple bytes", limits: identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: 1}, refs: "aa bb", message: "identity tuple byte limit exceeded: 2 exceeds MaxIdentityTupleBytes=1", maxStaged: 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -150,9 +150,9 @@ func TestIdentityStateLimitsBoundStaging(t *testing.T) {
 	}
 }
 
-// startSelectionForTest starts an unbounded selection for white-box state tests.
+// startSelectionForTest starts a selection under the default entry limit for white-box state tests.
 func (s *identityState) startSelectionForTest(ctx startContext, scope, depth int, constraint xsdSchema.IdentityConstraintID, fieldCount int) {
-	if err := s.startSelection(ctx, scope, depth, constraint, fieldCount, 0); err != nil {
+	if err := s.startSelection(ctx, scope, depth, constraint, fieldCount, defaultMaxIdentityEntries); err != nil {
 		panic(err)
 	}
 }
@@ -248,7 +248,7 @@ func TestIdentitySelectionRejectsDecreasingDepth(t *testing.T) {
 	wantFields := len(state.fieldValues)
 	wantNodeID := state.nextNodeID
 
-	err := state.startSelection(identityTestContext("/root", 0, 0), 0, 1, 0, 1, 0)
+	err := state.startSelection(identityTestContext("/root", 0, 0), 0, 1, 0, 1, defaultMaxIdentityEntries)
 	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 	if len(state.selections) != wantSelections || len(state.fieldValues) != wantFields || state.nextNodeID != wantNodeID {
 		t.Fatal("rejected selection changed identity state")
@@ -258,12 +258,12 @@ func TestIdentitySelectionRejectsDecreasingDepth(t *testing.T) {
 func TestIdentityStateRejectsDuplicateIDWithoutMutating(t *testing.T) {
 	t.Parallel()
 
-	var evaluation identityEvaluation
+	evaluation := identityEvaluation{limits: testIdentityLimits}
 	ctx := identityTestContext("/first", 2, 3)
-	if err := evaluation.recordIdentityFields(ctx, "a", ""); err != nil {
+	if err := evaluation.recordIdentityFields(ctx, 0, "a", ""); err != nil {
 		t.Fatalf("recordValue(first) error = %v", err)
 	}
-	err := evaluation.recordIdentityFields(identityTestContext("/second", 4, 5), "a", "")
+	err := evaluation.recordIdentityFields(identityTestContext("/second", 4, 5), 0, "a", "")
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, `duplicate ID "a"; first seen at /first`)
 	if evaluation.entries != 1 {
@@ -276,8 +276,8 @@ func TestIdentityStateRejectsDuplicateIDWithoutMutating(t *testing.T) {
 		t.Fatalf("ids[a] = %q, want /first", got)
 	}
 
-	batch := identityEvaluation{limits: identityLimits{Entries: 1}}
-	err = batch.recordIdentityFields(identityTestContext("/batch", 6, 7), "a a", "")
+	batch := identityEvaluation{limits: identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}}
+	err = batch.recordIdentityFields(identityTestContext("/batch", 6, 7), 0, "a a", "")
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, `duplicate ID "a"; first seen at /batch`)
 	if len(batch.ids) != 0 || batch.entries != 0 {
@@ -291,11 +291,11 @@ func TestIdentityStateRejectsDuplicateIDWithoutMutating(t *testing.T) {
 func TestIdentityStateResolvesIDREFAgainstLaterID(t *testing.T) {
 	t.Parallel()
 
-	var evaluation identityEvaluation
-	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), "", "a"); err != nil {
+	evaluation := identityEvaluation{limits: testIdentityLimits}
+	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "a"); err != nil {
 		t.Fatalf("recordValue(IDREF) error = %v", err)
 	}
-	if err := evaluation.recordIdentityFields(identityTestContext("/id", 4, 5), "a", ""); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/id", 4, 5), 0, "a", ""); err != nil {
 		t.Fatalf("recordValue(ID) error = %v", err)
 	}
 	err := evaluation.endDocument(identityTestPaths, func(err error) error {
@@ -311,8 +311,8 @@ func TestIdentityStateResolvesIDREFAgainstLaterID(t *testing.T) {
 func TestIdentityStateReportsMissingIDREFAtOriginalLocation(t *testing.T) {
 	t.Parallel()
 
-	var evaluation identityEvaluation
-	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), "", "missing"); err != nil {
+	evaluation := identityEvaluation{limits: testIdentityLimits}
+	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "missing"); err != nil {
 		t.Fatalf("recordValue(IDREF) error = %v", err)
 	}
 	var got error
@@ -332,14 +332,14 @@ func TestIdentityStateReportsMissingIDREFAtOriginalLocation(t *testing.T) {
 func TestIdentityStateUsesXMLWhitespaceFields(t *testing.T) {
 	t.Parallel()
 
-	var evaluation identityEvaluation
-	if err := evaluation.recordIdentityFields(identityTestContext("/ids", 2, 3), "a\tb\nc", ""); err != nil {
+	evaluation := identityEvaluation{limits: testIdentityLimits}
+	if err := evaluation.recordIdentityFields(identityTestContext("/ids", 2, 3), 0, "a\tb\nc", ""); err != nil {
 		t.Fatalf("recordValue(IDs) error = %v", err)
 	}
 	if len(evaluation.ids) != 3 {
 		t.Fatalf("ids = %d, want 3", len(evaluation.ids))
 	}
-	if err := evaluation.recordIdentityFields(identityTestContext("/refs", 4, 5), "", "a\u00a0b"); err != nil {
+	if err := evaluation.recordIdentityFields(identityTestContext("/refs", 4, 5), 0, "", "a\u00a0b"); err != nil {
 		t.Fatalf("recordValue(IDRefs) error = %v", err)
 	}
 	var got error
@@ -368,7 +368,7 @@ func TestValueIdentityKey(t *testing.T) {
 			typeName:  "string",
 			lexical:   "precomputed",
 			needs:     value.NeedIdentity,
-			want:      value.PrimitiveIdentityKey(value.PrimitiveString, "precomputed"),
+			want:      primitiveKeyForTest(value.PrimitiveString, "precomputed"),
 			wantValid: true,
 		},
 		{
@@ -376,7 +376,7 @@ func TestValueIdentityKey(t *testing.T) {
 			typeName:  "boolean",
 			lexical:   "1",
 			needs:     value.NeedIdentity,
-			want:      value.PrimitiveIdentityKey(value.PrimitiveBoolean, "true"),
+			want:      primitiveKeyForTest(value.PrimitiveBoolean, "true"),
 			wantValid: true,
 		},
 		{
@@ -413,11 +413,11 @@ func TestValueIdentityKey(t *testing.T) {
 func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	t.Parallel()
 
-	evaluation := identityEvaluation{limits: identityLimits{Entries: 1}}
-	if err := evaluation.recordIdentityFields(identityTestContext("/id", 2, 3), "a", ""); err != nil {
+	evaluation := identityEvaluation{limits: identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}}
+	if err := evaluation.recordIdentityFields(identityTestContext("/id", 2, 3), 0, "a", ""); err != nil {
 		t.Fatalf("recordValue(ID) error = %v", err)
 	}
-	err := evaluation.recordIdentityFields(identityTestContext("/ref", 4, 5), "", "b")
+	err := evaluation.recordIdentityFields(identityTestContext("/ref", 4, 5), 0, "", "b")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 	if len(evaluation.idrefs) != 0 {
 		t.Fatalf("idrefs = %d, want 0 after failed reserve", len(evaluation.idrefs))
@@ -429,8 +429,8 @@ func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 		t.Fatalf("entry limit retained staging: %+v", evaluation.fieldStaging)
 	}
 
-	tooLong := identityEvaluation{limits: identityLimits{TupleBytes: 3}}
-	err = tooLong.recordIdentityFields(identityTestContext("/ref", 2, 3), "", "a abcd")
+	tooLong := identityEvaluation{limits: identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: 3}}
+	err = tooLong.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "a abcd")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 	if len(tooLong.idrefs) != 0 || tooLong.entries != 0 {
 		t.Fatalf("tuple limit mutated state: idrefs=%d entries=%d", len(tooLong.idrefs), tooLong.entries)
@@ -474,7 +474,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		entries:    3,
 		nextNodeID: 4,
 	}
-	state.reset(1, 2)
+	state = state.recycled(1, 2)
 	if state.ids == nil {
 		t.Fatalf("Reset() dropped bounded ID map")
 	}
@@ -527,7 +527,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state.matches = append(make([]identityFieldMatch, 0, 3), identityFieldMatch{})
 	state.entries = 2
 	state.nextNodeID = 5
-	state.reset(1, 2)
+	state = state.recycled(1, 2)
 	if state.ids != nil ||
 		state.idrefs != nil ||
 		state.fieldStaging.ids != nil ||
@@ -601,7 +601,7 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 		xsdSchema.IdentityUnique,
 		xsdSchema.NoIdentityConstraint,
 		state.selections[0],
-		identityLimits{},
+		testIdentityLimits,
 	); err != nil {
 		t.Fatalf("finishSelectionWithInfo(invalid duplicate) error = %v", err)
 	}
@@ -634,7 +634,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 		xsdSchema.IdentityKey,
 		xsdSchema.NoIdentityConstraint,
 		state.selections[0],
-		identityLimits{},
+		testIdentityLimits,
 	); err != nil {
 		t.Fatalf("finishSelectionWithInfo(invalid key field) error = %v", err)
 	}
@@ -645,47 +645,45 @@ func TestEndIdentityCapture(t *testing.T) {
 
 	const elem xsdSchema.ElementID = 1
 	tests := []struct {
-		name    string
-		element identityElementState
-		end     identityElementEnd
-		want    endIdentityCaptureAction
+		name string
+		end  identityElementEnd
+		want endIdentityCaptureAction
 	}{
 		{
-			name:    "simple content already captured",
-			element: identityElementState{element: elem, nilled: true},
-			end:     identityElementEnd{ContentCaptured: true},
-			want:    endIdentityCaptureNone,
+			name: "simple content already captured",
+			end:  identityElementEnd{Element: elem, Nilled: true, ContentCaptured: true},
+			want: endIdentityCaptureNone,
 		},
 		{
-			name:    "nilled declared element with simple content",
-			element: identityElementState{element: elem, nilled: true, simpleContent: true},
-			want:    endIdentityCaptureNilledElement,
+			name: "nilled declared element with simple content",
+			end:  identityElementEnd{Element: elem, Nilled: true, SimpleContent: true},
+			want: endIdentityCaptureNilledElement,
 		},
 		{
-			name:    "nilled declared element with complex content",
-			element: identityElementState{element: elem, nilled: true},
-			want:    endIdentityCaptureComplexElement,
+			name: "nilled declared element with complex content",
+			end:  identityElementEnd{Element: elem, Nilled: true},
+			want: endIdentityCaptureComplexElement,
 		},
 		{
-			name:    "nilled undeclared element without simple content",
-			element: identityElementState{element: xsdSchema.NoElement, nilled: true},
-			want:    endIdentityCaptureComplexElement,
+			name: "nilled undeclared element without simple content",
+			end:  identityElementEnd{Element: xsdSchema.NoElement, Nilled: true},
+			want: endIdentityCaptureComplexElement,
 		},
 		{
-			name:    "complex element",
-			element: identityElementState{element: elem},
-			want:    endIdentityCaptureComplexElement,
+			name: "complex element",
+			end:  identityElementEnd{Element: elem},
+			want: endIdentityCaptureComplexElement,
 		},
 		{
-			name:    "simple element without captured field",
-			element: identityElementState{element: elem, simpleContent: true},
-			want:    endIdentityCaptureNone,
+			name: "simple element without captured field",
+			end:  identityElementEnd{Element: elem, SimpleContent: true},
+			want: endIdentityCaptureNone,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := endIdentityCapture(tt.element, tt.end)
+			got := endIdentityCapture(tt.end)
 			if got != tt.want {
 				t.Fatalf("endIdentityCapture() = %v, want %v", got, tt.want)
 			}
@@ -916,7 +914,7 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 			&state.scopes[0],
 			identitySelection{constraint: keyID, depth: 1, node: 1},
 			"x",
-			identityLimits{},
+			testIdentityLimits,
 		)
 		if err != nil {
 			t.Fatalf("publishIdentityKey() error = %v", err)
@@ -1054,7 +1052,7 @@ func finishSelectionsForTest(
 		if !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
-		if err := s.finishSelectionWithConstraint(ctx, nil, info.Kind, info.Refer, sel, identityLimits{}); err != nil {
+		if err := s.finishSelectionWithConstraint(ctx, nil, info.Kind, info.Refer, sel, testIdentityLimits); err != nil {
 			clear(s.selectionFields(sel))
 			if recoverErr := report(err); recoverErr != nil {
 				dst = append(dst, orig[i+1:]...)
@@ -1082,7 +1080,7 @@ func closeIdentityScopesForTest(s *identityState, depth int, report func(error) 
 
 func startIdentityScope(t *testing.T, state *identityState, constraints []xsdSchema.IdentityConstraintID, depth int, path string) {
 	t.Helper()
-	err := state.startScope(identityTestContext(path, 0, 0), scopeIdentityConstraintsForTest(t, constraints...), depth, 0)
+	err := state.startScope(identityTestContext(path, 0, 0), scopeIdentityConstraintsForTest(t, constraints...), depth, defaultMaxIdentityScopes)
 	if err != nil {
 		t.Fatalf("startScope(depth=%d) error = %v", depth, err)
 	}

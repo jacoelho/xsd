@@ -1,3 +1,67 @@
+project/content-models/all-required-substitution-head/width-256	abstract-head	dotnet	invalid	abstract-head.xml:1:1690: The element 'head' is abstract or its type is abstract.
+project/content-models/all-required-substitution-head/width-256	abstract-head	libxml2	invalid	abstract-head.xml:1: element head: Schemas validity error : Element 'head': The element declaration is abstract.
+project/content-models/all-required-substitution-head/width-256	abstract-head	xerces	invalid	abstract-head.xml:1:1696: cvc-elt.2: The value of {abstract} in the element declaration for 'head' must be false.
+project/content-models/all-required-substitution-head/width-256	abstract-head	xmlschema	invalid	line None: can't use an abstract element in an instance (path /root/head)
+project/content-models/all-required-substitution-head/width-256	optional-absent	dotnet	valid	
+project/content-models/all-required-substitution-head/width-256	optional-absent	libxml2	valid	
+project/content-models/all-required-substitution-head/width-256	optional-absent	xerces	valid	
+project/content-models/all-required-substitution-head/width-256	optional-absent	xmlschema	valid	
+project/content-models/all-required-substitution-head/width-256	repeated-element	dotnet	invalid	repeated-element.xml:1:1690: Element 'e0' cannot appear more than once if content model type is "all".
+project/content-models/all-required-substitution-head/width-256	repeated-element	libxml2	invalid	repeated-element.xml:1: element e0: Schemas validity error : Element 'e0': This element is not expected. Expected is one of ( head, member ).
+project/content-models/all-required-substitution-head/width-256	repeated-element	xerces	invalid	repeated-element.xml:1:1694: cvc-complex-type.2.4.a: Invalid content was found starting with element 'e0'. One of '{head}' is expected.
+project/content-models/all-required-substitution-head/width-256	repeated-element	xmlschema	invalid	line None: Unexpected child with tag 'e0' at position 257. Tag 'head' expected. (path /root)
+project/content-models/all-required-substitution-head/width-256	repeated-substitution	dotnet	invalid	repeated-substitution.xml:1:1699: Element 'member' cannot appear more than once if content model type is "all".
+project/content-models/all-required-substitution-head/width-256	repeated-substitution	libxml2	invalid	repeated-substitution.xml:1: element member: Schemas validity error : Element 'member': This element is not expected.
+project/content-models/all-required-substitution-head/width-256	repeated-substitution	xerces	invalid	repeated-substitution.xml:1:1707: cvc-complex-type.2.4.d: Invalid content was found starting with element 'member'. No child element is expected at this point.
+project/content-models/all-required-substitution-head/width-256	repeated-substitution	xmlschema	invalid	line None: Unexpected child with tag 'member' at position 258. (path /root)
+project/content-models/all-required-substitution-head/width-256	required-absent	dotnet	invalid	required-absent.xml:1:1691: The element 'root' has incomplete content. List of possible elements expected: 'head, member'.
+project/content-models/all-required-substitution-head/width-256	required-absent	libxml2	invalid	required-absent.xml:1: element root: Schemas validity error : Element 'root': Missing child element(s). Expected is one of ( head, member ).
+project/content-models/all-required-substitution-head/width-256	required-absent	xerces	invalid	required-absent.xml:1:1696: cvc-complex-type.2.4.b: The content of element 'root' is not complete. One of '{head}' is expected.
+project/content-models/all-required-substitution-head/width-256	required-absent	xmlschema	invalid	line None: The content of element 'root' is not complete. Tag 'head' expected. (path /root)
+project/content-models/all-required-substitution-head/width-256	reverse-with-substitution	dotnet	valid	
+project/content-models/all-required-substitution-head/width-256	reverse-with-substitution	libxml2	valid	
+project/content-models/all-required-substitution-head/width-256	reverse-with-substitution	xerces	valid	
+project/content-models/all-required-substitution-head/width-256	reverse-with-substitution	xmlschema	valid	
+project/content-models/all-required-substitution-head/width-256	schema	dotnet	schema-valid	
+project/content-models/all-required-substitution-head/width-256	schema	libxml2	schema-valid	
+project/content-models/all-required-substitution-head/width-256	schema	xerces	schema-valid	
+project/content-models/all-required-substitution-head/width-256	schema	xmlschema	schema-valid	
+project/content-models/all-required-substitution-head/width-256	unknown-child	dotnet	invalid	unknown-child.xml:1:1690: The element 'root' has invalid child element 'other'. List of possible elements expected: 'head, member'.
+project/content-models/all-required-substitution-head/width-256	unknown-child	libxml2	invalid	unknown-child.xml:1: element other: Schemas validity error : Element 'other': This element is not expected. Expected is one of ( head, member ).
+project/content-models/all-required-substitution-head/width-256	unknown-child	xerces	invalid	unknown-child.xml:1:1697: cvc-complex-type.2.4.a: Invalid content was found starting with element 'other'. One of '{head}' is expected.
+project/content-models/all-required-substitution-head/width-256	unknown-child	xmlschema	invalid	line None: Unexpected child with tag 'other' at position 257. Tag 'head' expected. (path /root)
+project/content-models/all-required-substitution-head/width-4	abstract-head	dotnet	invalid	abstract-head.xml:1:28: The element 'head' is abstract or its type is abstract.
+project/content-models/all-required-substitution-head/width-4	abstract-head	libxml2	invalid	abstract-head.xml:1: element head: Schemas validity error : Element 'head': The element declaration is abstract.
+project/content-models/all-required-substitution-head/width-4	abstract-head	xerces	invalid	abstract-head.xml:1:34: cvc-elt.2: The value of {abstract} in the element declaration for 'head' must be false.
+project/content-models/all-required-substitution-head/width-4	abstract-head	xmlschema	invalid	line None: can't use an abstract element in an instance (path /root/head)
+project/content-models/all-required-substitution-head/width-4	optional-absent	dotnet	valid	
+project/content-models/all-required-substitution-head/width-4	optional-absent	libxml2	valid	
+project/content-models/all-required-substitution-head/width-4	optional-absent	xerces	valid	
+project/content-models/all-required-substitution-head/width-4	optional-absent	xmlschema	valid	
+project/content-models/all-required-substitution-head/width-4	repeated-element	dotnet	invalid	repeated-element.xml:1:28: Element 'e0' cannot appear more than once if content model type is "all".
+project/content-models/all-required-substitution-head/width-4	repeated-element	libxml2	invalid	repeated-element.xml:1: element e0: Schemas validity error : Element 'e0': This element is not expected. Expected is one of ( head, member ).
+project/content-models/all-required-substitution-head/width-4	repeated-element	xerces	invalid	repeated-element.xml:1:32: cvc-complex-type.2.4.a: Invalid content was found starting with element 'e0'. One of '{head}' is expected.
+project/content-models/all-required-substitution-head/width-4	repeated-element	xmlschema	invalid	line None: Unexpected child with tag 'e0' at position 5. Tag 'head' expected. (path /root)
+project/content-models/all-required-substitution-head/width-4	repeated-substitution	dotnet	invalid	repeated-substitution.xml:1:37: Element 'member' cannot appear more than once if content model type is "all".
+project/content-models/all-required-substitution-head/width-4	repeated-substitution	libxml2	invalid	repeated-substitution.xml:1: element member: Schemas validity error : Element 'member': This element is not expected.
+project/content-models/all-required-substitution-head/width-4	repeated-substitution	xerces	invalid	repeated-substitution.xml:1:45: cvc-complex-type.2.4.d: Invalid content was found starting with element 'member'. No child element is expected at this point.
+project/content-models/all-required-substitution-head/width-4	repeated-substitution	xmlschema	invalid	line None: Unexpected child with tag 'member' at position 6. (path /root)
+project/content-models/all-required-substitution-head/width-4	required-absent	dotnet	invalid	required-absent.xml:1:29: The element 'root' has incomplete content. List of possible elements expected: 'head, member'.
+project/content-models/all-required-substitution-head/width-4	required-absent	libxml2	invalid	required-absent.xml:1: element root: Schemas validity error : Element 'root': Missing child element(s). Expected is one of ( head, member ).
+project/content-models/all-required-substitution-head/width-4	required-absent	xerces	invalid	required-absent.xml:1:34: cvc-complex-type.2.4.b: The content of element 'root' is not complete. One of '{head}' is expected.
+project/content-models/all-required-substitution-head/width-4	required-absent	xmlschema	invalid	line None: The content of element 'root' is not complete. Tag 'head' expected. (path /root)
+project/content-models/all-required-substitution-head/width-4	reverse-with-substitution	dotnet	valid	
+project/content-models/all-required-substitution-head/width-4	reverse-with-substitution	libxml2	valid	
+project/content-models/all-required-substitution-head/width-4	reverse-with-substitution	xerces	valid	
+project/content-models/all-required-substitution-head/width-4	reverse-with-substitution	xmlschema	valid	
+project/content-models/all-required-substitution-head/width-4	schema	dotnet	schema-valid	
+project/content-models/all-required-substitution-head/width-4	schema	libxml2	schema-valid	
+project/content-models/all-required-substitution-head/width-4	schema	xerces	schema-valid	
+project/content-models/all-required-substitution-head/width-4	schema	xmlschema	schema-valid	
+project/content-models/all-required-substitution-head/width-4	unknown-child	dotnet	invalid	unknown-child.xml:1:28: The element 'root' has invalid child element 'other'. List of possible elements expected: 'head, member'.
+project/content-models/all-required-substitution-head/width-4	unknown-child	libxml2	invalid	unknown-child.xml:1: element other: Schemas validity error : Element 'other': This element is not expected. Expected is one of ( head, member ).
+project/content-models/all-required-substitution-head/width-4	unknown-child	xerces	invalid	unknown-child.xml:1:35: cvc-complex-type.2.4.a: Invalid content was found starting with element 'other'. One of '{head}' is expected.
+project/content-models/all-required-substitution-head/width-4	unknown-child	xmlschema	invalid	line None: Unexpected child with tag 'other' at position 5. Tag 'head' expected. (path /root)
 project/content-models/all-substitution-slot/width-0	empty	dotnet	valid	
 project/content-models/all-substitution-slot/width-0	empty	libxml2	valid	
 project/content-models/all-substitution-slot/width-0	empty	xerces	valid	
@@ -2568,6 +2632,26 @@ project/content-models/dispatch-wrapper-sequence-required	schema	dotnet	schema-i
 project/content-models/dispatch-wrapper-sequence-required	schema	libxml2	schema-valid	
 project/content-models/dispatch-wrapper-sequence-required	schema	xerces	schema-invalid	schema.xsd:3:44: rcase-Recurse.2: There is not a complete functional mapping between the particles.
 project/content-models/dispatch-wrapper-sequence-required	schema	xmlschema	schema-invalid	the derived group is an illegal restriction:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="R" final="" block=""><xs:complexContent><xs:restriction base="B"><xs:sequence><xs:element name="a" type="xs:string" minOccurs="2" maxOccurs="2" /></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: schema.xsd
+project/content-models/edc-content-model-scope/model-and-its-named-group	schema	dotnet	schema-invalid	schema.xsd:1:387: Elements with the same name and in the same scope must have the same type.
+project/content-models/edc-content-model-scope/model-and-its-named-group	schema	libxml2	schema-valid	
+project/content-models/edc-content-model-scope/model-and-its-named-group	schema	xerces	schema-invalid	schema.xsd:1:354: cos-element-consistent: Error for type '#AnonType_b'. Multiple elements with name 'x', with different types, appear in the model group.
+project/content-models/edc-content-model-scope/model-and-its-named-group	schema	xmlschema	schema-invalid	Element Declarations Consistent violation between XsdElement(name='x', occurs=[1, 1]) and XsdElement(name='x', occurs=[1, 1]): match the same name but with different types:␊␊Schema component:␊␊  <xs:sequence xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:group ref="g" /><xs:element name="x"><xs:complexType><xs:attribute name="q" /></xs:complexType></xs:element></xs:sequence>␊␊Path: /xs:schema/xs:element[2]/xs:complexType/xs:sequence␊␊Schema URL: schema.xsd
+project/content-models/edc-content-model-scope/model-and-its-nested-group	schema	dotnet	schema-invalid	schema.xsd:1:485: Elements with the same name and in the same scope must have the same type.
+project/content-models/edc-content-model-scope/model-and-its-nested-group	schema	libxml2	schema-valid	
+project/content-models/edc-content-model-scope/model-and-its-nested-group	schema	xerces	schema-invalid	schema.xsd:1:278: cos-element-consistent: Error for type '#AnonType_b'. Multiple elements with name 'x', with different types, appear in the model group.
+project/content-models/edc-content-model-scope/model-and-its-nested-group	schema	xmlschema	schema-invalid	Element Declarations Consistent violation between XsdElement(name='x', occurs=[1, 1]) and XsdElement(name='x', occurs=[1, 1]): match the same name but with different types:␊␊Schema component:␊␊  <xs:sequence xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="x"><xs:complexType><xs:attribute name="p" /></xs:complexType></xs:element><xs:choice><xs:element name="y"><xs:complexType><xs:attribute name="p" /></xs:complexType></xs:element><xs:element name="x"><xs:complexType><xs:attribute name="q" /></xs:complexType></xs:element></xs:choice></xs:sequence>␊␊Path: /xs:schema/xs:element[2]/xs:complexType/xs:sequence␊␊Schema URL: schema.xsd
+project/content-models/edc-content-model-scope/named-group-in-two-models	schema	dotnet	schema-valid	
+project/content-models/edc-content-model-scope/named-group-in-two-models	schema	libxml2	schema-valid	
+project/content-models/edc-content-model-scope/named-group-in-two-models	schema	xerces	schema-valid	
+project/content-models/edc-content-model-scope/named-group-in-two-models	schema	xmlschema	schema-valid	
+project/content-models/edc-content-model-scope/nested-group-and-next-model	schema	dotnet	schema-valid	
+project/content-models/edc-content-model-scope/nested-group-and-next-model	schema	libxml2	schema-valid	
+project/content-models/edc-content-model-scope/nested-group-and-next-model	schema	xerces	schema-valid	
+project/content-models/edc-content-model-scope/nested-group-and-next-model	schema	xmlschema	schema-valid	
+project/content-models/edc-content-model-scope/sibling-models	schema	dotnet	schema-valid	
+project/content-models/edc-content-model-scope/sibling-models	schema	libxml2	schema-valid	
+project/content-models/edc-content-model-scope/sibling-models	schema	xerces	schema-valid	
+project/content-models/edc-content-model-scope/sibling-models	schema	xmlschema	schema-valid	
 project/content-models/edc-group-definition/referenced-conflicting-types	schema	dotnet	schema-invalid	schema.xsd:2:73: Elements with the same name and in the same scope must have the same type.
 project/content-models/edc-group-definition/referenced-conflicting-types	schema	libxml2	schema-valid	
 project/content-models/edc-group-definition/referenced-conflicting-types	schema	xerces	schema-invalid	schema.xsd:2:173: cos-element-consistent: Error for type '#AnonType_root'. Multiple elements with name 'a', with different types, appear in the model group.
@@ -2660,6 +2744,30 @@ project/content-models/edc-same-declaration/two-groups-distinct-local-anonymous	
 project/content-models/edc-same-declaration/two-groups-distinct-local-anonymous	schema	libxml2	schema-valid	
 project/content-models/edc-same-declaration/two-groups-distinct-local-anonymous	schema	xerces	schema-invalid	schema.xsd:2:259: cos-element-consistent: Error for type '#AnonType_root'. Multiple elements with name 'a', with different types, appear in the model group.
 project/content-models/edc-same-declaration/two-groups-distinct-local-anonymous	schema	xmlschema	schema-invalid	Element Declarations Consistent violation between XsdElement(name='a', occurs=[1, 1]) and XsdElement(name='a', occurs=[1, 1]): match the same name but with different types:␊␊Schema component:␊␊  <xs:sequence xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:group ref="G1" /><xs:group ref="G2" /></xs:sequence>␊␊Path: /xs:schema/xs:element/xs:complexType/xs:sequence␊␊Schema URL: schema.xsd
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-all-group-incomplete	dotnet	invalid	live-all-group-incomplete.xml:1:41: The element 'pair' has incomplete content. List of possible elements expected: 'd'.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-all-group-incomplete	libxml2	invalid	live-all-group-incomplete.xml:1: element pair: Schemas validity error : Element 'pair': Missing child element(s). Expected is ( d ).
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-all-group-incomplete	xerces	invalid	live-all-group-incomplete.xml:1:46: cvc-complex-type.2.4.b: The content of element 'pair' is not complete. One of '{d}' is expected.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-all-group-incomplete	xmlschema	invalid	line None: The content of element 'pair' is not complete. Tag 'd' expected. (path /root/pair)
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-empty-content	dotnet	invalid	live-empty-content.xml:1:28: The element cannot contain text. Content model is empty.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-empty-content	libxml2	invalid	live-empty-content.xml:1: element empty: Schemas validity error : Element 'empty': Character content is not allowed, because the content type is empty.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-empty-content	xerces	invalid	live-empty-content.xml:1:40: cvc-complex-type.2.1: Element 'empty' must have no character or element information item [children], because the type's content type is empty.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-empty-content	xmlschema	invalid	line None: character data is not allowed because content is empty (path /root/empty)
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-siblings	dotnet	valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-siblings	libxml2	valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-siblings	xerces	valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	live-siblings	xmlschema	valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	schema	dotnet	schema-valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	schema	libxml2	schema-valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	schema	xerces	schema-valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	schema	xmlschema	schema-valid	
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	shared-base-attribute-type	dotnet	invalid	shared-base-attribute-type.xml:1:13: The 'b' attribute is invalid - The value 'x' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:int' - The string 'x' is not a valid Int32 value.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	shared-base-attribute-type	libxml2	invalid	shared-base-attribute-type.xml:1: element live: Schemas validity error : Element 'live', attribute 'b': 'x' is not a valid value of the atomic type 'xs:int'.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	shared-base-attribute-type	xerces	invalid	shared-base-attribute-type.xml:1:19: cvc-datatype-valid.1.2.1: 'x' is not a valid value for 'integer'.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	shared-base-attribute-type	xmlschema	invalid	line None: attribute b='x': invalid literal for int() with base 10: 'x' (path /root/live)
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	zero-count-element-present	dotnet	invalid	zero-count-element-present.xml:1:8: The element 'root' has invalid child element 'hollow'. List of possible elements expected: 'live'.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	zero-count-element-present	libxml2	invalid	zero-count-element-present.xml:1: element live: Schemas validity error : Element 'live': This element is not expected.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	zero-count-element-present	xerces	invalid	zero-count-element-present.xml:1:16: cvc-complex-type.2.4.a: Invalid content was found starting with element 'hollow'. One of '{live}' is expected.
+project/content-models/element-zero-occurrence/complex-types-beside-live-types	zero-count-element-present	xmlschema	invalid	line None: Unexpected child with tag 'hollow' at position 1. Tag 'live' expected. (path /root)
 project/content-models/element-zero-occurrence/edc-sibling-different-type	int-value	dotnet	valid	
 project/content-models/element-zero-occurrence/edc-sibling-different-type	int-value	libxml2	valid	
 project/content-models/element-zero-occurrence/edc-sibling-different-type	int-value	xerces	valid	

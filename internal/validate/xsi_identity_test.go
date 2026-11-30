@@ -27,7 +27,7 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("xsiAttributeIdentityKey(nil) error = %v", err)
 	}
-	if !identity.present || identity.name != nilName || identity.key != value.PrimitiveIdentityKey(value.PrimitiveBoolean, "true") {
+	if !identity.present || identity.name != nilName || identity.key != primitiveKeyForTest(value.PrimitiveBoolean, "true") {
 		t.Fatalf("xsiAttributeIdentityKey(nil) = %+v, want nil boolean true", identity)
 	}
 
@@ -42,11 +42,11 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("xsiAttributeIdentityKey(type) error = %v", err)
 	}
-	if !identity.present || identity.name != typeName || identity.key != value.PrimitiveIdentityKey(value.PrimitiveQName, typeCanonical) {
+	if !identity.present || identity.name != typeName || identity.key != primitiveKeyForTest(value.PrimitiveQName, typeCanonical) {
 		t.Fatalf("xsiAttributeIdentityKey(type) = %+v, want type key", identity)
 	}
 
-	anyURI := simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, vocab.XSDValueAnyURI)
+	anyURI := simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, "anyURI")
 	ordinaryAnyURI, err := rt.ValueProgram().Validate(anyURI, "one.xsd", value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 	if err != nil {
 		t.Fatalf("ValueProgram.Validate(anyURI) error = %v", err)
@@ -146,7 +146,7 @@ func simpleTypeIDByNameForTest(t *testing.T, rt *xsdSchema.Schema, ns, local str
 	if !ok {
 		t.Fatalf("LookupQName(%q, %q) did not find compiled name", ns, local)
 	}
-	typ, ok := rt.Type(name)
+	typ, ok := rt.GlobalType(name)
 	if !ok {
 		t.Fatalf("Type(%q, %q) did not find compiled type", ns, local)
 	}
@@ -210,7 +210,7 @@ func TestCaptureXSIAttributeDropsOnlyConclusiveValueFailures(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			evaluation := newIdentityEvaluation(rt, identityLimits{})
+			evaluation := newIdentityEvaluationForTest(rt)
 			ctx := identityTestContext("/root", 1, 1)
 			if err := evaluation.startElement(identityElementStart{
 				Context: ctx,
@@ -237,4 +237,10 @@ func TestCaptureXSIAttributeDropsOnlyConclusiveValueFailures(t *testing.T) {
 			expectXSDCode(t, err, test.wantCode)
 		})
 	}
+}
+
+// primitiveKeyForTest spells the identity key of a primitive value: its kind,
+// a record separator and its canonical text.
+func primitiveKeyForTest(kind value.PrimitiveKind, canonical string) string {
+	return string([]byte{byte(kind), 0x1e}) + canonical
 }

@@ -86,17 +86,16 @@ func commaInt(n uint64) string {
 // retainedSliceFields names every slice field of Pattern and of each struct
 // type reachable from its fields, with the RetainedBytes term that charges it.
 var retainedSliceFields = map[string]string{
-	"Pattern.states":             "instructionBytes",
-	"Pattern.closureBits":        "wordBytes",
-	"dfa.next":                   "dfaEntryBytes",
-	"alphabet.runs":              "dfaRunBytes",
-	"alphabet.pages":             "dfaEntryBytes",
-	"countedRepeats.counters":    "counterBytes",
-	"countedRepeats.slots":       "stateSlotsBytes",
-	"linearPattern.atoms":        "linearAtomBytes",
-	"linearPattern.ascii":        "asciiSetBytes",
-	"linearPattern.literalBytes": "bytes",
-	"rangeSet.ranges":            "runeRangeBytes through Pattern.retainedRanges",
+	"Pattern.states":          "instructionBytes",
+	"Pattern.closureBits":     "wordBytes",
+	"dfa.next":                "dfaEntryBytes",
+	"alphabet.runs":           "dfaRunBytes",
+	"alphabet.pages":          "dfaEntryBytes",
+	"countedRepeats.counters": "counterBytes",
+	"countedRepeats.slots":    "stateSlotsBytes",
+	"linearPattern.atoms":     "linearAtomBytes",
+	"linearPattern.ascii":     "asciiSetBytes",
+	"rangeSet.ranges":         "runeRangeBytes through Pattern.retainedRanges",
 }
 
 func TestRetainedSliceFieldsAreAllAccountedFor(t *testing.T) {

@@ -96,7 +96,7 @@ func TestParseAndEscape(t *testing.T) {
 			}
 			if !tt.valid {
 				_, parseErr := Parse(tt.raw)
-				if !errors.Is(err, ErrInvalid) || !errors.Is(byteErr, ErrInvalid) || !errors.Is(parseErr, ErrInvalid) {
+				if !errors.Is(err, errInvalid) || !errors.Is(byteErr, errInvalid) || !errors.Is(parseErr, errInvalid) {
 					t.Fatalf("invalid URI %q: Check=%v, bytes=%v, Parse=%v; want ErrInvalid", tt.raw, err, byteErr, parseErr)
 				}
 				return
@@ -119,10 +119,10 @@ func TestParseAndEscape(t *testing.T) {
 		{'a', 0xf0, 0x9f, 0x98, 'A'},
 		{'a', 0xe2, 0x98},
 	} {
-		if _, err := Check(invalidUTF8); !errors.Is(err, ErrInvalid) {
+		if _, err := Check(invalidUTF8); !errors.Is(err, errInvalid) {
 			t.Errorf("Check(% x) error = %v, want ErrInvalid", invalidUTF8, err)
 		}
-		if _, err := Parse(string(invalidUTF8)); !errors.Is(err, ErrInvalid) {
+		if _, err := Parse(string(invalidUTF8)); !errors.Is(err, errInvalid) {
 			t.Errorf("Parse(% x) error = %v, want ErrInvalid", invalidUTF8, err)
 		}
 	}

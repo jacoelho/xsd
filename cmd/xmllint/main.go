@@ -22,6 +22,20 @@ type config struct {
 
 const usage = "Usage: xmllint --schema PATH [--max-errors N] [--max-identity-entries N] [--max-instance-bytes N] XML\n"
 
+// The exit status classifies the run, so a script can tell a document that
+// violates the schema from one that was never assessed.
+const (
+	statusValid = iota
+	// statusInvalid: the document was assessed and violates the schema
+	// (xsderrors.IsConclusiveValidation).
+	statusInvalid
+	statusUsage
+	// statusNotAssessed: the schema did not compile, the document could not be
+	// opened, read or closed, a limit was reached, the document is not
+	// well-formed, or the result could not be written.
+	statusNotAssessed
+)
+
 func main() {
 	code := runWithOpen(os.Args[1:], os.Stdout, os.Stderr, openDocument)
 	os.Exit(code)
@@ -38,21 +52,24 @@ func openDocument(path string) (io.ReadCloser, error) {
 func runWithOpen(args []string, stdout, stderr io.Writer, openDoc func(string) (io.ReadCloser, error)) int {
 	cfg, err := parseArgs(args)
 	if errors.Is(err, flag.ErrHelp) {
-		return writeStatus(stdout, 0, usage)
+		if _, writeErr := io.WriteString(stdout, usage); writeErr != nil {
+			return statusNotAssessed
+		}
+		return statusValid
 	}
 	if err != nil {
-		return writeStatus(stderr, 2, "%v\n", err)
+		return report(stderr, statusUsage, "%v\n", err)
 	}
 	engine, err := xsd.Compile(xsd.File(cfg.schema))
 	if err != nil {
-		return writeStatus(stderr, 1, "%s fails to compile\n%v\n", cfg.schema, err)
+		return report(stderr, statusNotAssessed, "%s fails to compile\n%v\n", cfg.schema, err)
 	}
 	f, err := openDoc(cfg.doc)
 	if err == nil && f == nil {
 		err = errors.New("document opener returned nil reader")
 	}
 	if err != nil {
-		return writeStatus(stderr, 1, "%s fails to validate\n%v\n", cfg.doc, err)
+		return report(stderr, statusNotAssessed, "%s could not be validated\n%v\n", cfg.doc, err)
 	}
 	validationErr := engine.ValidateWithOptions(f, xsd.ValidateOptions{
 		MaxErrors:          cfg.maxErrors,
@@ -63,26 +80,29 @@ func runWithOpen(args []string, stdout, stderr io.Writer, openDoc func(string) (
 }
 
 func reportValidation(stderr io.Writer, doc string, validationErr, closeErr error) int {
-	if validationErr != nil {
-		if writeErr := printValidationErrors(stderr, validationErr); writeErr != nil {
-			return 1
+	if validationErr == nil && closeErr == nil {
+		return statusValid
+	}
+	for _, diagnostic := range xsderrors.Flatten(validationErr) {
+		if _, err := fmt.Fprintln(stderr, diagnostic); err != nil {
+			return statusNotAssessed
 		}
-		if closeErr != nil {
-			return writeStatus(stderr, 1, "%s fails to validate\n%v\n", doc, closeErr)
-		}
-		return writeStatus(stderr, 1, "%s fails to validate\n", doc)
+	}
+	status, verdict := statusNotAssessed, "could not be validated"
+	if xsderrors.IsConclusiveValidation(validationErr) {
+		status, verdict = statusInvalid, "fails to validate"
 	}
 	if closeErr != nil {
-		return writeStatus(stderr, 1, "%s fails to validate\n%v\n", doc, closeErr)
+		return report(stderr, status, "%s %s\n%v\n", doc, verdict, closeErr)
 	}
-	return 0
+	return report(stderr, status, "%s %s\n", doc, verdict)
 }
 
-func writeStatus(w io.Writer, code int, format string, args ...any) int {
-	if _, err := fmt.Fprintf(w, format, args...); err != nil {
-		return 1
+func report(stderr io.Writer, status int, format string, args ...any) int {
+	if _, err := fmt.Fprintf(stderr, format, args...); err != nil {
+		return statusNotAssessed
 	}
-	return code
+	return status
 }
 
 func parseArgs(args []string) (config, error) {
@@ -113,13 +133,4 @@ func parseArgs(args []string) (config, error) {
 	}
 	cfg.doc = fs.Arg(0)
 	return cfg, nil
-}
-
-func printValidationErrors(w io.Writer, err error) error {
-	for _, child := range xsderrors.Flatten(err) {
-		if _, writeErr := fmt.Fprintln(w, child); writeErr != nil {
-			return writeErr
-		}
-	}
-	return nil
 }

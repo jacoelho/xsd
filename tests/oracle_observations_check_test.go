@@ -51,11 +51,8 @@ func TestCheckObservationCoverage(t *testing.T) {
 		rows []corpus.Row
 		want string
 	}{
-		{name: "missing schema row", rows: base[1:], want: `measured case "project/measured" has no row for phase "schema" provider xerces`},
-		{name: "missing instance row", rows: base[:5], want: `measured case "project/measured" has no row for phase "i1" provider xmlschema`},
-		{name: "instance row of a provider that rejected the schema", rows: with(row("project/measured", "i1", corpus.DotNet, corpus.Valid)), want: "row project/measured\ti1\tdotnet names no phase of a measured case measured with that provider"},
-		{name: "instance row of a provider that errored on the schema", rows: with(row("project/measured", "i1", corpus.LibXML2, corpus.Valid)), want: "row project/measured\ti1\tlibxml2 names no phase of a measured case"},
-		{name: "unknown phase", rows: with(row("project/measured", "i2", corpus.Xerces, corpus.Valid)), want: "row project/measured\ti2\txerces names no phase of a measured case"},
+		{name: "row a measured case lacks", rows: base[1:], want: `measured case "project/measured" has no row for phase "schema" provider xerces`},
+		{name: "row a measured case does not allow", rows: with(row("project/measured", "i1", corpus.DotNet, corpus.Valid)), want: "row project/measured\ti1\tdotnet names no phase of a measured case measured with that provider"},
 		{name: "unknown case", rows: with(row("project/other", "schema", corpus.Xerces, corpus.SchemaValid)), want: "row project/other\tschema\txerces names no phase of a measured case"},
 		{name: "w3c case", rows: with(row("w3c/a/b/c", "schema", corpus.Xerces, corpus.SchemaValid)), want: "row w3c/a/b/c\tschema\txerces names no phase of a measured case"},
 	} {

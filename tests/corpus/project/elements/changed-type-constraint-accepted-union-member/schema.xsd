@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="QNameNope"><xs:restriction base="xs:QName"><xs:pattern value="nope"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Declared"><xs:union memberTypes="QNameNope xs:boolean"/></xs:simpleType>
+  <xs:simpleType name="Actual"><xs:restriction base="Declared"><xs:pattern value="true"/></xs:restriction></xs:simpleType>
+  <xs:element name="root" type="Declared" default=" true "/>
+</xs:schema>

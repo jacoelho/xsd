@@ -17,7 +17,7 @@ func identityConstraintKindForLocal(local string) (IdentityKind, error) {
 	case vocab.XSDElemKeyref:
 		return IdentityKeyRef, nil
 	default:
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaIdentity, "invalid identity constraint "+diagnostictext.Quote(local), nil)
+		return 0, xsderrors.InternalInvariant("identity constraint compiled from element "+diagnostictext.Quote(local), nil)
 	}
 }
 

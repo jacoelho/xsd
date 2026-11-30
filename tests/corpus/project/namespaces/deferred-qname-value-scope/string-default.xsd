@@ -1,0 +1,7 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:attribute name="text" type="xs:string" default="unbound:text"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

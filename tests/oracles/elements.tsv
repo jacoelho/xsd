@@ -16254,6 +16254,130 @@ project/elements/chains-depth3-rer-second-r	second-xsi-deep	dotnet	invalid	secon
 project/elements/chains-depth3-rer-second-r	second-xsi-deep	libxml2	invalid	second-xsi-deep.xml:1: element second: Schemas validity error : Element 'second', attribute '{http://www.w3.org/2001/XMLSchema-instance}type': The type definition 'D', specified by xsi:type, is blocked or not validly derived from the type definition of the element declaration.
 project/elements/chains-depth3-rer-second-r	second-xsi-deep	xerces	invalid	second-xsi-deep.xml:1:87: cvc-elt.4.3: Type 'D' is not validly derived from the type definition, 'M2', of element 'second'.
 project/elements/chains-depth3-rer-second-r	second-xsi-deep	xmlschema	invalid	line None: usage of XsdComplexType(name='D') is blocked (path /second)
+project/elements/changed-type-constraint-accepted-union-member	empty	dotnet	invalid	empty.xml:1:2: The default value ' true ' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-accepted-union-member	empty	libxml2	valid	
+project/elements/changed-type-constraint-accepted-union-member	empty	xerces	valid	
+project/elements/changed-type-constraint-accepted-union-member	empty	xmlschema	valid	
+project/elements/changed-type-constraint-accepted-union-member	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-accepted-union-member	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-accepted-union-member	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-accepted-union-member	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-actual-facets	explicit-content-differs	dotnet	valid	
+project/elements/changed-type-constraint-actual-facets	explicit-content-differs	libxml2	invalid	explicit-content-differs.xml:1: element root: Schemas validity error : Element 'root': The actual value 'a b' does not match the fixed value constraint 'a  b'.
+project/elements/changed-type-constraint-actual-facets	explicit-content-differs	xerces	invalid	explicit-content-differs.xml:1:89: cvc-elt.5.2.2.2.2: The value 'a b' of element 'root' does not match the {value constraint} value 'a  b'.
+project/elements/changed-type-constraint-actual-facets	explicit-content-differs	xmlschema	valid	
+project/elements/changed-type-constraint-actual-facets	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-actual-facets	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-actual-facets	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-actual-facets	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-actual-facets	supplied-value-accepted	dotnet	valid	
+project/elements/changed-type-constraint-actual-facets	supplied-value-accepted	libxml2	valid	
+project/elements/changed-type-constraint-actual-facets	supplied-value-accepted	xerces	valid	
+project/elements/changed-type-constraint-actual-facets	supplied-value-accepted	xmlschema	valid	
+project/elements/changed-type-constraint-actual-facets	supplied-value-rejected	dotnet	invalid	supplied-value-rejected.xml:1:2: The default value 'a  b' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-actual-facets	supplied-value-rejected	libxml2	invalid	supplied-value-rejected.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value 'a b' is not accepted by the pattern 'a c'.
+project/elements/changed-type-constraint-actual-facets	supplied-value-rejected	xerces	invalid	supplied-value-rejected.xml:1:80: cvc-elt.5.1.1: {value constraint} 'a  b' of element 'root' is not a valid default value for type 'Reject'.
+project/elements/changed-type-constraint-actual-facets	supplied-value-rejected	xmlschema	invalid	line None: value doesn't match any pattern of ['a c'] (path /root)
+project/elements/changed-type-constraint-actual-facets	whitespace-only-content	dotnet	invalid	whitespace-only-content.xml:1:84: The 'root' element is invalid - The value '   ' is invalid according to its datatype 'Accept' - The Pattern constraint failed.
+project/elements/changed-type-constraint-actual-facets	whitespace-only-content	libxml2	invalid	whitespace-only-content.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '' is not accepted by the pattern 'a b'.
+project/elements/changed-type-constraint-actual-facets	whitespace-only-content	xerces	invalid	whitespace-only-content.xml:1:89: cvc-pattern-valid: Value '' is not facet-valid with respect to pattern 'a b' for type 'Accept'.
+project/elements/changed-type-constraint-actual-facets	whitespace-only-content	xmlschema	invalid	line None: must have the fixed value 'a  b' (path /root)
+project/elements/changed-type-constraint-canonical-form/default-boolean	empty	dotnet	invalid	empty.xml:1:2: The default value '1' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-canonical-form/default-boolean	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '1' is not accepted by the pattern 'true'.
+project/elements/changed-type-constraint-canonical-form/default-boolean	empty	xerces	valid	
+project/elements/changed-type-constraint-canonical-form/default-boolean	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['true'] (path /root)
+project/elements/changed-type-constraint-canonical-form/default-boolean	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-boolean	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-boolean	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-boolean	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-decimal	empty	dotnet	invalid	empty.xml:1:2: The default value '+01.00' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-canonical-form/default-decimal	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '+01.00' is not accepted by the pattern '1\.0'.
+project/elements/changed-type-constraint-canonical-form/default-decimal	empty	xerces	valid	
+project/elements/changed-type-constraint-canonical-form/default-decimal	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['1\\.0'] (path /root)
+project/elements/changed-type-constraint-canonical-form/default-decimal	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-decimal	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-decimal	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-decimal	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-integer	empty	dotnet	invalid	empty.xml:1:2: The default value '01' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-canonical-form/default-integer	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '01' is not accepted by the pattern '1'.
+project/elements/changed-type-constraint-canonical-form/default-integer	empty	xerces	valid	
+project/elements/changed-type-constraint-canonical-form/default-integer	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['1'] (path /root)
+project/elements/changed-type-constraint-canonical-form/default-integer	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-integer	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-integer	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-integer	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	empty	dotnet	valid	
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	empty	libxml2	valid	
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	empty	xerces	invalid	empty.xml:1:80: cvc-elt.5.1.1: {value constraint} '1' of element 'root' is not a valid default value for type 'Actual'.
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	empty	xmlschema	valid	
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/default-source-only-pattern	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	empty	dotnet	invalid	empty.xml:1:2: The default value '1' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '1' is not accepted by the pattern 'true'.
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	empty	xerces	valid	
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['true'] (path /root)
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-boolean	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	empty	dotnet	invalid	empty.xml:1:2: The default value '+01.00' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '+01.00' is not accepted by the pattern '1\.0'.
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	empty	xerces	valid	
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['1\\.0'] (path /root)
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-decimal	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-integer	empty	dotnet	invalid	empty.xml:1:2: The default value '01' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-canonical-form/fixed-integer	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '01' is not accepted by the pattern '1'.
+project/elements/changed-type-constraint-canonical-form/fixed-integer	empty	xerces	valid	
+project/elements/changed-type-constraint-canonical-form/fixed-integer	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['1'] (path /root)
+project/elements/changed-type-constraint-canonical-form/fixed-integer	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-integer	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-integer	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-integer	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	empty	dotnet	valid	
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	empty	libxml2	valid	
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	empty	xerces	invalid	empty.xml:1:80: cvc-elt.5.1.1: {value constraint} '1' of element 'root' is not a valid default value for type 'Actual'.
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	empty	xmlschema	valid	
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-canonical-form/fixed-source-only-pattern	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-simple-content/default	canonical-content	dotnet	valid	
+project/elements/changed-type-constraint-simple-content/default	canonical-content	libxml2	valid	
+project/elements/changed-type-constraint-simple-content/default	canonical-content	xerces	valid	
+project/elements/changed-type-constraint-simple-content/default	canonical-content	xmlschema	valid	
+project/elements/changed-type-constraint-simple-content/default	empty	dotnet	invalid	empty.xml:1:81: The default value '01' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-simple-content/default	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '01' is not accepted by the pattern '1'.
+project/elements/changed-type-constraint-simple-content/default	empty	xerces	valid	
+project/elements/changed-type-constraint-simple-content/default	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['1'] (path /root)
+project/elements/changed-type-constraint-simple-content/default	noncanonical-content	dotnet	invalid	noncanonical-content.xml:1:83: The 'root' element is invalid - The value '01' is invalid according to its datatype 'Actual' - The Pattern constraint failed.
+project/elements/changed-type-constraint-simple-content/default	noncanonical-content	libxml2	invalid	noncanonical-content.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '01' is not accepted by the pattern '1'.
+project/elements/changed-type-constraint-simple-content/default	noncanonical-content	xerces	invalid	noncanonical-content.xml:1:88: cvc-pattern-valid: Value '01' is not facet-valid with respect to pattern '1' for type '#AnonType_Actual'.
+project/elements/changed-type-constraint-simple-content/default	noncanonical-content	xmlschema	invalid	line None: value doesn't match any pattern of ['1'] (path /root)
+project/elements/changed-type-constraint-simple-content/default	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-simple-content/default	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-simple-content/default	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-simple-content/default	schema	xmlschema	schema-valid	
+project/elements/changed-type-constraint-simple-content/fixed	canonical-content	dotnet	valid	
+project/elements/changed-type-constraint-simple-content/fixed	canonical-content	libxml2	invalid	canonical-content.xml:1: element root: Schemas validity error : Element 'root': The actual value '1' does not match the fixed value constraint '01'.
+project/elements/changed-type-constraint-simple-content/fixed	canonical-content	xerces	valid	
+project/elements/changed-type-constraint-simple-content/fixed	canonical-content	xmlschema	valid	
+project/elements/changed-type-constraint-simple-content/fixed	empty	dotnet	invalid	empty.xml:1:81: The default value '01' of element 'root' is invalid according to the type specified by xsi:type.
+project/elements/changed-type-constraint-simple-content/fixed	empty	libxml2	invalid	empty.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '01' is not accepted by the pattern '1'.
+project/elements/changed-type-constraint-simple-content/fixed	empty	xerces	valid	
+project/elements/changed-type-constraint-simple-content/fixed	empty	xmlschema	invalid	line None: value doesn't match any pattern of ['1'] (path /root)
+project/elements/changed-type-constraint-simple-content/fixed	noncanonical-content	dotnet	invalid	noncanonical-content.xml:1:83: The 'root' element is invalid - The value '01' is invalid according to its datatype 'Actual' - The Pattern constraint failed.
+project/elements/changed-type-constraint-simple-content/fixed	noncanonical-content	libxml2	invalid	noncanonical-content.xml:1: element root: Schemas validity error : Element 'root': [facet 'pattern'] The value '01' is not accepted by the pattern '1'.
+project/elements/changed-type-constraint-simple-content/fixed	noncanonical-content	xerces	invalid	noncanonical-content.xml:1:88: cvc-pattern-valid: Value '01' is not facet-valid with respect to pattern '1' for type '#AnonType_Actual'.
+project/elements/changed-type-constraint-simple-content/fixed	noncanonical-content	xmlschema	invalid	line None: value doesn't match any pattern of ['1'] (path /root)
+project/elements/changed-type-constraint-simple-content/fixed	schema	dotnet	schema-valid	
+project/elements/changed-type-constraint-simple-content/fixed	schema	libxml2	schema-valid	
+project/elements/changed-type-constraint-simple-content/fixed	schema	xerces	schema-valid	
+project/elements/changed-type-constraint-simple-content/fixed	schema	xmlschema	schema-valid	
 project/elements/continuation-element-block-absent	direct-control	dotnet	valid	
 project/elements/continuation-element-block-absent	direct-control	libxml2	valid	
 project/elements/continuation-element-block-absent	direct-control	xerces	valid	

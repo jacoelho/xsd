@@ -20,6 +20,9 @@ type (
 )
 
 var (
+	PrimitiveIdentityKey  = primitiveIdentityKey
 	CompareTemporalValues = compareTemporalValues
 	CompareTimePartial    = compareTimePartial
+	ParseDateTimeValue    = parseDateTimeValue
+	ParseTimeValue        = parseTimeValue
 )

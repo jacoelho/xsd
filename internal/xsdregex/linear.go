@@ -1,7 +1,6 @@
 package xsdregex
 
 import (
-	"bytes"
 	"math"
 	"strings"
 	"unicode/utf8"
@@ -10,13 +9,13 @@ import (
 // linearPattern matches a literal, or a concatenation of character sets and
 // their repeats that Compile builds no table for, by run lengths.
 //
-// literal takes priority over fixed. A fixed pattern (every atom has equal
-// minimum and maximum counts) is matched by one cursor over the atom sets;
-// repetition counts never expand into per-position instructions.
+// A literal keeps only literalText and matches by comparison. Otherwise a
+// fixed pattern (every atom has equal minimum and maximum counts) is matched
+// by one cursor over the atom sets; repetition counts never expand into
+// per-position instructions.
 type linearPattern struct {
-	literalText  string
-	atoms        []linearAtom
-	literalBytes []byte
+	literalText string
+	atoms       []linearAtom
 	// ascii holds the ASCII members of each atom's set, one entry per atom.
 	// It is nil when every set is one range, which a comparison tests.
 	ascii   []asciiSet
@@ -122,20 +121,21 @@ const (
 )
 
 // linearAtoms returns the atoms of a pattern that is a concatenation of
-// character sets and their repeats. It reports false for any other pattern
-// and for a repeat count above options.states.
-func linearAtoms(root *node, options compileLimits) ([]linearAtom, bool) {
+// character sets and their repeats. It reports false for any other pattern.
+// A repeat count has no bound here: the run-length matcher keeps one atom per
+// repeat whatever its count.
+func linearAtoms(root *node) ([]linearAtom, bool) {
 	var collector linearCollector
-	if !collector.visit(root) || !linearAtomsWithinLimit(collector.atoms, options.states) {
+	if !collector.visit(root) {
 		return nil, false
 	}
 	return collector.atoms, true
 }
 
-// newLiteralPattern returns the matcher of atoms that linearLiteral reads as
-// literal. It compares bytes, so it builds no ASCII sets.
-func newLiteralPattern(atoms []linearAtom, literal string) *linearPattern {
-	return &linearPattern{atoms: atoms, fixed: true, literal: true, literalText: literal, literalBytes: []byte(literal)}
+// newLiteralPattern returns the matcher of the text that linearLiteral reads
+// from a pattern's atoms.
+func newLiteralPattern(literal string) *linearPattern {
+	return &linearPattern{literal: true, literalText: literal}
 }
 
 // newRunLengthPattern returns the matcher of atoms that are not a literal.
@@ -200,18 +200,6 @@ func (c *linearCollector) visitRepeat(current *node) bool {
 	return true
 }
 
-func linearAtomsWithinLimit(atoms []linearAtom, maxStates uint64) bool {
-	for _, atom := range atoms {
-		if atom.unbounded && atom.min > maxStates {
-			return false
-		}
-		if !atom.unbounded && atom.max > maxStates {
-			return false
-		}
-	}
-	return true
-}
-
 func linearLiteral(atoms []linearAtom) (string, bool) {
 	var literal strings.Builder
 	for _, atom := range atoms {
@@ -238,7 +226,7 @@ func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *
 
 func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
 	if p.literal {
-		return bytes.Equal(input, p.literalBytes), nil
+		return string(input) == p.literalText, nil
 	}
 	if len(input) <= linearStackRunes || scratch == nil {
 		return p.matchLinearNoScratch(linearInput{bytesInput: input, isBytes: true}, budget)
@@ -444,7 +432,7 @@ func (s *linearMatchState) advance(p *linearPattern, index int, runes []rune, ro
 
 func (s *linearMatchState) chargeLinearAtom(rowSize int) error {
 	if uint64(rowSize) > (math.MaxUint64-1)/4 { //nolint:gosec // rowSize is a non-negative slice-derived bound
-		return &Error{Kind: ErrorLimit, Offset: -1, What: matchWorkLimitError}
+		return &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
 	return s.budget.step(uint64(rowSize)*4 + 1) //nolint:gosec // rowSize is a non-negative slice-derived bound
 }

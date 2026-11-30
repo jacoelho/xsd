@@ -41,9 +41,8 @@ type contentModelWorkState struct {
 // validateContentRestriction validates content-model restriction while
 // charging every graph traversal and particle comparison to work.
 //
-// Compilation and publication share this validator. An empty derived
-// {content type} is decided by Derivation Valid (Restriction, Complex) clause
-// 5.3. Otherwise both operands have their actual substitution groups expanded
+// An empty derived {content type} is decided by Derivation Valid
+// (Restriction, Complex) clause 5.3. Otherwise both operands have their actual substitution groups expanded
 // and prescribed pointless groups removed before structural dispatch, and each
 // case of the Particle Valid (Restriction) table applies its own occurrence
 // range rule; no rule compares aggregate ranges. RecurseLax waives
@@ -548,11 +547,10 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
 		return contentRestrictionMismatch("element restriction occurrence is not subset of base")
 	}
-	baseElement, derivedElement, err := v.restrictedElementIDs(base.Element, derived.Element)
-	if err != nil {
+	if err := v.requireSameElementName(base.Element, derived.Element); err != nil {
 		return err
 	}
-	baseDecl, derivedDecl, err := v.restrictedElementDeclarations(baseElement, derivedElement)
+	baseDecl, derivedDecl, err := v.restrictedElementDeclarations(base.Element, derived.Element)
 	if err != nil {
 		return err
 	}
@@ -565,19 +563,19 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	return validateRestrictedElementProperties(baseDecl, derivedDecl)
 }
 
-func (v contentRestrictionValidator) restrictedElementIDs(base, derived ElementID) (baseID, derivedID ElementID, err error) {
+func (v contentRestrictionValidator) requireSameElementName(base, derived ElementID) error {
 	baseName, err := v.requireElementName(base)
 	if err != nil {
-		return NoElement, NoElement, err
+		return err
 	}
 	derivedName, err := v.requireElementName(derived)
 	if err != nil {
-		return NoElement, NoElement, err
+		return err
 	}
 	if baseName != derivedName {
-		return NoElement, NoElement, contentRestrictionMismatch("element restriction name is not subset of base")
+		return contentRestrictionMismatch("element restriction name is not subset of base")
 	}
-	return base, derived, nil
+	return nil
 }
 
 func (v contentRestrictionValidator) restrictedElementDeclarations(

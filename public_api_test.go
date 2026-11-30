@@ -2,7 +2,6 @@ package xsd_test
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"reflect"
 	"strings"
@@ -24,18 +23,6 @@ func TestPublicTypesRemainRootDefined(t *testing.T) {
 	for _, typ := range tests {
 		if got := typ.PkgPath(); got != "github.com/jacoelho/xsd" {
 			t.Fatalf("%s PkgPath = %q, want github.com/jacoelho/xsd", typ, got)
-		}
-	}
-}
-
-func TestDiagnosticsTypesRemainPublic(t *testing.T) {
-	tests := []reflect.Type{
-		reflect.TypeFor[xsderrors.Error](),
-		reflect.TypeFor[xsderrors.Errors](),
-	}
-	for _, typ := range tests {
-		if got := typ.PkgPath(); got != "github.com/jacoelho/xsd/xsderrors" {
-			t.Fatalf("%s PkgPath = %q, want github.com/jacoelho/xsd/xsderrors", typ, got)
 		}
 	}
 }
@@ -109,24 +96,6 @@ func TestPublicAggregateErrorsDoNotExposeInternalDiagnostics(t *testing.T) {
 		}
 		assertPublicErrorTree(t, child)
 	}
-}
-
-func TestPublicDiagnosticsWrapping(t *testing.T) {
-	err := xsderrors.SchemaParse(
-		xsderrors.CodeSchemaXML,
-		"invalid schema XML",
-		xsderrors.Unsupported(xsderrors.CodeUnsupportedRegex, "unsupported regex", nil),
-	)
-	err = xsderrors.WithLocation("", 1, 2, err)
-	expectCategoryCode(t, err, xsderrors.CategorySchemaParse, xsderrors.CodeSchemaXML)
-	if !xsderrors.IsUnsupported(err) {
-		t.Fatalf("xsderrors.IsUnsupported(%v) = false", err)
-	}
-	wrapped := fmt.Errorf("outer: %w", err)
-	if !xsderrors.IsUnsupported(wrapped) {
-		t.Fatalf("xsderrors.IsUnsupported(%v) = false", wrapped)
-	}
-	assertPublicErrorTree(t, err)
 }
 
 func assertPublicErrorTree(t *testing.T, err error) {

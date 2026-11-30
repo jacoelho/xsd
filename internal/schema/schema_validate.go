@@ -6,29 +6,13 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// schemaValidation owns the source-backed semantic checks performed before a
-// schema program is sealed. It never escapes publication.
+// schemaValidation owns the record checks performed before a schema program
+// is sealed. It decides no schema rule: compilation decided each one, and the
+// audit checks only that the records the program is projected from are well
+// formed. It never escapes publication.
 type schemaValidation struct {
 	contentModelWork contentModelWork
-	contentAnalysis  *contentModelAnalysis
 	build            *schemaBuild
-	// restrictedAttributeUses holds the restrictions of a base set with no
-	// uses already shown valid, for derived sets of at least
-	// memoizedRestrictionUses uses. Such a check charges nothing and its
-	// result depends only on the two sets and the binding, so types that
-	// share a large set, such as many plain types referencing one attribute
-	// group, check it once rather than once per type. A smaller derived set
-	// is checked every time, at a cost bounded per type by the constant. A
-	// base with uses is checked every time, since each check charges its
-	// derivation work.
-	restrictedAttributeUses map[attributeUseRestriction]struct{}
-}
-
-const memoizedRestrictionUses = 64
-
-type attributeUseRestriction struct {
-	base, derived attributeUseSetID
-	binding       attributeWildcardBinding
 }
 
 func validateSchema(rt *schemaValidation) error {
@@ -105,7 +89,7 @@ func validateSimpleTypeBuildOwnership(build *schemaBuild) error {
 		id := SimpleTypeID(i)
 		bound, ok := build.GlobalTypes[typ.Name]
 		unnamed := typ.Name == noQName() || intrinsicNamedSimpleType(id, typ)
-		ownership := typeOwnership{kind: "simple type", scope: typ.Scope, exact: ok && bound == SimpleRef(id), unnamed: unnamed}
+		ownership := typeOwnership{kind: "simple type", scope: typ.Scope, exact: ok && bound == simpleRef(id), unnamed: unnamed}
 		if err := ownership.validate(); err != nil {
 			return err
 		}
@@ -116,7 +100,7 @@ func validateSimpleTypeBuildOwnership(build *schemaBuild) error {
 func validateComplexTypeBuildOwnership(build *schemaBuild) error {
 	for i, typ := range build.ComplexTypes {
 		bound, ok := build.GlobalTypes[typ.Name]
-		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == ComplexRef(ComplexTypeID(i)), unnamed: typ.Name == noQName()}
+		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == complexRef(ComplexTypeID(i)), unnamed: typ.Name == noQName()}
 		if err := ownership.validate(); err != nil {
 			return err
 		}
@@ -339,23 +323,11 @@ func validateRuntimeContentModelComponents(rt *schemaValidation) error {
 		ElementCount:  len(rt.build.Elements),
 		WildcardCount: len(rt.build.Wildcards),
 	}
-	if err := validateContentModelTable(rt.build.Models, refs, rt.contentModelWork); err != nil {
-		return err
-	}
-	checker := newElementDeclarationConsistencyChecker(rt.build, rt.contentModelWork)
-	for id := range rt.build.Models {
-		if err := checker.checkModel(contentModelID(id)); err != nil {
-			return auditError("", err)
-		}
-	}
-	return nil
+	return validateContentModelTable(rt.build.Models, refs, rt.contentModelWork)
 }
 
 func validateRuntimeComplexComponents(rt *schemaValidation) error {
 	if err := validateRuntimeComplexTypeRecords(rt); err != nil {
-		return err
-	}
-	if err := validateRuntimeComplexTypeDerivations(rt); err != nil {
 		return err
 	}
 	if err := validateIdentityConstraints(&rt.build.Names, rt.build.Identities); err != nil {
@@ -372,15 +344,6 @@ func validateRuntimeComplexTypeRecords(rt *schemaValidation) error {
 	}
 	if err := validateComplexTypeGraph(rt.build.ComplexTypes); err != nil {
 		return auditError("", err)
-	}
-	return nil
-}
-
-func validateRuntimeComplexTypeDerivations(rt *schemaValidation) error {
-	for i := range rt.build.ComplexTypes {
-		if err := validateComplexTypeDerivation(rt, ComplexTypeID(i), rt.build.ComplexTypes[i]); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -426,14 +389,19 @@ func missingSimpleTypeID(rt *schemaValidation) (SimpleTypeID, error) {
 	return missingID, nil
 }
 
-// completedAsIntrinsic reports whether the value record of id has the
-// structure of the facet-free, member-free intrinsic specification want and
+// completedAsIntrinsic reports whether the value record of id is the list or
+// the restriction the member-free intrinsic specification want defines, with
 // no enumeration. TypeView exposes no other facet, so the audit cannot see one.
 func completedAsIntrinsic(builder *value.Builder, id SimpleTypeID, want value.TypeSpec) bool {
 	view, ok := builder.TypeView(id)
-	return ok && len(view.Union) == 0 && len(want.Union) == 0 && !view.HasEnumeration &&
-		view.Base == want.Base && view.ListItem == want.ListItem && view.Variety == want.Variety &&
-		view.Primitive == want.Primitive && view.Whitespace == want.Whitespace && view.Builtin == want.Builtin
+	if !ok || len(view.Union) != 0 || len(want.Union) != 0 || view.HasEnumeration {
+		return false
+	}
+	if want.ListItem != value.NoType {
+		return view.Variety == value.List && view.ListItem == want.ListItem
+	}
+	whitespace := want.Facets.Whitespace
+	return view.Base == want.Base && (!whitespace.Present || view.Whitespace == whitespace.Mode)
 }
 
 func validateMissingSimpleTypeReferences(rt *schemaValidation, missingID SimpleTypeID) error {
@@ -528,7 +496,7 @@ func validateBuiltinSimpleBinding(rt *schemaValidation, id SimpleTypeID) error {
 	if simple.Name != q || simple.Scope != declarationScopeGlobal {
 		return xsderrors.InternalInvariant("builtin simple type declaration does not match its value definition", nil)
 	}
-	if rt.build.GlobalTypes[q] != SimpleRef(id) {
+	if rt.build.GlobalTypes[q] != simpleRef(id) {
 		return xsderrors.InternalInvariant("builtin simple type global binding does not match its value definition", nil)
 	}
 	return nil
@@ -663,123 +631,9 @@ func validateComplexTypeRecord(build *schemaBuild, id ComplexTypeID, ct complexT
 	return nil
 }
 
-func validateComplexTypeDerivation(rt *schemaValidation, id ComplexTypeID, ct complexTypeMetadata) error {
-	if id == rt.build.AnyType {
-		return nil
-	}
-	if baseID, ok := ct.Base.Simple(); ok {
-		return validateSimpleBaseComplexDerivation(rt, baseID, ct)
-	}
-	if err := validateComplexTypeDerivationRuntime(rt.build.AnyType, id, ct); err != nil {
-		return auditError("", err)
-	}
-	switch ct.Derivation {
-	case derivationKindExtension:
-		return validateComplexExtensionRuntime(rt, ct)
-	case derivationKindRestriction:
-		return validateComplexRestrictionRuntime(rt, ct)
-	case derivationKindNone:
-		return xsderrors.InternalInvariant("complex derivation mode was not handled", nil)
-	}
-	return nil
-}
-
-func validateSimpleBaseComplexDerivation(rt *schemaValidation, baseID SimpleTypeID, ct complexTypeMetadata) error {
-	if err := validateComplexTypeSimpleBaseExtensionRuntime(rt.build, baseID, ct); err != nil {
-		return auditError("", err)
-	}
-	return checkDerivedAttributeWildcard(attributeUseSet{Wildcard: NoWildcard, WildcardBase: NoWildcard, WildcardDeclared: NoWildcard}, rt.build.AttributeUseSets[ct.Attrs], attributeWildcardExtension)
-}
-
-func validateComplexExtensionRuntime(rt *schemaValidation, ct complexTypeMetadata) error {
-	base, err := complexBaseRuntime(rt, ct)
-	if err != nil {
-		return err
-	}
-	if err := validateComplexTypeExtensionRuntime(rt.build, base, ct); err != nil {
-		return auditError("", err)
-	}
-	if err := validateComplexExtensionAttributeAncestry(rt.build, ct); err != nil {
-		return auditError("", err)
-	}
-	return validateAttributeUsesExtend(rt, base.Attrs, ct.Attrs)
-}
-
-func validateComplexRestrictionRuntime(rt *schemaValidation, ct complexTypeMetadata) error {
-	base, err := complexBaseRuntime(rt, ct)
-	if err != nil {
-		return err
-	}
-	if err := validateComplexTypeRestrictionRuntime(rt.build, rt.contentAnalysis, base, ct, rt.build.spendTypeDerivationWork); err != nil {
-		return auditError("", err)
-	}
-	if err := validateComplexRestrictionAttributeWildcard(rt.build, ct); err != nil {
-		return auditError("", err)
-	}
-	if !baseIsUrType(rt.build, ct) {
-		if err := validateContentRestriction(
-			rt.build,
-			base.Content,
-			ct.Content,
-			rt.contentModelWork,
-			rt.contentAnalysis,
-		); err != nil {
-			return auditError("", err)
-		}
-	}
-	binding := attributeWildcardUnbound
-	if ct.ExplicitDerivation {
-		binding = attributeWildcardBound
-	}
-	return validateAttributeUsesRestrict(rt, base.Attrs, ct.Attrs, binding)
-}
-
-func complexBaseRuntime(rt *schemaValidation, ct complexTypeMetadata) (complexTypeMetadata, error) {
-	baseID, err := complexTypeDerivationBaseID(ct.Base, len(rt.build.ComplexTypes))
-	if err != nil {
-		return complexTypeMetadata{}, auditError("", err)
-	}
-	return rt.build.ComplexTypes[baseID], nil
-}
-
-func validateAttributeUsesExtend(rt *schemaValidation, baseID, derivedID attributeUseSetID) error {
-	base := rt.build.AttributeUseSets[baseID]
-	derived := rt.build.AttributeUseSets[derivedID]
-	if err := validateAttributeUseSetExtension(base, derived); err != nil {
-		return auditError("", err)
-	}
-	return checkDerivedAttributeWildcard(base, derived, attributeWildcardExtension)
-}
-
-func validateAttributeUsesRestrict(rt *schemaValidation, baseID, derivedID attributeUseSetID, binding attributeWildcardBinding) error {
-	base := rt.build.AttributeUseSets[baseID]
-	derived := rt.build.AttributeUseSets[derivedID]
-	key := attributeUseRestriction{base: baseID, derived: derivedID, binding: binding}
-	memoized := len(base.Uses) == 0 && len(derived.Uses) >= memoizedRestrictionUses
-	if _, checked := rt.restrictedAttributeUses[key]; memoized && checked {
-		return nil
-	}
-	if err := validateAttributeUseSetRestriction(
-		rt.build,
-		base,
-		derived,
-		binding,
-	); err != nil {
-		return auditError("", err)
-	}
-	if !memoized {
-		return nil
-	}
-	if rt.restrictedAttributeUses == nil {
-		rt.restrictedAttributeUses = make(map[attributeUseRestriction]struct{})
-	}
-	rt.restrictedAttributeUses[key] = struct{}{}
-	return nil
-}
-
 func validateAttributeUseSetRuntime(rt *schemaValidation, _ attributeUseSetID, set attributeUseSet) error {
-	if err := validateAttributeWildcardProvenance(rt.build, set); err != nil {
-		return auditError("", err)
+	if set.Wildcard != NoWildcard && !validWildcardID(set.Wildcard, len(rt.build.Wildcards)) {
+		return xsderrors.InternalInvariant("attribute use set references invalid wildcard", nil)
 	}
 	if err := validateAttributeUseSetRecord(&rt.build.Names, rt.build, set); err != nil {
 		return auditError("", err)
@@ -795,18 +649,11 @@ func validateAttributeUseSetRuntime(rt *schemaValidation, _ attributeUseSetID, s
 	return nil
 }
 
-func checkDerivedAttributeWildcard(base, derived attributeUseSet, expected attributeWildcardDerivation) error {
-	if err := validateAttributeWildcardDerivation(base, derived, expected); err != nil {
-		return auditError("", err)
-	}
-	return nil
-}
-
 func auditElementValueConstraintType(rt *schemaValidation, decl elementDecl) (SimpleTypeID, error) {
 	if decl.ValueConstraint == nil {
 		return NoSimpleType, nil
 	}
-	id, err := elementValueConstraintType(rt.build, rt.contentAnalysis, decl.Type)
+	id, _, err := elementValueConstraintOwner(rt.build, decl.Type)
 	if err != nil {
 		return NoSimpleType, auditError("", err)
 	}

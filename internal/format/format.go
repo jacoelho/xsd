@@ -198,16 +198,8 @@ type maxBytesWriter struct {
 	n   int64
 }
 
-func newMaxBytesWriter(w io.Writer, maxBytes int64, err error) io.Writer {
-	bounded := maxBytesWriter{w: w, max: maxBytes, err: err}
-	if _, ok := w.(io.StringWriter); ok {
-		return &maxBytesStringWriter{maxBytesWriter: bounded}
-	}
-	return &bounded
-}
-
-type maxBytesStringWriter struct {
-	maxBytesWriter
+func newMaxBytesWriter(w io.Writer, maxBytes int64, err error) *maxBytesWriter {
+	return &maxBytesWriter{w: w, max: maxBytes, err: err}
 }
 
 func (w *maxBytesWriter) WriteByte(value byte) error {
@@ -215,55 +207,37 @@ func (w *maxBytesWriter) WriteByte(value byte) error {
 	return err
 }
 
-func (w *maxBytesStringWriter) WriteByte(value byte) error {
-	return w.maxBytesWriter.WriteByte(value)
-}
-
 func (w *maxBytesWriter) Write(p []byte) (int, error) {
-	remaining := w.max - w.n
-	if int64(len(p)) <= remaining {
-		n, err := w.w.Write(p)
-		return w.record(len(p), n, err)
+	allowed, limitErr := w.admit(len(p))
+	if allowed == 0 && limitErr != nil {
+		return 0, limitErr
 	}
-	if remaining <= 0 {
-		return 0, w.err
-	}
-	allowed := int(remaining)
 	n, err := w.w.Write(p[:allowed])
-	n, err = w.record(allowed, n, err)
-	if err != nil {
-		return n, err
-	}
-	return n, w.err
+	return w.record(allowed, n, err, limitErr)
 }
 
-func (w *maxBytesStringWriter) WriteString(s string) (int, error) {
+func (w *maxBytesWriter) WriteString(s string) (int, error) {
+	allowed, limitErr := w.admit(len(s))
+	if allowed == 0 && limitErr != nil {
+		return 0, limitErr
+	}
+	n, err := io.WriteString(w.w, s[:allowed])
+	return w.record(allowed, n, err, limitErr)
+}
+
+// admit returns how many of want bytes fit under the limit, and the limit
+// error when not all of them do.
+func (w *maxBytesWriter) admit(want int) (int, error) {
 	remaining := w.max - w.n
-	if int64(len(s)) <= remaining {
-		n, err := w.stringWriter().WriteString(s)
-		return w.record(len(s), n, err)
+	if int64(want) <= remaining {
+		return want, nil
 	}
-	if remaining <= 0 {
-		return 0, w.err
-	}
-	allowed := int(remaining)
-	n, err := w.stringWriter().WriteString(s[:allowed])
-	n, err = w.record(allowed, n, err)
-	if err != nil {
-		return n, err
-	}
-	return n, w.err
+	return int(remaining), w.err
 }
 
-func (w *maxBytesStringWriter) stringWriter() io.StringWriter {
-	sw, ok := w.w.(io.StringWriter)
-	if !ok {
-		panic("format: maxBytesStringWriter delegate lost io.StringWriter")
-	}
-	return sw
-}
-
-func (w *maxBytesWriter) record(want, n int, err error) (int, error) {
+// record accounts the n bytes a delegated write of want bytes reported. The
+// delegate's own failure takes precedence over limitErr.
+func (w *maxBytesWriter) record(want, n int, err, limitErr error) (int, error) {
 	if n < 0 || n > want {
 		if err != nil {
 			return 0, errors.Join(io.ErrShortWrite, err)
@@ -277,7 +251,7 @@ func (w *maxBytesWriter) record(want, n int, err error) (int, error) {
 	if err != nil {
 		return n, err
 	}
-	return n, nil
+	return n, limitErr
 }
 
 // formatAnalysis is the only formatter stage that counts processed nodes and
@@ -376,7 +350,7 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 			return err
 		}
 	case xmlstream.KindEnd:
-		if err := a.collectEnd(tok); err != nil {
+		if err := a.collectEnd(); err != nil {
 			return err
 		}
 	case xmlstream.KindCharData:
@@ -418,7 +392,7 @@ func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
 		return a.readerError(err)
 	}
 	if err := a.appendNode(tok.Line, tok.Column); err != nil {
-		return a.abortStart(handle, err)
+		return err
 	}
 	startEvent := len(a.tape)
 	if len(a.stack) != 0 {
@@ -433,10 +407,7 @@ func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
 	return nil
 }
 
-func (a *formatAnalysis) collectEnd(tok *xmlstream.Token) error {
-	if len(a.stack) == 0 {
-		return xmlFormatErr(tok.Line, tok.Column, errors.New("unexpected end element"), a.limits)
-	}
+func (a *formatAnalysis) collectEnd() error {
 	frame := &a.stack[len(a.stack)-1]
 	if err := a.reader.MatchEnd(frame.handle); err != nil {
 		return a.readerError(err)
@@ -475,13 +446,6 @@ func (a *formatAnalysis) appendNode(line, col int) error {
 	}
 	a.nodes++
 	return nil
-}
-
-func (a *formatAnalysis) abortStart(frame xmlstream.Handle, err error) error {
-	if abortErr := a.reader.AbortStart(frame); abortErr != nil {
-		return errors.Join(err, abortErr)
-	}
-	return err
 }
 
 func (f *xmlFormatter) format() error {

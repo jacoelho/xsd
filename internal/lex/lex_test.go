@@ -30,7 +30,7 @@ func TestStringNameValidatorsRejectMalformedUTF8(t *testing.T) {
 	if IsNMTOKEN(malformed) {
 		t.Fatal("IsNMTOKEN accepted malformed UTF-8")
 	}
-	if parts := SplitQName(malformed); parts.Valid {
+	if _, ok := SplitQName(malformed); ok {
 		t.Fatal("SplitQName accepted malformed UTF-8")
 	}
 
@@ -113,16 +113,15 @@ func TestSplitQName(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name     string
-		in       string
-		prefix   string
-		local    string
-		ok       bool
-		prefixed bool
+		name   string
+		in     string
+		prefix string
+		local  string
+		ok     bool
 	}{
 		{name: "local", in: "row", local: "row", ok: true},
-		{name: "prefixed", in: "xs:int", prefix: "xs", local: "int", ok: true, prefixed: true},
-		{name: "unicode", in: "\u00e9:name", prefix: "\u00e9", local: "name", ok: true, prefixed: true},
+		{name: "prefixed", in: "xs:int", prefix: "xs", local: "int", ok: true},
+		{name: "unicode", in: "\u00e9:name", prefix: "\u00e9", local: "name", ok: true},
 		{name: "empty"},
 		{name: "leading_colon", in: ":bad"},
 		{name: "trailing_colon", in: "bad:"},
@@ -133,10 +132,12 @@ func TestSplitQName(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			parts := SplitQName(tt.in)
-			if parts.Valid != tt.ok || parts.Prefixed != tt.prefixed || parts.Prefix != tt.prefix || parts.Local != tt.local {
-				t.Fatalf("SplitQName(%q) = (%q, %q, %v, %v), want (%q, %q, %v, %v)",
-					tt.in, parts.Prefix, parts.Local, parts.Prefixed, parts.Valid, tt.prefix, tt.local, tt.prefixed, tt.ok)
+			name, ok := SplitQName(tt.in)
+			if ok != tt.ok {
+				t.Fatalf("SplitQName(%q) ok = %v, want %v", tt.in, ok, tt.ok)
+			}
+			if ok && (name.Prefix != tt.prefix || name.Local != tt.local) {
+				t.Fatalf("SplitQName(%q) = (%q, %q), want (%q, %q)", tt.in, name.Prefix, name.Local, tt.prefix, tt.local)
 			}
 		})
 	}
@@ -197,10 +198,10 @@ func TestXMLNameRangesMatchNamePredicates(t *testing.T) {
 	}
 	start, name := XMLNameStartCharRanges(), XMLNameCharRanges()
 	for r := rune(0); r <= utf8.MaxRune; r++ {
-		if got, want := inRanges(start, r), IsXMLNameStartChar(r); got != want {
+		if got, want := inRanges(start, r), isXMLNameStartChar(r); got != want {
 			t.Fatalf("XMLNameStartCharRanges contains %U = %v, IsXMLNameStartChar = %v", r, got, want)
 		}
-		if got, want := inRanges(name, r), IsXMLNameChar(r); got != want {
+		if got, want := inRanges(name, r), isXMLNameChar(r); got != want {
 			t.Fatalf("XMLNameCharRanges contains %U = %v, IsXMLNameChar = %v", r, got, want)
 		}
 	}
@@ -212,7 +213,7 @@ func TestASCIIXMLNamePredicatesAcrossByteRange(t *testing.T) {
 	const nameChar = nameStart + "-.0123456789"
 	for i := range 256 {
 		b := byte(i)
-		if got, want := IsASCIIXMLNameStart(b), strings.IndexByte(nameStart, b) >= 0; got != want {
+		if got, want := isASCIIXMLNameStart(b), strings.IndexByte(nameStart, b) >= 0; got != want {
 			t.Errorf("IsASCIIXMLNameStart(0x%02x) = %v, want %v", b, got, want)
 		}
 		if got, want := IsASCIIXMLNameChar(b), strings.IndexByte(nameChar, b) >= 0; got != want {

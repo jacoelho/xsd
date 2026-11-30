@@ -419,8 +419,8 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 		ordered: []QName{name},
 		byName:  map[QName]ElementID{name: id},
 	}
-	collector := particleAcceptedNameCollector{analysis: a, head: id, accepted: &accepted}
-	a.rt.Substitutions.ForEachMember(id, collector.collect)
+	collector := particleAcceptedNameCollector{analysis: a, accepted: &accepted}
+	a.rt.Substitutions.forEachEntryByName(id, collector.collect)
 	if collector.err != nil {
 		return particleAcceptedNames{}, false, collector.err
 	}
@@ -438,25 +438,19 @@ type particleAcceptedNameCollector struct {
 	err      error
 	analysis *contentModelAnalysis
 	accepted *particleAcceptedNames
-	head     ElementID
 }
 
-func (c *particleAcceptedNameCollector) collect(member ElementID) bool {
+func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
 	c.err = spendContentModelWork(c.analysis.work)
 	if c.err != nil {
 		return false
 	}
-	memberName, ok := c.analysis.rt.ElementName(member)
-	if !ok {
+	if !entry.effective {
 		return true
 	}
-	allowed, ok := c.analysis.rt.Substitutions.MemberByName(c.head, memberName)
-	if !ok || allowed != member {
-		return true
-	}
-	if _, exists := c.accepted.byName[memberName]; !exists {
-		c.accepted.ordered = append(c.accepted.ordered, memberName)
-		c.accepted.byName[memberName] = member
+	if _, exists := c.accepted.byName[entry.name]; !exists {
+		c.accepted.ordered = append(c.accepted.ordered, entry.name)
+		c.accepted.byName[entry.name] = entry.member
 	}
 	return true
 }

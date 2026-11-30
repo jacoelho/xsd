@@ -1,0 +1,9 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="durations"><xs:list itemType="xs:duration"/></xs:simpleType>
+  <xs:complexType name="rows"><xs:sequence><xs:element name="item" maxOccurs="unbounded"><xs:complexType><xs:attribute name="v" type="durations"/></xs:complexType></xs:element></xs:sequence></xs:complexType>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence><xs:element name="keys" type="rows"/><xs:element name="refs" type="rows"/></xs:sequence></xs:complexType>
+    <xs:key name="values"><xs:selector xpath="keys/item"/><xs:field xpath="@v"/></xs:key>
+    <xs:keyref name="references" refer="values"><xs:selector xpath="refs/item"/><xs:field xpath="@v"/></xs:keyref>
+  </xs:element>
+</xs:schema>

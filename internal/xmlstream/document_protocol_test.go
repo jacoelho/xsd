@@ -25,23 +25,23 @@ func TestReaderEndOwnershipErrorsRemainStateErrors(t *testing.T) {
 	_ = mustNextToken(t, &reader)
 
 	matchErr := reader.MatchEnd(rootFrame)
-	if !errors.Is(matchErr, ErrInvalidFrame) {
-		t.Fatalf("MatchEnd with non-top frame = %v, want %v", matchErr, ErrInvalidFrame)
+	if !errors.Is(matchErr, errInvalidFrame) {
+		t.Fatalf("MatchEnd with non-top frame = %v, want %v", matchErr, errInvalidFrame)
 	}
 	boundary, ok := errors.AsType[*Error](matchErr)
-	if !ok || boundary.kind != errorState {
-		t.Fatalf("MatchEnd error = %#v, want errorState", matchErr)
+	if !ok || classOf(boundary) != failureMisuse {
+		t.Fatalf("MatchEnd error = %#v, want failureMisuse", matchErr)
 	}
 	if err := reader.MatchEnd(childFrame); err != nil {
 		t.Fatal(err)
 	}
 	commitErr := reader.CommitEnd(rootFrame)
-	if !errors.Is(commitErr, ErrInvalidFrame) {
-		t.Fatalf("CommitEnd with non-top frame = %v, want %v", commitErr, ErrInvalidFrame)
+	if !errors.Is(commitErr, errInvalidFrame) {
+		t.Fatalf("CommitEnd with non-top frame = %v, want %v", commitErr, errInvalidFrame)
 	}
 	boundary, ok = errors.AsType[*Error](commitErr)
-	if !ok || boundary.kind != errorState {
-		t.Fatalf("CommitEnd error = %#v, want errorState", commitErr)
+	if !ok || classOf(boundary) != failureMisuse {
+		t.Fatalf("CommitEnd error = %#v, want failureMisuse", commitErr)
 	}
 	if reader.ns.depth() != 2 {
 		t.Fatalf("depth after rejected CommitEnd = %d, want 2", reader.ns.depth())
@@ -67,18 +67,15 @@ func TestReaderRejectsForeignHandlesWithoutConsumingTransitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reader.AbortStart(foreign); !errors.Is(err, ErrInvalidFrame) {
-		t.Fatalf("AbortStart with foreign handle = %v, want %v", err, ErrInvalidFrame)
-	}
 	_ = mustNextToken(t, &reader)
-	if err := reader.MatchEnd(foreign); !errors.Is(err, ErrInvalidFrame) {
-		t.Fatalf("MatchEnd with foreign handle = %v, want %v", err, ErrInvalidFrame)
+	if err := reader.MatchEnd(foreign); !errors.Is(err, errInvalidFrame) {
+		t.Fatalf("MatchEnd with foreign handle = %v, want %v", err, errInvalidFrame)
 	}
 	if err := reader.MatchEnd(own); err != nil {
 		t.Fatal(err)
 	}
-	if err := reader.CommitEnd(foreign); !errors.Is(err, ErrInvalidFrame) {
-		t.Fatalf("CommitEnd with foreign handle = %v, want %v", err, ErrInvalidFrame)
+	if err := reader.CommitEnd(foreign); !errors.Is(err, errInvalidFrame) {
+		t.Fatalf("CommitEnd with foreign handle = %v, want %v", err, errInvalidFrame)
 	}
 	if err := reader.CommitEnd(own); err != nil {
 		t.Fatal(err)

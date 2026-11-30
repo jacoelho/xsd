@@ -1,5 +1,7 @@
 package value
 
+import "slices"
+
 // TypeView is completed construction metadata for schema callers. Slices in a
 // returned view are caller-owned copies; the program owns the type records.
 type TypeView struct {
@@ -121,6 +123,15 @@ func (b *Builder) UnionHasFacets(id TypeID) (constrained, ok bool) {
 	return t.variety == Union && t.facets.present != 0, true
 }
 
+// ListItem returns the item type of list type id.
+func (p *Program) ListItem(id TypeID) (TypeID, bool) {
+	t, ok := p.typeDef(id)
+	if !ok || t.variety != List {
+		return NoType, false
+	}
+	return t.listItem, true
+}
+
 // ConstructorUses is an immutable view of immediate list-item or union-member
 // type uses. Atomic restriction bases are excluded. Its zero value is empty.
 // A returned view remains valid across further construction and sealing.
@@ -182,81 +193,28 @@ func (b *Builder) completedTypeDef(id TypeID) (*typeDef, bool) {
 	return b.program.typeDef(id)
 }
 
-func (p *Program) typeNeedsQName(id TypeID, active map[TypeID]struct{}, depth int) bool {
-	t, ok := p.typeDef(id)
-	if !ok {
-		return false
-	}
-	if depth >= int(p.maxDepth) {
-		return false
-	}
-	if t.needsQNameKnown {
-		return t.needsQName
-	}
+// typeNeedsQName reports whether evaluating t, the type being completed,
+// needs a QName resolver. Its list item and union members are committed, so
+// their answers are stored.
+func (p *Program) typeNeedsQName(t *typeDef) bool {
 	if t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation {
 		return true
 	}
-	if needs, known := p.typeNeedsQNameKnownChildren(*t, depth); known {
-		return needs
-	}
-	if active == nil {
-		active = make(map[TypeID]struct{})
-	}
-	if _, seen := active[id]; seen {
+	// A depth limit of one evaluates no list item or union member.
+	if p.maxDepth <= 1 {
 		return false
 	}
-	active[id] = struct{}{}
-	defer delete(active, id)
-	return p.typeNeedsQNameChildren(*t, active, depth)
-}
-
-func (p *Program) typeNeedsQNameChildren(t typeDef, active map[TypeID]struct{}, depth int) bool {
-	if t.variety == List {
-		return p.typeNeedsQName(t.listItem, active, depth+1)
-	}
-	if t.variety == Union {
-		for _, member := range t.union {
-			if p.typeNeedsQName(member, active, depth+1) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func (p *Program) typeNeedsQNameKnownChildren(t typeDef, depth int) (needs bool, known bool) {
-	if depth+1 >= int(p.maxDepth) && (t.variety == List || t.variety == Union) {
-		return false, true
-	}
-	switch t.variety { //nolint:exhaustive // default rejects varietyDiscarded.
-	case Atomic:
-		return false, true
+	switch t.variety { //nolint:exhaustive // an atomic type has no members, and Complete admits no other variety.
 	case List:
-		return p.knownQNameChild(t.listItem)
+		return p.committedNeedsQName(t.listItem)
 	case Union:
-		return p.knownQNameUnion(t.union)
+		return slices.ContainsFunc(t.union, p.committedNeedsQName)
 	default:
-		return false, false
+		return false
 	}
 }
 
-func (p *Program) knownQNameChild(id TypeID) (needs bool, known bool) {
+func (p *Program) committedNeedsQName(id TypeID) bool {
 	child, ok := p.typeDef(id)
-	if !ok || !child.needsQNameKnown {
-		return false, false
-	}
-	return child.needsQName, true
-}
-
-func (p *Program) knownQNameUnion(union []TypeID) (needs bool, known bool) {
-	for _, member := range union {
-		childNeeds, childKnown := p.knownQNameChild(member)
-		if !childKnown {
-			return false, false
-		}
-		if childNeeds {
-			return true, true
-		}
-	}
-	return false, true
+	return ok && child.needsQName
 }

@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// PrimitiveIdentityKey builds the value-space identity key for one primitive
+// primitiveIdentityKey builds the value-space identity key for one primitive
 // value. The separator and primitive tag are part of the schema/runtime
 // identity contract; callers must pass the primitive's canonical identity
 // spelling, not its source lexical form.
-func PrimitiveIdentityKey(kind PrimitiveKind, canonical string) string {
+func primitiveIdentityKey(kind PrimitiveKind, canonical string) string {
 	var b strings.Builder
 	b.Grow(2 + len(canonical))
 	appendPrimitiveIdentity(&b, kind, canonical)
@@ -41,7 +41,7 @@ const listIdentityTag = 0xff
 
 // ListIdentityKey builds the value-space identity key for a list. Each item
 // is length-framed so adjacent primitive keys cannot collide. Items are
-// expected to be complete PrimitiveIdentityKey values.
+// expected to be the complete identity keys of atomic values.
 func ListIdentityKey(items []string) string {
 	var b strings.Builder
 	// The exact size is not knowable without walking every item, but reserving

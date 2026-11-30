@@ -2,7 +2,6 @@ package valuebench
 
 import (
 	"errors"
-	"math"
 	"strings"
 	"testing"
 
@@ -21,12 +20,8 @@ func BenchmarkProgramDecimalBound(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveDecimal,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveDecimal),
+		ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{
 			MinInclusive: valuepkg.BoundFacet{LiteralSpec: valuepkg.LiteralSpec{Lexical: "1.5", Type: valuepkg.NoType}, Present: true},
 		},
@@ -48,12 +43,9 @@ func BenchmarkProgramList(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(item, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Facets:   valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -63,11 +55,8 @@ func BenchmarkProgramList(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety:           valuepkg.List,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          item,
+		Base:     valuepkg.NoType,
+		ListItem: item,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -86,12 +75,9 @@ func BenchmarkProgramUnion(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(stringID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Facets:   valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -101,12 +87,8 @@ func BenchmarkProgramUnion(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(decimalID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveDecimal,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveDecimal),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -116,12 +98,9 @@ func BenchmarkProgramUnion(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(unionID, valuepkg.TypeSpec{
-		Variety:           valuepkg.Union,
-		Whitespace:        valuepkg.WhitespaceCollapse,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
-		Union:             []valuepkg.TypeID{stringID, decimalID},
+		Base:     valuepkg.NoType,
+		ListItem: valuepkg.NoType,
+		Union:    []valuepkg.TypeID{stringID, decimalID},
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -141,12 +120,8 @@ func benchmarkProgramPrimitive(b *testing.B) (*valuepkg.Program, valuepkg.TypeID
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = builder.Complete(id, valuepkg.TypeSpec{
-		Variety:           valuepkg.Atomic,
-		Primitive:         valuepkg.PrimitiveString,
-		Whitespace:        valuepkg.WhitespacePreserve,
-		WhitespacePresent: true,
-		Base:              valuepkg.NoType,
-		ListItem:          valuepkg.NoType,
+		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
+		ListItem: valuepkg.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -168,86 +143,11 @@ func benchmarkProgramValidate(b *testing.B, p *valuepkg.Program, id valuepkg.Typ
 	}
 }
 
-func BenchmarkReentrantQNameConstruction(b *testing.B) {
-	childSpec := valuepkg.TypeSpec{Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveString, Base: valuepkg.NoType, ListItem: valuepkg.NoType}
-	build := func() (*valuepkg.Program, valuepkg.TypeID, valuepkg.TypeID, error) {
-		builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-		if err := builder.ReserveCapacity(2); err != nil {
-			return nil, valuepkg.NoType, valuepkg.NoType, err
-		}
-		parent, err := builder.Reserve()
-		if err != nil {
-			return nil, valuepkg.NoType, valuepkg.NoType, err
-		}
-		child, err := builder.Reserve()
-		if err != nil {
-			return nil, valuepkg.NoType, valuepkg.NoType, err
-		}
-		var callbackErr error
-		parentSpec := valuepkg.TypeSpec{
-			Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveQName, Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{Enumeration: []valuepkg.LiteralSpec{{Type: valuepkg.NoType, Lexical: "p:x", Resolver: valuepkg.Resolver{
-				QName: func(string) (valuepkg.ExpandedName, bool) {
-					callbackErr = builder.Complete(child, childSpec)
-					return valuepkg.ExpandedName{Namespace: "urn:construction", Local: "x"}, callbackErr == nil
-				},
-			}}}},
-		}
-		completionErr := builder.Complete(parent, parentSpec)
-		if callbackErr != nil {
-			return nil, parent, child, callbackErr
-		}
-		if completionErr != nil {
-			return nil, parent, child, completionErr
-		}
-		program, err := sealAll(builder)
-		return program, parent, child, err
-	}
-	check := func(program *valuepkg.Program, parent, child valuepkg.TypeID) {
-		resolver := valuepkg.Resolver{QName: func(lexical string) (valuepkg.ExpandedName, bool) {
-			switch lexical {
-			case "p:x":
-				return valuepkg.ExpandedName{Namespace: "urn:construction", Local: "x"}, true
-			case "p:y":
-				return valuepkg.ExpandedName{Namespace: "urn:construction", Local: "y"}, true
-			}
-			return valuepkg.ExpandedName{}, false
-		}}
-		if _, err := program.Validate(parent, "p:x", resolver, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
-			b.Fatal(err)
-		}
-		_, err := program.Validate(parent, "p:y", resolver, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-		if !errors.Is(err, valuepkg.ErrFacet) {
-			b.Fatalf("Validate(p:y) = %v; want enumeration rejection", err)
-		}
-		got, err := program.Validate(child, "child", valuepkg.Resolver{}, valuepkg.NeedCanonical, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-		if err != nil || got.Type() != child || got.CanonicalText() != "child" {
-			b.Fatalf("child validation = %v, %v", got, err)
-		}
-	}
-	program, parent, child, err := build()
-	if err != nil {
-		b.Fatal(err)
-	}
-	check(program, parent, child)
-	b.ReportAllocs()
-	for b.Loop() {
-		program, parent, child, err = build()
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-	check(program, parent, child)
-}
-
 // BenchmarkFacetPolicyRejectedAdmission measures four independent failed completions per operation.
 func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
 	atomic := func(primitive valuepkg.PrimitiveKind, facets valuepkg.FacetSpec) valuepkg.TypeSpec {
-		return valuepkg.TypeSpec{
-			Variety: valuepkg.Atomic, Primitive: primitive,
-			Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-			Base: valuepkg.NoType, ListItem: valuepkg.NoType, Facets: facets,
-		}
+		facets.Whitespace = valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}
+		return valuepkg.TypeSpec{Base: valuepkg.BuiltinType(primitive), ListItem: valuepkg.NoType, Facets: facets}
 	}
 	cases := []struct {
 		spec    valuepkg.TypeSpec
@@ -267,11 +167,9 @@ func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
 		},
 		{
 			spec: valuepkg.TypeSpec{
-				Variety: valuepkg.Union, Primitive: valuepkg.PrimitiveString,
-				Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
 				Base: valuepkg.NoType, ListItem: valuepkg.NoType,
 				Union:  []valuepkg.TypeID{valuepkg.BuiltinType(valuepkg.PrimitiveString)},
-				Facets: valuepkg.FacetSpec{Present: valuepkg.FacetWhiteSpace},
+				Facets: valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
 			},
 			message: "facet is not allowed for simple type",
 		},
@@ -296,9 +194,6 @@ type floatPolicyRow struct {
 	id                         valuepkg.TypeID
 	input, canonical, identity string
 	raw                        []byte
-	primitive                  valuepkg.PrimitiveKind
-	width                      int
-	bits                       uint64
 }
 
 type floatPolicyFixture struct {
@@ -315,17 +210,12 @@ func floatPolicyFiniteRows(kind valuepkg.PrimitiveKind) []floatPolicyRow {
 		{input: "0.1", canonical: "1.0E-1"}, {input: "-0.25", canonical: "-2.5E-1"},
 		{input: "1e-45", canonical: "1.0E-45"}, {input: "3.4028235e38", canonical: "3.4028235E38"},
 	}
-	bits := [6]uint64{0x3f800000, 0x3fc00000, 0x3dcccccd, 0xbe800000, 1, 0x7f7fffff}
-	width := 32
 	if kind == valuepkg.PrimitiveDouble {
-		width = 64
 		rows[4].input, rows[4].canonical = "5e-324", "5.0E-324"
 		rows[5].input, rows[5].canonical = "1.7976931348623157e308", "1.7976931348623157E308"
-		bits = [6]uint64{0x3ff0000000000000, 0x3ff8000000000000, 0x3fb999999999999a, 0xbfd0000000000000, 1, 0x7fefffffffffffff}
 	}
 	for i := range rows {
 		rows[i].id = id
-		rows[i].primitive, rows[i].width, rows[i].bits = kind, width, bits[i]
 	}
 	return rows
 }
@@ -334,20 +224,17 @@ func floatPolicyIdentityRows(kind valuepkg.PrimitiveKind) []floatPolicyRow {
 	finite := floatPolicyFiniteRows(kind)
 	rows := []floatPolicyRow{finite[5], finite[4]}
 	prefix, overflow, underflow := "\x03\x1e", "1e39", "1e-50"
-	posInf, negInf, negZero := uint64(0x7f800000), uint64(0xff800000), uint64(0x80000000)
 	if kind == valuepkg.PrimitiveDouble {
 		prefix, overflow, underflow = "\x04\x1e", "1e9999", "1e-9999"
-		posInf, negInf, negZero = 0x7ff0000000000000, 0xfff0000000000000, 0x8000000000000000
 	}
 	for _, row := range []floatPolicyRow{
-		{input: overflow, canonical: "INF", bits: posInf}, {input: "-" + overflow, canonical: "-INF", bits: negInf},
-		{input: underflow, canonical: "0.0E0"}, {input: "-" + underflow, canonical: "0.0E0", bits: negZero},
-		{input: "0", canonical: "0.0E0"}, {input: "-0", canonical: "0.0E0", bits: negZero},
-		{input: "INF", canonical: "INF", bits: posInf}, {input: "-INF", canonical: "-INF", bits: negInf},
+		{input: overflow, canonical: "INF"}, {input: "-" + overflow, canonical: "-INF"},
+		{input: underflow, canonical: "0.0E0"}, {input: "-" + underflow, canonical: "0.0E0"},
+		{input: "0", canonical: "0.0E0"}, {input: "-0", canonical: "0.0E0"},
+		{input: "INF", canonical: "INF"}, {input: "-INF", canonical: "-INF"},
 		{input: "NaN", canonical: "NaN"}, finite[0],
 	} {
 		row.id = finite[0].id
-		row.primitive, row.width = kind, finite[0].width
 		rows = append(rows, row)
 	}
 	for i := range rows {
@@ -397,8 +284,7 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 	}
 	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	decimal := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{
-		Variety: valuepkg.Atomic, Primitive: valuepkg.PrimitiveDecimal, Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
+		Base: valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), ListItem: valuepkg.NoType,
 		Facets: valuepkg.FacetSpec{MinInclusive: valuepkg.BoundFacet{Lexical: "2", Type: valuepkg.NoType, Present: true}},
 	})
 	var lists, unions []floatPolicyRow
@@ -409,8 +295,8 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 		{valuepkg.PrimitiveFloat, "\x03\x1e"}, {valuepkg.PrimitiveDouble, "\x04\x1e"},
 	} {
 		item := valuepkg.BuiltinType(entry.kind)
-		list := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Variety: valuepkg.List, Base: valuepkg.NoType, ListItem: item, Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true})
-		union := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Variety: valuepkg.Union, Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{decimal, item}, Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true})
+		list := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: item})
+		union := completeFloatPolicyType(tb, builder, valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{decimal, item}})
 		lists = append(lists, floatPolicyRow{id: list, input: "1 1.5", canonical: "1.0E0 1.5E0", identity: valuepkg.ListIdentityKey([]string{entry.prefix + "1.0E0", entry.prefix + "1.5E0"})})
 		unions = append(unions, floatPolicyRow{id: union, input: "1.5", canonical: "1.5E0", identity: entry.prefix + "1.5E0"})
 	}
@@ -426,35 +312,6 @@ func checkFloatPolicyResult(tb testing.TB, got valuepkg.Value, row floatPolicyRo
 	tb.Helper()
 	if got.Type() != row.id || got.CanonicalText() != row.canonical || got.IdentityKey() != row.identity || got.HasQualifiedNames() || got.IDs() != "" || got.IDRefs() != "" {
 		tb.Fatalf("input %q: type=%d canonical=%q identity=%q", row.input, got.Type(), got.CanonicalText(), got.IdentityKey())
-	}
-}
-
-func checkFloatPolicyBits(tb testing.TB, row floatPolicyRow) {
-	tb.Helper()
-	if row.width == 0 {
-		return
-	}
-	parsed, err := valuepkg.ParseFloatValue(row.primitive, row.input, 0)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	if row.input == "NaN" {
-		if !math.IsNaN(parsed.Value) {
-			tb.Fatal("NaN not preserved")
-		}
-		return
-	}
-	bits := math.Float64bits(parsed.Value)
-	want := row.bits
-	if row.width == 32 {
-		if row.bits > math.MaxUint32 {
-			tb.Fatal("float32 literal bit oracle exceeds uint32")
-			return
-		}
-		want = math.Float64bits(float64(math.Float32frombits(uint32(row.bits))))
-	}
-	if bits != want {
-		tb.Fatalf("input %q widened bits=%x want=%x", row.input, bits, want)
 	}
 }
 
@@ -476,7 +333,6 @@ func checkFloatPolicyFixture(tb testing.TB, fixture floatPolicyFixture) {
 			tb.Fatal(err)
 		}
 		checkFloatPolicyResult(tb, got, row)
-		checkFloatPolicyBits(tb, row)
 	}
 	for _, row := range fixture.rows {
 		if _, err := fixture.program.Validate(row.id, "INX", valuepkg.Resolver{}, fixture.needs, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); err == nil {
@@ -540,9 +396,10 @@ type admittedOrderedFixture struct {
 }
 
 func admittedOrderedSpec(primitive valuepkg.PrimitiveKind, base valuepkg.TypeID, facets valuepkg.FacetSpec) valuepkg.TypeSpec {
-	return valuepkg.TypeSpec{Variety: valuepkg.Atomic, Primitive: primitive,
-		Whitespace: valuepkg.WhitespaceCollapse, WhitespacePresent: true,
-		Base: base, ListItem: valuepkg.NoType, Facets: facets}
+	if base == valuepkg.NoType {
+		base = valuepkg.BuiltinType(primitive)
+	}
+	return valuepkg.TypeSpec{Base: base, ListItem: valuepkg.NoType, Facets: facets}
 }
 
 //nolint:revive // Fixedness is facet input data in this fixture.

@@ -124,10 +124,6 @@ const (
 	errEnumerationFacet               facetError    = "enumeration facet failed"
 	errFacetNotAllowed                facetError    = "facet is not allowed for simple type"
 	errFixedPatternEnumeration        facetError    = "pattern and enumeration facets cannot be fixed"
-	errRestrictionSemantics           facetError    = "simple type semantic fields do not match base restriction"
-	errRestrictionListItem            facetError    = "simple type list item does not match base restriction"
-	errRestrictionUnionMembers        facetError    = "simple type union members do not match base restriction"
-	errRestrictionAtomicShape         facetError    = "atomic type shape does not match base restriction"
 	errWhitespaceLoosensBase          facetError    = "whiteSpace cannot loosen base restriction"
 	errLengthBelowMinLength           facetError    = "length cannot be less than minLength"
 	errLengthAboveMaxLength           facetError    = "length cannot exceed maxLength"
@@ -615,9 +611,9 @@ func diagnosticBoundValue(builtin BuiltinKind, atom *atomicValue) string {
 		bits, _ := floatBits(atom.kind)
 		return diagnostictext.Quote(formatFloatCanonical(atom.float, bits))
 	case primitiveDate:
-		return diagnostictext.Quote((DateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).CanonicalText())
+		return diagnostictext.Quote((dateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).CanonicalText())
 	case PrimitiveDateTime:
-		return diagnostictext.Quote(DateTimeValue(atom.temporal).CanonicalText())
+		return diagnostictext.Quote(dateTimeValue(atom.temporal).CanonicalText())
 	case PrimitiveDuration:
 		return diagnosticDuration(atom.duration)
 	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, primitiveTime,
