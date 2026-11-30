@@ -22,8 +22,8 @@ type EndElement struct {
 // retained because Config.SkipOrdinaryAttrValues was set.
 var errAttrValueSkipped = errors.New("xmlstream: attribute value skipped by reader configuration")
 
-// Attr is a parsed attribute. Its value may be backed by raw parser storage
-// that is valid only through the current token; read it with Reader.AttrValue,
+// Attr is a parsed attribute. Its value is backed by raw parser storage that
+// is valid only through the current token; read it with Reader.AttrValue,
 // which returns an owned string.
 type Attr struct {
 	// Name is lexical before Reader.Start and expanded after successful

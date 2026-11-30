@@ -79,7 +79,6 @@ func (l Limits) readerConfig() xmlstream.Config {
 			MaxAttrs:      l.InstanceAttributes,
 			MaxDepth:      l.InstanceDepth,
 		},
-		LazyAttrValues: true,
 	}
 }
 

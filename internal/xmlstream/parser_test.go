@@ -77,7 +77,7 @@ func TestParserReusesReaderStorage(t *testing.T) {
 		t.Fatalf("drainReader() error = %v", err)
 	}
 
-	if err := reader.parser.reset(strings.NewReader(input), &reader.names, &reader.values, Config{}); err != nil {
+	if err := reader.parser.reset(strings.NewReader(input), &reader.names, Config{}); err != nil {
 		t.Fatalf("parser.reset() error = %v", err)
 	}
 	if err := reader.parser.next(&reader.token); err != nil {

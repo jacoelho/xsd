@@ -230,7 +230,7 @@ func retirementPublicationFixture() retirementBenchFixture {
 	return retirementBenchFixture{
 		document: `<?pre p?><p:r xmlns:p="urn:p" a="v"><p:c b="w"/>text<?target body?><?empty?><!--note--><![CDATA[cdata]]>ref&amp;<empty/></p:r>`,
 		text:     "textcdataref&",
-		config:   Config{CommentPI: CommentPIEmit, LazyAttrValues: true},
+		config:   Config{CommentPI: CommentPIEmit},
 		want:     retirementBenchSample{starts: 3, ends: 3, pis: 3, comments: 1, textBytes: 13, attributes: 3},
 		events: []retirementBenchEvent{
 			{kind: KindPI},
@@ -270,7 +270,7 @@ func BenchmarkReaderTokenRetirement(b *testing.B) {
 	})
 	b.Run("publication_skip", func(b *testing.B) {
 		fixture := retirementPublicationFixture()
-		fixture.config = Config{LazyAttrValues: true}
+		fixture.config = Config{}
 		fixture.want = retirementBenchSample{starts: 3, ends: 3, textBytes: 13, attributes: 3}
 		var events []retirementBenchEvent
 		for _, event := range fixture.events {

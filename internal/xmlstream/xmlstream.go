@@ -112,8 +112,7 @@ var (
 
 // parser tokenizes XML into borrowed stream tokens for Reader.
 type parser struct {
-	values *cache
-	names  *nameCache
+	names *nameCache
 	// expectedEnd is the open element's name, supplied by Reader before each
 	// token. It only lets an end tag that spells it skip interning; Reader
 	// still owns topology and the closing-name match.
@@ -145,7 +144,6 @@ type parser struct {
 	atStart                bool
 	tokenBoundsAttrs       bool
 	commentPI              CommentPIMode
-	lazyAttrValue          bool
 	skipOrdinaryAttrValues bool
 }
 
@@ -199,9 +197,8 @@ const (
 
 // Config defines one parser input lifecycle. Modes cannot change after reset.
 type Config struct {
-	Limits         Limits
-	CommentPI      CommentPIMode
-	LazyAttrValues bool
+	Limits    Limits
+	CommentPI CommentPIMode
 	// SkipOrdinaryAttrValues validates ordinary attribute values but does not
 	// retain their decoded bytes. Namespace declarations and xml:space remain
 	// retained for namespace admission and formatting decisions.
@@ -209,14 +206,13 @@ type Config struct {
 }
 
 // reset atomically prepares p to read r with one validated configuration.
-func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Config) error {
+func (p *parser) reset(r io.Reader, names *nameCache, config Config) error {
 	limits := config.Limits
 	if r == nil {
 		p.detach()
 		return errNilReader()
 	}
 	p.names = names
-	p.values = values
 	p.expectedEnd = lexicalName{}
 	p.pendingEnd = EndElement{}
 	p.pendingEndOffset = 0
@@ -232,7 +228,6 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 	p.inCDATA = false
 	p.atStart = true
 	p.commentPI = config.CommentPI
-	p.lazyAttrValue = config.LazyAttrValues
 	p.skipOrdinaryAttrValues = config.SkipOrdinaryAttrValues
 	if err := p.prepareXMLProlog(); err != nil {
 		p.detach()
@@ -280,7 +275,6 @@ func (p *parser) detach() {
 	p.br.detach()
 	p.resetBuffers()
 	p.names = nil
-	p.values = nil
 	p.expectedEnd = lexicalName{}
 	p.pendingEnd = EndElement{}
 	p.pendingEndOffset = 0
@@ -295,7 +289,6 @@ func (p *parser) detach() {
 	p.tokenBoundsAttrs = false
 	p.maxTokenBytes = 0
 	p.commentPI = CommentPISkip
-	p.lazyAttrValue = false
 	p.skipOrdinaryAttrValues = false
 }
 
@@ -881,7 +874,7 @@ func (p *parser) readStartAttributeLead(lead startAttributeLead) error {
 }
 
 func (p *parser) completedStartElement(name xml.Name, selfClosing bool) (xml.Name, bool, error) {
-	p.finishLazyAttrValues()
+	p.finishAttrValues()
 	return name, selfClosing, nil
 }
 
@@ -913,17 +906,16 @@ func (p *parser) readStartAttribute(first byte) error {
 		return err
 	}
 	if p.skipOrdinaryAttrValues && !isLexicalNamespaceName(name) && !IsLexicalXMLSpaceName(name) {
-		if skipErr := p.skipAttributeValue(quote); skipErr != nil {
+		if skipErr := p.readAttributeValue(quote, nil); skipErr != nil {
 			return skipErr
 		}
 		p.recordSkippedAttribute(name, symbol)
 		return nil
 	}
-	value, err := p.readRetainedAttributeValue(quote)
-	if err != nil {
+	if err = p.readAttributeValue(quote, &p.attrValueBuf); err != nil {
 		return err
 	}
-	p.recordRetainedAttribute(name, symbol, value)
+	p.recordRetainedAttribute(name, symbol)
 	return nil
 }
 
@@ -945,40 +937,18 @@ func (p *parser) readAttributeQuote() (byte, error) {
 	return b, nil
 }
 
-func (p *parser) readRetainedAttributeValue(quote byte) ([]byte, error) {
-	if !p.lazyAttrValue {
-		p.attrValueBuf = p.attrValueBuf[:0]
+func (p *parser) recordRetainedAttribute(name xml.Name, symbol uint32) {
+	p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
+	if p.skipOrdinaryAttrValues {
+		p.attrValueRetained = append(p.attrValueRetained, true)
 	}
-	return p.readAttributeValueBytes(quote, &p.attrValueBuf)
-}
-
-func (p *parser) skipAttributeValue(quote byte) error {
-	_, err := p.readAttributeValueBytes(quote, nil)
-	return err
-}
-
-func (p *parser) recordRetainedAttribute(name xml.Name, symbol uint32, value []byte) {
-	attr := Attr{Name: name, localSymbol: symbol}
-	if p.lazyAttrValue {
-		p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
-		if p.skipOrdinaryAttrValues {
-			p.attrValueRetained = append(p.attrValueRetained, true)
-		}
-	} else {
-		attr.value = p.values.Intern(value)
-	}
-	p.attrs = append(p.attrs, attr)
+	p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol})
 }
 
 func (p *parser) recordSkippedAttribute(name xml.Name, symbol uint32) {
-	attr := Attr{Name: name, localSymbol: symbol, skipped: true}
-	if !p.lazyAttrValue {
-		p.attrs = append(p.attrs, attr)
-		return
-	}
 	p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
 	p.attrValueRetained = append(p.attrValueRetained, false)
-	p.attrs = append(p.attrs, attr)
+	p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol, skipped: true})
 }
 
 // IsLexicalXMLSpaceName reports whether name is the lexical xml:space
@@ -988,18 +958,15 @@ func IsLexicalXMLSpaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLPrefix && name.Local == vocab.XMLAttrSpace
 }
 
-func (p *parser) finishLazyAttrValues() {
-	if !p.lazyAttrValue {
-		return
-	}
+func (p *parser) finishAttrValues() {
 	if !p.skipOrdinaryAttrValues {
-		p.finishAllLazyAttrValues()
+		p.finishAllAttrValues()
 		return
 	}
-	p.finishRetainedLazyAttrValues()
+	p.finishRetainedAttrValues()
 }
 
-func (p *parser) finishAllLazyAttrValues() {
+func (p *parser) finishAllAttrValues() {
 	start := 0
 	for i := range p.attrs {
 		end := p.attrValueEnds[i]
@@ -1008,7 +975,7 @@ func (p *parser) finishAllLazyAttrValues() {
 	}
 }
 
-func (p *parser) finishRetainedLazyAttrValues() {
+func (p *parser) finishRetainedAttrValues() {
 	start := 0
 	for i := range p.attrs {
 		end := p.attrValueEnds[i]
@@ -1102,28 +1069,23 @@ func trimSpelling(b []byte, s string) ([]byte, bool) {
 	return b[len(s):], true
 }
 
-func (p *parser) readAttributeValueBytes(quote byte, dst *[]byte) ([]byte, error) {
-	start := 0
-	if dst != nil {
-		start = len(*dst)
-	}
+// readAttributeValue appends the decoded value to dst, or only validates it
+// when dst is nil.
+func (p *parser) readAttributeValue(quote byte, dst *[]byte) error {
 	for done := false; !done; {
 		progressed, err := p.appendBufferedAttributeValue(quote, dst)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if progressed {
 			continue
 		}
 		done, err = p.readAttributeValueByte(quote, dst)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if dst == nil {
-		return nil, nil
-	}
-	return (*dst)[start:], nil
+	return nil
 }
 
 func (p *parser) appendBufferedAttributeValue(quote byte, dst *[]byte) (bool, error) {

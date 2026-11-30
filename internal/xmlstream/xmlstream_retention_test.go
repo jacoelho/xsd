@@ -49,7 +49,7 @@ func TestParserDetachDropsOversizedTokenScratch(t *testing.T) {
 	if err := reader.Reset(strings.NewReader(input), Config{Limits: Limits{
 		MaxInputBytes: int64(len(input)) + 1,
 		MaxTokenBytes: int64(len(input)) + 1,
-	}, LazyAttrValues: true, SkipOrdinaryAttrValues: true}); err != nil {
+	}, SkipOrdinaryAttrValues: true}); err != nil {
 		t.Fatal(err)
 	}
 	token, err := reader.Next()

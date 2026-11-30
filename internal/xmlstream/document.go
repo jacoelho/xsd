@@ -140,7 +140,7 @@ func (r *Reader) resetParser(input io.Reader, config Config) error {
 	if err := validateConfig(config); err != nil {
 		return r.resetError(err)
 	}
-	if err := r.parser.reset(input, &r.names, &r.values, config); err != nil {
+	if err := r.parser.reset(input, &r.names, config); err != nil {
 		line, column := r.parser.pos()
 		return r.resetError(positionedParserError(err, line, column))
 	}

@@ -487,7 +487,7 @@ func TestReaderDepthAndParserLimitsAreTyped(t *testing.T) {
 
 func TestReaderMaterializesBorrowedAttributeBeforeAdvance(t *testing.T) {
 	var reader Reader
-	if err := reader.Reset(strings.NewReader(`<r a="value"/>`), Config{LazyAttrValues: true}); err != nil {
+	if err := reader.Reset(strings.NewReader(`<r a="value"/>`), Config{}); err != nil {
 		t.Fatal(err)
 	}
 	tok := mustNextToken(t, &reader)
@@ -519,7 +519,7 @@ func TestReaderSkipsOrdinaryAttributeValuesWhileRetainingNamespaceValues(t *test
 			}}
 			var reader Reader
 			t.Cleanup(reader.Detach)
-			if err := reader.Reset(input, Config{LazyAttrValues: true, SkipOrdinaryAttrValues: mode.skip}); err != nil {
+			if err := reader.Reset(input, Config{SkipOrdinaryAttrValues: mode.skip}); err != nil {
 				t.Fatal(err)
 			}
 			token := mustNextToken(t, &reader)
@@ -578,7 +578,6 @@ func TestReaderSkipsOrdinaryAttributeValuesWhileRetainingNamespaceValues(t *test
 func TestReaderSkipOrdinaryAttributeValuesStillValidatesLexicalContent(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r value="&unknown;"/>`), Config{
-		LazyAttrValues:         true,
 		SkipOrdinaryAttrValues: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -603,7 +602,7 @@ func TestReaderSkipOrdinaryAttributeValuesStillEnforcesTokenLimit(t *testing.T) 
 				t.Parallel()
 				var reader Reader
 				t.Cleanup(reader.Detach)
-				config := Config{LazyAttrValues: true, SkipOrdinaryAttrValues: mode.skip, Limits: Limits{MaxTokenBytes: test.limit}}
+				config := Config{SkipOrdinaryAttrValues: mode.skip, Limits: Limits{MaxTokenBytes: test.limit}}
 				if err := reader.Reset(strings.NewReader(`<r a="abc"/>`), config); err != nil {
 					t.Fatal(err)
 				}
@@ -639,7 +638,6 @@ func TestReaderSkipOrdinaryAttrValuesValidatesReferencesAndUTF8(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var reader Reader
 			if err := reader.Reset(bytes.NewReader(tt.input), Config{
-				LazyAttrValues:         true,
 				SkipOrdinaryAttrValues: true,
 			}); err != nil {
 				t.Fatal(err)
@@ -678,7 +676,6 @@ func TestReaderSkipOrdinaryAttrValuesValidatesReferencesAndUTF8(t *testing.T) {
 func TestReaderSkipOrdinaryAttrValuesRetainsNamespaceInputs(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r xmlns:p="urn:&amp;test" xml:space="preserve" value="&#x41;"><p:c/></r>`), Config{
-		LazyAttrValues:         true,
 		SkipOrdinaryAttrValues: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -724,7 +721,6 @@ func TestReaderSkipOrdinaryAttrValuesRetainsNamespaceInputs(t *testing.T) {
 func TestReaderSkipOrdinaryAttrValuesStillChecksExpandedDuplicates(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r xmlns:p="urn" p:value="one" p:value="two"/>`), Config{
-		LazyAttrValues:         true,
 		SkipOrdinaryAttrValues: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -940,7 +936,7 @@ func TestReaderAttributeScannerTerminalFailures(t *testing.T) {
 				}}
 				var reader Reader
 				t.Cleanup(reader.Detach)
-				config := Config{LazyAttrValues: true, SkipOrdinaryAttrValues: mode.skip}
+				config := Config{SkipOrdinaryAttrValues: mode.skip}
 				if err := reader.Reset(input, config); err != nil {
 					t.Fatal(err)
 				}
@@ -1030,7 +1026,7 @@ func TestReaderAttributeErrorsPreserveSyntaxAndSourceFailure(t *testing.T) {
 				t.Parallel()
 				var reader Reader
 				t.Cleanup(reader.Detach)
-				config := Config{LazyAttrValues: true, SkipOrdinaryAttrValues: mode.skip, Limits: Limits{MaxTokenBytes: test.limit}}
+				config := Config{SkipOrdinaryAttrValues: mode.skip, Limits: Limits{MaxTokenBytes: test.limit}}
 				if err := reader.Reset(&scriptedReader{reads: test.reads}, config); err != nil {
 					t.Fatal(err)
 				}

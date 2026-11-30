@@ -105,7 +105,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 	for _, mode := range []struct {
 		name   string
 		config Config
-	}{{name: "emit", config: Config{CommentPI: CommentPIEmit, LazyAttrValues: true}}, {name: "skip", config: Config{LazyAttrValues: true}}} {
+	}{{name: "emit", config: Config{CommentPI: CommentPIEmit}}, {name: "skip", config: Config{}}} {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()
 			var reader Reader
