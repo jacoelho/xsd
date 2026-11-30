@@ -552,7 +552,7 @@ func TestMatchLimitsBoundScratchAndAdversarialClosure(t *testing.T) {
 	}
 }
 
-func TestScratchResetClearsNFAGenerationMarkers(t *testing.T) {
+func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 	p := mustCompileWithoutDFA(t, `\d{1,5}\s([A-Z][a-z]{1,20}\s){4}Street\n([A-Z][a-z]{1,20}\s){2},\s[A-Z]{2}\s12848`)
 	if p.counted == nil {
 		t.Fatal("precondition: a counted machine")

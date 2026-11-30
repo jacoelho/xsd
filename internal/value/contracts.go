@@ -245,12 +245,10 @@ type EvaluationLimits struct {
 	PatternWork  uint64
 }
 
-// Reset clears reusable matcher storage while retaining only bounded
-// capacity.
+// Reset releases the matcher storage sized by a value longer than
+// maxRetainedRunes runes and keeps the storage sized by a pattern, as
+// xsdregex.Scratch.Reset documents.
 func (s *Scratch) Reset(maxRetainedRunes int) {
-	if s == nil {
-		return
-	}
 	s.pattern.Reset(maxRetainedRunes)
 }
 

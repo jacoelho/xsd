@@ -54,26 +54,19 @@ func bitCount(value uint64) uint64 {
 	return uint64(bits.OnesCount64(value)) //nolint:gosec // Population counts are in [0, 64].
 }
 
-// Reset clears matcher state and retains only bounded scratch capacity. The
-// caller owns the retention policy because a validation session may process
-// one unusually large lexical value followed by many small values.
+// Reset releases the storage sized by an input longer than maxRetainedRunes
+// runes: the decoded runes and rows of the run-length matcher. The caller owns
+// that bound because a validation session may process one unusually large
+// lexical value followed by many small values.
+//
+// Storage sized by a pattern stays, because every later match of that pattern
+// needs it again: the markers and thread lists of the NFA runner. The state
+// bound caps it at about 11 MB, for a pattern of 100,000 states that tracks
+// 300,000 (4 bytes of visit marker per tracked state, 8 bytes of count per
+// state and three thread lists of 8 bytes per tracked state, which grow by
+// appending). docs/RESOURCE_LIMITS.md publishes the bound.
 func (s *Scratch) Reset(maxRetainedRunes int) {
-	if s == nil {
-		return
-	}
-	s.nfa.reset(maxRetainedRunes)
 	s.linear.reset(maxRetainedRunes)
-}
-
-// reset restarts the generations at one, so it zeroes the markers it retains:
-// a slot visited in an earlier generation would otherwise read as visited.
-func (s *nfaScratch) reset(maxRetained int) {
-	s.current = resetRetained(s.current, maxRetained)
-	s.next = resetRetained(s.next, maxRetained)
-	s.stack = resetRetained(s.stack, maxRetained)
-	s.seen = resetMarkers(s.seen, maxRetained)
-	s.least = resetMarkers(s.least, maxRetained)
-	s.mark = 0
 }
 
 // prepare empties the stack and the collected threads, which hold entries
@@ -170,14 +163,6 @@ func (s *nfaScratch) advance(slots []stateSlots) {
 	}
 	s.next = s.current[:0]
 	s.current = collected
-}
-
-func resetMarkers[T any](markers []T, maxCapacity int) []T {
-	if cap(markers) > maxCapacity {
-		return nil
-	}
-	clear(markers[:cap(markers)])
-	return markers[:0]
 }
 
 func resetRetained[T any](values []T, maxCapacity int) []T {

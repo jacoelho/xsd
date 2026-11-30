@@ -313,31 +313,3 @@ func TestMatchAfterGenerationWrapIgnoresStaleMarkers(t *testing.T) {
 		})
 	}
 }
-
-func TestScratchResetClearsDominanceMarkers(t *testing.T) {
-	t.Parallel()
-	pattern := mustCompileWithoutDFA(t, `(a|ab){1,20}x(b|bc){1,40}y`)
-	if pattern.counted == nil {
-		t.Fatal("precondition: a counted machine")
-	}
-	input := "aax" + strings.Repeat("b", 20) + "y"
-	for name, match := range matchers() {
-		wantMatched, wantWork, err := match(pattern, input, unlimitedWork, nil)
-		if err != nil || !wantMatched {
-			t.Fatalf("precondition: match = %v, %v", wantMatched, err)
-		}
-		scratch := new(Scratch)
-		if _, _, err = match(pattern, input, unlimitedWork, scratch); err != nil {
-			t.Fatal(err)
-		}
-		least := scratch.nfa.least[:cap(scratch.nfa.least)]
-		for i := range least {
-			least[i] = leastCount{mark: 1}
-		}
-		scratch.Reset(1 << 20)
-		matched, work, err := match(pattern, input, unlimitedWork, scratch)
-		if err != nil || matched != wantMatched || work != wantWork {
-			t.Errorf("%s: after Reset = %v, %d, %v; want %v, %d", name, matched, work, err, wantMatched, wantWork)
-		}
-	}
-}

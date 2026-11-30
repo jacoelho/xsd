@@ -677,7 +677,10 @@ texts. Matching takes only a work budget (`MatchOptions.MaxWork`)
 whose unit definition lives in the `MatchOptions` doc comment and reports the
 work it used. `internal/value` charges that work to its per-value pattern
 budget and maps exhaustion to `ErrPatternLimit`. Compiled patterns are
-immutable and safe to share. Scratch is owned by the caller, and no
+immutable and safe to share. Scratch is owned by the caller: `Scratch.Reset`
+releases the storage sized by an input above the caller's rune bound and keeps
+the storage sized by a pattern, which the state bound caps
+([RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md), Pattern matching cost). No
 process-wide cache keeps patterns. The block catalog leaves out the XSD 1.0
 surrogate block names, including in complemented escapes. Corpus expectations
 follow that rule, and upstream disagreements are recorded as provenance in the
@@ -1834,6 +1837,12 @@ graph preserves these ownership rules:
   most one pattern's bound. Leaving the attempts unbounded was rejected: 10,000
   patterns of 12 characters that each defeat the table compiled in 6.5 s
   against 47 ms without the attempts.
+- Releasing the NFA runner's markers and thread lists at `Scratch.Reset` when
+  they exceed the caller's rune bound was rejected: they are sized by the
+  pattern, so a session validating many small documents allocated and zeroed
+  them again for every document (328 KB for `(a|b){1,20000}`) while its
+  schema needs them for each one. The cost is idle memory: a session keeps up
+  to about 11 MB at the state bound.
 - Compiling the pattern facets of a restriction chain into one program
   (alternatives of one step united, inherited steps intersected) was rejected:
   8 of the 4,165 pattern-bearing restriction steps of the corpora declare more

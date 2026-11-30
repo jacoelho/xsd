@@ -232,6 +232,8 @@ func (s *session) finishValidation() error {
 // state across documents.
 func (s *session) reset() {
 	s.derivationScratch.Reset(maxRetainedMapLen)
+	// Matcher storage sized by the schema's patterns stays; the bound applies
+	// to storage sized by a value.
 	s.valueScratch.Reset(maxRetainedSliceCap)
 	// Identity values point into the document-owned retained-path store.
 	// Clear them before resetting that store.

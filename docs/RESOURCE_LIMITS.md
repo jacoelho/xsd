@@ -399,6 +399,20 @@ later member needs the typed evaluator, that evaluator starts again from the
 first member. A pattern of an earlier member is then matched twice, and both
 matches are charged.
 
+Matching an NFA pattern needs working storage sized by the pattern, not by the
+value: 4 bytes per tracked state, 8 bytes per state of a machine with counters,
+and three thread lists of up to 8 bytes per tracked state. A session keeps that
+storage between documents, and an `Engine` keeps it in its idle session, so
+later documents do not allocate it again. The fixed state bound caps it at
+about 11 MB for one session, whatever the number of patterns: the storage is
+shared and sized by the largest pattern matched. Measured,
+`(a|b)*a(a|b){33000}` (99,007 states) keeps 1.5 MB and `(a|b){1,20000}`
+(80,000 states) 0.3 MB. Table and literal patterns need none. A run-length
+pattern needs storage sized by the value, 6 bytes per character and none for a
+value of up to 128 bytes; a session releases it at the end of a document when
+it was sized for more than 4,096 characters. Schema compilation keeps the same
+storage for the literals it evaluates and releases it when compilation ends.
+
 Exhaustion reports `validation.limit` naming `MaxInstancePatternWork` (or
 `schema.limit` naming `MaxSchemaPatternWork`). When the remaining aggregate
 budget is strictly smaller than the remaining per-value budget, the diagnostic
