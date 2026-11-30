@@ -566,58 +566,83 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	return e.advanceIdentitySelectors(in.Context)
 }
 
-func (e *identityEvaluation) prepareElementValue(depth int) (identityValueTarget, error) {
-	return e.prepareValue(identityElementValue, attributeFieldName{}, depth)
+// prepareElementValue returns the target of the element value at depth.
+// Without identity constraints no field can match, so the target only
+// locates the value's IDs and IDREFs. It and prepareAttributeValue stay
+// within the inlining budget, so a document without constraints pays no call
+// for a target; the named results and bare returns are what fits.
+func (e *identityEvaluation) prepareElementValue(depth int) (target identityValueTarget, err error) {
+	if e.constraintsEnabled || depth <= 0 {
+		target, err = e.matchElementValue(depth)
+		return
+	}
+	target.depth, target.kind = depth, identityElementValue
+	return
 }
 
-func (e *identityEvaluation) prepareAttributeValue(name schema.RuntimeName, depth int) (identityValueTarget, error) {
-	return e.prepareValue(identityAttributeValue, attributeFieldNameOf(name), depth)
+// prepareAttributeValue is prepareElementValue for the value of the
+// attribute name of the element at depth.
+func (e *identityEvaluation) prepareAttributeValue(name schema.RuntimeName, depth int) (target identityValueTarget, err error) {
+	if e.constraintsEnabled || depth <= 0 {
+		target, err = e.matchRuntimeAttributeValue(name, depth)
+		return
+	}
+	target.depth, target.kind = depth, identityAttributeValue
+	return
 }
 
-// prepareDeclaredAttributeValue prepares the target of a declared attribute
-// known by its QName.
+// prepareDeclaredAttributeValue is prepareAttributeValue for a declared
+// attribute known by its QName.
 func (e *identityEvaluation) prepareDeclaredAttributeValue(name schema.QName, depth int) (identityValueTarget, error) {
-	return e.prepareValue(identityAttributeValue, attributeFieldName{name: name, known: true}, depth)
+	if e.constraintsEnabled || depth <= 0 {
+		return e.matchAttributeValue(attributeFieldName{name: name, known: true}, depth)
+	}
+	return identityValueTarget{depth: depth, kind: identityAttributeValue}, nil
 }
 
-// prepareValue returns the target of a value at depth. Without identity
-// constraints no field can match, so the target only locates the value's IDs
-// and IDREFs.
-func (e *identityEvaluation) prepareValue(kind identityValueKind, name attributeFieldName, depth int) (identityValueTarget, error) {
-	if !e.constraintsEnabled && depth > 0 {
-		return identityValueTarget{depth: depth, kind: kind}, nil
+func (e *identityEvaluation) matchElementValue(depth int) (identityValueTarget, error) {
+	if !e.targetFree(depth) {
+		return identityValueTarget{}, e.targetNotFree(depth)
 	}
-	return e.prepareFieldValue(kind, name, depth)
+	return e.activateTarget(identityElementValue, depth, e.dispatchElementFieldMatches()), nil
 }
 
-func (e *identityEvaluation) prepareFieldValue(kind identityValueKind, name attributeFieldName, depth int) (identityValueTarget, error) {
-	if e.targetActive {
-		return identityValueTarget{}, xsderrors.InternalInvariant("identity value target already active", nil)
+func (e *identityEvaluation) matchRuntimeAttributeValue(name schema.RuntimeName, depth int) (identityValueTarget, error) {
+	return e.matchAttributeValue(attributeFieldNameOf(name), depth)
+}
+
+func (e *identityEvaluation) matchAttributeValue(name attributeFieldName, depth int) (identityValueTarget, error) {
+	if !e.targetFree(depth) {
+		return identityValueTarget{}, e.targetNotFree(depth)
 	}
-	if depth <= 0 {
-		return identityValueTarget{}, xsderrors.InternalInvariant("identity value depth is invalid", nil)
-	}
-	if len(e.path) == 0 {
-		return identityValueTarget{}, xsderrors.InternalInvariant("identity value has no active element", nil)
-	}
-	target := identityValueTarget{depth: depth, kind: kind}
-	var (
-		matches []identityFieldMatch
-		err     error
-	)
-	switch kind {
-	case identityElementValue:
-		matches = e.dispatchElementFieldMatches()
-	case identityAttributeValue:
-		matches, err = e.dispatchAttributeFieldMatches(name)
-	default:
-		return identityValueTarget{}, xsderrors.InternalInvariant("identity value target kind is invalid", nil)
-	}
+	matches, err := e.dispatchAttributeFieldMatches(name)
 	if err != nil {
 		return identityValueTarget{}, err
 	}
+	return e.activateTarget(identityAttributeValue, depth, matches), nil
+}
+
+func (e *identityEvaluation) targetFree(depth int) bool {
+	return !e.targetActive && depth > 0 && len(e.path) != 0
+}
+
+func (e *identityEvaluation) targetNotFree(depth int) error {
+	switch {
+	case e.targetActive:
+		return xsderrors.InternalInvariant("identity value target already active", nil)
+	case depth <= 0:
+		return xsderrors.InternalInvariant("identity value depth is invalid", nil)
+	default:
+		return xsderrors.InternalInvariant("identity value has no active element", nil)
+	}
+}
+
+// activateTarget returns the target of a value of kind at depth. With
+// matches it becomes the one active target, which owns them until released.
+func (e *identityEvaluation) activateTarget(kind identityValueKind, depth int, matches []identityFieldMatch) identityValueTarget {
+	target := identityValueTarget{depth: depth, kind: kind}
 	if len(matches) == 0 {
-		return target, nil
+		return target
 	}
 	e.matches = matches
 	e.generation++
@@ -628,7 +653,7 @@ func (e *identityEvaluation) prepareFieldValue(kind identityValueKind, name attr
 	e.targetActive = true
 	target.generation = e.generation
 	target.matched = true
-	return target, nil
+	return target
 }
 
 // assessValue is the one sequence that takes a value into identity state:
