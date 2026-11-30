@@ -21,6 +21,7 @@ import (
 // internal packages that only tests use on purpose, with the reason.
 var testOnlyExportAllowlist = map[string]string{
 	"github.com/jacoelho/xsd/internal/corpus.Inventory.ShardPaths": "the corpus inventory's consumer is the tests harness, which is test code",
+	"github.com/jacoelho/xsd/internal/corpus.Phase":                "the corpus inventory's consumer is the tests harness, which is test code",
 	"github.com/jacoelho/xsd/internal/corpus.Phase.Differences":    "the corpus inventory's consumer is the tests harness, which is test code",
 	"github.com/jacoelho/xsd/internal/corpus.Phase.Expected":       "the corpus inventory's consumer is the tests harness, which is test code",
 	"github.com/jacoelho/xsd/internal/corpus.Phase.Name":           "the corpus inventory's consumer is the tests harness, which is test code",
@@ -28,6 +29,7 @@ var testOnlyExportAllowlist = map[string]string{
 	"github.com/jacoelho/xsd/internal/corpus.IndexPath":            "tests of the measure tool write an inventory tree and name its index file through the owner",
 	"github.com/jacoelho/xsd/internal/corpus.SourceProject":        "tests of the measure tool build cases and name their expected source through the owner",
 	"github.com/jacoelho/xsd/internal/corpus.SourceW3C":            "tests of the measure tool build cases and name their expected source through the owner",
+	"github.com/jacoelho/xsd/internal/schema.ComplexTypeID":        "external tests of internal/schema index a build's complex types by the ID TypeID.Complex returns; no other package reads a complex type by ID",
 	"github.com/jacoelho/xsd/internal/schema.Limits":               "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
 	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":     "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
 	"github.com/jacoelho/xsd/internal/validate.Limits":             "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
@@ -42,10 +44,13 @@ var testOnlyExportAllowlist = map[string]string{
 // own package uses is surface no consumer asked for.
 // The consumed surface is every identifier production code of another package
 // names, in the host build or the js/wasm build, and every type that the
-// signature, fields or methods of a consumed identifier mention, with the
-// constants of such a type. A method needs a production use in any package,
-// and is reported only when tests use it, because an interface can reach a
-// method with no static use.
+// signature or fields of a consumed identifier mention, with the constants of
+// such a type. A method needs a production use in any package, and is reported
+// only when tests use it, because an interface can reach a method with no
+// static use. The types its signature mentions are consumed only when
+// production code of another package calls it: a type that nothing else
+// mentions is reported, and its fields are still checked, because another
+// package can hold its values.
 //
 // Production code of another package consumes a field when it selects the
 // field, selects a promoted field or method through it, keys it in a
@@ -221,6 +226,22 @@ func relay(v any) { relayOn(v) }
 func relayOn(v any) { _, _ = json.Marshal(v) }
 
 var _ = OwnOnly() + Fields{}.OwnOnly + Fields{}.OwnAndTest + Fields{}.Keyed + Positional{}.First + Positional{}.Second + Received{}.Read + leaked{}.OwnOnly
+
+func (Kind) Uncalled() Grade { return 0 }
+
+type Grade int
+
+const GradeA Grade = 1
+
+func (Kind) Called() Rank { return 0 }
+
+type Rank int
+
+const RankA Rank = 1
+
+type Reader interface{ Uncalled() Via }
+
+type Via int
 `
 	const test = `package p
 
@@ -248,6 +269,7 @@ type sent struct {
 
 var (
 	_ = p.Used().Class
+	_ = p.Used().Class.Called()
 	_ p.T
 	_ = p.Fields{Keyed: 1, SetOnly: 2, TestRead: 3}.Selected
 	_ = p.Positional{1, 2}
@@ -260,6 +282,7 @@ var (
 	_ p.SelfEncoded
 	_ p.Relayed
 	_ p.TestEncoded
+	_ p.Reader
 )
 
 func store(f *p.Fields) {
@@ -302,6 +325,8 @@ func store(f *p.Fields) {
 		"p.go:41:2: m/internal/p.Fields.SetOnly is exported but no production code reads it",
 		"p.go:45:2: m/internal/p.Fields.TestRead is exported but no production code reads it",
 		"p.go:48:2: m/internal/p.Fields.Unused is exported but has no use",
+		"p.go:101:6: m/internal/p.Grade is exported but used only inside its package",
+		"p.go:103:7: m/internal/p.GradeA is exported but has no use",
 		"p.go:19:6: m/internal/p.Hidden is exported but used only inside its package",
 		"p.go:8:6: m/internal/p.OwnOnly is exported but used only inside its package",
 		"p.go:60:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
@@ -312,6 +337,7 @@ func store(f *p.Fields) {
 		"p.go:6:6: m/internal/p.TestOnly is exported but used only by tests in m/internal/p",
 		"p.go:85:6: m/internal/p.TestType is exported but used only by tests in m/internal/p",
 		"p.go:7:6: m/internal/p.Unused is exported but has no use",
+		"p.go:113:6: m/internal/p.Via is exported but used only inside its package",
 		"p.go:36:22: m/internal/p.chained.Deep is exported but has no use",
 		"p.go:30:27: m/internal/p.leaked.OwnOnly is exported but used only inside its package",
 		"allowlist entry m/internal/p.Gone matches no export outside the consumed surface; remove it",
@@ -337,7 +363,9 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // package, a package-level identifier or field that production code of
 // another package names, a field an encoder reads, and a type or constant the
 // consumed surface reaches. own holds the exports with a production use
-// inside their package. fields maps each checked field to its struct type;
+// inside their package. held holds the types another package can hold a value
+// of: the consumed types and those an exported method of a held type mentions.
+// fields maps each checked field to its struct type;
 // its uses are recorded under its declaration position, and read holds the
 // fields production code of any package reads.
 type exportUses struct {
@@ -348,8 +376,24 @@ type exportUses struct {
 	prod       map[string]bool
 	own        map[string]bool
 	testUsers  map[string]map[string]bool
-	walked     map[types.Type]bool
+	held       map[string]bool
+	walked     map[typeWalk]bool
 	read       map[string]bool
+}
+
+// typeUse is what a walk records of the types it visits: that another package
+// can hold their values, or that one consumes them as well.
+type typeUse int
+
+const (
+	typeHeld typeUse = iota
+	typeConsumed
+)
+
+// typeWalk is one visit of a type by exportUses.walk.
+type typeWalk struct {
+	t   types.Type
+	use typeUse
 }
 
 func newExportUses() *exportUses {
@@ -361,7 +405,8 @@ func newExportUses() *exportUses {
 		prod:       map[string]bool{},
 		own:        map[string]bool{},
 		testUsers:  map[string]map[string]bool{},
-		walked:     map[types.Type]bool{},
+		held:       map[string]bool{},
+		walked:     map[typeWalk]bool{},
 		read:       map[string]bool{},
 	}
 }
@@ -849,63 +894,80 @@ func structOf(t types.Type) *types.Struct {
 }
 
 // consume marks every type of an internal package that t mentions as
-// consumed, with the types its exported fields and exported methods mention.
-// An unexported type is marked too: another package cannot name it, but holds
-// its values and reaches its exported fields and methods.
+// consumed, with the types its exported fields mention. An unexported type is
+// marked too: another package cannot name it, but holds its values and
+// reaches its exported fields and methods.
 func (u *exportUses) consume(t types.Type) {
-	if t == nil || u.walked[t] {
+	u.walk(t, typeConsumed)
+}
+
+// walk marks every type of an internal package that t mentions as held, and
+// as consumed when use says so. The types that an exported method of a
+// held type mentions are held and not consumed: another package can obtain
+// their values through the method, so their fields are checked, but only a
+// production call from another package, whose signature record consumes, shows
+// that a consumer asked for them.
+func (u *exportUses) walk(t types.Type, use typeUse) {
+	if t == nil || u.walked[typeWalk{t, use}] {
 		return
 	}
-	u.walked[t] = true
+	u.walked[typeWalk{t, use}] = true
 	switch t := t.(type) {
 	case *types.Alias:
 		if key, ok := internalTypeKey(t); ok {
-			u.prod[key] = true
+			u.hold(key, use)
 		}
-		u.consume(types.Unalias(t))
+		u.walk(types.Unalias(t), use)
 	case *types.Named:
 		if key, ok := packageTypeKey(t.Obj()); ok {
-			u.prod[key] = true
+			u.hold(key, use)
 			for method := range t.Methods() {
 				if method.Exported() {
-					u.consume(method.Type())
+					u.walk(method.Type(), typeHeld)
 				}
 			}
 		}
 		for arg := range t.TypeArgs().Types() {
-			u.consume(arg)
+			u.walk(arg, use)
 		}
-		u.consume(t.Underlying())
+		u.walk(t.Underlying(), use)
 	case *types.Pointer:
-		u.consume(t.Elem())
+		u.walk(t.Elem(), use)
 	case *types.Slice:
-		u.consume(t.Elem())
+		u.walk(t.Elem(), use)
 	case *types.Array:
-		u.consume(t.Elem())
+		u.walk(t.Elem(), use)
 	case *types.Chan:
-		u.consume(t.Elem())
+		u.walk(t.Elem(), use)
 	case *types.Map:
-		u.consume(t.Key())
-		u.consume(t.Elem())
+		u.walk(t.Key(), use)
+		u.walk(t.Elem(), use)
 	case *types.Signature:
-		u.consume(t.Params())
-		u.consume(t.Results())
+		u.walk(t.Params(), use)
+		u.walk(t.Results(), use)
 	case *types.Tuple:
 		for v := range t.Variables() {
-			u.consume(v.Type())
+			u.walk(v.Type(), use)
 		}
 	case *types.Struct:
 		for field := range t.Fields() {
 			if field.Exported() {
-				u.consume(field.Type())
+				u.walk(field.Type(), use)
 			}
 		}
 	case *types.Interface:
 		for method := range t.Methods() {
 			if method.Exported() {
-				u.consume(method.Type())
+				u.walk(method.Type(), typeHeld)
 			}
 		}
+	}
+}
+
+func (u *exportUses) hold(typeKey string, use typeUse) {
+	u.held[typeKey] = true
+	if use == typeConsumed {
+		u.prod[typeKey] = true
 	}
 }
 
@@ -915,7 +977,7 @@ func (u *exportUses) consume(t types.Type) {
 func (u *exportUses) report(allow map[string]string) []string {
 	var keys []string
 	for key := range u.decls {
-		if owner, field := u.fields[key]; field && !u.prod[owner] {
+		if owner, field := u.fields[key]; field && !u.held[owner] {
 			continue
 		}
 		consumed := u.prod[u.useKey(key)] || u.prod[u.constTypes[key]]
