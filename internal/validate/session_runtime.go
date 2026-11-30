@@ -271,14 +271,7 @@ func resetRetainedBytes(s []byte) []byte {
 }
 
 func (s *session) result() error {
-	switch len(s.doc.errors) {
-	case 0:
-		return nil
-	case 1:
-		return s.doc.errors[0]
-	default:
-		return xsderrors.NewErrors(s.doc.errors...)
-	}
+	return xsderrors.NewErrors(s.doc.errors...)
 }
 
 // recover records a recoverable diagnostic. Collected diagnostics form the

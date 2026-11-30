@@ -154,17 +154,10 @@ func enumerationDiagnostic[T byteText](lexical T, group []parsedValue) string {
 	var message strings.Builder
 	message.WriteString("value ")
 	message.WriteString(diagnostictext.Quote(lexical))
-	message.WriteString(" is not one of [")
-	for i := range min(len(group), diagnostictext.MaxAlternatives) {
-		if i != 0 {
-			message.WriteString(", ")
-		}
-		message.WriteString(diagnostictext.Quote(group[i].canonical))
-	}
-	if len(group) > diagnostictext.MaxAlternatives {
-		message.WriteString(", ...")
-	}
-	message.WriteByte(']')
+	message.WriteString(" is not one of ")
+	message.WriteString(diagnostictext.List(len(group), func(index int) string {
+		return diagnostictext.Quote(group[index].canonical)
+	}))
 	return message.String()
 }
 
@@ -288,17 +281,10 @@ func unionDiagnostic[T byteText](program *Program, t *typeDef, lexical T) string
 	var message strings.Builder
 	message.WriteString("value ")
 	message.WriteString(diagnostictext.Quote(lexical))
-	message.WriteString(" does not match any union member; expected one of [")
-	for i := range min(len(t.union), diagnostictext.MaxAlternatives) {
-		if i != 0 {
-			message.WriteString(", ")
-		}
-		message.WriteString(diagnosticTypeDescription(program, t.union[i], 0))
-	}
-	if len(t.union) > diagnostictext.MaxAlternatives {
-		message.WriteString(", ...")
-	}
-	message.WriteByte(']')
+	message.WriteString(" does not match any union member; expected one of ")
+	message.WriteString(diagnostictext.List(len(t.union), func(index int) string {
+		return diagnosticTypeDescription(program, t.union[index], 0)
+	}))
 	return message.String()
 }
 

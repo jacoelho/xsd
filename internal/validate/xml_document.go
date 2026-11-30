@@ -537,10 +537,10 @@ func appendEncodedLexicalSegment(text *strings.Builder, local string) {
 }
 
 // maxDiagnosticPathBytes is an upper bound on every rendered instance path.
-// One escaped value renders to at most 4*diagnostictext.MaxValueBytes+3 bytes,
-// so an expanded segment ("/{" namespace "}" local) is at most
-// 3+2*(4*MaxValueBytes+3) = 1033 bytes, under half the budget: the first and
-// last segments always fit.
+// One escaped value renders to at most diagnostictext.MaxEscapedValueBytes
+// (515) bytes, so an expanded segment ("/{" namespace "}" local) is at most
+// 3+2*515 = 1033 bytes, under half the budget: the first and last segments
+// always fit.
 const maxDiagnosticPathBytes = 4096
 
 const diagnosticPathElision = "/..."
@@ -568,7 +568,7 @@ func appendDiagnosticPathSegment(buf []byte, segment xmlPathSegment) []byte {
 
 // maxDiagnosticPathSegmentBytes bounds one rendered segment; see
 // maxDiagnosticPathBytes.
-const maxDiagnosticPathSegmentBytes = 3 + 2*(4*diagnostictext.MaxValueBytes+3)
+const maxDiagnosticPathSegmentBytes = 3 + 2*diagnostictext.MaxEscapedValueBytes
 
 // renderDiagnosticPath renders count segments, read through segmentAt, as a
 // display path. Names are bounded and escaped by diagnostictext. A path over

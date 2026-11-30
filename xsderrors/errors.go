@@ -253,21 +253,27 @@ func (e Errors) At(index int) error {
 
 // NewErrors returns nil, the sole non-nil error, or an immutable aggregate.
 func NewErrors(children ...error) error {
-	owned := make([]error, 0, len(children))
+	count := 0
+	var sole error
 	for _, child := range children {
-		if isNilDiagnostic(child) {
-			continue
+		if !isNilDiagnostic(child) {
+			count++
+			sole = child
 		}
-		owned = append(owned, child)
 	}
-	switch len(owned) {
+	switch count {
 	case 0:
 		return nil
 	case 1:
-		return owned[0]
-	default:
-		return Errors{children: owned}
+		return sole
 	}
+	owned := make([]error, 0, count)
+	for _, child := range children {
+		if !isNilDiagnostic(child) {
+			owned = append(owned, child)
+		}
+	}
+	return Errors{children: owned}
 }
 
 // Flatten returns an owned top-level diagnostic list for presentation. It
@@ -497,9 +503,6 @@ func IsUnsupported(err error) bool {
 }
 
 func asDiagnostic(err error) (*Error, bool) {
-	if isNilDiagnostic(err) {
-		return nil, false
-	}
 	if as, ok := err.(interface{ As(target any) bool }); ok {
 		var diagnostic *Error
 		if as.As(&diagnostic) {

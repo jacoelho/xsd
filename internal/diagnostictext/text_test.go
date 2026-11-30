@@ -33,7 +33,8 @@ func TestExpandedName(t *testing.T) {
 	for _, test := range []struct{ namespace, local, want string }{
 		{"", "child", `"child"`},
 		{"urn:one", "child", `"{urn:one}child"`},
-		{strings.Repeat("a", 127) + "é", "child", `"{` + strings.Repeat("a", 127) + `"...`},
+		{strings.Repeat("a", 127) + "é", "child", `"{` + strings.Repeat("a", 127) + `...}child"`},
+		{"urn:one", strings.Repeat("b", 127) + "é", `"{urn:one}` + strings.Repeat("b", 127) + `"...`},
 	} {
 		if got := diagnostictext.ExpandedName(test.namespace, test.local); got != test.want {
 			t.Errorf("ExpandedName() = %q, want %q", got, test.want)
@@ -110,7 +111,7 @@ func TestAppendEscapedMatchesQuote(t *testing.T) {
 		if got != want {
 			t.Fatalf("AppendEscaped(%q) = %q, want %q", text, got, want)
 		}
-		if len(got) > 4*diagnostictext.MaxValueBytes+3 || !utf8.ValidString(got) {
+		if len(got) > 4*128+3 || !utf8.ValidString(got) {
 			t.Fatalf("AppendEscaped(%q) = %q, over the bound or invalid UTF-8", text, got)
 		}
 	}

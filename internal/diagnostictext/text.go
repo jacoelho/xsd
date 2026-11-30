@@ -9,9 +9,15 @@ import (
 const (
 	// MaxAlternatives bounds displayed alternatives in a diagnostic.
 	MaxAlternatives = 8
-	// MaxValueBytes bounds each UTF-8 prefix before quoting and escaping.
-	MaxValueBytes = 128
+	// maxValueBytes bounds each UTF-8 prefix before quoting and escaping.
+	maxValueBytes = 128
+	// MaxEscapedValueBytes bounds what AppendEscaped appends for one value:
+	// each byte escapes to at most four, and "..." marks an omitted tail.
+	MaxEscapedValueBytes = 4*maxValueBytes + len(omitted)
 )
+
+// omitted marks a tail left out of a displayed value.
+const omitted = "..."
 
 // Quote returns an owned, escaped representation. A suffix outside the quotes
 // marks an omitted tail. It never copies or retains more than MaxValueBytes of
@@ -20,63 +26,93 @@ func Quote[T ~string | ~[]byte](text T) string {
 	end := valueEnd(text)
 	quoted := strconv.Quote(string(text[:end]))
 	if end < len(text) {
-		quoted += "..."
+		quoted += omitted
 	}
 	return quoted
 }
 
-// ExpandedName quotes {namespace}local without first allocating the full name.
-// An empty namespace uses the local name alone.
+// ExpandedName quotes {namespace}local. The namespace and the local name are
+// bounded separately, so a long namespace cannot hide the local name: a cut
+// namespace ends with "..." before its closing brace, and a cut local name is
+// marked after the closing quote as Quote marks it. An empty namespace uses
+// the local name alone.
 func ExpandedName(namespace, local string) string {
 	if namespace == "" {
 		return Quote(local)
 	}
-	return QuoteParts("{", namespace, "}", local)
+	namespaceEnd, localEnd := valueEnd(namespace), valueEnd(local)
+	name := make([]byte, 0, namespaceEnd+localEnd+len("{...}"))
+	name = append(name, '{')
+	name = append(name, namespace[:namespaceEnd]...)
+	if namespaceEnd < len(namespace) {
+		name = append(name, omitted...)
+	}
+	name = append(name, '}')
+	name = append(name, local[:localEnd]...)
+	quoted := strconv.Quote(string(name))
+	if localEnd < len(local) {
+		quoted += omitted
+	}
+	return quoted
 }
 
 // QuoteParts quotes concatenated parts without allocating their complete
 // concatenation. It reads at most MaxValueBytes+1 bytes across all parts.
 func QuoteParts(parts ...string) string {
-	prefix := make([]byte, 0, MaxValueBytes+1)
+	prefix := make([]byte, 0, maxValueBytes+1)
 	for _, part := range parts {
-		prefix = append(prefix, part[:min(len(part), MaxValueBytes+1-len(prefix))]...)
-		if len(prefix) > MaxValueBytes {
+		prefix = append(prefix, part[:min(len(part), maxValueBytes+1-len(prefix))]...)
+		if len(prefix) > maxValueBytes {
 			break
 		}
 	}
 	return Quote(prefix)
 }
 
-// QuoteList quotes at most MaxAlternatives values as a bracketed,
-// comma-separated list; a trailing "..." marks the values past the bound.
-func QuoteList(values []string) string {
-	list := appendQuotedItems([]byte{'['}, values)
-	if len(values) > MaxAlternatives {
-		list = append(list, ", ..."...)
+// List renders at most MaxAlternatives of count items as a bracketed,
+// comma-separated list; a trailing "..." marks the items past the bound. item
+// returns the text of one item, already bounded and escaped.
+func List(count int, item func(index int) string) string {
+	out := appendItems([]byte{'['}, count, item)
+	if count > MaxAlternatives {
+		out = append(out, listEllipsis...)
 	}
-	return string(append(list, ']'))
+	return string(append(out, ']'))
+}
+
+// QuoteList is List over quoted values.
+func QuoteList(values []string) string {
+	return List(len(values), quotedItem(values))
 }
 
 // QuoteTruncatedList is QuoteList for values the caller already cut from a
 // longer list: the trailing "..." is always present.
 func QuoteTruncatedList(values []string) string {
-	return string(append(appendQuotedItems([]byte{'['}, values), ", ...]"...))
+	out := appendItems([]byte{'['}, len(values), quotedItem(values))
+	out = append(out, listEllipsis...)
+	return string(append(out, ']'))
 }
 
-func appendQuotedItems(list []byte, values []string) []byte {
-	for i, value := range values[:min(len(values), MaxAlternatives)] {
+const listEllipsis = ", ..."
+
+func quotedItem(values []string) func(index int) string {
+	return func(index int) string { return Quote(values[index]) }
+}
+
+func appendItems(out []byte, count int, item func(index int) string) []byte {
+	for i := range min(count, MaxAlternatives) {
 		if i > 0 {
-			list = append(list, ", "...)
+			out = append(out, ", "...)
 		}
-		list = append(list, Quote(value)...)
+		out = append(out, item(i)...)
 	}
-	return list
+	return out
 }
 
 // AppendEscaped appends text escaped as Quote escapes it, without the
 // surrounding quotes and without escaping '"'. It reads at most MaxValueBytes
 // of text, keeps complete UTF-8 characters at the cut, and appends "..." when
-// the tail was omitted. One value appends at most 4*MaxValueBytes+3 bytes.
+// the tail was omitted. One value appends at most MaxEscapedValueBytes bytes.
 func AppendEscaped(dst []byte, text string) []byte {
 	end := valueEnd(text)
 	var scratch [32]byte
@@ -99,7 +135,7 @@ func AppendEscaped(dst []byte, text string) []byte {
 		i += size
 	}
 	if end < len(text) {
-		dst = append(dst, "..."...)
+		dst = append(dst, omitted...)
 	}
 	return dst
 }
@@ -116,7 +152,7 @@ func plainASCIIEnd(text string, start, end int) int {
 // valueEnd returns the length of the displayed prefix of text: at most
 // MaxValueBytes, backed off to a UTF-8 character boundary.
 func valueEnd[T ~string | ~[]byte](text T) int {
-	end := min(len(text), MaxValueBytes)
+	end := min(len(text), maxValueBytes)
 	if end < len(text) {
 		for end > 0 && !utf8.RuneStart(text[end]) {
 			end--
