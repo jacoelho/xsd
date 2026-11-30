@@ -115,9 +115,7 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set xsdSchema.Attr
 	if !ok {
 		return false, nil
 	}
-	if !seen.mark(slot) {
-		return true, s.recoverAssessment(attributeValidation(ctx, duplicateAttributeMessage(rn)))
-	}
+	seen.mark(slot)
 	return true, s.recoverAssessment(s.validateDeclaredAttributeUse(ctx, &use, rn, attr))
 }
 

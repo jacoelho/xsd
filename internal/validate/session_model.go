@@ -97,7 +97,7 @@ func (s *session) laxSchemaStart(rn xsdSchema.RuntimeName, start *schemaStart) e
 }
 
 func (s *session) end(line, col int) error {
-	if err := s.doc.ValidateEnd(&s.reader, line, col); err != nil {
+	if err := s.doc.ValidateEnd(&s.reader); err != nil {
 		return s.doc.EndError(err, line, col, s.limits)
 	}
 	if s.doc.syntaxOnly {

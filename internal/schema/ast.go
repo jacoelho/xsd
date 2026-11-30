@@ -195,6 +195,12 @@ func schemaStreamError(reader *xmlstream.Reader, err error, limits Limits) error
 	if limit, ok := xmlstream.LimitOf(err); ok {
 		return schemaReaderLimitError(limit, line, col, err, limits)
 	}
+	switch {
+	case errors.Is(err, xmlstream.ErrNoRoot):
+		return schemaParseAt(line, col, xsderrors.CodeSchemaRoot, "empty schema document", nil)
+	case errors.Is(err, xmlstream.ErrUnclosedElements):
+		return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "unclosed schema element", nil)
+	}
 	return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "invalid schema XML", err)
 }
 

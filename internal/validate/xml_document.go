@@ -160,9 +160,6 @@ func (d *xmlDocument[P]) PrepareStart(
 ) (preparedXMLStart, error) {
 	handle, element, err := reader.Start()
 	if err != nil {
-		if errors.Is(err, xmlstream.ErrMultipleRoots) {
-			return preparedXMLStart{}, validation(d.context(line, col), xsderrors.CodeValidationXML, msgMultipleRoots)
-		}
 		return preparedXMLStart{}, streamError(d.context(line, col), err, limits)
 	}
 	return preparedXMLStart{name: element, handle: handle}, nil
@@ -189,11 +186,7 @@ func (*xmlDocument[P]) AbortStart(reader *xmlstream.Reader, start preparedXMLSta
 	return reader.AbortStart(start.handle)
 }
 
-func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader, line, col int) error {
-	if d.Depth() == 0 {
-		return validation(d.context(line, col), xsderrors.CodeValidationXML, msgUnexpectedEnd)
-	}
-
+func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader) error {
 	return reader.MatchEnd(d.elements[len(d.elements)-1].handle)
 }
 

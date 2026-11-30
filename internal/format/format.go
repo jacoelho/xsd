@@ -376,7 +376,7 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 			return err
 		}
 	case xmlstream.KindEnd:
-		if err := a.collectEnd(tok); err != nil {
+		if err := a.collectEnd(); err != nil {
 			return err
 		}
 	case xmlstream.KindCharData:
@@ -433,10 +433,7 @@ func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
 	return nil
 }
 
-func (a *formatAnalysis) collectEnd(tok *xmlstream.Token) error {
-	if len(a.stack) == 0 {
-		return xmlFormatErr(tok.Line, tok.Column, errors.New("unexpected end element"), a.limits)
-	}
+func (a *formatAnalysis) collectEnd() error {
 	frame := &a.stack[len(a.stack)-1]
 	if err := a.reader.MatchEnd(frame.handle); err != nil {
 		return a.readerError(err)

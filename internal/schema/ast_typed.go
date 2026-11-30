@@ -136,11 +136,6 @@ func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits Li
 	if err := state.parse(); err != nil {
 		return nil, xsderrors.WithLocation(name, 0, 0, err)
 	}
-	if state.root == nil {
-		line, col := parser.DiagnosticPos()
-		return nil, xsderrors.WithLocation(name, 0, 0,
-			schemaParseAt(line, col, xsderrors.CodeSchemaRoot, "empty schema document", nil))
-	}
 	doc.root = state.root
 	doc.nodes = state.nodes
 	return doc, nil
@@ -159,9 +154,8 @@ func (s *typedSchemaParseState) parse() error {
 			return err
 		}
 	}
-	if len(s.stack) != 0 {
-		line, col := s.parser.DiagnosticPos()
-		return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "unclosed schema element", nil)
+	if err := s.parser.Complete(); err != nil {
+		return schemaStreamError(s.parser, err, s.limits)
 	}
 	return nil
 }
@@ -171,7 +165,7 @@ func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 	case xmlstream.KindStart:
 		return s.start(tok.Start, tok.Line, tok.Column)
 	case xmlstream.KindEnd:
-		return s.end(tok.Line, tok.Column)
+		return s.end()
 	case xmlstream.KindCharData:
 		if err := s.chars(tok.Data, tok.Line, tok.Column); err != nil {
 			return err
@@ -201,9 +195,6 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 	start.Name = element
 
 	parent := s.parentFrame()
-	if rootErr := s.validateRootStart(parent, line, col); rootErr != nil {
-		return s.abortStart(namespaceFrame, rootErr)
-	}
 	opaque := typedStartOpaque(parent, start.Name)
 	if typedOpaqueDescendant(parent) {
 		s.appendOpaqueFrame(start.Name, namespaceFrame, opaque)
@@ -272,13 +263,6 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame, l
 		node.valueNamespaces = s.doc.retainValueNamespaces(s.parser, node.local, frame.syntax.Attrs)
 	}
 	frame.syntax.scope = nil
-	return nil
-}
-
-func (s *typedSchemaParseState) validateRootStart(parent *typedSchemaParseFrame, line, col int) error {
-	if parent == nil && s.root != nil {
-		return schemaParseAt(line, col, xsderrors.CodeSchemaRoot, "schema document has multiple roots", nil)
-	}
 	return nil
 }
 
@@ -499,10 +483,7 @@ func admitXSDChildStart(n *schemaSyntaxNode, placement schemaElementPlacement, a
 	return checkAttributeDeclarationName(n, attrs.values.use)
 }
 
-func (s *typedSchemaParseState) end(line, col int) error {
-	if len(s.stack) == 0 {
-		return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "unexpected end element", nil)
-	}
+func (s *typedSchemaParseState) end() error {
 	index := len(s.stack) - 1
 	frame := &s.stack[index]
 	if err := s.parser.MatchEnd(frame.namespace); err != nil {

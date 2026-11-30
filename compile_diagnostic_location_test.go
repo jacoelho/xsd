@@ -120,6 +120,17 @@ func TestIncompleteSchemaDocumentIsLocatedWhereReadingStopped(t *testing.T) {
 	}
 }
 
+func TestSchemaDocumentWithASecondRootIsMalformedXML(t *testing.T) {
+	t.Parallel()
+
+	root := `<xs:schema ` + xsNS + `/>`
+	_, err := xsd.Compile(xsd.Bytes("doc.xsd", []byte(root+"\n"+root)))
+	want := compileLocation{path: "doc.xsd", line: 2}
+	if got := compileDiagnosticLocation(t, err, xsderrors.CodeSchemaXML); got != want {
+		t.Fatalf("location = %+v, want %+v: %v", got, want, err)
+	}
+}
+
 func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) {
 	t.Parallel()
 

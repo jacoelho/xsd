@@ -782,10 +782,13 @@ instance validation, and formatting share one `Reader` contract:
   limits already handed to the reader; `internal/schema` owns only the
   cross-token measure the reader cannot see, character data accumulated in one
   element under `MaxSchemaTokenBytes`.
-- The reader owns the end-of-document class and position: `Reader.Complete`
+- The reader owns document topology. It rejects a second root, an end tag
+  with no open element and a duplicate expanded attribute name before a
+  consumer acts on the token, so consumers keep no check of their own and
+  hold one frame for each open reader frame. `Reader.Complete`
   reports `ErrNoRoot` or `ErrUnclosedElements` at the reader position, and
-  every consumer renders it from `ErrorPos` in its single mapping, so format and
-  validate locate a rootless or unclosed document identically.
+  every consumer renders it from `ErrorPos` in its single mapping, so schema,
+  format and validate locate a rootless or unclosed document identically.
 - The reader owns diagnostic positions: `Reader.ErrorPos` locates a reader
   error and `Reader.DiagnosticPos` a failure without a token, both with line
   and column at least 1. The reader's current position and an `Error`'s

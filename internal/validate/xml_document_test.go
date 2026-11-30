@@ -120,7 +120,7 @@ func (d *emptyXMLDocument) rollbackStart(checkpoint xmlDocumentCheckpoint) {
 
 func (d *emptyXMLDocument) ValidateEnd(end xmlstream.EndElement, line, col int) error {
 	if !d.ready {
-		return d.xmlDocument.ValidateEnd(&d.reader, line, col)
+		return d.xmlDocument.ValidateEnd(&d.reader)
 	}
 	d.input.offset = 0
 	d.input.data = appendTestXMLEndBytes(d.input.data[:0], end)
@@ -128,7 +128,7 @@ func (d *emptyXMLDocument) ValidateEnd(end xmlstream.EndElement, line, col int) 
 	if err != nil {
 		return err
 	}
-	if err := d.xmlDocument.ValidateEnd(&d.reader, line, col); err != nil {
+	if err := d.xmlDocument.ValidateEnd(&d.reader); err != nil {
 		return err
 	}
 	d.endReady = true
@@ -166,7 +166,7 @@ func (d *emptyXMLDocument) CommitEnd() error {
 		if tok.Kind != xmlstream.KindEnd {
 			return errors.New("test XML input did not produce an end token")
 		}
-		if err := d.xmlDocument.ValidateEnd(&d.reader, 0, 0); err != nil {
+		if err := d.xmlDocument.ValidateEnd(&d.reader); err != nil {
 			return err
 		}
 	}

@@ -35,7 +35,6 @@ const (
 	msgCDATAOutsideRoot               = "CDATA section outside root element"
 	msgReferenceOutsideRoot           = "reference outside root element"
 	msgMultipleRoots                  = "multiple root elements"
-	msgUnexpectedEnd                  = "unexpected end element"
 	msgNoRoot                         = "instance document has no root element"
 	msgUnclosedElement                = "unclosed element"
 	msgSimpleValueLimit               = "simple value validation limit exceeded"
@@ -214,9 +213,6 @@ const (
 	msgWildcardIDDeclaredUse = "wildcard ID attribute conflicts with a declared ID attribute use"
 )
 
-func duplicateAttributeMessage(name xsdSchema.RuntimeName) string {
-	return "duplicate attribute " + name.Quoted()
-}
 func simpleTypeAttributeMessage(name xsdSchema.RuntimeName) string {
 	return "attribute " + name.Quoted() + " is not allowed because the element has a simple type"
 }
