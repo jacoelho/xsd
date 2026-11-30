@@ -17,18 +17,14 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="URIs"><xs:list itemType="xs:anyURI"/></xs:simpleType>
 </xs:schema>`)
-	nilName, _ := rt.LookupQName(vocab.XSINamespaceURI, vocab.XSIAttrNil)
-	typeName, _ := rt.LookupQName(vocab.XSINamespaceURI, vocab.XSIAttrType)
-	schemaLocationName, _ := rt.LookupQName(vocab.XSINamespaceURI, vocab.XSIAttrSchemaLocation)
-	noNamespaceSchemaLocationName, _ := rt.LookupQName(vocab.XSINamespaceURI, vocab.XSIAttrNoNamespaceSchemaLocation)
 	ctx := startContext{Line: 2, Column: 3, Path: "/root"}
 
-	identity, err := xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNil}, " 1 ", nil, testEval())
+	identity, err := xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNil}, nil, testEval()).identityKey(" 1 ")
 	if err != nil {
-		t.Fatalf("xsiAttributeIdentityKey(nil) error = %v", err)
+		t.Fatalf("identityKey(nil) error = %v", err)
 	}
-	if !identity.present || identity.name != nilName || identity.key != primitiveKeyForTest(value.PrimitiveBoolean, "true") {
-		t.Fatalf("xsiAttributeIdentityKey(nil) = %+v, want nil boolean true", identity)
+	if !identity.present || identity.key != primitiveKeyForTest(value.PrimitiveBoolean, "true") {
+		t.Fatalf("identityKey(nil) = %+v, want nil boolean true", identity)
 	}
 
 	const typeCanonical = "{urn:test}T"
@@ -38,12 +34,12 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 		}
 		return value.ExpandedName{Namespace: "urn:test", Local: "T"}, true
 	}
-	identity, err = xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrType}, " p:T ", resolveType, testEval())
+	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrType}, resolveType, testEval()).identityKey(" p:T ")
 	if err != nil {
-		t.Fatalf("xsiAttributeIdentityKey(type) error = %v", err)
+		t.Fatalf("identityKey(type) error = %v", err)
 	}
-	if !identity.present || identity.name != typeName || identity.key != primitiveKeyForTest(value.PrimitiveQName, typeCanonical) {
-		t.Fatalf("xsiAttributeIdentityKey(type) = %+v, want type key", identity)
+	if !identity.present || identity.key != primitiveKeyForTest(value.PrimitiveQName, typeCanonical) {
+		t.Fatalf("identityKey(type) = %+v, want type key", identity)
 	}
 
 	anyURI := simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, "anyURI")
@@ -51,23 +47,23 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ValueProgram.Validate(anyURI) error = %v", err)
 	}
-	identity, err = xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNoNamespaceSchemaLocation}, "  one.xsd\t", nil, testEval())
+	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNoNamespaceSchemaLocation}, nil, testEval()).identityKey("  one.xsd\t")
 	if err != nil {
-		t.Fatalf("xsiAttributeIdentityKey(noNamespaceSchemaLocation) error = %v", err)
+		t.Fatalf("identityKey(noNamespaceSchemaLocation) error = %v", err)
 	}
-	if !identity.present || identity.name != noNamespaceSchemaLocationName || identity.key != ordinaryAnyURI.IdentityKey() {
-		t.Fatalf("xsiAttributeIdentityKey(noNamespaceSchemaLocation) = %+v, want ordinary anyURI key %q", identity, ordinaryAnyURI.IdentityKey())
+	if !identity.present || identity.key != ordinaryAnyURI.IdentityKey() {
+		t.Fatalf("identityKey(noNamespaceSchemaLocation) = %+v, want ordinary anyURI key %q", identity, ordinaryAnyURI.IdentityKey())
 	}
 	emptyAnyURI, err := rt.ValueProgram().Validate(anyURI, "", value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 	if err != nil {
 		t.Fatalf("ValueProgram.Validate(empty anyURI) error = %v", err)
 	}
-	identity, err = xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNoNamespaceSchemaLocation}, " \t", nil, testEval())
+	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNoNamespaceSchemaLocation}, nil, testEval()).identityKey(" \t")
 	if err != nil {
-		t.Fatalf("xsiAttributeIdentityKey(empty noNamespaceSchemaLocation) error = %v", err)
+		t.Fatalf("identityKey(empty noNamespaceSchemaLocation) error = %v", err)
 	}
-	if !identity.present || identity.name != noNamespaceSchemaLocationName || identity.key != emptyAnyURI.IdentityKey() {
-		t.Fatalf("xsiAttributeIdentityKey(empty noNamespaceSchemaLocation) = %+v, want ordinary empty anyURI key %q", identity, emptyAnyURI.IdentityKey())
+	if !identity.present || identity.key != emptyAnyURI.IdentityKey() {
+		t.Fatalf("identityKey(empty noNamespaceSchemaLocation) = %+v, want ordinary empty anyURI key %q", identity, emptyAnyURI.IdentityKey())
 	}
 
 	uriList := simpleTypeIDByNameForTest(t, rt, "", "URIs")
@@ -75,17 +71,17 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ValueProgram.Validate(list<anyURI>) error = %v", err)
 	}
-	identity, err = xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrSchemaLocation}, " urn:a\ta.xsd\nurn:b  b.xsd ", nil, testEval())
+	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrSchemaLocation}, nil, testEval()).identityKey(" urn:a\ta.xsd\nurn:b  b.xsd ")
 	if err != nil {
-		t.Fatalf("xsiAttributeIdentityKey(schemaLocation) error = %v", err)
+		t.Fatalf("identityKey(schemaLocation) error = %v", err)
 	}
-	if !identity.present || identity.name != schemaLocationName || identity.key != ordinaryList.IdentityKey() {
-		t.Fatalf("xsiAttributeIdentityKey(schemaLocation) = %+v, want ordinary list<anyURI> key %q", identity, ordinaryList.IdentityKey())
+	if !identity.present || identity.key != ordinaryList.IdentityKey() {
+		t.Fatalf("identityKey(schemaLocation) = %+v, want ordinary list<anyURI> key %q", identity, ordinaryList.IdentityKey())
 	}
 
-	identity, err = xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: "other"}, " a\tb ", nil, testEval())
+	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: "other"}, nil, testEval()).identityKey(" a\tb ")
 	if err != nil || identity != (xsiIdentityKey{}) {
-		t.Fatalf("xsiAttributeIdentityKey(other) = %+v err %v, want ignored", identity, err)
+		t.Fatalf("identityKey(other) = %+v err %v, want ignored", identity, err)
 	}
 }
 
@@ -95,22 +91,22 @@ func TestXSIAttributeIdentityKeyErrors(t *testing.T) {
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	ctx := startContext{Line: 2, Column: 3, Path: "/root"}
 
-	identity, err := xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: "unknown"}, "x", nil, testEval())
+	identity, err := xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: "unknown"}, nil, testEval()).identityKey("x")
 	if err != nil || identity != (xsiIdentityKey{}) {
-		t.Fatalf("xsiAttributeIdentityKey(unknown) = %+v err %v, want ignored", identity, err)
+		t.Fatalf("identityKey(unknown) = %+v err %v, want ignored", identity, err)
 	}
 
-	identity, err = xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNil}, "maybe", nil, testEval())
+	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNil}, nil, testEval()).identityKey("maybe")
 	if identity != (xsiIdentityKey{}) {
-		t.Fatalf("xsiAttributeIdentityKey(invalid nil) = %+v, want empty error result", identity)
+		t.Fatalf("identityKey(invalid nil) = %+v, want empty error result", identity)
 	}
 	expectXSDCode(t, err, xsderrors.CodeValidationAttribute)
 
-	identity, err = xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrType}, "bad", func(string) (value.ExpandedName, bool) {
+	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrType}, func(string) (value.ExpandedName, bool) {
 		return value.ExpandedName{}, false
-	}, testEval())
+	}, testEval()).identityKey("bad")
 	if identity != (xsiIdentityKey{}) {
-		t.Fatalf("xsiAttributeIdentityKey(invalid type) = %+v, want empty error result", identity)
+		t.Fatalf("identityKey(invalid type) = %+v, want empty error result", identity)
 	}
 	expectXSDCode(t, err, xsderrors.CodeValidationAttribute)
 
@@ -126,9 +122,9 @@ func TestXSIAttributeIdentityKeyErrors(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			identity, err := xsiAttributeIdentityKey(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: test.local}, test.lexical, nil, testEval())
+			identity, err := xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: test.local}, nil, testEval()).identityKey(test.lexical)
 			if identity != (xsiIdentityKey{}) {
-				t.Fatalf("xsiAttributeIdentityKey(invalid %s) = %+v, want empty error result", test.local, identity)
+				t.Fatalf("identityKey(invalid %s) = %+v, want empty error result", test.local, identity)
 			}
 			expectXSDCode(t, err, xsderrors.CodeValidationAttribute)
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
@@ -157,6 +153,10 @@ func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string
 	return id
 }
 
+func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, resolve value.QNameResolver, eval value.EvaluationLimits) *xsiEvaluation {
+	return &xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: value.Resolver{QName: resolve}, eval: eval, scratch: new(value.Scratch)}
+}
+
 func testLimits() Limits {
 	return Limits{InstanceValueWork: defaultMaxInstanceValueWork, InstancePatternWork: defaultMaxInstancePatternWork}
 }
@@ -175,7 +175,7 @@ func TestXSIAttributeIdentityKeyUsesSuppliedEvaluation(t *testing.T) {
 	unfunded := value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: defaultMaxInstancePatternWork}
 	resolveType := func(string) (value.ExpandedName, bool) { return value.ExpandedName{Local: "T"}, true }
 	for _, local := range []string{vocab.XSIAttrNil, vocab.XSIAttrType, vocab.XSIAttrNoNamespaceSchemaLocation, vocab.XSIAttrSchemaLocation} {
-		_, err := xsiAttributeIdentityKey(startContext{}, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, "a b", resolveType, unfunded)
+		_, err := xsiEvaluationForTest(startContext{}, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, resolveType, unfunded).identityKey("a b")
 		if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic.Code() != xsderrors.CodeInternalInvariant {
 			t.Errorf("%s: error = %v, want internal invariant from the unfunded evaluation", local, err)
 		}
@@ -227,7 +227,7 @@ func TestCaptureXSIAttributeDropsOnlyConclusiveValueFailures(t *testing.T) {
 			if !target.needsIdentity() {
 				t.Fatal("prepareAttributeValue(xsi:nil) did not match the key field")
 			}
-			err = evaluation.captureXSIAttribute(ctx, target, xsiNil, test.lexical, nil, test.eval)
+			err = evaluation.captureXSIAttribute(target, xsiEvaluationForTest(ctx, rt, xsiNil, nil, test.eval), test.lexical)
 			if test.wantCode == "" {
 				if err != nil {
 					t.Fatalf("captureXSIAttribute(%q) error = %v, want nil", test.lexical, err)

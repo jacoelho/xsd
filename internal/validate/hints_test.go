@@ -12,7 +12,7 @@ import (
 func checkHintForTest(t *testing.T, local, value string) error {
 	t.Helper()
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
-	return checkSchemaLocationHint(startContext{}, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, value, testEval(), nil)
+	return xsiEvaluationForTest(startContext{}, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, nil, testEval()).checkSchemaLocationHint(value)
 }
 
 func TestSchemaLocationHintsAcceptWellFormedHints(t *testing.T) {
@@ -85,8 +85,8 @@ func TestSchemaLocationHintIsReportedExactlyWhenTheAttributeHasNoIdentityKey(t *
 	for _, local := range []string{vocab.XSIAttrSchemaLocation, vocab.XSIAttrNoNamespaceSchemaLocation} {
 		name := xml.Name{Space: vocab.XSINamespaceURI, Local: local}
 		for _, value := range values {
-			hintErr := checkSchemaLocationHint(startContext{}, rt, name, value, testEval(), nil)
-			identity, identityErr := xsiAttributeIdentityKey(startContext{}, rt, name, value, nil, testEval())
+			hintErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).checkSchemaLocationHint(value)
+			identity, identityErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).identityKey(value)
 			if (hintErr == nil) != identity.present || (hintErr == nil) != (identityErr == nil) {
 				t.Errorf("%s=%q: hint error = %v, identity present = %t, identity error = %v", local, value, hintErr, identity.present, identityErr)
 			}
@@ -103,10 +103,10 @@ func TestSchemaLocationHintItemsEachGetTheValueWorkBudget(t *testing.T) {
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	name := xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrSchemaLocation}
 	eval := Limits{InstanceValueWork: 2, InstancePatternWork: defaultMaxInstancePatternWork}.evaluation(testPatternTotal())
-	if err := checkSchemaLocationHint(startContext{}, rt, name, "a b c", eval, nil); err != nil {
+	if err := xsiEvaluationForTest(startContext{}, rt, name, nil, eval).checkSchemaLocationHint("a b c"); err != nil {
 		t.Fatalf("three one-byte items under a two-unit budget: %v", err)
 	}
-	expectXSDCode(t, checkSchemaLocationHint(startContext{}, rt, name, "a bc", eval, nil), xsderrors.CodeValidationLimit)
+	expectXSDCode(t, xsiEvaluationForTest(startContext{}, rt, name, nil, eval).checkSchemaLocationHint("a bc"), xsderrors.CodeValidationLimit)
 }
 
 func expectXSDMessage(t *testing.T, err error, message string) {

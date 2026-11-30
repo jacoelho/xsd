@@ -1,7 +1,6 @@
 package validate
 
 import (
-	"encoding/xml"
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/lex"
@@ -713,13 +712,9 @@ func (e *identityEvaluation) captureUnknownValue(ctx startContext, target identi
 	return e.captureFields(ctx, e.rt, e.matches, identityFieldValue{state: identityFieldUnknown})
 }
 
-func (e *identityEvaluation) captureXSIAttribute(
-	ctx startContext, target identityValueTarget,
-	name xml.Name,
-	lexical string,
-	resolve value.QNameResolver,
-	eval value.EvaluationLimits,
-) error {
+// captureXSIAttribute records the XSI attribute value lexical, which
+// evaluation evaluates, in the fields target matched.
+func (e *identityEvaluation) captureXSIAttribute(target identityValueTarget, evaluation *xsiEvaluation, lexical string) error {
 	if err := e.validateTarget(target); err != nil {
 		return err
 	}
@@ -727,7 +722,7 @@ func (e *identityEvaluation) captureXSIAttribute(
 		return nil
 	}
 	defer e.releaseTarget()
-	identity, err := xsiAttributeIdentityKey(ctx, e.rt, name, lexical, resolve, eval)
+	identity, err := evaluation.identityKey(lexical)
 	if err != nil {
 		if invalidateErr := e.invalidateFields(e.matches); invalidateErr != nil {
 			return invalidateErr
@@ -742,7 +737,7 @@ func (e *identityEvaluation) captureXSIAttribute(
 	if !identity.present {
 		return nil
 	}
-	return e.captureFields(ctx, e.rt, e.matches, identityFieldValue{value: identity.key, textBytes: identity.textBytes, state: identityFieldPresent})
+	return e.captureFields(evaluation.ctx, e.rt, e.matches, identityFieldValue{value: identity.key, textBytes: identity.textBytes, state: identityFieldPresent})
 }
 
 func (e *identityEvaluation) validateTarget(target identityValueTarget) error {

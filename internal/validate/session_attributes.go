@@ -164,13 +164,20 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 	if err != nil {
 		return true, err
 	}
+	evaluation := xsiEvaluation{
+		ctx:      s.startContext(line, col),
+		rt:       s.rt,
+		name:     name,
+		resolver: value.Resolver{QName: s.qnameResolver()},
+		eval:     s.limits.evaluation(&s.patternTotal),
+		scratch:  &s.valueScratch,
+	}
 	if isSchemaLocationHintName(name) {
-		hintErr := checkSchemaLocationHint(s.startContext(line, col), s.rt, name, lexical, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
-		if err := s.recoverAssessment(hintErr); err != nil {
+		if err := s.recoverAssessment(evaluation.checkSchemaLocationHint(lexical)); err != nil {
 			return true, err
 		}
 	}
-	return true, s.validateXSIAttribute(name, lexical, line, col)
+	return true, s.captureXSIAttributeIdentity(&evaluation, lexical)
 }
 
 func (s *session) validateDeclaredAttributeUse(
@@ -506,22 +513,13 @@ func (s *session) applyDefaultAttributeValue(ctx startContext, use schema.Attrib
 	return s.doc.identity.assessValue(ctx, target, v, nil)
 }
 
-func (s *session) validateXSIAttribute(name xml.Name, lexical string, line, col int) error {
-	rn := s.runtimeName(name)
+func (s *session) captureXSIAttributeIdentity(evaluation *xsiEvaluation, lexical string) error {
+	rn := s.runtimeName(evaluation.name)
 	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
 	if err != nil {
 		return err
 	}
-	if err := s.doc.identity.captureXSIAttribute(
-		s.startContext(line, col), target,
-		name,
-		lexical,
-		s.qnameResolver(),
-		s.limits.evaluation(&s.patternTotal),
-	); err != nil {
-		return s.recover(err)
-	}
-	return nil
+	return s.recover(s.doc.identity.captureXSIAttribute(target, evaluation, lexical))
 }
 
 // fixedValueEqual compares in value space; valid is false when either side
