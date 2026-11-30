@@ -117,11 +117,7 @@ func TestSessionStartRollsBackStagedContentAfterFatalValueAssessment(t *testing.
 	if err := initializeSessionForTest(&s, rt, Options{MaxInstanceValueWork: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := startForTest(t, &s, 1, 1, testXMLStart(
-		xml.Name{Local: "root"},
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "xsi"}, vocab.XSINamespaceURI),
-		testXMLAttr(xml.Name{Space: "xsi", Local: vocab.XSIAttrSchemaLocation}, "urn:missing missing.xsd"),
-	)); err != nil {
+	if err := startForTest(t, &s, 1, 1, testXMLStart(xml.Name{Local: "root"})); err != nil {
 		t.Fatal(err)
 	}
 	parent, ok := s.doc.Current()

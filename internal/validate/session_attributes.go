@@ -168,7 +168,8 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 		return true, err
 	}
 	if isSchemaLocationHintName(name) {
-		if err := s.recoverAssessment(s.locateCurrent(checkSchemaLocationHint(name.Local, value), line, col)); err != nil {
+		hintErr := checkSchemaLocationHint(s.startContext(line, col), s.rt, name, value, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+		if err := s.recoverAssessment(hintErr); err != nil {
 			return true, err
 		}
 	}

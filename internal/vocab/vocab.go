@@ -145,9 +145,6 @@ const (
 	XSDValueQualified     = "qualified"
 	XSDValueUnqualified   = "unqualified"
 	XSDValueAnyType       = "anyType"
-	XSDValueBoolean       = "boolean"
-	XSDValueAnyURI        = "anyURI"
-	XSDValueQName         = "QName"
 	XSDWhitespaceCollapse = "collapse"
 	XSDWhitespacePreserve = "preserve" //nolint:goconst // XML and XSD values are separate namespace vocabulary.
 	XSDWhitespaceReplace  = "replace"

@@ -445,7 +445,11 @@ references are rejected
 normalization, primitive values, lists, unions, facets, canonical text, typed
 equality, and ID/IDREF projections. Schema declarations keep only component
 metadata and value-program type IDs. No other package parses simple values,
-evaluates facets, or defines value equality. Fixed-grammar boolean syntax in
+evaluates facets, or defines value equality. `internal/validate` evaluates an
+XSI attribute through the simple type its intrinsic declaration carries; it
+splits a schema-location hint into items itself, because each item is a
+separate evaluation with its own work budget and diagnostic, and composes the
+list key with `ListIdentityKey`. Fixed-grammar boolean syntax in
 schema documents and `xsi:nil` is parsed with `ParseBooleanValue`; only
 `minOccurs`/`maxOccurs` and facet integer arguments are parsed by their syntax
 owner, `internal/schema`, because no value-owned parser exists for them.
@@ -672,9 +676,12 @@ Cross-module contracts:
 - `internal/schema` strips XSI attribute-use defaults and fixed values, so the
   four intrinsic XSI attributes use dedicated assessment only.
 - Schema-location hints never participate in component selection. On assessed
-  elements each hint item is checked as anyURI during attribute assessment
-  (xsi:schemaLocation is a list of anyURI of any length; no pair-count rule);
-  skip-processed content is not checked; no hint state is retained. An assessed
+  elements each hint item is evaluated during attribute assessment against the
+  item type of the hint's declared type (xsi:schemaLocation is a list of anyURI
+  of any length; no pair-count rule), charged to `MaxInstanceValueWork` like
+  any other value. Identity capture reads the key of an XSI attribute from the
+  same evaluator (`xsiEvaluation`), so a hint is diagnosed exactly when it has
+  no key. Skip-processed content is not checked; no hint state is retained. An assessed
   element whose start fails fatally before attribute assessment gets no hint
   diagnostic. Missing roots, types, and
   wildcard declarations are ordinary assessment errors against the compiled
@@ -1877,6 +1884,10 @@ graph preserves these ownership rules:
   selection, so the set's only subject was its own accounting, and it made a
   schema-valid document with many hint namespaces fatal. `MaxInstanceTokenBytes`
   already bounds every hint attribute.
+- Evaluating `xsi:schemaLocation` as one list value was rejected: its
+  diagnostic would quote the whole attribute instead of the invalid item, and
+  the items would share one `MaxInstanceValueWork` budget, so a work limit
+  would count hint items.
 - An even item count for `xsi:schemaLocation` was rejected: the declared type
   is a list of anyURI, Xerces-J, .NET, xmlschema and libxml2 accept odd counts,
   and the library never uses hints.

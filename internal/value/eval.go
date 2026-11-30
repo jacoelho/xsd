@@ -127,7 +127,7 @@ func (v Value) IdentityKey() string {
 	if v.flags&valueList != 0 {
 		return framedListIdentityKey(v.identity)
 	}
-	return PrimitiveIdentityKey(v.identityKind, v.identity)
+	return primitiveIdentityKey(v.identityKind, v.identity)
 }
 
 // IDs returns the space-separated xs:ID document-identity projection.

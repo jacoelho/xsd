@@ -39,7 +39,7 @@ func TestInternalCapabilityImportAllowlist(t *testing.T) {
 		module + "/internal/valuebench": allowProjectImports("internal/value"),
 		module + "/internal/uriref":     {},
 		module + "/internal/validate": allowProjectImports(
-			"internal/diagnostictext", "internal/lex", "internal/schema", "internal/uriref",
+			"internal/diagnostictext", "internal/lex", "internal/schema",
 			"internal/value", "internal/vocab", "internal/xmlstream", "xsderrors"),
 		module + "/internal/vocab":     {},
 		module + "/internal/xmlstream": allowProjectImports("internal/diagnostictext", "internal/lex", "internal/vocab"),

@@ -123,6 +123,15 @@ func (b *Builder) UnionHasFacets(id TypeID) (constrained, ok bool) {
 	return t.variety == Union && t.facets.present != 0, true
 }
 
+// ListItem returns the item type of list type id.
+func (p *Program) ListItem(id TypeID) (TypeID, bool) {
+	t, ok := p.typeDef(id)
+	if !ok || t.variety != List {
+		return NoType, false
+	}
+	return t.listItem, true
+}
+
 // ConstructorUses is an immutable view of immediate list-item or union-member
 // type uses. Atomic restriction bases are excluded. Its zero value is empty.
 // A returned view remains valid across further construction and sealing.

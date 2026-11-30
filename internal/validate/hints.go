@@ -3,39 +3,35 @@ package validate
 import (
 	"encoding/xml"
 
-	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/uriref"
+	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	xsdValue "github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// checkSchemaLocationHint checks the syntax of one XSI schema-location hint
-// value: xsi:schemaLocation is a list of anyURI (any item count),
+// checkSchemaLocationHint reports an XSI schema-location hint whose value is
+// not valid for the simple type the schema declares for the attribute:
+// xsi:schemaLocation is a list of anyURI (any item count),
 // xsi:noNamespaceSchemaLocation one anyURI. It owns the hint syntax
-// diagnostic. Identity capture evaluates the same attributes for their key
-// through the anyURI value program, which applies the same uriref.Check rule
-// (internal/value/string.go), so the verdicts cannot diverge. Hints never take
-// part in component selection and no hint state is retained;
-// MaxInstanceTokenBytes bounds each hint attribute. local must be one of the
-// two hint names.
-func checkSchemaLocationHint(local, value string) error {
-	if local == vocab.XSIAttrSchemaLocation {
-		for field := range lex.XMLFieldsSeq(value) {
-			if _, err := uriref.Check(field); err != nil {
-				return xsderrors.Validation(xsderrors.CodeValidationAttribute, invalidURIMessage("xsi:schemaLocation", field), nil)
-			}
-		}
-		return nil
+// diagnostic. Identity capture reads the key of the same attributes through
+// the same evaluation (xsiEvaluation), so the verdicts cannot diverge. Hints
+// never take part in component selection and no hint state is retained. name
+// must be one of the two hint names.
+func checkSchemaLocationHint(ctx startContext, rt *xsdSchema.Schema, name xml.Name, value string, eval xsdValue.EvaluationLimits, scratch *xsdValue.Scratch) error {
+	q, known := rt.ResolveName(name.Space, name.Local).QName()
+	if !known {
+		return xsderrors.InternalInvariant("XSI schema-location hint name is missing", nil)
 	}
-	return checkNoNamespaceSchemaLocation(value)
-}
-
-func checkNoNamespaceSchemaLocation(value string) error {
-	value = lex.TrimXMLWhitespaceString(value)
-	if _, err := uriref.Check(value); err != nil {
-		return xsderrors.Validation(xsderrors.CodeValidationAttribute, invalidURIMessage("xsi:noNamespaceSchemaLocation", value), nil)
+	typ, declared, err := xsiAttributeType(rt, q)
+	if err != nil {
+		return err
 	}
-	return nil
+	if !declared {
+		return xsderrors.InternalInvariant("XSI schema-location hint is not declared", nil)
+	}
+	evaluation := xsiEvaluation{ctx: ctx, rt: rt, name: name, eval: eval, scratch: scratch}
+	_, err = evaluation.value(typ, value)
+	return err
 }
 
 // isSchemaLocationHintName reports whether name is an XSI schema-location hint.
