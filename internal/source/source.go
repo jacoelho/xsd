@@ -184,6 +184,8 @@ type resolverOwner struct {
 type Resolver func(base, location string) (Source, error)
 
 // File returns a file schema source and resolves local schemaLocation refs.
+// The source is named by its Key: Key(s.Name()) is s.Name(), so two File
+// sources with one key have one name and open one file.
 func File(file string) Source {
 	file = filepath.Clean(file)
 	absolute, absoluteErr := filepath.Abs(file)
@@ -354,8 +356,9 @@ func (s Source) StaticContent() (size int64, digest [sha256.Size]byte, ok bool) 
 
 // ContentFixedByName reports whether the source's content is determined by its
 // name alone for the duration of one compilation. It is true only for built-in
-// File sources: two of them with the same name open the same file, so content
-// read through one need not be reread through the other. It is false for Bytes
+// File sources: two of them with the same name open the same file, and File
+// names each by its Key, so content read through one need not be reread
+// through another with that key. It is false for Bytes
 // sources (their identity is StaticContent) and for Opener sources, whose
 // content is whatever the opener returns. The resolution context is
 // irrelevant: WithResolver does not change what a File source opens.

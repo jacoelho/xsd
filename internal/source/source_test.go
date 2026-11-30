@@ -659,6 +659,29 @@ func TestFileNilResolverPreservesBuiltInResolutionContext(t *testing.T) {
 	}
 }
 
+func TestFileSourceIsNamedByItsKey(t *testing.T) {
+	t.Parallel()
+
+	absolute := filepath.Join(t.TempDir(), "schema.xsd")
+	for _, name := range []string{
+		"schema.xsd",
+		filepath.Join("schemas", "..", "types", "schema.xsd"),
+		"schemas" + string(filepath.Separator) + string(filepath.Separator) + "schema.xsd",
+		absolute,
+		filepath.Join(filepath.Dir(absolute), "nested", "..", "schema.xsd"),
+		"x:y.xsd",
+		"Schema.XSD",
+	} {
+		file := File(name)
+		if !file.ContentFixedByName() {
+			t.Fatalf("File(%q).ContentFixedByName() = false, want true", name)
+		}
+		if key := Key(file.Name()); key != file.Name() {
+			t.Fatalf("Key(File(%q).Name()) = %q, want the name %q", name, key, file.Name())
+		}
+	}
+}
+
 func TestSourceReadLimit(t *testing.T) {
 	t.Parallel()
 	input, result := Bytes("schema.xsd", []byte("1234")).OpenInput(3)

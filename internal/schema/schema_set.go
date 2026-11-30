@@ -76,8 +76,8 @@ type loadedSchemaDocument struct {
 	index        int
 	explicitRoot bool
 	// fileRead reports that a File source's bytes were read and equal
-	// content. Every File source that can be read is named by its key, so a
-	// later File edge to this document opens the same file and is not reread.
+	// content. source.File names a source by its key, so a later File edge to
+	// this document opens the same file and is not reread.
 	fileRead bool
 }
 

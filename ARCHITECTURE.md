@@ -1489,8 +1489,9 @@ graph preserves these ownership rules:
 - Skipping the reopen for a repeated opener identity was rejected: the reopen
   is the only detection of an opener or resolver serving different content
   under one identity. In-memory sources (digest known) and built-in File
-  sources (same name; a reread only detects an on-disk change, which the first
-  read is not protected against) skip it. Rereading File sources per edge was
+  sources (same key, which `source.File` makes the name of a File source; a
+  reread only detects an on-disk change, which the first read is not protected
+  against) skip it. Rereading File sources per edge was
   rejected: it made `MaxSchemaTotalBytes` scale with edges times size.
 - Deduplicating schema documents by content fingerprint, and ignoring later
   documents for an already-loaded namespace (the XSD 1.0 note on `<import>`
