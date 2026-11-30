@@ -52,13 +52,13 @@ func (s *session) validateSimpleValueBytes(
 	// again against the current namespace bindings on every evaluation.
 	if input.NeedsQName || input.DocumentIdentity || needs != 0 && input.UnconstrainedString {
 		lexicalString := s.reader.InternBytes(lexical)
-		return program.ValidateAdmitted(id, lexicalString, resolve, needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+		return program.Validate(id, lexicalString, resolve, needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 	}
 	return program.ValidateBytes(id, lexical, resolve, needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 }
 
 func (s *session) validateAdmittedSimpleValue(id schema.SimpleTypeID, lexical string, input value.InputRequirements, needs value.Needs) (value.Value, error) {
-	return s.rt.ValueProgram().ValidateAdmitted(id, lexical, s.simpleValueQNameResolver(input), needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+	return s.rt.ValueProgram().Validate(id, lexical, s.simpleValueQNameResolver(input), needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 }
 
 func (s *session) validateAttributeSet(set schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {

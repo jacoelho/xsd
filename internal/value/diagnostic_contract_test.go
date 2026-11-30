@@ -58,7 +58,7 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 				spec.Facets.Whitespace = value.WhitespaceFacet{}
 			}
 			program, id := enumerationDiagnosticProgram(t, spec)
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 					_, validationErr := diagnosticValidate(program, id, test.input, api, needs)
 					if !errors.Is(validationErr, value.ErrFacet) {
@@ -103,7 +103,7 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 			if sealErr != nil {
 				t.Fatal(sealErr)
 			}
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 					got, validationErr := diagnosticValidate(program, union, test.input, api, needs)
 					canonical := ""
@@ -139,7 +139,7 @@ func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 		{union, "other", `value "other" does not match any union member; expected one of [xs:boolean, xs:integer]`},
 		{list, "1 other", `value "1 other" is not a valid list of xs:integer: invalid integer`},
 	} {
-		for _, api := range []string{"string", "bytes", "admitted"} {
+		for _, api := range []string{"string", "bytes"} {
 			_, validationErr := diagnosticValidate(program, test.id, test.input, api, 0)
 			if validationErr == nil || validationErr.Error() != test.want {
 				t.Fatalf("%s input=%q: error = %v, want %q", api, test.input, validationErr, test.want)
@@ -163,7 +163,7 @@ func TestConstrainedUnionDiagnostic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, api := range []string{"string", "bytes", "admitted"} {
+	for _, api := range []string{"string", "bytes"} {
 		for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 			_, validationErr := diagnosticValidate(program, union, "bogus", api, needs)
 			if !errors.Is(validationErr, value.ErrFacet) {
@@ -192,7 +192,7 @@ func TestListItemFacetDiagnostic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, api := range []string{"string", "bytes", "admitted"} {
+	for _, api := range []string{"string", "bytes"} {
 		for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 			_, validationErr := diagnosticValidate(program, list, "a bb", api, needs)
 			if !errors.Is(validationErr, value.ErrFacet) {
@@ -218,8 +218,6 @@ func diagnosticValidate(program *value.Program, id value.TypeID, input, api stri
 	switch api {
 	case "bytes":
 		return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-	case "admitted":
-		return program.ValidateAdmitted(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 	default:
 		return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 	}
@@ -279,7 +277,7 @@ func TestOrderedBoundDiagnosticNamesNearestFailedBound(t *testing.T) {
 		{name: "below both lower bounds", input: "-3", want: `value "-3" does not satisfy minExclusive "5.0"`},
 	} {
 		t.Run("instance "+test.name, func(t *testing.T) {
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				_, validationErr := diagnosticValidate(program, inner, test.input, api, 0)
 				if !errors.Is(validationErr, value.ErrFacet) || validationErr.Error() != test.want {
 					t.Fatalf("%s: diagnostic = %v, want %q", api, validationErr, test.want)

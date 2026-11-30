@@ -78,28 +78,6 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 	}
 }
 
-func TestValidateAdmittedSkipsXMLAdmissionForOwnedString(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lexical := "accepted\x01owned"
-	_, err = p.Validate(builtinString, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
-	if err == nil {
-		t.Fatal("Validate accepted a non-XML character")
-	}
-	got, err := p.ValidateAdmitted(builtinString, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: uint64(len(lexical)) + 1, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
-	if err != nil {
-		t.Fatalf("ValidateAdmitted error = %v", err)
-	}
-	if got.CanonicalText() != lexical {
-		t.Fatalf("ValidateAdmitted canonical = %q, want %q", got.CanonicalText(), lexical)
-	}
-	if _, err := p.ValidateAdmitted(builtinString, lexical, Resolver{}, 0, EvaluationLimits{Work: uint64(len(lexical)), PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); !errors.Is(err, ErrLimit) {
-		t.Fatalf("ValidateAdmitted budget error = %v, want ErrLimit", err)
-	}
-}
-
 func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := b.Reserve()
@@ -307,9 +285,6 @@ func assertListDepthValidation(t *testing.T, p *Program, id TypeID, input string
 	}{
 		{name: "string", validate: func() (Value, error) {
 			return p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
-		}},
-		{name: "admitted", validate: func() (Value, error) {
-			return p.ValidateAdmitted(id, input, Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
 		}},
 		{name: "bytes", validate: func() (Value, error) {
 			return p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)

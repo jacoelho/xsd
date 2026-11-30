@@ -306,23 +306,16 @@ func (p *borrowedProbe) bytes(form string, work uint64) error {
 	return err
 }
 
-// agrees checks that the three entries decide form alike, with one
-// diagnostic, and reports whether they accept it.
+// agrees checks that both entries decide form alike, with one diagnostic, and
+// reports whether they accept it.
 func (p *borrowedProbe) agrees(form string) bool {
 	p.t.Helper()
 	_, want := p.program.Validate(p.id, form, lawResolver(), 0, lawLimits(), &p.scratch)
-	_, admitted := p.program.ValidateAdmitted(p.id, form, lawResolver(), 0, lawLimits(), &p.scratch)
-	agreed := true
-	for _, entry := range []struct {
-		name string
-		err  error
-	}{{"ValidateBytes", p.bytes(form, 16<<20)}, {"ValidateAdmitted", admitted}} {
-		if !sameValueOutcome(entry.err, want) {
-			p.t.Errorf("%s: %s(%q) = %v, Validate = %v", p.name, entry.name, form, entry.err, want)
-			agreed = false
-		}
+	if got := p.bytes(form, 16<<20); !sameValueOutcome(got, want) {
+		p.t.Errorf("%s: ValidateBytes(%q) = %v, Validate = %v", p.name, form, got, want)
+		return false
 	}
-	return agreed && want == nil
+	return want == nil
 }
 
 func sameValueOutcome(got, want error) bool {

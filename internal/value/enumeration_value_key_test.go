@@ -285,10 +285,6 @@ var valueSpaceValidators = []struct {
 		_, err := p.Validate(id, input, valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 		return err
 	}},
-	{name: "ValidateAdmitted", validate: func(p *Program, id TypeID, input string, needs Needs) error {
-		_, err := p.ValidateAdmitted(id, input, valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-		return err
-	}},
 	{name: "ValidateBytes", validate: func(p *Program, id TypeID, input string, needs Needs) error {
 		_, err := p.ValidateBytes(id, []byte(input), valueSpaceResolver, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 		return err

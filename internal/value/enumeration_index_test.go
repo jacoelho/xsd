@@ -93,10 +93,6 @@ var enumerationValidators = []struct {
 		_, err := p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 		return err
 	}},
-	{name: "admitted", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.ValidateAdmitted(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-		return err
-	}},
 	{name: "bytes", validate: func(p *Program, id TypeID, input string) error {
 		_, err := p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 		return err

@@ -115,15 +115,13 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 				b.Fatal(sealErr)
 			}
 			raw := []byte(fixture.input)
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				b.Run(api, func(b *testing.B) {
 					var scratch value.Scratch
 					validate := func(needs value.Needs) (value.Value, error) {
 						switch api {
 						case "bytes":
 							return program.ValidateBytes(unionID, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-						case "admitted":
-							return program.ValidateAdmitted(unionID, fixture.input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 						default:
 							return program.Validate(unionID, fixture.input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 						}

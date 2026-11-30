@@ -16,9 +16,6 @@ func qualifiedValueAPIs(p *Program) []qualifiedValueAPI {
 		{"Validate", 1, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
 			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 		}},
-		{"Admitted", 1, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.ValidateAdmitted(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-		}},
 		{"Bytes", 2, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
 			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 		}},
@@ -141,41 +138,6 @@ func TestUnprojectedNotationWithoutQNameResolver(t *testing.T) {
 				t.Fatal("declaration lookup ran after invalid QName")
 			}
 		})
-	}
-}
-
-func TestQualifiedValueExternalAdmissionPrecedesResolution(t *testing.T) {
-	for _, input := range []struct{ text, reason string }{
-		{"p:it\x00m", "invalid XML character"},
-		{"p:it\xffm", "invalid UTF-8 value"},
-	} {
-		for _, builderAPI := range []bool{false, true} {
-			for _, work := range []uint64{6, 7} {
-				builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: work})
-				calls := 0
-				resolver := Resolver{QName: func(string) (ExpandedName, bool) { calls++; return ExpandedName{Local: "item"}, true }}
-				var err error
-				if builderAPI {
-					_, err = builder.Validate(builtinQName, input.text, resolver, 0)
-				} else {
-					p, sealErr := sealAll(builder)
-					if sealErr != nil {
-						t.Fatal(sealErr)
-					}
-					_, err = p.Validate(builtinQName, input.text, resolver, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-				}
-				if work == 6 {
-					if !errors.Is(err, ErrLimit) {
-						t.Fatalf("below admission boundary = %v, want ErrLimit", err)
-					}
-				} else if cause := errors.Unwrap(err); cause == nil || cause.Error() != input.reason {
-					t.Fatalf("external admission error = %v, underlying %v; want %q", err, cause, input.reason)
-				}
-				if calls != 0 {
-					t.Fatal("resolver ran before external admission")
-				}
-			}
-		}
 	}
 }
 

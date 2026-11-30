@@ -63,7 +63,7 @@ func TestEnumerationDiagnostic(t *testing.T) {
 				spec.Facets.Enumeration = append(spec.Facets.Enumeration, value.LiteralText{Lexical: literal, Resolver: resolver})
 			}
 			program, id := enumerationDiagnosticProgram(t, spec)
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				t.Run(api, func(t *testing.T) {
 					var err error
 					switch api {
@@ -71,8 +71,6 @@ func TestEnumerationDiagnostic(t *testing.T) {
 						_, err = program.Validate(id, test.input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 					case "bytes":
 						_, err = program.ValidateBytes(id, []byte(test.input), resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-					case "admitted":
-						_, err = program.ValidateAdmitted(id, test.input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 					}
 					if !errors.Is(err, value.ErrFacet) {
 						t.Fatalf("validation error = %v, want facet failure", err)

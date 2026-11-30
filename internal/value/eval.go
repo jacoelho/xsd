@@ -163,9 +163,11 @@ func (v Value) Equal(other Value) bool {
 	return v.identity == other.identity
 }
 
-// Validate parses, normalizes, and validates one lexical value against an
-// immutable type program. limits bound this value evaluation; every field must
-// be positive.
+// Validate validates lexical against an immutable type program. lexical is
+// UTF-8 XML 1.0 character data from a reader (internal/xmlstream); no entry of
+// this package checks XML characters. limits bound this value evaluation;
+// every field must be positive. Returned canonical or identity projections may
+// retain lexical.
 func (p *Program) Validate(id TypeID, lexical string, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
 	if p == nil || !p.sealed {
 		return Value{}, ErrMetadata
@@ -179,9 +181,8 @@ func (p *Program) Validate(id TypeID, lexical string, resolver Resolver, needs N
 	})
 }
 
-// ValidateBytes validates UTF-8 XML 1.0 character data already admitted by
-// the stream boundary. It does not repeat XML character validation. The input
-// is borrowed for the call and is never retained by the result or program.
+// ValidateBytes is Validate for borrowed text. The input is borrowed for the
+// call and is never retained by the result or program.
 func (p *Program) ValidateBytes(id TypeID, lexical []byte, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
 	if p == nil || !p.sealed {
 		return Value{}, ErrMetadata
@@ -191,23 +192,6 @@ func (p *Program) ValidateBytes(id TypeID, lexical []byte, resolver Resolver, ne
 		return Value{}, err
 	}
 	return p.validateBorrowedBytes(id, lexical, resolver, needs, scratch, &budget)
-}
-
-// ValidateAdmitted validates UTF-8 XML 1.0 character data that the caller has
-// already admitted at its input boundary. It does not repeat XML admission;
-// returned canonical or identity projections may retain the immutable input
-// string.
-func (p *Program) ValidateAdmitted(id TypeID, lexical string, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
-	if p == nil || !p.sealed {
-		return Value{}, ErrMetadata
-	}
-	budget, err := newEvaluationBudget(limits)
-	if err != nil {
-		return Value{}, err
-	}
-	return p.validateValueWithBudget(id, lexical, &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: scratch, budget: &budget, admitted: true,
-	})
 }
 
 // Validate parses one value against the completed portion of an incremental
@@ -450,7 +434,7 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 	}
 	if id == NoType || needs != 0 {
 		return p.validateValueWithBudget(id, string(lexical), &evaluationRequest{
-			resolver: resolver, needs: needs, scratch: scratch, budget: budget, admitted: true,
+			resolver: resolver, needs: needs, scratch: scratch, budget: budget,
 		})
 	}
 	handled, err := p.evalBytes(id, lexical, scratch, budget)
@@ -461,7 +445,7 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 		return Value{typeID: id}, nil
 	}
 	return p.validateValueWithBudget(id, string(lexical), &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: scratch, budget: budget, admitted: true,
+		resolver: resolver, needs: needs, scratch: scratch, budget: budget,
 	})
 }
 
@@ -1004,7 +988,6 @@ type evaluationRequest struct {
 	scratch  *Scratch
 	budget   *evaluationBudget
 	needs    Needs
-	admitted bool
 }
 
 func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *evaluationRequest) (Value, error) {
@@ -1028,7 +1011,6 @@ func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *ev
 		enforceFacets: true,
 		scratch:       request.scratch,
 		work:          request.budget,
-		admitted:      request.admitted,
 	}, &v)
 	if err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, &v, err)
@@ -1068,11 +1050,6 @@ func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluat
 	if err := request.budget.charge(lexicalLength(len(lexical))); err != nil {
 		return Value{}, true, err
 	}
-	if !request.admitted {
-		if err := validateXMLString(lexical); err != nil {
-			return Value{}, true, err
-		}
-	}
 	out := Value{typeID: id}
 	if request.needs.Has(NeedCanonical) {
 		out.canonical = lexical
@@ -1093,9 +1070,7 @@ func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
 }
 
 func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, error) {
-	if err := admitEvaluation(id, lexical, evalOptions{
-		work: request.budget, admitted: request.admitted,
-	}); err != nil {
+	if err := admitEvaluation(id, lexical, request.budget); err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
 	var name ExpandedName
@@ -1142,19 +1117,16 @@ type evalOptions struct {
 	resolver           Resolver
 	scratch            *Scratch
 	work               *evaluationBudget
-	depth              int
 	listItemLimit      uint32
 	needs              Needs
 	retainAllListItems bool
 	enforceFacets      bool
-	admitted           bool
 }
 
 func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
-	if err := admitEvaluation(id, lexical, options); err != nil {
+	if err := admitEvaluation(id, lexical, options.work); err != nil {
 		return "", err
 	}
-	options.depth++
 	t, ok := p.typeDef(id)
 	if !ok {
 		return "", ErrMetadata
@@ -1186,20 +1158,11 @@ func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *pars
 	return normalized, nil
 }
 
-func admitEvaluation(id TypeID, lexical string, options evalOptions) error {
+func admitEvaluation(id TypeID, lexical string, work *evaluationBudget) error {
 	if id == NoType {
 		return ErrMetadata
 	}
-	if err := options.work.charge(lexicalLength(len(lexical))); err != nil {
-		return err
-	}
-	// Normalization and list tokenization preserve admitted XML characters.
-	if options.depth == 0 && !options.admitted {
-		if err := validateXMLString(lexical); err != nil {
-			return err
-		}
-	}
-	return nil
+	return work.charge(lexicalLength(len(lexical)))
 }
 
 func finishEvaluation(t *typeDef, value *parsedValue, normalized string, options evalOptions) error {
@@ -1443,18 +1406,6 @@ func finalizeParsedValue(t *typeDef, value *parsedValue, normalized string, need
 	} else {
 		value.idrefs = value.canonical
 	}
-}
-
-func validateXMLString(lexical string) error {
-	if !utf8.ValidString(lexical) {
-		return errors.New(msgInvalidUTF8)
-	}
-	for _, r := range lexical {
-		if !lex.IsXMLChar(r) {
-			return errors.New(msgInvalidXMLCharacter)
-		}
-	}
-	return nil
 }
 
 func primitiveNeeds(t *typeDef, needs Needs) primitiveValueNeed {

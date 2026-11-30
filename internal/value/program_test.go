@@ -204,31 +204,6 @@ func TestProgramDoesNotMaterializeUnrequestedProjections(t *testing.T) {
 	}
 }
 
-func TestProgramRejectsInvalidUTF8AndXMLCharacters(t *testing.T) {
-	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	id, err := b.Reserve()
-	if err != nil {
-		t.Fatalf("Reserve() error = %v", err)
-	}
-	err = CompleteText(b, id, TypeText{
-		Base:     BuiltinType(PrimitiveString),
-		ListItem: NoType,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := sealAll(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Validate(id, string([]byte{0xff}), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
-		t.Fatal("invalid UTF-8 was accepted")
-	}
-	if _, err := p.Validate(id, "a\x00b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
-		t.Fatal("invalid XML character was accepted")
-	}
-}
-
 func TestProgramEqualRequiresExplicitIdentityProjection(t *testing.T) {
 	stringBuilder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	stringID, err := stringBuilder.Reserve()

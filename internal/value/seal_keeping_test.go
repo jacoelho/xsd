@@ -112,16 +112,11 @@ func TestUnkeptTypeFailsWithErrMetadataBeforeItsTypeLookupCanFail(t *testing.T) 
 	if err != nil {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
-	generous := EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
 	exhausted := EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
 	for _, test := range []struct {
 		name     string
 		validate func(TypeID) error
 	}{
-		{name: "invalid XML character", validate: func(id TypeID) error {
-			_, err := p.Validate(id, "a\x01b", Resolver{}, NeedCanonical, generous, nil)
-			return err
-		}},
 		{name: "exhausted work", validate: func(id TypeID) error {
 			_, err := p.Validate(id, "ab", Resolver{}, NeedCanonical, exhausted, nil)
 			return err

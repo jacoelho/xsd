@@ -17,12 +17,12 @@ func TestProgramValueWorkLimitIsRequiredBeforeFastPaths(t *testing.T) {
 	if _, err := p.ValidateBytes(builtinString, nil, Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("ValidateBytes zero work limit = %v, want ErrMetadata", err)
 	}
-	if _, admissionErr := p.ValidateAdmitted(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(admissionErr, ErrMetadata) {
-		t.Fatalf("ValidateAdmitted zero work limit = %v, want ErrMetadata", admissionErr)
+	if _, projectedErr := p.Validate(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(projectedErr, ErrMetadata) {
+		t.Fatalf("Validate with a projection and zero work limit = %v, want ErrMetadata", projectedErr)
 	}
-	accepted, admissionErr := p.ValidateAdmitted(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-	if admissionErr != nil || accepted.Type() != builtinString || accepted.CanonicalText() != "x" {
-		t.Fatalf("ValidateAdmitted after rejection = type %d, canonical %q, error %v; want string, x, nil", accepted.Type(), accepted.CanonicalText(), admissionErr)
+	accepted, projectedErr := p.Validate(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	if projectedErr != nil || accepted.Type() != builtinString || accepted.CanonicalText() != "x" {
+		t.Fatalf("Validate after rejection = type %d, canonical %q, error %v; want string, x, nil", accepted.Type(), accepted.CanonicalText(), projectedErr)
 	}
 }
 

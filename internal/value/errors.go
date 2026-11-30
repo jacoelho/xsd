@@ -77,8 +77,6 @@ const (
 	msgInvalidDatePart          = "invalid date/time"
 	msgInvalidTimezone          = "invalid timezone"
 	msgInvalidTime              = "invalid time"
-	msgInvalidUTF8              = "invalid UTF-8 value"
-	msgInvalidXMLCharacter      = "invalid XML character"
 	msgInvalidQName             = "invalid QName syntax; expected a local name or prefix:local name"
 	msgUnresolvedQName          = "unresolved QName"
 	msgUndeclaredNotation       = "undeclared notation"
