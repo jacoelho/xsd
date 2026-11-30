@@ -78,6 +78,23 @@ go test -run '^$' -bench '^BenchmarkCompileRetainedContentModels$' -benchmem -co
 `make bench` runs every benchmark of every package, and `make bench-smoke`
 runs each for two iterations.
 
+## Browser schema cache
+
+`web/js/benchmark-schema-cache.mjs` measures what the worker's schema cache
+saves in a browser: the time per edit of a validation round trip, formatting
+included, when the XSD text is unchanged and when it changes on every other
+edit. It drives headless Chromium against the local server, so it needs the
+browser test dependencies that the [README](../README.md#validate-in-a-browser)
+installs. Start the server in one terminal and run the script in another:
+
+```sh
+make web
+node web/js/benchmark-schema-cache.mjs
+```
+
+It prints ten samples of 100 edits for each mode as JSON. Set `XSD_BENCH_URL`
+to measure a page served at another address.
+
 ## Commit comparisons
 
 These in-process benchmarks exclude process startup and compilation, so two

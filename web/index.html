@@ -769,9 +769,6 @@
 
     function collectXSD() {
       const xsd = editorContent(xsdEditor);
-      if (!xsd.trim()) {
-        throw new Error("XSD is required.");
-      }
       if (exceedsUTF8Bytes(xsd, limits.maxXSDBytes)) {
         throw new Error(`XSD exceeds ${formatByteLimit(limits.maxXSDBytes)}.`);
       }
@@ -1023,7 +1020,6 @@
     }
 
     function xmlLimitError(xml) {
-      if (!xml) return "XML cannot be empty.";
       if (exceedsUTF8Bytes(xml, limits.maxXMLBytes)) {
         return `Max XML size is ${formatByteLimit(limits.maxXMLBytes)}.`;
       }

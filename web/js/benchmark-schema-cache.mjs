@@ -1,7 +1,7 @@
 import { chromium } from "@playwright/test";
 
-// Run against `make web`; initialization is excluded, worker round trips and
-// the normal formatting flow are included. Each sample has one active request.
+// Initialization is excluded; worker round trips and the normal formatting flow
+// are included. Each sample has one active request.
 const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root"><xs:complexType><xs:sequence>
     <xs:element name="v" type="xs:int"/>
