@@ -12,5 +12,9 @@ tests/corpus/project/elements/structures-empty-and-element-only-character-items/
 # Literal line endings distinguish source normalization from character references.
 tests/corpus/project/xml/reference-eol-order/*.xml -text whitespace=cr-at-eol
 
+# White space outside the root element and after truncated markup is the content under test.
+tests/corpus/project/xml/outer-nonliteral-whitespace/* -text whitespace=-blank-at-eol,-space-before-tab
+tests/corpus/project/xml/truncated-trailing-markup/*.xml -text whitespace=-blank-at-eol
+
 # A trailing tab ends a row whose message is empty.
 tests/oracles/*.tsv whitespace=-blank-at-eol
