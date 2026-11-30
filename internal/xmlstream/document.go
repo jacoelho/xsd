@@ -470,8 +470,5 @@ func (r *Reader) AttrRawValue(attr *Attr) ([]byte, bool) {
 // are interned in the reader's bounded value cache so repeated projections can
 // reuse their storage across Reset calls; larger values are copied once.
 func (r *Reader) InternBytes(raw []byte) string {
-	if r == nil {
-		return string(raw)
-	}
 	return r.values.Intern(raw)
 }

@@ -62,7 +62,8 @@ type Token struct {
 	// carries only its kind, position and source span.
 	Data []byte
 	// StartOffset and EndOffset delimit the token's source bytes in the
-	// parser input. They are byte offsets in [StartOffset, EndOffset].
+	// parser input: the bytes from StartOffset up to, not including,
+	// EndOffset.
 	StartOffset int
 	EndOffset   int
 	// Line and Column locate the token's first byte, both starting at 1;
