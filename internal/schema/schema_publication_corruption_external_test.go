@@ -1708,9 +1708,6 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 					t.Fatalf("absent constraint retained value: fixed %+v, default %+v", fixed, def)
 				}
 				wantStart := schema.ElementStartInfo{Type: test.owner, Block: test.block, Abstract: test.abstract, Nillable: test.nillable, Fixed: test.fixed, Default: test.def}
-				if start, ok := published.Element(id); !ok || start != wantStart {
-					t.Fatalf("Element(%d) = %+v, %v; want %+v", id, start, ok, wantStart)
-				}
 				var typeStart schema.TypeStart
 				if start, ok := published.ElementStart(id, &typeStart); !ok || start != wantStart || typeStart.Type != test.owner {
 					t.Fatalf("ElementStart(%d) = %+v, %v, starting type %+v; want %+v", id, start, ok, typeStart.Type, wantStart)

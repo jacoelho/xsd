@@ -111,6 +111,7 @@ type frame struct {
 	Element           schema.ElementID
 	TextContent       schema.ElementTextContent
 	Nilled            bool
+	Nillable          bool
 	Mode              elementMode
 	HasChild          bool
 	AssessmentInvalid bool
@@ -798,6 +799,7 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 	f.TextContent = read.TextContent
 	f.SimpleContent = read.SimpleContent
 	f.Nilled = nilled
+	f.Nillable = start.declaration.nillable
 	f.AssessmentInvalid = start.invalid
 }
 

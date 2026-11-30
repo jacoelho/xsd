@@ -2,6 +2,8 @@ package schema_test
 
 import (
 	"testing"
+
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
@@ -25,7 +27,8 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
 	if !ok {
 		t.Fatal("root is not declared")
 	}
-	declaration, ok := rt.Element(root)
+	var start schema.TypeStart
+	declaration, ok := rt.ElementStart(root, &start)
 	if !ok {
 		t.Fatal("root has no start")
 	}

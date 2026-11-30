@@ -19,11 +19,6 @@ func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, bool) {
 	return id, true
 }
 
-// Element returns validation start data for an element declaration.
-func (rt *Schema) Element(id ElementID) (ElementStartInfo, bool) {
-	return rt.program.Elements.start(id)
-}
-
 // ElementStart sets start to the start of an element governed by declaration
 // id at its declared type and returns the declaration. It reports false,
 // leaving start unspecified, when the schema publishes no declaration id or

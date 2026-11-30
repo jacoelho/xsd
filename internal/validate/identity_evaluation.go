@@ -67,6 +67,7 @@ type identityElementEnd struct {
 	Element           schema.ElementID
 	Mode              elementMode
 	Nilled            bool
+	Nillable          bool
 	SimpleContent     bool
 	ContentCaptured   bool
 	AssessmentInvalid bool
@@ -911,8 +912,8 @@ func (e *identityEvaluation) endElement(in identityElementEnd, report func(error
 	if err != nil {
 		return err
 	}
-	if scopeInvalid {
-		if err := e.invalidateNillableElementFields(in.Element); err != nil {
+	if scopeInvalid && in.Nillable {
+		if err := e.invalidateFields(e.dispatchElementFieldMatches()); err != nil {
 			return err
 		}
 	}
@@ -923,32 +924,21 @@ func (e *identityEvaluation) finishCurrentIdentityScope(in identityElementEnd, d
 	if err := e.finishElementValue(in, report); err != nil {
 		return err
 	}
-	var err error
-	if in.AssessmentInvalid {
-		err = e.invalidateNillableElementFields(in.Element)
-	} else {
-		err = e.markNillableElementKeyFields(in.Element)
-	}
-	if err != nil {
-		return err
+	if in.Nillable {
+		if err := e.finishNillableElementFields(in); err != nil {
+			return err
+		}
 	}
 	return e.finishSelections(in.Context, depth, identitySelectionsOwnedByCurrentScope, report)
 }
 
-// invalidateNillableElementFields invalidates the fields that selected an
-// element of a nillable declaration whose assessment or scope is invalid.
-func (e *identityEvaluation) invalidateNillableElementFields(element schema.ElementID) error {
-	matches, err := e.nillableElementFieldMatches(element)
-	if err != nil {
-		return err
-	}
-	return e.invalidateFields(matches)
-}
-
-func (e *identityEvaluation) markNillableElementKeyFields(element schema.ElementID) error {
-	matches, err := e.nillableElementFieldMatches(element)
-	if err != nil {
-		return err
+// finishNillableElementFields settles the fields that selected the ending
+// element of a nillable declaration: an invalid assessment invalidates them,
+// and a valid one marks the key fields among them.
+func (e *identityEvaluation) finishNillableElementFields(in identityElementEnd) error {
+	matches := e.dispatchElementFieldMatches()
+	if in.AssessmentInvalid {
+		return e.invalidateFields(matches)
 	}
 	return e.markNillableKeyFields(e.rt, matches)
 }
@@ -972,22 +962,6 @@ func (e *identityEvaluation) finishElementValue(in identityElementEnd, report fu
 	default:
 		return xsderrors.InternalInvariant("unknown end identity capture action", nil)
 	}
-}
-
-// nillableElementFieldMatches returns the fields that selected the ending
-// element when its declaration is nillable, and none otherwise.
-func (e *identityEvaluation) nillableElementFieldMatches(element schema.ElementID) ([]identityFieldMatch, error) {
-	if element == schema.NoElement {
-		return nil, nil
-	}
-	decl, ok := e.rt.Element(element)
-	if !ok {
-		return nil, xsderrors.InternalInvariant("element declaration metadata is invalid", nil)
-	}
-	if !decl.Nillable {
-		return nil, nil
-	}
-	return e.dispatchElementFieldMatches(), nil
 }
 
 type identitySelectionOwnership uint8

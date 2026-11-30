@@ -3918,9 +3918,6 @@ func TestRuntimeElementAccessor(t *testing.T) {
 	engine := mustCompile(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>`)
 	rt := engineRuntime(t, engine)
 	for _, id := range []schema.ElementID{schema.NoElement, schema.ElementID(1 << 30)} {
-		if _, ok := rt.Element(id); ok {
-			t.Errorf("Element(%d) resolved, want miss", id)
-		}
 		var start schema.TypeStart
 		if _, ok := rt.ElementStart(id, &start); ok {
 			t.Errorf("ElementStart(%d) resolved, want miss", id)
@@ -3930,8 +3927,9 @@ func TestRuntimeElementAccessor(t *testing.T) {
 	if !ok {
 		t.Fatal("root element is missing")
 	}
-	if declaration, ok := rt.Element(root); !ok || !declaration.Type.IsSimple() {
-		t.Fatalf("Element(root) = %+v, %v; want a simple type", declaration, ok)
+	var start schema.TypeStart
+	if declaration, ok := rt.ElementStart(root, &start); !ok || !declaration.Type.IsSimple() {
+		t.Fatalf("ElementStart(root) = %+v, %v; want a simple type", declaration, ok)
 	}
 }
 

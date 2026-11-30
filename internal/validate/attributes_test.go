@@ -80,7 +80,8 @@ func TestMatchAttributeWildcard(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing element %s", local)
 		}
-		declaration, ok := rt.Element(id)
+		var start schema.TypeStart
+		declaration, ok := rt.ElementStart(id, &start)
 		if !ok {
 			t.Fatalf("missing declaration %s", local)
 		}

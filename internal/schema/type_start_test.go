@@ -82,9 +82,6 @@ func TestElementStartStartsTheDeclaredTypeUnderItsDeclaration(t *testing.T) {
 		{local: "fixedNote", fixed: true, constrained: true},
 	} {
 		id, declaration, start := globalElementStart(t, rt, test.local)
-		if got, ok := rt.Element(id); !ok || got != declaration {
-			t.Errorf("Element(%s) = %+v, %v; want the declaration ElementStart returns, %+v", test.local, got, ok, declaration)
-		}
 		if start.Type != declaration.Type {
 			t.Errorf("%s starts type %+v, want its declared type %+v", test.local, start.Type, declaration.Type)
 		}

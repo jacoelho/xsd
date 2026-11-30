@@ -91,6 +91,7 @@ func (s *session) end(line, col int) error {
 			Element:           f.Element,
 			Mode:              f.Mode,
 			Nilled:            f.Nilled,
+			Nillable:          f.Nillable,
 			SimpleContent:     f.SimpleContent != schema.NoSimpleType,
 			ContentCaptured:   contentCaptured,
 			AssessmentInvalid: f.AssessmentInvalid,
