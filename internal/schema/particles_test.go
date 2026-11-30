@@ -61,9 +61,6 @@ func TestContentModelAnalysisBoundsAndMemoizesFacts(t *testing.T) {
 	if _, err := analysis.ModelEmptiable(99); err == nil {
 		t.Fatal("ModelEmptiable() accepted a missing model")
 	}
-	if _, err := newContentModelAnalysis(nil, work); err == nil {
-		t.Fatal("NewContentModelAnalysis() accepted nil runtime")
-	}
 	if _, err := newContentModelAnalysis(rt.build(), nil); err == nil {
 		t.Fatal("NewContentModelAnalysis() accepted nil work budget")
 	}

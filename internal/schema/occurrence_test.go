@@ -251,7 +251,7 @@ func TestOccurrenceLexicalForm(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			var got maxOccursLexical
+			var got maxOccursValue
 			var err error
 			if tt.attr == "minOccurs" {
 				got.count, err = parseMinOccursLexical(tt.value)
@@ -265,7 +265,7 @@ func TestOccurrenceLexicalForm(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s %q error = %v", tt.attr, tt.value, err)
 			}
-			if want := (maxOccursLexical{count: tt.wantCount, unbounded: tt.wantUnbounded}); got != want {
+			if want := (maxOccursValue{count: tt.wantCount, unbounded: tt.wantUnbounded}); got != want {
 				t.Fatalf("%s %q = %+v, want %+v", tt.attr, tt.value, got, want)
 			}
 		})

@@ -48,9 +48,6 @@ type particleAcceptedNames struct {
 
 // newContentModelAnalysis creates a reusable bounded analysis context.
 func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) (*contentModelAnalysis, error) {
-	if rt == nil {
-		return nil, newBuildDefect("content model analysis runtime is nil")
-	}
 	if err := requireContentModelWork(work); err != nil {
 		return nil, err
 	}

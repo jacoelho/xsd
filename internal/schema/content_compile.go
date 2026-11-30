@@ -286,13 +286,6 @@ func newElementDeclarationConsistencyChecker(
 	}
 }
 
-func (c *elementDeclarationConsistencyChecker) spend() error {
-	if c.work == nil {
-		return xsderrors.InternalInvariant("element declaration consistency work budget is missing", nil)
-	}
-	return c.work(1)
-}
-
 func (c *elementDeclarationConsistencyChecker) checkModel(id contentModelID) error {
 	_, err := c.collectModel(id)
 	return err
@@ -301,7 +294,7 @@ func (c *elementDeclarationConsistencyChecker) checkModel(id contentModelID) err
 func (c *elementDeclarationConsistencyChecker) collectModel(
 	id contentModelID,
 ) ([]namedElementDeclaration, error) {
-	if err := c.spend(); err != nil {
+	if err := c.work(1); err != nil {
 		return nil, err
 	}
 	if !validContentModelID(id, len(c.models)) {
@@ -343,7 +336,7 @@ func (c *elementDeclarationConsistencyChecker) collectParticles(
 		}
 	}()
 	for _, p := range particles {
-		if err := c.spend(); err != nil {
+		if err := c.work(1); err != nil {
 			return nil, err
 		}
 		if err := c.collectParticle(&declarations, p); err != nil {
@@ -401,7 +394,7 @@ func (c *elementDeclarationConsistencyChecker) collectElementParticle(declaratio
 func (c *elementDeclarationConsistencyChecker) collectSubstitutionMember(declarations *elementDeclarationSet, entry substitutionEntry) error {
 	// EDC includes the actual substitution group, but every raw member scan
 	// consumes work even when abstractness or blocking excludes that member.
-	if err := c.spend(); err != nil {
+	if err := c.work(1); err != nil {
 		return err
 	}
 	if !entry.effective {
@@ -424,7 +417,7 @@ func (c *elementDeclarationConsistencyChecker) collectModelParticle(declarations
 		return err
 	}
 	for _, declaration := range nested {
-		if err := c.spend(); err != nil {
+		if err := c.work(1); err != nil {
 			return err
 		}
 		if err := c.addElementDeclaration(declarations, declaration); err != nil {
@@ -610,7 +603,7 @@ func (c *contentModelCompiler) checkSequenceContinuationUPA(model contentModelNo
 }
 
 func (c *contentModelCompiler) checkSequenceContinuation(candidate, next contentParticle, modelOccurs occurrence) (bool, error) {
-	particles, overlap, err := c.particlesOverlap(candidate, next)
+	particles, overlap, err := c.analysis.Overlap(candidate, next)
 	if err != nil {
 		return false, err
 	}
@@ -1278,7 +1271,7 @@ func (c *contentModelCompiler) checkCompiledEdgePairUPA(state uint32, row compil
 	if err := c.work.spend(1); err != nil {
 		return err
 	}
-	particles, overlap, err := c.particlesOverlap(a.Particle, b.Particle)
+	particles, overlap, err := c.analysis.Overlap(a.Particle, b.Particle)
 	if err != nil || !overlap {
 		return err
 	}
@@ -1486,18 +1479,11 @@ func (c *contentModelCompiler) checkParticlePairUPA(particle, next contentPartic
 	if err != nil || noItem {
 		return err
 	}
-	particles, overlap, err := c.particlesOverlap(particle, next)
+	particles, overlap, err := c.analysis.Overlap(particle, next)
 	if err != nil || !overlap {
 		return err
 	}
 	return c.upaError(particles)
-}
-
-func (c *contentModelCompiler) particlesOverlap(a, b contentParticle) (particleOverlap, bool, error) {
-	if c.analysis == nil {
-		return particleOverlap{}, false, xsderrors.InternalInvariant("content model analysis is nil", nil)
-	}
-	return c.analysis.Overlap(a, b)
 }
 
 // upaError reports the two competing particles every check finds through
@@ -2110,7 +2096,7 @@ func (b *dfaBuilder) checkSourceEdgePairUPA(a, next dfaSourceEdge) error {
 	if a.Pos == next.Pos {
 		return nil
 	}
-	particles, overlap, err := b.c.particlesOverlap(a.Particle, next.Particle)
+	particles, overlap, err := b.c.analysis.Overlap(a.Particle, next.Particle)
 	if err != nil || !overlap {
 		return err
 	}

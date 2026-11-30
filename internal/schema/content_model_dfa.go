@@ -480,7 +480,7 @@ func (c *deterministicModelCompilation) applyActions(counters []uint32, actions 
 // of one position under different counter values share its transition without
 // competing.
 func (c *deterministicModelCompilation) checkSharedTermUPA(a, b contentParticle) error {
-	particles, overlap, err := c.builder.c.particlesOverlap(a, b)
+	particles, overlap, err := c.builder.c.analysis.Overlap(a, b)
 	if err != nil || !overlap {
 		return err
 	}

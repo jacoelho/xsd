@@ -41,7 +41,7 @@ const (
 // uint32 cap alone.
 type occurrenceAdmission struct {
 	limit  uint64
-	max    maxOccursLexical
+	max    maxOccursValue
 	min    uint32
 	scope  occurrenceScope
 	hasMin bool
@@ -114,7 +114,7 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 	if a.hasMin {
 		minimum = a.min
 	}
-	maximum := maxOccursLexical{count: 1}
+	maximum := maxOccursValue{count: 1}
 	if a.hasMax {
 		maximum = a.max
 	}
@@ -137,27 +137,29 @@ func parseMinOccursLexical(value string) (uint64, error) {
 	return number, nil
 }
 
-// maxOccursLexical is a maxOccurs value as written: unbounded, or a count
-// that is exact through uint32.
-type maxOccursLexical struct {
+// maxOccursValue is a maximum occurrence: unbounded, or a count. A count
+// parsed from a maxOccurs attribute is exact through uint32
+// (parseSchemaNonNegativeInteger), and occurrenceAdmission holds one only
+// within the uint32 cap (admitMax).
+type maxOccursValue struct {
 	count     uint64
 	unbounded bool
 }
 
 // parseMaxOccursLexical parses the lexical form of maxOccurs.
-func parseMaxOccursLexical(value string) (maxOccursLexical, error) {
+func parseMaxOccursLexical(value string) (maxOccursValue, error) {
 	trimmed := lex.TrimXMLWhitespaceString(value)
 	if trimmed == occurrenceUnboundedLexical {
-		return maxOccursLexical{unbounded: true}, nil
+		return maxOccursValue{unbounded: true}, nil
 	}
 	count, err := parseSchemaNonNegativeInteger(trimmed)
 	if err != nil {
-		return maxOccursLexical{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
+		return maxOccursValue{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
 	}
-	return maxOccursLexical{count: count}, nil
+	return maxOccursValue{count: count}, nil
 }
 
-func (m maxOccursLexical) repeats() bool {
+func (m maxOccursValue) repeats() bool {
 	return m.unbounded || m.count > 1
 }
 
@@ -165,14 +167,14 @@ func allGroupMinAdmitted(minimum uint32) bool {
 	return minimum <= 1
 }
 
-func allGroupMaxAdmitted(maximum maxOccursLexical) bool {
+func allGroupMaxAdmitted(maximum maxOccursValue) bool {
 	return !maximum.unbounded && maximum.count == 1
 }
 
 // validateAllModelOccurrence checks occurs, the occurrence a model group
 // reference gives an xs:all group, against the range of an xs:all.
 func validateAllModelOccurrence(occurs occurrence) error {
-	maximum := maxOccursLexical{count: uint64(occurs.Max), unbounded: occurs.Unbounded}
+	maximum := maxOccursValue{count: uint64(occurs.Max), unbounded: occurs.Unbounded}
 	if !allGroupMinAdmitted(occurs.Min) || !allGroupMaxAdmitted(maximum) {
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
 	}

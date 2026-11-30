@@ -54,14 +54,8 @@ func validateContentRestriction(
 	work contentModelWork,
 	analysis *contentModelAnalysis,
 ) error {
-	if rt == nil {
-		return newBuildDefect("content restriction requires runtime")
-	}
 	if err := requireContentModelWork(work); err != nil {
 		return err
-	}
-	if analysis == nil {
-		return newBuildDefect("content restriction requires content model analysis")
 	}
 	validator := newContentRestrictionValidator(rt, work, analysis)
 	err := validator.validateContentRestriction(baseID, derivedID)
