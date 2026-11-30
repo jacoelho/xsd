@@ -97,6 +97,64 @@ func TestWholeDocumentFailuresCarryOnlyThePath(t *testing.T) {
 	}
 }
 
+func TestReferencedDocumentThatCannotBeObtainedIsLocatedAtItsReference(t *testing.T) {
+	t.Parallel()
+
+	root := "<xs:schema " + xsNS + ">\n<xs:include schemaLocation=\"a.xsd\"/>\n</xs:schema>"
+	for _, test := range []struct {
+		name   string
+		opts   xsd.CompileOptions
+		target xsd.SchemaSource
+		code   xsderrors.Code
+	}{
+		{
+			name:   "referenced source that cannot be opened",
+			target: xsd.Open("a.xsd", func() (io.ReadCloser, error) { return nil, errors.New("permission denied") }),
+			code:   xsderrors.CodeSchemaRead,
+		},
+		{
+			name:   "referenced source above MaxSchemaSourceBytes",
+			opts:   xsd.CompileOptions{MaxSchemaSourceBytes: int64(len(root))},
+			target: xsd.Bytes("a.xsd", []byte(root+strings.Repeat(" ", 8))),
+			code:   xsderrors.CodeSchemaLimit,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			resolver := xsd.ResolverFunc(func(string, string) (xsd.SchemaSource, error) { return test.target, nil })
+			_, err := xsd.CompileWithOptions(test.opts, xsd.Bytes("root.xsd", []byte(root)).WithResolver(resolver))
+			want := compileLocation{path: "root.xsd", line: 2}
+			if got := compileDiagnosticLocation(t, err, test.code); got != want {
+				t.Fatalf("location = %+v, want %+v: %v", got, want, err)
+			}
+		})
+	}
+}
+
+func TestTargetContextLimitIsLocatedAtTheDocumentBeingAdded(t *testing.T) {
+	t.Parallel()
+
+	empty := []byte("<xs:schema " + xsNS + "/>")
+	including := []byte("<xs:schema " + xsNS + "><xs:include schemaLocation=\"a.xsd\"/></xs:schema>")
+	for _, test := range []struct {
+		name string
+		b    []byte
+	}{
+		{"sources without references", empty},
+		{"sources with a reference", including},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTargetContexts: 2},
+				xsd.Bytes("a.xsd", empty), xsd.Bytes("b.xsd", test.b), xsd.Bytes("c.xsd", empty))
+			want := compileLocation{path: "c.xsd", line: 1}
+			if got := compileDiagnosticLocation(t, err, xsderrors.CodeSchemaLimit); got != want {
+				t.Fatalf("location = %+v, want %+v: %v", got, want, err)
+			}
+		})
+	}
+}
+
 func TestIncompleteSchemaDocumentIsLocatedWhereReadingStopped(t *testing.T) {
 	t.Parallel()
 

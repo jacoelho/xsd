@@ -279,8 +279,13 @@ outside every component is set-wide: target-context planning locates it at
 the document being added or whose references it is walking, and the rest at
 the first explicit root document by name. Loading locates its dependency
 charge at the reference being resolved and a `MaxSchemaReferences` failure at
-the document whose references exceed it. `componentScope` locates the
-failures inside a component and `locateSetWideLimit` the set-wide ones.
+the document whose references exceed it. The loader's two requests own load
+locations: `schemaReferenceRequest.locate` places a failure to resolve a
+reference at that reference, and `schemaSourceRequest.locate` places a
+failure to obtain or admit a source (open, read, close, `MaxSchemaSources`,
+either byte limit, differing content) at the reference that reached it, or at
+its name when it is explicit. `componentScope` locates the failures inside a
+component and `locateSetWideLimit` the set-wide ones.
 Publication consumes the build only on success; `*schema.Schema` exposes only
 immutable derived reads.
 
@@ -904,8 +909,7 @@ Compilation flow:
    read for the document is not reread (`Source.ContentFixedByName`); an
    in-memory source is compared by its static digest (`Source.StaticContent`)
    without charge. Differing content is
-   an error. `MaxSchemaTotalBytes` failures are located at the referring
-   include/import element, or at the source name for an explicit source.
+   an error. Every explicit source is read before a reference is followed.
 
    Planning is the one decision point for src-include and src-import: each
    edge is checked once per target-context view against its effective target

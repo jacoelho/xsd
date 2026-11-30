@@ -1,43 +1,8 @@
 package schema
 
 import (
-	"errors"
-	"strings"
 	"testing"
-
-	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/xsderrors"
 )
-
-func TestCompileModeValidation(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name string
-		call func() error
-		text string
-	}{
-		{
-			name: "unknown schema source requirement",
-			call: func() error {
-				_, err := classifySchemaAcquireResult(schemaLoadRequest{source: source.Bytes("schema.xsd", nil), requirement: schemaSourceRequirement(99)}, source.ReadResult{Err: errors.New("read failed")})
-				return err
-			},
-			text: "unknown schema source requirement",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := tt.call()
-			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-			if !strings.Contains(err.Error(), tt.text) {
-				t.Fatalf("mode validator error = %v, want text %q", err, tt.text)
-			}
-		})
-	}
-}
 
 func TestCompileKindPanics(t *testing.T) {
 	t.Parallel()
