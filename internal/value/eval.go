@@ -453,7 +453,7 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 			resolver: resolver, needs: needs, scratch: scratch, budget: budget, admitted: true,
 		})
 	}
-	handled, err := p.evalBytes(id, lexical, scratch, budget, 0)
+	handled, err := p.evalBytes(id, lexical, scratch, budget)
 	if err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
@@ -465,12 +465,9 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 	})
 }
 
-func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget *evaluationBudget, depth int) (bool, error) {
+func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
 		return true, err
-	}
-	if p.maxDepth != 0 && depth >= int(p.maxDepth) {
-		return true, ErrLimit
 	}
 	t, ok := p.typeDef(id)
 	if !ok {
@@ -480,28 +477,28 @@ func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget 
 	case Atomic:
 		return validateAtomicBytesFast(t, lexical, scratch, budget)
 	case Union:
-		return p.evalUnionBytes(t, lexical, scratch, budget, depth)
+		return p.evalUnionBytes(t, lexical, scratch, budget)
 	case List:
-		return p.evalListBytes(t, lexical, budget, depth)
+		return evalListBytes(t, lexical, budget)
 	default:
 		return true, ErrMetadata
 	}
 }
 
-func (p *Program) evalListBytes(t *typeDef, lexical []byte, budget *evaluationBudget, depth int) (bool, error) {
+func evalListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) (bool, error) {
 	if t.facets.raw.kind != rawPlanNMTokens {
 		return false, nil
 	}
-	return true, p.scanNMTokensListBytes(t, lexical, budget, depth)
+	return true, scanNMTokensListBytes(t, lexical, budget)
 }
 
-func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget, depth int) (bool, error) {
+func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	if t.carriers != 0 || t.facets.present != 0 || hasXMLWhitespaceBytes(lexical) {
 		return false, nil
 	}
 	var last, unsupported error
 	for _, member := range t.union {
-		handled, err := p.evalBytes(member, lexical, scratch, budget, depth+1)
+		handled, err := p.evalBytes(member, lexical, scratch, budget)
 		if !handled {
 			return false, nil
 		}
@@ -978,8 +975,7 @@ func textEnumerationBytesSupported(groups []enumerationGroup, kind PrimitiveKind
 	return true
 }
 
-//nolint:gocognit // One scanner keeps item discovery, work and depth admission, and lexical validation in evaluation order.
-func (p *Program) scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget, depth int) error {
+func scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) error {
 	var count uint32
 	start := 0
 	for start < len(lexical) {
@@ -993,11 +989,6 @@ func (p *Program) scanNMTokensListBytes(t *typeDef, lexical []byte, budget *eval
 		count++
 		if err := budget.charge(lexicalLength(len(field))); err != nil {
 			return err
-		}
-		// Only an actual item enters the next evaluation depth; empty lists
-		// must still reach their facets and any enclosing union fallback.
-		if p.maxDepth != 0 && depth+1 >= int(p.maxDepth) {
-			return ErrLimit
 		}
 		if !lex.IsNMTOKENBytes(field) {
 			return errors.New(msgInvalidNMTOKEN)
@@ -1109,7 +1100,7 @@ func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
 }
 
 func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, error) {
-	if err := p.admitEvaluation(id, lexical, evalOptions{
+	if err := admitEvaluation(id, lexical, evalOptions{
 		work: request.budget, admitted: request.admitted,
 	}); err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
@@ -1167,7 +1158,7 @@ type evalOptions struct {
 }
 
 func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
-	if err := p.admitEvaluation(id, lexical, options); err != nil {
+	if err := admitEvaluation(id, lexical, options); err != nil {
 		return "", err
 	}
 	options.depth++
@@ -1202,7 +1193,7 @@ func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *pars
 	return normalized, nil
 }
 
-func (p *Program) admitEvaluation(id TypeID, lexical string, options evalOptions) error {
+func admitEvaluation(id TypeID, lexical string, options evalOptions) error {
 	if id == NoType {
 		return ErrMetadata
 	}
@@ -1215,10 +1206,6 @@ func (p *Program) admitEvaluation(id TypeID, lexical string, options evalOptions
 		if err := validateXMLString(lexical); err != nil {
 			return err
 		}
-	}
-
-	if p.maxDepth != 0 && options.depth >= int(p.maxDepth) {
-		return ErrLimit
 	}
 	return nil
 }

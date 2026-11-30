@@ -376,41 +376,53 @@ func TestProgramCompilesForwardBaseFacetsBeforeDerived(t *testing.T) {
 	}
 }
 
-func TestProgramDepthLimitIsExplicit(t *testing.T) {
-	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
-	union, reserveErr := b.Reserve()
-	if reserveErr != nil {
-		t.Fatal(reserveErr)
+func TestBuilderMaxDepthBoundsDependencyDepthAtComplete(t *testing.T) {
+	limits := EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	unionOf := func(t *testing.T, b *Builder, member TypeID) (TypeID, error) {
+		t.Helper()
+		id, err := b.Reserve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id, CompleteText(b, id, TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{member}})
 	}
-	future, reserveErr := b.Reserve()
-	if reserveErr != nil {
-		t.Fatal(reserveErr)
-	}
-	if err := CompleteText(b, future, TypeText{Base: BuiltinType(PrimitiveString), ListItem: NoType}); err != nil {
-		t.Fatal(err)
-	}
-	if err := CompleteText(b, union, TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{future}}); !errors.Is(err, ErrLimit) {
-		t.Fatalf("Complete error = %v, want ErrLimit", err)
-	}
-	b = NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
-	id, reserveErr := b.Reserve()
-	if reserveErr != nil {
-		t.Fatalf("Reserve() error = %v", reserveErr)
-	}
-	err := CompleteText(b, id, TypeText{
-		Base:     NoType,
-		ListItem: NoType,
-		Union:    []TypeID{BuiltinType(PrimitiveString)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := sealAll(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Validate(id, "x", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrLimit) {
-		t.Fatalf("Validate error = %v, want ErrLimit", err)
+	for _, test := range []struct {
+		name     string
+		maxDepth uint16
+		outer    error
+	}{
+		{name: "a union of a user union reaches depth one", maxDepth: 1, outer: ErrLimit},
+		{name: "a union of a user union is below depth two", maxDepth: 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: test.maxDepth})
+			inner, err := unionOf(t, b, BuiltinType(PrimitiveString))
+			if err != nil {
+				t.Fatalf("Complete() of a union of xs:string = %v, want nil", err)
+			}
+			outer, err := unionOf(t, b, inner)
+			if !errors.Is(err, test.outer) {
+				t.Fatalf("Complete() of a union of that union = %v, want %v", err, test.outer)
+			}
+			valid := []TypeID{inner}
+			if test.outer == nil {
+				valid = append(valid, outer)
+			} else if err = CompleteText(b, outer, TypeText{Base: BuiltinType(PrimitiveString), ListItem: NoType}); err != nil {
+				t.Fatal(err)
+			}
+			p, err := sealAll(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range valid {
+				if _, err := p.Validate(id, "x", Resolver{}, 0, limits, nil); err != nil {
+					t.Fatalf("Validate(%d, %q) = %v, want nil", id, "x", err)
+				}
+				if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, limits, nil); err != nil {
+					t.Fatalf("ValidateBytes(%d, %q) = %v, want nil", id, "x", err)
+				}
+			}
+		})
 	}
 }
 

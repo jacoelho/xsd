@@ -193,22 +193,19 @@ func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
 	}
 }
 
-func TestValidateNMTokensListItemDepth(t *testing.T) {
+func TestNMTokensListValidatesItemsAtTheLowestDepthLimit(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		input    string
-		maxDepth uint16
-		builtin  error
-		custom   error
+		name    string
+		input   string
+		builtin error
+		custom  error
 	}{
-		{name: "empty", maxDepth: 1, builtin: ErrFacet},
-		{name: "XML whitespace", input: " \t\r\n", maxDepth: 1, builtin: ErrFacet},
-		{name: "item depth excluded", input: "one two", maxDepth: 1, builtin: ErrLimit, custom: ErrLimit},
-		{name: "depth precedes item lexical validation", input: "@", maxDepth: 1, builtin: ErrLimit, custom: ErrLimit},
-		{name: "item depth admitted", input: "one two", maxDepth: 2},
+		{name: "empty", builtin: ErrFacet},
+		{name: "XML whitespace", input: " \t\r\n", builtin: ErrFacet},
+		{name: "items", input: "one two"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: tc.maxDepth})
+			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
 			custom, err := b.Reserve()
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
@@ -239,7 +236,7 @@ func TestValidateNMTokensListItemDepth(t *testing.T) {
 	}
 }
 
-func TestValidateNMTokensUnionItemDepth(t *testing.T) {
+func TestNMTokensUnionSelectsMembersAtTheLowestDepthLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		input      string
@@ -249,12 +246,11 @@ func TestValidateNMTokensUnionItemDepth(t *testing.T) {
 		wantList   bool
 		want       error
 	}{
-		{name: "empty builtin falls through", maxDepth: 2, work: 3},
+		{name: "empty builtin list falls through", maxDepth: 1, work: 3},
 		{name: "empty custom list selected", maxDepth: 2, work: 2, customList: true, wantList: true},
-		{name: "empty member depth excluded", maxDepth: 1, work: 3, want: ErrLimit},
-		{name: "empty fallback budget exhausted", maxDepth: 2, work: 2, want: ErrLimit},
-		{name: "item depth blocks fallback", input: "one", maxDepth: 2, work: 16 << 20, want: ErrLimit},
-		{name: "item depth admitted", input: "one", maxDepth: 3, work: 16 << 20, wantList: true},
+		{name: "empty fallback budget exhausted", maxDepth: 1, work: 2, want: ErrLimit},
+		{name: "item selects the builtin list", input: "one", maxDepth: 1, work: 16 << 20, wantList: true},
+		{name: "item selects the custom list", input: "one", maxDepth: 2, work: 16 << 20, customList: true, wantList: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: tc.maxDepth})

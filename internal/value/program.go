@@ -99,6 +99,12 @@ type TypeSpec struct {
 // BuilderOptions bounds construction. Zero fields use package defaults.
 // MaxTypes includes the fixed builtin records.
 type BuilderOptions struct {
+	// MaxDepth bounds the dependency depth of a type: the number of user
+	// types on the longest chain below it through base, list item and union
+	// members. Complete returns ErrLimit for a type whose depth reaches it.
+	// Evaluation of a committed type therefore nests at most MaxDepth user
+	// types and two builtin types below them, a list and its item, and checks
+	// no depth of its own.
 	MaxDepth            uint16
 	MaxTypes            uint32
 	MaxStorageBytes     uint64
@@ -154,6 +160,7 @@ type Builder struct {
 	issued      uint64
 	maxTypes    uint32
 	truncations uint32
+	maxDepth    uint16
 }
 
 // mutable reports whether b accepts changes: it is unsealed.
@@ -181,7 +188,8 @@ func NewBuilder(options BuilderOptions) *Builder {
 		work = defaultConstructionWork
 	}
 	b := &Builder{
-		program:             &Program{maxDepth: depth},
+		program:             &Program{},
+		maxDepth:            depth,
 		maxTypes:            types,
 		maxStorage:          storage,
 		maxConstructionWork: work,
@@ -482,7 +490,7 @@ func (b *Builder) admitCoreDependencies(spec TypeSpec) (uint16, error) {
 		}
 		depth = max(depth, memberDepth)
 	}
-	if depth >= b.program.maxDepth {
+	if depth >= b.maxDepth {
 		return 0, ErrLimit
 	}
 	return depth, nil
@@ -612,7 +620,6 @@ const (
 type Program struct {
 	types    []typeDef
 	complete []completionState
-	maxDepth uint16
 	sealed   bool
 }
 

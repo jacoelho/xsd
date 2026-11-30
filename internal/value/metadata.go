@@ -189,10 +189,6 @@ func (p *Program) typeNeedsQName(t *typeDef) bool {
 	if t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation {
 		return true
 	}
-	// A depth limit of one evaluates no list item or union member.
-	if p.maxDepth <= 1 {
-		return false
-	}
 	switch t.variety { //nolint:exhaustive // an atomic type has no members, and Complete admits no other variety.
 	case List:
 		return p.committedNeedsQName(t.listItem)

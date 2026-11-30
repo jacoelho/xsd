@@ -498,7 +498,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   item or union member is dropped. Those references between committed types
   form no cycle, so `internal/schema` walks them without a cycle guard:
   `Complete` commits a type only after the types it names, and `Truncate`
-  refuses to remove a type that a remaining type names. A facet literal
+  refuses to remove a type that a remaining type names. `Complete` also
+  bounds the dependency depth of a type (`BuilderOptions.MaxDepth`,
+  `ErrLimit`), so evaluation, which nests along the committed type graph,
+  checks no depth of its own. A facet literal
   reaches `Complete` only as the value the builder admitted against the
   restriction base, so `FacetSpec` holds no text and only a restriction can
   declare a bound or an enumeration. `Builder.AdmitEnumeration` admits a value
