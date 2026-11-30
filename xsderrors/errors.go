@@ -478,22 +478,24 @@ func isNilDiagnostic(err error) bool {
 }
 
 // IsUnsupported reports whether err represents an unsupported feature: whether
-// a [CategoryUnsupported] diagnostic is reachable through wrappers, aggregates
-// and diagnostic causes. The cause of an internal invariant is not searched,
-// because the invariant reports a defect of this module.
+// a diagnostic whose own category is [CategoryUnsupported] is reachable through
+// aggregates, joined errors and wrappers of other packages. The cause of a
+// diagnostic is never searched, because a cause explains its diagnostic and
+// does not reclassify it: a read failure whose reader returned an unsupported
+// diagnostic stays a read failure.
 func IsUnsupported(err error) bool {
 	if isNilDiagnostic(err) {
 		return false
 	}
 	switch x := any(err).(type) {
 	case *Error:
-		return isUnsupportedDiagnostic(x)
+		return x.category == CategoryUnsupported
 	case Errors:
 		return slices.ContainsFunc(x.children, IsUnsupported)
 	case *Errors:
 		return slices.ContainsFunc(x.children, IsUnsupported)
 	}
-	if x, ok := asDiagnostic(err); ok && isUnsupportedDiagnostic(x) {
+	if x, ok := asDiagnostic(err); ok && x.Category() == CategoryUnsupported {
 		return true
 	}
 	return isUnsupportedWrapper(err)
@@ -510,13 +512,6 @@ func asDiagnostic(err error) (*Error, bool) {
 		}
 	}
 	return nil, false
-}
-
-func isUnsupportedDiagnostic(err *Error) bool {
-	if err == nil || err.category == CategoryInternal {
-		return false
-	}
-	return err.category == CategoryUnsupported || IsUnsupported(err.cause)
 }
 
 func isUnsupportedWrapper(err error) bool {

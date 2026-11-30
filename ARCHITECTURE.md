@@ -149,8 +149,9 @@ only the detailed module and flow sections reached by that route.
   adapter normalizes nil resolver forms before they reach `internal/source`.
 - `github.com/jacoelho/xsd/xsderrors` owns public diagnostics: structured
   immutable errors, aggregates, the category/code catalog, location decoration,
-  the `Flatten` presentation projection, and conservative `IsConclusiveValidation`
-  classification. The two traversals are separate; their rules are in godoc.
+  the `Flatten` presentation projection, and the conservative
+  `IsConclusiveValidation` and `IsUnsupported` classifiers. The three
+  traversals are separate; their rules are in godoc.
 
 Root `xsd` MUST NOT expose root-level diagnostics or formatting types/functions;
 those belong to `xsderrors` and `internal/format`.

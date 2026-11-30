@@ -440,7 +440,7 @@ func TestMismatchedConstructorKeepsMessageAndCauseInInternalInvariant(t *testing
 	}
 }
 
-func TestIsUnsupportedFollowsDiagnosticCausesExceptInternalInvariants(t *testing.T) {
+func TestIsUnsupportedReadsADiagnosticsOwnCategoryAndNotItsCause(t *testing.T) {
 	t.Parallel()
 
 	unsupported := Unsupported(CodeUnsupportedRegex, "unsupported regex", nil)
@@ -456,10 +456,13 @@ func TestIsUnsupportedFollowsDiagnosticCausesExceptInternalInvariants(t *testing
 		{"format", Format(CodeFormatXML, "bad XML", nil), false},
 		{"internal invariant", InternalInvariant("broken", nil), false},
 		{"plain cause", SchemaCompile(CodeSchemaFacet, "bad facet", errors.New("plain")), false},
-		{"schema parse with unsupported cause", fmt.Errorf("outer: %w", SchemaParse(CodeSchemaXML, "bad XML", unsupported)), true},
-		{"schema compile with unsupported cause", SchemaCompile(CodeSchemaFacet, "bad facet", unsupported), true},
+		{"wrapped unsupported", fmt.Errorf("outer: %w", unsupported), true},
+		{"unsupported with schema cause", Unsupported(CodeUnsupportedDTD, "DTD", SchemaCompile(CodeSchemaFacet, "bad facet", nil)), true},
+		{"wrapped schema parse with unsupported cause", fmt.Errorf("outer: %w", SchemaParse(CodeSchemaXML, "bad XML", unsupported)), false},
+		{"schema read with wrapped unsupported cause", SchemaParse(CodeSchemaRead, "read schema", fmt.Errorf("upstream: %w", unsupported)), false},
+		{"validation read with unsupported cause", Validation(CodeValidationRead, "read instance document", unsupported), false},
 		{"internal invariant with unsupported cause", InternalInvariant("broken", unsupported), false},
-		{"mismatched pair with unsupported cause", Unsupported(CodeSchemaXML, "wrong category", unsupported), false},
+		{"mismatched unsupported pair", Unsupported(CodeSchemaXML, "wrong category", nil), false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
