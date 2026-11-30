@@ -48,7 +48,7 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 	if id, ok := typ.Simple(); ok {
 		return rt.simpleTypeStart(typ, id, fixed, constrained, start)
 	}
-	id, ok := typ.Complex()
+	id, ok := typ.complexID()
 	if !ok {
 		return false
 	}

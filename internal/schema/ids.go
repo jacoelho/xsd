@@ -24,9 +24,9 @@ func nextSimpleTypeID(n int) (SimpleTypeID, error) {
 }
 
 // nextComplexTypeID returns the next complex-type ID with a schema-limit diagnostic.
-func nextComplexTypeID(n int) (ComplexTypeID, error) {
+func nextComplexTypeID(n int) (complexTypeID, error) {
 	raw, ok := newRuntimeID(n)
-	id := ComplexTypeID(raw)
+	id := complexTypeID(raw)
 	if !ok {
 		return id, xsderrors.Schema(xsderrors.CodeSchemaLimit, "complex type limit exceeded", nil)
 	}

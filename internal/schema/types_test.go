@@ -86,7 +86,7 @@ func TestTypedIDValidators(t *testing.T) {
 		},
 		{
 			name:   "complex type",
-			valid:  func(id uint32, n int) bool { return validComplexTypeID(ComplexTypeID(id), n) },
+			valid:  func(id uint32, n int) bool { return validComplexTypeID(complexTypeID(id), n) },
 			absent: func(n int) bool { return validComplexTypeID(noComplexType, n) },
 		},
 		{
@@ -198,15 +198,15 @@ func TestTypeID(t *testing.T) {
 	if got, ok := simpleRef(simple).Simple(); !ok || got != simple {
 		t.Fatalf("simpleRef(%d).Simple() = %d, %v; want %d, true", simple, got, ok, simple)
 	}
-	if got, ok := simpleRef(simple).Complex(); ok || got != noComplexType {
+	if got, ok := simpleRef(simple).complexID(); ok || got != noComplexType {
 		t.Fatalf("simpleRef(%d).Complex() = %d, %v; want NoComplexType, false", simple, got, ok)
 	}
 
-	complexID := ComplexTypeID(11)
+	complexID := complexTypeID(11)
 	if !complexRef(complexID).IsComplex() || complexRef(complexID).IsSimple() {
 		t.Fatalf("complexRef(%d) has wrong classification", complexID)
 	}
-	if got, ok := complexRef(complexID).Complex(); !ok || got != complexID {
+	if got, ok := complexRef(complexID).complexID(); !ok || got != complexID {
 		t.Fatalf("complexRef(%d).Complex() = %d, %v; want %d, true", complexID, got, ok, complexID)
 	}
 	if got, ok := complexRef(complexID).Simple(); ok || got != NoSimpleType {

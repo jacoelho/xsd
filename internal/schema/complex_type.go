@@ -87,7 +87,7 @@ type complexTypeMetadata struct {
 }
 
 // complexTypeByID resolves a complex type ID against a complex-type table.
-func complexTypeByID(types []complexTypeMetadata, id ComplexTypeID) (*complexTypeMetadata, bool) {
+func complexTypeByID(types []complexTypeMetadata, id complexTypeID) (*complexTypeMetadata, bool) {
 	if !validComplexTypeID(id, len(types)) {
 		return nil, false
 	}
@@ -100,7 +100,7 @@ type complexTypeRefLimits struct {
 	SimpleTypeCount      int
 	ComplexTypeCount     int
 	AttributeUseSetCount int
-	AnyType              ComplexTypeID
+	AnyType              complexTypeID
 }
 
 // Mixed reports whether the complex type permits mixed character content.
@@ -116,7 +116,7 @@ func (ct complexTypeMetadata) SimpleContent() bool {
 // validateComplexTypeRuntime validates complex-type metadata that can be
 // expressed in runtime vocabulary.
 func validateComplexTypeRuntime(
-	id ComplexTypeID,
+	id complexTypeID,
 	ct complexTypeMetadata,
 	models []contentModelNode,
 	limits complexTypeRefLimits,
@@ -146,7 +146,7 @@ func validateComplexTypeShape(ct complexTypeMetadata) error {
 	return nil
 }
 
-func validateComplexTypeReferences(id ComplexTypeID, ct complexTypeMetadata, models []contentModelNode, limits complexTypeRefLimits) error {
+func validateComplexTypeReferences(id complexTypeID, ct complexTypeMetadata, models []contentModelNode, limits complexTypeRefLimits) error {
 	if ct.Base == (TypeID{}) {
 		if id != limits.AnyType {
 			return newBuildDefect("complex type has no base type")
@@ -199,13 +199,13 @@ const (
 
 func validateComplexTypeGraph(types []complexTypeMetadata) error {
 	state := make([]complexTypeGraphState, len(types))
-	stack := make([]ComplexTypeID, 0, min(len(types), 1_024))
+	stack := make([]complexTypeID, 0, min(len(types), 1_024))
 	for root := range types {
 		if state[root] != complexTypeGraphUnchecked {
 			continue
 		}
 		state[root] = complexTypeGraphChecking
-		stack = appendDFSFrame(stack, ComplexTypeID(root), len(types))
+		stack = appendDFSFrame(stack, complexTypeID(root), len(types))
 		if err := walkComplexTypeGraph(types, state, &stack); err != nil {
 			return err
 		}
@@ -213,7 +213,7 @@ func validateComplexTypeGraph(types []complexTypeMetadata) error {
 	return nil
 }
 
-func walkComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]ComplexTypeID) error {
+func walkComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID) error {
 	for len(*stack) != 0 {
 		if err := advanceComplexTypeGraph(types, state, stack); err != nil {
 			return err
@@ -222,7 +222,7 @@ func walkComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphS
 	return nil
 }
 
-func advanceComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]ComplexTypeID) error {
+func advanceComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID) error {
 	last := len(*stack) - 1
 	id := (*stack)[last]
 	base := types[id].Base
@@ -232,14 +232,14 @@ func advanceComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGra
 		*stack = (*stack)[:last]
 		return nil
 	case base.IsComplex():
-		baseID, _ := base.Complex()
+		baseID, _ := base.complexID()
 		return advanceComplexTypeBase(types, state, stack, id, baseID)
 	default:
 		return newBuildDefect("complex type graph references invalid base")
 	}
 }
 
-func advanceComplexTypeBase(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]ComplexTypeID, id, baseID ComplexTypeID) error {
+func advanceComplexTypeBase(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID, id, baseID complexTypeID) error {
 	if !validComplexTypeID(baseID, len(types)) {
 		return newBuildDefect("complex type graph references invalid base")
 	}
@@ -261,8 +261,8 @@ func advanceComplexTypeBase(types []complexTypeMetadata, state []complexTypeGrap
 
 // complexTypeDerivationBaseID returns the complex base ID for a derivation
 // whose base must be a complex type.
-func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (ComplexTypeID, error) {
-	baseID, ok := base.Complex()
+func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (complexTypeID, error) {
+	baseID, ok := base.complexID()
 	if !ok || !validComplexTypeID(baseID, complexTypeCount) {
 		return noComplexType, newBuildDefect("complex type derivation references non-complex base")
 	}
@@ -338,8 +338,8 @@ func retainedAncestorAttributeUses(rt *schemaBuild, base TypeID) ([]attributeUse
 
 // derivedComplexType returns the complex type t names unless t is a simple
 // type or anyType.
-func derivedComplexType(rt *schemaBuild, t TypeID) (ComplexTypeID, bool) {
-	id, isComplex := t.Complex()
+func derivedComplexType(rt *schemaBuild, t TypeID) (complexTypeID, bool) {
+	id, isComplex := t.complexID()
 	return id, isComplex && id != rt.AnyType
 }
 

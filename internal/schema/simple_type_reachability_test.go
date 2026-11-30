@@ -61,7 +61,7 @@ func buildSimpleElementType(t *testing.T, build *schemaBuild, local string) Simp
 
 func buildComplexElementType(t *testing.T, build *schemaBuild, local string) *complexTypeMetadata {
 	t.Helper()
-	id, ok := buildElementType(t, build, local).Complex()
+	id, ok := buildElementType(t, build, local).complexID()
 	if !ok {
 		t.Fatalf("element %q has no complex type", local)
 	}

@@ -450,9 +450,9 @@ func substitutionChainFixture(t *testing.T, count int) (nameTable, []elementDecl
 		head := NoElement
 		if i != 0 {
 			head = ElementID(i - 1)
-			derivations[i] = complexTypeDerivation{Base: complexRef(ComplexTypeID(i - 1)), Kind: derivationKindExtension}
+			derivations[i] = complexTypeDerivation{Base: complexRef(complexTypeID(i - 1)), Kind: derivationKindExtension}
 		}
-		elements[i] = elementDecl{Name: qname, Type: complexRef(ComplexTypeID(i)), SubstitutionGroupAffiliation: head}
+		elements[i] = elementDecl{Name: qname, Type: complexRef(complexTypeID(i)), SubstitutionGroupAffiliation: head}
 	}
 	return names, elements, derivations
 }
@@ -590,7 +590,7 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 		nestedUnion
 	)
 	const (
-		anyType ComplexTypeID = iota
+		anyType complexTypeID = iota
 		extendsAtomic
 		restrictsExtension
 		extendsUnion

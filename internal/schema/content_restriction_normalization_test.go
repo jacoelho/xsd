@@ -307,7 +307,7 @@ func substitutionRestrictionFixture(t *testing.T, abstract bool) (rt *schemaBuil
 		if !ok {
 			t.Fatalf("type name %q missing", local)
 		}
-		typ, ok := c.rt.GlobalTypes[name].Complex()
+		typ, ok := c.rt.GlobalTypes[name].complexID()
 		if !ok {
 			t.Fatalf("type %q is not complex", local)
 		}

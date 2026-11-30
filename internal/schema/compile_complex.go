@@ -29,8 +29,8 @@ type complexTypeDefinition struct {
 	state  complexTypeCompletion
 }
 
-func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (ComplexTypeID, error) {
-	if id, ok := c.rt.GlobalTypes[q].Complex(); ok && c.complexDefinitions[id].state == complexTypeCompleting {
+func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (complexTypeID, error) {
+	if id, ok := c.rt.GlobalTypes[q].complexID(); ok && c.complexDefinitions[id].state == complexTypeCompleting {
 		return noComplexType, c.complexTypeCycleError(id, use)
 	}
 	id, err := c.reserveNamedComplexType(q)
@@ -43,12 +43,12 @@ func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (ComplexTypeI
 	return id, nil
 }
 
-func (c *compiler) reserveNamedComplexType(q QName) (ComplexTypeID, error) {
+func (c *compiler) reserveNamedComplexType(q QName) (complexTypeID, error) {
 	raw, exists := c.complexComponents[q]
 	if err := c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return noComplexType, err
 	}
-	if id, ok := c.rt.GlobalTypes[q].Complex(); ok {
+	if id, ok := c.rt.GlobalTypes[q].complexID(); ok {
 		return id, nil
 	}
 	if !exists {
@@ -62,7 +62,7 @@ func (c *compiler) reserveNamedComplexType(q QName) (ComplexTypeID, error) {
 	return id, nil
 }
 
-func (c *compiler) reserveAnonymousComplexType(ctx *schemaSetDocument, n *schemaNode, label complexTypeLabel) (ComplexTypeID, error) {
+func (c *compiler) reserveAnonymousComplexType(ctx *schemaSetDocument, n *schemaNode, label complexTypeLabel) (complexTypeID, error) {
 	if err := c.spendComponentDependency(n); err != nil {
 		return noComplexType, err
 	}
@@ -80,7 +80,7 @@ func (c *compiler) reserveAnonymousComplexType(ctx *schemaSetDocument, n *schema
 // its source.
 type complexTypeOwner struct {
 	node *schemaNode
-	id   ComplexTypeID
+	id   complexTypeID
 }
 
 type complexTypeLabelKind uint8
@@ -131,7 +131,7 @@ func (l complexTypeLabel) label(names *nameTable) string {
 }
 
 // complexTypeLabel returns the diagnostic label of the complex type id.
-func (c *compiler) complexTypeLabel(id ComplexTypeID) complexTypeLabel {
+func (c *compiler) complexTypeLabel(id complexTypeID) complexTypeLabel {
 	typ := c.rt.ComplexTypes[id]
 	if typ.Scope == declarationScopeGlobal {
 		return namedComplexTypeLabel(typ.Name)
@@ -143,7 +143,7 @@ func (c *compiler) complexTypePlaceholder(q QName) complexTypeMetadata {
 	return complexTypeMetadata{Name: q, Content: noContentModel, Attrs: noAttributeUseSet, TextType: NoSimpleType, Base: complexRef(c.rt.AnyType)}
 }
 
-func (c *compiler) complexTypeCycleError(id ComplexTypeID, use *schemaNode) error {
+func (c *compiler) complexTypeCycleError(id complexTypeID, use *schemaNode) error {
 	err := schemaComponentCycleError(c.complexTypeLabel(id).label(&c.rt.Names))
 	if use == nil {
 		use = c.complexDefinitions[id].source.sourceNode()
@@ -151,7 +151,7 @@ func (c *compiler) complexTypeCycleError(id ComplexTypeID, use *schemaNode) erro
 	return withSchemaCompileLocation(use, err)
 }
 
-func (c *compiler) completeComplexDefinition(id ComplexTypeID) (err error) {
+func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
 	definition := c.complexDefinitions[id]
 	switch definition.state {
 	case complexTypeComplete:
@@ -252,7 +252,7 @@ func explicitContentEmpty(modelNode *schemaNode) (bool, error) {
 // the occurrence of the model's particle, which a term's record does not
 // carry. It is the one compilation of explicit content that the direct,
 // restriction and extension paths call.
-func (c *compiler) compileExplicitContent(ctx *schemaSetDocument, owner ComplexTypeID, modelNode *schemaNode, mixedKind complexContentVariety, use modelUse) (effectiveContent, occurrence, error) {
+func (c *compiler) compileExplicitContent(ctx *schemaSetDocument, owner complexTypeID, modelNode *schemaNode, mixedKind complexContentVariety, use modelUse) (effectiveContent, occurrence, error) {
 	content := effectiveContent{model: noContentModel, variety: contentElementOnly}
 	var occurs occurrence
 	if modelNode != nil {
@@ -389,7 +389,7 @@ func (c *compiler) compileComplexContentDerivation(ctx *schemaSetDocument, owner
 	return c.compileComplexContentRestriction(ctx, owner, child, ct, base, mixedKind)
 }
 
-func (c *compiler) complexContentBase(ctx *schemaSetDocument, child *schemaNode) (ComplexTypeID, complexTypeMetadata, error) {
+func (c *compiler) complexContentBase(ctx *schemaSetDocument, child *schemaNode) (complexTypeID, complexTypeMetadata, error) {
 	baseQName, err := c.contentDerivationBaseQName(ctx, child)
 	if err != nil {
 		return noComplexType, complexTypeMetadata{}, err
@@ -410,7 +410,7 @@ func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *sch
 	return c.referenceQName(ctx, child, baseSource.Name)
 }
 
-func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID ComplexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
+func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID complexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
 	base := c.rt.complexType(baseID)
 	if err := checkComplexTypeFinalAllows(base.Final, derivationKindExtension); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
@@ -477,7 +477,7 @@ func extensionExplicitUse(base complexTypeMetadata) modelUse {
 // use is extensionExplicitUse(base), what effective's model was compiled as,
 // and occurs the occurrence of its particle. The models it creates belong to
 // owner, and at locates the diagnostics of clause 3.2.3.
-func (c *compiler) extensionContentType(owner ComplexTypeID, base complexTypeMetadata, effective effectiveContent, use modelUse, occurs occurrence, at *schemaNode) (effectiveContent, error) {
+func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMetadata, effective effectiveContent, use modelUse, occurs occurrence, at *schemaNode) (effectiveContent, error) {
 	switch {
 	case effective.variety == contentEmpty:
 		return effectiveContent{model: base.Content, variety: base.ContentKind}, nil

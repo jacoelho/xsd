@@ -29,7 +29,6 @@ var testOnlyExportAllowlist = map[string]string{
 	"github.com/jacoelho/xsd/internal/corpus.IndexPath":            "tests of the measure tool write an inventory tree and name its index file through the owner",
 	"github.com/jacoelho/xsd/internal/corpus.SourceProject":        "tests of the measure tool build cases and name their expected source through the owner",
 	"github.com/jacoelho/xsd/internal/corpus.SourceW3C":            "tests of the measure tool build cases and name their expected source through the owner",
-	"github.com/jacoelho/xsd/internal/schema.ComplexTypeID":        "external tests of internal/schema index a build's complex types by the ID TypeID.Complex returns; no other package reads a complex type by ID",
 	"github.com/jacoelho/xsd/internal/schema.Limits":               "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
 	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":     "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
 	"github.com/jacoelho/xsd/internal/validate.Limits":             "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",

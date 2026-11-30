@@ -170,7 +170,7 @@ func (c *compiler) reachGlobalDeclarations(r *componentReach) error {
 		if c.rt.ComplexTypes[i].Scope != declarationScopeGlobal {
 			continue
 		}
-		if err := c.reachComplexType(r, ComplexTypeID(i)); err != nil {
+		if err := c.reachComplexType(r, complexTypeID(i)); err != nil {
 			return err
 		}
 	}
@@ -194,13 +194,13 @@ func (c *compiler) reachElement(r *componentReach, id ElementID) error {
 	if simple, ok := typ.Simple(); ok {
 		return c.reachSimpleType(r, simple)
 	}
-	if complexType, ok := typ.Complex(); ok {
+	if complexType, ok := typ.complexID(); ok {
 		return c.reachComplexType(r, complexType)
 	}
 	return nil
 }
 
-func (c *compiler) reachComplexType(r *componentReach, id ComplexTypeID) error {
+func (c *compiler) reachComplexType(r *componentReach, id complexTypeID) error {
 	if !validComplexTypeID(id, len(c.rt.ComplexTypes)) {
 		return xsderrors.InternalInvariant("element declaration references invalid complex type", nil)
 	}
@@ -438,7 +438,7 @@ func validateGlobalComplexTypesAttached(types []complexTypeMetadata) error {
 }
 
 func validateReachableElementType(build *schemaBuild, id ElementID) error {
-	typ, ok := build.Elements[id].Type.Complex()
+	typ, ok := build.Elements[id].Type.complexID()
 	if build.ReachableElements[id] && ok && validComplexTypeID(typ, len(build.ComplexTypes)) && build.ComplexTypes[typ].Detached {
 		return xsderrors.InternalInvariant("reachable element declaration has a detached complex type", nil)
 	}

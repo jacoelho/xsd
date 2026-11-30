@@ -9,7 +9,7 @@ func typeNameByID(simpleTypes []simpleType, complexTypes []complexTypeMetadata, 
 	if id, ok := typ.Simple(); ok {
 		return simpleTypes[id].Name, true
 	}
-	id, _ := typ.Complex()
+	id, _ := typ.complexID()
 	return complexTypes[id].Name, true
 }
 

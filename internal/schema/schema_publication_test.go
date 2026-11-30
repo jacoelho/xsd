@@ -119,7 +119,7 @@ func newEmptyComplexTypePublicationCompiler(t *testing.T, document string) (*com
 	if !ok {
 		t.Fatal("root element not registered")
 	}
-	typ, ok := c.rt.Elements[rootID].Type.Complex()
+	typ, ok := c.rt.Elements[rootID].Type.complexID()
 	if !ok {
 		t.Fatal("root element does not use a complex type")
 	}

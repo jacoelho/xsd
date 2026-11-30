@@ -35,8 +35,8 @@ const emptyNamespaceID namespaceID = 0
 // not need unchecked numeric conversions.
 type SimpleTypeID = value.TypeID
 
-// ComplexTypeID indexes a complex type in a runtime schema.
-type ComplexTypeID uint32
+// complexTypeID indexes a complex type in a runtime schema.
+type complexTypeID uint32
 
 // ElementID indexes an element declaration in a runtime schema.
 type ElementID uint32
@@ -124,7 +124,7 @@ const (
 	// NoSimpleType is the absent simple-type sentinel.
 	NoSimpleType = value.NoType
 	// noComplexType is the absent complex-type sentinel.
-	noComplexType ComplexTypeID = ComplexTypeID(invalidID)
+	noComplexType complexTypeID = complexTypeID(invalidID)
 	// NoElement is the absent element-declaration sentinel.
 	NoElement ElementID = ElementID(invalidID)
 	// noContentModel is the absent content-model sentinel.
@@ -186,7 +186,7 @@ func simpleRef(id SimpleTypeID) TypeID {
 }
 
 // complexRef returns a runtime reference to a complex type.
-func complexRef(id ComplexTypeID) TypeID {
+func complexRef(id complexTypeID) TypeID {
 	return TypeID{kind: typeComplex, id: uint32(id)}
 }
 
@@ -208,19 +208,19 @@ func (t TypeID) Simple() (SimpleTypeID, bool) {
 	return SimpleTypeID(t.id), true
 }
 
-// Complex returns the complex-type ID if t references a complex type.
-func (t TypeID) Complex() (ComplexTypeID, bool) {
+// complexID returns the complex-type ID if t references a complex type.
+func (t TypeID) complexID() (complexTypeID, bool) {
 	if !t.IsComplex() {
 		return noComplexType, false
 	}
-	return ComplexTypeID(t.id), true
+	return complexTypeID(t.id), true
 }
 
 func validTypeID(typ TypeID, simpleCount, complexCount int) bool {
 	if id, ok := typ.Simple(); ok {
 		return validSimpleTypeID(id, simpleCount)
 	}
-	if id, ok := typ.Complex(); ok {
+	if id, ok := typ.complexID(); ok {
 		return validComplexTypeID(id, complexCount)
 	}
 	return false
@@ -240,7 +240,7 @@ func validSimpleTypeID(id SimpleTypeID, n int) bool {
 }
 
 // validComplexTypeID reports whether id indexes a complex-type table of length n.
-func validComplexTypeID(id ComplexTypeID, n int) bool {
+func validComplexTypeID(id complexTypeID, n int) bool {
 	return validRuntimeID(uint32(id), n)
 }
 

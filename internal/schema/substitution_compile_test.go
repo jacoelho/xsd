@@ -17,7 +17,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 		HeadType:   "type headType",
 	}
 	rt := substitutionMembershipFixture{
-		complex: map[ComplexTypeID]complexTypeDerivation{
+		complex: map[complexTypeID]complexTypeDerivation{
 			0: {},
 			1: {Base: complexRef(0), Kind: derivationKindExtension},
 			2: {},
@@ -77,7 +77,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 
 type substitutionMembershipFixture struct {
 	simple  map[SimpleTypeID]simpleTypeDerivation
-	complex map[ComplexTypeID]complexTypeDerivation
+	complex map[complexTypeID]complexTypeDerivation
 }
 
 func (f substitutionMembershipFixture) build() *schemaBuild {

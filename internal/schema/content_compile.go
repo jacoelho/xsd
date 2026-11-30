@@ -471,7 +471,7 @@ func (c *elementDeclarationConsistencyChecker) hasNamedType(typ TypeID) (bool, e
 		}
 		scope = st.Scope
 	} else {
-		id, _ := typ.Complex()
+		id, _ := typ.complexID()
 		scope = c.rt.ComplexTypes[id].Scope
 	}
 	bound, ok := c.rt.GlobalTypes[name]

@@ -44,7 +44,7 @@ type schemaBuild struct {
 	ReachableSimpleTypes []bool
 	Names                nameTable
 	droppedSimpleTypes   droppedSimpleTypeCharges
-	AnyType              ComplexTypeID
+	AnyType              complexTypeID
 }
 
 // droppedSimpleTypeCharges is what publication would have charged for the
@@ -222,7 +222,7 @@ func (rt *schemaBuild) SimpleTypeDerivation(id SimpleTypeID) (simpleTypeDerivati
 }
 
 // ComplexTypeDerivation returns compiler-owned complex-type derivation metadata.
-func (rt *schemaBuild) ComplexTypeDerivation(id ComplexTypeID) (complexTypeDerivation, bool) {
+func (rt *schemaBuild) ComplexTypeDerivation(id complexTypeID) (complexTypeDerivation, bool) {
 	ct, ok := complexTypeByID(rt.ComplexTypes, id)
 	if !ok {
 		return complexTypeDerivation{}, false
@@ -272,7 +272,7 @@ func (rt *schemaBuild) elementTypeLabel(t TypeID) (string, error) {
 		}
 		return "local simple type", nil
 	}
-	id, _ := t.Complex()
+	id, _ := t.complexID()
 	if typ := rt.ComplexTypes[id]; typ.Scope == declarationScopeGlobal {
 		return "type " + rt.Names.Format(typ.Name), nil
 	}

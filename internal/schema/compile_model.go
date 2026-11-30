@@ -39,7 +39,7 @@ type compiledModelGroup struct {
 
 // compileModel compiles n, the model group child of a complex type definition,
 // for use and returns its model and the occurrence of its particle.
-func (c *compiler) compileModel(ctx *schemaSetDocument, n *schemaNode, use modelUse, owner ComplexTypeID) (contentModelID, occurrence, error) {
+func (c *compiler) compileModel(ctx *schemaSetDocument, n *schemaNode, use modelUse, owner complexTypeID) (contentModelID, occurrence, error) {
 	source, isGroup := semanticSource[*schemaGroupSource](&n.semantic)
 	if !isGroup || !source.Ref.Lexical.Present {
 		return c.compileCompositor(ctx, n, use, owner)
@@ -58,7 +58,7 @@ func (c *compiler) compileModel(ctx *schemaSetDocument, n *schemaNode, use model
 // only, which existingModel enforces: a complex type's own model group child
 // as a root or a term of its extension sequence, and every other compositor as
 // a term.
-func (c *compiler) compileCompositor(ctx *schemaSetDocument, n *schemaNode, use modelUse, owner ComplexTypeID) (contentModelID, occurrence, error) {
+func (c *compiler) compileCompositor(ctx *schemaSetDocument, n *schemaNode, use modelUse, owner complexTypeID) (contentModelID, occurrence, error) {
 	occurs, err := particleOccurrence(n)
 	if err != nil {
 		return noContentModel, occurrence{}, err
@@ -84,7 +84,7 @@ func (c *compiler) compileCompositor(ctx *schemaSetDocument, n *schemaNode, use 
 	return id, occurs, err
 }
 
-func (c *compiler) compileModelComponent(ctx *schemaSetDocument, n *schemaNode, record contentModelNode, use modelUse, owner ComplexTypeID) (result contentModelID, err error) {
+func (c *compiler) compileModelComponent(ctx *schemaSetDocument, n *schemaNode, record contentModelNode, use modelUse, owner complexTypeID) (result contentModelID, err error) {
 	if dependencyErr := c.spendComponentDependency(n); dependencyErr != nil {
 		return noContentModel, dependencyErr
 	}
@@ -123,7 +123,7 @@ func (c *compiler) existingModel(ctx *schemaSetDocument, n *schemaNode, use mode
 	return noContentModel, true, withSchemaCompileLocation(n, err)
 }
 
-func (c *compiler) compileModelValue(ctx *schemaSetDocument, n *schemaNode, m contentModelNode, owner ComplexTypeID) (contentModelNode, error) {
+func (c *compiler) compileModelValue(ctx *schemaSetDocument, n *schemaNode, m contentModelNode, owner complexTypeID) (contentModelNode, error) {
 	kind, err := modelKindForNode(n)
 	if err != nil {
 		return contentModelNode{}, err
@@ -230,7 +230,7 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 // located at n only when no model with a lower ID, such as the group's own
 // model reached through a unit reference, reaches the group first. The root
 // belongs to owner.
-func (c *compiler) applyModelGroupOccurrence(n *schemaNode, id contentModelID, occurs occurrence, owner ComplexTypeID) (contentModelID, error) {
+func (c *compiler) applyModelGroupOccurrence(n *schemaNode, id contentModelID, occurs occurrence, owner complexTypeID) (contentModelID, error) {
 	model, err := c.contentModel(id, "model group reference resolved missing content model")
 	if err != nil {
 		return noContentModel, err
@@ -246,7 +246,7 @@ func modelKindForNode(n *schemaNode) (modelKind, error) {
 	return 0, withSchemaCompileLocation(n, xsderrors.InternalInvariant("model node has no typed model kind", nil))
 }
 
-func (c *compiler) compileModelChildren(ctx *schemaSetDocument, n *schemaNode, m *contentModelNode, owner ComplexTypeID) error {
+func (c *compiler) compileModelChildren(ctx *schemaSetDocument, n *schemaNode, m *contentModelNode, owner complexTypeID) error {
 	for child := range n.xsdChildren() {
 		if child.local == vocab.XSDElemAnnotation {
 			continue
@@ -258,7 +258,7 @@ func (c *compiler) compileModelChildren(ctx *schemaSetDocument, n *schemaNode, m
 	return nil
 }
 
-func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode, child *schemaNode, owner ComplexTypeID) error {
+func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode, child *schemaNode, owner complexTypeID) error {
 	switch child.local {
 	case vocab.XSDElemElement:
 		p, ok, err := c.compileElementParticle(ctx, child)
@@ -283,7 +283,7 @@ func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode,
 // returns the model the child's particle names, whose record has a unit
 // occurrence, and the particle's occurrence, so a group is one record however
 // its references repeat it. A compositor child's models belong to owner.
-func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schemaNode, parent modelKind, owner ComplexTypeID) (contentModelID, occurrence, error) {
+func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schemaNode, parent modelKind, owner complexTypeID) (contentModelID, occurrence, error) {
 	if source, isGroup := semanticSource[*schemaGroupSource](&child.semantic); isGroup && source.Ref.Lexical.Present {
 		return c.compileModelGroupRef(ctx, child, source.Ref.Name, &parent)
 	}
@@ -297,7 +297,7 @@ func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schema
 	return c.compileCompositor(ctx, child, modelTerm, owner)
 }
 
-func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentModelNode, child *schemaNode, owner ComplexTypeID) error {
+func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentModelNode, child *schemaNode, owner complexTypeID) error {
 	id, occurs, err := c.compileNestedModelChild(ctx, child, m.Kind, owner)
 	if err != nil || id == noContentModel {
 		return err
@@ -494,7 +494,7 @@ func (c *compiler) checkCompiledModelsUPA(reached []reachedModel) error {
 // a Unique Particle Attribution violation in it is reported against.
 type reachedModel struct {
 	id          contentModelID
-	complexType ComplexTypeID
+	complexType complexTypeID
 }
 
 // complexTypeReachableModels returns the content models that Unique Particle
@@ -512,12 +512,12 @@ type reachedModel struct {
 func (c *compiler) complexTypeReachableModels() ([]reachedModel, error) {
 	walk := modelReach{
 		reached:      make([]bool, len(c.rt.Models)),
-		complexTypes: make([]ComplexTypeID, len(c.rt.Models)),
+		complexTypes: make([]complexTypeID, len(c.rt.Models)),
 		definers:     c.modelDefiners,
 		queue:        make([]contentModelID, 0, len(c.rt.ComplexTypes)),
 	}
 	for i := range c.rt.ComplexTypes {
-		if err := walk.reach(c.rt.ComplexTypes[i].Content, ComplexTypeID(i)); err != nil {
+		if err := walk.reach(c.rt.ComplexTypes[i].Content, complexTypeID(i)); err != nil {
 			return nil, err
 		}
 	}
@@ -551,8 +551,8 @@ func (c *compiler) reachModelParticles(walk *modelReach, id contentModelID) (err
 // modelDefiners, read only.
 type modelReach struct {
 	reached      []bool
-	complexTypes []ComplexTypeID
-	definers     []ComplexTypeID
+	complexTypes []complexTypeID
+	definers     []complexTypeID
 	queue        []contentModelID
 }
 
@@ -569,7 +569,7 @@ func (r *modelReach) ids() []reachedModel {
 
 // reach records id, reported against its definer or, for a model no type
 // definition created, against reachedFrom.
-func (r *modelReach) reach(id contentModelID, reachedFrom ComplexTypeID) error {
+func (r *modelReach) reach(id contentModelID, reachedFrom complexTypeID) error {
 	if !validContentModelID(id, len(r.reached)) {
 		return xsderrors.InternalInvariant("content model reachability references missing content model", nil)
 	}
@@ -584,7 +584,7 @@ func (r *modelReach) reach(id contentModelID, reachedFrom ComplexTypeID) error {
 	return nil
 }
 
-func (r *modelReach) reachParticles(particles []contentParticle, complexType ComplexTypeID) error {
+func (r *modelReach) reachParticles(particles []contentParticle, complexType complexTypeID) error {
 	for _, particle := range particles {
 		if particle.Kind != particleModel {
 			continue

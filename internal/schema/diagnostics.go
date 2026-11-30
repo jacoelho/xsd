@@ -73,7 +73,7 @@ func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
 		}
 		return rt.diagnosticName(rt.program.DiagnosticNames.simpleTypes[simple])
 	}
-	if complexID, ok := id.Complex(); ok {
+	if complexID, ok := id.complexID(); ok {
 		if !validComplexTypeID(complexID, len(rt.program.DiagnosticNames.complexTypes)) {
 			return ExpandedName{}, false
 		}

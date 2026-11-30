@@ -329,7 +329,7 @@ func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mix
 	if id, ok := typ.Simple(); ok {
 		return id, mixedValueConstraintContent{}, nil
 	}
-	id, ok := typ.Complex()
+	id, ok := typ.complexID()
 	if !ok || rt == nil {
 		return NoSimpleType, mixedValueConstraintContent{}, newBuildDefect("element value constraint references invalid type")
 	}

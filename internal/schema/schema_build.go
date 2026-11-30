@@ -36,12 +36,12 @@ func (rt *schemaBuild) lookupQName(ns, local string) (QName, bool) {
 	return rt.Names.LookupQName(ns, local)
 }
 
-func (rt *schemaBuild) complexType(id ComplexTypeID) complexTypeMetadata {
+func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
 }
 
 // ValueConstraintComplexType returns compiler-owned value-constraint metadata.
-func (rt *schemaBuild) ValueConstraintComplexType(id ComplexTypeID) (valueConstraintComplexType, bool) {
+func (rt *schemaBuild) ValueConstraintComplexType(id complexTypeID) (valueConstraintComplexType, bool) {
 	ct, ok := complexTypeByID(rt.ComplexTypes, id)
 	if !ok {
 		return valueConstraintComplexType{}, false
@@ -175,7 +175,7 @@ func (c *compiler) registerGlobalAttribute(q QName, decl attributeDecl) (Attribu
 	return id, nil
 }
 
-func (c *compiler) registerGlobalComplexType(q QName, typ complexTypeMetadata) (ComplexTypeID, error) {
+func (c *compiler) registerGlobalComplexType(q QName, typ complexTypeMetadata) (complexTypeID, error) {
 	id, err := c.addComplexType(typ)
 	if err != nil {
 		return noComplexType, err
@@ -246,7 +246,7 @@ func (c *compiler) completeElement(id ElementID, decl elementDecl) {
 	c.rt.Elements[id] = decl
 }
 
-func (c *compiler) addComplexType(typ complexTypeMetadata) (ComplexTypeID, error) {
+func (c *compiler) addComplexType(typ complexTypeMetadata) (complexTypeID, error) {
 	id, err := nextComplexTypeID(len(c.rt.ComplexTypes))
 	if err != nil {
 		return noComplexType, err
@@ -257,7 +257,7 @@ func (c *compiler) addComplexType(typ complexTypeMetadata) (ComplexTypeID, error
 	return id, nil
 }
 
-func (c *compiler) completeComplexType(id ComplexTypeID, typ complexTypeMetadata) {
+func (c *compiler) completeComplexType(id complexTypeID, typ complexTypeMetadata) {
 	typ.Scope = c.rt.ComplexTypes[id].Scope
 	c.rt.ComplexTypes[id] = typ
 }
@@ -439,7 +439,7 @@ func (c *compiler) addAttributeUseSet(set attributeUseSet) (attributeUseSetID, e
 // their diagnostics at it. definer is the complex type whose definition
 // creates the model, or noComplexType for a model of a named group or of a
 // zero-count particle.
-func (c *compiler) addModel(model contentModelNode, source *schemaNode, definer ComplexTypeID) (contentModelID, error) {
+func (c *compiler) addModel(model contentModelNode, source *schemaNode, definer complexTypeID) (contentModelID, error) {
 	if source == nil {
 		return noContentModel, xsderrors.InternalInvariant("content model has no source", nil)
 	}
@@ -452,7 +452,7 @@ func (c *compiler) addBuiltinModel(model contentModelNode) (contentModelID, erro
 	return c.appendModel(model, nil, noComplexType)
 }
 
-func (c *compiler) appendModel(model contentModelNode, source *schemaNode, definer ComplexTypeID) (contentModelID, error) {
+func (c *compiler) appendModel(model contentModelNode, source *schemaNode, definer complexTypeID) (contentModelID, error) {
 	id, err := nextContentModelID(len(c.rt.Models))
 	if err != nil {
 		return noContentModel, err
@@ -486,7 +486,7 @@ func (c *compiler) indexGlobalAttribute(q QName, component schemaComponent, labe
 	return addSchemaComponent(c.attributeComponents, q, component, label)
 }
 
-func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (ComplexTypeID, error) {
+func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (complexTypeID, error) {
 	id, err := c.registerGlobalComplexType(q, typ)
 	if err != nil {
 		return noComplexType, err

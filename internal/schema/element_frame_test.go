@@ -89,7 +89,7 @@ func TestSchemaReadsRejectInvalidSimpleContent(t *testing.T) {
 			{contentModel: noContentModel, textType: stringID, contentKind: contentEmpty},
 		},
 	}}
-	for _, id := range []ComplexTypeID{0} {
+	for _, id := range []complexTypeID{0} {
 		if info, valid := typeInfo(rt, complexRef(id)); valid {
 			t.Fatalf("TypeInfo(%d) accepted present invalid simple content: %+v", id, info)
 		}

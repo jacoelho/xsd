@@ -16,7 +16,7 @@ import (
 type derivationFixture struct {
 	simple  map[SimpleTypeID]simpleTypeDerivation
 	complex []complexTypeDerivation
-	anyType ComplexTypeID
+	anyType complexTypeID
 }
 
 func unboundedTypeDerivationWork(_ int) error { return nil }
@@ -233,7 +233,7 @@ func TestTypeDerivationMaskHandlesDeepComplexSimpleChain(t *testing.T) {
 	complexTypes := make([]complexTypeDerivation, depth)
 	for i := range depth - 1 {
 		complexTypes[i] = complexTypeDerivation{
-			Base: complexRef(ComplexTypeID(i + 1)),
+			Base: complexRef(complexTypeID(i + 1)),
 			Kind: derivationKindExtension,
 		}
 	}
@@ -285,7 +285,7 @@ func TestTypeDerivationMaskFindsRestrictionOfALaterUnionMember(t *testing.T) {
 func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T) {
 	t.Parallel()
 	type tables struct {
-		anyType ComplexTypeID
+		anyType complexTypeID
 		simple  []simpleTypeDerivation
 		complex []complexTypeMetadata
 	}

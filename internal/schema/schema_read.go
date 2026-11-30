@@ -26,7 +26,7 @@ func (rt *Schema) IdentityDispatch() IdentityDispatchRead {
 
 // publishedComplexType returns the read of a complex type validation can
 // reach, or nil for an invalid ID and for a detached type.
-func (rt *Schema) publishedComplexType(id ComplexTypeID) *complexTypeRead {
+func (rt *Schema) publishedComplexType(id complexTypeID) *complexTypeRead {
 	if !validComplexTypeID(id, len(rt.program.ComplexTypes)) {
 		return nil
 	}
@@ -37,7 +37,7 @@ func (rt *Schema) publishedComplexType(id ComplexTypeID) *complexTypeRead {
 	return read
 }
 
-func (rt *Schema) complexAttributeUses(id ComplexTypeID) (AttributeUseSetRead, bool) {
+func (rt *Schema) complexAttributeUses(id complexTypeID) (AttributeUseSetRead, bool) {
 	read := rt.publishedComplexType(id)
 	if read == nil {
 		return AttributeUseSetRead{}, false
@@ -51,7 +51,7 @@ func (rt *Schema) complexAttributeUses(id ComplexTypeID) (AttributeUseSetRead, b
 
 // AttributeUseSetForType returns attribute-use reads for a runtime type.
 func (rt *Schema) AttributeUseSetForType(typ TypeID) (set AttributeUseSetRead, present, valid bool) {
-	id, ok := typ.Complex()
+	id, ok := typ.complexID()
 	if !ok {
 		return AttributeUseSetRead{}, false, true
 	}

@@ -100,7 +100,7 @@ func validateSimpleTypeBuildOwnership(build *schemaBuild) error {
 func validateComplexTypeBuildOwnership(build *schemaBuild) error {
 	for i, typ := range build.ComplexTypes {
 		bound, ok := build.GlobalTypes[typ.Name]
-		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == complexRef(ComplexTypeID(i)), unnamed: typ.Name == noQName()}
+		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == complexRef(complexTypeID(i)), unnamed: typ.Name == noQName()}
 		if err := ownership.validate(); err != nil {
 			return err
 		}
@@ -335,7 +335,7 @@ func validateRuntimeComplexComponents(rt *schemaValidation) error {
 
 func validateRuntimeComplexTypeRecords(rt *schemaValidation) error {
 	for i := range rt.build.ComplexTypes {
-		if err := validateComplexTypeRecord(rt.build, ComplexTypeID(i), rt.build.ComplexTypes[i]); err != nil {
+		if err := validateComplexTypeRecord(rt.build, complexTypeID(i), rt.build.ComplexTypes[i]); err != nil {
 			return err
 		}
 	}
@@ -523,7 +523,7 @@ func validateBuiltinAnyType(rt *schemaValidation) error {
 		return xsderrors.InternalInvariant("builtin anyType name is missing", nil)
 	}
 	typ, ok := rt.build.GlobalTypes[q]
-	id, isComplex := typ.Complex()
+	id, isComplex := typ.complexID()
 	if !ok || !isComplex || id != anyType {
 		return xsderrors.InternalInvariant("builtin anyType handle does not match global type", nil)
 	}
@@ -610,7 +610,7 @@ func validateSimpleType(rt *schemaValidation, id SimpleTypeID, st simpleType) er
 	return validateNotationConstructorUses(rt.build, id)
 }
 
-func validateComplexTypeRecord(build *schemaBuild, id ComplexTypeID, ct complexTypeMetadata) error {
+func validateComplexTypeRecord(build *schemaBuild, id complexTypeID, ct complexTypeMetadata) error {
 	if err := validateComplexTypeRuntime(id, ct, build.Models, complexTypeRefLimits{
 		SimpleTypeCount:      len(build.SimpleTypes),
 		ComplexTypeCount:     len(build.ComplexTypes),

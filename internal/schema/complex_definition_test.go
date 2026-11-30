@@ -69,7 +69,7 @@ func TestCompilerPublicationRequiresCompletedComplexDefinitions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			id, ok := c.rt.GlobalTypes[q].Complex()
+			id, ok := c.rt.GlobalTypes[q].complexID()
 			if !ok {
 				t.Fatal("Base did not compile as a complex type")
 			}

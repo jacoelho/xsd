@@ -95,7 +95,7 @@ func TestComplexTypeByID(t *testing.T) {
 	if !ok || got.Name != types[1].Name {
 		t.Fatalf("ComplexTypeByID(valid) = %+v, %v; want type 1, true", got, ok)
 	}
-	for _, id := range []ComplexTypeID{noComplexType, 2} {
+	for _, id := range []complexTypeID{noComplexType, 2} {
 		got, ok := complexTypeByID(types, id)
 		if ok || got != nil {
 			t.Fatalf("ComplexTypeByID(%d) = %+v, %v; want nil, false", id, got, ok)
@@ -141,7 +141,7 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 		name    string
 		wantErr string
 		ct      complexTypeMetadata
-		id      ComplexTypeID
+		id      complexTypeID
 	}{
 		{
 			name: "valid",
@@ -405,7 +405,7 @@ func TestValidateComplexTypeGraphHandlesDeepForwardChain(t *testing.T) {
 	const depth = 10_000
 	types := make([]complexTypeMetadata, depth)
 	for i := range depth - 1 {
-		types[i].Base = complexRef(ComplexTypeID(i + 1))
+		types[i].Base = complexRef(complexTypeID(i + 1))
 	}
 	types[depth-1].Base = simpleRef(0)
 	if err := validateComplexTypeGraph(types); err != nil {
@@ -421,7 +421,7 @@ func TestComplexTypeDerivationBaseID(t *testing.T) {
 		wantErr string
 		count   int
 		base    TypeID
-		want    ComplexTypeID
+		want    complexTypeID
 	}{
 		{
 			name:  "valid complex base",

@@ -602,13 +602,13 @@ type contentSchemaFixture struct {
 func publishedContentSchema(s contentSchemaFixture) *Schema {
 	maxComplex := -1
 	for typ := range s.contentModels {
-		if id, ok := typ.Complex(); ok && int(id) > maxComplex {
+		if id, ok := typ.complexID(); ok && int(id) > maxComplex {
 			maxComplex = int(id)
 		}
 	}
 	complexTypes := make([]complexTypeRead, maxComplex+1)
 	for typ, model := range s.contentModels {
-		if id, ok := typ.Complex(); ok {
+		if id, ok := typ.complexID(); ok {
 			complexTypes[id].contentModel = model
 		}
 	}

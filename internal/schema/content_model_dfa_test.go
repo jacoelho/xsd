@@ -674,8 +674,8 @@ type compiledModelFixture struct {
 	wildcards           map[WildcardID]wildcardComponent
 	substitutions       map[ElementID]map[QName]ElementID
 	simpleDerivations   map[SimpleTypeID]simpleTypeDerivation
-	complexDerivations  map[ComplexTypeID]complexTypeDerivation
-	anyType             ComplexTypeID
+	complexDerivations  map[complexTypeID]complexTypeDerivation
+	anyType             complexTypeID
 }
 
 func restrictionModels(base, derived contentParticle) map[contentModelID]contentModelNode {

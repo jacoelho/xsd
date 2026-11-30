@@ -10,6 +10,10 @@ import (
 
 type Compiler = compiler
 
+type ComplexTypeID = complexTypeID
+
+func (t TypeID) Complex() (ComplexTypeID, bool) { return t.complexID() }
+
 type SchemaBuild = schemaBuild
 
 var PublishSchema = publishSchema

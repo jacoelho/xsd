@@ -216,7 +216,7 @@ func TestAttributeUseRestrictionRejectsRequiredBaseOmission(t *testing.T) {
 func attributeUseMergeRuntime() compiledModelFixture {
 	return compiledModelFixture{
 		simpleDerivations: restrictionFixtureTypes(),
-		complexDerivations: map[ComplexTypeID]complexTypeDerivation{
+		complexDerivations: map[complexTypeID]complexTypeDerivation{
 			0: {Kind: derivationKindNone},
 		},
 		wildcards: map[WildcardID]wildcardComponent{

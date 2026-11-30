@@ -668,7 +668,7 @@ type contentRestrictionFixture struct {
 	elementRestrictions []particleRestrictionElement
 	complexDerivations  []complexTypeDerivation
 	simpleDerivations   map[SimpleTypeID]simpleTypeDerivation
-	anyType             ComplexTypeID
+	anyType             complexTypeID
 }
 
 func TestValidateParticleShape(t *testing.T) {

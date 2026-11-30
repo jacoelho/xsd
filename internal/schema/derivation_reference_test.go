@@ -8,7 +8,7 @@ import (
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-const referenceAnyType ComplexTypeID = 0
+const referenceAnyType complexTypeID = 0
 
 var referenceDerivationKinds = map[DerivationMask]derivationKind{
 	0:                     derivationKindNone,
@@ -84,11 +84,11 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 			typ.base = simpleRef(SimpleTypeID(rng.Uint32N(simpleCount)))
 			typ.method = DerivationExtension
 		} else {
-			typ.base = complexRef(ComplexTypeID(rng.Uint32N(i)))
+			typ.base = complexRef(complexTypeID(rng.Uint32N(i)))
 			typ.method = []DerivationMask{DerivationExtension, DerivationRestriction}[rng.IntN(2)]
 		}
 		g.complex = append(g.complex, typ)
-		g.types = append(g.types, complexRef(ComplexTypeID(i)))
+		g.types = append(g.types, complexRef(complexTypeID(i)))
 	}
 	return g
 }
@@ -184,18 +184,18 @@ func (g referenceTypeGraph) simpleDerives(derived, base SimpleTypeID) bool {
 // one's step to its base, and the simple type the walk ends in, or
 // NoSimpleType when it ends at anyType.
 type referenceChain struct {
-	types   []ComplexTypeID
+	types   []complexTypeID
 	methods []DerivationMask
 	core    SimpleTypeID
 }
 
-func (g referenceTypeGraph) complexChain(derived ComplexTypeID) referenceChain {
+func (g referenceTypeGraph) complexChain(derived complexTypeID) referenceChain {
 	chain := referenceChain{core: NoSimpleType}
 	for cur := derived; ; {
 		chain.types = append(chain.types, cur)
 		typ := g.complex[cur]
 		chain.methods = append(chain.methods, typ.method)
-		if next, ok := typ.base.Complex(); ok {
+		if next, ok := typ.base.complexID(); ok {
 			cur = next
 			continue
 		}
@@ -219,7 +219,7 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 		}
 		return 0, false
 	}
-	d, _ := derived.Complex()
+	d, _ := derived.complexID()
 	chain := g.complexChain(d)
 	var steps DerivationMask
 	for i, cur := range chain.types {
@@ -252,10 +252,10 @@ func (g referenceTypeGraph) substitutionBlocks(derived, base TypeID) DerivationM
 		return 0
 	}
 	var blocks DerivationMask
-	if b, ok := base.Complex(); ok {
+	if b, ok := base.complexID(); ok {
 		blocks = g.complex[b].block
 	}
-	d, ok := derived.Complex()
+	d, ok := derived.complexID()
 	if !ok {
 		return blocks
 	}

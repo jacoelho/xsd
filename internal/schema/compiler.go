@@ -156,7 +156,7 @@ type compilerCycleState struct {
 type compilerModelState struct {
 	modelDone             map[schemaNodeKey]compiledModelGroup
 	modelSources          []*schemaNode
-	modelDefiners         []ComplexTypeID
+	modelDefiners         []complexTypeID
 	deferredModelChildren []schemaComponent
 }
 
@@ -360,7 +360,7 @@ func (c *compiler) completeComponentDefinitions() error {
 	var complexNext, modelNext int
 	for complexNext < len(c.complexDefinitions) || modelNext < len(c.deferredModelChildren) {
 		if complexNext < len(c.complexDefinitions) {
-			if err := c.completeComplexDefinition(ComplexTypeID(complexNext)); err != nil {
+			if err := c.completeComplexDefinition(complexTypeID(complexNext)); err != nil {
 				return err
 			}
 			complexNext++
@@ -423,19 +423,19 @@ func (c *compiler) compileGlobalModelGroup(raw schemaComponent) error {
 // a model, names the violation.
 func (c *compiler) validateComplexRestrictionModels() error {
 	for id := range len(c.rt.ComplexTypes) {
-		if err := c.validateComplexRestrictionModel(ComplexTypeID(id)); err != nil {
+		if err := c.validateComplexRestrictionModel(complexTypeID(id)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (c *compiler) validateComplexRestrictionModel(id ComplexTypeID) (err error) {
+func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error) {
 	ct := c.rt.complexType(id)
 	if ct.Derivation != derivationKindRestriction || baseIsUrType(&c.rt, ct) {
 		return nil
 	}
-	baseID, ok := ct.Base.Complex()
+	baseID, ok := ct.Base.complexID()
 	if !ok {
 		return nil
 	}

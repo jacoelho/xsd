@@ -51,10 +51,10 @@ func TestDetachedComplexTypesPublishNoContentModelOrAttributeUses(t *testing.T) 
 		return rt
 	}
 	build := compiledTestBuild(t, detachedComplexTypeFixture())
-	var detached []ComplexTypeID
+	var detached []complexTypeID
 	for i := range build.ComplexTypes {
 		if build.ComplexTypes[i].Detached {
-			detached = append(detached, ComplexTypeID(i))
+			detached = append(detached, complexTypeID(i))
 		}
 	}
 	if len(detached) != 4 {
@@ -101,7 +101,7 @@ func TestPublicationRejectsElementDeclarationWithDetachedType(t *testing.T) {
 	build := compiledTestBuild(t, detachedComplexTypeFixture())
 	for i := range build.ComplexTypes {
 		if build.ComplexTypes[i].Detached {
-			build.Elements[0].Type = complexRef(ComplexTypeID(i))
+			build.Elements[0].Type = complexRef(complexTypeID(i))
 			break
 		}
 	}
