@@ -44,7 +44,7 @@ func (s *ContentScratch) AllSeen(i int) (seen, valid bool) {
 }
 
 func (s *ContentScratch) allBit(i int) (int, uint64, bool) {
-	if s == nil || i < 0 || i/64 >= s.length {
+	if i < 0 || i/64 >= s.length {
 		return 0, 0, false
 	}
 	idx := s.base + i/64
