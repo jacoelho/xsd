@@ -116,18 +116,16 @@ type parser struct {
 	// expectedEnd is the open element's name, supplied by Reader before each
 	// token. It only lets an end tag that spells it skip interning; Reader
 	// still owns topology and the closing-name match.
-	expectedEnd       lexicalName
-	pendingEnd        EndElement
-	attrs             []Attr
-	nameBuf           []byte
-	attrValueBuf      []byte
-	attrValueEnds     []int
-	attrValueRetained []bool
-	entityBuf         []byte
-	textBuf           []byte
-	directive         []byte
-	br                byteStream
-	cdataChunkOffset  int
+	expectedEnd      lexicalName
+	pendingEnd       EndElement
+	attrs            []Attr
+	nameBuf          []byte
+	attrValueBuf     []byte
+	entityBuf        []byte
+	textBuf          []byte
+	directive        []byte
+	br               byteStream
+	cdataChunkOffset int
 	// maxAttrs is the attribute bound of one start tag, from attributeBound.
 	maxAttrs         int
 	maxTokenBytes    int64
@@ -148,10 +146,9 @@ type parser struct {
 }
 
 const (
-	// attrRecordBytes is what the reader holds for one attribute of a start
-	// tag beyond its charged name and value bytes: the Attr, its value end
-	// offset and retained flag, its resolved name, and its duplicate-set
-	// entry.
+	// attrRecordBytes is the charge for what the reader holds for one
+	// attribute of a start tag beyond its charged name and value bytes: the
+	// Attr and its duplicate-set entry.
 	attrRecordBytes = 176
 	// unchargedAttrRecords is the number of attributes every token limit
 	// admits. Their records are fixed reader state, as the read window is, so
@@ -261,8 +258,6 @@ func attributeBound(limits Limits) (bound int, byTokenBytes bool) {
 func (p *parser) resetBuffers() {
 	p.nameBuf = resetRetainedBytes(p.nameBuf)
 	p.attrValueBuf = resetRetainedBytes(p.attrValueBuf)
-	p.attrValueEnds = resetRetainedSlice(p.attrValueEnds)
-	p.attrValueRetained = resetRetainedSlice(p.attrValueRetained)
 	p.entityBuf = resetRetainedBytes(p.entityBuf)
 	p.textBuf = resetRetainedBytes(p.textBuf)
 	p.directive = resetRetainedBytes(p.directive)
@@ -841,8 +836,6 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 	}
 	p.startSymbol = p.nameSymbol
 	p.attrValueBuf = p.attrValueBuf[:0]
-	p.attrValueEnds = p.attrValueEnds[:0]
-	p.attrValueRetained = p.attrValueRetained[:0]
 	for {
 		b, hadSpace, err := p.readPastSpace()
 		if err != nil {
@@ -850,7 +843,7 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 		}
 		switch b {
 		case '>':
-			return p.completedStartElement(name, false)
+			return name, false, nil
 		case '/':
 			return p.completeEmptyElement(name)
 		default:
@@ -873,11 +866,6 @@ func (p *parser) readStartAttributeLead(lead startAttributeLead) error {
 	return p.readStartAttribute(lead.first)
 }
 
-func (p *parser) completedStartElement(name xml.Name, selfClosing bool) (xml.Name, bool, error) {
-	p.finishAttrValues()
-	return name, selfClosing, nil
-}
-
 func (p *parser) completeEmptyElement(name xml.Name) (xml.Name, bool, error) {
 	next, err := p.br.readByte()
 	if err != nil {
@@ -886,7 +874,7 @@ func (p *parser) completeEmptyElement(name xml.Name) (xml.Name, bool, error) {
 	if next != '>' {
 		return xml.Name{}, false, fmt.Errorf("expected > after / in empty element tag")
 	}
-	return p.completedStartElement(name, true)
+	return name, true, nil
 }
 
 func (p *parser) readStartAttribute(first byte) error {
@@ -896,10 +884,7 @@ func (p *parser) readStartAttribute(first byte) error {
 	}
 	symbol := p.nameSymbol
 	if len(p.attrs) >= p.maxAttrs {
-		if p.tokenBoundsAttrs {
-			return errXMLTokenLimit
-		}
-		return errXMLAttributeLimit
+		return p.attributeBoundError()
 	}
 	quote, err := p.readAttributeQuote()
 	if err != nil {
@@ -909,14 +894,31 @@ func (p *parser) readStartAttribute(first byte) error {
 		if skipErr := p.readAttributeValue(quote, nil); skipErr != nil {
 			return skipErr
 		}
-		p.recordSkippedAttribute(name, symbol)
+		p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol, skipped: true})
 		return nil
 	}
+	start := len(p.attrValueBuf)
 	if err = p.readAttributeValue(quote, &p.attrValueBuf); err != nil {
 		return err
 	}
-	p.recordRetainedAttribute(name, symbol)
+	end := len(p.attrValueBuf)
+	if uint64(end) > math.MaxUint32 {
+		return errXMLTokenLimit
+	}
+	p.attrs = append(p.attrs, Attr{
+		Name:        name,
+		localSymbol: symbol,
+		rawStart:    uint32(start), //nolint:gosec // start is at most end, which the guard above bounds.
+		rawEnd:      uint32(end),
+	})
 	return nil
+}
+
+func (p *parser) attributeBoundError() error {
+	if p.tokenBoundsAttrs {
+		return errXMLTokenLimit
+	}
+	return errXMLAttributeLimit
 }
 
 func (p *parser) readAttributeQuote() (byte, error) {
@@ -937,53 +939,11 @@ func (p *parser) readAttributeQuote() (byte, error) {
 	return b, nil
 }
 
-func (p *parser) recordRetainedAttribute(name xml.Name, symbol uint32) {
-	p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
-	if p.skipOrdinaryAttrValues {
-		p.attrValueRetained = append(p.attrValueRetained, true)
-	}
-	p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol})
-}
-
-func (p *parser) recordSkippedAttribute(name xml.Name, symbol uint32) {
-	p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
-	p.attrValueRetained = append(p.attrValueRetained, false)
-	p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol, skipped: true})
-}
-
 // IsLexicalXMLSpaceName reports whether name is the lexical xml:space
 // attribute. The parser retains its value even when ordinary values are
 // skipped; the check is valid before namespace expansion.
 func IsLexicalXMLSpaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLPrefix && name.Local == vocab.XMLAttrSpace
-}
-
-func (p *parser) finishAttrValues() {
-	if !p.skipOrdinaryAttrValues {
-		p.finishAllAttrValues()
-		return
-	}
-	p.finishRetainedAttrValues()
-}
-
-func (p *parser) finishAllAttrValues() {
-	start := 0
-	for i := range p.attrs {
-		end := p.attrValueEnds[i]
-		p.attrs[i].raw = p.attrValueBuf[start:end]
-		start = end
-	}
-}
-
-func (p *parser) finishRetainedAttrValues() {
-	start := 0
-	for i := range p.attrs {
-		end := p.attrValueEnds[i]
-		if p.attrValueRetained[i] {
-			p.attrs[i].raw = p.attrValueBuf[start:end]
-		}
-		start = end
-	}
 }
 
 func (p *parser) readEndElement() (EndElement, error) {

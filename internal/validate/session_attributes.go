@@ -247,7 +247,7 @@ func (s *session) validateDeclaredAttributeFast(ctx startContext, plan *declared
 	if !plan.canValidateRaw() || plan.input.DocumentIdentity {
 		return false, nil
 	}
-	if raw, ok := attr.RawValue(); ok {
+	if raw, ok := s.reader.AttrRawValue(attr); ok {
 		typeID := plan.typeID
 		value, err := s.validateSimpleValueBytes(typeID, raw, plan.input, 0)
 		if err != nil {

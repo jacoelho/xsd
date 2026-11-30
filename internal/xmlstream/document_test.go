@@ -527,7 +527,7 @@ func TestReaderSkipsOrdinaryAttributeValuesWhileRetainingNamespaceValues(t *test
 				t.Fatalf("root token = %+v, want start with five attributes", token)
 			}
 			for i, want := range [5]string{"urn:p", "x& é", "", "preserve", ""} {
-				raw, retained := token.Start.Attr[i].RawValue()
+				raw, retained := reader.AttrRawValue(&token.Start.Attr[i])
 				if mode.skip && (i == 1 || i == 4) {
 					if retained || raw != nil {
 						t.Fatalf("ordinary attribute %d = %q, %v, want omitted", i, raw, retained)
@@ -652,7 +652,7 @@ func TestReaderSkipOrdinaryAttrValuesValidatesReferencesAndUTF8(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if raw, ok := tok.Start.Attr[0].RawValue(); ok || raw != nil {
+			if raw, ok := reader.AttrRawValue(&tok.Start.Attr[0]); ok || raw != nil {
 				t.Fatalf("ordinary attribute RawValue() = %q, %v; want no retained value", raw, ok)
 			}
 			handle, _, err := reader.Start()
@@ -681,10 +681,10 @@ func TestReaderSkipOrdinaryAttrValuesRetainsNamespaceInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := mustNextToken(t, &reader)
-	if raw, ok := root.Start.Attr[2].RawValue(); ok || raw != nil {
+	if raw, ok := reader.AttrRawValue(&root.Start.Attr[2]); ok || raw != nil {
 		t.Fatalf("ordinary attribute RawValue() = %q, %v; want no retained value", raw, ok)
 	}
-	if raw, ok := root.Start.Attr[1].RawValue(); !ok || string(raw) != "preserve" {
+	if raw, ok := reader.AttrRawValue(&root.Start.Attr[1]); !ok || string(raw) != "preserve" {
 		t.Fatalf("xml:space RawValue() = %q, %v; want preserve", raw, ok)
 	}
 	rootHandle, _, err := reader.Start()

@@ -23,7 +23,7 @@ func BenchmarkNamespaceAdmissionChurn(b *testing.B) {
 					restoreNamespaceBenchmarkLexicalAttrs(starts, lexicalAttrs)
 					namespaceStack.Reset(depth * 2)
 					for i := range starts {
-						admitted, _, err := namespaceStack.StartStream(&starts[i], &values)
+						admitted, _, err := namespaceStack.StartStream(&starts[i], &values, nil)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -53,7 +53,7 @@ func BenchmarkNamespaceAdmissionAfterWideStart(b *testing.B) {
 				for i := range tc.width {
 					wide.Attr = append(wide.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "wide"})
 				}
-				admitted, _, err := namespaceStack.StartStream(&wide, &values)
+				admitted, _, err := namespaceStack.StartStream(&wide, &values, nil)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -67,7 +67,7 @@ func BenchmarkNamespaceAdmissionAfterWideStart(b *testing.B) {
 			}}
 			b.ReportAllocs()
 			for b.Loop() {
-				admitted, _, err := namespaceStack.StartStream(&narrow, &values)
+				admitted, _, err := namespaceStack.StartStream(&narrow, &values, nil)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -94,7 +94,7 @@ func BenchmarkNamespaceDefaultResolveChurn(b *testing.B) {
 					restoreNamespaceBenchmarkLexicalAttrs(starts, lexicalAttrs)
 					namespaceStack.Reset(depth * 2)
 					for i := range starts {
-						admitted, _, err := namespaceStack.StartStream(&starts[i], &values)
+						admitted, _, err := namespaceStack.StartStream(&starts[i], &values, nil)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -241,7 +241,7 @@ func newScratchOppFixture(b *testing.B, widths []int) *scratchOppFixture {
 		{Name: xml.Name{Space: "xmlns", Local: "p"}, value: scratchOppParentURI},
 		{Name: xml.Name{Space: "xmlns", Local: "q"}, value: scratchOppParentURI},
 	}}
-	parent, name, err := fixture.namespaces.StartStream(&root, &fixture.values)
+	parent, name, err := fixture.namespaces.StartStream(&root, &fixture.values, nil)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func (fixture *scratchOppFixture) run(b *testing.B, verify bool) {
 		event := &fixture.events[i]
 		copy(event.attrs, event.lexical)
 		start := StartElement{Name: xml.Name{Local: "child"}, Attr: event.attrs}
-		admitted, name, err := fixture.namespaces.StartStream(&start, &fixture.values)
+		admitted, name, err := fixture.namespaces.StartStream(&start, &fixture.values, nil)
 		if err != nil {
 			b.Fatal(err)
 		}

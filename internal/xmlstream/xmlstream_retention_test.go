@@ -7,20 +7,16 @@ import (
 )
 
 type parserScratchCaps struct {
-	name         int
-	attrValue    int
-	attrEnds     int
-	attrRetained int
-	attrs        int
+	name      int
+	attrValue int
+	attrs     int
 }
 
 func scratchCaps(p *parser) parserScratchCaps {
 	return parserScratchCaps{
-		name:         cap(p.nameBuf),
-		attrValue:    cap(p.attrValueBuf),
-		attrEnds:     cap(p.attrValueEnds),
-		attrRetained: cap(p.attrValueRetained),
-		attrs:        cap(p.attrs),
+		name:      cap(p.nameBuf),
+		attrValue: cap(p.attrValueBuf),
+		attrs:     cap(p.attrs),
 	}
 }
 
@@ -60,7 +56,7 @@ func TestParserDetachDropsOversizedTokenScratch(t *testing.T) {
 	if caps.name <= maxRetainedBufferCap || caps.attrValue <= maxRetainedBufferCap {
 		t.Fatalf("oversized token scratch capacities = %+v, want byte buffers above %d", caps, maxRetainedBufferCap)
 	}
-	if caps.attrs <= maxRetainedSliceCap || caps.attrEnds <= maxRetainedSliceCap || caps.attrRetained <= maxRetainedSliceCap {
+	if caps.attrs <= maxRetainedSliceCap {
 		t.Fatalf("oversized token slice capacities = %+v, want slices above %d", caps, maxRetainedSliceCap)
 	}
 

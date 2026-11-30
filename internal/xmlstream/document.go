@@ -307,7 +307,7 @@ func (r *Reader) Start() (Handle, xml.Name, error) {
 	if r.limits.MaxDepth > 0 && r.ns.depth()+1 > r.limits.MaxDepth {
 		return Handle{}, xml.Name{}, r.failStart(errXMLDepthLimit)
 	}
-	namespace, element, err := r.ns.StartStream(&r.token.Start, &r.values)
+	namespace, element, err := r.ns.StartStream(&r.token.Start, &r.values, r.parser.attrValueBuf)
 	if err != nil {
 		return Handle{}, xml.Name{}, r.failStart(err)
 	}
@@ -461,7 +461,20 @@ func (r *Reader) Complete() error {
 // attr's token is current. It fails for an ordinary attribute when
 // Config.SkipOrdinaryAttrValues is set. attr must be non-nil.
 func (r *Reader) AttrValue(attr *Attr) (string, error) {
-	return attr.attrValue(&r.values)
+	return attr.attrValue(&r.values, r.parser.attrValueBuf)
+}
+
+// AttrRawValue returns the parser-owned decoded bytes of an attribute of the
+// current token whose value was retained. It reports (nil, false) for a
+// skipped or empty value. The result is valid only while the attribute's
+// token is current and must not be retained; tests/stream_boundary_test.go
+// (TestXMLStreamBorrowedValuesStayEphemeral) guards that boundary. Callers
+// that need the value beyond the token use AttrValue. attr must be non-nil.
+func (r *Reader) AttrRawValue(attr *Attr) ([]byte, bool) {
+	if attr.rawStart == attr.rawEnd {
+		return nil, false
+	}
+	return r.parser.attrValueBuf[attr.rawStart:attr.rawEnd], true
 }
 
 // InternBytes returns a session-owned string for borrowed bytes. Short values

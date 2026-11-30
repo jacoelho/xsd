@@ -19,13 +19,13 @@ func TestNamespaceAdmissionAcrossAttributeFreeChildren(t *testing.T) {
 	for i := range 20 {
 		root.Attr = append(root.Attr, Attr{Name: xml.Name{Space: "p", Local: "a" + strconv.Itoa(i)}, value: "root"})
 	}
-	rootFrame, _, err := ns.StartStream(&root, &values)
+	rootFrame, _, err := ns.StartStream(&root, &values, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for range 8 {
 		child := StartElement{Name: xml.Name{Space: "p", Local: "child"}}
-		childFrame, element, childErr := ns.StartStream(&child, &values)
+		childFrame, element, childErr := ns.StartStream(&child, &values, nil)
 		if childErr != nil {
 			t.Fatal(childErr)
 		}
@@ -41,7 +41,7 @@ func TestNamespaceAdmissionAcrossAttributeFreeChildren(t *testing.T) {
 		for i := range width {
 			sibling.Attr = append(sibling.Attr, Attr{Name: xml.Name{Space: "p", Local: "a" + strconv.Itoa(i)}, value: "sibling"})
 		}
-		siblingFrame, element, err := ns.StartStream(&sibling, &values)
+		siblingFrame, element, err := ns.StartStream(&sibling, &values, nil)
 		if err != nil {
 			t.Fatalf("reusing %d expanded names: %v", width, err)
 		}
@@ -82,7 +82,7 @@ func TestResetClearsTheBindingsOfAFailedWideAdmission(t *testing.T) {
 				{Name: xml.Name{Space: "xmlns", Local: "p"}, value: "urn:parent"},
 				{Name: xml.Name{Space: "xmlns", Local: "q"}, value: "urn:parent"},
 			}}
-			if _, _, err := ns.StartStream(&root, &values); err != nil {
+			if _, _, err := ns.StartStream(&root, &values, nil); err != nil {
 				t.Fatal(err)
 			}
 			failed := StartElement{Name: xml.Name{Space: "p", Local: "failed"}, Attr: []Attr{
@@ -93,7 +93,7 @@ func TestResetClearsTheBindingsOfAFailedWideAdmission(t *testing.T) {
 				failed.Attr = append(failed.Attr, Attr{Name: xml.Name{Space: "p", Local: "a" + strconv.Itoa(i)}, value: "partial"})
 			}
 			failed.Attr = append(failed.Attr, test.tail...)
-			if _, _, err := ns.StartStream(&failed, &values); err == nil || err.Error() != test.wantError {
+			if _, _, err := ns.StartStream(&failed, &values, nil); err == nil || err.Error() != test.wantError {
 				t.Fatalf("admission error = %v, want %q", err, test.wantError)
 			}
 			ns.Reset(defaultMaxRetained)
@@ -103,7 +103,7 @@ func TestResetClearsTheBindingsOfAFailedWideAdmission(t *testing.T) {
 				}
 			}
 			fresh := StartElement{Name: xml.Name{Local: "fresh"}, Attr: []Attr{{Name: xml.Name{Local: "dup"}, value: "only"}}}
-			if _, element, err := ns.StartStream(&fresh, &values); err != nil || element != (xml.Name{Local: "fresh"}) {
+			if _, element, err := ns.StartStream(&fresh, &values, nil); err != nil || element != (xml.Name{Local: "fresh"}) {
 				t.Fatalf("admission after Reset = %+v, %v", element, err)
 			}
 		})
@@ -117,7 +117,7 @@ func TestNarrowStartIgnoresNamesLeftInTheWideAttributeSet(t *testing.T) {
 	for i := range 17 {
 		wide.Attr = append(wide.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "wide"})
 	}
-	wideFrame, _, err := ns.StartStream(&wide, &values)
+	wideFrame, _, err := ns.StartStream(&wide, &values, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestNarrowStartIgnoresNamesLeftInTheWideAttributeSet(t *testing.T) {
 		{Name: xml.Name{Local: "a0"}, value: "narrow"},
 		{Name: xml.Name{Local: "a1"}, value: "narrow"},
 	}}
-	if _, _, err := ns.StartStream(&narrow, &values); err != nil {
+	if _, _, err := ns.StartStream(&narrow, &values, nil); err != nil {
 		t.Fatalf("narrow start after a wide one = %v, want admission", err)
 	}
 }
@@ -144,7 +144,7 @@ func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
 				for i := range width {
 					start.Attr = append(start.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "before"})
 				}
-				admitted, _, err := ns.StartStream(&start, &values)
+				admitted, _, err := ns.StartStream(&start, &values, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -160,7 +160,7 @@ func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
 			for i := range 17 {
 				start.Attr = append(start.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "after"})
 			}
-			reuseFrame, element, err := ns.StartStream(&start, &values)
+			reuseFrame, element, err := ns.StartStream(&start, &values, nil)
 			if err != nil || element != (xml.Name{Local: "e"}) {
 				t.Fatalf("valid admission after retention reset = %+v / %v", element, err)
 			}
@@ -176,7 +176,7 @@ func TestNamespaceAdmissionRetentionAfterEmptyStarts(t *testing.T) {
 				{Name: xml.Name{Local: "a0"}, value: "first"},
 				{Name: xml.Name{Local: "a0"}, value: "second"},
 			}}
-			if _, _, err := ns.StartStream(&duplicate, &values); err == nil || err.Error() != `duplicate attribute "a0"` {
+			if _, _, err := ns.StartStream(&duplicate, &values, nil); err == nil || err.Error() != `duplicate attribute "a0"` {
 				t.Fatalf("duplicate after Reset = %v", err)
 			}
 		})

@@ -255,7 +255,7 @@ func (d *parserBenchmarkDigest) addToken(token Token, reader *Reader, attributeM
 	for i := range token.Start.Attr {
 		attr := &token.Start.Attr[i]
 		d.addName(attr.Name)
-		if raw, ok := attr.RawValue(); ok && attributeMode == parserBenchmarkRawAttributes {
+		if raw, ok := reader.AttrRawValue(attr); ok && attributeMode == parserBenchmarkRawAttributes {
 			d.addBytes(raw)
 			continue
 		}
@@ -269,7 +269,7 @@ func (s *parserBenchmarkSample) addToken(token Token, reader *Reader, attributeM
 	s.tokens++
 	s.payload += len(token.Data) + len(token.Start.Name.Space) + len(token.Start.Name.Local)
 	for i := range token.Start.Attr {
-		if raw, ok := token.Start.Attr[i].RawValue(); ok && attributeMode == parserBenchmarkRawAttributes {
+		if raw, ok := reader.AttrRawValue(&token.Start.Attr[i]); ok && attributeMode == parserBenchmarkRawAttributes {
 			s.payload += len(raw)
 			continue
 		}

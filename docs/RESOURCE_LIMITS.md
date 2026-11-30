@@ -334,7 +334,7 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | `MaxInstanceDepth` | `256` | Max nested XML elements. |
 | `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. `MaxInstanceTokenBytes` bounds them too, at 23,831 with its default, so a higher value here needs a higher token limit. |
 | `MaxInstanceTextBytes` | `4 MiB` | Max retained character data bytes. |
-| `MaxInstanceTokenBytes` | `4 MiB` | Max parser-owned bytes for one XML token, including retained payload and active construction scratch. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxInstanceTokenBytes`/176 exceeds this limit, whatever `MaxInstanceAttributes` allows. |
+| `MaxInstanceTokenBytes` | `4 MiB` | Max parser-owned bytes for one XML token, including retained payload and active construction scratch. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxInstanceTokenBytes`/176 exceeds this limit, whatever `MaxInstanceAttributes` allows. The decoded attribute values of one start tag are bounded at 4 GiB as well, which only a limit above 4 GiB can reach. |
 | `MaxInstanceBytes` | `64 MiB` | Max aggregate raw XML bytes read, including a UTF-8 BOM and XML declaration. |
 | `MaxInstanceValueWork` | `4_194_502_132_335` | Max cumulative lexical work per simple-value evaluation. Independent of schema compilation limits. |
 | `MaxInstancePatternWork` | `536_870_912` | Max regular-expression matching work per simple value, across all pattern facets, list items and union members. |

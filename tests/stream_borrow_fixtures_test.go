@@ -31,18 +31,18 @@ func implicitInterface(tok *xmlstream.Token) {
  var value any = tok
  global = value // want global store
 }
-func rawValue(attr *xmlstream.Attr) {
- raw, ok := attr.RawValue()
+func rawValue(reader *xmlstream.Reader, attr *xmlstream.Attr) {
+ raw, ok := reader.AttrRawValue(attr)
  state.flag = ok
  state.data = raw // want field store
 }
-func rawMethodExpression(attr *xmlstream.Attr) {
- raw, _ := (*xmlstream.Attr).RawValue(attr)
+func rawMethodExpression(reader *xmlstream.Reader, attr *xmlstream.Attr) {
+ raw, _ := (*xmlstream.Reader).AttrRawValue(reader, attr)
  state.data = raw // want field store
 }
-func rawMethodAlias(attr *xmlstream.Attr) {
- method := attr.RawValue
- raw, _ := method()
+func rawMethodAlias(reader *xmlstream.Reader, attr *xmlstream.Attr) {
+ method := reader.AttrRawValue
+ raw, _ := method(attr)
  state.data = raw // want field store
 }
 func tupleAssignment(tok *xmlstream.Token) {
@@ -52,8 +52,8 @@ func tupleAssignment(tok *xmlstream.Token) {
  state.count = scalar
  state.data = raw // want field store
 }
-func tupleDeclaration(attr *xmlstream.Attr) {
- var raw, ok = attr.RawValue()
+func tupleDeclaration(reader *xmlstream.Reader, attr *xmlstream.Attr) {
+ var raw, ok = reader.AttrRawValue(attr)
  state.flag = ok
  state.data = raw // want field store
 }
@@ -97,12 +97,14 @@ func delayedArgument(tok *xmlstream.Token) {
  go consume(tok.Data) // want delayed call
  defer consume(any(tok)) // want delayed call
 }
-func delayedReceiver(attr *xmlstream.Attr) {
- defer attr.RawValue() // want delayed call
+func delayedReceiver(reader *xmlstream.Reader, attr *xmlstream.Attr) {
+ defer reader.AttrRawValue( // want delayed call
+  attr) // want delayed call
 }
-func delayedMethod(attr *xmlstream.Attr) {
- method := attr.RawValue
- go method() // want delayed call
+func delayedMethod(reader *xmlstream.Reader, attr *xmlstream.Attr) {
+ method := reader.AttrRawValue
+ go method( // want delayed call
+  attr) // want delayed call
 }
 func delayedClosure(tok *xmlstream.Token) {
  raw := tok.Data

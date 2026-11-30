@@ -13,7 +13,7 @@ func TestNamespaceMatchEndRestoresShadowedBinding(t *testing.T) {
 		Name: xml.Name{Space: "p", Local: "root"},
 		Attr: []Attr{{Name: xml.Name{Space: "xmlns", Local: "p"}, value: "urn:root"}},
 	}
-	rootFrame, root, err := namespaceStack.StartStream(&rootStart, &values)
+	rootFrame, root, err := namespaceStack.StartStream(&rootStart, &values, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestNamespaceMatchEndRestoresShadowedBinding(t *testing.T) {
 		Name: xml.Name{Space: "p", Local: "child"},
 		Attr: []Attr{{Name: xml.Name{Space: "xmlns", Local: "p"}, value: "urn:child"}},
 	}
-	childFrame, child, err := namespaceStack.StartStream(&childStart, &values)
+	childFrame, child, err := namespaceStack.StartStream(&childStart, &values, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestNamespaceMatchEndRetryAfterMismatch(t *testing.T) {
 	var namespaceStack stack
 	var values cache
 	start := StartElement{Name: xml.Name{Local: "root"}}
-	frame, _, err := namespaceStack.StartStream(&start, &values)
+	frame, _, err := namespaceStack.StartStream(&start, &values, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestNamespaceDefaultLookupUsesShadowAndRollback(t *testing.T) {
 		Name: xml.Name{Local: "root"},
 		Attr: []Attr{{Name: xml.Name{Local: "xmlns"}, value: "urn:root"}},
 	}
-	rootFrame, root, err := namespaceStack.StartStream(&rootStart, &values)
+	rootFrame, root, err := namespaceStack.StartStream(&rootStart, &values, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestNamespaceDefaultLookupUsesShadowAndRollback(t *testing.T) {
 		Name: xml.Name{Local: "child"},
 		Attr: []Attr{{Name: xml.Name{Local: "xmlns"}, value: "urn:child"}},
 	}
-	childFrame, child, err := namespaceStack.StartStream(&childStart, &values)
+	childFrame, child, err := namespaceStack.StartStream(&childStart, &values, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

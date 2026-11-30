@@ -108,7 +108,7 @@ func lexicalOf(name xml.Name) lexicalName {
 // A failed admission leaves the bindings it appended and the names it
 // expanded: the document has ended, and the Reader that owns the stack
 // accepts only Reset and Detach, which clear both.
-func (s *stack) StartStream(start *StartElement, values *cache) (frame, xml.Name, error) {
+func (s *stack) StartStream(start *StartElement, values *cache, raw []byte) (frame, xml.Name, error) {
 	lexical := lexicalOf(start.Name)
 	mark := len(s.bindings)
 	attrs := start.Attr
@@ -116,7 +116,7 @@ func (s *stack) StartStream(start *StartElement, values *cache) (frame, xml.Name
 		if !isLexicalNamespaceName(attrs[i].Name) {
 			continue
 		}
-		if err := s.appendStreamBinding(&attrs[i], values); err != nil {
+		if err := s.appendStreamBinding(&attrs[i], values, raw); err != nil {
 			return frame{}, xml.Name{}, err
 		}
 	}
@@ -151,8 +151,8 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 	return nil
 }
 
-func (s *stack) appendStreamBinding(attr *Attr, values *cache) error {
-	value, err := attr.attrValue(values)
+func (s *stack) appendStreamBinding(attr *Attr, values *cache, raw []byte) error {
+	value, err := attr.attrValue(values, raw)
 	if err != nil {
 		return err
 	}

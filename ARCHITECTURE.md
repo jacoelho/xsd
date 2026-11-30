@@ -882,8 +882,10 @@ instance validation, and formatting share one `Reader` contract:
   owned string while the attribute's token is current. A value skipped by
   `Config.SkipOrdinaryAttrValues` fails instead of
   reading as empty.
-  `Attr.RawValue` is a borrowed, current-token-only view guarded by
-  `tests/stream_boundary_test.go`.
+  `Reader.AttrRawValue` is a borrowed, current-token-only view guarded by
+  `tests/stream_boundary_test.go`. An `Attr` holds its raw value as two
+  32-bit offsets into the tokenizer's value buffer, so the decoded attribute
+  values of one start tag are bounded at 4 GiB whatever the token limit.
 - One mode, `CommentPIMode`, decides what a reader does with comments and
   processing instructions, chosen per consumer: validation uses
   `CommentPISkip`, schema parsing `CommentPICharge`, formatting

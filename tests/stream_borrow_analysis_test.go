@@ -277,6 +277,9 @@ func (g *borrowGraph) expression(expression ast.Expr, result int) int {
 		if g.info.Selections[expression] != nil {
 			link(expression.X)
 		}
+		if isAttrRawValue(g.info.ObjectOf(expression.Sel)) {
+			g.nodes[id].borrowed = true
+		}
 	case *ast.IndexExpr:
 		link(expression.X)
 	case *ast.SliceExpr:
@@ -353,14 +356,13 @@ func (g *borrowGraph) call(call *ast.CallExpr, result, id int) {
 		}
 		return
 	}
-	if fn, ok := function.(*types.Func); ok {
-		if fn.Pkg() != nil && fn.Pkg().Path() == xmlStreamImport && fn.Name() == "RawValue" {
-			signature, ok := fn.Type().(*types.Signature)
-			if ok && signature.Recv() != nil && isXMLStreamAttr(signature.Recv().Type()) && result == 0 {
-				g.nodes[id].borrowed = true
-			}
-			return
+	if isAttrRawValue(function) {
+		if result == 0 {
+			g.nodes[id].borrowed = true
 		}
+		return
+	}
+	if fn, ok := function.(*types.Func); ok {
 		if fn.Pkg() != nil && fn.Name() == "Clone" && (fn.Pkg().Path() == "bytes" || fn.Pkg().Path() == "slices") {
 			if !isByteSlice(g.info.TypeOf(call)) {
 				link(call.Args[0])
@@ -387,12 +389,25 @@ func borrowCalledObject(info *types.Info, expression ast.Expr) types.Object {
 	return nil
 }
 
-func isXMLStreamAttr(typ types.Type) bool {
-	if pointer, ok := types.Unalias(typ).(*types.Pointer); ok {
+// isAttrRawValue reports whether object is the Reader method whose first
+// result borrows the current token's storage. A value of that method yields
+// the same view when called, so the method value is itself a borrowed
+// reference.
+func isAttrRawValue(object types.Object) bool {
+	fn, ok := object.(*types.Func)
+	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != xmlStreamImport || fn.Name() != "AttrRawValue" {
+		return false
+	}
+	signature, ok := fn.Type().(*types.Signature)
+	if !ok || signature.Recv() == nil {
+		return false
+	}
+	typ := signature.Recv().Type()
+	if pointer, isPointer := types.Unalias(typ).(*types.Pointer); isPointer {
 		typ = pointer.Elem()
 	}
 	named, ok := types.Unalias(typ).(*types.Named)
-	return ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == xmlStreamImport && named.Obj().Name() == "Attr"
+	return ok && named.Obj().Name() == "Reader"
 }
 
 func isByteSlice(typ types.Type) bool {
