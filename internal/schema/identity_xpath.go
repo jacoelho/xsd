@@ -85,27 +85,27 @@ const (
 )
 
 // internIdentityName interns the names of syntax into names.
-func internIdentityName(names *nameTable, syntax identityNameSyntax) (IdentityStep, error) {
+func internIdentityName(names *nameTable, syntax identityNameSyntax) (identityStep, error) {
 	interner := newNameInterner(names)
 	switch syntax.kind {
 	case identityNameNamespace:
 		ns, err := interner.InternNamespace(syntax.namespace)
 		if err != nil {
-			return IdentityStep{}, err
+			return identityStep{}, err
 		}
-		return IdentityStep{Name: QName{Namespace: ns, Local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}, nil
+		return identityStep{Name: QName{Namespace: ns, Local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}, nil
 	case identityNameQName:
 		q, err := interner.InternQName(syntax.namespace, syntax.local)
 		if err != nil {
-			return IdentityStep{}, err
+			return identityStep{}, err
 		}
-		return IdentityStep{Name: q}, nil
+		return identityStep{Name: q}, nil
 	case identityNameAny:
-		return IdentityStep{Name: noQName(), Wildcard: true}, nil
+		return identityStep{Name: noQName(), Wildcard: true}, nil
 	case identityNameInvalid, identityBranch:
-		return IdentityStep{}, xsderrors.InternalInvariant("identity XPath item is not a name test", nil)
+		return identityStep{}, xsderrors.InternalInvariant("identity XPath item is not a name test", nil)
 	default:
-		return IdentityStep{}, xsderrors.InternalInvariant("unknown identity XPath name test kind", nil)
+		return identityStep{}, xsderrors.InternalInvariant("unknown identity XPath name test kind", nil)
 	}
 }
 
@@ -210,11 +210,11 @@ func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, 
 }
 
 // internIdentitySteps interns the element step name tests names into table.
-func internIdentitySteps(table *nameTable, names []identityNameSyntax) ([]IdentityStep, error) {
+func internIdentitySteps(table *nameTable, names []identityNameSyntax) ([]identityStep, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
-	steps := make([]IdentityStep, len(names))
+	steps := make([]identityStep, len(names))
 	for i, name := range names {
 		step, err := internIdentityName(table, name)
 		if err != nil {

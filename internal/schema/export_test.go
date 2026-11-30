@@ -139,6 +139,21 @@ func FreezeCompilerRuntimeForTest(c *Compiler) (*Schema, error) {
 	return c.publishSchema()
 }
 
+// StepNamesForTest returns the names of the path's element steps in order.
+func (p IdentityPathProgramRead) StepNamesForTest() []QName {
+	names := make([]QName, len(p.steps))
+	for i, step := range p.steps {
+		names[i] = step.Name
+	}
+	return names
+}
+
+// DescendantForTest reports whether the path matches below its base at any
+// depth.
+func (p IdentityPathProgramRead) DescendantForTest() bool {
+	return p.descendant
+}
+
 // PublishedContentModelCountForTest reports how many content models
 // publication retained.
 func (rt *Schema) PublishedContentModelCountForTest() int {
@@ -176,6 +191,7 @@ type (
 	ElementDecl       = elementDecl
 	IdentityField     = identityField
 	IdentityFieldPath = identityFieldPath
+	IdentityStep      = identityStep
 	ModelKind         = modelKind
 	NameTable         = nameTable
 	NamespaceID       = namespaceID
@@ -185,6 +201,7 @@ type (
 	SimpleType        = simpleType
 	ValueConstraint   = valueConstraint
 	Wildcard          = wildcardRuntime
+	WildcardMode      = wildcardMode
 )
 
 var (

@@ -17,7 +17,7 @@ func TestAdmittedWildcardDenotesItsNamespaces(t *testing.T) {
 		absent     bool
 		target     string
 		process    ProcessContents
-		wantMode   WildcardMode
+		wantMode   wildcardMode
 		wantNS     []string
 		wantOther  string
 		wantNoName bool

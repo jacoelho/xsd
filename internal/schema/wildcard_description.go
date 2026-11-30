@@ -6,31 +6,31 @@ import "github.com/jacoelho/xsd/internal/diagnostictext"
 // It is the one wording of a wildcard's namespace constraint in schema and
 // instance diagnostics; in a list the absent namespace is written "".
 func (e ContentExpectation) WildcardDescription() string {
-	switch e.WildcardMode {
+	switch e.wildcardMode {
 	case wildcardAny:
 		return "any element"
 	case wildcardOther:
-		return "an element in a non-empty namespace other than " + diagnostictext.Quote(e.ExcludedNamespace)
+		return "an element in a non-empty namespace other than " + diagnostictext.Quote(e.excludedNamespace)
 	case wildcardList:
-		if len(e.Namespaces) == 1 && e.Namespaces[0] == "" && !e.MoreNamespaces {
+		if len(e.namespaces) == 1 && e.namespaces[0] == "" && !e.moreNamespaces {
 			return "an element with no namespace"
 		}
-		if e.MoreNamespaces {
-			return "an element in namespace " + diagnostictext.QuoteTruncatedList(e.Namespaces)
+		if e.moreNamespaces {
+			return "an element in namespace " + diagnostictext.QuoteTruncatedList(e.namespaces)
 		}
-		return "an element in namespace " + diagnostictext.QuoteList(e.Namespaces)
+		return "an element in namespace " + diagnostictext.QuoteList(e.namespaces)
 	default:
 		return "an element matching the namespace wildcard"
 	}
 }
 
 func wildcardExpectation(names *nameTable, wildcard wildcardRuntime) ContentExpectation {
-	expectation := ContentExpectation{IsWildcard: true, WildcardMode: wildcard.Mode}
+	expectation := ContentExpectation{IsWildcard: true, wildcardMode: wildcard.Mode}
 	switch wildcard.Mode {
 	case wildcardOther:
-		expectation.ExcludedNamespace = names.Namespace(wildcard.OtherThan)
+		expectation.excludedNamespace = names.Namespace(wildcard.OtherThan)
 	case wildcardList:
-		expectation.Namespaces, expectation.MoreNamespaces = firstNamespacesInTextOrder(names, wildcard.Namespaces)
+		expectation.namespaces, expectation.moreNamespaces = firstNamespacesInTextOrder(names, wildcard.Namespaces)
 	case wildcardAny:
 	}
 	return expectation

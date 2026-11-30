@@ -127,7 +127,7 @@ func validIdentityFieldPath(names *nameTable, path identityFieldPath) bool {
 	return validIdentitySteps(names, path.Steps)
 }
 
-func validIdentitySteps(names *nameTable, steps []IdentityStep) bool {
+func validIdentitySteps(names *nameTable, steps []identityStep) bool {
 	for _, step := range steps {
 		if !validIdentityStep(names, step) {
 			return false
@@ -136,7 +136,7 @@ func validIdentitySteps(names *nameTable, steps []IdentityStep) bool {
 	return true
 }
 
-func validIdentityStep(names *nameTable, step IdentityStep) bool {
+func validIdentityStep(names *nameTable, step identityStep) bool {
 	if !step.Wildcard {
 		return !step.NamespaceSet && names.ValidQName(step.Name)
 	}

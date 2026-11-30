@@ -49,8 +49,8 @@ func TestIdentityAttributeFieldBaseDepthsAreSound(t *testing.T) {
 			dispatch := rt.IdentityDispatch()
 			descendant, mostSteps := false, 0
 			for _, path := range paths {
-				descendant = descendant || path.Descendant()
-				mostSteps = max(mostSteps, path.StepCount())
+				descendant = descendant || path.DescendantForTest()
+				mostSteps = max(mostSteps, len(path.StepNamesForTest()))
 			}
 			for depth := range maxDepth + 1 {
 				lowest, highest := -1, -1

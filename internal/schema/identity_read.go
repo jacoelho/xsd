@@ -41,10 +41,10 @@ func (r IdentityConstraintIDs) IsSubsetOf(base IdentityConstraintIDs) bool {
 //
 //nolint:recvcheck // Matches avoids copying this immutable program on the hot validation path; accessors remain value reads.
 type IdentityPathProgramRead struct {
-	steps []IdentityStep
+	steps []identityStep
 	// attribute is the name test of the attribute a field path ends in when
 	// attributePath is set.
-	attribute     IdentityStep
+	attribute     identityStep
 	descendant    bool
 	attributePath bool
 }
@@ -65,30 +65,13 @@ func identityFieldPathProgramRead(path identityFieldPath) IdentityPathProgramRea
 	}
 }
 
-// StepCount returns the number of element steps in the path.
-func (p IdentityPathProgramRead) StepCount() int {
-	return len(p.steps)
-}
-
-// Step returns one path step.
-func (p IdentityPathProgramRead) Step(index int) (IdentityStep, bool) {
-	if index < 0 || index >= len(p.steps) {
-		return IdentityStep{}, false
+// finalStep returns the terminal element step when the path has one.
+func (p IdentityPathProgramRead) finalStep() (identityStep, bool) {
+	if len(p.steps) == 0 {
+		return identityStep{}, false
 	}
-	return p.steps[index], true
+	return p.steps[len(p.steps)-1], true
 }
-
-// FinalStep returns the terminal element step when the path has one.
-func (p IdentityPathProgramRead) FinalStep() (IdentityStep, bool) {
-	count := p.StepCount()
-	if count == 0 {
-		return IdentityStep{}, false
-	}
-	return p.Step(count - 1)
-}
-
-// Descendant reports whether the path uses descendant matching.
-func (p IdentityPathProgramRead) Descendant() bool { return p.descendant }
 
 // Self reports whether the path selects the current node. Self is derived from
 // the path shape, so "." and "./." have one representation: a non-descendant
@@ -111,9 +94,9 @@ func (p *IdentityPathProgramRead) Matches(
 	var rel []RuntimeName
 	var ok bool
 	if p.descendant {
-		rel, ok = identityDescendantPath(namePath, baseDepth, currentDepth, p.StepCount())
+		rel, ok = identityDescendantPath(namePath, baseDepth, currentDepth, len(p.steps))
 	} else {
-		rel, ok = identityDirectPath(namePath, baseDepth, currentDepth, p.StepCount())
+		rel, ok = identityDirectPath(namePath, baseDepth, currentDepth, len(p.steps))
 	}
 	if !ok {
 		return false
@@ -157,7 +140,7 @@ func (p IdentityPathProgramRead) UnknownAttributeMatches(rt *Schema, ns string) 
 	return p.attributePath && p.attribute.matchesUninterned(rt, ns)
 }
 
-func identityProgramStepMatches(rt *Schema, name RuntimeName, step IdentityStep) bool {
+func identityProgramStepMatches(rt *Schema, name RuntimeName, step identityStep) bool {
 	if name.known {
 		return step.matchesName(name.name)
 	}
@@ -306,7 +289,7 @@ type identityDispatchIndex[B any] struct {
 	any       []B
 }
 
-func (index *identityDispatchIndex[B]) add(step IdentityStep, branch B, names nameReadView) {
+func (index *identityDispatchIndex[B]) add(step identityStep, branch B, names nameReadView) {
 	if !step.Wildcard {
 		if index.exact == nil {
 			index.exact = make(map[QName][]B)
@@ -349,12 +332,12 @@ type identityAttributeFieldSteps struct {
 }
 
 func (s *identityAttributeFieldSteps) include(path IdentityPathProgramRead) {
-	steps := path.StepCount()
+	steps := len(path.steps)
 	if !s.present || steps < s.fewest {
 		s.fewest = steps
 	}
 	s.present = true
-	if path.Descendant() {
+	if path.descendant {
 		s.descendant = true
 		return
 	}
@@ -488,7 +471,7 @@ func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint Ide
 			continue
 		}
 		branch := IdentitySelectorDispatchRead{path: path, constraint: constraint}
-		if step, ok := path.FinalStep(); ok {
+		if step, ok := path.finalStep(); ok {
 			d.selectors.add(step, branch, names)
 		} else {
 			d.selectors.any = append(d.selectors.any, branch)
@@ -500,7 +483,7 @@ func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint Identi
 	for _, field := range fields {
 		for _, path := range field.paths {
 			branch := IdentityFieldDispatchRead{path: path, field: field.field, constraint: constraint}
-			if step, ok := path.FinalStep(); ok {
+			if step, ok := path.finalStep(); ok {
 				d.elements.add(step, branch, names)
 			} else {
 				d.elementSelf = append(d.elementSelf, branch)

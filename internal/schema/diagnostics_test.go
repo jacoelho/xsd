@@ -135,12 +135,12 @@ func TestContentExpectationsCopyOnlyTheDisplayedWildcardNamespaces(t *testing.T)
 
 	expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
 	wildcard, ok := expected.At(0)
-	if !valid || expected.Len() != 1 || !ok || !wildcard.IsWildcard || !wildcard.MoreNamespaces {
+	if !valid || expected.Len() != 1 || !ok || !wildcard.IsWildcard || !wildcard.moreNamespaces {
 		t.Fatalf("ExpectedContent() = %+v, valid %v; want one truncated wildcard", expected, valid)
 	}
 	want := []string{"urn:100000", "urn:100001", "urn:100002", "urn:100003", "urn:100004", "urn:100005", "urn:100006", "urn:100007"}
-	if !slices.Equal(wildcard.Namespaces, want) || cap(wildcard.Namespaces) != len(want) {
-		t.Fatalf("wildcard namespaces = %q (cap %d), want %q with no spare capacity", wildcard.Namespaces, cap(wildcard.Namespaces), want)
+	if !slices.Equal(wildcard.namespaces, want) || cap(wildcard.namespaces) != len(want) {
+		t.Fatalf("wildcard namespaces = %q (cap %d), want %q with no spare capacity", wildcard.namespaces, cap(wildcard.namespaces), want)
 	}
 	if allocs := testing.AllocsPerRun(10, func() { rt.ExpectedContent(state, &scratch, ExpectedNextChild) }); allocs != 1 {
 		t.Fatalf("ExpectedContent() over %d namespaces allocated %v times, want 1 copy of the displayed namespaces", count, allocs)
@@ -152,10 +152,10 @@ func TestContentExpectationsListAnAlternativeOnceHoweverManyParticlesRenderIt(t 
 
 	var projection contentExpectationProjection
 	for range 8 {
-		projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardAny})
+		projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardAny})
 	}
-	projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardList, Namespaces: []string{"urn:t"}})
-	projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardList, Namespaces: []string{"urn:t"}})
+	projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardList, namespaces: []string{"urn:t"}})
+	projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardList, namespaces: []string{"urn:t"}})
 	projection.add(ContentExpectation{Name: ExpandedName{Local: "last"}})
 	projection.add(ContentExpectation{Name: ExpandedName{Local: "last"}})
 
@@ -163,10 +163,10 @@ func TestContentExpectationsListAnAlternativeOnceHoweverManyParticlesRenderIt(t 
 	if got.Len() != 3 || got.More {
 		t.Fatalf("result = %+v, want the any wildcard, the urn:t wildcard and last, each once, with nothing more", got)
 	}
-	if first, _ := got.At(0); !first.IsWildcard || first.WildcardMode != wildcardAny {
+	if first, _ := got.At(0); !first.IsWildcard || first.wildcardMode != wildcardAny {
 		t.Fatalf("first alternative = %+v, want the any wildcard", first)
 	}
-	if second, _ := got.At(1); !second.IsWildcard || !slices.Equal(second.Namespaces, []string{"urn:t"}) {
+	if second, _ := got.At(1); !second.IsWildcard || !slices.Equal(second.namespaces, []string{"urn:t"}) {
 		t.Fatalf("second alternative = %+v, want the urn:t wildcard", second)
 	}
 	if third, _ := got.At(2); third.IsWildcard || third.Name.Local != "last" {

@@ -25,7 +25,7 @@ type wildcardNamespaceSyntax struct {
 	// members is the admitted list when mode is wildcardList: each field is
 	// ##local, ##targetNamespace or a namespace name.
 	members string
-	mode    WildcardMode
+	mode    wildcardMode
 }
 
 // parseWildcardNamespaceSyntax parses a wildcard namespace attribute: ##any

@@ -47,7 +47,7 @@ func TestParseIdentityFieldPaths(t *testing.T) {
 	if !identityFieldPathProgramRead(paths[0]).Self() || paths[0].Attribute != noIdentityStep() {
 		t.Fatalf("first field path = %#v, want self", paths[0])
 	}
-	if !paths[1].Attr || paths[1].Attribute != (IdentityStep{Name: xpaths.qname(t, "urn:p", "ref")}) || len(paths[1].Steps) != 1 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") {
+	if !paths[1].Attr || paths[1].Attribute != (identityStep{Name: xpaths.qname(t, "urn:p", "ref")}) || len(paths[1].Steps) != 1 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") {
 		t.Fatalf("second field path = %#v, want row/@p:ref", paths[1])
 	}
 	if !paths[2].Attr || paths[2].Attribute != namespaceNameTest(xpaths.namespace(t, "urn:p")) {
@@ -126,7 +126,7 @@ func TestParseIdentityPathShapes(t *testing.T) {
 		}
 		wantAttribute := noIdentityStep()
 		if tt.attr {
-			wantAttribute = IdentityStep{Name: xpaths.qname(t, "", "id")}
+			wantAttribute = identityStep{Name: xpaths.qname(t, "", "id")}
 		}
 		if path.Attribute != wantAttribute {
 			t.Fatalf("ParseIdentityFieldPaths(%q) attribute = %v, want %v", tt.xpath, path.Attribute, wantAttribute)
@@ -406,7 +406,7 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 		if got := selectorPaths[1]; !got.Descendant || len(got.Steps) != 1 || got.Steps[0].Name != name("", "cell") {
 			t.Fatalf("selector path 1 = %#v, want .//cell in no namespace despite the default and target namespaces", got)
 		}
-		if got := codePaths[0]; !got.Attr || got.Attribute != (IdentityStep{Name: name("urn:outer", "id")}) || len(got.Steps) != 1 || got.Steps[0].Name != name("urn:outer", "code") {
+		if got := codePaths[0]; !got.Attr || got.Attribute != (identityStep{Name: name("urn:outer", "id")}) || len(got.Steps) != 1 || got.Steps[0].Name != name("urn:outer", "code") {
 			t.Fatalf("first field path = %#v, want {urn:outer}code/@{urn:outer}id", got)
 		}
 		if got := wildcardPaths[0]; !got.Attr || got.Attribute != namespaceNameTest(outer) {
@@ -518,7 +518,7 @@ func TestIdentityPathsRetainCapacityForAcceptedStepsNotForSeparators(t *testing.
 	if len(fields) != 1 || cap(fields) > factor {
 		t.Fatalf("field paths len %d cap %d, want 1 path and capacity at most %d", len(fields), cap(fields), factor)
 	}
-	if steps := fields[0].Steps; len(steps) != 1 || steps[0].Name != xpaths.qname(t, "", "a") || cap(steps) > factor || fields[0].Attribute != (IdentityStep{Name: xpaths.qname(t, "", "b")}) {
+	if steps := fields[0].Steps; len(steps) != 1 || steps[0].Name != xpaths.qname(t, "", "a") || cap(steps) > factor || fields[0].Attribute != (identityStep{Name: xpaths.qname(t, "", "b")}) {
 		t.Fatalf("field path = %+v (steps cap %d), want a/@b with step capacity at most %d", fields[0], cap(steps), factor)
 	}
 }

@@ -83,14 +83,13 @@ func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
 }
 
 // ContentExpectation is one currently admissible particle's diagnostic facts.
-// Namespace slices are bounded, owned copies and may be changed by the caller.
 type ContentExpectation struct {
 	Name              ExpandedName
-	ExcludedNamespace string
-	Namespaces        []string
-	WildcardMode      WildcardMode
+	excludedNamespace string
+	namespaces        []string
+	wildcardMode      wildcardMode
 	IsWildcard        bool
-	MoreNamespaces    bool
+	moreNamespaces    bool
 }
 
 // ContentExpectations is a bounded error-only projection of the authoritative
@@ -175,7 +174,7 @@ func (p *contentExpectationProjection) result() ContentExpectations {
 		More: p.more || p.wildcards.dropped || p.elements.dropped || wildcards < p.wildcards.count || elements < p.elements.count,
 	}
 	for _, item := range p.wildcards.values[:wildcards] {
-		item.Namespaces = slices.Clone(item.Namespaces)
+		item.namespaces = slices.Clone(item.namespaces)
 		out.values[out.count] = item
 		out.count++
 	}
@@ -214,7 +213,7 @@ func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, p
 	case compiledModelEmpty:
 		return result, true
 	case compiledModelAny:
-		projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardAny})
+		projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardAny})
 		return projection.result(), true
 	case compiledModelAll:
 		valid = projection.allContent(model, scratch, purpose)
@@ -301,10 +300,10 @@ func (p *contentExpectationProjection) add(item ContentExpectation) {
 func compareContentExpectation(a, b ContentExpectation) int {
 	return cmp.Or(
 		compareExpandedName(a.Name, b.Name),
-		cmp.Compare(a.WildcardMode, b.WildcardMode),
-		compareNamespaceURI(a.ExcludedNamespace, b.ExcludedNamespace),
-		slices.CompareFunc(a.Namespaces, b.Namespaces, compareNamespaceURI),
-		compareFalseFirst(a.MoreNamespaces, b.MoreNamespaces),
+		cmp.Compare(a.wildcardMode, b.wildcardMode),
+		compareNamespaceURI(a.excludedNamespace, b.excludedNamespace),
+		slices.CompareFunc(a.namespaces, b.namespaces, compareNamespaceURI),
+		compareFalseFirst(a.moreNamespaces, b.moreNamespaces),
 	)
 }
 

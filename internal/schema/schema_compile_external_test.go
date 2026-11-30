@@ -3695,8 +3695,8 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 		t.Fatalf("published element field dispatch for child = %d branches, first %+v; want one branch of field 0", elementBranches.Len(), elementBranch)
 	}
 	elementPath := elementBranch.Path()
-	if step, stepOK := elementPath.Step(0); !stepOK || elementPath.StepCount() != 1 || step.Name != childName {
-		t.Fatalf("published element field path = %v/%d/%t, want child", step, elementPath.StepCount(), stepOK)
+	if steps := elementPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
+		t.Fatalf("published element field path steps = %v, want child", steps)
 	}
 	attributeField, ok := program.AttributeFields(idName).At(0)
 	if !ok {
@@ -3706,8 +3706,8 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	if !ok {
 		t.Fatal("published nested exact attribute field path is missing")
 	}
-	if step, stepOK := attributePath.Step(0); !stepOK || attributePath.StepCount() != 1 || step.Name != childName {
-		t.Fatalf("published exact attribute field path = %v/%d/%t, want child", step, attributePath.StepCount(), stepOK)
+	if steps := attributePath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
+		t.Fatalf("published exact attribute field path steps = %v, want child", steps)
 	}
 	if !attributePath.KnownAttributeMatches(idName) || attributePath.KnownAttributeMatches(codeName) {
 		t.Fatal("published exact attribute field lost its id attribute test")
@@ -3720,8 +3720,8 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	if !ok {
 		t.Fatal("published wildcard attribute field path is missing")
 	}
-	if step, stepOK := wildcardPath.Step(0); !stepOK || wildcardPath.StepCount() != 1 || step.Name != childName {
-		t.Fatalf("published wildcard attribute field path = %v/%d/%t, want child", step, wildcardPath.StepCount(), stepOK)
+	if steps := wildcardPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
+		t.Fatalf("published wildcard attribute field path steps = %v, want child", steps)
 	}
 	if !wildcardPath.KnownAttributeMatches(codeName) || !wildcardPath.UnknownAttributeMatches(published, "urn:other") {
 		t.Fatal("published wildcard attribute field lost its unrestricted attribute test")

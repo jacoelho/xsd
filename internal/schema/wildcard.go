@@ -5,15 +5,15 @@ import (
 	"slices"
 )
 
-// WildcardMode identifies the form of a wildcard's namespace constraint
+// wildcardMode identifies the form of a wildcard's namespace constraint
 // (Structures §3.10.1): any, a negation, or a set. Each namespace set has one
 // representation, so two wildcards admit the same namespaces exactly when
 // their mode, negated namespace and list are equal.
-type WildcardMode uint8
+type wildcardMode uint8
 
 const (
 	// wildcardAny allows every namespace.
-	wildcardAny WildcardMode = iota
+	wildcardAny wildcardMode = iota
 	// wildcardOther allows every non-empty namespace except OtherThan.
 	wildcardOther
 	// wildcardList allows the sorted namespace IDs in Namespaces, the empty
@@ -37,7 +37,7 @@ const (
 type wildcardRuntime struct {
 	Namespaces []namespaceID
 	OtherThan  namespaceID
-	Mode       WildcardMode
+	Mode       wildcardMode
 	Process    ProcessContents
 }
 
@@ -56,7 +56,7 @@ func wildcardByID(wildcards []wildcardRuntime, id WildcardID) (wildcardRuntime, 
 type WildcardView struct {
 	otherThan  string
 	namespaces []string
-	mode       WildcardMode
+	mode       wildcardMode
 	process    ProcessContents
 	valid      bool
 }

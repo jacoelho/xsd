@@ -255,12 +255,12 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		return q
 	}
 	wantSelector := []identityPath{
-		{Steps: []IdentityStep{{Name: qname("", "item")}}},
-		{Steps: []IdentityStep{{Name: qname("urn:p", "item")}}},
+		{Steps: []identityStep{{Name: qname("", "item")}}},
+		{Steps: []identityStep{{Name: qname("urn:p", "item")}}},
 	}
 	wantFields := []identityFieldPath{
-		{Attr: true, Attribute: IdentityStep{Name: qname("", "id")}},
-		{Attr: true, Attribute: IdentityStep{Name: qname("urn:p", "id")}, Steps: []IdentityStep{{Name: qname("urn:p", "code")}}},
+		{Attr: true, Attribute: identityStep{Name: qname("", "id")}},
+		{Attr: true, Attribute: identityStep{Name: qname("urn:p", "id")}, Steps: []identityStep{{Name: qname("urn:p", "code")}}},
 	}
 	sameSelector := func(a, b identityPath) bool {
 		return a.Descendant == b.Descendant && slices.Equal(a.Steps, b.Steps)
@@ -308,7 +308,7 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		}
 		for j, want := range wantSelector {
 			path := program.selectors[j]
-			if step, ok := path.Step(0); !ok || path.StepCount() != 1 || step != want.Steps[0] {
+			if len(path.steps) != 1 || path.steps[0] != want.Steps[0] {
 				t.Fatalf("{%s}k published selector path %d = %+v, want step %+v", target, j, path, want.Steps[0])
 			}
 		}
