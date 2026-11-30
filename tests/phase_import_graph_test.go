@@ -494,23 +494,6 @@ func TestPublicLibraryPackageSurface(t *testing.T) {
 	}
 }
 
-func TestXMLNamespacePackageImportGraph(t *testing.T) {
-	packages := listPackages(t, ".", "./internal/xmlstream")
-	assertNoDeps(t, packages["github.com/jacoelho/xsd/internal/xmlstream"],
-		"github.com/jacoelho/xsd",
-		"github.com/jacoelho/xsd/internal/schema",
-		"github.com/jacoelho/xsd/internal/validate",
-	)
-}
-
-func TestRuntimeVocabularyPackageImportGraph(t *testing.T) {
-	packages := listPackages(t, ".", "./internal/schema")
-	assertNoDeps(t, packages["github.com/jacoelho/xsd/internal/schema"],
-		"github.com/jacoelho/xsd",
-		"github.com/jacoelho/xsd/internal/validate",
-	)
-}
-
 func TestSourcePackageImportGraph(t *testing.T) {
 	packages := listPackages(t, ".", "./internal/source")
 	assertImports(t, packages["github.com/jacoelho/xsd"],

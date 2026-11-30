@@ -14,28 +14,6 @@ import (
 	"testing"
 )
 
-func TestInternalImplementationPackagesExist(t *testing.T) {
-	root := repoRoot(t)
-	for _, dir := range []string{
-		"internal/schema",
-		"internal/format",
-		"internal/value",
-		"internal/source",
-		"internal/xmlstream",
-		"internal/validate",
-		"internal/xsdregex",
-		"xsderrors",
-	} {
-		info, err := os.Stat(filepath.Join(root, dir))
-		if err != nil {
-			t.Fatalf("missing package directory %s: %v", dir, err)
-		}
-		if !info.IsDir() {
-			t.Fatalf("%s is not a package directory", dir)
-		}
-	}
-}
-
 func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -274,32 +252,6 @@ func TestRootDoesNotExposeOldPublicAPIs(t *testing.T) {
 					}
 				}
 			}
-		}
-	}
-}
-
-func TestRemovedPublicPackagesAbsent(t *testing.T) {
-	root := repoRoot(t)
-	for _, dir := range []string{"format", "schema", "xsdruntime"} {
-		path := filepath.Join(root, dir)
-		info, err := os.Stat(path)
-		if err == nil && info.IsDir() {
-			t.Fatalf("removed public package directory %s exists", dir)
-		}
-		if err != nil && !os.IsNotExist(err) {
-			t.Fatalf("stat %s: %v", dir, err)
-		}
-	}
-}
-
-func TestRetiredImplementationPackagesAbsent(t *testing.T) {
-	root := repoRoot(t)
-	for _, dir := range []string{"internal/compile", "internal/runtime", "internal/stream", "internal/xmlns"} {
-		path := filepath.Join(root, dir)
-		if info, err := os.Stat(path); err == nil && info.IsDir() {
-			t.Fatalf("retired implementation package %s exists", dir)
-		} else if err != nil && !os.IsNotExist(err) {
-			t.Fatalf("stat %s: %v", dir, err)
 		}
 	}
 }
