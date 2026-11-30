@@ -88,28 +88,19 @@ func TestSchemaNodeResolveQNameReturnsXMLName(t *testing.T) {
 		name    string
 		lexical string
 		want    xml.Name
-		wantErr string
+		unbound bool
 	}{
 		{name: "default namespace", lexical: "item", want: xml.Name{Space: "urn:default", Local: "item"}},
 		{name: "prefixed namespace", lexical: "p:item", want: xml.Name{Space: "urn:prefixed", Local: "item"}},
-		{name: "unbound prefix", lexical: "missing:item", wantErr: `unbound QName prefix "missing"`},
+		{name: "unbound prefix", lexical: "missing:item", unbound: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := node.resolveQName(tt.lexical)
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("resolveQName(%q) error = %v, want %q", tt.lexical, err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("resolveQName(%q) error = %v", tt.lexical, err)
-			}
-			if got != tt.want {
-				t.Fatalf("resolveQName(%q) = %+v, want %+v", tt.lexical, got, tt.want)
+			got, ok := node.resolveQName(tt.lexical)
+			if ok == tt.unbound || got != tt.want {
+				t.Fatalf("resolveQName(%q) = %+v, %t; want %+v, %t", tt.lexical, got, ok, tt.want, !tt.unbound)
 			}
 		})
 	}
@@ -139,12 +130,9 @@ func TestSchemaParserReuseRetainsEarlierNamespaceContext(t *testing.T) {
 		"first":  {node: firstElement, want: "urn:first"},
 		"second": {node: secondElement, want: "urn:second"},
 	} {
-		got, err := tc.node.resolveQName(testSemanticSource[*schemaElementSource](t, &tc.node.semantic).Default.Value)
-		if err != nil {
-			t.Fatalf("resolve %s default: %v", name, err)
-		}
-		if got.Space != tc.want || got.Local != "value" {
-			t.Fatalf("resolve %s default = %+v, want {%s}value", name, got, tc.want)
+		got, ok := tc.node.resolveQName(testSemanticSource[*schemaElementSource](t, &tc.node.semantic).Default.Value)
+		if !ok || got.Space != tc.want || got.Local != "value" {
+			t.Fatalf("resolve %s default = %+v, %t; want {%s}value", name, got, ok, tc.want)
 		}
 	}
 }

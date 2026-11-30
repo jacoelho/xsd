@@ -32,14 +32,14 @@ func TestDeferredValueResolvesEveryPrefixItSpells(t *testing.T) {
 	}
 	element := doc.node(doc.root.children[0])
 	for i := range prefixes {
-		got, err := element.resolveQName(fmt.Sprintf("p%d:n", i))
-		if want := fmt.Sprintf("urn:%d", i); err != nil || got.Space != want {
-			t.Fatalf("resolveQName(p%d:n) = %+v, %v; want namespace %s", i, got, err, want)
+		got, ok := element.resolveQName(fmt.Sprintf("p%d:n", i))
+		if want := fmt.Sprintf("urn:%d", i); !ok || got.Space != want {
+			t.Fatalf("resolveQName(p%d:n) = %+v, %t; want namespace %s", i, got, ok, want)
 		}
 	}
 	for _, prefix := range []string{"unbound", "unused"} {
-		if got, err := element.resolveQName(prefix + ":n"); err == nil {
-			t.Errorf("resolveQName(%s:n) = %+v, want an unbound prefix error", prefix, got)
+		if got, ok := element.resolveQName(prefix + ":n"); ok {
+			t.Errorf("resolveQName(%s:n) = %+v, want an unbound prefix", prefix, got)
 		}
 	}
 }

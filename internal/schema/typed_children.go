@@ -5,10 +5,7 @@ package schema
 // often, is decided as each child starts, and which it requires at its end
 // tag; see childOrderFor.
 
-import (
-	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/xsderrors"
-)
+import "github.com/jacoelho/xsd/xsderrors"
 
 type contentDerivationSource struct {
 	node *schemaNode
@@ -40,12 +37,4 @@ func topLevelGroupModel(n *schemaNode) (*schemaNode, error) {
 		}
 	}
 	return nil, withSchemaCompileLocation(n, xsderrors.InternalInvariant("top-level group child order admitted no model group", nil))
-}
-
-func checkSchemaQNameParts(n *schemaNode, lexical string) (lex.QName, error) {
-	parts, err := parseQNameParts(lexical)
-	if err != nil {
-		return lex.QName{}, withSchemaCompileLocation(n, err)
-	}
-	return parts, nil
 }

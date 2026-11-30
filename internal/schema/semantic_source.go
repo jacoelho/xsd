@@ -4,7 +4,6 @@ import (
 	"encoding/xml"
 	"iter"
 
-	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
 
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -88,20 +87,19 @@ func (n *schemaNode) firstXS(local string) *schemaNode {
 	return nil
 }
 
-func (n *schemaNode) resolveQName(lexical string) (xml.Name, error) {
-	parts, err := checkSchemaQNameParts(n, lexical)
-	if err != nil {
-		return xml.Name{}, err
-	}
-	if parts.Prefix == "" {
-		ns, _ := n.lookupValuePrefix("")
-		return xml.Name{Space: ns, Local: parts.Local}, nil
-	}
-	ns, ok := n.lookupValuePrefix(parts.Prefix)
+// resolveQName expands lexical, a QName in a deferred value of n, in the
+// namespace scope n retained. It reports false for a malformed QName or an
+// unbound prefix; the value layer owns the diagnostic.
+func (n *schemaNode) resolveQName(lexical string) (xml.Name, bool) {
+	parts, ok := lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
 	if !ok {
-		return xml.Name{}, schemaCompileAt(n, xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(parts.Prefix))
+		return xml.Name{}, false
 	}
-	return xml.Name{Space: ns, Local: parts.Local}, nil
+	ns, bound := n.lookupValuePrefix(parts.Prefix)
+	if !bound && parts.Prefix != "" {
+		return xml.Name{}, false
+	}
+	return xml.Name{Space: ns, Local: parts.Local}, true
 }
 
 // schemaQNameAttribute is the parser-owned representation of a QName-valued

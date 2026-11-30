@@ -138,11 +138,8 @@ func (r *valueConstraintResolver) resolveQName(lexical string) (value.ExpandedNa
 
 func schemaQNameResolver(n *schemaNode) value.QNameResolver {
 	return func(lexical string) (value.ExpandedName, bool) {
-		name, err := n.resolveQName(lexical)
-		if err != nil {
-			return value.ExpandedName{}, false
-		}
-		return value.ExpandedName{Namespace: name.Space, Local: name.Local}, true
+		name, ok := n.resolveQName(lexical)
+		return value.ExpandedName{Namespace: name.Space, Local: name.Local}, ok
 	}
 }
 
