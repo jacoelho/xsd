@@ -550,16 +550,7 @@ func (c *compiler) localAttributeUseName(ctx *schemaSetDocument, n *schemaNode) 
 	}
 	name := source.Global.Name.Value
 	ns := ""
-	form, hasForm := source.Form.Value, source.Form.Present
-	qualified, err := parseAttributeFormAttr(formAttr{
-		Value:            form,
-		HasValue:         hasForm,
-		DefaultQualified: ctx.doc.defaults.AttributeQualified,
-	})
-	if err != nil {
-		return QName{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
-	if qualified {
+	if source.Form.or(ctx.doc.defaults.AttributeQualified) {
 		ns = ctx.effectiveTargetNS
 	}
 	return c.rt.internQName(ns, name)

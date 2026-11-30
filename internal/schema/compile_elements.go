@@ -146,16 +146,8 @@ func localElementName(ctx *schemaSetDocument, n *schemaNode) (ExpandedName, erro
 	if err != nil {
 		return ExpandedName{}, err
 	}
-	qualified, err := parseElementFormAttr(formAttr{
-		Value:            source.Form.Value,
-		HasValue:         source.Form.Present,
-		DefaultQualified: ctx.doc.defaults.ElementQualified,
-	})
-	if err != nil {
-		return ExpandedName{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
 	name := ExpandedName{Local: source.Global.Name.Value}
-	if qualified {
+	if source.Form.or(ctx.doc.defaults.ElementQualified) {
 		name.Namespace = ctx.effectiveTargetNS
 	}
 	return name, nil
@@ -210,14 +202,6 @@ func (c *compiler) compileElementProperties(ctx *schemaSetDocument, n *schemaNod
 	if err != nil {
 		return compiledElementProperties{}, err
 	}
-	nillable, err := parseBooleanAttr(booleanAttr{Name: vocab.XSDAttrNillable, Value: source.Nillable.Value, HasValue: source.Nillable.Present})
-	if err != nil {
-		return compiledElementProperties{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
-	abstract, err := parseBooleanAttr(booleanAttr{Name: vocab.XSDAttrAbstract, Value: source.Abstract.Value, HasValue: source.Abstract.Present})
-	if err != nil {
-		return compiledElementProperties{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
 	typ, err := c.compileElementDeclType(ctx, n, q)
 	if err != nil {
 		return compiledElementProperties{}, err
@@ -227,7 +211,7 @@ func (c *compiler) compileElementProperties(ctx *schemaSetDocument, n *schemaNod
 			return compiledElementProperties{}, err
 		}
 	}
-	return compiledElementProperties{typ: typ, nillable: nillable, abstract: abstract}, nil
+	return compiledElementProperties{typ: typ, nillable: source.Nillable.Value, abstract: source.Abstract.Value}, nil
 }
 
 func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode, q QName) (TypeID, error) {
@@ -254,16 +238,8 @@ func applyElementDerivationMasks(ctx *schemaSetDocument, n *schemaNode, decl *el
 	if err != nil {
 		return err
 	}
-	block, err := derivationMaskWithDefaultChecked(n, source.Block, ctx.doc.defaults.BlockDefault, elementBlockDerivation())
-	if err != nil {
-		return err
-	}
-	decl.Block = block
-	final, err := derivationMaskWithDefaultChecked(n, source.Final, ctx.doc.defaults.FinalDefault, elementFinalDerivation())
-	if err != nil {
-		return err
-	}
-	decl.Final = final
+	decl.Block = source.Block.or(ctx.doc.defaults.BlockDefault, elementBlockDerivation().Allowed)
+	decl.Final = source.Final.or(ctx.doc.defaults.FinalDefault, elementFinalDerivation().Allowed)
 	return nil
 }
 

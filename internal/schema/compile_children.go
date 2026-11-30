@@ -30,7 +30,7 @@ func checkSchemaAttributesSyntax(n *schemaSyntaxNode, placement schemaElementPla
 		case attr.Name.Space == vocab.XSDNamespaceURI:
 			err = schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "schema namespace attribute "+diagnostictext.Quote(attr.Name.Local)+" is not allowed")
 		case attr.Name.Space == vocab.XMLNamespaceURI:
-			err = checkXMLAttributeSyntax(n, attr)
+			err = admitXMLAttribute(n, attr, admitted.values)
 		}
 		if err != nil {
 			return err
@@ -39,12 +39,14 @@ func checkSchemaAttributesSyntax(n *schemaSyntaxNode, placement schemaElementPla
 	return nil
 }
 
-func checkXMLAttributeSyntax(n *schemaSyntaxNode, attr schemaAttribute) error {
+func admitXMLAttribute(n *schemaSyntaxNode, attr schemaAttribute, values *admittedValues) error {
 	switch {
 	case attr.Name.Local == vocab.XMLAttrBase:
-		if _, err := uriref.Check(attr.Value); err != nil {
+		base, err := uriref.Parse(attr.Value)
+		if err != nil {
 			return schemaCompileAt(n, xsderrors.CodeSchemaReference, "invalid xml:base: "+err.Error())
 		}
+		values.xmlBase = optionalURI{Reference: base, Present: true}
 	case attr.Name.Local == vocab.XMLAttrLang && n.Name.Local == vocab.XSDElemDocumentation:
 		if !lex.IsLanguage(lex.CollapseXMLWhitespace(attr.Value)) {
 			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid xml:lang on xs:documentation")
@@ -77,7 +79,7 @@ func admitSchemaAttributeValue(n *schemaSyntaxNode, attr schemaAttribute, admitt
 			return err
 		}
 	}
-	if err := withSchemaCompileLocation(n, checkSchemaAttributeValueSyntax(n.Name.Local, attr.Name.Local, attr.Value)); err != nil {
+	if err := withSchemaCompileLocation(n, admitLexicalAttributeValue(n.Name.Local, attr.Name.Local, attr.Value, admitted.values)); err != nil {
 		return err
 	}
 	if err := withSchemaCompileLocation(n, admitParsedAttributeValue(n.Name.Local, attr, admitted)); err != nil {
@@ -86,7 +88,7 @@ func admitSchemaAttributeValue(n *schemaSyntaxNode, attr schemaAttribute, admitt
 	if schemaNodeHasQNameAttr(n, attr.Name.Local) {
 		return admitSchemaQNameAttribute(n, attr, admitted.values)
 	}
-	return checkSchemaAnyURIAttribute(n, attr)
+	return admitSchemaAnyURIAttribute(n, attr, admitted.values)
 }
 
 func admitXPathAttribute(n *schemaSyntaxNode, value string, admitted startTagAttributes) error {
@@ -118,24 +120,31 @@ func admitParsedAttributeValue(element string, attr schemaAttribute, admitted st
 		if !isFacetLocal(element) {
 			return nil
 		}
-		fixed, err := parseBooleanAttr(booleanAttr{Name: attr.Name.Local, Value: attr.Value, HasValue: true})
+		fixed, err := parseBooleanValue(attr.Name.Local, attr.Value)
 		values.facet.fixed = fixed
 		return err
 	}
 	return nil
 }
 
-func checkSchemaAnyURIAttribute(n *schemaSyntaxNode, attr schemaAttribute) error {
+// admitSchemaAnyURIAttribute checks attr when n gives it the anyURI type, and
+// admits a schemaLocation as the reference the loader resolves.
+func admitSchemaAnyURIAttribute(n *schemaSyntaxNode, attr schemaAttribute, values *admittedValues) error {
 	if !schemaAnyURIAttribute(n.Name.Local, attr.Name.Local) {
 		return nil
 	}
-	if _, err := uriref.Check(lex.CollapseXMLWhitespace(attr.Value)); err != nil {
-		code := xsderrors.CodeSchemaInvalidAttribute
-		if attr.Name.Local == vocab.XSDAttrSchemaLocation {
-			code = xsderrors.CodeSchemaReference
+	value := lex.CollapseXMLWhitespace(attr.Value)
+	if attr.Name.Local != vocab.XSDAttrSchemaLocation {
+		if _, err := uriref.Check(value); err != nil {
+			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid "+diagnostictext.Quote(attr.Name.Local)+": "+err.Error())
 		}
-		return schemaCompileAt(n, code, "invalid "+diagnostictext.Quote(attr.Name.Local)+": "+err.Error())
+		return nil
 	}
+	location, err := uriref.Parse(value)
+	if err != nil {
+		return schemaCompileAt(n, xsderrors.CodeSchemaReference, "invalid "+diagnostictext.Quote(attr.Name.Local)+": "+err.Error())
+	}
+	values.schemaLocation = optionalURI{Reference: location, Present: true}
 	return nil
 }
 

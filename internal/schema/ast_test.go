@@ -239,8 +239,8 @@ func TestSchemaSemanticSourceResolvesQNameAttributes(t *testing.T) {
 	if got := testSemanticSource[*schemaElementSource](t, &sequenceChildren[0].semantic).Ref.Name; got.Space != "urn:test" || got.Local != "member" {
 		t.Fatalf("particle ref = %#v, want urn:test:member", got)
 	}
-	if got := testSemanticSource[*schemaWildcardSource](t, &sequenceChildren[1].semantic).ProcessContents.Value; got != "lax" {
-		t.Fatalf("wildcard processContents = %q, want lax", got)
+	if got := testSemanticSource[*schemaWildcardSource](t, &sequenceChildren[1].semantic).ProcessContents; got != ProcessLax {
+		t.Fatalf("wildcard processContents = %d, want lax", got)
 	}
 	qnameAttributes := []struct {
 		name    string

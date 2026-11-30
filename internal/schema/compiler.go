@@ -462,25 +462,12 @@ func contentRestrictionCompileError(err error) error {
 	}
 }
 
-func complexBlockMaskWithDefault(n *schemaNode, def DerivationMask) (DerivationMask, error) {
-	typed, err := requiredSemanticSource[*schemaComplexTypeSource](n)
-	if err != nil {
-		return 0, err
-	}
-	return derivationMaskWithDefaultChecked(n, typed.Block, def, complexTypeBlockDerivation())
-}
-
 func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (DerivationMask, error) {
 	typedSource, ok := n.semantic.kind.(*schemaSimpleTypeSource)
 	if !ok || typedSource == nil {
 		return 0, withSchemaCompileLocation(n, xsderrors.InternalInvariant("simpleType node has no typed simpleType source", nil))
 	}
-	return derivationMaskWithDefaultChecked(n, typedSource.Final, def, simpleTypeFinalDerivation())
-}
-
-func derivationMaskWithDefaultChecked(n *schemaNode, attr lexicalAttribute, def DerivationMask, rule derivationAttrRule) (DerivationMask, error) {
-	mask, err := parseDerivationAttrWithDefault(attr, def, rule)
-	return mask, withSchemaCompileLocation(n, err)
+	return typedSource.Final.or(def, simpleTypeFinalDerivation().Allowed), nil
 }
 
 // referenceQName applies effective-context rules without changing the shared

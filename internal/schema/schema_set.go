@@ -682,18 +682,11 @@ type schemaDocumentReferenceContext struct {
 }
 
 func newSchemaDocumentReferenceContext(doc *schemaDocument) (schemaDocumentReferenceContext, error) {
-	var context schemaDocumentReferenceContext
-	rootBaseRaw, hasRootBase := doc.root.attrNS(vocab.XMLNamespaceURI, vocab.XMLAttrBase)
-	context.hasRootBase = hasRootBase
-	if !context.hasRootBase {
-		return context, nil
-	}
-	rootBase, err := uriref.Parse(rootBaseRaw)
+	root, err := requiredSemanticSource[*schemaDocumentSource](doc.root)
 	if err != nil {
-		return schemaDocumentReferenceContext{}, schemaCompileAt(doc.root, xsderrors.CodeSchemaReference, "invalid xml:base: "+err.Error())
+		return schemaDocumentReferenceContext{}, err
 	}
-	context.rootBase = rootBase
-	return context, nil
+	return schemaDocumentReferenceContext{rootBase: root.XMLBase.Reference, hasRootBase: root.XMLBase.Present}, nil
 }
 
 func (c schemaDocumentReferenceContext) reference(child *schemaNode) (schemaReference, bool, error) {
@@ -701,26 +694,19 @@ func (c schemaDocumentReferenceContext) reference(child *schemaNode) (schemaRefe
 	if !present {
 		return schemaReference{}, false, nil
 	}
-	location, hasLocation, err := parseSchemaReferenceLocation(child, kind)
+	admitted, err := requiredSemanticSource[*schemaReferenceSource](child)
 	if err != nil {
 		return schemaReference{}, false, err
 	}
-	localBase, hasLocalBase, err := c.parseLocalBase(child)
-	if err != nil {
-		return schemaReference{}, false, err
+	if kind == schemaReferenceInclude && !admitted.SchemaLocation.Present {
+		return schemaReference{}, false, withSchemaCompileLocation(child, xsderrors.InternalInvariant("include start tag admitted no schemaLocation", nil))
 	}
-	ref := schemaReference{
-		doc: child.doc, nodeID: child.id, kind: kind, location: location, hasLocation: hasLocation,
-		rootBase: c.rootBase, localBase: localBase, hasRootBase: c.hasRootBase, hasLocalBase: hasLocalBase,
-	}
-	if kind == schemaReferenceImport {
-		namespace, err := schemaImportNamespace(child)
-		if err != nil {
-			return schemaReference{}, false, err
-		}
-		ref.namespace = namespace
-	}
-	return ref, true, nil
+	return schemaReference{
+		doc: child.doc, nodeID: child.id, kind: kind, namespace: admitted.Namespace,
+		location: admitted.SchemaLocation.Reference, hasLocation: admitted.SchemaLocation.Present,
+		rootBase: c.rootBase, hasRootBase: c.hasRootBase,
+		localBase: admitted.XMLBase.Reference, hasLocalBase: admitted.XMLBase.Present,
+	}, true, nil
 }
 
 func schemaReferenceKindForLocal(local string) (schemaReferenceKind, bool) {
@@ -732,46 +718,6 @@ func schemaReferenceKindForLocal(local string) (schemaReferenceKind, bool) {
 	default:
 		return 0, false
 	}
-}
-
-func parseSchemaReferenceLocation(child *schemaNode, kind schemaReferenceKind) (uriref.Reference, bool, error) {
-	raw, present := schemaLocationAttr(child)
-	if kind == schemaReferenceInclude && !present {
-		return uriref.Reference{}, false, withSchemaCompileLocation(child, xsderrors.InternalInvariant("include start tag admitted no schemaLocation", nil))
-	}
-	if !present {
-		return uriref.Reference{}, false, nil
-	}
-	location, err := uriref.Parse(raw)
-	if err != nil {
-		return uriref.Reference{}, false, schemaCompileAt(child, xsderrors.CodeSchemaReference, "invalid schemaLocation: "+err.Error())
-	}
-	return location, true, nil
-}
-
-func (schemaDocumentReferenceContext) parseLocalBase(child *schemaNode) (uriref.Reference, bool, error) {
-	raw, present := child.attrNS(vocab.XMLNamespaceURI, vocab.XMLAttrBase)
-	if !present {
-		return uriref.Reference{}, false, nil
-	}
-	localBase, err := uriref.Parse(raw)
-	if err != nil {
-		return uriref.Reference{}, false, schemaCompileAt(child, xsderrors.CodeSchemaReference, "invalid xml:base: "+err.Error())
-	}
-	return localBase, true, nil
-}
-
-// schemaImportNamespace returns the import namespace; "" means the attribute
-// is absent because start-tag admission rejects an empty value.
-func schemaImportNamespace(child *schemaNode) (string, error) {
-	referenceSource, ok := child.semantic.kind.(*schemaReferenceSource)
-	if !ok || referenceSource == nil {
-		return "", withSchemaCompileLocation(child, xsderrors.InternalInvariant("import node has no typed reference source", nil))
-	}
-	if err := validateSchemaImportNamespace(referenceSource.Namespace); err != nil {
-		return "", withSchemaCompileLocation(child, admittedValueInvariant(err))
-	}
-	return referenceSource.Namespace.Value, nil
 }
 
 func schemaDocumentImports(refs []schemaReference) map[string]bool {
@@ -813,15 +759,6 @@ func withSchemaNodeLocation(path string, node *schemaNode, err error) error {
 		line, column = node.line, node.column
 	}
 	return xsderrors.WithLocation(path, line, column, err)
-}
-
-func schemaLocationAttr(n *schemaNode) (string, bool) {
-	referenceSource, ok := n.semantic.kind.(*schemaReferenceSource)
-	if !ok || referenceSource == nil {
-		return "", false
-	}
-	attr := referenceSource.SchemaLocation
-	return attr.Value, attr.Present
 }
 
 // validateReferenceTargets is the authoritative src-import and src-include

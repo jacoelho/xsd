@@ -180,8 +180,7 @@ func parseDocumentDefaultsNode(root *schemaNode) (schemaDefaults, error) {
 	if !ok || source == nil {
 		return schemaDefaults{}, withSchemaCompileLocation(root, xsderrors.InternalInvariant("schema defaults require a typed document source", nil))
 	}
-	defaults, err := parseSchemaDefaults(*source)
-	return defaults, withSchemaCompileLocation(root, err)
+	return source.Defaults, nil
 }
 
 func schemaStreamError(reader *xmlstream.Reader, err error, limits Limits) error {

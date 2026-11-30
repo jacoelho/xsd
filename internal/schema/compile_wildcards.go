@@ -21,15 +21,7 @@ func (c *compiler) compileWildcard(ctx *schemaSetDocument, n *schemaNode) (Wildc
 	if err != nil {
 		return NoWildcard, err
 	}
-	ns, hasNS := source.Namespace.Value, source.Namespace.Present
-	process, hasProcess := source.ProcessContents.Value, source.ProcessContents.Present
-	w, err := parseWildcard(newNameInterner(&c.rt.Names), wildcardAttrs{
-		Namespace:          ns,
-		ProcessContents:    process,
-		TargetNamespace:    ctx.effectiveTargetNS,
-		HasNamespace:       hasNS,
-		HasProcessContents: hasProcess,
-	})
+	w, err := newWildcardRuntime(newNameInterner(&c.rt.Names), source.Namespace, source.ProcessContents, ctx.effectiveTargetNS)
 	if err != nil {
 		return NoWildcard, withSchemaCompileLocation(n, err)
 	}

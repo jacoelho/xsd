@@ -55,13 +55,6 @@ func (n *schemaNode) textLocation() (path string, line int, column int) {
 	return n.doc.name, n.text.line, n.text.column
 }
 
-func (n *schemaNode) attrNS(namespace, local string) (string, bool) {
-	if n == nil || namespace != vocab.XMLNamespaceURI || local != vocab.XMLAttrBase {
-		return "", false
-	}
-	return n.semantic.XMLBase.Value, n.semantic.XMLBase.Present
-}
-
 func (n *schemaNode) xsdChildren() iter.Seq[*schemaNode] {
 	return func(yield func(*schemaNode) bool) {
 		if n == nil {
@@ -138,9 +131,23 @@ type admittedValues struct {
 	refer             schemaQNameAttribute
 	substitutionGroup schemaQNameAttribute
 	typeName          schemaQNameAttribute
+	wildcardNamespace wildcardNamespaceSyntax
+	schemaLocation    optionalURI
+	xmlBase           optionalURI
 	occurrence        occurrenceAdmission
 	occurs            occurrence
-	use               attributeUseMode
+	nillable          optionalBool
+	abstract          optionalBool
+	mixed             optionalBool
+	form              optionalBool
+	// block and final also hold the blockDefault and finalDefault of
+	// xs:schema.
+	block              optionalDerivation
+	final              optionalDerivation
+	use                attributeUseMode
+	process            ProcessContents
+	elementQualified   bool
+	attributeQualified bool
 }
 
 // schemaGlobalSource contains the common source contract for named global
@@ -152,7 +159,7 @@ type schemaGlobalSource struct {
 
 type schemaSimpleTypeSource struct {
 	Global schemaGlobalSource
-	Final  lexicalAttribute
+	Final  optionalDerivation
 }
 
 type schemaFacetSource struct {
@@ -167,31 +174,31 @@ type schemaElementSource struct {
 	Global            schemaGlobalSource
 	Default           lexicalAttribute
 	Fixed             lexicalAttribute
-	Form              lexicalAttribute
-	Nillable          lexicalAttribute
-	Abstract          lexicalAttribute
-	Block             lexicalAttribute
-	Final             lexicalAttribute
 	Type              schemaQNameAttribute
 	SubstitutionGroup schemaQNameAttribute
+	Form              optionalBool
+	Nillable          optionalBool
+	Abstract          optionalBool
+	Block             optionalDerivation
+	Final             optionalDerivation
 }
 
 type schemaAttributeSource struct {
 	Global  schemaGlobalSource
 	Default lexicalAttribute
 	Fixed   lexicalAttribute
-	Form    lexicalAttribute
 	Ref     schemaQNameAttribute
 	Type    schemaQNameAttribute
+	Form    optionalBool
 	Use     attributeUseMode
 }
 
 type schemaComplexTypeSource struct {
 	Global   schemaGlobalSource
-	Mixed    lexicalAttribute
-	Abstract lexicalAttribute
-	Block    lexicalAttribute
-	Final    lexicalAttribute
+	Mixed    optionalBool
+	Abstract optionalBool
+	Block    optionalDerivation
+	Final    optionalDerivation
 }
 
 type schemaBaseDerivationSource struct {
@@ -199,7 +206,7 @@ type schemaBaseDerivationSource struct {
 }
 
 type schemaComplexContentSource struct {
-	Mixed lexicalAttribute
+	Mixed optionalBool
 }
 
 type schemaListDerivationSource struct {
@@ -245,8 +252,8 @@ type schemaIdentityXPathSource struct {
 type schemaWildcardSource struct {
 	schemaParticleSource
 
-	Namespace       lexicalAttribute
-	ProcessContents lexicalAttribute
+	Namespace       wildcardNamespaceSyntax
+	ProcessContents ProcessContents
 }
 
 type schemaGroupSource struct {
@@ -261,17 +268,17 @@ type schemaAttributeGroupSource struct {
 }
 
 type schemaDocumentSource struct {
-	TargetNamespace      lexicalAttribute
-	Version              lexicalAttribute
-	FinalDefault         lexicalAttribute
-	BlockDefault         lexicalAttribute
-	ElementFormDefault   lexicalAttribute
-	AttributeFormDefault lexicalAttribute
+	Defaults schemaDefaults
+	XMLBase  optionalURI
 }
 
+// schemaReferenceSource is the typed source record of an include or import.
+// Namespace is the import namespace; "" means the attribute is absent, because
+// start-tag admission rejects an empty value.
 type schemaReferenceSource struct {
-	Namespace      lexicalAttribute
-	SchemaLocation lexicalAttribute
+	Namespace      string
+	SchemaLocation optionalURI
+	XMLBase        optionalURI
 }
 
 type schemaNotationSource struct {
@@ -283,10 +290,10 @@ type schemaNotationSource struct {
 // schemaSemanticSource is the typed source view for one schema node. Its
 // closed kind owns the node's complete capability record when the node has a
 // compiler capability; syntax-only nodes may leave kind nil. Lexical schema
-// IDs belong to parse-local uniqueness records; only xml:base is retained here.
+// IDs belong to parse-local uniqueness records. An xml:base is retained by the
+// records that resolve references: the document's and a reference's.
 type schemaSemanticSource struct {
-	kind    schemaSemanticKind
-	XMLBase lexicalAttribute
+	kind schemaSemanticKind
 }
 
 // schemaSemanticKind is a closed tagged source variant. A node with compiler
@@ -452,15 +459,7 @@ func xmlFieldCount(s string) int {
 // buildSemanticSource publishes the semantic source of n from its admitted
 // start tag and the QName attributes resolved while it was admitted.
 func (syntax *schemaSyntaxNode) buildSemanticSource(n *schemaNode, values *admittedValues) {
-	var s schemaSemanticSource
-	for _, attr := range syntax.Attrs {
-		if attr.Name.Space == vocab.XMLNamespaceURI && attr.Name.Local == vocab.XMLAttrBase {
-			s.XMLBase = lexicalAttribute{Value: attr.Value, Present: true}
-			continue
-		}
-	}
-	s.kind = buildSemanticKind(syntax, values)
-	n.semantic = s
+	n.semantic = schemaSemanticSource{kind: buildSemanticKind(syntax, values)}
 }
 
 func setSemanticQNameAttribute(projection *admittedValues, local string, value schemaQNameAttribute) {
@@ -484,23 +483,28 @@ func setSemanticQNameAttribute(projection *admittedValues, local string, value s
 func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemanticKind {
 	switch n.Name.Local {
 	case vocab.XSDElemSchema:
+		targetNamespace, _ := n.attr(vocab.XSDAttrTargetNamespace)
 		return &schemaDocumentSource{
-			TargetNamespace:      schemaLexicalAttributeSyntax(n, vocab.XSDAttrTargetNamespace),
-			Version:              schemaLexicalAttributeSyntax(n, vocab.XSDAttrVersion),
-			FinalDefault:         schemaLexicalAttributeSyntax(n, vocab.XSDAttrFinalDefault),
-			BlockDefault:         schemaLexicalAttributeSyntax(n, vocab.XSDAttrBlockDefault),
-			ElementFormDefault:   schemaLexicalAttributeSyntax(n, vocab.XSDAttrElementFormDefault),
-			AttributeFormDefault: schemaLexicalAttributeSyntax(n, vocab.XSDAttrAttributeFormDefault),
+			XMLBase: values.xmlBase,
+			Defaults: schemaDefaults{
+				TargetNamespace:    targetNamespace,
+				BlockDefault:       values.block.Mask,
+				FinalDefault:       values.final.Mask,
+				ElementQualified:   values.elementQualified,
+				AttributeQualified: values.attributeQualified,
+			},
 		}
 	case vocab.XSDElemInclude, vocab.XSDElemImport:
+		namespace, _ := n.attr(vocab.XSDAttrNamespace)
 		return &schemaReferenceSource{
-			Namespace:      schemaLexicalAttributeSyntax(n, vocab.XSDAttrNamespace),
-			SchemaLocation: schemaLexicalAttributeSyntax(n, vocab.XSDAttrSchemaLocation),
+			SchemaLocation: values.schemaLocation,
+			XMLBase:        values.xmlBase,
+			Namespace:      namespace,
 		}
 	case vocab.XSDElemSimpleType:
 		return &schemaSimpleTypeSource{
 			Global: schemaGlobalSourceFor(n),
-			Final:  schemaLexicalAttributeSyntax(n, vocab.XSDAttrFinal),
+			Final:  values.final,
 		}
 	case vocab.XSDElemElement:
 		//nolint:modernize // Keep the embedded particle owner explicit at construction.
@@ -514,11 +518,11 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 			SubstitutionGroup: values.substitutionGroup,
 			Default:           schemaLexicalAttributeSyntax(n, vocab.XSDAttrDefault),
 			Fixed:             schemaLexicalAttributeSyntax(n, vocab.XSDAttrFixed),
-			Form:              schemaLexicalAttributeSyntax(n, vocab.XSDAttrForm),
-			Nillable:          schemaLexicalAttributeSyntax(n, vocab.XSDAttrNillable),
-			Abstract:          schemaLexicalAttributeSyntax(n, vocab.XSDAttrAbstract),
-			Block:             schemaLexicalAttributeSyntax(n, vocab.XSDAttrBlock),
-			Final:             schemaLexicalAttributeSyntax(n, vocab.XSDAttrFinal),
+			Form:              values.form,
+			Nillable:          values.nillable,
+			Abstract:          values.abstract,
+			Block:             values.block,
+			Final:             values.final,
 		}
 	case vocab.XSDElemAttribute:
 		return &schemaAttributeSource{
@@ -527,21 +531,21 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 			Type:    values.typeName,
 			Default: schemaLexicalAttributeSyntax(n, vocab.XSDAttrDefault),
 			Fixed:   schemaLexicalAttributeSyntax(n, vocab.XSDAttrFixed),
-			Form:    schemaLexicalAttributeSyntax(n, vocab.XSDAttrForm),
+			Form:    values.form,
 			Use:     values.use,
 		}
 	case vocab.XSDElemComplexType:
 		return &schemaComplexTypeSource{
 			Global:   schemaGlobalSourceFor(n),
-			Mixed:    schemaLexicalAttributeSyntax(n, vocab.XSDAttrMixed),
-			Abstract: schemaLexicalAttributeSyntax(n, vocab.XSDAttrAbstract),
-			Block:    schemaLexicalAttributeSyntax(n, vocab.XSDAttrBlock),
-			Final:    schemaLexicalAttributeSyntax(n, vocab.XSDAttrFinal),
+			Mixed:    values.mixed,
+			Abstract: values.abstract,
+			Block:    values.block,
+			Final:    values.final,
 		}
 	case vocab.XSDElemRestriction, vocab.XSDElemExtension:
 		return &schemaBaseDerivationSource{Base: values.base}
 	case vocab.XSDElemComplexContent:
-		return &schemaComplexContentSource{Mixed: schemaLexicalAttributeSyntax(n, vocab.XSDAttrMixed)}
+		return &schemaComplexContentSource{Mixed: values.mixed}
 	case vocab.XSDElemList:
 		return &schemaListDerivationSource{ItemType: values.itemType}
 	case vocab.XSDElemUnion:
@@ -572,8 +576,8 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 			schemaParticleSource: schemaParticleSource{
 				Occurs: values.occurs,
 			},
-			Namespace:       schemaLexicalAttributeSyntax(n, vocab.XSDAttrNamespace),
-			ProcessContents: schemaLexicalAttributeSyntax(n, vocab.XSDAttrProcessContents),
+			Namespace:       values.wildcardNamespace,
+			ProcessContents: values.process,
 		}
 	case vocab.XSDElemKey, vocab.XSDElemKeyref, vocab.XSDElemUnique:
 		return &schemaIdentitySource{

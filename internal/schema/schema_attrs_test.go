@@ -246,10 +246,10 @@ func TestSchemaAttributeValueSyntax(t *testing.T) {
 		t.Run(tt.element+" "+tt.attr+"="+tt.value, func(t *testing.T) {
 			t.Parallel()
 
-			err := checkSchemaAttributeValueSyntax(tt.element, tt.attr, tt.value)
+			err := admitLexicalAttributeValue(tt.element, tt.attr, tt.value, &admittedValues{})
 			if tt.wantMsg == "" {
 				if err != nil {
-					t.Fatalf("checkSchemaAttributeValueSyntax() = %v, want no error", err)
+					t.Fatalf("admitLexicalAttributeValue() = %v, want no error", err)
 				}
 				return
 			}
@@ -294,56 +294,6 @@ func TestAttributeUseModeIsAdmittedAtTheTag(t *testing.T) {
 			if err != nil || values.use != tt.want {
 				t.Fatalf("admitted use = %v, %v, want %v", values.use, err, tt.want)
 			}
-		})
-	}
-}
-
-func TestCompilationReportsAdmittedValueSyntaxAsInvariant(t *testing.T) {
-	t.Parallel()
-
-	present := func(value string) lexicalAttribute { return lexicalAttribute{Value: value, Present: true} }
-	tests := map[string]func() error{
-		"schema targetNamespace": func() error {
-			_, err := parseSchemaDefaults(schemaDocumentSource{TargetNamespace: present("")})
-			return err
-		},
-		"schema blockDefault": func() error {
-			_, err := parseSchemaDefaults(schemaDocumentSource{BlockDefault: present("list")})
-			return err
-		},
-		"schema finalDefault": func() error {
-			_, err := parseSchemaDefaults(schemaDocumentSource{FinalDefault: present("#all extension")})
-			return err
-		},
-		"schema elementFormDefault": func() error {
-			_, err := parseSchemaDefaults(schemaDocumentSource{ElementFormDefault: present("local")})
-			return err
-		},
-		"schema attributeFormDefault": func() error {
-			_, err := parseSchemaDefaults(schemaDocumentSource{AttributeFormDefault: present("local")})
-			return err
-		},
-		"derivation set": func() error {
-			_, err := parseDerivationAttrWithDefault(present("list"), 0, complexTypeBlockDerivation())
-			return err
-		},
-		"wildcard namespace": func() error {
-			names, err := newNameTable(64, []string{EmptyNamespaceURI}, nil)
-			if err != nil {
-				return err
-			}
-			_, err = parseWildcard(newNameInterner(&names), wildcardAttrs{Namespace: "urn:a ##bogus", HasNamespace: true})
-			return err
-		},
-		"wildcard processContents": func() error {
-			_, err := parseWildcard(nameInterner{}, wildcardAttrs{ProcessContents: "open", HasProcessContents: true})
-			return err
-		},
-	}
-	for name, parse := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			expectDiagnostic(t, parse(), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
 }

@@ -2,208 +2,138 @@ package schema
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestParseBooleanAttr(t *testing.T) {
+func TestParseBooleanValue(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name        string
-		attr        booleanAttr
+		value       string
 		want        bool
 		wantMessage string
 	}{
+		{name: "true literal", value: "\ttrue\n", want: true},
+		{name: "one literal", value: "1", want: true},
+		{name: "false literal", value: "\rfalse "},
+		{name: "zero literal", value: "0"},
+		{name: "invalid", value: "yes", wantMessage: "invalid boolean attribute \"mixed\""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := parseBooleanValue("mixed", tt.value)
+			if tt.wantMessage != "" {
+				expectInvalidAttributeMessage(t, err, tt.wantMessage)
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Fatalf("parseBooleanValue(%q) = %v, %v, want %v", tt.value, got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestAbsentBooleanAttributeTakesItsDefault(t *testing.T) {
+	t.Parallel()
+
+	if !(optionalBool{}).or(true) || (optionalBool{}).or(false) {
+		t.Fatal("an absent attribute did not take its default")
+	}
+	if (optionalBool{Present: true}).or(true) || !(optionalBool{Value: true, Present: true}).or(false) {
+		t.Fatal("a present attribute did not keep its value")
+	}
+}
+
+func TestFormAttributesAreAdmittedAsQualifiedOrNot(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		admit       func(string) (optionalBool, error)
+		value       string
+		want        bool
+		wantMessage string
+	}{
+		{name: "element qualified", admit: elementFormForTest, value: "qualified", want: true},
+		{name: "element unqualified", admit: elementFormForTest, value: "unqualified"},
+		{name: "attribute qualified", admit: attributeFormForTest, value: "qualified", want: true},
+		{name: "invalid element", admit: elementFormForTest, value: "local", wantMessage: "invalid element form value \"local\""},
+		{name: "invalid attribute", admit: attributeFormForTest, value: "local", wantMessage: "invalid attribute form \"local\""},
+		{name: "form default qualified", admit: formDefaultForTest, value: "qualified", want: true},
+		{name: "form default unqualified", admit: formDefaultForTest, value: "unqualified"},
+		{name: "invalid form default", admit: formDefaultForTest, value: "local", wantMessage: "invalid \"elementFormDefault\" value \"local\""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := tt.admit(tt.value)
+			if tt.wantMessage != "" {
+				expectInvalidAttributeMessage(t, err, tt.wantMessage)
+				return
+			}
+			if err != nil || got != (optionalBool{Value: tt.want, Present: true}) {
+				t.Fatalf("admitted form %q = %+v, %v, want qualified %v", tt.value, got, err, tt.want)
+			}
+		})
+	}
+}
+
+func elementFormForTest(value string) (optionalBool, error) {
+	return admitForm("element", value)
+}
+
+func attributeFormForTest(value string) (optionalBool, error) {
+	return admitForm("attribute", value)
+}
+
+func formDefaultForTest(value string) (optionalBool, error) {
+	qualified, err := parseFormDefault("elementFormDefault", value)
+	return optionalBool{Value: qualified, Present: true}, err
+}
+
+func TestSchemaDefaultsAreAdmittedAtTheRootTag(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		attrs string
+		want  schemaDefaults
+	}{
+		{name: "no default attributes"},
 		{
-			name: "missing uses default",
-			attr: booleanAttr{Default: true},
-			want: true,
-		},
-		{
-			name: "true literal",
-			attr: booleanAttr{Name: "mixed", Value: "\ttrue\n", HasValue: true},
-			want: true,
-		},
-		{
-			name: "one literal",
-			attr: booleanAttr{Name: "mixed", Value: "1", HasValue: true},
-			want: true,
-		},
-		{
-			name: "false literal",
-			attr: booleanAttr{Name: "mixed", Value: "\rfalse ", HasValue: true},
-		},
-		{
-			name: "zero literal",
-			attr: booleanAttr{Name: "mixed", Value: "0", HasValue: true},
-		},
-		{
-			name:        "invalid",
-			attr:        booleanAttr{Name: "mixed", Value: "yes", HasValue: true},
-			wantMessage: "invalid boolean attribute \"mixed\"",
+			name:  "every default attribute",
+			attrs: `targetNamespace="urn:test" blockDefault="#all" finalDefault="extension restriction" elementFormDefault="qualified" attributeFormDefault="unqualified"`,
+			want: schemaDefaults{
+				TargetNamespace:  "urn:test",
+				BlockDefault:     derivationBlockDefaultMask,
+				FinalDefault:     DerivationExtension | DerivationRestriction,
+				ElementQualified: true,
+			},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := parseBooleanAttr(tt.attr)
-			if tt.wantMessage != "" {
-				expectInvalidAttributeMessage(t, err, tt.wantMessage)
-				return
-			}
+			limits, err := NormalizeOptions(Options{})
 			if err != nil {
-				t.Fatalf("ParseBooleanAttr() error = %v", err)
+				t.Fatal(err)
 			}
-			if got != tt.want {
-				t.Fatalf("ParseBooleanAttr() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestParseFormDefaultAttr(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name        string
-		attr        formAttr
-		want        bool
-		wantMessage string
-	}{
-		{
-			name: "missing uses zero default",
-			attr: formAttr{Name: "elementFormDefault"},
-		},
-		{
-			name: "missing uses explicit default",
-			attr: formAttr{Name: "elementFormDefault", DefaultQualified: true},
-			want: true,
-		},
-		{
-			name: "qualified",
-			attr: formAttr{Name: "elementFormDefault", Value: "qualified", HasValue: true},
-			want: true,
-		},
-		{
-			name: "unqualified",
-			attr: formAttr{Name: "elementFormDefault", Value: "unqualified", HasValue: true},
-		},
-		{
-			name:        "invalid",
-			attr:        formAttr{Name: "elementFormDefault", Value: "local", HasValue: true},
-			wantMessage: "invalid \"elementFormDefault\" value \"local\"",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got, err := parseFormDefaultAttr(tt.attr)
-			if tt.wantMessage != "" {
-				expectInvalidAttributeMessage(t, err, tt.wantMessage)
-				return
-			}
+			text := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" ` + tt.attrs + `/>`
+			doc, err := parseSchemaDocument("schema.xsd", "schema.xsd", strings.NewReader(text), limits, new(xmlstream.Reader), testSchemaPatterns(limits))
 			if err != nil {
-				t.Fatalf("ParseFormDefaultAttr() error = %v", err)
+				t.Fatal(err)
 			}
-			if got != tt.want {
-				t.Fatalf("ParseFormDefaultAttr() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestParseSchemaDefaults(t *testing.T) {
-	t.Parallel()
-
-	t.Run("zero defaults", func(t *testing.T) {
-		t.Parallel()
-		got, err := parseSchemaDefaults(schemaDocumentSource{})
-		if err != nil || got != (schemaDefaults{}) {
-			t.Fatalf("ParseSchemaDefaults() = %+v, %v, want zero defaults", got, err)
-		}
-	})
-
-	t.Run("valid defaults", func(t *testing.T) {
-		t.Parallel()
-
-		got, err := parseSchemaDefaults(schemaDocumentSource{
-			TargetNamespace:      lexicalAttribute{Value: "urn:test", Present: true},
-			BlockDefault:         lexicalAttribute{Value: "#all"},
-			FinalDefault:         lexicalAttribute{Value: "extension restriction"},
-			ElementFormDefault:   lexicalAttribute{Value: "qualified", Present: true},
-			AttributeFormDefault: lexicalAttribute{Value: "unqualified", Present: true},
-		})
-		if err != nil {
-			t.Fatalf("ParseSchemaDefaults() error = %v", err)
-		}
-		if got.TargetNamespace != "urn:test" ||
-			got.BlockDefault != derivationBlockDefaultMask ||
-			got.FinalDefault != DerivationExtension|DerivationRestriction ||
-			!got.ElementQualified ||
-			got.AttributeQualified {
-			t.Fatalf("ParseSchemaDefaults() = %+v, want parsed defaults", got)
-		}
-	})
-}
-
-func TestParseLocalFormAttrs(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name        string
-		parse       func(formAttr) (bool, error)
-		attr        formAttr
-		want        bool
-		wantMessage string
-	}{
-		{
-			name:  "element missing uses default",
-			parse: parseElementFormAttr,
-			attr:  formAttr{DefaultQualified: true},
-			want:  true,
-		},
-		{
-			name:  "attribute qualified",
-			parse: parseAttributeFormAttr,
-			attr:  formAttr{Value: "qualified", HasValue: true},
-			want:  true,
-		},
-		{
-			name:  "element unqualified",
-			parse: parseElementFormAttr,
-			attr:  formAttr{Value: "unqualified", HasValue: true, DefaultQualified: true},
-		},
-		{
-			name:        "invalid element",
-			parse:       parseElementFormAttr,
-			attr:        formAttr{Value: "local", HasValue: true},
-			wantMessage: "invalid element form value \"local\"",
-		},
-		{
-			name:        "invalid attribute",
-			parse:       parseAttributeFormAttr,
-			attr:        formAttr{Value: "local", HasValue: true},
-			wantMessage: "invalid attribute form \"local\"",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got, err := tt.parse(tt.attr)
-			if tt.wantMessage != "" {
-				expectInvalidAttributeMessage(t, err, tt.wantMessage)
-				return
-			}
-			if err != nil {
-				t.Fatalf("parse form attr error = %v", err)
-			}
-			if got != tt.want {
-				t.Fatalf("parse form attr = %v, want %v", got, tt.want)
+			if doc.defaults != tt.want {
+				t.Fatalf("defaults = %+v, want %+v", doc.defaults, tt.want)
 			}
 		})
 	}

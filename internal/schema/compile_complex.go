@@ -183,10 +183,7 @@ func (c *compiler) completeComplexDefinition(id ComplexTypeID) (err error) {
 	if err != nil {
 		return err
 	}
-	ct.Final, err = derivationMaskWithDefaultChecked(n, source.Final, definition.source.ctx.doc.defaults.FinalDefault, complexTypeFinalDerivation())
-	if err != nil {
-		return err
-	}
+	ct.Final = source.Final.or(definition.source.ctx.doc.defaults.FinalDefault, complexTypeFinalDerivation().Allowed)
 	if err := validateComplexExtensionAttributeAncestry(&c.rt, ct); err != nil {
 		return withSchemaCompileLocation(n, invalidAttributeError(err))
 	}
@@ -195,7 +192,7 @@ func (c *compiler) completeComplexDefinition(id ComplexTypeID) (err error) {
 	return nil
 }
 
-func schemaComplexContentKind(n *schemaNode, attr lexicalAttribute, defaultKind complexContentVariety) (complexContentVariety, error) {
+func schemaComplexContentKind(attr optionalBool, defaultKind complexContentVariety) (complexContentVariety, error) {
 	var defaultMixed bool
 	switch defaultKind {
 	case contentElementOnly, contentEmpty:
@@ -206,11 +203,7 @@ func schemaComplexContentKind(n *schemaNode, attr lexicalAttribute, defaultKind 
 	default:
 		return contentElementOnly, xsderrors.InternalInvariant("complex content inherited an unknown content kind", nil)
 	}
-	mixed, err := parseBooleanAttr(booleanAttr{Name: vocab.XSDAttrMixed, Value: attr.Value, HasValue: attr.Present, Default: defaultMixed})
-	if err != nil {
-		return contentElementOnly, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
-	if mixed {
+	if attr.or(defaultMixed) {
 		return contentMixed, nil
 	}
 	return contentElementOnly, nil
@@ -325,18 +318,12 @@ func (c *compiler) newComplexType(ctx *schemaSetDocument, n *schemaNode, name QN
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	contentKind, err := schemaComplexContentKind(n, source.Mixed, contentElementOnly)
+	contentKind, err := schemaComplexContentKind(source.Mixed, contentElementOnly)
 	if err != nil {
-		return complexTypeMetadata{}, err
+		return complexTypeMetadata{}, withSchemaCompileLocation(n, err)
 	}
-	abstract, err := parseBooleanAttr(booleanAttr{Name: vocab.XSDAttrAbstract, Value: source.Abstract.Value, HasValue: source.Abstract.Present})
-	if err != nil {
-		return complexTypeMetadata{}, withSchemaCompileLocation(n, admittedValueInvariant(err))
-	}
-	block, err := complexBlockMaskWithDefault(n, ctx.doc.defaults.BlockDefault)
-	if err != nil {
-		return complexTypeMetadata{}, err
-	}
+	abstract := source.Abstract.Value
+	block := source.Block.or(ctx.doc.defaults.BlockDefault, complexTypeBlockDerivation().Allowed)
 	ct := complexTypeMetadata{
 		Name:        name,
 		Content:     noContentModel,
@@ -379,9 +366,9 @@ func (c *compiler) compileComplexContent(ctx *schemaSetDocument, owner complexTy
 	if !ok || mixedSource == nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("complexContent node has no typed complexContent source", nil))
 	}
-	mixedKind, err := schemaComplexContentKind(n, mixedSource.Mixed, ct.ContentKind)
+	mixedKind, err := schemaComplexContentKind(mixedSource.Mixed, ct.ContentKind)
 	if err != nil {
-		return complexTypeMetadata{}, err
+		return complexTypeMetadata{}, withSchemaCompileLocation(n, err)
 	}
 	return c.compileComplexContentDerivation(ctx, owner, source.node, source.kind, ct, mixedKind)
 }

@@ -327,7 +327,7 @@ At a start tag:
    that the element may have it in this placement (`schemaElementAttributeAllowed`,
    `misplacedSchemaAttributeError`), then its value: the name syntax of `name`
    and `id`, an `id` the document already declares, the lexical form
-   (`checkSchemaAttributeValueSyntax`); for `minOccurs` and `maxOccurs` the
+   (`admitLexicalAttributeValue`); for `minOccurs` and `maxOccurs` the
    lexical form, the count against uint32 and `MaxFiniteOccurs` and then the
    range the schema for schemas gives `xs:all` and an element directly in it
    (`occurrenceAdmission`); for the `value` of a size facet, `xs:whiteSpace`
@@ -384,9 +384,13 @@ node occurrence of its own.
 
 Each rule has one owner: one function, called at the tag that decides it,
 whose product the tag's typed source record stores and compilation reads.
-Compilation reads resolved QNames, occurrences, `use` modes and a facet's
-size, whiteSpace mode, compiled pattern and fixed flag as admitted, and parses the other single-keyword and short-list values again
-with the same parsers. Each distinct pattern text is compiled once, at the
+Compilation reads as admitted resolved QNames, occurrences, `use` modes, a
+facet's size, whiteSpace mode, compiled pattern and fixed flag, booleans,
+forms, block and final sets, the schema defaults, a wildcard's namespace
+syntax and processContents mode, and the `schemaLocation` and `xml:base`
+references. No attribute value is parsed a second time. `##targetNamespace`
+stays symbolic in an admitted wildcard, because a chameleon document compiles
+once per target namespace it adopts. Each distinct pattern text is compiled once, at the
 first facet that names it in document load order, and charged against
 `MaxSchemaPatternAnalysisSteps` and `MaxSchemaPatternRetainedBytes` before it
 is kept, so a breach of either is reported at that facet's start tag. A selector or field path is parsed once, at its start

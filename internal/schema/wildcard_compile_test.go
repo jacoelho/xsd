@@ -8,68 +8,31 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestParseWildcard(t *testing.T) {
+func TestAdmittedWildcardDenotesItsNamespaces(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name       string
-		attrs      wildcardAttrs
+		namespace  string
+		absent     bool
+		target     string
+		process    ProcessContents
 		wantMode   wildcardMode
 		wantNS     []string
 		wantOther  string
-		wantProc   ProcessContents
 		wantNoName bool
 	}{
+		{name: "absent namespace is any", absent: true, wantMode: wildcardAny, wantNoName: true},
+		{name: "other uses target namespace", namespace: "##other", target: "urn:t", wantMode: wildcardOther, wantOther: "urn:t"},
+		{name: "local", namespace: "##local", wantMode: wildcardLocal, wantNoName: true},
+		{name: "target namespace", namespace: "##targetNamespace", target: "urn:t", wantMode: wildcardTargetNamespace, wantNS: []string{"urn:t"}},
 		{
-			name:       "defaults to any strict",
-			wantMode:   wildcardAny,
-			wantProc:   processStrict,
-			wantNoName: true,
-		},
-		{
-			name: "other uses target namespace",
-			attrs: wildcardAttrs{
-				Namespace:       "##other",
-				TargetNamespace: "urn:t",
-				HasNamespace:    true,
-			},
-			wantMode:  wildcardOther,
-			wantOther: "urn:t",
-			wantProc:  processStrict,
-		},
-		{
-			name: "local",
-			attrs: wildcardAttrs{
-				Namespace:    "##local",
-				HasNamespace: true,
-			},
-			wantMode:   wildcardLocal,
-			wantProc:   processStrict,
-			wantNoName: true,
-		},
-		{
-			name: "target namespace",
-			attrs: wildcardAttrs{
-				Namespace:       "##targetNamespace",
-				TargetNamespace: "urn:t",
-				HasNamespace:    true,
-			},
-			wantMode: wildcardTargetNamespace,
-			wantNS:   []string{"urn:t"},
-			wantProc: processStrict,
-		},
-		{
-			name: "list normalizes XML whitespace and duplicates",
-			attrs: wildcardAttrs{
-				Namespace:          "urn:b\t##local\nurn:a\rurn:b ##targetNamespace",
-				ProcessContents:    "lax",
-				TargetNamespace:    "urn:t",
-				HasNamespace:       true,
-				HasProcessContents: true,
-			},
-			wantMode: wildcardList,
-			wantNS:   []string{"", "urn:b", "urn:a", "urn:t"},
-			wantProc: ProcessLax,
+			name:      "list normalizes XML whitespace and duplicates",
+			namespace: "urn:b\t##local\nurn:a\rurn:b ##targetNamespace",
+			target:    "urn:t",
+			process:   ProcessLax,
+			wantMode:  wildcardList,
+			wantNS:    []string{"", "urn:b", "urn:a", "urn:t"},
 		},
 	}
 	for _, tt := range tests {
@@ -84,12 +47,19 @@ func TestParseWildcard(t *testing.T) {
 			if tt.wantNoName {
 				interner = nameInterner{}
 			}
-			got, err := parseWildcard(interner, tt.attrs)
-			if err != nil {
-				t.Fatalf("ParseWildcard() error = %v", err)
+			var syntax wildcardNamespaceSyntax
+			if !tt.absent {
+				var err error
+				if syntax, err = parseWildcardNamespaceSyntax(tt.namespace); err != nil {
+					t.Fatalf("parseWildcardNamespaceSyntax(%q) error = %v", tt.namespace, err)
+				}
 			}
-			if got.Mode != tt.wantMode || got.Process != tt.wantProc {
-				t.Fatalf("ParseWildcard() = %#v, want mode %d process %d", got, tt.wantMode, tt.wantProc)
+			got, err := newWildcardRuntime(interner, syntax, tt.process, tt.target)
+			if err != nil {
+				t.Fatalf("newWildcardRuntime() error = %v", err)
+			}
+			if got.Mode != tt.wantMode || got.Process != tt.process {
+				t.Fatalf("newWildcardRuntime() = %#v, want mode %d process %d", got, tt.wantMode, tt.process)
 			}
 			if tt.wantOther != "" && got.OtherThan != wildcardNamespaceIDForTest(t, &names, tt.wantOther) {
 				t.Fatalf("OtherThan = %d, want namespace %q", got.OtherThan, tt.wantOther)
@@ -107,10 +77,10 @@ func TestParseWildcard(t *testing.T) {
 	}
 }
 
-func TestParseWildcardRequiresNamespaceInternerWhenInterning(t *testing.T) {
+func TestWildcardRequiresNamespaceInternerWhenInterning(t *testing.T) {
 	t.Parallel()
 
-	_, err := parseWildcard(nameInterner{}, wildcardAttrs{Namespace: "##other", HasNamespace: true})
+	_, err := newWildcardRuntime(nameInterner{}, wildcardNamespaceSyntax{mode: wildcardOther}, processStrict, "")
 	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
@@ -127,8 +97,8 @@ func TestWildcardNamespaceSyntax(t *testing.T) {
 	t.Parallel()
 
 	for _, value := range []string{"", "##any", "##other", "##local", "##targetNamespace", "urn:b\t##local\nurn:a\rurn:b ##targetNamespace"} {
-		if err := checkWildcardNamespaceSyntax(value); err != nil {
-			t.Errorf("checkWildcardNamespaceSyntax(%q) = %v, want no error", value, err)
+		if _, err := parseWildcardNamespaceSyntax(value); err != nil {
+			t.Errorf("parseWildcardNamespaceSyntax(%q) = %v, want no error", value, err)
 		}
 	}
 	for value, token := range map[string]string{
@@ -139,9 +109,9 @@ func TestWildcardNamespaceSyntax(t *testing.T) {
 		"urn:a ##other": "##other",
 		" ##any":        "##any",
 	} {
-		err := checkWildcardNamespaceSyntax(value)
+		_, err := parseWildcardNamespaceSyntax(value)
 		if err == nil {
-			t.Errorf("checkWildcardNamespaceSyntax(%q) accepted the value", value)
+			t.Errorf("parseWildcardNamespaceSyntax(%q) accepted the value", value)
 			continue
 		}
 		expectInvalidAttributeMessage(t, err, "invalid wildcard namespace "+diagnostictext.Quote(token))
@@ -152,13 +122,13 @@ func TestWildcardProcessContentsSyntax(t *testing.T) {
 	t.Parallel()
 
 	for value, want := range map[string]ProcessContents{"strict": processStrict, "lax": ProcessLax, "skip": ProcessSkip} {
-		got, err := parseWildcardProcessContents(wildcardAttrs{ProcessContents: value, HasProcessContents: true})
+		got, err := parseWildcardProcessContents(value)
 		if err != nil || got != want {
 			t.Errorf("processContents %q = %d, %v, want %d", value, got, err, want)
 		}
 	}
 	for _, value := range []string{"", "open", "Lax", " lax"} {
-		_, err := parseWildcardProcessContents(wildcardAttrs{ProcessContents: value, HasProcessContents: true})
+		_, err := parseWildcardProcessContents(value)
 		if err == nil {
 			t.Errorf("processContents %q was accepted", value)
 			continue
