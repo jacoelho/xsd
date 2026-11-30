@@ -1373,8 +1373,10 @@ that owns the implementation being fuzzed.
 
 Fuzz targets live with their implementation owner: stream parsing in
 `internal/xmlstream`, schema parsing in `internal/schema`, regex syntax in
-`internal/xsdregex`, and document validation in `internal/validate`. The
-`Makefile` owns the executable smoke inventory.
+`internal/xsdregex`, document validation in `internal/validate`, URI-reference
+parsing and resolution in `internal/uriref`, and reference resolution against
+source names in `internal/source`. The `Makefile` owns the executable smoke
+inventory.
 
 A benchmark must be correct at any `b.N`, including one or two iterations split
 across workers: the benchmark smoke target runs every benchmark briefly, so an
