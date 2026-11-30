@@ -64,17 +64,19 @@ func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []
 }
 
 func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
-	handled, err := s.validateReservedAttribute(attr, line, col)
-	if err != nil || handled {
-		if handled && set.RequiredSlots().Len() != 0 {
-			s.markIntrinsicAttributePresent(set, seen, attr.Name)
+	if attr.Name.Space != "" {
+		handled, err := s.validateReservedAttribute(attr, line, col)
+		if err != nil || handled {
+			if handled && set.RequiredSlots().Len() != 0 {
+				s.markIntrinsicAttributePresent(set, seen, attr.Name)
+			}
+			return err
 		}
-		return err
 	}
 	// Resolved here, as in session.start: a helper would not inline.
 	namespace, local := s.reader.AttrSymbols(attr)
 	rn := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local)
-	handled, err = s.validateDeclaredAttribute(ctx, set, seen, rn, attr)
+	handled, err := s.validateDeclaredAttribute(ctx, set, seen, rn, attr)
 	if err != nil || handled {
 		return err
 	}
@@ -143,10 +145,12 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 	ctx := s.startContext(line, col)
 	for i := range attrs {
 		a := &attrs[i]
-		if handled, err := s.validateReservedAttribute(a, line, col); err != nil {
-			return err
-		} else if handled {
-			continue
+		if a.Name.Space != "" {
+			if handled, err := s.validateReservedAttribute(a, line, col); err != nil {
+				return err
+			} else if handled {
+				continue
+			}
 		}
 		rn := s.runtimeName(a.Name)
 		if err := s.recoverUnassessedIdentityAttribute(rn, attributeValidation(ctx, simpleTypeAttributeMessage(rn))); err != nil {
@@ -156,11 +160,11 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 	return nil
 }
 
+// validateReservedAttribute handles a namespace declaration and assesses an
+// XSI attribute. Only an attribute in a namespace can be either, so callers
+// skip the call for an unqualified one.
 func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int) (bool, error) {
 	name := attr.Name
-	if name.Space == "" {
-		return false, nil
-	}
 	if xmlstream.IsExpandedNamespaceName(name) {
 		return true, nil
 	}
