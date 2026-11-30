@@ -838,7 +838,7 @@ func canonicalLocalPath(name string) string {
 	if filepath.IsAbs(cleaned) {
 		return cleaned
 	}
-	if hasURIScheme(filepath.ToSlash(cleaned)) {
+	if uriref.HasScheme(filepath.ToSlash(cleaned)) {
 		return "." + string(filepath.Separator) + cleaned
 	}
 	return cleaned
@@ -874,27 +874,7 @@ func localPathNamesDirectory(name string) bool {
 }
 
 func isLocalName(name string) bool {
-	return filepath.IsAbs(name) || !hasURIScheme(name)
-}
-
-func hasURIScheme(name string) bool {
-	if len(name) < 2 || !isASCIIAlpha(name[0]) {
-		return false
-	}
-	for i := 1; i < len(name); i++ {
-		b := name[i]
-		if b == ':' {
-			return true
-		}
-		if !isASCIIAlpha(b) && (b < '0' || b > '9') && b != '+' && b != '-' && b != '.' {
-			return false
-		}
-	}
-	return false
-}
-
-func isASCIIAlpha(b byte) bool {
-	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+	return filepath.IsAbs(name) || !uriref.HasScheme(name)
 }
 
 func errorIsOnly(err, target error) bool {

@@ -195,6 +195,14 @@ func validOpaque[T byteText](text T, start, end int) bool {
 	return b != '[' && b != ']' && validComponent(text, start, end, &uricChars)
 }
 
+// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
+// separator. It reads nothing after the separator, so it also classifies text
+// that Parse rejects.
+func HasScheme(text string) bool {
+	separator := strings.IndexByte(text, ':')
+	return separator > 0 && validScheme(text, 0, separator)
+}
+
 func validScheme[T byteText](text T, start, end int) bool {
 	if start == end || !isAlpha(text[start]) {
 		return false

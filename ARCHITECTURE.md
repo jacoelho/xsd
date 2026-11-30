@@ -212,7 +212,8 @@ identity (`Key`) and for the built-in fallback, so the characters XLink
 escaping encodes decide which source names are one identity
 (`TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling`). Local source names and
 Unix paths never enter `Reference`; a scheme-bearing source name is parsed as
-a URI base and for its key.
+a URI base and for its key. `HasScheme` is the one reading of the scheme
+grammar: `internal/source` classifies a source name as local or URI with it.
 
 `Check`, which admits anyURI literals for `internal/value` and
 `internal/schema`, accepts exactly the references `Parse` accepts, including

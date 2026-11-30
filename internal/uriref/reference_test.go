@@ -469,6 +469,71 @@ func TestResolveAgainstAnOpaqueBaseFailsOnlyForANonEmptyRelativePath(t *testing.
 	}
 }
 
+func TestHasSchemeReadsTheRFC2396SchemeGrammar(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		text string
+		want bool
+	}{
+		{text: "http://a/b", want: true},
+		{text: "urn:x", want: true},
+		{text: "a:", want: true},
+		{text: "A1+-.:rest", want: true},
+		{text: `C:\dir\file.xsd`, want: true},
+		{text: "x:%zz", want: true},
+		{text: "", want: false},
+		{text: "a", want: false},
+		{text: ":a", want: false},
+		{text: "1a:b", want: false},
+		{text: "+a:b", want: false},
+		{text: "a_b:c", want: false},
+		{text: "a/b:c", want: false},
+		{text: "./a:b", want: false},
+		{text: "a?b:c", want: false},
+		{text: "a#b:c", want: false},
+		{text: "é:a", want: false},
+	} {
+		if got := HasScheme(tc.text); got != tc.want {
+			t.Errorf("HasScheme(%q) = %v, want %v", tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestHasSchemeAgreesWithTheSchemeOfEveryAdmittedReference(t *testing.T) {
+	t.Parallel()
+	const alphabet = "a1+.:/?#%@"
+	const maxLength = 5
+	admitted := 0
+	var visit func(prefix []byte)
+	visit = func(prefix []byte) {
+		text := string(prefix)
+		if ref, err := Parse(text); err == nil {
+			admitted++
+			if got, want := HasScheme(text), ref.Parts().HasScheme; got != want {
+				t.Errorf("HasScheme(%q) = %v, Parse(%q).Parts().HasScheme = %v", text, got, text, want)
+			}
+		}
+		if len(prefix) == maxLength {
+			return
+		}
+		for i := range len(alphabet) {
+			visit(append(prefix, alphabet[i]))
+		}
+	}
+	visit(make([]byte, 0, maxLength))
+	if admitted == 0 {
+		t.Fatal("Parse admitted no generated reference")
+	}
+}
+
+func TestHasSchemeDoesNotAllocate(t *testing.T) {
+	for _, text := range []string{"https://example.com/schema.xsd", "schemas/root.xsd", "urn:x"} {
+		if allocs := testing.AllocsPerRun(100, func() { _ = HasScheme(text) }); allocs != 0 {
+			t.Errorf("HasScheme(%q) allocates %v times, want 0", text, allocs)
+		}
+	}
+}
+
 func mustParse(tb testing.TB, raw string) Reference {
 	tb.Helper()
 	ref, err := Parse(raw)
