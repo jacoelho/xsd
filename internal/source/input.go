@@ -29,7 +29,6 @@ type Input struct {
 	stream       io.ReadCloser
 	digest       hash.Hash
 	readErr      error
-	name         string
 	staticReader bytes.Reader
 	final        ReadResult
 
@@ -69,19 +68,17 @@ const (
 	inputFinished
 )
 
-func newInput(name string, reader io.ReadCloser, maxBytes int64) *Input {
+func newInput(reader io.ReadCloser, maxBytes int64) *Input {
 	return &Input{
 		stream: reader,
-		name:   name,
 		max:    maxBytes,
 		digest: sha256.New(),
 		phase:  inputReading,
 	}
 }
 
-func newBytesInput(name string, data []byte, digest [sha256.Size]byte, maxBytes int64) *Input {
+func newBytesInput(data []byte, digest [sha256.Size]byte, maxBytes int64) *Input {
 	input := &Input{
-		name:            name,
 		max:             maxBytes,
 		static:          digest,
 		staticBytes:     int64(len(data)),
@@ -95,9 +92,6 @@ func newBytesInput(name string, data []byte, digest [sha256.Size]byte, maxBytes 
 // Read implements io.Reader. It exposes at most the first maxBytes bytes plus
 // one probe byte so callers can distinguish an exact boundary from overflow.
 func (in *Input) Read(p []byte) (int, error) {
-	if in == nil {
-		return 0, io.ErrClosedPipe
-	}
 	switch in.phase {
 	case inputFinished:
 		return 0, io.EOF
@@ -131,9 +125,6 @@ func (in *Input) Read(p []byte) (int, error) {
 // Finish drains unread input within the same bound, closes the source once,
 // detaches it, and returns a stable result on every subsequent call.
 func (in *Input) Finish() ReadResult {
-	if in == nil {
-		return ReadResult{Err: errors.New("nil schema input")}
-	}
 	switch in.phase {
 	case inputFinished:
 		return in.final
@@ -160,7 +151,7 @@ func (in *Input) Finish() ReadResult {
 // result, whose Bytes and Digest cover only what was consumed and are not a
 // content identity. Discard after Finish or Discard returns nil.
 func (in *Input) Discard() error {
-	if in == nil || in.phase == inputFinished {
+	if in.phase == inputFinished {
 		return nil
 	}
 	closeErr := in.closeSource()

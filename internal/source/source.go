@@ -378,7 +378,7 @@ func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
 		if int64(len(s.data)) > maxBytes {
 			return nil, ReadResult{LimitExceeded: true}
 		}
-		return newBytesInput(s.name, s.data, s.digest, maxBytes), ReadResult{}
+		return newBytesInput(s.data, s.digest, maxBytes), ReadResult{}
 	case sourceOpener, sourceFile:
 		if s.open == nil {
 			return nil, ReadResult{
@@ -409,7 +409,7 @@ func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
 			Err: xsderrors.Schema(xsderrors.CodeSchemaRead, "schema opener returned a nil reader", nil),
 		}
 	}
-	return newInput(s.name, r, maxBytes), ReadResult{}
+	return newInput(r, maxBytes), ReadResult{}
 }
 
 const maxConsecutiveEmptySchemaReads = 100
