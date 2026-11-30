@@ -139,3 +139,78 @@ func TestWildcardAdmittedIDAttributeConflictsBeforeItsValueIsRead(t *testing.T) 
 		}
 	}
 }
+
+// identityFieldAttributeSchema admits the global attribute a on item and on
+// its child c through admission. K1 reads both attributes of an item as one
+// field, K2 reads only the child's, and R refers to K2.
+func identityFieldAttributeSchema(t *testing.T, attribute, admission string) *schema.Schema {
+	t.Helper()
+	return compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+attribute+`
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="item" minOccurs="0" maxOccurs="unbounded"><xs:complexType>
+        <xs:sequence><xs:element name="c" minOccurs="0"><xs:complexType>`+admission+`</xs:complexType></xs:element></xs:sequence>`+admission+`
+      </xs:complexType></xs:element>
+      <xs:element name="ref" minOccurs="0" maxOccurs="unbounded"><xs:complexType><xs:attribute name="to" type="xs:int"/></xs:complexType></xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:unique name="K1"><xs:selector xpath="item"/><xs:field xpath="@a | c/@a"/></xs:unique>
+    <xs:unique name="K2"><xs:selector xpath="item"/><xs:field xpath="c/@a"/></xs:unique>
+    <xs:keyref name="R" refer="K2"><xs:selector xpath="ref"/><xs:field xpath="@to"/></xs:keyref>
+  </xs:element>
+</xs:schema>`)
+}
+
+func TestWildcardAdmittedAttributeIsAFieldLikeADeclaredOne(t *testing.T) {
+	const plain = `<xs:attribute name="a" type="xs:int"/>`
+	for _, test := range []struct {
+		name, attribute, document string
+		want                      []string
+	}{
+		{name: "distinct values", attribute: plain, document: `<root><item a="1"/><item><c a="2"/></item><ref to="2"/></root>`},
+		{
+			name: "equal values", attribute: plain, document: `<root><item><c a="7"/></item><item><c a="7"/></item></root>`,
+			want: []string{`duplicate value for identity constraint "K1"`, `duplicate value for identity constraint "K2"`},
+		},
+		{
+			name: "invalid values", attribute: plain, document: `<root><item><c a="x"/></item><item><c a="x"/></item></root>`,
+			want: []string{`value "x" is not valid for xs:int`, `value "x" is not valid for xs:int`},
+		},
+		{
+			name: "values that differ from the fixed one", attribute: `<xs:attribute name="a" type="xs:int" fixed="7"/>`,
+			document: `<root><item a="8"/><item a="8"/></root>`,
+			want:     []string{`has value "8"; expected fixed value "7"`, `has value "8"; expected fixed value "7"`},
+		},
+		{
+			name: "two nodes in one field and an equal value in the other constraint", attribute: plain,
+			document: `<root><item a="1"><c a="7"/></item><item><c a="7"/></item></root>`,
+			want:     []string{`identity constraint "K1", field 1: selects multiple nodes`, `duplicate value for identity constraint "K2"`},
+		},
+		{
+			name: "two nodes in one field and a keyref to the other constraint", attribute: plain,
+			document: `<root><item a="1"><c a="7"/></item><ref to="7"/></root>`,
+			want:     []string{`identity constraint "K1", field 1: selects multiple nodes`},
+		},
+	} {
+		for _, admission := range []struct{ name, particle string }{
+			{name: "attribute use", particle: `<xs:attribute ref="a"/>`},
+			{name: "strict wildcard", particle: `<xs:anyAttribute namespace="##local" processContents="strict"/>`},
+			{name: "lax wildcard", particle: `<xs:anyAttribute namespace="##local" processContents="lax"/>`},
+		} {
+			t.Run(test.name+"/"+admission.name, func(t *testing.T) {
+				session, err := newSessionForTest(identityFieldAttributeSchema(t, test.attribute, admission.particle), Options{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := xsderrors.Flatten(session.Validate(strings.NewReader(test.document)))
+				if len(got) != len(test.want) {
+					t.Fatalf("diagnostics = %q, want %d", got, len(test.want))
+				}
+				for i, fact := range test.want {
+					if !strings.Contains(got[i].Error(), fact) {
+						t.Errorf("diagnostic %q lacks %q", got[i], fact)
+					}
+				}
+			})
+		}
+	}
+}

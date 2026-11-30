@@ -75,7 +75,7 @@ func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSe
 	if err != nil || handled {
 		return err
 	}
-	return s.validateUndeclaredAttribute(ctx, set, rn, attr)
+	return s.recoverAssessment(s.validateWildcardAttribute(ctx, set, rn, attr))
 }
 
 // Intrinsic XSI assessment bypasses declared value constraints, but physical
@@ -122,17 +122,6 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.Attrib
 	return true, s.recoverAssessment(s.assessAttributeValue(ctx, &plan, attr, rn))
 }
 
-func (s *session) validateUndeclaredAttribute(ctx startContext, set *schema.AttributeUseSetRead, rn schema.RuntimeName, attr *xmlstream.Attr) error {
-	handled, err := s.validateWildcardAttribute(ctx, set, rn, attr)
-	if err != nil {
-		return s.recoverUnassessedIdentityAttribute(rn, err)
-	}
-	if handled {
-		return nil
-	}
-	return s.recoverUnassessedIdentityAttribute(rn, attributeValidation(ctx, undeclaredAttributeMessage(rn)))
-}
-
 func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col int) error {
 	if len(attrs) == 0 {
 		return nil
@@ -148,7 +137,7 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 			}
 		}
 		rn := s.runtimeName(a.Name)
-		if err := s.recoverUnassessedIdentityAttribute(rn, attributeValidation(ctx, simpleTypeAttributeMessage(rn))); err != nil {
+		if err := s.recoverAssessment(s.rejectUnassessedAttribute(rn, attributeValidation(ctx, simpleTypeAttributeMessage(rn)))); err != nil {
 			return err
 		}
 	}
@@ -263,32 +252,35 @@ func (s *session) rejectAttributeIdentityValue(target identityValueTarget, reaso
 	return reason
 }
 
+// validateWildcardAttribute assesses an attribute that no attribute use of
+// set declares. Every disposition leaves the attribute's identity target
+// settled, so a caller neither rejects nor captures it.
 func (s *session) validateWildcardAttribute(
 	ctx startContext, set *schema.AttributeUseSetRead,
 	rn schema.RuntimeName,
 	attr *xmlstream.Attr,
-) (bool, error) {
+) error {
 	match, valid := matchAttributeWildcard(s.rt, set.Wildcard(), rn)
 	if !valid {
-		return true, xsderrors.InternalInvariant("attribute wildcard state is invalid", nil)
+		return xsderrors.InternalInvariant("attribute wildcard state is invalid", nil)
 	}
 	switch match.disposition {
 	case attributeWildcardNoMatch:
-		return false, nil
+		return s.rejectUnassessedAttribute(rn, attributeValidation(ctx, undeclaredAttributeMessage(rn)))
 	case attributeWildcardStrictMissing:
-		return true, attributeValidation(ctx, strictAttributeMessage(rn))
+		return s.rejectUnassessedAttribute(rn, attributeValidation(ctx, strictAttributeMessage(rn)))
 	case attributeWildcardSkip:
-		return true, nil
+		return nil
 	case attributeWildcardLaxMissing:
-		return true, s.captureUnknownIdentityAttribute(ctx, rn)
+		return s.captureUnknownIdentityAttribute(ctx, rn)
 	case attributeWildcardDeclared:
 		decl, ok := s.rt.AttributeDecl(match.attribute)
 		if !ok {
-			return true, xsderrors.InternalInvariant("attribute wildcard matched invalid declaration", nil)
+			return xsderrors.InternalInvariant("attribute wildcard matched invalid declaration", nil)
 		}
-		return true, s.validateKnownWildcardAttribute(ctx, set, decl, rn, attr)
+		return s.validateKnownWildcardAttribute(ctx, set, decl, rn, attr)
 	}
-	return true, xsderrors.InternalInvariant("attribute wildcard match disposition is invalid", nil)
+	return xsderrors.InternalInvariant("attribute wildcard match disposition is invalid", nil)
 }
 
 // captureUnknownIdentityAttribute records an attribute that a lax wildcard
@@ -301,15 +293,14 @@ func (s *session) captureUnknownIdentityAttribute(ctx startContext, rn schema.Ru
 	return s.doc.identity.captureUnknownValue(ctx, target)
 }
 
-func (s *session) recoverUnassessedIdentityAttribute(rn schema.RuntimeName, err error) error {
-	target, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
-	if targetErr != nil {
-		return targetErr
+// rejectUnassessedAttribute invalidates the identity fields that select an
+// attribute nothing assessed, and returns reason, the attribute's diagnostic.
+func (s *session) rejectUnassessedAttribute(rn schema.RuntimeName, reason error) error {
+	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
+	if err != nil {
+		return err
 	}
-	if invalidateErr := s.doc.identity.rejectValue(target); invalidateErr != nil {
-		return invalidateErr
-	}
-	return s.recoverAssessment(err)
+	return s.rejectAttributeIdentityValue(target, reason)
 }
 
 // validateKnownWildcardAttribute assesses a wildcard-admitted attribute that

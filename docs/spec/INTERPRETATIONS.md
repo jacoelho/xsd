@@ -2036,13 +2036,16 @@ alone, missing every descendant row, and counts a node reached through several
 field branches as several matches. libxml2 2.9.13 omits the context element
 from `.//.`. .NET 10.0.14 and xmlschema 4.3.2 follow the XPath meaning.
 Xerces-J also accepts a field `@a|@b` that selects two attributes of one
-element, whether or not either attribute has a fixed value, although clause 3
-asks for exactly one member; the other three reject it. For a field `./a/@x`
+element, whether or not either attribute has a fixed value, and a field
+`@a|c/@a` that selects an attribute of the element and an attribute of its
+child, whether an attribute use or an attribute wildcard admits them, although
+clause 3 asks for exactly one member; the other three reject it. For a field `./a/@x`
 Xerces-J reports equal `x` attributes of `a` elements nested below the child
 `a` as duplicates when the child itself has none, where the field selects no
 node.
 
-Cases: `project/identity/fixed-value-field/declared-attribute`,
+Cases: `project/identity/attribute-field-of-two-constraints/*`,
+`project/identity/fixed-value-field/declared-attribute`,
 `project/identity/fixed-value-field/string-attribute`,
 `project/identity/fixed-value-field/wildcard-attribute`,
 `project/identity/attribute-field-child-step/explicit-self-step`,
