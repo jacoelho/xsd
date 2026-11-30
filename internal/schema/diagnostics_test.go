@@ -44,8 +44,7 @@ func TestContentExpectationsDoNotConsumeState(t *testing.T) {
 			}
 		}
 		first, _ := rt.LookupQName("", "a")
-		transition, status := rt.NextContent(state, ContentInput{Name: RuntimeName{known: true, name: first, local: "a"}}, &scratch)
-		if status != contentTransitionMatched || !transition.Commit(&state, &scratch) {
+		if kind, _ := rt.NextContent(&state, ContentInput{Name: RuntimeName{known: true, name: first, local: "a"}}, &scratch); kind != ContentMatchDeclared {
 			t.Fatal("diagnostic changed child admission")
 		}
 		after, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
@@ -104,8 +103,9 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 	bits := make([]uint64, frame.Content.AllBitLen())
 	scratch := NewContentScratch(bits, 0, len(bits))
 	for i := range 299 {
-		if !scratch.SetAllSeen(i) {
-			t.Fatal("test all-group bit unavailable")
+		child, _ := rt.LookupQName("", "child"+strconv.Itoa(i))
+		if kind, _ := rt.NextContent(&state, ContentInput{Name: RuntimeName{known: true, name: child}}, &scratch); kind != ContentMatchDeclared {
+			t.Fatalf("child%d was not accepted", i)
 		}
 	}
 	expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)

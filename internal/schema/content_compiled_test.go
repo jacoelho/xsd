@@ -41,23 +41,17 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 	}
 }
 
-func TestContentScratchAllBitInvariants(t *testing.T) {
+func TestContentScratchReportsBitsOutsideItsStorageAsInvalid(t *testing.T) {
 	t.Parallel()
 
 	scratch := ContentScratch{}
 	if _, ok := scratch.AllSeen(0); ok {
 		t.Fatal("AllSeen accepted zero-length bitset")
 	}
-	if scratch.SetAllSeen(0) {
-		t.Fatal("SetAllSeen accepted zero-length bitset")
-	}
 
 	scratch = NewContentScratch(nil, 0, 1)
 	if _, ok := scratch.AllSeen(0); ok {
 		t.Fatal("AllSeen accepted missing bit storage")
-	}
-	if scratch.SetAllSeen(0) {
-		t.Fatal("SetAllSeen accepted missing bit storage")
 	}
 }
 
@@ -167,16 +161,15 @@ func TestNextContentAnyReturnsGlobalElement(t *testing.T) {
 		globalElements: map[QName]ElementID{name: elem},
 	})
 	st := ContentState{model: 0, present: true}
-	transition, status := rt.NextContent(st, ContentInput{
+	kind, element := rt.NextContent(&st, ContentInput{
 		Name: RuntimeName{known: true, name: name, local: "e"},
 	}, &ContentScratch{})
-	kind, element := transition.Match()
-	if status != contentTransitionMatched || kind != ContentMatchDeclared || element != elem {
-		t.Fatalf("NextContent(any) = %v/%v/%v, want declared element", kind, element, status)
+	if kind != ContentMatchDeclared || element != elem {
+		t.Fatalf("NextContent(any) = %v/%v, want declared element", kind, element)
 	}
 }
 
-func TestNextContentEmptyReturnsNoMatchWithoutMutation(t *testing.T) {
+func TestNextContentEmptyAcceptsNoChildAndChangesNothing(t *testing.T) {
 	t.Parallel()
 
 	rt := publishedContentSchema(contentSchemaFixture{
@@ -185,18 +178,16 @@ func TestNextContentEmptyReturnsNoMatchWithoutMutation(t *testing.T) {
 	state := ContentState{model: 0, present: true}
 	bits := []uint64{0x5a}
 	scratch := NewContentScratch(bits, 0, 1)
+	wantState := state
 	wantBits := slices.Clone(bits)
-	transition, status := rt.NextContent(state, ContentInput{
+	kind, element := rt.NextContent(&state, ContentInput{
 		Name: RuntimeName{known: true, name: QName{Local: 1}, local: "child"},
 	}, &scratch)
-	if status != ContentTransitionNoMatch {
-		t.Fatalf("NextContent(empty) status = %v, want no match", status)
+	if kind != ContentMatchNone || element != NoElement {
+		t.Fatalf("NextContent(empty) = %v/%v, want no match and no element", kind, element)
 	}
-	if transition != (ContentTransition{}) {
-		t.Fatalf("NextContent(empty) transition = %+v, want zero transition", transition)
-	}
-	if !slices.Equal(bits, wantBits) {
-		t.Fatalf("NextContent(empty) mutated scratch = %v, want %v", bits, wantBits)
+	if state != wantState || !slices.Equal(bits, wantBits) {
+		t.Fatalf("NextContent(empty) changed state %+v and scratch %v, want %+v and %v", state, bits, wantState, wantBits)
 	}
 }
 
@@ -218,58 +209,16 @@ func TestNextContentRejectsInvalidModelState(t *testing.T) {
 			rt := publishedContentSchema(contentSchemaFixture{
 				models: map[contentModelID]compiledModel{0: tt.model},
 			})
-			_, status := rt.NextContent(tt.state, ContentInput{}, &ContentScratch{})
-			if status != ContentTransitionInvalid {
-				t.Fatalf("NextContent(%s) status = %v, want invalid", tt.name, status)
+			state := tt.state
+			kind, _ := rt.NextContent(&state, ContentInput{}, &ContentScratch{})
+			if kind != ContentMatchInvalid || state != tt.state {
+				t.Fatalf("NextContent(%s) = %v with state %+v, want invalid and state %+v", tt.name, kind, state, tt.state)
 			}
 		})
 	}
 }
 
-func TestNextContentAllDefersScratchUntilCommit(t *testing.T) {
-	t.Parallel()
-
-	name := QName{Local: 1}
-	elem := ElementID(2)
-	model := contentModelID(3)
-	rt := publishedContentSchema(contentSchemaFixture{
-		models: map[contentModelID]compiledModel{
-			model: {
-				Kind:      compiledModelAll,
-				AllBitLen: 1,
-				All: []compiledAllTerm{
-					{Particle: elementParticle(elem, occurrence{Min: 1, Max: 1}), Required: true},
-				},
-			},
-		},
-		elementNames: map[ElementID]QName{elem: name},
-	})
-	scratch := NewContentScratch(make([]uint64, 1), 0, 1)
-	st := ContentState{model: model, present: true}
-	transition, status := rt.NextContent(st, ContentInput{
-		Name: RuntimeName{known: true, name: name, local: "e"},
-	}, &scratch)
-	kind, element := transition.Match()
-	if status != contentTransitionMatched || kind != ContentMatchDeclared || element != elem {
-		t.Fatalf("NextContent(all) = %v/%v/%v, want declared element", kind, element, status)
-	}
-	seen, ok := scratch.AllSeen(0)
-	if !ok || seen {
-		t.Fatalf("AllSeen(0) before commit = %v/%v, want false/true", seen, ok)
-	}
-	if !transition.Commit(&st, &scratch) {
-		t.Fatal("ContentTransition.Commit() rejected current all-group state")
-	}
-	seen, ok = scratch.AllSeen(0)
-	if !ok || !seen {
-		t.Fatalf("AllSeen(0) after commit = %v/%v, want true/true", seen, ok)
-	}
-	if status := rt.CompleteContent(st, &scratch); status != ContentCompletionComplete {
-		t.Fatalf("CompleteContent(all) = %v, want complete", status)
-	}
-}
-
-func TestContentTransitionRejectsStaleAllStateWithoutMutation(t *testing.T) {
+func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	t.Parallel()
 
 	name := QName{Local: 1}
@@ -289,19 +238,55 @@ func TestContentTransitionRejectsStaleAllStateWithoutMutation(t *testing.T) {
 	})
 	bits := make([]uint64, 1)
 	scratch := NewContentScratch(bits, 0, 1)
-	state := ContentState{model: model, present: true}
-	transition, status := rt.NextContent(state, ContentInput{Name: RuntimeName{known: true, name: name}}, &scratch)
-	if status != contentTransitionMatched {
-		t.Fatalf("NextContent(all) status = %v, want matched", status)
+	st := ContentState{model: model, present: true}
+	input := ContentInput{Name: RuntimeName{known: true, name: name, local: "e"}}
+	if status := rt.CompleteContent(st, &scratch); status != ContentCompletionIncomplete {
+		t.Fatalf("CompleteContent(all) before its required term = %v, want incomplete", status)
 	}
-	state.state++
-	wantState := state
-	wantBits := slices.Clone(bits)
-	if transition.Commit(&state, &scratch) {
-		t.Fatal("ContentTransition.Commit() accepted stale state")
+	kind, element := rt.NextContent(&st, input, &scratch)
+	if kind != ContentMatchDeclared || element != elem {
+		t.Fatalf("NextContent(all) = %v/%v, want declared element", kind, element)
 	}
-	if state != wantState || !slices.Equal(bits, wantBits) {
-		t.Fatalf("stale commit mutated state: state=%+v bits=%v, want %+v/%v", state, bits, wantState, wantBits)
+	if status := rt.CompleteContent(st, &scratch); status != ContentCompletionComplete {
+		t.Fatalf("CompleteContent(all) = %v, want complete", status)
+	}
+	wantState, wantBits := st, slices.Clone(bits)
+	kind, element = rt.NextContent(&st, input, &scratch)
+	if kind != ContentMatchNone || element != NoElement {
+		t.Fatalf("NextContent(all) on a repeated term = %v/%v, want no match and no element", kind, element)
+	}
+	if st != wantState || !slices.Equal(bits, wantBits) {
+		t.Fatalf("rejected term changed state %+v and scratch %v, want %+v and %v", st, bits, wantState, wantBits)
+	}
+}
+
+func TestNextContentAllReportsScratchSmallerThanItsTermsAsInvalid(t *testing.T) {
+	t.Parallel()
+
+	for _, terms := range []uint32{1, 70} {
+		t.Run(strconv.FormatUint(uint64(terms), 10), func(t *testing.T) {
+			t.Parallel()
+			names := make(map[ElementID]QName, terms)
+			all := make([]compiledAllTerm, terms)
+			for i := range terms {
+				names[ElementID(i)] = QName{Local: localNameID(i + 1)}
+				all[i] = compiledAllTerm{Particle: elementParticle(ElementID(i), occurrence{Min: 1, Max: 1}), Required: true}
+			}
+			words := (terms + 63) / 64
+			rt := publishedContentSchema(contentSchemaFixture{
+				models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllBitLen: words, All: all}},
+				elementNames: names,
+			})
+			st := ContentState{model: 0, present: true}
+			last := ContentInput{Name: RuntimeName{known: true, name: names[ElementID(terms-1)]}}
+			short := NewContentScratch(make([]uint64, words-1), 0, int(words-1))
+			if kind, _ := rt.NextContent(&st, last, &short); kind != ContentMatchInvalid {
+				t.Fatalf("NextContent(all) with a short scratch = %v, want invalid", kind)
+			}
+			if status := rt.CompleteContent(st, &short); status != ContentCompletionInvalid {
+				t.Fatalf("CompleteContent(all) with a short scratch = %v, want invalid", status)
+			}
+		})
 	}
 }
 
@@ -337,15 +322,11 @@ func TestNextContentIndexedSubstitutionReturnsMember(t *testing.T) {
 		},
 	})
 	st := ContentState{model: model, present: true}
-	transition, status := rt.NextContent(st, ContentInput{
+	kind, element := rt.NextContent(&st, ContentInput{
 		Name: RuntimeName{known: true, name: memberName, local: "member"},
 	}, &ContentScratch{})
-	kind, element := transition.Match()
-	if status != contentTransitionMatched || kind != ContentMatchDeclared || element != member || st.state != 0 {
-		t.Fatalf("NextContent(indexed substitution) = %v/%v/%v state %d, want declared member and unchanged state 0", kind, element, status, st.state)
-	}
-	if !transition.Commit(&st, &ContentScratch{}) || st.state != 1 {
-		t.Fatalf("ContentTransition.Commit() state = %d, want 1", st.state)
+	if kind != ContentMatchDeclared || element != member || st.state != 1 {
+		t.Fatalf("NextContent(indexed substitution) = %v/%v state %d, want declared member and state 1", kind, element, st.state)
 	}
 }
 
@@ -385,15 +366,11 @@ func TestNextContentIndexedPreservesWildcardBeforeElement(t *testing.T) {
 		},
 	})
 	st := ContentState{model: model, present: true}
-	transition, status := rt.NextContent(st, ContentInput{
+	kind, element := rt.NextContent(&st, ContentInput{
 		Name: RuntimeName{known: true, name: name, local: "e"},
 	}, &ContentScratch{})
-	kind, element := transition.Match()
-	if status != contentTransitionMatched || kind != ContentMatchSkip || element != NoElement || st.state != 0 {
-		t.Fatalf("NextContent(indexed order) = %v/%v/%v state %d, want wildcard skip and unchanged state 0", kind, element, status, st.state)
-	}
-	if !transition.Commit(&st, &ContentScratch{}) || st.state != 1 {
-		t.Fatalf("ContentTransition.Commit() state = %d, want 1", st.state)
+	if kind != ContentMatchSkip || element != NoElement || st.state != 1 {
+		t.Fatalf("NextContent(indexed order) = %v/%v state %d, want wildcard skip and state 1", kind, element, st.state)
 	}
 }
 
@@ -472,13 +449,12 @@ func TestNextContentWildcardProcessContents(t *testing.T) {
 				wildcards:      map[WildcardID]wildcardRuntime{wildcard: {Mode: wildcardAny, Process: tt.process}},
 			})
 			st := ContentState{model: model, present: true}
-			transition, status := rt.NextContent(st, ContentInput{
+			kind, element := rt.NextContent(&st, ContentInput{
 				Name:       RuntimeName{known: true, name: name, local: "e"},
 				HasXSIType: tt.xsiType,
 			}, &ContentScratch{})
-			kind, element := transition.Match()
-			if status != contentTransitionMatched || kind != tt.wantKind || element != tt.wantElement {
-				t.Fatalf("NextContent(wildcard) = %v/%v/%v, want %v/%v/%v", kind, element, status, tt.wantKind, tt.wantElement, contentTransitionMatched)
+			if kind != tt.wantKind || element != tt.wantElement {
+				t.Fatalf("NextContent(wildcard) = %v/%v, want %v/%v", kind, element, tt.wantKind, tt.wantElement)
 			}
 		})
 	}
@@ -531,12 +507,11 @@ func TestNextContentInvalidParticleReferenceIsInvalidState(t *testing.T) {
 				rowIndexKinds: rowIndexKinds,
 			})
 			st := ContentState{model: model, present: true}
-			transition, status := rt.NextContent(st, ContentInput{
+			kind, element := rt.NextContent(&st, ContentInput{
 				Name: RuntimeName{known: true, name: childName, local: "child"},
 			}, &ContentScratch{})
-			if status != ContentTransitionInvalid {
-				kind, element := transition.Match()
-				t.Fatalf("NextContent() = %v/%v/%v, want invalid state", kind, element, status)
+			if kind != ContentMatchInvalid {
+				t.Fatalf("NextContent() = %v/%v, want invalid state", kind, element)
 			}
 		})
 	}
@@ -587,15 +562,11 @@ func TestNextContentCountSaturatesAtUint32Max(t *testing.T) {
 		elementNames: map[ElementID]QName{elem: name},
 	})
 	st := ContentState{model: model, count: math.MaxUint32, present: true}
-	transition, status := rt.NextContent(st, ContentInput{
+	kind, element := rt.NextContent(&st, ContentInput{
 		Name: RuntimeName{known: true, name: name, local: "e"},
 	}, &ContentScratch{})
-	kind, element := transition.Match()
-	if status != contentTransitionMatched || kind != ContentMatchDeclared || element != elem {
-		t.Fatalf("NextContent() = %v/%v/%v, want matched valid transition", kind, element, status)
-	}
-	if !transition.Commit(&st, &ContentScratch{}) {
-		t.Fatal("ContentTransition.Commit() rejected current counted state")
+	if kind != ContentMatchDeclared || element != elem {
+		t.Fatalf("NextContent() = %v/%v, want declared element", kind, element)
 	}
 	if st.count != math.MaxUint32 {
 		t.Fatalf("Count = %d, want saturation at %d", st.count, uint32(math.MaxUint32))
@@ -605,32 +576,11 @@ func TestNextContentCountSaturatesAtUint32Max(t *testing.T) {
 	}
 }
 
-func TestContentTransitionRejectsNonMatchKinds(t *testing.T) {
-	t.Parallel()
-
-	state := ContentState{model: 1, present: true}
-	transition := newContentTransition(state, state, contentMatch{})
-	if transition != (ContentTransition{}) {
-		t.Fatal("newContentTransition(zero) planned a transition")
-	}
-	kind, element := transition.Match()
-	if kind != ContentMatchInvalid || element != NoElement {
-		t.Fatalf("rejected transition match = %v/%v, want invalid/no element", kind, element)
-	}
-}
-
 func TestContentMatchRepresentationDoesNotGrow(t *testing.T) {
 	t.Parallel()
 
 	if got := unsafe.Sizeof(contentMatch{}); got > 8 {
 		t.Fatalf("contentMatch size = %d, want at most 8", got)
-	}
-	wantTransition := uintptr(48)
-	if strconv.IntSize == 64 {
-		wantTransition = 56
-	}
-	if got := unsafe.Sizeof(ContentTransition{}); got > wantTransition {
-		t.Fatalf("ContentTransition size = %d, want at most %d", got, wantTransition)
 	}
 }
 

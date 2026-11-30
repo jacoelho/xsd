@@ -69,19 +69,15 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			st := ContentState{model: 0, present: true}
-			transition, status := rt.NextContent(st, ContentInput{Name: test.input}, &ContentScratch{})
-			kind, element := transition.Match()
+			kind, element := rt.NextContent(&st, ContentInput{Name: test.input}, &ContentScratch{})
 			if test.want == NoElement {
-				if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
-					t.Fatalf("missing QName = %+v/%v, want no match", transition, status)
+				if kind != ContentMatchNone || element != NoElement || st.state != 0 {
+					t.Fatalf("missing QName = %v/%v state %d, want no match at state 0", kind, element, st.state)
 				}
 				return
 			}
-			if status != contentTransitionMatched || kind != ContentMatchDeclared || element != test.want || st.state != 0 {
-				t.Fatalf("match = %v/%v/%v, want declaration %d without mutation", status, kind, element, test.want)
-			}
-			if !transition.Commit(&st, &ContentScratch{}) || st.state != 1 {
-				t.Fatalf("commit = %+v, want state 1", st)
+			if kind != ContentMatchDeclared || element != test.want || st.state != 1 {
+				t.Fatalf("match = %v/%v state %d, want declaration %d at state 1", kind, element, st.state, test.want)
 			}
 		})
 	}
@@ -103,14 +99,14 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	rt := contentContractSchema(build, reads)
 	st := ContentState{model: 0, present: true}
 	input := ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}
-	transition, status := rt.NextContent(st, input, &ContentScratch{})
-	if status != contentTransitionMatched || !transition.Commit(&st, &ContentScratch{}) || st.count != 1 {
-		t.Fatalf("first counted match = %+v/%v", st, status)
+	kind, _ := rt.NextContent(&st, input, &ContentScratch{})
+	if kind != ContentMatchDeclared || st.count != 1 {
+		t.Fatalf("first counted match = %+v/%v", st, kind)
 	}
 	before := st
-	transition, status = rt.NextContent(st, input, &ContentScratch{})
-	if status != ContentTransitionNoMatch || transition != (ContentTransition{}) || st != before {
-		t.Fatalf("exhausted count = %+v/%v, want no match without mutation", st, status)
+	kind, _ = rt.NextContent(&st, input, &ContentScratch{})
+	if kind != ContentMatchNone || st != before {
+		t.Fatalf("exhausted count = %+v/%v, want no match and the state before it", st, kind)
 	}
 	if rt.CompleteContent(st, &ContentScratch{}) != ContentCompletionComplete {
 		t.Fatal("satisfied counted row did not complete")
@@ -149,10 +145,10 @@ func TestDenseDFAExcludesWildcardAndAmbiguousRows(t *testing.T) {
 			if !ambiguous {
 				rt := contentContractSchema(build, reads)
 				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
-				transition, status := rt.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
-				kind, _ := transition.Match()
-				if status != contentTransitionMatched || kind != ContentMatchSkip {
-					t.Fatalf("wildcard fallback = %v/%v, want skip", status, kind)
+				st := ContentState{model: 0, present: true}
+				kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
+				if kind != ContentMatchSkip {
+					t.Fatalf("wildcard fallback = %v, want skip", kind)
 				}
 			}
 		})
@@ -197,14 +193,14 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 				t.Fatal("wide contiguous substitution row was not admitted")
 			}
 			rt := contentContractSchema(build, reads)
-			transition, status := rt.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{known: true, name: elements[16].Name}}, &ContentScratch{})
-			kind, member := transition.Match()
+			st := ContentState{model: 0, present: true}
+			kind, member := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: elements[16].Name}}, &ContentScratch{})
 			if exclusion == "none" {
-				if status != contentTransitionMatched || kind != ContentMatchDeclared || member != 16 {
-					t.Fatalf("substitution = %v/%v/%v, want actual member 16", status, kind, member)
+				if kind != ContentMatchDeclared || member != 16 {
+					t.Fatalf("substitution = %v/%v, want actual member 16", kind, member)
 				}
-			} else if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
-				t.Fatalf("excluded substitution = %v/%v/%v", status, kind, member)
+			} else if kind != ContentMatchNone || member != NoElement {
+				t.Fatalf("excluded substitution = %v/%v, want no match", kind, member)
 			}
 		})
 	}
@@ -234,11 +230,10 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 		if !known {
 			t.Fatalf("missing child QName n%d", i)
 		}
-		transition, status := published.NextContent(st, ContentInput{Name: RuntimeName{known: true, name: name}}, &scratch)
-		kind, element := transition.Match()
+		kind, element := published.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: name}}, &scratch)
 		actualName, declared := published.program.Elements.name(element)
-		if status != contentTransitionMatched || kind != ContentMatchDeclared || !declared || actualName != name || !transition.Commit(&st, &scratch) {
-			t.Fatalf("public child n%d did not select and commit its declaration", i)
+		if kind != ContentMatchDeclared || !declared || actualName != name {
+			t.Fatalf("public child n%d did not select its declaration", i)
 		}
 	}
 	if published.CompleteContent(st, &scratch) != ContentCompletionComplete {
@@ -269,15 +264,14 @@ func TestPublishedMapIndexPreservesWildcardOrder(t *testing.T) {
 				rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
 				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
-				transition, status := rt.NextContent(st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
-				kind, element := transition.Match()
-				if status != contentTransitionMatched || (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {
-					t.Fatalf("ordered fallback = %v/%v/%v", status, kind, element)
+				kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
+				if (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {
+					t.Fatalf("ordered fallback = %v/%v", kind, element)
 				}
-				transition, status = rt.NextContent(st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
-				kind, _ = transition.Match()
-				if status != contentTransitionMatched || kind != ContentMatchSkip {
-					t.Fatalf("unknown-name fallback = %v/%v, want wildcard skip", status, kind)
+				st = ContentState{model: 0, present: true}
+				kind, _ = rt.NextContent(&st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
+				if kind != ContentMatchSkip {
+					t.Fatalf("unknown-name fallback = %v, want wildcard skip", kind)
 				}
 			})
 		}
@@ -397,10 +391,10 @@ func TestDenseDFAConversionOwnsOneRepresentation(t *testing.T) {
 			}
 			rt := contentContractSchema(build, reads)
 			build.Elements[15].Name = QName{Local: 99}
-			transition, status := rt.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{known: true, name: names[15]}}, &ContentScratch{})
-			kind, element := transition.Match()
-			if status != contentTransitionMatched || kind != ContentMatchDeclared || element != 15 {
-				t.Fatalf("source alias changed publication = %v/%v/%v", status, kind, element)
+			st := ContentState{model: 0, present: true}
+			kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: names[15]}}, &ContentScratch{})
+			if kind != ContentMatchDeclared || element != 15 {
+				t.Fatalf("source alias changed publication = %v/%v", kind, element)
 			}
 		})
 	}

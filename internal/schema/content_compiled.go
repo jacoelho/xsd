@@ -43,16 +43,6 @@ func (s *ContentScratch) AllSeen(i int) (seen, valid bool) {
 	return s.bits[idx]&bit != 0, true
 }
 
-// SetAllSeen marks all-group particle i as matched.
-func (s *ContentScratch) SetAllSeen(i int) bool {
-	idx, bit, ok := s.allBit(i)
-	if !ok {
-		return false
-	}
-	s.bits[idx] |= bit
-	return true
-}
-
 func (s *ContentScratch) allBit(i int) (int, uint64, bool) {
 	if s == nil || i < 0 || i/64 >= s.length {
 		return 0, 0, false
@@ -70,14 +60,16 @@ type ContentInput struct {
 	HasXSIType bool
 }
 
-// ContentMatchKind identifies the schema assessment selected by a planned
-// content-model transition.
+// ContentMatchKind is the outcome of offering one child element to a content
+// model.
 type ContentMatchKind uint8
 
 const (
-	// ContentMatchInvalid is the zero value. It represents either a valid
-	// non-match or an invalid transition, as reported by the surrounding status.
+	// ContentMatchInvalid reports invalid published metadata or state.
 	ContentMatchInvalid ContentMatchKind = iota
+	// ContentMatchNone reports a valid state in which no particle accepts the
+	// child.
+	ContentMatchNone
 	// ContentMatchDeclared selects a concrete element declaration.
 	ContentMatchDeclared
 	// ContentMatchAssessUndeclared selects wildcard assessment without a declaration.
@@ -93,64 +85,10 @@ type contentMatch struct {
 	kind    ContentMatchKind
 }
 
-// ContentTransition is one validated content-model transition. It owns the
-// parent state and all-group bit update until Commit applies both together.
-type ContentTransition struct {
-	match    contentMatch
-	from     ContentState
-	next     ContentState
-	allIndex int
-	markAll  bool
-	valid    bool
+// accepted reports whether a particle accepts the child.
+func (m contentMatch) accepted() bool {
+	return m.kind > ContentMatchNone
 }
-
-// Match returns the assessment kind and, for ContentMatchDeclared, its element.
-func (t ContentTransition) Match() (ContentMatchKind, ElementID) {
-	if t.match.kind != ContentMatchDeclared {
-		return t.match.kind, NoElement
-	}
-	return t.match.kind, t.match.element
-}
-
-// CanCommit reports whether state and scratch still match the transition's
-// preconditions.
-func (t ContentTransition) CanCommit(state ContentState, scratch *ContentScratch) bool {
-	if !t.valid || state != t.from {
-		return false
-	}
-	if !t.markAll {
-		return true
-	}
-	seen, ok := scratch.AllSeen(t.allIndex)
-	return ok && !seen
-}
-
-// Commit applies a transition produced for state and scratch. It returns false
-// when either no transition was planned or its parent state is stale.
-func (t ContentTransition) Commit(state *ContentState, scratch *ContentScratch) bool {
-	if state == nil || !t.CanCommit(*state, scratch) {
-		return false
-	}
-	if t.markAll {
-		if !scratch.SetAllSeen(t.allIndex) {
-			return false
-		}
-	}
-	*state = t.next
-	return true
-}
-
-// ContentTransitionStatus reports the outcome of planning one content-model transition.
-type ContentTransitionStatus uint8
-
-const (
-	// ContentTransitionInvalid reports invalid published metadata or state.
-	ContentTransitionInvalid ContentTransitionStatus = iota
-	// ContentTransitionNoMatch reports a valid state with no matching transition.
-	ContentTransitionNoMatch
-	// contentTransitionMatched reports a valid, uncommitted matching transition.
-	contentTransitionMatched
-)
 
 // ContentCompletionStatus reports whether a content-model state may end.
 type ContentCompletionStatus uint8
@@ -158,8 +96,8 @@ type ContentCompletionStatus uint8
 const (
 	// ContentCompletionInvalid reports invalid published metadata or state.
 	ContentCompletionInvalid ContentCompletionStatus = iota
-	// contentCompletionIncomplete reports a valid state that may not end.
-	contentCompletionIncomplete
+	// ContentCompletionIncomplete reports a valid state that may not end.
+	ContentCompletionIncomplete
 	// ContentCompletionComplete reports a valid state that may end.
 	ContentCompletionComplete
 )
@@ -660,39 +598,34 @@ func (rt *Schema) contentFrameForModel(modelID contentModelID) (contentFrame, bo
 	return frame, true
 }
 
-// NextContent derives one transition from published schema slices without
-// mutating the parent state or caller-owned all-group scratch.
-func (rt *Schema) NextContent(st ContentState, in ContentInput, scratch *ContentScratch) (ContentTransition, ContentTransitionStatus) {
-	if !st.HasModel() {
-		return ContentTransition{}, ContentTransitionInvalid
-	}
-	if !validContentModelID(st.model, len(rt.program.CompiledModels)) {
-		return ContentTransition{}, ContentTransitionInvalid
+// NextContent offers the child in to the content model st is in and returns
+// the assessment its particle selects, with the element of a
+// ContentMatchDeclared. A particle that accepts the child advances st and
+// marks its all-group term in scratch; any other outcome leaves both as they
+// were.
+func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *ContentScratch) (ContentMatchKind, ElementID) {
+	if !st.HasModel() || !validContentModelID(st.model, len(rt.program.CompiledModels)) {
+		return ContentMatchInvalid, NoElement
 	}
 	model := &rt.program.CompiledModels[st.model]
+	var match contentMatch
 	switch model.Kind {
 	case compiledModelAny:
-		return newContentTransition(st, st, rt.matchPublishedAnyContent(in)), contentTransitionMatched
+		match = rt.matchPublishedAnyContent(in)
 	case compiledModelAll:
-		return rt.nextPublishedAllContent(st, model, in, scratch)
+		match = rt.nextPublishedAllContent(model, in, scratch)
 	case compiledModelDFA:
-		return rt.nextPublishedDFAContent(st, model, in)
+		var next ContentState
+		next, match = rt.nextPublishedDFAContent(*st, model, in)
+		if match.accepted() {
+			*st = next
+		}
 	case compiledModelEmpty:
-		return ContentTransition{}, ContentTransitionNoMatch
+		match = noContentMatch()
 	default:
+		match = invalidContentMatch()
 	}
-	return ContentTransition{}, ContentTransitionInvalid
-}
-
-func newContentTransition(from, next ContentState, match contentMatch) ContentTransition {
-	switch match.kind {
-	case ContentMatchDeclared, ContentMatchAssessUndeclared, ContentMatchSkip, ContentMatchStrictMissing:
-		return ContentTransition{match: match, from: from, next: next, valid: true}
-	case ContentMatchInvalid:
-		return ContentTransition{}
-	default:
-	}
-	return ContentTransition{}
+	return match.kind, match.element
 }
 
 // CompleteContent reports whether a freeze-validated content state may end.
@@ -725,65 +658,56 @@ func (rt *Schema) matchPublishedAnyContent(in ContentInput) contentMatch {
 	return assessUndeclaredContentMatch()
 }
 
-func (rt *Schema) nextPublishedAllContent(st ContentState, model *compiledModelRead, in ContentInput, scratch *ContentScratch) (ContentTransition, ContentTransitionStatus) {
+func (rt *Schema) nextPublishedAllContent(model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
 	if model.allNames != nil {
-		return rt.nextIndexedAllContent(st, model, in, scratch)
+		return rt.nextIndexedAllContent(model, in, scratch)
 	}
 	for i, term := range model.All {
-		seen, valid := scratch.AllSeen(i)
+		word, bit, valid := scratch.allBit(i)
 		if !valid {
-			return ContentTransition{}, ContentTransitionInvalid
+			return invalidContentMatch()
 		}
-		if seen {
+		if scratch.bits[word]&bit != 0 {
 			continue
 		}
-		match, valid := rt.matchPublishedDirectParticle(term.Particle, in)
-		if !valid {
-			return ContentTransition{}, ContentTransitionInvalid
-		}
-		if match.kind == ContentMatchInvalid {
+		match := rt.matchPublishedDirectParticle(term.Particle, in)
+		if match.kind == ContentMatchNone {
 			continue
 		}
-		transition := newContentTransition(st, st, match)
-		transition.allIndex = i
-		transition.markAll = true
-		return transition, contentTransitionMatched
+		if match.accepted() {
+			scratch.bits[word] |= bit
+		}
+		return match
 	}
-	return ContentTransition{}, ContentTransitionNoMatch
+	return noContentMatch()
 }
 
-func (rt *Schema) nextIndexedAllContent(st ContentState, model *compiledModelRead, in ContentInput, scratch *ContentScratch) (ContentTransition, ContentTransitionStatus) {
+func (rt *Schema) nextIndexedAllContent(model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
 	if _, valid := scratch.AllSeen(0); !valid {
-		return ContentTransition{}, ContentTransitionInvalid
+		return invalidContentMatch()
 	}
 	if _, valid := scratch.AllSeen(len(model.All) - 1); !valid {
-		return ContentTransition{}, ContentTransitionInvalid
+		return invalidContentMatch()
 	}
 	if !in.Name.known {
-		return ContentTransition{}, ContentTransitionNoMatch
+		return noContentMatch()
 	}
 	i, found := model.allNames[in.Name.name]
 	if !found {
-		return ContentTransition{}, ContentTransitionNoMatch
+		return noContentMatch()
 	}
-	seen, valid := scratch.AllSeen(int(i))
+	word, bit, valid := scratch.allBit(int(i))
 	if !valid || !validUint32Index(i, len(model.All)) {
-		return ContentTransition{}, ContentTransitionInvalid
+		return invalidContentMatch()
 	}
-	if seen {
-		return ContentTransition{}, ContentTransitionNoMatch
+	if scratch.bits[word]&bit != 0 {
+		return noContentMatch()
 	}
-	match, valid := rt.matchPublishedDirectParticle(model.All[i].Particle, in)
-	if !valid {
-		return ContentTransition{}, ContentTransitionInvalid
+	match := rt.matchPublishedDirectParticle(model.All[i].Particle, in)
+	if match.accepted() {
+		scratch.bits[word] |= bit
 	}
-	if match.kind == ContentMatchInvalid {
-		return ContentTransition{}, ContentTransitionNoMatch
-	}
-	transition := newContentTransition(st, st, match)
-	transition.allIndex = int(i)
-	transition.markAll = true
-	return transition, contentTransitionMatched
+	return match
 }
 
 func completePublishedAllContent(model *compiledModelRead, scratch *ContentScratch) ContentCompletionStatus {
@@ -795,7 +719,7 @@ func completePublishedAllContent(model *compiledModelRead, scratch *ContentScrat
 		return ContentCompletionComplete
 	}
 	if empty || missingRequired {
-		return contentCompletionIncomplete
+		return ContentCompletionIncomplete
 	}
 	return ContentCompletionComplete
 }
@@ -819,9 +743,9 @@ func inspectPublishedAllContent(model *compiledModelRead, scratch *ContentScratc
 	return empty, missingRequired, true
 }
 
-func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelRead, in ContentInput) (ContentTransition, ContentTransitionStatus) {
+func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelRead, in ContentInput) (ContentState, contentMatch) {
 	if !validUint32Index(st.state, len(model.Rows)) {
-		return ContentTransition{}, ContentTransitionInvalid
+		return ContentState{}, invalidContentMatch()
 	}
 	row := &model.Rows[st.state]
 	edges := row.Edges
@@ -836,8 +760,7 @@ func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelR
 		edges = row.denseCandidate(in.Name)
 	case publishedDFALinear:
 	}
-	next, match, status := rt.takeFirstPublishedDFAEdge(st, model, edges, in)
-	return newContentTransition(st, next, match), status
+	return rt.takeFirstPublishedDFAEdge(st, model, edges, in)
 }
 
 // denseCandidate returns the edge that name selects through the row's dense
@@ -861,19 +784,19 @@ func completePublishedDFAContent(st ContentState, model *compiledModelRead) Cont
 	if row.Accept && (!row.Counted || st.count >= row.Min) {
 		return ContentCompletionComplete
 	}
-	return contentCompletionIncomplete
+	return ContentCompletionIncomplete
 }
 
-func (rt *Schema) nextPublishedIndexedDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, idx publishedDFAIndex, in ContentInput) (ContentTransition, ContentTransitionStatus) {
+func (rt *Schema) nextPublishedIndexedDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, idx publishedDFAIndex, in ContentInput) (ContentState, contentMatch) {
 	candidates := newPublishedDFACandidates(idx, in)
 	for {
 		pos, ok := candidates.next()
 		if !ok {
-			return ContentTransition{}, ContentTransitionNoMatch
+			return ContentState{}, noContentMatch()
 		}
-		next, match, status := rt.takeFirstPublishedDFAEdge(st, model, row.Edges[pos:pos+1:len(row.Edges)], in)
-		if status != ContentTransitionNoMatch {
-			return newContentTransition(st, next, match), status
+		next, match := rt.takeFirstPublishedDFAEdge(st, model, row.Edges[pos:pos+1:len(row.Edges)], in)
+		if match.kind != ContentMatchNone {
+			return next, match
 		}
 	}
 }
@@ -911,7 +834,7 @@ func (row *compiledModelRowRead) runDenseCandidate(name RuntimeName) []compiledM
 // positions from start, which its first edge's target follows, to end, which
 // is its last edge's target, through its model's run index. Candidates are
 // run positions.
-func (rt *Schema) nextPublishedRunDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, in ContentInput) (ContentTransition, ContentTransitionStatus) {
+func (rt *Schema) nextPublishedRunDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, in ContentInput) (ContentState, contentMatch) {
 	start := row.Edges[0].To - 1
 	end := row.Edges[len(row.Edges)-1].To
 	data := row.index.data
@@ -922,34 +845,34 @@ func (rt *Schema) nextPublishedRunDFAContent(st ContentState, model *compiledMod
 	for {
 		pos, ok := candidates.next()
 		if !ok {
-			return ContentTransition{}, ContentTransitionNoMatch
+			return ContentState{}, noContentMatch()
 		}
-		next, match, status := rt.takeFirstPublishedDFAEdge(st, model, row.Edges[pos-int(start):pos-int(start)+1:len(row.Edges)], in)
-		if status != ContentTransitionNoMatch {
-			return newContentTransition(st, next, match), status
+		next, match := rt.takeFirstPublishedDFAEdge(st, model, row.Edges[pos-int(start):pos-int(start)+1:len(row.Edges)], in)
+		if match.kind != ContentMatchNone {
+			return next, match
 		}
 	}
 }
 
-// takeFirstPublishedDFAEdge returns the state that the first of edges to take
-// in moves st to, the match it selects for in, and a matched status. Any other
-// status comes with a zero state and match.
-func (rt *Schema) takeFirstPublishedDFAEdge(st ContentState, model *compiledModelRead, edges []compiledModelEdgeRead, in ContentInput) (ContentState, contentMatch, ContentTransitionStatus) {
+// takeFirstPublishedDFAEdge returns the match that the first of edges to take
+// in selects and the state it moves st to. A match that accepts nothing comes
+// with a zero state.
+func (rt *Schema) takeFirstPublishedDFAEdge(st ContentState, model *compiledModelRead, edges []compiledModelEdgeRead, in ContentInput) (ContentState, contentMatch) {
 	for _, edge := range edges {
-		match, valid := rt.matchPublishedDirectParticle(edge.Particle, in)
-		if !valid {
-			return ContentState{}, contentMatch{}, ContentTransitionInvalid
+		match := rt.matchPublishedDirectParticle(edge.Particle, in)
+		if match.kind == ContentMatchNone {
+			continue
 		}
 		if match.kind == ContentMatchInvalid {
-			continue
+			return ContentState{}, match
 		}
 		next, ok := nextPublishedDFAState(st, model, edge)
 		if !ok {
 			continue
 		}
-		return next, match, contentTransitionMatched
+		return next, match
 	}
-	return ContentState{}, contentMatch{}, ContentTransitionNoMatch
+	return ContentState{}, noContentMatch()
 }
 
 // runElement returns the run position from start to end of the element edge
@@ -993,42 +916,42 @@ func (c *publishedDFACandidates) next() (int, bool) {
 	}
 }
 
-func (rt *Schema) matchPublishedDirectParticle(p compiledParticleRead, in ContentInput) (contentMatch, bool) {
+func (rt *Schema) matchPublishedDirectParticle(p compiledParticleRead, in ContentInput) contentMatch {
 	switch p.Kind {
 	case particleElement:
 		return rt.matchPublishedElementParticle(ElementID(p.Element), in)
 	case particleWildcard:
 		if !validWildcardID(p.Wildcard, len(rt.program.Wildcards)) {
-			return contentMatch{}, false
+			return invalidContentMatch()
 		}
-		return rt.matchPublishedWildcardParticle(rt.program.Wildcards[p.Wildcard], in), true
+		return rt.matchPublishedWildcardParticle(rt.program.Wildcards[p.Wildcard], in)
 	case particleModel:
-		return contentMatch{}, false
+		return invalidContentMatch()
 	default:
 	}
-	return contentMatch{}, false
+	return invalidContentMatch()
 }
 
-func (rt *Schema) matchPublishedElementParticle(element ElementID, in ContentInput) (contentMatch, bool) {
+func (rt *Schema) matchPublishedElementParticle(element ElementID, in ContentInput) contentMatch {
 	name, ok := rt.program.Elements.name(element)
 	if !ok {
-		return contentMatch{}, false
+		return invalidContentMatch()
 	}
 	if !in.Name.known {
-		return contentMatch{}, true
+		return noContentMatch()
 	}
 	if name == in.Name.name {
-		return declaredContentMatch(element), true
+		return declaredContentMatch(element)
 	}
 	if member, ok := rt.program.Substitutions.MemberByName(element, in.Name.name); ok {
-		return declaredContentMatch(member), true
+		return declaredContentMatch(member)
 	}
-	return contentMatch{}, true
+	return noContentMatch()
 }
 
 func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput) contentMatch {
 	if !w.AllowsURI(in.Name.ns) {
-		return contentMatch{}
+		return noContentMatch()
 	}
 	switch w.Process() {
 	case processStrict:
@@ -1062,6 +985,14 @@ func (rt *Schema) matchPublishedGlobalElement(in ContentInput) (contentMatch, bo
 		return contentMatch{}, false
 	}
 	return declaredContentMatch(id), true
+}
+
+func invalidContentMatch() contentMatch {
+	return contentMatch{element: NoElement, kind: ContentMatchInvalid}
+}
+
+func noContentMatch() contentMatch {
+	return contentMatch{element: NoElement, kind: ContentMatchNone}
 }
 
 func declaredContentMatch(element ElementID) contentMatch {

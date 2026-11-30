@@ -30,41 +30,34 @@ func BenchmarkContentDispatch(b *testing.B) {
 		b.Run(test.name, func(b *testing.B) {
 			setup := contentDispatchBenchmarkFixture(b, test)
 			rt, initial, input, wantElement := setup.rt, setup.initial, setup.input, setup.wantElement
-			original := initial
 			var scratch ContentScratch
-			check := func(transition ContentTransition, status ContentTransitionStatus) {
+			check := func(next ContentState, kind ContentMatchKind, element ElementID) {
 				b.Helper()
-				if initial != original {
-					b.Fatalf("planning mutated initial state: %v", initial)
-				}
 				if test.position == "missing" {
-					if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
-						b.Fatalf("missing transition = %+v/%v, want zero/no match", transition, status)
+					if kind != ContentMatchNone || element != NoElement || next != initial {
+						b.Fatalf("missing child = %v/%v state %+v, want no match at the initial state", kind, element, next)
 					}
 					return
 				}
-				kind, element := transition.Match()
-				if status != contentTransitionMatched || kind != ContentMatchDeclared || element != wantElement {
-					b.Fatalf("transition = %v/%v/%v, want matched/declared/%v", status, kind, element, wantElement)
+				if kind != ContentMatchDeclared || element != wantElement {
+					b.Fatalf("match = %v/%v, want declared/%v", kind, element, wantElement)
 				}
-				next := initial
-				if !transition.Commit(&next, &scratch) || next.state != 1 || next.model != initial.model {
-					b.Fatalf("committed state = %+v, want destination1", next)
+				if next.state != 1 || next.model != initial.model {
+					b.Fatalf("state = %+v, want destination1", next)
 				}
 				if got := rt.CompleteContent(next, &scratch); got != ContentCompletionComplete {
 					b.Fatalf("completion = %v, want complete", got)
 				}
-				if initial != original {
-					b.Fatal("commit changed the uncommitted initial state")
-				}
 			}
-			transition, status := rt.NextContent(initial, input, &scratch)
-			check(transition, status)
+			next := initial
+			kind, element := rt.NextContent(&next, input, &scratch)
+			check(next, kind, element)
 			b.ReportAllocs()
 			for b.Loop() {
-				transition, status = rt.NextContent(initial, input, &scratch)
+				next = initial
+				kind, element = rt.NextContent(&next, input, &scratch)
 			}
-			check(transition, status)
+			check(next, kind, element)
 			b.ReportMetric(float64(test.width), "row_edges")
 			expanded := test.width
 			if test.shape == "substitution" {
@@ -193,34 +186,40 @@ func BenchmarkContentDispatchPolicy(b *testing.B) {
 			}
 			setup := contentDispatchBenchmarkFixture(b, fixture)
 			inputs := []ContentInput{setup.input}
-			wants := []contentDispatchBenchmarkWant{{contentTransitionMatched, setup.wantKind, setup.wantElement}}
+			wants := []contentDispatchBenchmarkWant{{setup.wantKind, setup.wantElement}}
 			if test.position == "missing" {
-				wants[0] = contentDispatchBenchmarkWant{ContentTransitionNoMatch, ContentMatchInvalid, NoElement}
+				wants[0] = contentDispatchBenchmarkWant{ContentMatchNone, NoElement}
 			}
 			if test.position == "fixed-mixed" {
 				inputs, wants = contentDispatchBenchmarkMixed(test.width)
 			}
 			var scratch ContentScratch
+			var (
+				next    ContentState
+				kind    ContentMatchKind
+				element ElementID
+			)
 			for i, input := range inputs {
-				transition, status := setup.rt.NextContent(setup.initial, input, &scratch)
-				checkContentDispatchBenchmark(b, setup, &scratch, transition, status, wants[i])
+				next = setup.initial
+				kind, element = setup.rt.NextContent(&next, input, &scratch)
+				checkContentDispatchBenchmark(b, setup, &scratch, next, contentDispatchBenchmarkWant{kind, element}, wants[i])
 			}
 			index, last := 0, 0
-			var transition ContentTransition
-			var status ContentTransitionStatus
 			b.ReportAllocs()
 			for b.Loop() {
 				last = index
-				transition, status = setup.rt.NextContent(setup.initial, inputs[index], &scratch)
+				next = setup.initial
+				kind, element = setup.rt.NextContent(&next, inputs[index], &scratch)
 				index++
 				if index == len(inputs) {
 					index = 0
 				}
 			}
-			checkContentDispatchBenchmark(b, setup, &scratch, transition, status, wants[last])
+			checkContentDispatchBenchmark(b, setup, &scratch, next, contentDispatchBenchmarkWant{kind, element}, wants[last])
 			for i, input := range inputs {
-				transition, status = setup.rt.NextContent(setup.initial, input, &scratch)
-				checkContentDispatchBenchmark(b, setup, &scratch, transition, status, wants[i])
+				next = setup.initial
+				kind, element = setup.rt.NextContent(&next, input, &scratch)
+				checkContentDispatchBenchmark(b, setup, &scratch, next, contentDispatchBenchmarkWant{kind, element}, wants[i])
 			}
 			edges, expanded := test.width, test.width
 			switch test.shape {
@@ -236,7 +235,6 @@ func BenchmarkContentDispatchPolicy(b *testing.B) {
 }
 
 type contentDispatchBenchmarkWant struct {
-	status  ContentTransitionStatus
 	kind    ContentMatchKind
 	element ElementID
 }
@@ -248,35 +246,29 @@ func contentDispatchBenchmarkMixed(width uint32) ([]ContentInput, []contentDispa
 	for i := range inputs {
 		position := positions[i%4]
 		inputs[i] = ContentInput{Name: RuntimeName{known: true, name: QName{Local: localNameID(position)}, local: fmt.Sprintf("fixture-%d", position)}}
-		wants[i] = contentDispatchBenchmarkWant{contentTransitionMatched, ContentMatchDeclared, ElementID(position)}
+		wants[i] = contentDispatchBenchmarkWant{ContentMatchDeclared, ElementID(position)}
 		if i%4 == 3 {
-			wants[i] = contentDispatchBenchmarkWant{ContentTransitionNoMatch, ContentMatchInvalid, NoElement}
+			wants[i] = contentDispatchBenchmarkWant{ContentMatchNone, NoElement}
 		}
 	}
 	return inputs, wants
 }
 
-func checkContentDispatchBenchmark(b *testing.B, setup contentDispatchBenchmarkSetup, scratch *ContentScratch, transition ContentTransition, status ContentTransitionStatus, want contentDispatchBenchmarkWant) {
+func checkContentDispatchBenchmark(b *testing.B, setup contentDispatchBenchmarkSetup, scratch *ContentScratch, next ContentState, got, want contentDispatchBenchmarkWant) {
 	b.Helper()
-	initial := setup.initial
-	if status != want.status {
-		b.Fatalf("status = %v, want %v", status, want.status)
+	if got != want {
+		b.Fatalf("match = %v/%v, want %v/%v", got.kind, got.element, want.kind, want.element)
 	}
-	if want.status == ContentTransitionNoMatch {
-		if transition != (ContentTransition{}) {
-			b.Fatalf("missing transition = %+v, want zero", transition)
+	if want.kind == ContentMatchNone {
+		if next != setup.initial {
+			b.Fatalf("rejected child moved the state to %+v, want %+v", next, setup.initial)
 		}
 		return
 	}
-	kind, element := transition.Match()
-	if kind != want.kind || element != want.element {
-		b.Fatalf("match = %v/%v, want %v/%v", kind, element, want.kind, want.element)
+	if next.model != setup.initial.model || next.state != 1 || next.count != 0 {
+		b.Fatalf("state = %+v, want model0/state1/count0", next)
 	}
-	next := initial
-	if !transition.Commit(&next, scratch) || next.model != initial.model || next.state != 1 || next.count != 0 {
-		b.Fatalf("commit = %+v, want model0/state1/count0", next)
-	}
-	if setup.rt.CompleteContent(next, scratch) != ContentCompletionComplete || setup.initial != initial {
-		b.Fatal("commit changed initial state or destination is incomplete")
+	if setup.rt.CompleteContent(next, scratch) != ContentCompletionComplete {
+		b.Fatal("destination is incomplete")
 	}
 }

@@ -23,21 +23,13 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 		return s.recoverableChildIssue(rn, line, col, issue, start)
 	}
 	scratch := s.contentScratch(parent)
-	transition, status := s.rt.NextContent(parent.Content, schema.ContentInput{
+	kind, element := s.rt.NextContent(&parent.Content, schema.ContentInput{
 		Name:       rn,
 		HasXSIType: flags.Type,
 	}, &scratch)
-	if status == schema.ContentTransitionInvalid {
-		return xsderrors.InternalInvariant("content model state is invalid", nil)
-	}
-	if status == schema.ContentTransitionNoMatch {
-		return s.recoverableChildIssue(rn, line, col, s.unexpectedContentIssue(parent, rn), start)
-	}
-	if !transition.Commit(&parent.Content, &scratch) {
-		return xsderrors.InternalInvariant("parent content transition commit failed", nil)
-	}
-	kind, element := transition.Match()
 	switch kind {
+	case schema.ContentMatchNone:
+		return s.recoverableChildIssue(rn, line, col, s.unexpectedContentIssue(parent, rn), start)
 	case schema.ContentMatchStrictMissing:
 		return s.recoverableChildIssue(rn, line, col, strictMissingChildIssue(rn), start)
 	case schema.ContentMatchSkip:
@@ -52,10 +44,8 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 		}
 		return nil
 	case schema.ContentMatchInvalid:
-		return xsderrors.InternalInvariant("planned content transition has invalid match kind", nil)
-	default:
 	}
-	return xsderrors.InternalInvariant("planned content transition has invalid match kind", nil)
+	return xsderrors.InternalInvariant("content model state is invalid", nil)
 }
 
 // recoverableChildIssue reports a parent content failure and assesses the
@@ -150,14 +140,14 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 		return nil
 	}
 	scratch := s.contentScratch(f)
-	status := s.rt.CompleteContent(f.Content, &scratch)
-	if status == schema.ContentCompletionInvalid {
-		return xsderrors.InternalInvariant("content model state is invalid", nil)
-	}
-	if status == schema.ContentCompletionComplete {
+	switch s.rt.CompleteContent(f.Content, &scratch) {
+	case schema.ContentCompletionComplete:
 		return nil
+	case schema.ContentCompletionIncomplete:
+		return validationFromIssue(s.startContext(line, col), s.incompleteContentIssue(f))
+	case schema.ContentCompletionInvalid:
 	}
-	return validationFromIssue(s.startContext(line, col), s.incompleteContentIssue(f))
+	return xsderrors.InternalInvariant("content model state is invalid", nil)
 }
 
 func (s *session) contentScratch(f *frame) schema.ContentScratch {
