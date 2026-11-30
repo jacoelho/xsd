@@ -1133,8 +1133,17 @@ func (p *parser) scanComment() error {
 
 // scanMarkupRune admits the rune of a comment or processing instruction that
 // starts with first, reading a line break as one line feed, and charges its
-// bytes unless the mode is CommentPISkip.
+// bytes unless the mode is CommentPISkip. A skipped byte from 0x20 to 0x7F is
+// decided here, so that the scan loops call nothing for it: each is an XML
+// character and none is a line break.
 func (p *parser) scanMarkupRune(first byte) error {
+	if p.commentPI == CommentPISkip && first-0x20 < utf8.RuneSelf-0x20 {
+		return nil
+	}
+	return p.scanMarkupRuneSlow(first)
+}
+
+func (p *parser) scanMarkupRuneSlow(first byte) error {
 	if first == '\r' {
 		if err := p.consumeLineFeed(); err != nil {
 			return err

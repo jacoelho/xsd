@@ -59,6 +59,23 @@ func BenchmarkParserCharacterData(b *testing.B) {
 	benchmarkParserDocument(b, text, newParserBenchmarkOracle(3, 65_540, 0x2cbe7918f319025b), parserBenchmarkRawAttributes)
 }
 
+// BenchmarkParserSkippedMarkup reads a comment and a processing instruction
+// in CommentPISkip mode, the mode of instance validation.
+func BenchmarkParserSkippedMarkup(b *testing.B) {
+	content := strings.Repeat("abcdefgh", 8<<10)
+	digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
+	digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+	digest.addToken(Token{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+	for _, test := range []struct{ name, markup string }{
+		{name: "comment", markup: "<!--" + content + "-->"},
+		{name: "pi", markup: "<?p " + content + "?>"},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			benchmarkParserDocument(b, "<r>"+test.markup+"</r>", newParserBenchmarkOracle(2, 1, digest.hash), parserBenchmarkRawAttributes)
+		})
+	}
+}
+
 func BenchmarkParserSmallLiteral(b *testing.B) {
 	benchmarkParserDerivedDocument(b, "<root>literal text</root>")
 }
