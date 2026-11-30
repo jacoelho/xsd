@@ -54,6 +54,8 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 	}{
 		{name: "boolean", p: p, id: builtinBoolean, raw: []byte("true")},
 		{name: "integer", p: p, id: builtinInt, raw: []byte("2147483647")},
+		{name: "double longer than a stack string", p: p, id: BuiltinType(PrimitiveDouble), raw: []byte("1234567890123456789.12345678901234567")},
+		{name: "float longer than a stack string", p: p, id: BuiltinType(PrimitiveFloat), raw: []byte("1234567890123456789.12345678901234567")},
 		{name: "short string", p: p, id: builtinString, raw: []byte("value")},
 		{name: "long string", p: p, id: builtinString, raw: []byte("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz")},
 		{name: "pattern", p: patternProgram, id: patternID, raw: []byte("aaaa"), s: &scratch},

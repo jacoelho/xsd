@@ -175,8 +175,9 @@ func floatBits(kind PrimitiveKind) (int, bool) {
 }
 
 // validateFloatLexical validates raw as an XML Schema float/double lexical
-// value. bits must be 32 for xs:float or 64 for xs:double.
-func validateFloatLexical[T byteText](raw T, bits int) error {
+// value. The lexical space is the same for both, and a number out of range is
+// in it: it denotes an infinity or a zero.
+func validateFloatLexical[T byteText](raw T) error {
 	switch {
 	case string(raw) == xsdFloatINF,
 		string(raw) == xsdFloatNegINF,
@@ -184,13 +185,6 @@ func validateFloatLexical[T byteText](raw T, bits int) error {
 		return nil
 	}
 	if !floatLexicalOK(raw) {
-		return errors.New(msgInvalidFloat)
-	}
-	if _, err := strconv.ParseFloat(string(raw), bits); err != nil {
-		var numErr *strconv.NumError
-		if errors.As(err, &numErr) && errors.Is(numErr.Err, strconv.ErrRange) {
-			return nil
-		}
 		return errors.New(msgInvalidFloat)
 	}
 	return nil

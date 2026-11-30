@@ -839,10 +839,8 @@ func validatePrimitiveLexicalBytes(primitive PrimitiveKind, text []byte) error {
 	switch primitive {
 	case PrimitiveBoolean:
 		return validateBooleanLexical(text)
-	case PrimitiveFloat:
-		return validateFloatLexical(text, 32)
-	case PrimitiveDouble:
-		return validateFloatLexical(text, 64)
+	case PrimitiveFloat, PrimitiveDouble:
+		return validateFloatLexical(text)
 	case PrimitiveDuration:
 		return validateDurationLexical(text)
 	case PrimitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
