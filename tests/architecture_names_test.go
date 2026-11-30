@@ -1,4 +1,4 @@
-package tests
+package tests_test
 
 import (
 	"go/ast"
@@ -86,7 +86,7 @@ func TestDocumentsNameOnlyDeclaredGoIdentifiers(t *testing.T) {
 		if filepath.Ext(path) != ".md" || path == filepath.Join(root, "ARCHITECTURE.md") {
 			return nil
 		}
-		doc, err := os.ReadFile(path)
+		doc, err := os.ReadFile(path) //nolint:gosec // The test reads the Markdown files of the repository it walks.
 		if err != nil {
 			return err
 		}

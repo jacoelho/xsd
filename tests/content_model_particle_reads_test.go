@@ -2,15 +2,10 @@ package tests_test
 
 import (
 	"go/ast"
-	"go/importer"
-	"go/parser"
 	"go/token"
 	"go/types"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -107,34 +102,8 @@ var particleListReaders = map[string]string{
 
 func TestContentModelParticleListsAreReadThroughChargedParticles(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(repoRoot(t), "internal", "schema")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fset := token.NewFileSet()
-	var files []*ast.File
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".go" || strings.HasSuffix(entry.Name(), "_test.go") {
-			continue
-		}
-		file, parseErr := parser.ParseFile(fset, filepath.Join(dir, entry.Name()), nil, 0)
-		if parseErr != nil {
-			t.Fatalf("parse %s: %v", entry.Name(), parseErr)
-		}
-		files = append(files, file)
-	}
-	info := &types.Info{
-		Selections: map[*ast.SelectorExpr]*types.Selection{},
-		Defs:       map[*ast.Ident]types.Object{},
-		Uses:       map[*ast.Ident]types.Object{},
-		Types:      map[ast.Expr]types.TypeAndValue{},
-	}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
-	pkg, err := conf.Check("github.com/jacoelho/xsd/internal/schema", fset, files, info)
-	if err != nil {
-		t.Fatalf("type-check internal/schema: %v", err)
-	}
+	schema := loadSchemaPackage(t)
+	fset, files, pkg, info := schema.fset, schema.files, schema.pkg, schema.info
 	model, ok := pkg.Scope().Lookup("contentModelNode").Type().Underlying().(*types.Struct)
 	if !ok {
 		t.Fatal("contentModelNode is not a struct")
@@ -196,25 +165,13 @@ func packageFunctions(files []*ast.File) []packageFunction {
 	return functions
 }
 
-// funcKey names fn by its receiver's type name, if any, and its own name.
-func funcKey(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) != 1 {
-		return fn.Name.Name
+func fieldByName(structType *types.Struct, name string) *types.Var {
+	for field := range structType.Fields() {
+		if field.Name() == name {
+			return field
+		}
 	}
-	recv := fn.Recv.List[0].Type
-	if star, ok := recv.(*ast.StarExpr); ok {
-		recv = star.X
-	}
-	switch r := recv.(type) {
-	case *ast.IndexExpr:
-		recv = r.X
-	case *ast.IndexListExpr:
-		recv = r.X
-	}
-	if id, ok := recv.(*ast.Ident); ok {
-		return id.Name + "." + fn.Name.Name
-	}
-	return fn.Name.Name
+	return nil
 }
 
 // resultSlot is one result of a function, by position.

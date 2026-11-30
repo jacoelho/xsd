@@ -2,12 +2,8 @@ package tests_test
 
 import (
 	"go/ast"
-	"go/importer"
-	"go/parser"
 	"go/token"
 	"go/types"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -35,33 +31,8 @@ var publishedElementIDProducers = []string{
 
 func TestOnlyParticleProjectionProducesPublishedElementIDs(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(repoRoot(t), "internal", "schema")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fset := token.NewFileSet()
-	var files []*ast.File
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".go" || strings.HasSuffix(entry.Name(), "_test.go") {
-			continue
-		}
-		file, parseErr := parser.ParseFile(fset, filepath.Join(dir, entry.Name()), nil, 0)
-		if parseErr != nil {
-			t.Fatalf("parse %s: %v", entry.Name(), parseErr)
-		}
-		files = append(files, file)
-	}
-	info := &types.Info{
-		Types:     make(map[ast.Expr]types.TypeAndValue),
-		Uses:      make(map[*ast.Ident]types.Object),
-		Instances: make(map[*ast.Ident]types.Instance),
-	}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
-	pkg, err := conf.Check("github.com/jacoelho/xsd/internal/schema", fset, files, info)
-	if err != nil {
-		t.Fatalf("type-check internal/schema: %v", err)
-	}
+	schema := loadSchemaPackage(t)
+	files, pkg, info := schema.files, schema.pkg, schema.info
 	published, ok := pkg.Scope().Lookup("publishedElementID").(*types.TypeName)
 	if !ok {
 		t.Fatal("internal/schema declares no publishedElementID type")
@@ -95,7 +66,7 @@ func declarationUnits(file *ast.File) []declarationUnit {
 	for _, decl := range file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
-			units = append(units, declarationUnit{name: functionName(d), node: d})
+			units = append(units, declarationUnit{name: funcKey(d), node: d})
 		case *ast.GenDecl:
 			for _, spec := range d.Specs {
 				value, ok := spec.(*ast.ValueSpec)
@@ -111,20 +82,6 @@ func declarationUnits(file *ast.File) []declarationUnit {
 		}
 	}
 	return units
-}
-
-func functionName(d *ast.FuncDecl) string {
-	if d.Recv == nil || len(d.Recv.List) == 0 {
-		return d.Name.Name
-	}
-	recv := d.Recv.List[0].Type
-	if star, ok := recv.(*ast.StarExpr); ok {
-		recv = star.X
-	}
-	if ident, ok := recv.(*ast.Ident); ok {
-		return ident.Name + "." + d.Name.Name
-	}
-	return d.Name.Name
 }
 
 // publishedIDProducerCheck finds the productions of target that

@@ -2,14 +2,9 @@ package tests_test
 
 import (
 	"go/ast"
-	"go/importer"
-	"go/parser"
 	"go/token"
 	"go/types"
-	"os"
-	"path/filepath"
 	"sort"
-	"strings"
 	"testing"
 )
 
@@ -34,26 +29,7 @@ const (
 // quoting helpers by accident.
 func TestSchemaDiagnosticsQuoteSchemaText(t *testing.T) {
 	t.Parallel()
-	root := repoRoot(t)
-	dir := filepath.Join(root, "internal", "schema")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fset := token.NewFileSet()
-	var files []*ast.File
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, file)
-	}
-	violations, unused := lintSchemaDiagnostics(t, fset, files)
+	violations, unused := lintSchemaDiagnostics(loadSchemaPackage(t))
 	for _, v := range violations {
 		t.Error(v)
 	}
@@ -121,12 +97,7 @@ func f(n node) error { q := diagnostictext.Quote(n.name); return wrap("bad " + q
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			fset := token.NewFileSet()
-			file, err := parser.ParseFile(fset, "fixture.go", header+tt.body, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, _ := lintSchemaDiagnostics(t, fset, []*ast.File{file})
+			got, _ := lintSchemaDiagnostics(checkFixture(t, module+"/internal/schema", header+tt.body))
 			if tt.bad && len(got) == 0 {
 				t.Fatal("expected a violation, got none")
 			}
@@ -187,23 +158,12 @@ type paramSlot struct {
 	index int
 }
 
-// lintSchemaDiagnostics returns the violations found in files and the
+// lintSchemaDiagnostics returns the violations found in schema and the
 // label-function and field allowlist entries that admitted no operand.
-func lintSchemaDiagnostics(t *testing.T, fset *token.FileSet, files []*ast.File) (violations, unused []string) {
-	t.Helper()
-	info := &types.Info{
-		Types:      make(map[ast.Expr]types.TypeAndValue),
-		Defs:       make(map[*ast.Ident]types.Object),
-		Uses:       make(map[*ast.Ident]types.Object),
-		Selections: make(map[*ast.SelectorExpr]*types.Selection),
-	}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
-	pkg, err := conf.Check("github.com/jacoelho/xsd/internal/schema", fset, files, info)
-	if err != nil {
-		t.Fatalf("type-check internal/schema: %v", err)
-	}
+func lintSchemaDiagnostics(schema modulePackage) (violations, unused []string) {
+	files := schema.files
 	l := &diagnosticLint{
-		fset: fset, pkg: pkg, info: info,
+		fset: schema.fset, pkg: schema.pkg, info: schema.info,
 		assigns:  make(map[types.Object][]ast.Expr),
 		params:   make(map[types.Object]paramSlot),
 		decls:    make(map[*types.Func]*ast.FuncDecl),

@@ -287,21 +287,6 @@ func goImportPath(imp *ast.ImportSpec) (string, bool) {
 	return path, err == nil
 }
 
-func productionGoFiles(t *testing.T, dir string) []string {
-	t.Helper()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []string
-	for _, entry := range entries {
-		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".go" && !strings.HasSuffix(entry.Name(), "_test.go") {
-			files = append(files, filepath.Join(dir, entry.Name()))
-		}
-	}
-	return files
-}
-
 func engineMethodDeclaration(file *ast.File, name string) *ast.FuncDecl {
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -310,21 +295,6 @@ func engineMethodDeclaration(file *ast.File, name string) *ast.FuncDecl {
 		}
 	}
 	return nil
-}
-
-func receiverTypeName(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) != 1 {
-		return ""
-	}
-	typ := fn.Recv.List[0].Type
-	if ptr, ok := typ.(*ast.StarExpr); ok {
-		typ = ptr.X
-	}
-	ident, ok := typ.(*ast.Ident)
-	if !ok {
-		return ""
-	}
-	return ident.Name
 }
 
 func declaresFunction(file *ast.File, name string) bool {

@@ -6,7 +6,6 @@ import (
 	"go/parser"
 	"go/token"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -47,7 +46,7 @@ var auditTypedCallees = map[string]bool{
 // else is an internal invariant, so the audit must not build an invariant around
 // a cause or return a callee's error that auditError has not seen.
 func TestPublicationAuditTranslatesCalleeFailuresThroughAuditError(t *testing.T) {
-	fset, files := schemaProductionFiles(t)
+	fset, files := schemaFilesByName(t)
 	for _, problem := range publicationAudit.untranslatedFailures(fset, files) {
 		t.Error(problem)
 	}
@@ -69,14 +68,14 @@ var auditRuleDeciders = map[string]bool{
 }
 
 func TestPublicationAuditCallsNoRuleDecider(t *testing.T) {
-	fset, files := schemaProductionFiles(t)
+	fset, files := schemaFilesByName(t)
 	for _, problem := range publicationAudit.ruleDeciderCalls(fset, files) {
 		t.Error(problem)
 	}
 }
 
 func TestPublicationAuditListsOnlyDeclaredNames(t *testing.T) {
-	_, files := schemaProductionFiles(t)
+	_, files := schemaFilesByName(t)
 	for _, problem := range publicationAudit.staleEntries(files) {
 		t.Error(problem)
 	}
@@ -98,20 +97,15 @@ var publicationAudit = auditGuard{
 	ruleDeciders: auditRuleDeciders,
 }
 
-// schemaProductionFiles parses the non-test files of internal/schema, keyed by
-// base name.
-func schemaProductionFiles(t *testing.T) (*token.FileSet, map[string]*ast.File) {
+// schemaFilesByName returns the files of internal/schema keyed by base name.
+func schemaFilesByName(t *testing.T) (*token.FileSet, map[string]*ast.File) {
 	t.Helper()
-	fset := token.NewFileSet()
-	files := make(map[string]*ast.File)
-	for _, path := range productionGoFiles(t, filepath.Join(repoRoot(t), "internal", "schema")) {
-		file, err := parser.ParseFile(fset, path, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files[filepath.Base(path)] = file
+	schema := loadSchemaPackage(t)
+	files := make(map[string]*ast.File, len(schema.files))
+	for _, file := range schema.files {
+		files[schema.fileName(file)] = file
 	}
-	return fset, files
+	return schema.fset, files
 }
 
 func (g auditGuard) functions(files map[string]*ast.File) []*ast.FuncDecl {
@@ -131,7 +125,7 @@ func (g auditGuard) audits(file string, fn *ast.FuncDecl) bool {
 		return false
 	}
 	only := g.files[file]
-	return only == nil || slices.Contains(only, fn.Name.Name) || slices.Contains(only, receiverName(fn))
+	return only == nil || slices.Contains(only, fn.Name.Name) || slices.Contains(only, receiverTypeName(fn))
 }
 
 func functionBodies(file *ast.File) []*ast.FuncDecl {
@@ -203,7 +197,7 @@ func (g auditGuard) staleEntries(files map[string]*ast.File) []string {
 		for _, fn := range functionBodies(files[name]) {
 			inAuditFiles[fn.Name.Name] = true
 			selectable[fn.Name.Name] = true
-			selectable[receiverName(fn)] = true
+			selectable[receiverTypeName(fn)] = true
 			audits = audits || g.audits(name, fn)
 		}
 		if !audits {
@@ -381,20 +375,6 @@ func TestAuditGuardReportsEntriesThatSelectNothing(t *testing.T) {
 	if got := guard.staleEntries(files); !slices.Equal(got, want) {
 		t.Errorf("stale entries = %q, want %q", got, want)
 	}
-}
-
-func receiverName(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) == 0 {
-		return ""
-	}
-	expr := fn.Recv.List[0].Type
-	if star, ok := expr.(*ast.StarExpr); ok {
-		expr = star.X
-	}
-	if ident, ok := expr.(*ast.Ident); ok {
-		return ident.Name
-	}
-	return ""
 }
 
 func auditFunctionProblems(fset *token.FileSet, fn *ast.FuncDecl, translated func(callee string) bool) []string {
