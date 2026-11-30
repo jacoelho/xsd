@@ -26,7 +26,7 @@ func TestAReferenceSpelledAsASourceNameResolvesToItsKey(t *testing.T) {
 			if err != nil {
 				t.Fatalf("uriref.Parse: %v", err)
 			}
-			resolution, err := Bytes("root.xsd", nil).ResolveFrom(NewReferenceBase("root.xsd"), reference)
+			resolution, err := Bytes("root.xsd", nil).ResolveFrom(Bytes("root.xsd", nil).ReferenceBase(), reference)
 			if err != nil {
 				t.Fatalf("ResolveFrom: %v", err)
 			}

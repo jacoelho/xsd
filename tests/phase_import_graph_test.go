@@ -168,12 +168,7 @@ func sourceFunctionAllowed(path, root, schemaDir, name string) bool {
 	if !strings.HasPrefix(path, schemaDir) {
 		return false
 	}
-	switch name {
-	case "Key", "NewReferenceBase":
-		return true
-	default:
-		return false
-	}
+	return name == "Key"
 }
 
 func sourceMethodAllowed(path, root, schemaDir string, fn *types.Func) bool {
@@ -193,7 +188,7 @@ func sourceMethodAllowed(path, root, schemaDir string, fn *types.Func) bool {
 		return fn.Name() == "Source" || fn.Name() == "Target"
 	case "Source":
 		switch fn.Name() {
-		case "OpenInput", "Name", "ResolveFrom", "SameResolutionContext", "StaticContent", "ContentFixedByName":
+		case "OpenInput", "Name", "ReferenceBase", "ResolveFrom", "SameResolutionContext", "StaticContent", "ContentFixedByName":
 			return true
 		default:
 			return false

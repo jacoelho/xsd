@@ -87,7 +87,7 @@ func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := NewReferenceBase(test.base).WithXMLBase(mustURIReference(t, test.reference))
+			got, err := Bytes(test.base, nil).ReferenceBase().WithXMLBase(mustURIReference(t, test.reference))
 			if err != nil {
 				t.Fatalf("WithXMLBase() error = %v", err)
 			}
@@ -104,7 +104,7 @@ func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 func TestReferenceBaseUsesRFC2396ForResolverAndFallback(t *testing.T) {
 	t.Parallel()
 
-	base, err := NewReferenceBase("http://a/b/c/d;p?q").WithXMLBase(mustURIReference(t, "?y"))
+	base, err := Bytes("http://a/b/c/d;p?q", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?y"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestEmptyAuthorityIsAURIBase(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			base := NewReferenceBase(tc.base)
+			base := Bytes(tc.base, nil).ReferenceBase()
 			if tc.xmlBase != "" {
 				var err error
 				if base, err = base.WithXMLBase(mustURIReference(t, tc.xmlBase)); err != nil {
@@ -153,7 +153,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 	t.Run("invalid arbitrary source identity", func(t *testing.T) {
 		t.Parallel()
 
-		base, err := NewReferenceBase("x:%zz").WithXMLBase(mustURIReference(t, "sub/"))
+		base, err := Bytes("x:%zz", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -166,7 +166,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		t.Parallel()
 
 		root := filepath.Join("schemas", "root.xsd")
-		base, err := NewReferenceBase(root).WithXMLBase(mustURIReference(t, "?version=1"))
+		base, err := Bytes(root, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?version=1"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,7 +187,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		t.Parallel()
 
 		root := filepath.Join(string(filepath.Separator), "tmp", "root.xsd")
-		base, err := NewReferenceBase(root).WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
+		base, err := Bytes(root, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +204,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 func TestReferenceBaseKeepsLocalReservedCharactersAcrossNestedBases(t *testing.T) {
 	t.Parallel()
 	name := filepath.Join("schemas#archive", "root?old.xsd")
-	base, err := NewReferenceBase(name).WithXMLBase(mustURIReference(t, "?version=1"))
+	base, err := Bytes(name, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?version=1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestReferenceBaseKeepsLocalReservedCharactersAcrossNestedBases(t *testing.T
 
 func TestResolveFromPreservesExtendedResolverInputs(t *testing.T) {
 	t.Parallel()
-	base, err := NewReferenceBase("schemas/root.xsd").WithXMLBase(mustURIReference(t, "sub/\x7f/"))
+	base, err := Bytes("schemas/root.xsd", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/\x7f/"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestFileResolverUsesEscapedProjectionAfterCustomBoundary(t *testing.T) {
 	if err := os.WriteFile(child, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	resolution, err := File(root).ResolveFrom(NewReferenceBase(root), mustURIReference(t, childName))
+	resolution, err := File(root).ResolveFrom(Bytes(root, nil).ReferenceBase(), mustURIReference(t, childName))
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
@@ -398,7 +398,7 @@ func TestSourceResolve(t *testing.T) {
 		if err != nil {
 			return Source{}, "", false, err
 		}
-		resolution, err := s.ResolveFrom(NewReferenceBase(base), reference)
+		resolution, err := s.ResolveFrom(Bytes(base, nil).ReferenceBase(), reference)
 		resolved, found := resolution.Source()
 		return resolved, resolution.Target(), found, err
 	}
@@ -1141,7 +1141,7 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			location := mustURIReference(t, tt.location)
-			base := NewReferenceBase(tt.base)
+			base := Bytes(tt.base, nil).ReferenceBase()
 			projected, err := base.WithXMLBase(location)
 			if err != nil || projected.fallback != tt.wantFallback {
 				t.Fatalf("WithXMLBase() fallback = %q, %v; want %q", projected.fallback, err, tt.wantFallback)
@@ -1164,18 +1164,18 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		{base: "https://example.test/%zz/root.xsd", location: "child.xsd"},
 	}
 	for _, tt := range unavailable {
-		resolved, err := Bytes(tt.base, nil).ResolveFrom(NewReferenceBase(tt.base), mustURIReference(t, tt.location))
+		resolved, err := Bytes(tt.base, nil).ResolveFrom(Bytes(tt.base, nil).ReferenceBase(), mustURIReference(t, tt.location))
 		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != "" {
 			t.Fatalf("ResolveFrom(%q, %q) = target %q, supplied %v, %v; want unavailable", tt.base, tt.location, resolved.Target(), supplied, err)
 		}
 	}
 	backslash := filepath.Join("schemas", "child\\name.xsd")
-	resolved, err := Bytes("schemas/main.xsd", nil).ResolveFrom(NewReferenceBase("schemas/main.xsd"), mustURIReference(t, "child%5cname.xsd"))
+	resolved, err := Bytes("schemas/main.xsd", nil).ResolveFrom(Bytes("schemas/main.xsd", nil).ReferenceBase(), mustURIReference(t, "child%5cname.xsd"))
 	if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != backslash {
 		t.Fatalf("ResolveFrom(backslash) = target %q, supplied %v, %v; want %q without a source", resolved.Target(), supplied, err, backslash)
 	}
 	for _, name := range []string{"urn:root", "https://example.test/%zz/root.xsd"} {
-		base, err := NewReferenceBase(name).WithXMLBase(mustURIReference(t, "child.xsd"))
+		base, err := Bytes(name, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "child.xsd"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1194,7 +1194,7 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		{base: "/tmp/a#b/main.xsd", want: filepath.Join("/tmp", "a#b", "child.xsd")},
 		{base: "/tmp/a?b/main.xsd", want: filepath.Join("/tmp", "a?b", "child.xsd")},
 	} {
-		resolved, err := Bytes(tt.base, nil).ResolveFrom(NewReferenceBase(tt.base), mustURIReference(t, "child.xsd"))
+		resolved, err := Bytes(tt.base, nil).ResolveFrom(Bytes(tt.base, nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
 		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != tt.want {
 			t.Fatalf("ResolveFrom(%q) = target %q, supplied %v, %v; want %q without a source", tt.base, resolved.Target(), supplied, err, tt.want)
 		}
@@ -1249,7 +1249,7 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			base, err := NewReferenceBase(tt.base).WithXMLBase(mustURIReference(t, tt.reference))
+			base, err := Bytes(tt.base, nil).ReferenceBase().WithXMLBase(mustURIReference(t, tt.reference))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1337,7 +1337,7 @@ func TestSameResolutionContextRequiresSameResolverAndBackends(t *testing.T) {
 		return Bytes(location, nil), nil
 	})
 	custom := Bytes("root.xsd", nil).WithResolver(resolver)
-	resolution, err := custom.ResolveFrom(NewReferenceBase("root.xsd"), mustURIReference(t, "child.xsd"))
+	resolution, err := custom.ResolveFrom(Bytes("root.xsd", nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1393,7 +1393,7 @@ func TestResolveFromFallsBackOnlyWhenEveryResolverCauseIsNotFound(t *testing.T) 
 			s := Bytes("root.xsd", nil).WithResolver(func(_, _ string) (Source, error) {
 				return Source{}, tt.err
 			})
-			resolution, err := s.ResolveFrom(NewReferenceBase("root.xsd"), mustURIReference(t, "child.xsd"))
+			resolution, err := s.ResolveFrom(Bytes("root.xsd", nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
 			if tt.miss {
 				if err != nil || resolution.Target() != "child.xsd" {
 					t.Fatalf("ResolveFrom() = target %q, error %v; want built-in fallback target", resolution.Target(), err)
@@ -1411,7 +1411,7 @@ func TestResolveFromFileBaseProjectsAdmittedReferences(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	base := NewReferenceBase(filepath.Join(dir, "a.xsd"))
+	base := Bytes(filepath.Join(dir, "a.xsd"), nil).ReferenceBase()
 	tests := []struct {
 		name      string
 		reference string
@@ -1451,7 +1451,7 @@ func FuzzResolveFromAdmittedReferences(f *testing.F) {
 		if err != nil {
 			return
 		}
-		base, err := NewReferenceBase(rawBase).WithXMLBase(baseReference)
+		base, err := Bytes(rawBase, nil).ReferenceBase().WithXMLBase(baseReference)
 		if err != nil {
 			t.Fatalf("WithXMLBase(%q) error = %v", rawBase, err)
 		}

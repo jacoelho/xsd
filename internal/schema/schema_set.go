@@ -71,16 +71,15 @@ type schemaSetLoader struct {
 }
 
 type loadedSchemaDocument struct {
-	doc *schemaDocument
-	// fileName is the name of the File source whose bytes were read and
-	// equal content; empty until one is read. A File edge with this name
-	// is not reread. Names are compared, not keys: a different spelling of
-	// the same key is reread and compared (conservative).
-	fileName     string
+	doc          *schemaDocument
 	sources      []source.Source
 	content      schemaContent
 	index        int
 	explicitRoot bool
+	// fileRead reports that a File source's bytes were read and equal
+	// content. Every File source that can be read is named by its key, so a
+	// later File edge to this document opens the same file and is not reread.
+	fileRead bool
 }
 
 // schemaContent identifies raw source bytes without retaining the source stream.
@@ -340,10 +339,7 @@ func (l *schemaSetLoader) loadOwned(ordered []source.Source) error {
 
 func sortSchemaSources(ordered []source.Source) {
 	slices.SortFunc(ordered, func(a, b source.Source) int {
-		if nameOrder := cmp.Compare(a.Name(), b.Name()); nameOrder != 0 {
-			return nameOrder
-		}
-		return cmp.Compare(source.Key(a.Name()), source.Key(b.Name()))
+		return cmp.Compare(a.Name(), b.Name())
 	})
 }
 
@@ -372,11 +368,7 @@ func (l *schemaSetLoader) appendDocuments() {
 
 func (l *schemaSetLoader) read(request schemaSourceRequest, queue *[]schemaReferenceRequest) error {
 	src := request.source
-	name := src.Name()
-	if name == "" {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaRead, "schema source name is required", nil)
-	}
-	key := source.Key(name)
+	key := source.Key(src.Name())
 	if loaded, ok := l.byKey[key]; ok {
 		return l.readLoaded(request, key, loaded, queue)
 	}
@@ -470,16 +462,12 @@ func (l *schemaSetLoader) registerDocument(request schemaSourceRequest, key stri
 	if err := l.bindPendingReferences(key); err != nil {
 		return err
 	}
-	fileName := ""
-	if src.ContentFixedByName() {
-		fileName = src.Name()
-	}
 	l.byKey[key] = loadedSchemaDocument{
 		doc:          doc,
 		sources:      []source.Source{src},
 		content:      content,
 		explicitRoot: request.explicit(),
-		fileName:     fileName,
+		fileRead:     src.ContentFixedByName(),
 	}
 	return l.enqueueReferences(src, doc, queue)
 }
@@ -496,8 +484,8 @@ func (l *schemaSetLoader) readLoaded(
 	if err != nil {
 		return err
 	}
-	if compared && loaded.fileName == "" && src.ContentFixedByName() {
-		loaded.fileName = src.Name()
+	if compared && src.ContentFixedByName() {
+		loaded.fileRead = true
 		l.byKey[key] = loaded
 	}
 	if sameSource {
@@ -531,7 +519,7 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 	// A File source already read for this document opens the same file
 	// again; rereading could only observe an on-disk change, which the
 	// first read is not protected against either.
-	if src.ContentFixedByName() && loaded.fileName != "" && src.Name() == loaded.fileName {
+	if src.ContentFixedByName() && loaded.fileRead {
 		return false, nil
 	}
 	remaining := l.limits.MaxSchemaTotalBytes - l.totalBytes
@@ -571,7 +559,7 @@ func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocume
 		if !ref.hasLocation {
 			continue
 		}
-		base, err := schemaReferenceBase(src.Name(), ref)
+		base, err := schemaReferenceBase(src, ref)
 		if err != nil {
 			return err
 		}
@@ -730,19 +718,19 @@ func schemaDocumentImports(refs []schemaReference) map[string]bool {
 	return imports
 }
 
-func schemaReferenceBase(name string, ref *schemaReference) (source.ReferenceBase, error) {
-	base := source.NewReferenceBase(name)
+func schemaReferenceBase(referrer source.Source, ref *schemaReference) (source.ReferenceBase, error) {
+	base := referrer.ReferenceBase()
 	if ref.hasRootBase {
 		resolved, err := base.WithXMLBase(ref.rootBase)
 		if err != nil {
-			return source.ReferenceBase{}, withSchemaNodeLocation(name, ref.doc.root, err)
+			return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), ref.doc.root, err)
 		}
 		base = resolved
 	}
 	if ref.hasLocalBase {
 		resolved, err := base.WithXMLBase(ref.localBase)
 		if err != nil {
-			return source.ReferenceBase{}, withSchemaNodeLocation(name, ref.sourceNode(), err)
+			return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), ref.sourceNode(), err)
 		}
 		base = resolved
 	}

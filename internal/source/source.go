@@ -75,13 +75,13 @@ type resolverQuery struct {
 	present bool
 }
 
-// NewReferenceBase returns the unresolved base for one source context. The
-// source name is preserved exactly for custom resolver callbacks until an
-// xml:base value is applied.
-func NewReferenceBase(name string) ReferenceBase {
+// ReferenceBase returns the base that references in the document of s resolve
+// against before any xml:base is applied. The source name is preserved exactly
+// for custom resolver callbacks until an xml:base value is applied.
+func (s Source) ReferenceBase() ReferenceBase {
 	return ReferenceBase{
-		resolver: newResolverBase(name),
-		fallback: name,
+		resolver: newResolverBase(s.name),
+		fallback: s.name,
 	}
 }
 
