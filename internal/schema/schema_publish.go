@@ -1,20 +1,15 @@
 package schema
 
-import (
-	"maps"
+import "github.com/jacoelho/xsd/xsderrors"
 
-	"github.com/jacoelho/xsd/xsderrors"
-)
-
-// PublishSchema validates compiler-owned state, constructs one immutable
+// publishSchema validates compiler-owned state, constructs one immutable
 // validation program, and seals the result. The caller must provide exclusive
 // access to build for the duration of the call. A rejected build is left
 // unchanged. On success, build is cleared and the returned schema owns all
-// validation-facing storage. The schema takes the compiled content tables,
-// already over published element IDs, without copying them, and copies the
-// substitution table over published element IDs while sharing its name index
-// with build; other previously retained aliases may be mutated without
-// affecting the schema.
+// validation-facing storage. The schema takes the global attribute and type
+// bindings, the name indexes and the compiled content tables, already over
+// published element IDs, without copying them, and copies the substitution
+// table over published element IDs while sharing its name index with build.
 func publishSchema(build *schemaBuild, work contentModelWork) (*Schema, error) {
 	if build == nil {
 		return nil, xsderrors.InternalInvariant("schema build is nil", nil)
@@ -176,9 +171,9 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	names := newNameReadView(&build.Names)
 	reads := schemaProgram{
 		DiagnosticNames:       newDiagnosticNames(build),
-		GlobalAttributes:      maps.Clone(build.GlobalAttributes),
+		GlobalAttributes:      build.GlobalAttributes,
 		GlobalElements:        elementReads.globals,
-		GlobalTypes:           maps.Clone(build.GlobalTypes),
+		GlobalTypes:           build.GlobalTypes,
 		Substitutions:         elementReads.substitutions,
 		Names:                 names,
 		Notations:             newNotationReadMap(&build.Names, build.Notations),

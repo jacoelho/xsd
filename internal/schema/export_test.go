@@ -180,7 +180,6 @@ var (
 	ComplexRef                 = complexRef
 	SimpleRef                  = simpleRef
 	ModelParticle              = modelParticle
-	NewNameInterner            = newNameInterner
 	NewValueConstraintIdentity = newValueConstraintIdentity
 )
 

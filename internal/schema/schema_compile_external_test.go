@@ -3678,7 +3678,6 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	}
 
 	aliases.GlobalElements[rootName] = headID
-	aliases.GlobalTypes[mustQName(t, &aliases.Names, "Code")] = schema.ComplexRef(itemType)
 	aliases.Elements[rootID].Identity[0] = schema.NoIdentityConstraint
 	aliases.Identities[identityID].Selector[0].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[0].Attribute = itemName
@@ -3735,15 +3734,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	attrs.Uses[attrs.Index[idName]].Required = false
 	attrs.Uses[codeSlot].ValueConstraint = nil
 
-	interner := schema.NewNameInterner(&aliases.Names)
-	if _, err := interner.InternQName("urn:poison", "poison"); err != nil {
-		t.Fatalf("InternQName() error = %v", err)
-	}
-
 	engine := validationRuntimeForTest(t, published)
-	if _, ok := engine.LookupQName("urn:poison", "poison"); ok {
-		t.Fatal("published name table retained compiler storage")
-	}
 	if member, ok := aliases.Substitutions.MemberByName(headID, itemName); !ok || member == schema.NoElement {
 		t.Fatal("test schema did not compile a substitution lookup")
 	}

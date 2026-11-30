@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"maps"
 	"slices"
 	"strings"
 
@@ -89,14 +88,13 @@ type nameReadView struct {
 	namespaces []string
 }
 
-// newNameReadView returns an owned immutable read view of names.
+// newNameReadView returns the read view of names. It shares the indexes of
+// names, which must not intern another name afterwards, and copies the
+// namespace list to drop the capacity interning grew it with.
 func newNameReadView(names *nameTable) nameReadView {
-	if names == nil {
-		return nameReadView{}
-	}
 	return nameReadView{
-		nsIndex:    maps.Clone(names.nsIndex),
-		localIndex: maps.Clone(names.localIndex),
+		nsIndex:    names.nsIndex,
+		localIndex: names.localIndex,
 		namespaces: slices.Clone(names.namespaces),
 	}
 }
