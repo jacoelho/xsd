@@ -195,9 +195,9 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("Next() = %v, want cause %v", err, tt.want)
 			}
-			boundaryErr, ok := errors.AsType[*Error](err)
+			boundaryErr, ok := errors.AsType[*boundaryError](err)
 			if !ok || boundaryErr == nil {
-				t.Fatalf("Next() error %T = %v, want *Error", err, err)
+				t.Fatalf("Next() error %T = %v, want *boundaryError", err, err)
 			}
 			if tok != nil {
 				t.Fatalf("Next() returned token %+v with error", tok)
@@ -253,7 +253,7 @@ func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
 		if _, err := reader.Next(); err == nil {
 			t.Fatal("accepted XML declaration after a comment")
 		} else {
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if !ok || boundary == nil || classOf(boundary) != failureDocument {
 				t.Fatalf("error = %T %v, want syntax boundary error", err, err)
 			}
@@ -331,7 +331,7 @@ func TestReaderRejectsDuplicateExpandedAttributes(t *testing.T) {
 	if _, _, err := reader.Start(); err == nil {
 		t.Fatal("Start() accepted duplicate expanded attributes")
 	} else {
-		var boundaryErr *Error
+		var boundaryErr *boundaryError
 		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 			t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
 		}
@@ -387,7 +387,7 @@ func TestReaderRejectsReservedXMLNSNamespaceBindings(t *testing.T) {
 			if _, _, err := reader.Start(); err == nil {
 				t.Fatal("Start() accepted the reserved XMLNS namespace URI")
 			} else {
-				var boundaryErr *Error
+				var boundaryErr *boundaryError
 				if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 					t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
 				}
@@ -413,7 +413,7 @@ func TestReaderRejectsDuplicateNamespaceDeclarationAndExpandedAlias(t *testing.T
 			if _, _, err := reader.Start(); err == nil {
 				t.Fatal("Start() accepted duplicate expanded names")
 			} else {
-				var boundaryErr *Error
+				var boundaryErr *boundaryError
 				if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 					t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
 				}
@@ -460,7 +460,7 @@ func TestReaderDepthAndParserLimitsAreTyped(t *testing.T) {
 	if _, _, err := reader.Start(); err == nil {
 		t.Fatal("Start() accepted depth beyond limit")
 	} else {
-		boundaryErr, ok := errors.AsType[*Error](err)
+		boundaryErr, ok := errors.AsType[*boundaryError](err)
 		if !ok || classOf(boundaryErr) != failureLimit || !isLimit(err, LimitDepth) {
 			t.Fatalf("depth error = %T %v, want failureLimit/LimitDepth", err, err)
 		}
@@ -475,7 +475,7 @@ func TestReaderDepthAndParserLimitsAreTyped(t *testing.T) {
 	if _, err := reader.Next(); err == nil {
 		t.Fatal("Next() accepted token beyond token limit")
 	} else {
-		var boundaryErr *Error
+		var boundaryErr *boundaryError
 		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureLimit {
 			t.Fatalf("token limit error = %T %v, want failureLimit", err, err)
 		}
@@ -609,7 +609,7 @@ func TestReaderSkipOrdinaryAttributeValuesStillEnforcesTokenLimit(t *testing.T) 
 						t.Fatalf("exact admission = %v, %v, want start", token, err)
 					}
 				} else {
-					boundary, ok := errors.AsType[*Error](err)
+					boundary, ok := errors.AsType[*boundaryError](err)
 					if token != nil || !ok || classOf(boundary) != failureLimit || !isLimit(err, LimitTokenBytes) || boundary.line != 1 || boundary.column != 6 {
 						t.Fatalf("below admission = %v, %#v, want token limit at 1:6", token, boundary)
 					}
@@ -726,7 +726,7 @@ func TestReaderSkipOrdinaryAttrValuesStillChecksExpandedDuplicates(t *testing.T)
 	if _, _, err := reader.Start(); err == nil {
 		t.Fatal("Start() accepted duplicate expanded attributes")
 	} else {
-		var boundaryErr *Error
+		var boundaryErr *boundaryError
 		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 			t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
 		}
@@ -938,7 +938,7 @@ func TestReaderAttributeScannerTerminalFailures(t *testing.T) {
 					t.Fatal(err)
 				}
 				token, err := reader.Next()
-				boundary, ok := errors.AsType[*Error](err)
+				boundary, ok := errors.AsType[*boundaryError](err)
 				wantKind := failureDocument
 				if test.wantSource {
 					wantKind = failureInput
@@ -1028,7 +1028,7 @@ func TestReaderAttributeErrorsPreserveSyntaxAndSourceFailure(t *testing.T) {
 					t.Fatal(err)
 				}
 				token, err := reader.Next()
-				boundary, ok := errors.AsType[*Error](err)
+				boundary, ok := errors.AsType[*boundaryError](err)
 				wantKind := failureDocument
 				if test.wantSource {
 					wantKind = failureInput
@@ -1115,7 +1115,7 @@ func TestReaderStartLocationRejectsUnavailableStart(t *testing.T) {
 			if state == "detach" || state == "failed admission" {
 				cause = errReaderState
 			}
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if !ok || classOf(boundary) != failureMisuse || !errors.Is(err, cause) {
 				t.Fatalf("StartLocation error = %v, want state error wrapping %v", err, cause)
 			}

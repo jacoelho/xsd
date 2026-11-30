@@ -60,7 +60,7 @@ func (c *xmlWellFormedChecker) checkToken(tok *xmlstream.Token) error {
 	case xmlstream.KindStart:
 		return c.doc.SyntaxStart(&c.reader, c.limits, tok.Line, tok.Column)
 	case xmlstream.KindEnd:
-		return c.doc.SyntaxEnd(&c.reader, c.limits, tok.Line, tok.Column)
+		return c.doc.SyntaxEnd(&c.reader, c.limits)
 	case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
 		return nil
 	default:

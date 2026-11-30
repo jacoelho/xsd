@@ -3,7 +3,6 @@ package validate
 import (
 	"encoding/binary"
 	"encoding/xml"
-	"errors"
 	"slices"
 	"strings"
 
@@ -152,20 +151,6 @@ func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader) error {
 	return reader.MatchEnd(d.elements[len(d.elements)-1].handle)
 }
 
-// EndError maps a reader error returned by ValidateEnd to an instance
-// diagnostic at the end token, leaving the document's own diagnostics as is.
-// Misuse is an internal invariant; the reader's only other end-token failure is
-// the closing-name mismatch, rendered by its message at the token.
-func (d *xmlDocument[P]) EndError(err error, line, col int, limits Limits) error {
-	if _, ok := errors.AsType[*xmlstream.Error](err); !ok {
-		return err
-	}
-	if xmlstream.IsMisuse(err) {
-		return streamError(d.context(line, col), err, limits)
-	}
-	return validation(d.context(line, col), xsderrors.CodeValidationXML, err.Error())
-}
-
 func (d *xmlDocument[P]) CommitEnd(reader *xmlstream.Reader) error {
 	if d.Depth() == 0 {
 		return xsderrors.InternalInvariant("cannot commit XML end element with no open element", nil)
@@ -194,9 +179,10 @@ func (d *xmlDocument[P]) SyntaxStart(reader *xmlstream.Reader, limits Limits, li
 }
 
 // SyntaxEnd checks and pops the end of an element that nothing assesses.
-func (d *xmlDocument[P]) SyntaxEnd(reader *xmlstream.Reader, limits Limits, line, col int) error {
+func (d *xmlDocument[P]) SyntaxEnd(reader *xmlstream.Reader, limits Limits) error {
 	if err := d.ValidateEnd(reader); err != nil {
-		return d.EndError(err, line, col, limits)
+		line, col := reader.ErrorPos(err)
+		return streamError(d.context(line, col), err, limits)
 	}
 	return d.CommitEnd(reader)
 }

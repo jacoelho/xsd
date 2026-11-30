@@ -189,7 +189,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 			t.Fatalf("PI = %+v", token)
 		}
 		err := reader.parser.next(&token)
-		boundary, ok := errors.AsType[*Error](err)
+		boundary, ok := errors.AsType[*boundaryError](err)
 		if !ok || classOf(boundary) != failureUnsupported || !errors.Is(err, errUnsupportedDTD) {
 			t.Fatalf("DOCTYPE after PI = %v, want the unsupported DTD error", err)
 		}
@@ -221,7 +221,7 @@ func TestReaderTokenPublicationFailureClearsHeldToken(t *testing.T) {
 				t.Fatalf("populated PI = %+v", held)
 			}
 			token, err := reader.Next()
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if token != nil || !ok || classOf(boundary) != test.kind {
 				t.Fatalf("failure = %+v, %v, want kind %v", token, err, test.kind)
 			}

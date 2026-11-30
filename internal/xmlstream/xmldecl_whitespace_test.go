@@ -38,7 +38,7 @@ func TestXMLDeclarationRejectsNoBreakSpaceAsWhitespace(t *testing.T) {
 		`<?xml version="1.0" encoding_="UTF-8"?><r/>`,
 	} {
 		document := strings.ReplaceAll(form, "_", "\u00a0")
-		var xmlErr *Error
+		var xmlErr *boundaryError
 		if err := readDocument(document); !errors.As(err, &xmlErr) || classOf(xmlErr) != failureDocument {
 			t.Errorf("readDocument(%q) error = %v, want syntax error", document, err)
 		}

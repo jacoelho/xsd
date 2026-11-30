@@ -74,10 +74,10 @@ func (s *session) laxSchemaStart(rn schema.RuntimeName, start *schemaStart) erro
 
 func (s *session) end(line, col int) error {
 	if s.doc.syntaxOnly {
-		return s.doc.SyntaxEnd(&s.reader, s.limits, line, col)
+		return s.doc.SyntaxEnd(&s.reader, s.limits)
 	}
 	if err := s.doc.ValidateEnd(&s.reader); err != nil {
-		return s.doc.EndError(err, line, col, s.limits)
+		return s.parseError(err)
 	}
 	f, ok := s.doc.Current()
 	if !ok {

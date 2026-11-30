@@ -73,12 +73,12 @@ func originatesSentinel(err, target error) bool {
 	return originates(err, func(e error) bool { return e == target }) //nolint:errorlint // sentinel identity
 }
 
-// ownError returns the first *Error this package built in err's chain, never
+// ownError returns the first *boundaryError this package built in err's chain, never
 // one inside what the caller's reader returned.
-func ownError(err error) (*Error, bool) {
-	found := (*Error)(nil)
+func ownError(err error) (*boundaryError, bool) {
+	found := (*boundaryError)(nil)
 	originates(err, func(e error) bool {
-		boundary, ok := e.(*Error) //nolint:errorlint // origin walk inspects each node, never entering *inputError
+		boundary, ok := e.(*boundaryError) //nolint:errorlint // origin walk inspects each node, never entering *inputError
 		if ok && boundary != nil {
 			found = boundary
 			return true

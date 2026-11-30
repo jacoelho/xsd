@@ -51,8 +51,8 @@ func TestUnsupportedFeatureClassification(t *testing.T) {
 			if feature != tt.feature || ok != (tt.feature != 0) {
 				t.Fatalf("UnsupportedFeatureOf(%v) = %d, %t; want %d", err, feature, ok, tt.feature)
 			}
-			if _, isBoundary := errors.AsType[*Error](err); !isBoundary {
-				t.Fatalf("error %T = %v, want *Error", err, err)
+			if _, isBoundary := errors.AsType[*boundaryError](err); !isBoundary {
+				t.Fatalf("error %T = %v, want *boundaryError", err, err)
 			}
 		})
 	}

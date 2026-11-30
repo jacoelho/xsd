@@ -236,7 +236,7 @@ func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderText(t *testing.T) {
 
 			var out strings.Builder
 			err := XMLWithOptions(&out, tt.input, Options{})
-			requireReaderError(t, err)
+			requireReaderText(t, err, tt.input)
 			if feature, ok := xmlstream.UnsupportedFeatureOf(err); !ok || feature != tt.feature {
 				t.Fatalf("XMLWithOptions() error = %v, unsupported feature = %v, %v; want %v", err, feature, ok, tt.feature)
 			}
@@ -646,7 +646,7 @@ func TestFormatXMLRejectsCDATAOutsideRoot(t *testing.T) {
 	} {
 		t.Run(input, func(t *testing.T) {
 			var out strings.Builder
-			requireDocumentFailure(t, XMLWithOptions(&out, input, Options{}), xmlstream.DocumentCDATAOutsideRoot)
+			requireDocumentFailure(t, XMLWithOptions(&out, input, Options{}), input, xmlstream.DocumentCDATAOutsideRoot)
 		})
 	}
 }
@@ -688,24 +688,65 @@ func TestFormatXMLReportsDocumentFailuresWithTheReaderError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			requireDocumentFailure(t, XMLWithOptions(&out, tt.input, Options{}), tt.failure)
+			requireDocumentFailure(t, XMLWithOptions(&out, tt.input, Options{}), tt.input, tt.failure)
 		})
 	}
 }
 
-// requireReaderError fails unless err is the reader's own error, which
-// carries the reader's text with no word of the formatter's.
-func requireReaderError(t *testing.T, err error) {
+// requireReaderText fails unless err carries the text an xmlstream reader
+// reports for input, with no word of the formatter's.
+func requireReaderText(t *testing.T, err error, input string) {
 	t.Helper()
-	//nolint:errorlint // the formatter must return the reader's error itself, so a wrapper has to fail here.
-	if _, ok := err.(*xmlstream.Error); !ok {
-		t.Fatalf("XMLWithOptions() error = %v (%T), want the reader's error unchanged", err, err)
+	want := readerFailure(t, input)
+	if err == nil || err.Error() != want.Error() {
+		t.Fatalf("XMLWithOptions() error = %v, want the reader's text %q", err, want)
 	}
 }
 
-func requireDocumentFailure(t *testing.T, err error, want xmlstream.DocumentFailure) {
+func readerFailure(t *testing.T, input string) error {
 	t.Helper()
-	requireReaderError(t, err)
+	var reader xmlstream.Reader
+	defer reader.Detach()
+	if err := reader.Reset(strings.NewReader(input), xmlstream.Config{}); err != nil {
+		return err
+	}
+	var open []xmlstream.Handle
+	for {
+		tok, err := reader.Next()
+		if xmlstream.IsEOF(err) {
+			err = reader.Complete()
+			if err == nil {
+				t.Fatalf("the reader accepts %q", input)
+			}
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		switch tok.Kind {
+		case xmlstream.KindStart:
+			handle, _, startErr := reader.Start()
+			if startErr != nil {
+				return startErr
+			}
+			open = append(open, handle)
+		case xmlstream.KindEnd:
+			handle := open[len(open)-1]
+			open = open[:len(open)-1]
+			if matchErr := reader.MatchEnd(handle); matchErr != nil {
+				return matchErr
+			}
+			if commitErr := reader.CommitEnd(handle); commitErr != nil {
+				t.Fatalf("CommitEnd() after a matched end tag = %v", commitErr)
+			}
+		case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
+		}
+	}
+}
+
+func requireDocumentFailure(t *testing.T, err error, input string, want xmlstream.DocumentFailure) {
+	t.Helper()
+	requireReaderText(t, err, input)
 	if failure, ok := xmlstream.DocumentFailureOf(err); !ok || failure != want {
 		t.Fatalf("XMLWithOptions() error = %v, document failure = %v, %v; want %v", err, failure, ok, want)
 	}
@@ -1121,7 +1162,7 @@ func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 	for _, input := range []string{`&#32;<root/>`, `<root/>&#x20;`, " \t&#9;\n<root/>"} {
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{})
-		requireDocumentFailure(t, err, xmlstream.DocumentReferenceOutsideRoot)
+		requireDocumentFailure(t, err, input, xmlstream.DocumentReferenceOutsideRoot)
 		if out.Len() != 0 {
 			t.Fatalf("XML(%q) wrote %q before rejecting a reference outside the root", input, out.String())
 		}

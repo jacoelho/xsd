@@ -298,7 +298,7 @@ func TestInvalidSemanticXSITypeIdentityPreservesLexicalQName(t *testing.T) {
 			}
 			assertStartDiagnostics(t, limited.Validate(strings.NewReader(doc)), want[:1])
 			malformed := strings.TrimSuffix(doc, "</root>") + "</wrong>"
-			assertStartDiagnostics(t, limited.Validate(strings.NewReader(malformed)), []startDiagnostic{{xsderrors.CodeValidationXML, "/root", 6, 1}})
+			requireLocations(t, limited.Validate(strings.NewReader(malformed)), diagnosticLocation{xsderrors.CodeValidationXML, "/root", 6, 1})
 			if err := limited.Validate(strings.NewReader(`<root><row/></root>`)); err != nil {
 				t.Fatalf("valid document after semantic stop: %v", err)
 			}

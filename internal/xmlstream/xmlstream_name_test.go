@@ -175,7 +175,7 @@ func TestReaderNameReadFailureAndReuse(t *testing.T) {
 			t.Fatal(err)
 		}
 		token, err := reader.Next()
-		boundary, ok := errors.AsType[*Error](err)
+		boundary, ok := errors.AsType[*boundaryError](err)
 		wantKind := failureDocument
 		if errors.Is(cause, readErr) {
 			wantKind = failureInput

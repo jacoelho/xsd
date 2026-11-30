@@ -859,8 +859,10 @@ instance validation, and formatting share one `Reader` contract:
   failures (no root, a second root, unclosed elements, data outside the
   root); schema and validate, the consumers that produce diagnostics, word
   every member in one exhaustive switch, and format returns the reader's
-  text. An
-  `Error` stores no class beside its cause except the misuse marker.
+  text. The
+  reader's error type is unexported, so a consumer classifies a failure
+  only through these predicates; it stores no class beside its cause except
+  the misuse marker.
 - The parser rejects a DOCTYPE declaration at the declaration's `<`, so
   `TokenKind` holds only the kinds consumers receive and every consumer switch
   over it is exhaustive with no lint suppression.
@@ -903,7 +905,7 @@ instance validation, and formatting share one `Reader` contract:
   position.
 - The reader owns diagnostic positions: `Reader.ErrorPos` locates a reader
   error and `Reader.DiagnosticPos` a failure without a token, both with line
-  and column at least 1. The reader's current position and an `Error`'s
+  and column at least 1. The reader's current position and its error's
   position are unexported, so schema and validate consumers locate a
   reader failure only through these two methods, inside their one reader-error
   mapping. Token positions (`Token.Line`, `Token.Column`) are exported and

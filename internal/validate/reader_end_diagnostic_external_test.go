@@ -47,6 +47,42 @@ func TestValidateKeepsMismatchedEndTagMessageAndPosition(t *testing.T) {
 	}
 }
 
+func TestEndTagReaderFailureHasTheShapeOfEveryReaderFailure(t *testing.T) {
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`))
+	checks := []struct {
+		name  string
+		check func(doc string) error
+	}{
+		{"validation", func(doc string) error { return pool.Validate(strings.NewReader(doc), validate.Options{}) }},
+		{"well-formedness check", func(doc string) error {
+			return validate.CheckXMLWellFormed(strings.NewReader(doc), validate.Options{})
+		}},
+	}
+	for _, test := range []struct{ name, doc, cause string }{
+		{"start tag with an unbound prefix", "<r><p:x/></r>", `unbound namespace prefix "p"`},
+		{"end tag with an unbound prefix", "<r></p:r>", `unbound namespace prefix "p"`},
+		{"end tag naming another element", "<r></s>", `end element "s" does not match start element "r"`},
+	} {
+		for _, check := range checks {
+			t.Run(test.name+"/"+check.name, func(t *testing.T) {
+				diagnostic, ok := errors.AsType[*xsderrors.Error](check.check(test.doc))
+				if !ok {
+					t.Fatal("want structured error")
+				}
+				if diagnostic.Code() != xsderrors.CodeValidationXML {
+					t.Errorf("code = %s, want %s", diagnostic.Code(), xsderrors.CodeValidationXML)
+				}
+				if diagnostic.Message() != "" {
+					t.Errorf("Message() = %q, want the reader's text only as the cause", diagnostic.Message())
+				}
+				if cause := diagnostic.Cause(); cause == nil || cause.Error() != test.cause {
+					t.Errorf("Cause() = %v, want %q", cause, test.cause)
+				}
+			})
+		}
+	}
+}
+
 func TestValidateStatesEndOfDocumentFailureOnce(t *testing.T) {
 	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`))
 	for _, test := range []struct{ name, doc, want string }{

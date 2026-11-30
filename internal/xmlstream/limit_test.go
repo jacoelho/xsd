@@ -46,9 +46,9 @@ func TestLimitClassification(t *testing.T) {
 			if !isLimit(err, tt.limit) {
 				t.Fatalf("LimitOf(%v) is not %v", err, tt.limit)
 			}
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if !ok || classOf(boundary) != failureLimit {
-				t.Fatalf("error = %#v, want *Error with failureLimit", err)
+				t.Fatalf("error = %#v, want *boundaryError with failureLimit", err)
 			}
 			if boundary.line < 1 || boundary.column < 1 || boundary.line > 1 || boundary.column > len(tt.input)+1 {
 				t.Fatalf("position = %d:%d, want within the one-line document", boundary.line, boundary.column)
@@ -185,7 +185,7 @@ func TestResetRejectsNegativeLimitsAsState(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var reader Reader
 			err := reader.Reset(strings.NewReader(`<a/>`), Config{Limits: limits})
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if !ok || classOf(boundary) != failureMisuse {
 				t.Fatalf("Reset() = %#v, want failureMisuse", err)
 			}

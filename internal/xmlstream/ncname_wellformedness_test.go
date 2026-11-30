@@ -42,7 +42,7 @@ func TestReaderRejectsColonInPITargets(t *testing.T) {
 							}
 							return
 						}
-						var xmlErr *Error
+						var xmlErr *boundaryError
 						if !errors.As(err, &xmlErr) || classOf(xmlErr) != failureDocument {
 							t.Fatalf("drain(CommentPI=%v) error = %v, want syntax error", mode, err)
 						}
@@ -66,7 +66,7 @@ func TestEntityNamesWithColonAreMalformed(t *testing.T) {
 				t.Fatal(err)
 			}
 			err := drainReader(&reader)
-			var xmlErr *Error
+			var xmlErr *boundaryError
 			if !errors.As(err, &xmlErr) || classOf(xmlErr) != failureDocument {
 				t.Fatalf("drain() error = %v, want syntax error", err)
 			}
