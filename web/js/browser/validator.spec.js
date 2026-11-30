@@ -14,7 +14,7 @@ test("validates in a worker and renders valid and invalid outcomes", async ({ pa
   const pageErrors = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  await page.goto("/");
+  await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator("#xsd-files")).toBeEnabled();
@@ -41,7 +41,7 @@ test("validates in a worker and renders valid and invalid outcomes", async ({ pa
 });
 
 test("changed XSD replaces the worker's previously compiled schema", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(schema);
@@ -59,7 +59,7 @@ test("changed XSD replaces the worker's previously compiled schema", async ({ pa
 });
 
 test("malformed XML renders assessment diagnostics without formatting", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(schema);
@@ -73,7 +73,7 @@ test("malformed XML renders assessment diagnostics without formatting", async ({
 });
 
 test("a valid document too large to reformat keeps its text and shows the reason", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -102,14 +102,14 @@ test("a valid document too large to reformat keeps its text and shows the reason
 });
 
 test("timeout replaces a warmed WASM worker and the next schema is assessed", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
   await page.clock.install();
   const initial = await page.evaluate(async (xsd) => {
-    const { ValidationWorkerClient } = await import("/js/validation-worker.js");
+    const { ValidationWorkerClient } = await import("./js/validation-worker.js");
     window.dropValidation = false;
     window.workerGenerations = 0;
-    window.timeoutClient = new ValidationWorkerClient("/js/xsd-worker.js", {
+    window.timeoutClient = new ValidationWorkerClient("./js/xsd-worker.js", {
       workerFactory(url) {
         window.workerGenerations++;
         const worker = new Worker(url, { type: "module" });
@@ -168,7 +168,7 @@ test("a completed file read invalidates validation of the previous input", async
     };
   });
 
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(schema);
   await page.locator("#xml-editor").fill("<root><v>1</v></root>");
@@ -200,7 +200,7 @@ test("manual edits and Clear supersede pending file reads", async ({ page }) => 
     };
   });
 
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
 
   await page.locator("#xml-file").setInputFiles({
@@ -226,7 +226,7 @@ test("manual edits and Clear supersede pending file reads", async ({ page }) => 
 test("oversized pasted input skips syntax and line rendering", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
 
   await page.evaluate(() => {
@@ -243,7 +243,7 @@ test("oversized pasted input skips syntax and line rendering", async ({ page }) 
 });
 
 test("exact-size newline input has bounded line rendering", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
 
   const length = await page.evaluate(() => {

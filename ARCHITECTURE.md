@@ -1206,9 +1206,15 @@ Browser flow:
    generations so an older asynchronous file read cannot replace newer text,
    and applies UTF-8 byte and rendered-line bounds before syntax highlighting or
    gutter construction.
-4. `cmd/xsdweb` serves only built assets (`web/` by default), binds to loopback
-   by default, and is confined to that asset directory. It does not compile or
-   validate schemas.
+4. `cmd/xsdweb` owns the site: its catalog names the built files that are the
+   page, `index.html`, the Go runtime support file, the WASM module and the
+   four runtime modules of `web/js`. It serves exactly that catalog from the
+   asset directory (`web/` by default), confined to that directory, on
+   loopback by default and under `/xsd/`, the path of the hosted page. The
+   browser suite therefore loads the page as it is hosted, and a page module
+   that names a root-absolute URL fails it. With `-publish` the command writes
+   the catalog to a new directory instead, which the Pages workflow uploads. It
+   does not compile or validate schemas.
 
 ## Change Protocol
 
@@ -1321,7 +1327,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/content_model_compile_work_test.go` with `tests/internal/compilework` | For each content-model work family (restrictions of all, choice, sequence and wildcard bases, extension, wildcards in a sequence, group references, spliced groups, an emptiable base restricted to empty content, substitution groups in a choice, a repeated sequence group, and two rejected shapes: a choice ending in a wildcard restricting an all group, and a sequence of references to one repeated choice group), the statements of `internal/schema` per charged step of the added components may grow by at most the family's limit when the components grow sixteenfold; each limit lies between the family's measured growth and its growth under an uncharged loop one degree above its charged steps. A compiling family adds two components to one; a rejecting family has one rejected component, because compilation stops at its first rejection, and compares it at its least size with it grown to the family's size, each ending with the rejection the family declares (code and message substring) and measured up to that rejection. Every function the particle-list guard allows must execute more often with the added components of some family. It catches only uncharged work that grows faster than the charged steps of its component, so a quadratic loop in a family whose charged steps are quadratic passes, and so does a loop that matches charged growth. It does not see work in a for-clause condition or post statement, inside a library or builtin call, or in another package |
 | `tests/attribute_derivation_work_test.go` with `tests/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
 | `tests/shared_attribute_group_work_test.go` with `tests/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
-| `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and `cmd/xsdweb/main_test.go` | Go adapter response/build contracts, input bounds, asset catalog, and server shutdown lifecycle |
+| `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and `cmd/xsdweb/main_test.go` | Go adapter response/build contracts, input bounds, the site catalog as served and as published, and server shutdown lifecycle |
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
 | `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, and main-thread bounds |
@@ -1383,7 +1389,9 @@ graph preserves these ownership rules:
   support file.
 - Deterministic worker tests remain separate from the browser-level built-WASM
   integration target.
-- The web target builds assets before starting the bounded loopback server.
+- The web target builds assets before starting the bounded loopback server;
+  the site target builds them and writes the site catalog to `bin/site` for
+  the Pages workflow.
 - The CLI target builds `cmd/xmllint` directly; the Go build cache, not copied
   source prerequisites, decides when internal changes require rebuilding.
 - The benchmark smoke target is separate from the timed exhaustive benchmark
@@ -2262,8 +2270,10 @@ graph preserves these ownership rules:
   attribution; it bundles no specification copies and does not define corpus
   coverage.
 - `web` holds the browser validator: `web/index.html`, `web/js`, and the built
-  `web/xsd.wasm` and `web/wasm_exec.js`. The Pages workflow publishes `web`,
-  and `cmd/xsdweb` serves it by default.
+  `web/xsd.wasm` and `web/wasm_exec.js`, with the JavaScript tests and their
+  manifests beside the modules. The catalog in `cmd/xsdweb` is the one
+  statement of which of those files are the site: the command serves them, and
+  the Pages workflow publishes the directory the command writes.
 - `tools/oracles` owns the cross-validator image: provider pins, offline
   adapters, the `run.sh` interface, and the measurement command that writes
   `tests/oracles`. `tests/README.md` owns when and how its results enter

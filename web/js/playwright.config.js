@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+const siteURL = "http://127.0.0.1:8765/xsd/";
 
 export default defineConfig({
   testDir: "./browser",
@@ -10,7 +11,7 @@ export default defineConfig({
   reporter: "line",
   timeout: 60_000,
   use: {
-    baseURL: "http://127.0.0.1:8765",
+    baseURL: siteURL,
     trace: "retain-on-failure",
   },
   webServer: {
@@ -18,6 +19,6 @@ export default defineConfig({
     cwd: repoRoot,
     reuseExistingServer: false,
     timeout: 120_000,
-    url: "http://127.0.0.1:8765",
+    url: siteURL,
   },
 });

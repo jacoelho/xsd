@@ -78,6 +78,10 @@ wasm:
 web: wasm
 	go run ./cmd/xsdweb
 
+.PHONY: site
+site: wasm
+	go run ./cmd/xsdweb -publish $(BIN)/site
+
 .PHONY: web-test
 web-test:
 	node --test web/js/*.test.js

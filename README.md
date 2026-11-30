@@ -363,8 +363,8 @@ To build the Go WebAssembly module and serve the validator page, run:
 make web
 ```
 
-Then open <http://127.0.0.1:8765>. Validation runs in a Web Worker, and clearing
-the input cancels active work.
+Then open <http://127.0.0.1:8765/xsd/>, the same path as the hosted page.
+Validation runs in a Web Worker, and clearing the input cancels active work.
 
 A result is `valid`, `invalid` or `error`:
 
