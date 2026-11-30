@@ -7,6 +7,7 @@ Use the smallest evidence surface that proves the changed contract:
 | Question | Primary evidence | Wider guard |
 | --- | --- | --- |
 | One package-owned rule or representation | Co-located package test, fuzz target, or benchmark | Callers of that package interface |
+| A sequencing protocol inside document validation: the identity value target, the error limit, session reuse | The seeds of `FuzzValidateNeverPanics` in `internal/validate`, which fail on a result that is not made of located, non-internal diagnostics | `make fuzz-smoke` |
 | Public compile, validation, source, session, or diagnostic behavior | Root external-package tests and `external_api_smoke_test.go` | Full corpus and API-shape tests |
 | Harness-expressible XSD/XML conformance | Project-owned corpus cases, each minimal, covering every edge case | Full `TestHarness` and unsupported allowlist checks |
 | Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go`, `schema_private_state_test.go`, or `stream_boundary_test.go` | `go test ./...` |
