@@ -398,6 +398,8 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 	t.Parallel()
 	const invalidMaskBit = DerivationMask(1 << 7)
 	c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
+	_, forestCycle := substitutionForestDepths([]ElementID{1, 0})
+	_, identityKindErr := identityConstraintKindForLocal("selector")
 	tests := []struct {
 		name     string
 		err      error
@@ -409,6 +411,8 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction, simpleTypeFinalBaseRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction, simpleTypeFinalBaseRestriction), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
 		{"NOTATION use of a type outside the type table", c.admitNotationTypeUse(nil, SimpleTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"substitution forest with a cycle", c.substitutionTableError(forestCycle, nil), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
+		{"identity constraint kind of another element", identityKindErr, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

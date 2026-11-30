@@ -280,7 +280,7 @@ func TestBuildSubstitutionTableValidatesEveryDirectGlobalBindingWithPresence(t *
 	}
 }
 
-func TestBuildSubstitutionTableDetectsCycleIteratively(t *testing.T) {
+func TestBuildSubstitutionTableReportsACycleAsABuildDefect(t *testing.T) {
 	t.Parallel()
 
 	names, qnames := substitutionNameFixture(t)
@@ -290,12 +290,12 @@ func TestBuildSubstitutionTableDetectsCycleIteratively(t *testing.T) {
 		{Name: qnames["member"], Type: complexRef(0), SubstitutionGroupAffiliation: 0},
 	}
 	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 2, unboundedTypeDerivationWork)
-	if diagnostic, ok := errors.AsType[substitutionCycleError](err); !ok || diagnostic.Error() == "" {
-		t.Fatalf("BuildSubstitutionTable() error = %T %v, want cycle", err, err)
+	if !isBuildDefect(err) {
+		t.Fatalf("BuildSubstitutionTable() error = %T %v, want a build defect", err, err)
 	}
 }
 
-func TestBuildSubstitutionTableDetectsDeepCycleWithoutRecursion(t *testing.T) {
+func TestBuildSubstitutionTableReportsADeepCycleWithoutRecursion(t *testing.T) {
 	const count = 20_000
 
 	expanded := make([]ExpandedName, count)
@@ -322,8 +322,8 @@ func TestBuildSubstitutionTableDetectsDeepCycleWithoutRecursion(t *testing.T) {
 	}
 	elements[0].SubstitutionGroupAffiliation = ElementID(count - 1)
 	_, err = buildSubstitutionTable((derivationFixture{}).build(), &names, elements, globals, 0, unboundedTypeDerivationWork)
-	if diagnostic, ok := errors.AsType[substitutionCycleError](err); !ok || diagnostic.Error() == "" {
-		t.Fatalf("BuildSubstitutionTable() error = %T %v, want cycle", err, err)
+	if !isBuildDefect(err) {
+		t.Fatalf("BuildSubstitutionTable() error = %T %v, want a build defect", err, err)
 	}
 }
 

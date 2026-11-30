@@ -9,11 +9,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// substitutionCycleError reports a cyclic substitution group rooted at Element.
-type substitutionCycleError struct {
-	Element ElementID
-}
-
 // substitutionClosureLimitError reports that the aggregate number of raw
 // head/member ancestor pairs exceeds the configured bound.
 type substitutionClosureLimitError struct {
@@ -463,7 +458,7 @@ func traceSubstitutionPath(
 ) ([]ElementID, error) {
 	for current := start; current != NoElement && state[current] != 2; current = affiliations[current] {
 		if state[current] == 1 {
-			return nil, substitutionCycleError{Element: current}
+			return nil, newBuildDefect("substitution group affiliations form a cycle")
 		}
 		state[current] = 1
 		path = append(path, current)
@@ -585,13 +580,6 @@ func int64Compare(a, b int64) int {
 		return 1
 	}
 	return 0
-}
-
-// Error returns the stable substitution-cycle message.
-//
-//nolint:revive // The receiver is required by error and carries type identity.
-func (e substitutionCycleError) Error() string {
-	return "cyclic substitution group"
 }
 
 // Error returns the stable substitution closure limit message.
