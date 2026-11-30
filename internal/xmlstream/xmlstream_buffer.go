@@ -280,7 +280,8 @@ func (b *byteStream) offset() int {
 
 // Cache interns short parser strings per validation session. Each cache keeps
 // at most maxByteStringCacheEntries strings no longer than
-// maxByteStringCacheLen bytes, and survives Reader.Reset within that bound.
+// maxByteStringCacheLen bytes in its map, the first it sees, and the recent
+// ones in front of the map, and survives Reader.Reset within that bound.
 // The name cache holds only validated prefix and local NCName components,
 // never expanded names, so every start admission resolves namespace bindings
 // anew.
@@ -334,10 +335,8 @@ func (c *cache) Intern(b []byte) string {
 		state.promote()
 		return state.internHashed(b)
 	}
-	s, ok := state.lookupOrInsert(b)
-	if ok {
-		state.remember(s)
-	}
+	s := state.lookupOrInsert(b)
+	state.remember(s)
 	return s
 }
 
@@ -359,25 +358,23 @@ func (c *cacheState) internHashed(b []byte) string {
 	if stringBytesEqual(set[1], b) {
 		return set[1]
 	}
-	s, ok := c.lookupOrInsert(b)
-	if ok {
-		set[1], set[0] = set[0], s
-	}
+	s := c.lookupOrInsert(b)
+	set[1], set[0] = set[0], s
 	return s
 }
 
-// lookupOrInsert returns the owned spelling of b and whether the map holds it.
-// A full map returns an unowned copy.
-func (c *cacheState) lookupOrInsert(b []byte) (string, bool) {
+// lookupOrInsert returns the map's spelling of b, or a copy that a full map
+// does not keep: the ring or table slot the caller writes then owns it, so a
+// spelling first seen after the map filled is reused while it stays recent.
+func (c *cacheState) lookupOrInsert(b []byte) string {
 	if s, ok := c.interned[string(b)]; ok {
-		return s, true
+		return s
 	}
 	s := string(b)
-	if len(c.interned) >= maxByteStringCacheEntries {
-		return s, false
+	if len(c.interned) < maxByteStringCacheEntries {
+		c.interned[s] = s
 	}
-	c.interned[s] = s
-	return s, true
+	return s
 }
 
 func (c *cacheState) ringString(b []byte) (string, bool) {
@@ -446,7 +443,7 @@ type symbolSpelling struct {
 }
 
 // intern returns the cached spelling of b and its local symbol, zero when no
-// symbols are attached or the cache does not own the spelling.
+// symbols are attached or the spelling is too long to cache.
 func (c *nameCache) intern(b []byte) (string, uint32) {
 	if c.symbols == nil {
 		return c.spellings.Intern(b), 0
@@ -476,10 +473,7 @@ func (c *nameCache) internSymbol(b []byte) (string, uint32) {
 		c.promote(state)
 		return c.promoted.intern(b, c.symbols)
 	}
-	s, ok := state.lookupOrInsert(b)
-	if !ok {
-		return s, 0
-	}
+	s := state.lookupOrInsert(b)
 	symbol := c.symbols.LocalSymbol(s)
 	c.ringSymbols[state.next&recentRingMask] = symbol
 	state.remember(s)
@@ -518,11 +512,10 @@ func (t *symbolTable) intern(b []byte, symbols NameSymbols) (string, uint32) {
 	entry, ok := t.interned[string(b)]
 	if !ok {
 		entry.spelling = string(b)
-		if len(t.interned) >= maxByteStringCacheEntries {
-			return entry.spelling, 0
-		}
 		entry.symbol = symbols.LocalSymbol(entry.spelling)
-		t.interned[entry.spelling] = entry
+		if len(t.interned) < maxByteStringCacheEntries {
+			t.interned[entry.spelling] = entry
+		}
 	}
 	t.place(set, entry.spelling, entry.symbol)
 	return entry.spelling, entry.symbol
