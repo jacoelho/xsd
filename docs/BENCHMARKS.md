@@ -49,7 +49,34 @@ own bounded scratch; bound the worker count and compare retained heap, throughpu
 and allocations under both steady traffic and overlapping bursts.
 `BenchmarkSessionOwnershipSerial`, `BenchmarkSessionOwnershipSteady`,
 `BenchmarkSessionOwnershipOverlap` and `BenchmarkSessionOwnershipRetained`
-cover these workloads.
+in the root package cover these workloads:
+
+```sh
+go test -run '^$' -bench '^BenchmarkSessionOwnership' -benchmem .
+```
+
+## Benchmark packages
+
+A benchmark lives in the package it measures and calls that package's
+interface:
+
+| Package | Benchmarks |
+| --- | --- |
+| Root (`.`) | What the facade adds or exposes as a caller's choice: `BenchmarkCompileAndFirstSession`, `BenchmarkValidateConcurrent`, `BenchmarkEngineValidateReusableReader` and the four session-ownership benchmarks |
+| `internal/validate` | Instance validation on `validate.SessionPool` and `validate.Session`: element start, content models, attributes, simple values, identity constraints, recovery and session setup |
+| `internal/schema` | `schema.Compile`: content models, derivation, identity programs, source graphs, streaming sources and retained size |
+| `internal/xmlstream`, `internal/xsdregex`, `internal/value`, `internal/valuebench`, `internal/lex`, `internal/format`, `internal/uriref`, `cmd/wasmxsd` | The package's own parser, matcher, value program, formatter or adapter |
+| `tests` | The large generated workloads of the commit comparisons |
+
+Select a benchmark by its package and name:
+
+```sh
+go test -run '^$' -bench '^BenchmarkSessionElementStartWideVocabulary$' -benchmem -count 10 ./internal/validate
+go test -run '^$' -bench '^BenchmarkCompileRetainedContentModels$' -benchmem -count 10 ./internal/schema
+```
+
+`make bench` runs every benchmark of every package, and `make bench-smoke`
+runs each for two iterations.
 
 ## Commit comparisons
 
@@ -62,8 +89,8 @@ commits can be compared on the same harness:
 | 13,000-transaction credit-transfer batch validation | `BenchmarkLargePaymentsValidation` (`tests`) |
 | 100,000-row identity validation | `BenchmarkLargeIdentityValidation` (`tests`) |
 | Peak in-document heap, identity | `BenchmarkLargeIdentityPeakHeap` (`tests`) |
-| Retained compiled engine | `BenchmarkCompileRetainedContentModels` (root) |
-| Element start cycling 256 and 1,024 distinct element and attribute names | `BenchmarkSessionElementStartWideVocabulary`, `BenchmarkSessionElementStartVocabularyBeyondNameCache` (root) |
+| Retained compiled schema | `BenchmarkCompileRetainedContentModels` (`internal/schema`) |
+| Element start cycling 256 and 1,024 distinct element and attribute names | `BenchmarkSessionElementStartWideVocabulary`, `BenchmarkSessionElementStartVocabularyBeyondNameCache` (`internal/validate`) |
 | Pattern matching per rune | `BenchmarkPatternStress` (`internal/xsdregex`) |
 | Pattern matching per value | `BenchmarkPatternValues`, `BenchmarkPatternValueRotation` (`internal/xsdregex`) |
 | Pattern compilation | `BenchmarkPatternValueCompile` (`internal/xsdregex`) |
@@ -81,7 +108,7 @@ schema text is reused.
 `BenchmarkLargeIdentityPeakHeap` reports `peak-HeapInuse-delta-B` and
 `peak-HeapInuse-B` from a 1 ms `HeapInuse` sampler with GC percent pinned to 100.
 `BenchmarkCompileRetainedContentModels` reports `retained-B/op`, the live-heap
-delta across `Compile` after two collections on each side. Each metric is the
+delta across `schema.Compile` after two collections on each side. Each metric is the
 median over iterations. Both benchmarks call `runtime.ReadMemStats` or
 `runtime.GC` inside the loop, so their `ns/op` is not a timing. The sampler is a
 lower bound on the true peak; run it at `-benchtime=1x` with several `-count`
@@ -95,6 +122,24 @@ length schemas restrict against each of 13 patterns, and
 consecutive matches run different patterns. `BenchmarkPatternValueCompile`
 compiles the same patterns; a change that speeds matching by building more at
 compile time shows its cost there.
+
+`benchstat` pairs results by package and name, and a benchmark keeps its name
+when it moves to another package. When the two commits hold a benchmark in
+different packages, as they do when one of them predates the move of the
+validation and compilation benchmarks out of the root package, ignore the
+package so the rows pair:
+
+```sh
+benchstat -ignore pkg base.txt head.txt
+```
+
+Across that move the timed code loses the facade's own allocations, so these
+differences are expected and are not a change in the library. A compile
+benchmark reports three fewer `allocs/op`, the source-slice copy, the session
+pool and the `Engine`. It reports two fewer when it compiles a slice of sources
+it reuses, which it clones on each iteration because `schema.Compile` reorders
+its argument, and one fewer when the compile fails. `retained-B/op` falls by 24 bytes. A benchmark
+that creates a session inside its timed loop reports one fewer per session.
 
 Function placement in the linked binary can move a benchmark by 1–2% when
 only unrelated packages change. Before attributing such a delta to a commit,

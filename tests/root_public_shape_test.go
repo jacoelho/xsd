@@ -10,12 +10,14 @@ import (
 	"testing"
 )
 
-// rootFacadeTestFiles lists the root test files that test the facade. Every
-// other root test file holds only benchmarks and their helpers; ARCHITECTURE.md
-// (Tests And Enforcement) owns the rule.
+// rootFacadeTestFiles lists the root test files that test or benchmark the
+// facade. No other root file declares a test, example, fuzz target or
+// benchmark; ARCHITECTURE.md (Tests And Enforcement) owns the rule.
 var rootFacadeTestFiles = []string{
 	"compile_test.go",
+	"engine_benchmark_test.go",
 	"public_api_test.go",
+	"session_ownership_benchmark_test.go",
 	"session_test.go",
 	"source_test.go",
 	"unsupported_classification_test.go",
@@ -52,14 +54,14 @@ func TestRootTestFilesTargetTheFacade(t *testing.T) {
 			if !ok || fn.Recv != nil {
 				continue
 			}
-			for _, prefix := range []string{"Test", "Example", "Fuzz"} {
+			for _, prefix := range []string{"Test", "Example", "Fuzz", "Benchmark"} {
 				if strings.HasPrefix(fn.Name.Name, prefix) {
 					tests = append(tests, fn.Name.Name)
 				}
 			}
 		}
 		if len(tests) != 0 {
-			t.Errorf("%s is not a facade test file and holds %s: a root test targets the facade and lives in a file rootFacadeTestFiles lists; any other test is a corpus case or lives in the package it tests", name, strings.Join(tests, ", "))
+			t.Errorf("%s is not a facade test file and holds %s: a root test or benchmark targets the facade and lives in a file rootFacadeTestFiles lists; any other test is a corpus case or lives in the package it tests, and any other benchmark lives in the package it measures", name, strings.Join(tests, ", "))
 		}
 	}
 	for name, found := range listed {

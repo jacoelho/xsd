@@ -135,7 +135,7 @@ only the detailed module and flow sections reached by that route.
 | Namespace admission or lookup | `internal/xmlstream` | `internal/xmlstream` | Stream lifetimes, compile/validate/format callers, namespace churn benchmarks |
 | Schema syntax, graph planning, component semantics, or compilation budgets | `internal/schema` | `internal/schema` | `schemaBuild`, conformance corpus, publication, focused compile benchmarks |
 | Published components, complex derivation, wildcards, substitution, or content algorithms | `internal/schema` | `internal/schema` | Both compile and validate callers, publication corruption/alias tests, schema/validation benchmarks |
-| Simple-type derivation, lexical admission, facets, or value equality | `internal/value` | `internal/value` | Schema literal admission, instance validation, datatype corpus, value and public validation benchmarks |
+| Simple-type derivation, lexical admission, facets, or value equality | `internal/value` | `internal/value` | Schema literal admission, instance validation, datatype corpus, value and `internal/validate` benchmarks |
 | Element/attribute/content/XSI/identity behavior, recovery, or reusable-session state | `internal/validate` | `internal/validate` | Schema reads, public validation tests, corpus, race tests, affected allocation benchmarks |
 | Formatting | `internal/format` | `internal/format` | Shared stream/namespace contracts, WASM adapter, writer failure tests |
 | WASM, worker, page, or local-server lifecycle | `cmd/wasmxsd`, `web/js`, `cmd/xsdweb` | The narrowest listed adapter | Tagged response tests, worker generation/timeout tests, browser integration |
@@ -1293,7 +1293,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `make lint-test-only-code` (part of `make lint`) | Unexported production code that only tests reach: `unused` runs with tests excluded, on the host build and on the js/wasm build, which owns `cmd/wasmxsd`. It covers what `tests/test_only_exports_test.go` leaves out, methods of unexported types and unexported functions, and follows interface satisfaction |
 | `tests/architecture_names_test.go` | Every code span of this file shaped like a Go name (a mixed-case identifier or a selector ending in one) is declared at package level by some Go file of the module (a function, method, type, constant, variable, or field or method of a declared type), unless the test lists it as a name the module does not declare, and a listed name that is declared or no longer named fails as stale. It checks only that a name exists, in any package and under any build constraint, not that the sentence about it is true or that it is the declaration meant. In every other Markdown file of the module it checks only the code spans that can be nothing but a Go name, so that no list of exceptions is needed there: a test, benchmark, fuzz target or example name, and a selector of an exported identifier on a package of the module, each element of which must be declared. An unqualified name in those files is not checked |
 | `tests/resource_limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option with its code-owned default |
-| `tests/root_public_shape_test.go` and `tests/external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and every root test file is one of the listed facade test files or holds only benchmarks and their helpers |
+| `tests/root_public_shape_test.go` and `tests/external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `tests/schema_private_state_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
 | `tests/diagnostic_code_producers_test.go` | Every `xsderrors.Code` constant is named by production code of a package the root facade depends on, other than `xsderrors`, type-checked for the host platform, so the public catalog holds no code that is dead or that belongs to a package the facade does not reach. It checks that a code is named, not that the naming site builds a diagnostic: a code that is only compared passes |
@@ -1333,10 +1333,15 @@ options, explicit file roots, independent instances), and otherwise lives in the
 package whose behavior it tests: `internal/schema` with `internal/source` for
 compilation, `internal/validate` for instance validation.
 
-Benchmarks of the public path stay in the root package under their names:
-`benchstat` pairs rows by package and name, so a moved or renamed benchmark has
-no pre-change row to compare with. A root file holds facade tests or benchmarks,
-never both.
+A benchmark follows the same rule. A root benchmark MUST measure what the
+facade adds or what it exposes as a caller's choice: the compile entry point
+through to a first session, one `Engine` shared by concurrent callers, and
+`Engine`-owned against caller-owned sessions. Every other benchmark lives in
+the package it measures and calls that package's interface: `internal/schema`
+for compilation, `internal/validate` for instance validation. A benchmark
+keeps its name when it moves. `benchstat` pairs rows by package and name, so a
+comparison across a move ignores the package, as
+[commit comparisons](docs/BENCHMARKS.md#commit-comparisons) describes.
 
 Root tests and benchmarks MUST use `package xsd_test`. Root tests MUST NOT
 import `internal` packages. Implementation fuzz tests MUST live with the package

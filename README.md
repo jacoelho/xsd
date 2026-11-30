@@ -420,7 +420,8 @@ not directly comparable.
 | Identity constraints, 100,000 rows | 303.756 ms | 300.383 ms | 1.011 | 261.781 ms | 301.699 ms | 75.41 MiB | 74.66 MiB |
 
 [Benchmark methodology](docs/BENCHMARKS.md) covers measurement rules,
-reproduction commands and session-reuse guidance.
+reproduction commands, the package each in-process benchmark lives in and
+session-reuse guidance.
 
 ## Contributing
 

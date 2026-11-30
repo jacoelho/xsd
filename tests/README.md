@@ -8,7 +8,7 @@ Use the smallest evidence surface that proves the changed contract:
 | --- | --- | --- |
 | One package-owned rule or representation, including compile and validation diagnostics, option budgets, custom readers and session reuse | Co-located package test, fuzz target, or benchmark: `internal/schema` for compilation and sources, `internal/validate` for instance validation | Callers of that package interface |
 | A sequencing protocol inside document validation: the identity value target, the error limit, session reuse | The seeds of `FuzzValidateNeverPanics` in `internal/validate`, which fail on a result that is not made of located, non-internal diagnostics | `make fuzz-smoke` |
-| What the facade adds: nil handling, the explicit-source requirement, `Open`, `Bytes` copying, resolver adaptation, `Session` and `Engine` ownership and copy rules, the public classifiers | Root external-package tests and `external_api_smoke_test.go` | API-shape tests |
+| What the facade adds: nil handling, the explicit-source requirement, `Open`, `Bytes` copying, resolver adaptation, `Session` and `Engine` ownership and copy rules, the public classifiers | Root external-package tests, root benchmarks for the cost of an ownership choice, and `external_api_smoke_test.go` | API-shape tests |
 | Harness-expressible XSD/XML conformance | Project-owned corpus cases, each minimal, covering every edge case | Full `TestHarness` and unsupported allowlist checks |
 | Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go`, `schema_private_state_test.go`, or `stream_boundary_test.go` | `go test ./...` |
 | Large streaming time or peak memory | Focused package benchmark first | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
@@ -17,8 +17,10 @@ Use the smallest evidence surface that proves the changed contract:
 Behavior tests belong at the owning module's interface. A test in the root
 package targets the facade itself; every other test is a corpus case when the
 harness can express it, or lives in the package whose behavior it tests.
-`TestRootTestFilesTargetTheFacade` rejects a root test file that is neither a
-listed facade test file nor benchmarks only. Add a white-box test
+A benchmark follows the same rule: it stays at root only when it measures the
+facade, and otherwise lives in the package it measures.
+`TestRootTestFilesTargetTheFacade` rejects a test, example, fuzz target or
+benchmark in a root file that is not a listed facade file. Add a white-box test
 only when a private corruption or lifetime state cannot be exercised through
 that interface. A regression fixture should isolate one semantic rule and name
 the violated contract, not preserve incidental control flow.
