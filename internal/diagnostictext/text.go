@@ -20,16 +20,17 @@ const (
 // omitted marks a tail left out of a displayed value.
 const omitted = "..."
 
-// quotedValueBytes holds one quoted value: its escaped bytes between two
-// quotes.
-const quotedValueBytes = MaxEscapedValueBytes + len(`""`)
+// stackValueBytes sizes the stack buffers a value is quoted into. A value of
+// ordinary length fits; a longer one grows on the heap, which costs less than
+// clearing a buffer of the full bound on every call.
+const stackValueBytes = 64
 
 // Quote returns an owned, escaped representation. A suffix outside the quotes
 // marks an omitted tail. It never copies or retains more than maxValueBytes of
 // input, and preserves complete UTF-8 characters at the truncation boundary.
 func Quote[T ~string | ~[]byte](text T) string {
 	end := valueEnd(text)
-	var buffer [quotedValueBytes]byte
+	var buffer [stackValueBytes]byte
 	quoted := strconv.AppendQuote(buffer[:0], string(text[:end]))
 	if end < len(text) {
 		quoted = append(quoted, omitted...)
@@ -47,7 +48,7 @@ func ExpandedName(namespace, local string) string {
 		return Quote(local)
 	}
 	namespaceEnd, localEnd := valueEnd(namespace), valueEnd(local)
-	var buffer [2*maxValueBytes + len("{"+omitted+"}")]byte
+	var buffer [2 * stackValueBytes]byte
 	name := append(buffer[:0], '{')
 	name = append(name, namespace[:namespaceEnd]...)
 	if namespaceEnd < len(namespace) {
@@ -55,7 +56,7 @@ func ExpandedName(namespace, local string) string {
 	}
 	name = append(name, '}')
 	name = append(name, local[:localEnd]...)
-	var quotedBuffer [2 * quotedValueBytes]byte
+	var quotedBuffer [2*stackValueBytes + len(`""`)]byte
 	quoted := strconv.AppendQuote(quotedBuffer[:0], string(name))
 	if localEnd < len(local) {
 		quoted = append(quoted, omitted...)
