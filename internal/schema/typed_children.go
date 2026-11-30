@@ -5,7 +5,10 @@ package schema
 // often, is decided as each child starts, and which it requires at its end
 // tag; see childOrderFor.
 
-import "github.com/jacoelho/xsd/xsderrors"
+import (
+	"github.com/jacoelho/xsd/internal/vocab"
+	"github.com/jacoelho/xsd/xsderrors"
+)
 
 type contentDerivationSource struct {
 	node *schemaNode
@@ -18,9 +21,9 @@ type contentDerivationSource struct {
 func contentDerivationOf(n *schemaNode, container string) (contentDerivationSource, error) {
 	for child := range n.xsdChildren() {
 		switch child.local {
-		case extensionChild:
+		case vocab.XSDElemExtension:
 			return contentDerivationSource{node: child, kind: derivationKindExtension}, nil
-		case restrictionChild:
+		case vocab.XSDElemRestriction:
 			return contentDerivationSource{node: child, kind: derivationKindRestriction}, nil
 		}
 	}
@@ -32,7 +35,7 @@ func contentDerivationOf(n *schemaNode, container string) (contentDerivationSour
 func topLevelGroupModel(n *schemaNode) (*schemaNode, error) {
 	for child := range n.xsdChildren() {
 		switch child.local {
-		case sequenceChild, choiceChild, allChild:
+		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll:
 			return child, nil
 		}
 	}

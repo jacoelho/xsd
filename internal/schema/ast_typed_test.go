@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -30,11 +31,11 @@ func TestTypedParserDoesNotRetainGenericSyntaxTree(t *testing.T) {
 	}
 	var restriction *schemaNode
 	for _, n := range doc.root.children {
-		if n.local == simpleTypeChild {
+		if n.local == vocab.XSDElemSimpleType {
 			restriction = n.children[0]
 		}
 	}
-	if restriction == nil || restriction.local != restrictionChild {
+	if restriction == nil || restriction.local != vocab.XSDElemRestriction {
 		t.Fatalf("restriction node = %#v; want retained admitted XSD node", restriction)
 	}
 	if got := retainedNodeCount(doc.root); got != 5 {

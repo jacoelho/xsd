@@ -339,7 +339,7 @@ func TestSchemaSemanticSourceTypesAllModelDispatch(t *testing.T) {
 		t.Fatal("all has no typed model source")
 	}
 	children := slices.Collect(all.xsdChildren())
-	if len(children) != 2 || children[0].local != elementChild || children[1].local != elementChild ||
+	if len(children) != 2 || children[0].local != vocab.XSDElemElement || children[1].local != vocab.XSDElemElement ||
 		testSemanticSource[*schemaElementSource](t, &children[0].semantic).Global.Name.Value != "first" || testSemanticSource[*schemaElementSource](t, &children[1].semantic).Global.Name.Value != "second" {
 		t.Fatalf("all model child dispatch = %#v; want two element particles", children)
 	}

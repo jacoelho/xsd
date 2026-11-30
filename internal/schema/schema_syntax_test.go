@@ -179,7 +179,7 @@ func TestCheckUnsupportedSchemaNode(t *testing.T) {
 			doc, err := parseSchemaStartFixture(t, fixture)
 			assertSchemaStartFixture(t, err, fixture)
 			if fixture.wantOpaque {
-				annotation := doc.root.firstXS(annotationChild)
+				annotation := doc.root.firstXS(vocab.XSDElemAnnotation)
 				if annotation == nil || len(annotation.children) != 0 || retainedNodeCount(doc.root) != 2 {
 					t.Fatalf("opaque payload retained grammar nodes: %#v", doc)
 				}
@@ -298,12 +298,12 @@ func TestSchemaAnnotationStartAttributes(t *testing.T) {
 		wantMsg  string
 	}{
 		{
-			name: "annotation allows id attr", local: annotationChild,
+			name: "annotation allows id attr", local: vocab.XSDElemAnnotation,
 			attrs:    []testSchemaAttr{testRawAttr("", vocab.XSDAttrID, "a1")},
 			validate: checkElementChildAttributes,
 		},
 		{
-			name: "annotation rejects local attr", local: annotationChild,
+			name: "annotation rejects local attr", local: vocab.XSDElemAnnotation,
 			attrs:    []testSchemaAttr{testRawAttr("", "foo", "")},
 			validate: checkElementChildAttributes, wantMsg: "\"annotation\" cannot have attribute \"foo\"",
 		},

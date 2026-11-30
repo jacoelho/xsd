@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 func TestElementDeclByID(t *testing.T) {
@@ -293,7 +294,7 @@ func TestSourceValueConstraint(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := sourceValueConstraint(&schemaNode{local: attributeChild}, tt.defaultAttr, tt.fixedAttr)
+			got, err := sourceValueConstraint(&schemaNode{local: vocab.XSDElemAttribute}, tt.defaultAttr, tt.fixedAttr)
 			if err != nil {
 				t.Fatal(err)
 			}

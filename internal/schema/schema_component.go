@@ -11,8 +11,8 @@ type schemaComponentKind uint8
 const (
 	schemaComponentSimpleTypeLabel     = "simple type"
 	schemaComponentComplexTypeLabel    = "complex type"
-	schemaComponentAttributeLabel      = "attribute" //nolint:goconst // Diagnostic labels remain separate from XML child vocabulary.
-	schemaComponentElementLabel        = "element"   //nolint:goconst // Diagnostic labels remain separate from XML child vocabulary.
+	schemaComponentAttributeLabel      = "attribute"
+	schemaComponentElementLabel        = "element"
 	schemaComponentAttributeGroupLabel = "attribute group"
 	schemaComponentModelGroupLabel     = "model group"
 	schemaComponentTypeLabel           = "type"

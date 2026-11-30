@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -165,10 +166,10 @@ func TestModelKindForLocal(t *testing.T) {
 		want        modelKind
 		wantMessage string
 	}{
-		{local: sequenceChild, want: modelSequence},
-		{local: choiceChild, want: modelChoice},
-		{local: allChild, want: modelAll},
-		{local: elementChild, wantMessage: "unsupported model \"element\""},
+		{local: vocab.XSDElemSequence, want: modelSequence},
+		{local: vocab.XSDElemChoice, want: modelChoice},
+		{local: vocab.XSDElemAll, want: modelAll},
+		{local: vocab.XSDElemElement, wantMessage: "unsupported model \"element\""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.local, func(t *testing.T) {

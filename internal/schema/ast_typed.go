@@ -58,9 +58,9 @@ func childContentFor(local string, placement schemaElementPlacement) (childConte
 	switch local {
 	case vocab.XSDElemSchema:
 		return childContentSchema, &schemaChildOrder
-	case annotationChild:
+	case vocab.XSDElemAnnotation:
 		return childContentAnnotationPayload, nil
-	case includeChild, importChild, notationChild, selectorChild, fieldChild, anyChild, anyAttribute:
+	case vocab.XSDElemInclude, vocab.XSDElemImport, vocab.XSDElemNotation, selectorChild, fieldChild, vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
 		return childContentAnnotationOnly, nil
 	}
 	if isFacetLocal(local) {
@@ -275,7 +275,7 @@ func typedStartOpaque(parent *typedSchemaParseFrame, name xml.Name) bool {
 	if parent.opaque {
 		return true
 	}
-	return isXSDName(parent.name, annotationChild) && typedAnnotationEnvelope(name)
+	return isXSDName(parent.name, vocab.XSDElemAnnotation) && typedAnnotationEnvelope(name)
 }
 
 func typedOpaqueDescendant(parent *typedSchemaParseFrame) bool {
@@ -375,7 +375,7 @@ func childContentViolation(child string, parent *typedSchemaParseFrame) string {
 		}
 		return "xs:" + diagnostictext.Quote(parent.name.Local) + " can contain only xs:appinfo and xs:documentation, not xs:" + diagnostictext.Quote(child)
 	case childContentAnnotationOnly:
-		if child != annotationChild {
+		if child != vocab.XSDElemAnnotation {
 			return "xs:" + diagnostictext.Quote(parent.name.Local) + " can contain only xs:annotation, not xs:" + diagnostictext.Quote(child)
 		}
 	case childContentOrdered, childContentSchema:
@@ -390,7 +390,7 @@ func annotationPlacementViolation(child string, parent *typedSchemaParseFrame) s
 	switch child {
 	case vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
 		return "xs:" + diagnostictext.Quote(child) + " can appear only in xs:annotation"
-	case annotationChild:
+	case vocab.XSDElemAnnotation:
 		if parent.content != childContentSchema && len(parent.node.children) != 0 {
 			return "xs:" + diagnostictext.Quote(parent.name.Local) + " can contain xs:annotation only as its first child"
 		}

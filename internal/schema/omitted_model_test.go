@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -144,6 +145,6 @@ func omittedCompositorCompiler(t *testing.T, descendants string) (*compiler, sch
 		t.Fatal(err)
 	}
 	component := c.complexComponents[q]
-	component.node = component.sourceNode().firstXS(sequenceChild)
+	component.node = component.sourceNode().firstXS(vocab.XSDElemSequence)
 	return c, component
 }
