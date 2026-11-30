@@ -886,7 +886,7 @@ func (p *Program) scanNMTokensListBytes(t *typeDef, lexical []byte, budget *eval
 	var count uint32
 	start := 0
 	for start < len(lexical) {
-		field, next, ok := nextListField(lexical, start)
+		field, next, ok := lex.NextXMLField(lexical, start)
 		if !ok {
 			break
 		}
@@ -1156,7 +1156,7 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 		return parsedValue{}, err
 	}
 	for start := 0; ; {
-		field, next, ok := nextListField(normalized, start)
+		field, next, ok := lex.NextXMLField(normalized, start)
 		if !ok {
 			break
 		}
@@ -1208,7 +1208,7 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 	if !options.retainAllListItems && itemLimit == 0 {
 		return b, nil
 	}
-	count := listFieldCount(normalized)
+	count := uint64(lex.XMLFieldCount(normalized)) //nolint:gosec // A field count is non-negative.
 	if count > uint64(^uint32(0)) {
 		return listValueBuilder{}, ErrLimit
 	}
@@ -1562,36 +1562,6 @@ func normalize(s string, mode WhitespaceMode) string {
 		return lex.CollapseXMLWhitespace(s)
 	}
 	return s
-}
-
-func listFieldCount(s string) uint64 {
-	var count uint64
-	inField := false
-	for i := range len(s) {
-		if lex.IsXMLWhitespaceByte(s[i]) {
-			inField = false
-			continue
-		}
-		if !inField {
-			count++
-			inField = true
-		}
-	}
-	return count
-}
-
-func nextListField[T byteText](s T, start int) (field T, next int, ok bool) {
-	for start < len(s) && lex.IsXMLWhitespaceByte(s[start]) {
-		start++
-	}
-	if start == len(s) {
-		return field, start, false
-	}
-	next = start
-	for next < len(s) && !lex.IsXMLWhitespaceByte(s[next]) {
-		next++
-	}
-	return s[start:next], next, true
 }
 
 func valueIdentityCanonical(v *parsedValue) string {

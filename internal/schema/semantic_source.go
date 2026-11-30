@@ -409,9 +409,9 @@ func admitSchemaQNameAttribute(n *schemaSyntaxNode, attr schemaAttribute, qnames
 		setSemanticQNameAttribute(qnames, attr.Name.Local, schemaQNameAttribute{Lexical: lexical, Name: name})
 		return nil
 	}
-	names := make([]xml.Name, 0, xmlFieldCount(attr.Value))
+	names := make([]xml.Name, 0, lex.XMLFieldCount(attr.Value))
 	for start := 0; ; {
-		part, next, ok := nextXMLField(attr.Value, start)
+		part, next, ok := lex.NextXMLField(attr.Value, start)
 		if !ok {
 			break
 		}
@@ -424,36 +424,6 @@ func admitSchemaQNameAttribute(n *schemaSyntaxNode, attr schemaAttribute, qnames
 	}
 	qnames.memberTypes = schemaQNameListAttribute{Lexical: lexical, Names: names}
 	return nil
-}
-
-func nextXMLField(s string, start int) (field string, next int, ok bool) {
-	for start < len(s) && lex.IsXMLWhitespaceByte(s[start]) {
-		start++
-	}
-	if start == len(s) {
-		return "", start, false
-	}
-	next = start + 1
-	for next < len(s) && !lex.IsXMLWhitespaceByte(s[next]) {
-		next++
-	}
-	return s[start:next], next, true
-}
-
-func xmlFieldCount(s string) int {
-	count := 0
-	inField := false
-	for i := range s {
-		if lex.IsXMLWhitespaceByte(s[i]) {
-			inField = false
-			continue
-		}
-		if !inField {
-			count++
-			inField = true
-		}
-	}
-	return count
 }
 
 // buildSemanticSource publishes the semantic source of n from its admitted

@@ -122,29 +122,49 @@ func CollapseXMLWhitespace(s string) string {
 // XMLFieldsSeq returns fields split on XML whitespace.
 func XMLFieldsSeq(s string) iter.Seq[string] {
 	return func(yield func(string) bool) {
-		for {
-			field, rest, ok := nextXMLField(s)
+		for start := 0; ; {
+			field, next, ok := NextXMLField(s, start)
 			if !ok || !yield(field) {
 				return
 			}
-			s = rest
+			start = next
 		}
 	}
 }
 
-func nextXMLField(s string) (field, rest string, ok bool) {
-	start := 0
-	for start < len(s) && IsXMLWhitespaceByte(s[start]) {
+// NextXMLField returns the first field of s at or after the offset start,
+// where XML whitespace separates fields, and the offset to continue from. It
+// reports false when only XML whitespace remains.
+func NextXMLField[T ~string | ~[]byte](s T, start int) (field T, next int, ok bool) {
+	// The unsigned comparisons prove both byte reads in bounds for any start.
+	for uint(start) < uint(len(s)) && IsXMLWhitespaceByte(s[start]) {
 		start++
 	}
 	if start == len(s) {
-		return "", "", false
+		return field, start, false
 	}
-	end := start + 1
-	for end < len(s) && !IsXMLWhitespaceByte(s[end]) {
-		end++
+	next = start
+	for uint(next) < uint(len(s)) && !IsXMLWhitespaceByte(s[next]) {
+		next++
 	}
-	return s[start:end], s[end:], true
+	return s[start:next], next, true
+}
+
+// XMLFieldCount returns the number of fields XMLFieldsSeq yields for s.
+func XMLFieldCount(s string) int {
+	count := 0
+	inField := false
+	for i := range len(s) {
+		if IsXMLWhitespaceByte(s[i]) {
+			inField = false
+			continue
+		}
+		if !inField {
+			count++
+			inField = true
+		}
+	}
+	return count
 }
 
 // QName is a lexical XML QName split at its colon. Prefix is empty exactly

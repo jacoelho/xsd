@@ -396,7 +396,7 @@ func diagnosticLength[T byteText](t *typeDef, lexical T, parsed *parsedValue) (u
 		if parsed != nil {
 			return uint64(parsed.count), diagnosticLengthItems
 		}
-		return listFieldCount(string(lexical)), diagnosticLengthItems
+		return uint64(lex.XMLFieldCount(string(lexical))), diagnosticLengthItems //nolint:gosec // A field count is non-negative.
 	}
 	if parsed != nil {
 		unit := diagnosticLengthCharacters
