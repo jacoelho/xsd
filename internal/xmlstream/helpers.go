@@ -10,9 +10,8 @@ import (
 )
 
 const (
-	xmlPrefix      = vocab.XMLPrefix
-	xsdAttrVersion = vocab.XSDAttrVersion
-	xmlVersion10   = vocab.XMLVersion10
+	xmlPrefix    = vocab.XMLPrefix
+	xmlVersion10 = vocab.XMLVersion10
 
 	maxRetainedSliceCap  = 4096
 	maxRetainedBufferCap = 1 << 20
@@ -31,6 +30,13 @@ func resetRetainedBytes(s []byte) []byte {
 		return nil
 	}
 	return s[:0]
+}
+
+func trimLeftXMLWhitespace(b []byte) []byte {
+	for len(b) > 0 && lex.IsXMLWhitespaceByte(b[0]) {
+		b = b[1:]
+	}
+	return b
 }
 
 func stringBytesEqual(s string, b []byte) bool {

@@ -1433,7 +1433,7 @@ func validateXMLDeclContent(content []byte) error {
 
 func validateXMLVersionAttribute(content []byte) ([]byte, error) {
 	attr := scanXMLDeclAttr(content, xmlDeclFirstAttr)
-	if !attr.Valid || attr.Name != xsdAttrVersion {
+	if !attr.Valid || attr.Name != "version" {
 		return nil, fmt.Errorf("invalid XML declaration")
 	}
 	if !isVersionNum(attr.Value) {
@@ -1541,7 +1541,7 @@ func startXMLDeclAttribute(content []byte, pos xmlDeclAttrPosition) ([]byte, boo
 	if pos == xmlDeclNextAttr && (len(content) == 0 || !lex.IsXMLWhitespaceByte(content[0])) {
 		return content, false
 	}
-	return bytes.TrimLeft(content, " \t\r\n"), true
+	return trimLeftXMLWhitespace(content), true
 }
 
 func scanXMLDeclAttributeName(content []byte) (string, []byte, bool) {
@@ -1552,7 +1552,7 @@ func scanXMLDeclAttributeName(content []byte) (string, []byte, bool) {
 	if nameLen == 0 {
 		return "", content, false
 	}
-	return string(content[:nameLen]), bytes.TrimLeft(content[nameLen:], " \t\r\n"), true
+	return string(content[:nameLen]), trimLeftXMLWhitespace(content[nameLen:]), true
 }
 
 func isXMLDeclNameTerminator(b byte) bool {
@@ -1563,7 +1563,7 @@ func scanXMLDeclAttributeValue(content []byte) (string, []byte, bool) {
 	if len(content) == 0 || content[0] != '=' {
 		return "", content, false
 	}
-	content = bytes.TrimLeft(content[1:], " \t\r\n")
+	content = trimLeftXMLWhitespace(content[1:])
 	if len(content) == 0 || content[0] != '"' && content[0] != '\'' {
 		return "", content, false
 	}
