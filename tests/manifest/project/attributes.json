@@ -13588,6 +13588,71 @@
       ]
     },
     {
+      "id": "project/attributes/wildcard-id-rejected-value-in-identity",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ],
+        "description": "A wildcard ID attribute that clause 5.2 rejects is the first diagnostic of a document in which another element declares the same value as an ID, a unique constraint selects both elements by that attribute and an IDREF names the value. Without the wildcard attribute the document is valid.",
+        "sourceFile": "tests/corpus/project/attributes/wildcard-id-rejected-value-in-identity/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/attributes/wildcard-id-rejected-value-in-identity/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "rejected",
+          "file": "corpus/project/attributes/wildcard-id-rejected-value-in-identity/rejected.xml",
+          "expected": "invalid",
+          "errorCode": "validation.attribute",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-016"
+            }
+          }
+        },
+        {
+          "testName": "control",
+          "file": "corpus/project/attributes/wildcard-id-rejected-value-in-identity/control.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 5.2 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/attributes/wildcard-id-rejected-value-in-identity/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-rejected-value-in-identity/rejected.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/attributes/wildcard-id-rejected-value-in-identity/control.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/attributes/use-value-constraint/fixed-over-declaration-default",
       "expectedSource": "project",
       "source": {

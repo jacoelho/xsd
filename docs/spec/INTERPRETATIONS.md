@@ -838,6 +838,7 @@ attribute, so it rejects a two-item value as more than one ID attribute. Cases:
 `project/attributes/wildcard-id-declared-lax`,
 `project/attributes/wildcard-id-declared-strict`,
 `project/attributes/wildcard-id-use-order`,
+`project/attributes/wildcard-id-rejected-value-in-identity`,
 `project/attributes/wildcard-id-effective-uses/*` (the declared use or the
 wildcard attribute is derived from `xs:ID`, or the use comes from an attribute
 group or a base type) and `project/identity/id-carriers/union-idref/*`.
