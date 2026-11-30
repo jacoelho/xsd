@@ -5,12 +5,12 @@ import (
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
+	"github.com/jacoelho/xsd/internal/vocab"
 
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const maxUint32Value = uint64(^uint32(0))
-const facetTotalDigits = "totalDigits"
 
 // facetLabel renders a facet name for diagnostics. Recognised facet names are
 // vocabulary constants; anything else is schema text and is quoted.
@@ -29,7 +29,7 @@ func parseSizeFacetValue(name, value string) (uint32, error) {
 	if err != nil {
 		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaFacet, "invalid "+facetLabel(name)+" facet "+diagnostictext.Quote(value), nil)
 	}
-	if name == facetTotalDigits && size == 0 {
+	if name == vocab.XSDFacetTotalDigits && size == 0 {
 		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaFacet, "totalDigits must be positive", nil)
 	}
 	if size > maxUint32Value {
