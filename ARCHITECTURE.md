@@ -1054,7 +1054,10 @@ Diagnostics flow:
    diagnostics returned by the core without reconstructing discarded history.
    A diagnostic is recoverable exactly when
    `xsderrors.IsConclusiveValidation` holds: the collected diagnostics form
-   the `invalid` result, so nothing inconclusive may be collected. `xsderrors`
+   the `invalid` result, so nothing inconclusive may be collected. The
+   adapters classify with the same predicate: the browser response status
+   `invalid` and exit status 1 of `cmd/xmllint`, which exits 3 for a
+   document that was not assessed. `xsderrors`
    owns the per-code disposition in one exhaustive switch; validate adds only
    the identity exclusion from element-assessment failure.
 

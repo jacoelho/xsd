@@ -98,7 +98,7 @@ func TestRunReportsValidationFailure(t *testing.T) {
 	}
 }
 
-func TestRunEnforcesMaxInstanceBytes(t *testing.T) {
+func TestRunReportsADocumentOverMaxInstanceBytesAsNotAssessed(t *testing.T) {
 	dir := t.TempDir()
 	schema := writeXMLLintTestFile(t, dir, "schema.xsd", xmllintTestSchema)
 	doc := writeXMLLintTestFile(t, dir, "valid.xml", `<root><v>7</v></root>`)
@@ -107,11 +107,32 @@ func TestRunEnforcesMaxInstanceBytes(t *testing.T) {
 	args := []string{"--schema", schema, "--max-instance-bytes", "4", doc}
 	if code := runWithOpen(args, io.Discard, &stderr, func(path string) (io.ReadCloser, error) {
 		return os.Open(path) //nolint:gosec // Test opens files created under t.TempDir.
-	}); code != 1 {
-		t.Fatalf("run() code = %d, stderr = %q", code, stderr.String())
+	}); code != 3 {
+		t.Fatalf("run() code = %d, stderr = %q, want 3: the document was not assessed", code, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), string(xsderrors.CodeValidationLimit)) {
 		t.Fatalf("run() stderr = %q, want validation limit", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "fails to validate") {
+		t.Fatalf("run() stderr = %q, reports a document that was not assessed as invalid", stderr.String())
+	}
+}
+
+func TestRunReportsAMalformedDocumentAndAFailedCompilationAsNotAssessed(t *testing.T) {
+	dir := t.TempDir()
+	schema := writeXMLLintTestFile(t, dir, "schema.xsd", xmllintTestSchema)
+	badSchema := writeXMLLintTestFile(t, dir, "bad.xsd", `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string" default="a" fixed="b"/></xs:schema>`)
+	malformed := writeXMLLintTestFile(t, dir, "malformed.xml", `<root><v>7</root>`)
+	valid := writeXMLLintTestFile(t, dir, "valid.xml", `<root><v>7</v></root>`)
+
+	for _, args := range [][]string{{"--schema", schema, malformed}, {"--schema", badSchema, valid}} {
+		var stderr bytes.Buffer
+		code := runWithOpen(args, io.Discard, &stderr, func(path string) (io.ReadCloser, error) {
+			return os.Open(path) //nolint:gosec // Test opens files created under t.TempDir.
+		})
+		if code != 3 || strings.Contains(stderr.String(), "fails to validate") {
+			t.Fatalf("run(%v) code = %d, stderr = %q, want 3 without an invalid verdict", args, code, stderr.String())
+		}
 	}
 }
 
@@ -125,10 +146,10 @@ func TestRunReportsArgumentFailure(t *testing.T) {
 	}
 }
 
-func TestRunReturnsArgumentFailureWhenStderrWriteFails(t *testing.T) {
+func TestRunReportsAResultItCannotWriteAsNotAssessed(t *testing.T) {
 	stderr := errWriter{err: errors.New("write failed")}
-	if code := runWithOpen([]string{"--schema", "schema.xsd", "--max-errors", "-1", "doc.xml"}, io.Discard, stderr, nil); code != 1 {
-		t.Fatalf("run() code = %d, want 1", code)
+	if code := runWithOpen([]string{"--schema", "schema.xsd", "--max-errors", "-1", "doc.xml"}, io.Discard, stderr, nil); code != 3 {
+		t.Fatalf("run() code = %d, want 3", code)
 	}
 }
 
@@ -144,13 +165,13 @@ func TestRunReportsDocumentCloseFailure(t *testing.T) {
 	}
 
 	var stderr bytes.Buffer
-	if code := runWithOpen([]string{"--schema", schema, "valid.xml"}, io.Discard, &stderr, open); code != 1 {
+	if code := runWithOpen([]string{"--schema", schema, "valid.xml"}, io.Discard, &stderr, open); code != 3 {
 		t.Fatalf("runWithOpen() code = %d, stderr = %q", code, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), docErr.Error()) {
 		t.Fatalf("runWithOpen() stderr = %q", stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "valid.xml fails to validate") {
+	if !strings.Contains(stderr.String(), "valid.xml could not be validated") {
 		t.Fatalf("runWithOpen() stderr = %q", stderr.String())
 	}
 }
@@ -165,7 +186,7 @@ func TestRunIgnoresReaderReturnedWithOpenError(t *testing.T) {
 	code := runWithOpen([]string{"--schema", schema, "doc.xml"}, io.Discard, &stderr, func(string) (io.ReadCloser, error) {
 		return reader, openErr //nolint:nilnil // A reader returned with an open error must be ignored.
 	})
-	if code != 1 || !strings.Contains(stderr.String(), openErr.Error()) {
+	if code != 3 || !strings.Contains(stderr.String(), openErr.Error()) {
 		t.Fatalf("runWithOpen() code/stderr = %d/%q", code, stderr.String())
 	}
 	if reader.closes != 0 || reader.reads != 0 {
@@ -181,10 +202,10 @@ func TestRunRejectsNilDocumentReaderWithoutError(t *testing.T) {
 	code := runWithOpen([]string{"--schema", schema, "doc.xml"}, io.Discard, &stderr, func(string) (io.ReadCloser, error) {
 		return nil, nil //nolint:nilnil // The opener contract rejects a nil reader without an error.
 	})
-	if code != 1 {
+	if code != 3 {
 		t.Fatalf("runWithOpen() code = %d, stderr = %q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "fails to validate") || !strings.Contains(stderr.String(), "document opener returned nil reader") {
+	if !strings.Contains(stderr.String(), "could not be validated") || !strings.Contains(stderr.String(), "document opener returned nil reader") {
 		t.Fatalf("runWithOpen() stderr = %q", stderr.String())
 	}
 }

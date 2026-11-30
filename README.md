@@ -337,6 +337,15 @@ go run ./cmd/xmllint --schema schema.xsd document.xml
 `--max-identity-entries` and `--max-instance-bytes` set validation limits. Zero
 selects the library default from [resource limits](docs/RESOURCE_LIMITS.md). Run `make xmllint` to build `bin/xmllint`.
 
+The exit status classifies the run:
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The document is valid. |
+| 1 | The document was assessed and violates the schema. |
+| 2 | The arguments are wrong. |
+| 3 | The document was not assessed: the schema did not compile, the document could not be opened, read or closed, a limit was reached, the document is not well-formed, or the result could not be written. |
+
 ## Validate in a browser
 
 A hosted build of the validator page is at <https://www.jacoelho.com/xsd/>.
