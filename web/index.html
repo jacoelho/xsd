@@ -608,7 +608,7 @@
       const generation = ++xmlFileGeneration;
       validationEpoch++;
       if (file.size > limits.maxXMLBytes) {
-        showStatusError("XML input failed", `Max XML size is ${formatBytes(limits.maxXMLBytes)}.`);
+        showStatusError("XML input failed", `Max XML size is ${formatByteLimit(limits.maxXMLBytes)}.`);
         xmlFile.value = "";
         return;
       }
@@ -735,8 +735,8 @@
       if (result.status === "error") {
         const errors = result.errors || [];
         if (errors.length !== 0) {
-          xmlErrors = errors.filter((err) => err.line && errorSource(err) === "xml");
-          xsdErrors = errors.filter((err) => err.line && errorSource(err) === "xsd");
+          xmlErrors = errors.filter((err) => err.line && err.source === "xml");
+          xsdErrors = errors.filter((err) => err.line && err.source === "xsd");
           renderAllEditors();
           showErrorTable(errors, result.error);
         } else {
@@ -754,8 +754,8 @@
         return;
       }
 
-      xmlErrors = errors.filter((err) => err.line && errorSource(err) === "xml");
-      xsdErrors = errors.filter((err) => err.line && errorSource(err) === "xsd");
+      xmlErrors = errors.filter((err) => err.line && err.source === "xml");
+      xsdErrors = errors.filter((err) => err.line && err.source === "xsd");
       renderAllEditors();
       showErrorTable(errors);
     }
@@ -779,7 +779,7 @@
     }
 
     function xsdFileError(file) {
-      return file && file.size > limits.maxXSDBytes ? `${file.name} exceeds ${formatBytes(limits.maxXSDBytes)}.` : "";
+      return file && file.size > limits.maxXSDBytes ? `${file.name} exceeds ${formatByteLimit(limits.maxXSDBytes)}.` : "";
     }
 
     async function readUTF8File(file) {
@@ -1036,17 +1036,6 @@
         if (text.charCodeAt(index) === 10 && ++lines > limit) return true;
       }
       return false;
-    }
-
-    function formatBytes(n) {
-      if (n % (1024 * 1024) === 0) return `${n / (1024 * 1024)} MiB`;
-      if (n % 1024 === 0) return `${n / 1024} KiB`;
-      return `${n} bytes`;
-    }
-
-    function errorSource(err) {
-      if (err.source) return err.source;
-      return err.category === "schema" ? "xsd" : "xml";
     }
 
     function errorSummary(err) {
