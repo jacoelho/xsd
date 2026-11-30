@@ -61,11 +61,62 @@ type enumerationGroup struct {
 	text     bool
 }
 
+// scannedEnumerationGroup is a group too small to index and the array its
+// literals occupy, in one allocation. S is an array of enumerationLiteral.
+type scannedEnumerationGroup[S any] struct {
+	literals S
+	group    enumerationGroup
+}
+
+// allocateEnumerationGroup returns a group of count zero literals. Each count
+// below enumerationIndexMinLiterals has an array of exactly that length, so
+// sharing the allocation retains at most one size class more than the group
+// and its literals do apart.
+//
+// Rejected: holding the keys of a small group inline in its literals, which
+// saves the string of keys instead, because a group would then hold one of two
+// literal layouts and membership would choose between them for every value.
+func allocateEnumerationGroup(count int) *enumerationGroup {
+	// Fails to compile when a count below enumerationIndexMinLiterals has no case.
+	_ = [1]struct{}{}[enumerationIndexMinLiterals-8]
+	switch count {
+	case 1:
+		scanned := new(scannedEnumerationGroup[[1]enumerationLiteral])
+		scanned.group.literals = scanned.literals[:]
+		return &scanned.group
+	case 2:
+		scanned := new(scannedEnumerationGroup[[2]enumerationLiteral])
+		scanned.group.literals = scanned.literals[:]
+		return &scanned.group
+	case 3:
+		scanned := new(scannedEnumerationGroup[[3]enumerationLiteral])
+		scanned.group.literals = scanned.literals[:]
+		return &scanned.group
+	case 4:
+		scanned := new(scannedEnumerationGroup[[4]enumerationLiteral])
+		scanned.group.literals = scanned.literals[:]
+		return &scanned.group
+	case 5:
+		scanned := new(scannedEnumerationGroup[[5]enumerationLiteral])
+		scanned.group.literals = scanned.literals[:]
+		return &scanned.group
+	case 6:
+		scanned := new(scannedEnumerationGroup[[6]enumerationLiteral])
+		scanned.group.literals = scanned.literals[:]
+		return &scanned.group
+	case 7:
+		scanned := new(scannedEnumerationGroup[[7]enumerationLiteral])
+		scanned.group.literals = scanned.literals[:]
+		return &scanned.group
+	}
+	return &enumerationGroup{literals: make([]enumerationLiteral, count)}
+}
+
 // newEnumerationGroup returns the group of the admitted literals of one facet
 // set, which holds at least one. The keys the literals hold inline share one
 // string.
 func newEnumerationGroup(admitted []EnumerationLiteral) *enumerationGroup {
-	group := &enumerationGroup{literals: make([]enumerationLiteral, len(admitted))}
+	group := allocateEnumerationGroup(len(admitted))
 	group.textKind, group.text = enumerationTextKind(admitted)
 	var shortKeys strings.Builder
 	shortKeys.Grow(shortKeyBytes(admitted))

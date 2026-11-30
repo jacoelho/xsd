@@ -277,12 +277,35 @@ func TestABoundCostsOneAllocationOnABaseWithoutBounds(t *testing.T) {
 	}
 }
 
-func TestAnUnindexedValueEnumerationAllocatesTheSameForAnyNumberOfLiterals(t *testing.T) {
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
-	// Each literal is its own canonical text, so admitting it copies none.
-	two := completionAllocations(t, decimal, "", []string{"11.5", "12.5"})
-	seven := completionAllocations(t, decimal, "", []string{"11.5", "12.5", "13.5", "14.5", "15.5", "16.5", "17.5"})
-	if two != seven {
-		t.Fatalf("an enumeration of 2 decimals allocates %v times and one of 7 %v times; want the same", two, seven)
+func TestAnEnumerationTooSmallToIndexAllocatesItsLiteralsWithItsGroup(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		base     value.TypeID
+		literals []string
+		// allocations is how many times a restriction by one to seven of the
+		// literals allocates beyond a restriction without facets.
+		allocations float64
+		reason      string
+	}{
+		{
+			name: "text keys", base: value.BuiltinType(value.PrimitiveString),
+			literals:    []string{"a1", "b2", "c3", "d4", "e5", "f6", "g7"},
+			allocations: 2, reason: "the admitted literals and the group with its literals",
+		},
+		{
+			// Each literal is its own canonical text, so admitting it copies none.
+			name: "value keys", base: value.BuiltinType(value.PrimitiveDecimal),
+			literals:    []string{"11.5", "12.5", "13.5", "14.5", "15.5", "16.5", "17.5"},
+			allocations: 3, reason: "the admitted literals, the group with its literals and one string of keys",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			plain := completionAllocations(t, test.base, "", nil)
+			for count := 1; count <= len(test.literals); count++ {
+				if got := completionAllocations(t, test.base, "", test.literals[:count]); got != plain+test.allocations {
+					t.Errorf("a restriction by %d literals allocates %v times and one without facets %v times; want %v more: %s", count, got, plain, test.allocations, test.reason)
+				}
+			}
+		})
 	}
 }
