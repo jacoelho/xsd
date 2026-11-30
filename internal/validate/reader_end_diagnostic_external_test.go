@@ -1,20 +1,16 @@
-package tests_test
+package validate_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestValidateLocatesNoRootAfterAPrologOnTheLastLine(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("s.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`))
 	for _, test := range []struct {
 		name, doc string
 		line      int
@@ -23,7 +19,7 @@ func TestValidateLocatesNoRootAfterAPrologOnTheLastLine(t *testing.T) {
 		{"processing instruction", "\n\n<?pi?>\n", 4},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			diagnostic, ok := errors.AsType[*xsderrors.Error](engine.Validate(strings.NewReader(test.doc)))
+			diagnostic, ok := errors.AsType[*xsderrors.Error](pool.Validate(strings.NewReader(test.doc), validate.Options{}))
 			if !ok {
 				t.Fatal("want structured error")
 			}
@@ -38,12 +34,8 @@ func TestValidateLocatesNoRootAfterAPrologOnTheLastLine(t *testing.T) {
 }
 
 func TestValidateKeepsMismatchedEndTagMessageAndPosition(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("s.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	diagnostic, ok := errors.AsType[*xsderrors.Error](engine.Validate(strings.NewReader("<r>\n</s>")))
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`))
+	diagnostic, ok := errors.AsType[*xsderrors.Error](pool.Validate(strings.NewReader("<r>\n</s>"), validate.Options{}))
 	if !ok {
 		t.Fatal("want structured error")
 	}
@@ -56,17 +48,13 @@ func TestValidateKeepsMismatchedEndTagMessageAndPosition(t *testing.T) {
 }
 
 func TestValidateStatesEndOfDocumentFailureOnce(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("s.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`))
 	for _, test := range []struct{ name, doc, want string }{
 		{"empty document", "", "validation.xml at 1:1 /: instance document has no root element"},
 		{"unclosed element", "<r>\n  <a>\n", "validation.xml at 3:1 /r/a: unclosed element"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := engine.Validate(strings.NewReader(test.doc))
+			err := pool.Validate(strings.NewReader(test.doc), validate.Options{})
 			if err == nil || err.Error() != test.want {
 				t.Fatalf("Validate() error = %v, want %q", err, test.want)
 			}
