@@ -692,13 +692,10 @@ func (c *contentModelCompiler) wildcardEquivalentOverlap(a, b contentParticle) (
 	if a.Kind != particleWildcard || b.Kind != particleWildcard {
 		return false, nil
 	}
-	wa, ok := wildcardByID(c.rt.Wildcards, a.Wildcard)
-	if !ok {
-		return false, nil
-	}
-	wb, ok := wildcardByID(c.rt.Wildcards, b.Wildcard)
-	if !ok {
-		return false, nil
+	wa, aOK := wildcardByID(c.rt.Wildcards, a.Wildcard)
+	wb, bOK := wildcardByID(c.rt.Wildcards, b.Wildcard)
+	if !aOK || !bOK {
+		return false, newBuildDefect("content model wildcard equivalence references missing wildcard")
 	}
 	return wildcardNamespaceEqual(wa, wb, c.work.spend)
 }
@@ -924,7 +921,10 @@ func (c *contentModelCompiler) directParticles(model contentModelNode, add func(
 		if err != nil {
 			return false, err
 		}
-		particle, ok := c.directParticle(particle)
+		particle, ok, err := c.directParticle(particle)
+		if err != nil {
+			return false, err
+		}
 		if !ok {
 			return false, newBuildDefect("direct content model build met a particle its admission rejected")
 		}
@@ -969,7 +969,10 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	particle, ok := c.directParticle(particle)
+	particle, ok, err := c.directParticle(particle)
+	if err != nil {
+		return false, err
+	}
 	if !ok {
 		a.supported = false
 		return false, nil
@@ -987,15 +990,15 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 // directParticle returns particle as direct compilation takes it, and whether
 // it takes it: an element, a wildcard or a choice without branches, which is
 // absent when it may occur zero times (choiceWithoutBranches).
-func (c *contentModelCompiler) directParticle(particle contentParticle) (contentParticle, bool) {
+func (c *contentModelCompiler) directParticle(particle contentParticle) (contentParticle, bool, error) {
 	if particle.Kind != particleModel {
-		return particle, particle.Kind == particleElement || particle.Kind == particleWildcard
+		return particle, particle.Kind == particleElement || particle.Kind == particleWildcard, nil
 	}
-	empty, optional := c.choiceWithoutBranches(particle)
+	empty, optional, err := c.choiceWithoutBranches(particle)
 	if optional {
 		particle.Occurs = occurrence{}
 	}
-	return particle, empty
+	return particle, empty, err
 }
 
 func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
@@ -1257,7 +1260,10 @@ func (c *contentModelCompiler) checkCompiledRowsUPA(rows []compiledModelRow) err
 }
 
 func (c *contentModelCompiler) checkCompiledRowUPA(state uint32, row compiledModelRow) error {
-	edges := withoutEmptyChoices(c, row.Edges, func(edge compiledModelEdge) contentParticle { return edge.Particle })
+	edges, err := withoutEmptyChoices(c, row.Edges, func(edge compiledModelEdge) contentParticle { return edge.Particle })
+	if err != nil {
+		return err
+	}
 	for i, edge := range edges {
 		for j := i + 1; j < len(edges); j++ {
 			if err := c.checkCompiledEdgePairUPA(state, row, edge, edges[j]); err != nil {
@@ -1299,10 +1305,9 @@ func (c *contentModelCompiler) particleSetNeedsUPACheck(
 	particleAt func(index int) contentParticle,
 ) (bool, error) {
 	for i := range count {
-		particle := particleAt(i)
-		name, needsCheck := c.particleUPAName(particle)
-		if needsCheck && !c.matchesNoItem(particle) {
-			return true, nil
+		name, comparison, err := c.particleUPAComparison(particleAt(i))
+		if err != nil || comparison == upaPairwise {
+			return comparison == upaPairwise, err
 		}
 		for j := i + 1; j < count; j++ {
 			needsCheck, err := c.particlePairNeedsUPACheck(name, particleAt(j))
@@ -1320,62 +1325,85 @@ func (c *contentModelCompiler) particleSetNeedsUPACheck(
 // sequence check needs no such test: the choice has no start particles, so
 // Overlap finds none, and ParticleEmptiable decides whether it ends the
 // members a continuation reaches.
-func (c *contentModelCompiler) matchesNoItem(p contentParticle) bool {
-	empty, _ := c.choiceWithoutBranches(p)
-	return empty
+func (c *contentModelCompiler) matchesNoItem(p contentParticle) (bool, error) {
+	empty, _, err := c.choiceWithoutBranches(p)
+	return empty, err
 }
 
 // choiceWithoutBranches reports whether p is a choice without branches, and
 // whether it may also occur zero times, so that direct compilation and
 // automaton construction omit it (I-052 of docs/spec/INTERPRETATIONS.md).
-func (c *contentModelCompiler) choiceWithoutBranches(p contentParticle) (empty, optional bool) {
+func (c *contentModelCompiler) choiceWithoutBranches(p contentParticle) (empty, optional bool, err error) {
 	if p.Kind != particleModel {
-		return false, false
+		return false, false, nil
 	}
 	model, ok := contentModelByID(c.rt.Models, p.Model)
-	if !ok || model.Kind != modelChoice || len(model.Particles) != 0 {
-		return false, false
+	if !ok {
+		return false, false, newBuildDefect("content model compiler references missing content model")
 	}
-	return true, p.Occurs.Min == 0 || model.Occurs.Min == 0
+	if model.Kind != modelChoice || len(model.Particles) != 0 {
+		return false, false, nil
+	}
+	return true, p.Occurs.Min == 0 || model.Occurs.Min == 0, nil
 }
 
 // withoutEmptyChoices returns the edges of s whose particles are not choices
 // without branches, so the row checks compare none of those. It
 // returns s itself when s holds none, and otherwise a copy, which the charge
 // for s bounds.
-func withoutEmptyChoices[E any](c *contentModelCompiler, s []E, particle func(E) contentParticle) []E {
-	first := slices.IndexFunc(s, func(e E) bool { return c.matchesNoItem(particle(e)) })
-	if first < 0 {
-		return s
-	}
-	out := slices.Clone(s[:first])
-	for _, e := range s[first+1:] {
-		if !c.matchesNoItem(particle(e)) {
-			out = append(out, e)
+func withoutEmptyChoices[E any](c *contentModelCompiler, s []E, particle func(E) contentParticle) ([]E, error) {
+	kept, copied := s, false
+	for i, e := range s {
+		noItem, err := c.matchesNoItem(particle(e))
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case noItem && !copied:
+			kept, copied = slices.Clone(s[:i]), true
+		case !noItem && copied:
+			kept = append(kept, e)
 		}
 	}
-	return out
+	return kept, nil
 }
 
-// particleUPAName returns the name of particle when it is an element
-// declaration without substitution members, and whether particle needs the
-// pairwise check instead. A choice without branches has no name, and the
-// needs-check compares it with no particle (I-052 of
-// docs/spec/INTERPRETATIONS.md).
-func (c *contentModelCompiler) particleUPAName(particle contentParticle) (QName, bool) {
-	if particle.Kind != particleElement || c.rt.Substitutions.HasMembers(particle.Element) {
-		return QName{}, true
+// upaComparison is how the needs-check compares one particle with the others
+// of its set.
+type upaComparison uint8
+
+const (
+	// upaUncompared is a choice without branches, which is compared with no
+	// particle (I-052 of docs/spec/INTERPRETATIONS.md).
+	upaUncompared upaComparison = iota
+	// upaByName is an element declaration without substitution members, which
+	// overlaps exactly the particles of its name.
+	upaByName
+	// upaPairwise is any other particle, which needs the pairwise check.
+	upaPairwise
+)
+
+// particleUPAComparison returns how the needs-check compares particle, and its
+// name when that is upaByName.
+func (c *contentModelCompiler) particleUPAComparison(particle contentParticle) (QName, upaComparison, error) {
+	if particle.Kind == particleElement && !c.rt.Substitutions.HasMembers(particle.Element) {
+		if name, ok := c.rt.ElementName(particle.Element); ok {
+			return name, upaByName, nil
+		}
 	}
-	name, ok := c.rt.ElementName(particle.Element)
-	return name, !ok
+	noItem, err := c.matchesNoItem(particle)
+	if err != nil || noItem {
+		return QName{}, upaUncompared, err
+	}
+	return QName{}, upaPairwise, nil
 }
 
 func (c *contentModelCompiler) particlePairNeedsUPACheck(name QName, next contentParticle) (bool, error) {
 	if err := c.work.spend(1); err != nil {
 		return false, err
 	}
-	nextName, needsCheck := c.particleUPAName(next)
-	return (needsCheck && !c.matchesNoItem(next)) || (!needsCheck && nextName == name), nil
+	nextName, comparison, err := c.particleUPAComparison(next)
+	return comparison == upaPairwise || (comparison == upaByName && nextName == name), err
 }
 
 func singleParticle(p contentParticle) contentParticle {
@@ -1425,13 +1453,16 @@ func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) err
 		return nil
 	}
 	for i, p := range particles {
-		if c.matchesNoItem(p) {
-			if err := c.work.spend(1); err != nil {
-				return err
-			}
-			continue
+		noItem, err := c.matchesNoItem(p)
+		switch {
+		case err != nil:
+			return err
+		case noItem:
+			err = c.work.spend(1)
+		default:
+			err = c.checkParticleAgainstFollowingUPA(p, particles[i+1:])
 		}
-		if err := c.checkParticleAgainstFollowingUPA(p, particles[i+1:]); err != nil {
+		if err != nil {
 			return err
 		}
 	}
@@ -1440,21 +1471,26 @@ func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) err
 
 func (c *contentModelCompiler) checkParticleAgainstFollowingUPA(particle contentParticle, following []contentParticle) error {
 	for _, next := range following {
-		if err := c.work.spend(1); err != nil {
+		if err := c.checkParticlePairUPA(particle, next); err != nil {
 			return err
-		}
-		if c.matchesNoItem(next) {
-			continue
-		}
-		particles, overlap, err := c.particlesOverlap(particle, next)
-		if err != nil {
-			return err
-		}
-		if overlap {
-			return c.upaError(particles)
 		}
 	}
 	return nil
+}
+
+func (c *contentModelCompiler) checkParticlePairUPA(particle, next contentParticle) error {
+	if err := c.work.spend(1); err != nil {
+		return err
+	}
+	noItem, err := c.matchesNoItem(next)
+	if err != nil || noItem {
+		return err
+	}
+	particles, overlap, err := c.particlesOverlap(particle, next)
+	if err != nil || !overlap {
+		return err
+	}
+	return c.upaError(particles)
 }
 
 func (c *contentModelCompiler) particlesOverlap(a, b contentParticle) (particleOverlap, bool, error) {
@@ -1820,8 +1856,10 @@ func (b *dfaBuilder) particleNode(p contentParticle) (dfaNode, error) {
 		}
 		node = b.leaf(p)
 	case particleModel:
-		empty, optional := b.c.choiceWithoutBranches(p)
+		empty, optional, err := b.c.choiceWithoutBranches(p)
 		switch {
+		case err != nil:
+			return dfaNode{}, err
 		case optional:
 			return dfaNode{Nullable: true}, nil
 		case empty && b.repeatedGroups == 0:
@@ -2051,7 +2089,10 @@ func (b *dfaBuilder) checkUPA() error {
 }
 
 func (b *dfaBuilder) checkSourceRowUPA(row dfaSourceRow) error {
-	edges := withoutEmptyChoices(b.c, row.Edges, func(edge dfaSourceEdge) contentParticle { return edge.Particle })
+	edges, err := withoutEmptyChoices(b.c, row.Edges, func(edge dfaSourceEdge) contentParticle { return edge.Particle })
+	if err != nil {
+		return err
+	}
 	for i, edge := range edges {
 		for j := i + 1; j < len(edges); j++ {
 			if err := b.checkSourceEdgePairUPA(edge, edges[j]); err != nil {

@@ -563,6 +563,7 @@ func TestContentModelRuleDecidersReportCorruptTablesAsInternalInvariant(t *testi
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
+	many := occurrence{Min: 1, Unbounded: true}
 	unknownParticle := contentParticle{Kind: particleKind(200), Occurs: one, Element: NoElement, Model: noContentModel, Wildcard: NoWildcard}
 	unknownModel := []contentModelNode{{Kind: modelKind(200), Occurs: one}}
 	analysisOf := func(models []contentModelNode) *contentModelAnalysis {
@@ -617,6 +618,26 @@ func TestContentModelRuleDecidersReportCorruptTablesAsInternalInvariant(t *testi
 		},
 		"restriction of a wildcard by a particle of unknown kind": func() error {
 			return restrictionOf(nil).compareParticleRestriction(wildcardParticle(0, one), unknownParticle)
+		},
+		"equivalence of wildcards outside the table": func() error {
+			_, err := automatonCompiler(nil).wildcardEquivalentOverlap(wildcardParticle(0, one), wildcardParticle(1, one))
+			return err
+		},
+		"sequence of wildcards outside the table": func() error {
+			_, err := automatonCompiler(nil).sequenceHasWildcardEquivalentOverlap(contentModelNode{Kind: modelSequence, Occurs: one, Particles: []contentParticle{wildcardParticle(0, many), wildcardParticle(1, one)}})
+			return err
+		},
+		"choice-without-branches test of a model outside the table": func() error {
+			_, _, err := automatonCompiler(nil).choiceWithoutBranches(modelParticle(0, one))
+			return err
+		},
+		"continuations of a model of unknown kind": func() error {
+			_, err := analysisOf(unknownModel).ModelContinuations(0)
+			return err
+		},
+		"continuations of a repeated particle naming a model of unknown kind": func() error {
+			_, err := analysisOf(unknownModel).ParticleContinuations([]contentParticle{modelParticle(0, many)}, 0)
+			return err
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

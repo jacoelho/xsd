@@ -235,8 +235,9 @@ func (a *contentModelAnalysis) lastParticles(model contentModelNode) ([]contentP
 		}
 		return model.Particles, nil
 	case modelEmpty, modelAll:
+		return nil, nil
 	}
-	return nil, nil
+	return nil, newBuildDefect("content model continuation analysis reads a model of unknown kind")
 }
 
 // repeatedStart returns the start particles of model when the model repeats.
@@ -256,8 +257,9 @@ func (a *contentModelAnalysis) startParticles(model contentModelNode) ([]content
 	case modelSequence:
 		return a.sequenceStart(model.Particles)
 	case modelEmpty:
+		return nil, nil
 	}
-	return nil, nil
+	return nil, newBuildDefect("content model continuation analysis reads a model of unknown kind")
 }
 
 func (a *contentModelAnalysis) sequenceStart(particles []contentParticle) ([]contentParticle, error) {

@@ -272,6 +272,10 @@ func (a *contentModelAnalysis) declaredNameOverlap(overlap particleOverlap) part
 	return overlap
 }
 
+// cachedParticleAccepts reports whether particle, one of a pair Overlap found
+// to overlap, accepts name. Overlap resolved the pair, so the accepted names
+// of an element are cached and a wildcard is in its table; it returned a build
+// defect for a pair it could not resolve, which is why a miss here is not one.
 func (a *contentModelAnalysis) cachedParticleAccepts(particle contentParticle, name QName) bool {
 	switch particle.Kind {
 	case particleElement:
