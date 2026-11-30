@@ -329,13 +329,13 @@ func FuzzResolveKeepsInheritedComponents(f *testing.F) {
 		if g.HasAuthority && g.Path != "" && g.Path[0] != '/' {
 			t.Fatalf("Resolve(%q, %q) = %q: authority followed by a relative path", rawBase, rawRef, got.Raw())
 		}
-		if g.HasFragment != r.HasFragment || g.Fragment != r.Fragment {
+		if g.hasFragment != r.hasFragment || g.fragment != r.fragment {
 			t.Fatalf("Resolve(%q, %q) = %q: fragment differs from the reference's", rawBase, rawRef, got.Raw())
 		}
-		if !r.HasScheme && (g.HasScheme != b.HasScheme || g.Scheme != b.Scheme) {
+		if !r.HasScheme && (g.HasScheme != b.HasScheme || g.scheme != b.scheme) {
 			t.Fatalf("Resolve(%q, %q) = %q: scheme differs from the base's", rawBase, rawRef, got.Raw())
 		}
-		if !r.HasScheme && !r.HasAuthority && (g.HasAuthority != b.HasAuthority || g.Authority != b.Authority) {
+		if !r.HasScheme && !r.HasAuthority && (g.HasAuthority != b.HasAuthority || g.authority != b.authority) {
 			t.Fatalf("Resolve(%q, %q) = %q: authority differs from the base's", rawBase, rawRef, got.Raw())
 		}
 		relative := func(p Parts) bool { return !p.HasScheme && !p.HasAuthority && !strings.HasPrefix(p.Path, "/") }

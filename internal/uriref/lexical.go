@@ -137,19 +137,19 @@ func (l layout) parts(raw string) Parts {
 		HasScheme:    l.hasScheme,
 		HasAuthority: l.hasAuthority,
 		HasQuery:     l.hasQuery,
-		HasFragment:  l.hasFragment,
+		hasFragment:  l.hasFragment,
 	}
 	if l.hasScheme {
-		c.Scheme = raw[:l.schemeEnd]
+		c.scheme = raw[:l.schemeEnd]
 	}
 	if l.hasAuthority {
-		c.Authority = raw[l.authorityStart:l.pathStart]
+		c.authority = raw[l.authorityStart:l.pathStart]
 	}
 	if l.hasQuery {
 		c.Query = raw[l.pathEnd+1 : l.fragmentStart]
 	}
 	if l.hasFragment {
-		c.Fragment = raw[l.fragmentStart+1:]
+		c.fragment = raw[l.fragmentStart+1:]
 	}
 	return c
 }
