@@ -68,14 +68,6 @@ func TestPublishReportsCorruptBuildStateAsInternalInvariant(t *testing.T) {
 			},
 		},
 		{
-			name: "attribute wildcard derivation out of range",
-			corrupt: func(t *testing.T, rt *schemaBuild) {
-				t.Helper()
-				rt.AttributeUseSets[rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Attrs].WildcardDerive = derivationKind(200)
-			},
-			defect: true,
-		},
-		{
 			name: "simple type availability shorter than the type table",
 			corrupt: func(_ *testing.T, rt *schemaBuild) {
 				rt.simpleTypeUnavailable = rt.simpleTypeUnavailable[:1]

@@ -288,7 +288,6 @@ func (b *attributeUseCompilation) addWildcard(child *schemaNode) error {
 }
 
 func (b *attributeUseCompilation) finish(parent *schemaNode) (attributeUseSetID, error) {
-	declaredWildcard := b.wildcards.declared()
 	wildcard, err := b.wildcards.finish(b.compiler)
 	if err != nil {
 		return noAttributeUseSet, withSchemaCompileLocation(parent, err)
@@ -305,11 +304,7 @@ func (b *attributeUseCompilation) finish(parent *schemaNode) (attributeUseSetID,
 		}
 		b.seen[finalUses[i].Name] = slot
 	}
-	set := attributeUseSet{
-		Uses: finalUses, Index: b.seen,
-		Wildcard: wildcard, WildcardBase: b.wildcards.inheritedWildcard,
-		WildcardDeclared: declaredWildcard, WildcardDerive: b.wildcards.mode,
-	}
+	set := attributeUseSet{Uses: finalUses, Index: b.seen, Wildcard: wildcard}
 	if err = b.validateRequiredInheritedUses(set); err != nil {
 		return noAttributeUseSet, withSchemaCompileLocation(parent, err)
 	}

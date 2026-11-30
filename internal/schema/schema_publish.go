@@ -37,16 +37,8 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err := validateSchemaBuildOwnership(build); err != nil {
 		return nil, err
 	}
-	contentAnalysis, err := newContentModelAnalysis(build, work)
-	if err != nil {
-		return nil, auditError("", err)
-	}
-	validation := schemaValidation{
-		build:            build,
-		contentModelWork: work,
-		contentAnalysis:  contentAnalysis,
-	}
-	if err = validateSchema(&validation); err != nil {
+	validation := schemaValidation{build: build, contentModelWork: work}
+	if err := validateSchema(&validation); err != nil {
 		return nil, err
 	}
 	program, err := newSchemaProgram(build, work)

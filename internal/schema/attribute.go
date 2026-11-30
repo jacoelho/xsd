@@ -2,7 +2,6 @@ package schema
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 
@@ -13,12 +12,9 @@ import (
 
 // attributeUseSet is the runtime record for one attribute-use set.
 type attributeUseSet struct {
-	Index            map[QName]uint32
-	Uses             []attributeUse
-	Wildcard         WildcardID
-	WildcardBase     WildcardID
-	WildcardDeclared WildcardID
-	WildcardDerive   derivationKind
+	Index    map[QName]uint32
+	Uses     []attributeUse
+	Wildcard WildcardID
 }
 
 // attributeUse is the construction record for one attribute use. Copies retain
@@ -289,8 +285,7 @@ func (d AttributeDeclRead) FixedValue() (ValueConstraintRead, bool) {
 }
 
 // validateAttributeUseSetRecord validates the uses and index of an
-// attribute-use set directly from runtime records. The publication audit
-// checks the set's wildcard provenance separately, once per set.
+// attribute-use set directly from runtime records.
 func validateAttributeUseSetRecord(names *nameTable, rt *schemaBuild, set attributeUseSet) error {
 	if len(set.Index) != len(set.Uses) {
 		return newBuildDefect("attribute use set index size does not match uses")
@@ -355,104 +350,6 @@ func validateAttributeUseRestriction(
 	return nil
 }
 
-// validateAttributeUseSetRestriction validates pairwise use restrictions,
-// new-use wildcard allowance and wildcard provenance.
-func validateAttributeUseSetRestriction(
-	rt *schemaBuild,
-	base, derived attributeUseSet,
-	provenance derivationKind,
-) error {
-	if err := validateBaseAttributeUseRestrictions(rt, base.Uses, derived); err != nil {
-		return err
-	}
-	if err := validateNewRestrictedAttributeUses(rt, base, derived.Uses); err != nil {
-		return err
-	}
-	return validateRestrictedAttributeWildcard(base, derived, provenance)
-}
-
-func validateBaseAttributeUseRestrictions(
-	rt *schemaBuild,
-	base []attributeUse,
-	derived attributeUseSet,
-) error {
-	for _, use := range base {
-		next, ok := derived.useNamed(use.Name)
-		if use.Required && !ok {
-			return errors.New("complex restriction omits required base attribute")
-		}
-		if ok {
-			if err := validateAttributeUseRestriction(rt, use, next); err != nil {
-				return wrapUnlessLimit(err, "complex restriction attribute use is invalid")
-			}
-		}
-	}
-	return nil
-}
-
-func validateNewRestrictedAttributeUses(
-	rt *schemaBuild,
-	base attributeUseSet,
-	derived []attributeUse,
-) error {
-	for _, use := range derived {
-		if _, ok := base.useNamed(use.Name); ok {
-			continue
-		}
-		if base.Wildcard == NoWildcard {
-			return errors.New("complex restriction adds attribute outside base wildcard")
-		}
-		wildcard, ok := wildcardByID(rt.Wildcards, base.Wildcard)
-		if !ok || !wildcardAllowsNamespace(wildcard, use.Name.Namespace) {
-			return errors.New("complex restriction adds attribute outside base wildcard")
-		}
-	}
-	return nil
-}
-
-// validateRestrictedAttributeWildcard checks a restricting use set against
-// the wildcard provenance its owning type requires: restriction for an
-// explicit derivation, which binds the wildcard to the base, and none for the
-// implicit restriction of the ur-type.
-func validateRestrictedAttributeWildcard(base, derived attributeUseSet, provenance derivationKind) error {
-	if provenance == derivationKindNone {
-		if derived.WildcardDerive != derivationKindNone {
-			return newBuildDefect("implicit complex type stores derived attribute wildcard provenance")
-		}
-		return nil
-	}
-	return validateAttributeWildcardDerivation(base, derived, provenance)
-}
-
-// The index is not trusted here: the record audit validates it separately.
-func (s attributeUseSet) useNamed(name QName) (attributeUse, bool) {
-	slot, ok := s.Index[name]
-	if !ok || !validUint32Index(slot, len(s.Uses)) || s.Uses[slot].Name != name {
-		return attributeUse{}, false
-	}
-	return s.Uses[slot], true
-}
-
-// validateAttributeUseSetExtension validates that every base attribute use is
-// preserved unchanged by a complex-type extension.
-func validateAttributeUseSetExtension(base, derived attributeUseSet) error {
-	for _, use := range base.Uses {
-		next, ok := derived.useNamed(use.Name)
-		if !ok || !attributeUseExtensionEqual(use, next) {
-			return errors.New("complex extension does not preserve base attribute use")
-		}
-	}
-	return nil
-}
-
-func attributeUseExtensionEqual(a, b attributeUse) bool {
-	return a.Name == b.Name &&
-		a.Type == b.Type &&
-		a.ValueConstraint.kind() == b.ValueConstraint.kind() &&
-		valueConstraintIdentityEqual(newValueConstraintIdentity(a.ValueConstraint), newValueConstraintIdentity(b.ValueConstraint)) &&
-		a.Required == b.Required
-}
-
 func validateAttributeUseRuntime(
 	names *nameTable,
 	rt *schemaBuild,
@@ -472,147 +369,4 @@ func validateAttributeUseRuntime(
 		return false, newBuildDefect("attribute use index does not match use slice")
 	}
 	return carriesID, nil
-}
-
-// validateAttributeWildcardDerivation validates a derived use-set wildcard's
-// binding to its owning type's base and derivation. The provenance the binding
-// names is checked with every set by validateAttributeUseSetRuntime.
-func validateAttributeWildcardDerivation(
-	base, derived attributeUseSet,
-	expected derivationKind,
-) error {
-	if derived.WildcardDerive != expected {
-		return newBuildDefect("attribute wildcard derivation does not match owning type")
-	}
-	if derived.WildcardBase != base.Wildcard {
-		return newBuildDefect("attribute wildcard base does not match owning type")
-	}
-	return nil
-}
-
-// validateAttributeWildcardProvenance validates a use-set wildcard against its
-// stored base/declared/derivation provenance.
-func validateAttributeWildcardProvenance(rt *schemaBuild, state attributeUseSet) error {
-	if err := validateAttributeWildcardID(rt, state.Wildcard, "attribute use set references invalid wildcard"); err != nil {
-		return err
-	}
-	if err := validateAttributeWildcardID(rt, state.WildcardBase, "attribute use set references invalid base wildcard"); err != nil {
-		return err
-	}
-	if err := validateAttributeWildcardID(rt, state.WildcardDeclared, "attribute use set references invalid declared wildcard"); err != nil {
-		return err
-	}
-	if !validDerivationKind(state.WildcardDerive) {
-		return newBuildDefect("attribute use set has invalid wildcard derivation")
-	}
-	switch state.WildcardDerive {
-	case derivationKindNone:
-		if state.WildcardBase != NoWildcard || state.Wildcard != state.WildcardDeclared {
-			return newBuildDefect("attribute wildcard does not match declared wildcard")
-		}
-	case derivationKindRestriction:
-		return validateAttributeWildcardRestriction(rt, state)
-	case derivationKindExtension:
-		return validateAttributeWildcardExtension(rt, state)
-	}
-	return nil
-}
-
-func validateAttributeWildcardRestriction(rt *schemaBuild, state attributeUseSet) error {
-	if state.WildcardDeclared == NoWildcard {
-		if state.Wildcard != NoWildcard {
-			return newBuildDefect("attribute wildcard restriction stores undeclared wildcard")
-		}
-		return nil
-	}
-	if state.WildcardBase == NoWildcard {
-		return errors.New("attribute wildcard restriction has no base wildcard")
-	}
-	declared, ok := wildcardByID(rt.Wildcards, state.WildcardDeclared)
-	if !ok {
-		return newBuildDefect("attribute use set references invalid declared wildcard")
-	}
-	base, ok := wildcardByID(rt.Wildcards, state.WildcardBase)
-	if !ok {
-		return newBuildDefect("attribute use set references invalid base wildcard")
-	}
-	subset, err := wildcardNamespaceSubset(declared, base, admittedWildcardWork)
-	if err != nil {
-		return err
-	}
-	if !subset || state.Wildcard != state.WildcardDeclared {
-		return newBuildDefect("attribute wildcard restriction does not match provenance")
-	}
-	return nil
-}
-
-func validateAttributeWildcardExtension(rt *schemaBuild, state attributeUseSet) error {
-	switch {
-	case state.WildcardBase == NoWildcard:
-		return validateAttributeWildcardExtensionWithoutBase(state)
-	case state.WildcardDeclared == NoWildcard:
-		return validateAttributeWildcardExtensionWithoutDeclaration(state)
-	default:
-		return validateAttributeWildcardExtensionUnion(rt, state)
-	}
-}
-
-func validateAttributeWildcardExtensionWithoutBase(state attributeUseSet) error {
-	if state.Wildcard != state.WildcardDeclared {
-		return newBuildDefect("attribute wildcard extension without base does not match declared wildcard")
-	}
-	return nil
-}
-
-func validateAttributeWildcardExtensionWithoutDeclaration(state attributeUseSet) error {
-	if state.Wildcard != state.WildcardBase {
-		return errors.New("attribute wildcard extension does not inherit base wildcard")
-	}
-	return nil
-}
-
-func validateAttributeWildcardExtensionUnion(rt *schemaBuild, state attributeUseSet) error {
-	declared, ok := wildcardByID(rt.Wildcards, state.WildcardDeclared)
-	if !ok {
-		return newBuildDefect("attribute use set references invalid declared wildcard")
-	}
-	base, ok := wildcardByID(rt.Wildcards, state.WildcardBase)
-	if !ok {
-		return newBuildDefect("attribute use set references invalid base wildcard")
-	}
-	actual, ok := wildcardByID(rt.Wildcards, state.Wildcard)
-	if !ok {
-		return newBuildDefect("attribute use set references invalid wildcard")
-	}
-	union, err := unionWildcard(declared, base, declared.Process, admittedWildcardWork)
-	if err != nil {
-		return fmt.Errorf("attribute wildcard extension cannot be rederived: %w", err)
-	}
-	equal, err := wildcardNamespaceEqual(actual, union, admittedWildcardWork)
-	if err != nil {
-		return err
-	}
-	if !equal || actual.Process != union.Process {
-		return newBuildDefect("attribute wildcard extension does not match provenance")
-	}
-	return nil
-}
-
-// admittedWildcardWork charges nothing. The publication audit re-derives each
-// use set's wildcard once, repeating the subset or union comparison that
-// finishRestriction or finishExtension charged to MaxSchemaDependencySteps
-// when the set was compiled, and the equality check after a union visits no
-// more namespaces than the union merged.
-func admittedWildcardWork(int) error {
-	return nil
-}
-
-func validateAttributeWildcardID(rt *schemaBuild, id WildcardID, msg string) error {
-	if id == NoWildcard {
-		return nil
-	}
-	if !validWildcardID(id, len(rt.Wildcards)) {
-		return errors.New(msg)
-	}
-	return nil
 }

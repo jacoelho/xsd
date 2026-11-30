@@ -33,12 +33,6 @@ func newAttributeWildcardBuilder(inherited WildcardID, mode derivationKind) attr
 	}
 }
 
-// declared returns the wildcard produced by local anyAttribute and attribute
-// group declarations before extension inheritance is applied.
-func (b *attributeWildcardBuilder) declared() WildcardID {
-	return b.wildcard
-}
-
 // addGroup merges an attribute group's wildcard into the local declaration.
 func (b *attributeWildcardBuilder) addGroup(rt schemaAttributeWildcardRuntime, id WildcardID) error {
 	if id == NoWildcard {

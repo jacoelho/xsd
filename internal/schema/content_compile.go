@@ -223,7 +223,7 @@ func (c *contentModelCompiler) checkContentModelUPA(id contentModelID, seen []ui
 }
 
 // elementDeclarationConsistencyChecker is the one charged, model-cached EDC
-// check shared by compilation and publication. Distinct same-named element
+// check. Distinct same-named element
 // declarations, including effective transitive substitution members, must
 // share one named global type, which an anonymous type, being non-global, never
 // is. One declaration reached through several particles,

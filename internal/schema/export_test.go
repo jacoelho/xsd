@@ -21,11 +21,7 @@ func compileSources(opts Options, sources []source.Source) (*Schema, error) {
 // ValidateBuildForTest checks construction invariants without consuming the
 // value builder, so fault-injection tests can validate then mutate a fixture.
 func ValidateBuildForTest(build *schemaBuild) error {
-	analysis, err := newContentModelAnalysis(build, unlimitedContentModelWork)
-	if err != nil {
-		return err
-	}
-	return validateSchema(&schemaValidation{build: build, contentModelWork: unlimitedContentModelWork, contentAnalysis: analysis})
+	return validateSchema(&schemaValidation{build: build, contentModelWork: unlimitedContentModelWork})
 }
 
 // SchemaNode exposes parsed semantic nodes to package-boundary white-box tests.

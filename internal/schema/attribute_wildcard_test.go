@@ -98,9 +98,9 @@ func TestAttributeWildcardBuilderIntersectsGroupWithDeclaredProcess(t *testing.T
 		t.Fatalf("addGroup() error = %v", err)
 	}
 
-	wildcard, ok := store.Wildcard(builder.declared())
+	wildcard, ok := store.Wildcard(builder.wildcard)
 	if !ok {
-		t.Fatalf("declared wildcard %d was not stored", builder.declared())
+		t.Fatalf("declared wildcard %d was not stored", builder.wildcard)
 	}
 	if wildcard.Mode != wildcardList || wildcard.Process != ProcessLax {
 		t.Fatalf("intersection wildcard = %#v, want list with declared process", wildcard)
@@ -182,14 +182,14 @@ func TestAttributeWildcardIntersectionStorageFailureAllowsRetry(t *testing.T) {
 			if err := add(); !errors.Is(err, failure) {
 				t.Fatalf("storage error = %v, want %v", err, failure)
 			}
-			if builder.declared() != 0 {
+			if builder.wildcard != 0 {
 				t.Fatal("failed intersection replaced the declared wildcard")
 			}
 			store.failure = nil
 			if err := add(); err != nil {
 				t.Fatalf("intersection retry: %v", err)
 			}
-			wildcard, ok := store.Wildcard(builder.declared())
+			wildcard, ok := store.Wildcard(builder.wildcard)
 			if !ok || wildcard.Mode != wildcardList || wildcard.Process != tc.process || !slices.Equal(wildcard.Namespaces, []namespaceID{2}) {
 				t.Fatalf("retried intersection = %#v, want namespace 2 and process %v", wildcard, tc.process)
 			}
@@ -213,7 +213,7 @@ func TestAttributeWildcardExtensionStorageFailureAllowsRetry(t *testing.T) {
 	if id, err := builder.finish(store); id != NoWildcard || !errors.Is(err, failure) {
 		t.Fatalf("failed extension = %v, %v; want no wildcard and %v", id, err, failure)
 	}
-	if builder.declared() != 1 {
+	if builder.wildcard != 1 {
 		t.Fatal("failed extension replaced the local declaration")
 	}
 	store.failure = nil
@@ -225,7 +225,7 @@ func TestAttributeWildcardExtensionStorageFailureAllowsRetry(t *testing.T) {
 	if !ok || wildcard.Mode != wildcardList || wildcard.Process != ProcessLax || !slices.Equal(wildcard.Namespaces, []namespaceID{1, 2}) {
 		t.Fatalf("retried extension = %#v, want namespaces 1,2 with lax processing", wildcard)
 	}
-	if builder.declared() != 1 {
+	if builder.wildcard != 1 {
 		t.Fatal("extension result replaced the local declaration")
 	}
 }

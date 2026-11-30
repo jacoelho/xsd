@@ -91,24 +91,6 @@ func TestSimpleTypeByID(t *testing.T) {
 	}
 }
 
-func TestUsableSimpleTypeRejectsMissingSentinel(t *testing.T) {
-	t.Parallel()
-
-	types := []simpleType{
-		{Name: QName{Local: 1}},
-		missingSimpleType(QName{Local: 2}).decl,
-	}
-	if got, ok := usableSimpleType(types, 0); !ok || got.Name != types[0].Name {
-		t.Fatalf("UsableSimpleType(valid) = %+v, %v; want type 0, true", got, ok)
-	}
-	if got, ok := usableSimpleType(types, 1); ok || got != nil {
-		t.Fatalf("UsableSimpleType(missing) = %+v, %v; want nil, false", got, ok)
-	}
-	if got, ok := usableSimpleType(types, NoSimpleType); ok || got != nil {
-		t.Fatalf("UsableSimpleType(invalid) = %+v, %v; want nil, false", got, ok)
-	}
-}
-
 func TestValidateSimpleTypeFinalAllows(t *testing.T) {
 	t.Parallel()
 

@@ -11,9 +11,9 @@ import (
 	"testing"
 )
 
-// attributeAuditGrowthLimit lies above the measured growths of 0.96 for
+// attributeDerivationGrowthLimit lies above the measured growths of 0.95 for
 // extension and 1.02 for restriction.
-const attributeAuditGrowthLimit = 1.4
+const attributeDerivationGrowthLimit = 1.4
 
 // attributeDerivationSchema returns a base type declaring the given number of
 // attributes and the given number of derived types, each extending it with
@@ -37,15 +37,15 @@ func attributeDerivationSchema(method string, derivations, attributes int) strin
 	return b.String()
 }
 
-// TestAttributeDerivationAuditDoesWorkInProportionToChargedSteps pins the
-// publication audit of a derived attribute-use set to lookups through the
-// set's index: the statements of internal/schema per charged step that each
-// added derived type costs may grow by at most attributeAuditGrowthLimit when
+// TestAttributeDerivationDoesWorkInProportionToChargedSteps pins the
+// compilation of a derived attribute-use set to lookups through the set's
+// index: the statements of internal/schema per charged step that each
+// added derived type costs may grow by at most attributeDerivationGrowthLimit when
 // the base grows from 128 to 2048 attributes. A lookup that scans the other
 // set's uses executes a statement per use scanned, so its work per step grows
 // with the attribute count. The measurement limits of
 // TestContentModelCompileWorkGrowsWithChargedSteps apply.
-func TestAttributeDerivationAuditDoesWorkInProportionToChargedSteps(t *testing.T) {
+func TestAttributeDerivationDoesWorkInProportionToChargedSteps(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -77,9 +77,9 @@ func TestAttributeDerivationAuditDoesWorkInProportionToChargedSteps(t *testing.T
 				}
 			}
 			growth := addedLarge.perStep() / addedSmall.perStep()
-			if !(growth <= attributeAuditGrowthLimit) {
+			if !(growth <= attributeDerivationGrowthLimit) {
 				t.Errorf("two added derivations: %d attributes: work %d / steps %d = %.2f; %d attributes: work %d / steps %d = %.2f; growth %.3f, want at most %.2f",
-					small, addedSmall.work, addedSmall.steps, addedSmall.perStep(), large, addedLarge.work, addedLarge.steps, addedLarge.perStep(), growth, attributeAuditGrowthLimit)
+					small, addedSmall.work, addedSmall.steps, addedSmall.perStep(), large, addedLarge.work, addedLarge.steps, addedLarge.perStep(), growth, attributeDerivationGrowthLimit)
 			}
 		})
 	}

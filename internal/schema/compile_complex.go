@@ -416,7 +416,6 @@ func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner 
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
 	ct.Derivation = derivationKindExtension
-	ct.ExplicitDerivation = true
 	ct.TextType = base.TextType
 	modelNode, at := firstModelChild(child), child
 	if modelNode != nil {
@@ -532,7 +531,6 @@ func (c *compiler) compileComplexContentRestriction(ctx *schemaSetDocument, owne
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
 	ct.Derivation = derivationKindRestriction
-	ct.ExplicitDerivation = true
 	content, _, err := c.compileExplicitContent(ctx, owner.id, firstModelChild(child), mixedKind, modelRoot)
 	if err != nil {
 		return complexTypeMetadata{}, err
@@ -592,7 +590,6 @@ func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexType
 	ct.TextType = derivation.textType
 	ct.ContentKind = contentSimple
 	ct.Derivation = derivation.kind
-	ct.ExplicitDerivation = true
 	if err := validateComplexRestrictionAttributeWildcard(&c.rt, ct); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(source.child, invalidAttributeError(err))
 	}

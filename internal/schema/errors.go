@@ -90,10 +90,10 @@ func untypedFailure(err error) error {
 	return xsderrors.InternalInvariant("compilation failed without a diagnostic", err)
 }
 
-// auditError translates a failure of the publication audit. The audit
-// re-checks state that compilation already admitted, so any failure other than
-// a schema.limit diagnostic or an internal invariant, including a schema
-// diagnostic, is a defect of this package.
+// auditError translates a failure of the publication audit. The audit checks
+// records that compilation produced, so any failure other than a schema.limit
+// diagnostic or an internal invariant, including a schema diagnostic, is a
+// defect of this package.
 func auditError(subject string, err error) error {
 	if err == nil {
 		return nil

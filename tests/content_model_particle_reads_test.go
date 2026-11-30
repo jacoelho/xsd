@@ -34,12 +34,11 @@ import (
 // taken by index or passed through a parameter or field. Storing a container
 // of lists as an element of another container is a read.
 var particleListReaders = map[string]string{
-	"chargedParticles":           "the charged accessor",
-	"appendModelParticles":       "the table writer that charges each particle it appends",
-	"compiler.appendModel":       "the table writer",
-	"compiler.completeModel":     "the table writer",
-	"validateContentModelShape":  "called by the restriction graph check before its charged loop over the same particles",
-	"modelParticlePreservesBase": "called once per extension type, whose root automaton is compiled from the base particles and charged first",
+	"chargedParticles":          "the charged accessor",
+	"appendModelParticles":      "the table writer that charges each particle it appends",
+	"compiler.appendModel":      "the table writer",
+	"compiler.completeModel":    "the table writer",
+	"validateContentModelShape": "called by the restriction graph check before its charged loop over the same particles",
 
 	"normalizeSingleParticleModel":                              "reads the one particle that its caller executionModel yielded and charged",
 	"elementDeclarationConsistencyChecker.collectModel":         "callee collectParticles charges each particle, once per model",

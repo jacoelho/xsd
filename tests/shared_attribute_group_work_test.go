@@ -12,8 +12,8 @@ import (
 )
 
 // sharedAttributeGroupGrowthLimit lies above the measured growth of 1.00 and
-// below the growths of 6.8 and 8.7 measured when the reachability walk or the
-// attribute restriction check reads the shared set once per type.
+// below the growth of 6.8 measured when the reachability walk reads the shared
+// set once per type.
 const sharedAttributeGroupGrowthLimit = 1.4
 
 // sharedAttributeGroupSchema returns an attribute group declaring the given
@@ -38,13 +38,10 @@ func sharedAttributeGroupSchema(types, attributes int) string {
 // TestTypesSharingAnAttributeGroupReadItsSetOnce requires the statements of
 // internal/schema per charged step of two added types that reference one
 // shared attribute group to grow by at most sharedAttributeGroupGrowthLimit
-// when the group grows from 64 attributes, the least set the restriction
-// check reads once, to 2048. A smaller group is reread by each type, at most
-// 63 uses per type. A type referencing the
+// when the group grows from 64 attributes to 2048. A type referencing the
 // group is charged for the reference, not for the group's uses, so a pass
-// that reads the shared set once per type, such as the reachability walk or
-// the implicit restriction of xs:anyType, executes statements per use that
-// no step pays for. The measurement limits of
+// that reads the shared set once per type, such as the reachability walk,
+// executes statements per use that no step pays for. The measurement limits of
 // TestContentModelCompileWorkGrowsWithChargedSteps apply.
 func TestTypesSharingAnAttributeGroupReadItsSetOnce(t *testing.T) {
 	t.Parallel()

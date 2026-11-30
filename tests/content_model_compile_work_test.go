@@ -159,7 +159,7 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 			return b.String() + `</xs:schema>`
 		},
 		small: 128, large: 2048,
-		// Measured growth 0.91, and 6.12 with an uncharged loop quadratic in the base list modelParticlePreservesBase reads.
+		// Measured growth 0.91, and 6.12 with an uncharged loop quadratic in the base list.
 		growthLimit: 2.3,
 	},
 	{

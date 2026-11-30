@@ -43,15 +43,6 @@ func simpleTypeByID(types []simpleType, id SimpleTypeID) (*simpleType, bool) {
 	return &types[id], true
 }
 
-// usableSimpleType returns a present, non-missing declaration at id.
-func usableSimpleType(types []simpleType, id SimpleTypeID) (*simpleType, bool) {
-	st, ok := simpleTypeByID(types, id)
-	if !ok || st.Missing {
-		return nil, false
-	}
-	return st, true
-}
-
 // missingSimpleTypeLocalName returns the local name used for unavailable types.
 func missingSimpleTypeLocalName() string { return "missing" }
 

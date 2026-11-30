@@ -41,9 +41,8 @@ type contentModelWorkState struct {
 // validateContentRestriction validates content-model restriction while
 // charging every graph traversal and particle comparison to work.
 //
-// Compilation and publication share this validator. An empty derived
-// {content type} is decided by Derivation Valid (Restriction, Complex) clause
-// 5.3. Otherwise both operands have their actual substitution groups expanded
+// An empty derived {content type} is decided by Derivation Valid
+// (Restriction, Complex) clause 5.3. Otherwise both operands have their actual substitution groups expanded
 // and prescribed pointless groups removed before structural dispatch, and each
 // case of the Particle Valid (Restriction) table applies its own occurrence
 // range rule; no rule compares aggregate ranges. RecurseLax waives

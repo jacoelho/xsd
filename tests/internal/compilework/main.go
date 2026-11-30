@@ -1,7 +1,7 @@
 // Command compilework compiles one schema document and reports the analysis
 // and dependency steps the compilation charges. It is built with coverage
 // counters by TestContentModelCompileWorkGrowsWithChargedSteps,
-// TestAttributeDerivationAuditDoesWorkInProportionToChargedSteps and
+// TestAttributeDerivationDoesWorkInProportionToChargedSteps and
 // TestTypesSharingAnAttributeGroupReadItsSetOnce, which read the statements
 // one default-options compilation executes.
 //

@@ -66,11 +66,7 @@ func builtinAnyTypeWildcardShape(w wildcardRuntime) bool {
 // builtinAnyTypeAttributeUseSet returns the attribute-use set used by
 // xs:anyType.
 func builtinAnyTypeAttributeUseSet(wildcard WildcardID) attributeUseSet {
-	return attributeUseSet{
-		Wildcard:         wildcard,
-		WildcardBase:     NoWildcard,
-		WildcardDeclared: wildcard,
-	}
+	return attributeUseSet{Wildcard: wildcard}
 }
 
 // builtinAnyTypeContentModel returns the 1..1 sequence that is the

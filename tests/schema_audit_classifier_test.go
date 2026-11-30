@@ -45,9 +45,50 @@ var auditTypedCallees = map[string]bool{
 // else is an internal invariant, so the audit must not build an invariant around
 // a cause or return a callee's error that auditError has not seen.
 func TestPublicationAuditTranslatesCalleeFailuresThroughAuditError(t *testing.T) {
+	fset, audit := auditFunctions(t)
+	names := map[string]bool{}
+	for _, fn := range audit {
+		names[fn.Name.Name] = true
+	}
+	for _, fn := range audit {
+		checkAuditFunction(t, fset, fn, func(callee string) bool {
+			return names[callee] || auditTypedCallees[callee]
+		})
+	}
+}
+
+// auditRuleDeciders decide schema rules, and compilation is their only
+// caller. A rule the audit decided again would be charged twice, and a second
+// implementation of it could reject a schema compilation admitted.
+var auditRuleDeciders = map[string]bool{
+	"newContentModelAnalysis":                 true,
+	"newElementDeclarationConsistencyChecker": true,
+	"validateContentRestriction":              true,
+	"newContentModelUPACheck":                 true,
+	"deriveTypeMask":                          true,
+	"validateAttributeUseRestriction":         true,
+	"unionWildcard":                           true,
+	"intersectWildcard":                       true,
+	"wildcardNamespaceSubset":                 true,
+}
+
+func TestPublicationAuditCallsNoRuleDecider(t *testing.T) {
+	fset, audit := auditFunctions(t)
+	for _, fn := range audit {
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok && auditRuleDeciders[calleeName(call.Fun)] {
+				t.Errorf("%s: %s calls the rule decider %s; compilation decides schema rules, the audit checks records",
+					fset.Position(call.Pos()), fn.Name.Name, calleeName(call.Fun))
+			}
+			return true
+		})
+	}
+}
+
+func auditFunctions(t *testing.T) (*token.FileSet, []*ast.FuncDecl) {
+	t.Helper()
 	fset := token.NewFileSet()
 	var audit []*ast.FuncDecl
-	names := map[string]bool{}
 	for name, only := range auditFiles {
 		file, err := parser.ParseFile(fset, filepath.Join(repoRoot(t), "internal", "schema", name), nil, 0)
 		if err != nil {
@@ -59,17 +100,12 @@ func TestPublicationAuditTranslatesCalleeFailuresThroughAuditError(t *testing.T)
 				continue
 			}
 			audit = append(audit, fn)
-			names[fn.Name.Name] = true
 		}
 	}
 	if len(audit) == 0 {
 		t.Fatal("found no audit function; the check no longer inspects the audit")
 	}
-	for _, fn := range audit {
-		checkAuditFunction(t, fset, fn, func(callee string) bool {
-			return names[callee] || auditTypedCallees[callee]
-		})
-	}
+	return fset, audit
 }
 
 func isAuditFunction(only []string, fn *ast.FuncDecl) bool {

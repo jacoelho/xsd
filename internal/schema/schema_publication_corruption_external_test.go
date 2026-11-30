@@ -431,7 +431,6 @@ func TestPublishSchemaRejectsComplexTypeCyclesWithoutConsumingBuild(t *testing.T
 	addCycle := func(t *testing.T, build *xsdSchema.SchemaBuild, size int) {
 		t.Helper()
 		a := complexBuildTypeIDByName(t, build, "A")
-		build.ComplexTypes[a].ExplicitDerivation = true
 		if size == 1 {
 			build.ComplexTypes[a].Base = xsdSchema.ComplexRef(a)
 			return
@@ -439,7 +438,6 @@ func TestPublishSchemaRejectsComplexTypeCyclesWithoutConsumingBuild(t *testing.T
 		b := complexBuildTypeIDByName(t, build, "B")
 		build.ComplexTypes[a].Base = xsdSchema.ComplexRef(b)
 		build.ComplexTypes[b].Base = xsdSchema.ComplexRef(a)
-		build.ComplexTypes[b].ExplicitDerivation = true
 	}
 	for _, size := range []int{1, 2} {
 		t.Run(map[int]string{1: "self", 2: "multi-node"}[size], func(t *testing.T) {
@@ -1375,139 +1373,6 @@ func TestFreezeRejectsInvalidContentModelShape(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsComplexExtensionDroppingOptionalBaseParticle(t *testing.T) {
-	rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:complexType name="Base">
-    <xs:sequence><xs:element name="a" type="xs:string" minOccurs="0"/></xs:sequence>
-  </xs:complexType>
-  <xs:complexType name="Derived">
-    <xs:complexContent><xs:extension base="Base"><xs:sequence><xs:element name="b" type="xs:string"/></xs:sequence></xs:extension></xs:complexContent>
-  </xs:complexType>
-  <xs:complexType name="OnlyB">
-    <xs:sequence><xs:element name="b" type="xs:string"/></xs:sequence>
-  </xs:complexType>
-</xs:schema>`)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	derived := complexBuildTypeIDByName(t, rt, "Derived")
-	onlyB := complexBuildTypeIDByName(t, rt, "OnlyB")
-	rt.ComplexTypes[derived].Content = rt.ComplexTypes[onlyB].Content
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-func TestPublishSchemaRejectsInvalidComplexContentRestrictionAndAllowsRetry(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:complexType name="Base">
-    <xs:sequence><xs:element name="a" type="xs:string"/></xs:sequence>
-  </xs:complexType>
-  <xs:complexType name="Derived">
-    <xs:complexContent><xs:restriction base="Base"><xs:sequence><xs:element name="a" type="xs:string"/></xs:sequence></xs:restriction></xs:complexContent>
-  </xs:complexType>
-  <xs:complexType name="Other">
-    <xs:sequence><xs:element name="b" type="xs:string"/></xs:sequence>
-  </xs:complexType>
-</xs:schema>`
-	build := mutableSchemaBuild(t, schema)
-	derived := complexBuildTypeIDByName(t, build, "Derived")
-	other := complexBuildTypeIDByName(t, build, "Other")
-	validContent := build.ComplexTypes[derived].Content
-	build.ComplexTypes[derived].Content = build.ComplexTypes[other].Content
-	expected := mutableSchemaBuild(t, schema)
-	expectedDerived := complexBuildTypeIDByName(t, expected, "Derived")
-	expectedOther := complexBuildTypeIDByName(t, expected, "Other")
-	expected.ComplexTypes[expectedDerived].Content = expected.ComplexTypes[expectedOther].Content
-
-	published, err := publishSchema(build)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	if published != nil {
-		t.Fatal("PublishSchema() returned a schema for an invalid complex content restriction")
-	}
-	if !reflect.DeepEqual(*build, *expected) {
-		t.Fatal("PublishSchema() changed build after content-restriction audit failure")
-	}
-	build.ComplexTypes[derived].Content = validContent
-	if _, err := publishSchema(build); err != nil {
-		t.Fatalf("PublishSchema() retry error = %v", err)
-	}
-}
-
-func TestPublishSchemaSubstitutionRestrictionFailurePreservesBuildAndBudget(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="H" type="xs:string"/>
-  <xs:element name="a" type="xs:string" substitutionGroup="H"/>
-  <xs:element name="b" type="xs:string" substitutionGroup="H"/>
-  <xs:complexType name="Base">
-    <xs:sequence><xs:element ref="H" minOccurs="2" maxOccurs="2"/></xs:sequence>
-  </xs:complexType>
-  <xs:complexType name="Derived">
-    <xs:complexContent><xs:restriction base="Base"><xs:sequence><xs:element ref="a"/><xs:element ref="b"/></xs:sequence></xs:restriction></xs:complexContent>
-  </xs:complexType>
-  <xs:complexType name="Other">
-    <xs:sequence><xs:element name="c" type="xs:string"/><xs:element name="d" type="xs:string"/></xs:sequence>
-  </xs:complexType>
-</xs:schema>`
-	build := mutableSchemaBuild(t, schema)
-	derived := complexBuildTypeIDByName(t, build, "Derived")
-	other := complexBuildTypeIDByName(t, build, "Other")
-	validContent := build.ComplexTypes[derived].Content
-	build.ComplexTypes[derived].Content = build.ComplexTypes[other].Content
-	expected := mutableSchemaBuild(t, schema)
-	expectedDerived := complexBuildTypeIDByName(t, expected, "Derived")
-	expectedOther := complexBuildTypeIDByName(t, expected, "Other")
-	expected.ComplexTypes[expectedDerived].Content = expected.ComplexTypes[expectedOther].Content
-
-	const initialBudget = 100_000
-	remaining := initialBudget
-	budgetExceeded := errors.New("publication content work exhausted")
-	work := func(steps int) error {
-		remaining -= steps
-		if remaining < 0 {
-			return budgetExceeded
-		}
-		return nil
-	}
-	published, err := xsdSchema.PublishSchema(build, work)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	if published != nil || !reflect.DeepEqual(*build, *expected) {
-		t.Fatal("failed substitution restriction audit changed or consumed build")
-	}
-	if remaining >= initialBudget || remaining < 0 {
-		t.Fatalf("failed publication remaining work = %d, want charged work within budget", remaining)
-	}
-	remainingAfterFailure := remaining
-	build.ComplexTypes[derived].Content = validContent
-	published, err = xsdSchema.PublishSchema(build, work)
-	if err != nil {
-		t.Fatalf("PublishSchema() retry with remaining work error = %v", err)
-	}
-	if published == nil || !reflect.DeepEqual(*build, xsdSchema.SchemaBuild{}) {
-		t.Fatal("successful substitution restriction audit did not consume build")
-	}
-	if remaining >= remainingAfterFailure || remaining < 0 {
-		t.Fatalf("successful publication remaining work = %d, want additional charged work within remaining budget %d", remaining, remainingAfterFailure)
-	}
-}
-
-func TestFreezeRejectsComplexExtensionWrapperOccurrenceDrift(t *testing.T) {
-	rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:complexType name="Base">
-    <xs:sequence><xs:element name="a" type="xs:string"/></xs:sequence>
-  </xs:complexType>
-  <xs:complexType name="Derived">
-    <xs:complexContent><xs:extension base="Base"><xs:sequence><xs:element name="b" type="xs:string"/></xs:sequence></xs:extension></xs:complexContent>
-  </xs:complexType>
-</xs:schema>`)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	derived := complexBuildTypeIDByName(t, rt, "Derived")
-	rt.Models[rt.ComplexTypes[derived].Content].Occurs.Min = 0
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
 func TestFreezeRejectsInvalidComplexTypeShape(t *testing.T) {
 	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
@@ -1581,30 +1446,7 @@ func TestFreezeRejectsInvalidComplexTypeShape(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsAttributeWildcardBaseMismatch(t *testing.T) {
-	rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:complexType name="Base">
-    <xs:anyAttribute namespace="##other" processContents="lax"/>
-  </xs:complexType>
-  <xs:complexType name="Derived">
-    <xs:complexContent><xs:extension base="Base"><xs:anyAttribute namespace="##local" processContents="lax"/></xs:extension></xs:complexContent>
-  </xs:complexType>
-</xs:schema>`)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	derived := complexBuildTypeIDByName(t, rt, "Derived")
-	set := &rt.AttributeUseSets[rt.ComplexTypes[derived].Attrs]
-	if set.WildcardDeclared == xsdSchema.NoWildcard {
-		t.Fatal("derived attribute wildcard did not record declared wildcard")
-	}
-	set.WildcardBase = xsdSchema.NoWildcard
-	set.Wildcard = set.WildcardDeclared
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-func TestFreezeRejectsInvalidDerivationSourceBeforeReplay(t *testing.T) {
+func TestFreezeRejectsWildcardAndModelIDsOutsideTheirTables(t *testing.T) {
 	t.Run("invalid base wildcard", func(t *testing.T) {
 		rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Base"><xs:anyAttribute namespace="##other" processContents="skip"/></xs:complexType>
@@ -1617,7 +1459,6 @@ func TestFreezeRejectsInvalidDerivationSourceBeforeReplay(t *testing.T) {
 		set := &rt.AttributeUseSets[rt.ComplexTypes[base].Attrs]
 		bad := xsdSchema.WildcardID(1 << 30)
 		set.Wildcard = bad
-		set.WildcardDeclared = bad
 		err := validateSchemaBuild(rt)
 		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
@@ -2028,31 +1869,6 @@ func TestAllocatedAnyTypeBindingRejectsConsistentRenameAndRetries(t *testing.T) 
 	}
 	if !reflect.DeepEqual(*build, xsdSchema.SchemaBuild{}) {
 		t.Fatal("successful retry did not consume the build")
-	}
-}
-
-func TestPublishSchemaRejectsExtensionAncestorAttributeWithoutConsumingBuild(t *testing.T) {
-	const input = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:complexType name="A"><xs:attribute name="a" type="xs:int"/></xs:complexType>
-  <xs:complexType name="R"><xs:complexContent><xs:restriction base="A"><xs:attribute name="a" use="prohibited"/></xs:restriction></xs:complexContent></xs:complexType>
-  <xs:complexType name="E"><xs:complexContent><xs:extension base="R"><xs:attribute name="a" type="xs:int"/></xs:extension></xs:complexContent></xs:complexType>
-  <xs:element name="root" type="E"/>
-</xs:schema>`
-	build := mutableSchemaBuild(t, input)
-	set := rootBuildAttributeUseSet(t, build)
-	original := set.Uses[0].Type
-	set.Uses[0].Type = builtinSimpleValueIDForTest(t, "string")
-	published, err := publishSchema(build)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	if published != nil {
-		t.Fatal("published incompatible restored ancestor attribute")
-	}
-	if set.Uses[0].Type != builtinSimpleValueIDForTest(t, "string") {
-		t.Fatal("failed publication changed the restored attribute")
-	}
-	set.Uses[0].Type = original
-	if published, err = publishSchema(build); err != nil || published == nil {
-		t.Fatalf("publication after repair = %v, %v", published, err)
 	}
 }
 

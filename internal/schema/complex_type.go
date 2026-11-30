@@ -77,13 +77,9 @@ type complexTypeMetadata struct {
 	ContentKind complexContentVariety
 	Abstract    bool
 	Derivation  derivationKind
-	// ExplicitDerivation is true when Derivation came from an xs:extension or
-	// xs:restriction element. Plain complex types are implicit restrictions of
-	// xs:anyType and keep local attribute wildcard provenance.
-	ExplicitDerivation bool
-	Block              DerivationMask
-	Final              DerivationMask
-	Scope              declarationScope
+	Block       DerivationMask
+	Final       DerivationMask
+	Scope       declarationScope
 	// Detached marks a type no instance element reaches
 	// (detachUnreachableComponents). Publication keeps its ID but no content
 	// model or attribute uses for it.
@@ -146,9 +142,6 @@ func validateComplexTypeShape(ct complexTypeMetadata) error {
 	}
 	if !validComplexFinalMask(ct.Final) {
 		return newBuildDefect("complex type final mask contains invalid derivation")
-	}
-	if ct.ExplicitDerivation && ct.Derivation == derivationKindNone {
-		return newBuildDefect("complex type marks explicit derivation without derivation kind")
 	}
 	return nil
 }
@@ -266,33 +259,6 @@ func advanceComplexTypeBase(types []complexTypeMetadata, state []complexTypeGrap
 	}
 }
 
-// validateComplexTypeDerivationRuntime validates derivation-mode rules common
-// to complex types derived from a complex-type base. Simple-base derivation
-// rules are validated by validateComplexTypeSimpleBaseExtensionRuntime.
-func validateComplexTypeDerivationRuntime(anyType, id ComplexTypeID, ct complexTypeMetadata) error {
-	if id == anyType {
-		return nil
-	}
-	if _, ok := ct.Base.Simple(); ok {
-		return nil
-	}
-	switch ct.Derivation {
-	case derivationKindExtension:
-		if !ct.ExplicitDerivation {
-			return newBuildDefect("complex extension is not marked explicit")
-		}
-	case derivationKindRestriction:
-		if !ct.ExplicitDerivation && ct.Base != complexRef(anyType) {
-			return newBuildDefect("complex restriction is not marked explicit")
-		}
-	case derivationKindNone:
-		return newBuildDefect("non-anyType complex type has no derivation")
-	default:
-		return newBuildDefect("complex type has invalid derivation kind")
-	}
-	return nil
-}
-
 // complexTypeDerivationBaseID returns the complex base ID for a derivation
 // whose base must be a complex type.
 func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (ComplexTypeID, error) {
@@ -322,30 +288,6 @@ func validateComplexTypeFinalAllows(final, derivation DerivationMask) error {
 		}
 	default:
 		return newBuildDefect("complex type final derivation is invalid")
-	}
-	return nil
-}
-
-// validateComplexTypeExtensionRuntime validates complex-type extension rules
-// that do not depend on attribute-use value-constraint equality.
-func validateComplexTypeExtensionRuntime(rt *schemaBuild, base, derived complexTypeMetadata) error {
-	if err := validateComplexTypeFinalAllows(base.Final, DerivationExtension); err != nil {
-		return err
-	}
-	if base.SimpleContent() {
-		if !derived.SimpleContent() || derived.TextType != base.TextType || !contentModelKind(rt, derived.Content, modelEmpty) {
-			return errors.New("complex simple-content extension shape does not match base")
-		}
-		return nil
-	}
-	if derived.SimpleContent() {
-		return errors.New("complex extension changes element content to simple content")
-	}
-	if base.Mixed() && !derived.Mixed() {
-		return errors.New("complex extension drops mixed base content")
-	}
-	if !complexContentExtendsBase(rt, base, derived) {
-		return errors.New("complex extension content does not preserve base content")
 	}
 	return nil
 }
@@ -417,56 +359,6 @@ func validateRetainedAncestorAttributes(rt *schemaBuild, retained []attributeUse
 		if err := validateAttributeUseRestriction(rt, use, derived.Uses[slot]); err != nil {
 			return wrapUnlessLimit(err, fmt.Sprintf("extension attribute %s violates original ancestor", rt.formatName(use.Name)))
 		}
-	}
-	return nil
-}
-
-// validateComplexTypeSimpleBaseExtensionRuntime validates complex-type
-// extension rules for complex types derived from a simple-type base.
-func validateComplexTypeSimpleBaseExtensionRuntime(rt *schemaBuild, base SimpleTypeID, derived complexTypeMetadata) error {
-	if derived.Derivation != derivationKindExtension {
-		return errors.New("complex type with simple base is not an extension")
-	}
-	if !derived.ExplicitDerivation {
-		return newBuildDefect("complex simple-base extension is not marked explicit")
-	}
-	baseFinal, ok := rt.SimpleTypeFinal(base)
-	if !ok {
-		return newBuildDefect("complex type references invalid simple base")
-	}
-	if err := validateSimpleBaseComplexExtensionFinalAllows(baseFinal); err != nil {
-		return err
-	}
-	if !derived.SimpleContent() || derived.TextType != base || !contentModelKind(rt, derived.Content, modelEmpty) {
-		return newBuildDefect("complex type simple-base extension shape is invalid")
-	}
-	return nil
-}
-
-// validateComplexTypeRestrictionRuntime validates complex-type restriction
-// rules that do not depend on content-particle restriction traversal or
-// attribute-use-set validation.
-func validateComplexTypeRestrictionRuntime(
-	rt *schemaBuild,
-	analysis *contentModelAnalysis,
-	base, derived complexTypeMetadata,
-	work func(int) error,
-) error {
-	if err := validateComplexTypeFinalAllows(base.Final, DerivationRestriction); err != nil {
-		return err
-	}
-	if derived.SimpleContent() {
-		allowed, err := simpleContentDerivationBaseAllowed(analysis, base, derivationKindRestriction)
-		if err != nil {
-			return err
-		}
-		if !allowed {
-			return errors.New("complex simple-content restriction base is not simple or emptiable mixed")
-		}
-		return validateSimpleContentRestrictionTextType(rt, derived.TextType, base.TextType, work)
-	}
-	if base.SimpleContent() {
-		return errors.New("complex content restriction drops simple base content")
 	}
 	return nil
 }
@@ -566,9 +458,4 @@ func validateComplexContentMixedDerivationBase(base complexTypeMetadata, derivat
 		return errors.New("complexContent mixed derivation requires mixed base")
 	}
 	return nil
-}
-
-func contentModelKind(rt *schemaBuild, id contentModelID, kind modelKind) bool {
-	model, ok := contentModelByID(rt.Models, id)
-	return ok && model.Kind == kind
 }
