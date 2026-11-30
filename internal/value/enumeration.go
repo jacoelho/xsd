@@ -33,8 +33,8 @@ const enumerationListKeyTag = 0xff
 //     whitespace normalization, anyURI, or base64Binary (literals are compact,
 //     and prepareBase64EnumerationValue compacts a value before membership).
 //     Membership from borrowed bytes (matchesBytes) relies on this scheme for
-//     string groups; base64 groups use it to avoid copying and spilling long
-//     literal keys.
+//     string and anyURI groups; base64 groups use it to avoid copying and
+//     spilling long literal keys.
 //     Rejected: value-keying base64 groups, because the encoded copy spilled
 //     past enumerationKeyBuffer (construction +222-261% B/op at 512-byte
 //     payloads; text keys cost +5-10% B/op and up to +17% time on 8-byte
@@ -170,7 +170,7 @@ func (g *enumerationGroup) lookup(value *parsedValue, key string) bool {
 }
 
 // matchesBytes reports whether lexical is the canonical text of a literal of a
-// group stringEnumerationBytesSupported admits, whose rule makes that text
+// group textEnumerationBytesSupported admits, whose rule makes that text
 // each literal's equality key and the group text-keyed when indexed.
 // Only a text-keyed index holds canonical text, so any other group is scanned.
 func (g *enumerationGroup) matchesBytes(lexical []byte) bool {

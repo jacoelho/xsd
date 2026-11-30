@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
+	"github.com/jacoelho/xsd/internal/uriref"
 	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
@@ -614,6 +615,9 @@ func lexicalLength(length int) uint64 {
 func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	f := &t.facets
 	text := trimCollapsedBytes(t.whitespace, lexical)
+	if f.raw.kind.scansWhitespaceFreeText() && hasXMLWhitespaceBytes(text) {
+		return false, nil
+	}
 	var err error
 	switch f.raw.kind {
 	case rawPlanString:
@@ -623,12 +627,9 @@ func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budge
 		if f.present&(FacetLength|FacetMinLength|FacetMaxLength) != 0 {
 			err = validateTextLengthBytes(f, text)
 		}
+	case rawPlanName, rawPlanAnyURI:
+		err = validateNameOrAnyURIText(t, text)
 	case rawPlanPrimitive:
-		// base64Binary admits whitespace between its characters, so such a
-		// value has no normal form within lexical.
-		if hasXMLWhitespaceBytes(text) {
-			return false, nil
-		}
 		err = validatePrimitiveLexicalBytes(t.primitive, text)
 	case rawPlanDecimal:
 		err = validateDecimalText(f, text)
@@ -728,6 +729,69 @@ func matchPatternGroupBytes(group []*Pattern, lexical []byte, scratch *Scratch, 
 	return false, nil
 }
 
+// scansWhitespaceFreeText reports a plan whose scanner reads text with no
+// whitespace inside. base64Binary admits whitespace between its characters,
+// so such a value has no normal form within the borrowed bytes; a name or an
+// anyURI with whitespace inside is the typed evaluator's to reject.
+func (k rawEvaluationKind) scansWhitespaceFreeText() bool {
+	return k == rawPlanName || k == rawPlanAnyURI || k == rawPlanPrimitive
+}
+
+// validateNameOrAnyURIText admits text, free of XML whitespace, to the lexical
+// space of a type whose raw plan is rawPlanName or rawPlanAnyURI and applies
+// its length facets.
+func validateNameOrAnyURIText(t *typeDef, text []byte) error {
+	if t.facets.raw.kind == rawPlanAnyURI {
+		return validateAnyURIText(&t.facets, text)
+	}
+	if err := validateNameLexicalBytes(t.builtin, text); err != nil {
+		return err
+	}
+	return validateTextLengthBytes(&t.facets, text)
+}
+
+// validateNameLexicalBytes checks text against the built-in rule of a string
+// type that rawLexicalKind gives rawPlanName, as validateBuiltinDerived does.
+func validateNameLexicalBytes(builtin BuiltinKind, text []byte) error {
+	switch builtin { //nolint:exhaustive // rawLexicalKind gives rawPlanName to these rules only.
+	case builtinNameLexical:
+		if !lex.IsXMLNameBytes(text) {
+			return errors.New(msgInvalidName)
+		}
+	case builtinNCNameLexical:
+		if !lex.IsNCNameBytes(text) {
+			return errors.New(msgInvalidNCName)
+		}
+	case builtinNMTOKENLexical:
+		if !lex.IsNMTOKENBytes(text) {
+			return errors.New(msgInvalidNMTOKEN)
+		}
+	default:
+		return ErrMetadata
+	}
+	return nil
+}
+
+// validateAnyURIText checks text as parseAnyURITextValue does and applies the
+// length facets to its character count.
+func validateAnyURIText(f *facetProgram, text []byte) error {
+	characters, err := uriref.Check(text)
+	if err != nil {
+		return err
+	}
+	if f.present&(FacetLength|FacetMinLength|FacetMaxLength) == 0 {
+		return nil
+	}
+	length, err := checkedUint32(characters, msgAnyURILengthLimit)
+	if err != nil {
+		return err
+	}
+	if lengthFacetViolation(f, length) {
+		return errLengthFacet
+	}
+	return nil
+}
+
 // validatePrimitiveLexicalBytes checks text against the lexical space of a
 // primitive that rawLexicalKind gives rawPlanPrimitive.
 func validatePrimitiveLexicalBytes(primitive PrimitiveKind, text []byte) error {
@@ -796,17 +860,23 @@ func prepareRawValuePlan(t, item *typeDef) {
 }
 
 // rawLexicalKind returns the scanner for t's lexical space, or rawPlanNone
-// when the space depends on context, on a built-in string rule, or on values
-// that carry document identity.
+// when the space depends on context (QName, NOTATION), on a built-in string
+// rule without a scanner over bytes (language, ENTITY), or on values that
+// carry document identity.
 func rawLexicalKind(t *typeDef) rawEvaluationKind {
 	if t.carriers != 0 {
 		return rawPlanNone
 	}
 	switch t.primitive {
 	case PrimitiveString:
-		if t.builtin == BuiltinNone {
+		switch t.builtin { //nolint:exhaustive // every other built-in rule keeps the typed evaluator.
+		case BuiltinNone:
 			return rawPlanString
+		case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
+			return rawPlanName
 		}
+	case PrimitiveAnyURI:
+		return rawPlanAnyURI
 	case PrimitiveDecimal:
 		switch t.builtin { //nolint:exhaustive // every other built-in rule belongs to a string type.
 		case BuiltinNone:
@@ -819,21 +889,22 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay,
 		primitiveGDay, primitiveGMonth, PrimitiveHexBinary, PrimitiveBase64Binary:
 		return rawPlanPrimitive
-	case PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+	case PrimitiveQName, PrimitiveNotation:
 	}
 	return rawPlanNone
 }
 
 // rawTextFacets returns the facets a type of this kind checks on borrowed
 // text. Pattern facets read the normal form of any lexical space; the others
-// have a text-level check only where the value space is the text (string
-// lengths and preserved-string enumerations) or decimal digits.
+// have a text-level check only where the value space is the text (string and
+// anyURI lengths and enumerations) or decimal digits. An enumeration reads the
+// normal form, which validateAtomicBytesFast has when it reaches the facets.
 func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
 	supported := FacetPattern
 	switch kind {
-	case rawPlanString:
+	case rawPlanString, rawPlanName, rawPlanAnyURI:
 		supported |= FacetLength | FacetMinLength | FacetMaxLength
-		if t.whitespace == WhitespacePreserve && stringEnumerationBytesSupported(t.facets.enumGroups) {
+		if textEnumerationBytesSupported(t.facets.enumGroups, t.primitive) {
 			supported |= FacetEnumeration
 		}
 	case rawPlanDecimal, rawPlanInteger:
@@ -857,7 +928,9 @@ func rawNMTokensPlan(t, item *typeDef) bool {
 	return true
 }
 
-func stringEnumerationBytesSupported(groups []enumerationGroup) bool {
+// textEnumerationBytesSupported reports whether every literal of groups is a
+// value of kind, string or anyURI, whose normal form is its equality key.
+func textEnumerationBytesSupported(groups []enumerationGroup, kind PrimitiveKind) bool {
 	for i := range groups {
 		literals := groups[i].literals
 		if len(literals) == 0 {
@@ -865,7 +938,7 @@ func stringEnumerationBytesSupported(groups []enumerationGroup) bool {
 		}
 		for j := range literals {
 			literal := &literals[j]
-			if !stringEnumerationLiteralSupported(literal) {
+			if !textEnumerationLiteralSupported(literal, kind) {
 				return false
 			}
 		}
@@ -873,8 +946,8 @@ func stringEnumerationBytesSupported(groups []enumerationGroup) bool {
 	return true
 }
 
-func stringEnumerationLiteralSupported(literal *parsedValue) bool {
-	if literal.isList || literal.atom.kind != PrimitiveString {
+func textEnumerationLiteralSupported(literal *parsedValue, kind PrimitiveKind) bool {
+	if literal.isList || literal.atom.kind != kind {
 		return false
 	}
 	return literal.atom.lexical.Canonical != "" || literal.canonical == ""

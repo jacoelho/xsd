@@ -20,7 +20,6 @@ const (
 	copyOctetLength   = "the length facets of a binary type count octets"
 	copyExclusive     = "an exclusive bound has no text comparison"
 	copyNegativeBound = "a negative decimal bound has no text comparison"
-	copyNormalizing   = "enumeration on a string type that normalizes whitespace"
 	copyWhitespace    = "the value needs whitespace normalization"
 )
 
@@ -120,12 +119,21 @@ var borrowedBuiltins = []borrowedBuiltin{
 		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
 	}},
 	{name: "normalizedString", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration(copyNormalizing, "a", "ab", "a b"),
+		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
 	}},
 	{name: "token", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration(copyNormalizing, "a", "ab", "a b"),
+		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
 	}},
-	{name: "NMTOKEN", grid: "string", copy: copyNoScanner, facets: []borrowedFacet{
+	{name: "NMTOKEN", grid: "string", facets: []borrowedFacet{
+		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+	}},
+	{name: "Name", grid: "string", facets: []borrowedFacet{
+		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "a:b"),
+	}},
+	{name: "NCName", grid: "string", facets: []borrowedFacet{
+		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+	}},
+	{name: "language", grid: "string", copy: copyNoScanner, facets: []borrowedFacet{
 		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
 	}},
 	{name: "boolean", grid: "boolean", facets: []borrowedFacet{restrictPattern("true|false")}},
@@ -160,7 +168,7 @@ var borrowedBuiltins = []borrowedBuiltin{
 	{name: "base64Binary", grid: "base64Binary", facets: []borrowedFacet{
 		restrictMaxLength(1, copyOctetLength), restrictPattern("[A-Z=]*"), restrictEnumeration(copyValueSpace, "AQ=="),
 	}},
-	{name: "anyURI", grid: "anyURI", copy: copyNoScanner, facets: []borrowedFacet{
+	{name: "anyURI", grid: "anyURI", facets: []borrowedFacet{
 		restrictMaxLength(2, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a"),
 	}},
 	{name: "QName", grid: "QName", copy: copyNoScanner, facets: []borrowedFacet{
@@ -219,7 +227,7 @@ func borrowedForms(t *testing.T, grid string) []string {
 	for _, form := range base {
 		forms = append(forms, "\n  "+form+"\t")
 	}
-	forms = append(forms, "x y", "1 2", "1\t2", "--", "1.2.3", "+")
+	forms = append(forms, "x y", "1 2", "1\t2", "--", "1.2.3", "+", "a:b", "1a")
 	slices.Sort(forms)
 	return slices.Compact(forms)
 }

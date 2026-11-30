@@ -113,17 +113,17 @@ type Builder struct {
 	// user type i that name it as base, list item or union member, or NoType,
 	// which is above every ID. A type above i that names it is removed with
 	// it, so only these can outlive a Truncate of i.
-	forwardReferrer     []TypeID
+	forwardReferrer []TypeID
+	// scratch is the matcher storage of every evaluation the builder runs, so
+	// a literal allocates none of its own.
+	scratch Scratch
+	// patternTotal is the only compile-time pattern account; Validate and Complete charge every evaluation to it.
+	patternTotal        PatternAccount
 	maxStorage          uint64
 	storageUsed         uint64
 	maxConstructionWork uint64
 	maxPatternWork      uint64
-	// patternTotal is the only compile-time pattern account; Validate and Complete charge every evaluation to it.
-	patternTotal PatternAccount
-	// scratch is the matcher storage of every evaluation the builder runs, so
-	// a literal allocates none of its own.
-	scratch      Scratch
-	prepaidSlots int
+	prepaidSlots        int
 	// issued counts every user-type ID Reserve has issued, including IDs
 	// Truncate removed, so removal never raises the MaxTypes headroom.
 	issued   uint64

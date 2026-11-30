@@ -12,6 +12,10 @@ type rawEvaluationKind uint8
 const (
 	rawPlanNone rawEvaluationKind = iota
 	rawPlanString
+	// rawPlanName scans a string type by its built-in name rule
+	// (validateNameLexicalBytes).
+	rawPlanName
+	rawPlanAnyURI
 	rawPlanPrimitive
 	rawPlanDecimal
 	rawPlanInteger
