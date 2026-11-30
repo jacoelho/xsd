@@ -3,6 +3,7 @@ package xmlstream
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -63,7 +64,8 @@ func (b *byteStream) detach() {
 // read admits at most maxBytes raw input bytes to the parser. It may consume
 // one additional byte from the caller to prove that the limit was exceeded,
 // but that byte is never exposed to tokenization. When the boundary-crossing
-// read also fails, both causes are retained.
+// read also fails, both causes are retained. A zero count always comes with
+// an error.
 func (b *byteStream) read(p []byte) (int, error) {
 	if b.maxBytes > 0 {
 		remaining := b.maxBytes - b.admittedBytes
@@ -75,8 +77,8 @@ func (b *byteStream) read(p []byte) (int, error) {
 		}
 	}
 	n, err := b.readUnderlying(p)
-	if n <= 0 {
-		return n, err
+	if n == 0 {
+		return 0, err
 	}
 	if b.maxBytes <= 0 {
 		b.admittedBytes += int64(n)
@@ -99,6 +101,9 @@ func (b *byteStream) read(p []byte) (int, error) {
 func (b *byteStream) readUnderlying(p []byte) (int, error) {
 	for range maxConsecutiveEmptyXMLReads {
 		n, err := b.r.Read(p)
+		if n < 0 || n > len(p) {
+			return 0, invalidReadCount(n, len(p), err)
+		}
 		// End of input is io.EOF itself, as for io.ReadAll and
 		// internal/source; a wrapped or joined EOF is a reader failure.
 		if err != nil && err != io.EOF {
@@ -109,6 +114,16 @@ func (b *byteStream) readUnderlying(p []byte) (int, error) {
 		}
 	}
 	return 0, &inputError{cause: io.ErrNoProgress}
+}
+
+// invalidReadCount reports a count the caller's reader returned that is not a
+// number of bytes of its buffer, joined with the error returned beside it.
+func invalidReadCount(n, size int, readErr error) error {
+	err := fmt.Errorf("reader returned count %d for a buffer of %d bytes", n, size)
+	if readErr != nil {
+		err = errors.Join(err, readErr)
+	}
+	return &inputError{cause: err}
 }
 
 // ensure returns the non-consuming input window after reading until at least n
@@ -123,16 +138,11 @@ func (b *byteStream) ensure(n int) ([]byte, error) {
 			return b.buf[b.off:b.end], errNilReader()
 		}
 		read, err := b.read(b.buf[b.end:])
-		if read > 0 {
-			b.end += read
-			b.err = err
-			continue
-		}
-		if err != nil {
-			b.err = err
+		b.end += read
+		b.err = err
+		if read == 0 {
 			return b.buf[b.off:b.end], err
 		}
-		return b.buf[b.off:b.end], &inputError{cause: io.ErrNoProgress}
 	}
 	return b.buf[b.off:b.end], nil
 }
@@ -207,18 +217,13 @@ func (b *byteStream) fill() error {
 		b.growWindow()
 	}
 	n, err := b.read(b.buf)
-	if n > 0 {
-		b.off = 0
-		b.end = n
-		b.err = err
-		return nil
-	}
-	if err != nil {
-		b.err = err
+	b.err = err
+	if n == 0 {
 		return err
 	}
-	b.err = &inputError{cause: io.ErrNoProgress}
-	return b.err
+	b.off = 0
+	b.end = n
+	return nil
 }
 
 // consumeBuffered advances past n bytes previously returned by buffered.

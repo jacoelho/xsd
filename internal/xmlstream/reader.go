@@ -14,15 +14,16 @@ var ErrXMLInputNilReader = errors.New("xml input reader is nil")
 
 // inputError marks a failure of the caller's io.Reader, as opposed to a
 // failure of the document. readUnderlying wraps every reader error other than
-// io.EOF itself. It is the only way a reader error is classified as
-// an input failure.
+// io.EOF itself and reports a count outside the buffer it passed. It is the
+// only way a reader error is classified as an input failure.
 type inputError struct{ cause error }
 
 func (e *inputError) Error() string { return e.cause.Error() }
 func (e *inputError) Unwrap() error { return e.cause }
 
 // IsInputFailure reports whether err is a failure of the caller's io.Reader
-// (a read error, no progress, or a nil reader) rather than of the document.
+// (a read error, a count outside its buffer, no progress, or a nil reader)
+// rather than of the document.
 // It reports false when LimitOf or UnsupportedFeatureOf classifies err. Those
 // two checks matter only for this package's own limit or unsupported error
 // joined with a reader failure, which keeps its precedence; a caller's reader

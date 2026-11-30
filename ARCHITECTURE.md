@@ -920,8 +920,9 @@ instance validation, and formatting share one `Reader` contract:
   content, where whitespace is forbidden too, and the schema text limit) keeps
   the token position.
 - The reader owns the exclusive input-failure classification
-  (`IsInputFailure`): a failure of the caller's `io.Reader` (read error, no
-  progress, nil reader) rather than of the document. It is false whenever
+  (`IsInputFailure`): a failure of the caller's `io.Reader` (read error,
+  a count outside the buffer it was given, no progress, nil reader) rather
+  than of the document. It is false whenever
   `LimitOf` or `UnsupportedFeatureOf` classifies the error, so a limit error
   joined with a read error stays a limit and precedence is owned here, not by
   consumer branch order. Every reader classifier (`LimitOf`,
@@ -935,7 +936,11 @@ instance validation, and formatting share one `Reader` contract:
   End of input is `io.EOF` itself, decided once in `byteStream.readUnderlying`;
   every other reader error, including one that wraps or joins `io.EOF`, is an
   input failure, the same rule `source.Input` applies to schema sources. `IsEOF`
-  is the only end-of-input predicate.
+  is the only end-of-input predicate. `readUnderlying` holds the only `Read`
+  call and checks the count there: one below zero or above the buffer fails
+  the read and names the count, joined with the error returned beside it, so
+  a reader that breaks the `io.Reader` contract never moves the window past
+  its buffer.
 - `CharacterDataKind` preserves lexical origin (literal text, references,
   CDATA). Format uses it to keep CDATA whitespace; compile and validate treat
   all kinds as character data.

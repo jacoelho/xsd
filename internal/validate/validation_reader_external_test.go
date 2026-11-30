@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -327,6 +328,83 @@ func (r *failAfterReader) Read(p []byte) (int, error) {
 type zeroReader struct{}
 
 func (zeroReader) Read([]byte) (int, error) { return 0, nil }
+
+// miscountingReader yields data, then answers each Read with count(len(p))
+// and err, storing nothing.
+type miscountingReader struct {
+	data     string
+	count    func(buffer int) int
+	err      error
+	reported int
+}
+
+func (r *miscountingReader) Read(p []byte) (int, error) {
+	if r.data != "" {
+		n := copy(p, r.data)
+		r.data = r.data[n:]
+		return n, nil
+	}
+	r.reported = r.count(len(p))
+	return r.reported, r.err
+}
+
+func TestCallerReaderReturningAnInvalidCountIsAReadFailure(t *testing.T) {
+	t.Parallel()
+	pool := validate.NewSessionPool(compileSchema(t, validationReaderTestSchema))
+	counts := []struct {
+		name  string
+		count func(buffer int) int
+	}{
+		{"one above the buffer", func(buffer int) int { return buffer + 1 }},
+		{"largest int", func(int) int { return math.MaxInt }},
+		{"minus one", func(int) int { return -1 }},
+		{"smallest int", func(int) int { return math.MinInt }},
+	}
+	documents := []struct{ name, read string }{
+		{"on the first read", ""},
+		{"after part of the document", "<r><a/>"},
+	}
+	for _, count := range counts {
+		for _, document := range documents {
+			t.Run(count.name+"/"+document.name, func(t *testing.T) {
+				t.Parallel()
+				session, err := pool.NewSession(validate.Options{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				reader := &miscountingReader{data: document.read, count: count.count}
+				verr := func() error {
+					defer func() {
+						if recovered := recover(); recovered != nil {
+							t.Fatalf("Validate() panicked: %v", recovered)
+						}
+					}()
+					return session.Validate(reader)
+				}()
+				expectValidationCode(t, verr, xsderrors.CodeValidationRead)
+				if xsderrors.IsConclusiveValidation(verr) {
+					t.Fatalf("read failure is conclusive: %v", verr)
+				}
+				if !strings.Contains(verr.Error(), strconv.Itoa(reader.reported)) {
+					t.Fatalf("Validate() = %v, want it to name the count %d", verr, reader.reported)
+				}
+				if verr := session.Validate(strings.NewReader("<r/>")); verr != nil {
+					t.Fatalf("session after failure: %v", verr)
+				}
+			})
+		}
+	}
+	t.Run("beside a reader error", func(t *testing.T) {
+		t.Parallel()
+		sentinel := errors.New("transport failed")
+		reader := &miscountingReader{count: func(buffer int) int { return buffer + 1 }, err: sentinel}
+		verr := pool.Validate(reader, validate.Options{})
+		expectValidationCode(t, verr, xsderrors.CodeValidationRead)
+		if !strings.Contains(verr.Error(), strconv.Itoa(reader.reported)) || !errors.Is(verr, sentinel) {
+			t.Fatalf("Validate() = %v, want the count %d and the reader's error", verr, reader.reported)
+		}
+	})
+}
 
 func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 	t.Parallel()
