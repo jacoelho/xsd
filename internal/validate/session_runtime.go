@@ -802,9 +802,6 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 }
 
 func (s *session) chars(tok *xmlstream.Token) error {
-	if s.doc.syntaxOnly && s.doc.Depth() != 0 {
-		return nil
-	}
 	f, ok := s.doc.Current()
 	if !ok {
 		// Reader.Next admits only literal whitespace outside the document
@@ -812,50 +809,40 @@ func (s *session) chars(tok *xmlstream.Token) error {
 		// stream boundary error before this consumer sees a token.
 		return nil
 	}
-	if len(tok.Data) == 0 || f.Mode != elementAssessed {
+	if s.doc.syntaxOnly || len(tok.Data) == 0 || f.Mode != elementAssessed {
 		return nil
 	}
 	if f.Nilled {
 		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationNil, msgNilledContent)
 	}
-	elementOnlyText, err := s.validateAssessedCharacterData(f, tok.Data, tok.Line, tok.Column)
-	if elementOnlyText {
-		return validation(s.startContext(s.reader.ContentPos()), xsderrors.CodeValidationText, msgElementOnlyText)
+	if f.SimpleContent == schema.NoSimpleType {
+		keep, err := s.validateComplexCharacterData(f.TextContent, tok)
+		if err != nil || !keep {
+			return err
+		}
 	}
-	return err
+	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(tok.Data)) {
+		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", "MaxInstanceTextBytes", int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
+	}
+	s.doc.text = append(s.doc.text, tok.Data...)
+	return nil
 }
 
-// validateAssessedCharacterData applies the content type's character policy.
-// Empty content rejects any nonempty character data, including XML
-// whitespace; element-only content permits whitespace only. Comments, PIs and
-// zero-length CDATA never reach here, so they add no character content. It
-// reports text that element-only content forbids as elementOnlyText, for the
-// caller to locate at the token's content position.
-func (s *session) validateAssessedCharacterData(f *frame, data []byte, line, col int) (elementOnlyText bool, err error) {
-	if f.SimpleContent != schema.NoSimpleType {
-		return false, s.appendText(data, line, col)
-	}
-	content := f.TextContent
+// validateComplexCharacterData applies the character policy of a complex
+// content type to tok and reports whether the element keeps the text. Empty
+// content rejects any nonempty character data, including XML whitespace;
+// element-only content permits whitespace only; mixed content keeps its text
+// when the element has a fixed value to compare it with. Comments, PIs and
+// zero-length CDATA never reach here, so they add no character content.
+func (s *session) validateComplexCharacterData(content schema.ElementTextContent, tok *xmlstream.Token) (keep bool, err error) {
 	if content.IsEmptyContent() {
-		return false, validation(s.startContext(line, col), xsderrors.CodeValidationText, msgEmptyText)
+		return false, validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationText, msgEmptyText)
 	}
 	if content.AllowsMixedContent() {
-		return false, s.captureMixedCharacterData(content, data, line, col)
+		return content.HasFixedElementValue(), nil
 	}
-	return !lex.IsXMLWhitespaceBytes(data), nil
-}
-
-func (s *session) captureMixedCharacterData(content schema.ElementTextContent, data []byte, line, col int) error {
-	if content.HasFixedElementValue() {
-		return s.appendText(data, line, col)
+	if !lex.IsXMLWhitespaceBytes(tok.Data) {
+		return false, validation(s.startContext(s.reader.ContentPos()), xsderrors.CodeValidationText, msgElementOnlyText)
 	}
-	return nil
-}
-
-func (s *session) appendText(data []byte, line, col int) error {
-	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(data)) {
-		return validation(s.startContext(line, col), xsderrors.CodeValidationLimit, limitMessage("instance text byte", "MaxInstanceTextBytes", int64(len(s.doc.text))+int64(len(data)), s.limits.InstanceTextBytes))
-	}
-	s.doc.text = append(s.doc.text, data...)
-	return nil
+	return false, nil
 }
