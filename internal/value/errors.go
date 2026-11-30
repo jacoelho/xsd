@@ -278,14 +278,21 @@ func unionDiagnostic[T byteText](program *Program, t *typeDef, lexical T) string
 	return message.String()
 }
 
+// facetDiagnostic describes the facet of t that cause names. A value rejected
+// from borrowed text has no parsed form: its facets were checked on normal,
+// the form validateAtomicBytesFast derives, and lexical is only quoted.
 func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cause error) string {
+	var normal []byte
+	if parsed == nil {
+		normal = trimCollapsedBytes(t.whitespace, []byte(lexical))
+	}
 	switch {
 	case errors.Is(cause, errEnumerationFacet):
-		return failedEnumerationDiagnostic(t.facets.enumGroups, lexical, parsed)
+		return failedEnumerationDiagnostic(t.facets.enumGroups, lexical, normal, parsed)
 	case errors.Is(cause, errLengthFacet):
-		return lengthDiagnostic(t, lexical, parsed)
+		return lengthDiagnostic(t, lexical, normal, parsed)
 	case errors.Is(cause, errDigitFacet):
-		return digitDiagnostic(&t.facets, lexical, parsed)
+		return digitDiagnostic(&t.facets, lexical, normal, parsed)
 	case errors.Is(cause, errPatternFacet):
 		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns)
 	case errors.Is(cause, errMinInclusiveFacet):
@@ -304,7 +311,7 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 	return ""
 }
 
-func failedEnumerationDiagnostic[T byteText](groups []enumerationGroup, lexical T, parsed *parsedValue) string {
+func failedEnumerationDiagnostic[T byteText](groups []enumerationGroup, lexical T, normal []byte, parsed *parsedValue) string {
 	if parsed != nil {
 		if i := matchEnumerationGroups(groups, parsed); i >= 0 {
 			return enumerationDiagnostic(lexical, groups[i].literals)
@@ -312,15 +319,15 @@ func failedEnumerationDiagnostic[T byteText](groups []enumerationGroup, lexical 
 		return ""
 	}
 	for i := range groups {
-		if !groups[i].containsBytes([]byte(lexical)) {
+		if !groups[i].containsBytes(normal) {
 			return enumerationDiagnostic(lexical, groups[i].literals)
 		}
 	}
 	return ""
 }
 
-func digitDiagnostic[T byteText](f *facetProgram, lexical T, parsed *parsedValue) string {
-	total, fraction, ok := diagnosticDigits(lexical, parsed)
+func digitDiagnostic[T byteText](f *facetProgram, lexical T, normal []byte, parsed *parsedValue) string {
+	total, fraction, ok := diagnosticDigits(normal, parsed)
 	if !ok {
 		return ""
 	}
@@ -330,23 +337,22 @@ func digitDiagnostic[T byteText](f *facetProgram, lexical T, parsed *parsedValue
 	return fmt.Sprintf("value %s has %d fractional digits; fractionDigits permits at most %d", diagnostictext.Quote(lexical), fraction, f.fractionDigits.Value)
 }
 
-// diagnosticDigits returns the digit counts of a decimal. A value rejected
-// from borrowed text has no parsed form, so its collapsed text is measured.
-func diagnosticDigits[T byteText](lexical T, parsed *parsedValue) (total, fraction uint32, ok bool) {
+// diagnosticDigits returns the digit counts of a decimal: those of parsed, or
+// of the normal form of a value rejected from borrowed text.
+func diagnosticDigits(normal []byte, parsed *parsedValue) (total, fraction uint32, ok bool) {
 	if parsed != nil {
 		return parsed.atom.decimal.totalDigits, parsed.atom.decimal.fractionDigits, true
 	}
-	text := lex.TrimXMLWhitespaceBytes([]byte(lexical))
-	scan, err := scanDecimalText(text)
+	scan, err := scanDecimalText(normal)
 	if err != nil {
 		return 0, 0, false
 	}
-	total, fraction, err = significantDecimalDigits(text, scan).counts(scan)
+	total, fraction, err = significantDecimalDigits(normal, scan).counts(scan)
 	return total, fraction, err == nil
 }
 
-func lengthDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) string {
-	count, unit := diagnosticLength(t, lexical, parsed)
+func lengthDiagnostic[T byteText](t *typeDef, lexical T, normal []byte, parsed *parsedValue) string {
+	count, unit := diagnosticLength(t, normal, parsed)
 	if count == 1 {
 		unit = strings.TrimSuffix(unit, "s")
 	}
@@ -367,12 +373,14 @@ const (
 	diagnosticLengthCharacters = "characters"
 )
 
-func diagnosticLength[T byteText](t *typeDef, lexical T, parsed *parsedValue) (uint64, string) {
+// diagnosticLength returns the length the facets of t measure: that of
+// parsed, or of the normal form of a value rejected from borrowed text.
+func diagnosticLength(t *typeDef, normal []byte, parsed *parsedValue) (uint64, string) {
 	if t.variety == List {
 		if parsed != nil {
 			return uint64(parsed.count), diagnosticLengthItems
 		}
-		return uint64(lex.XMLFieldCount(string(lexical))), diagnosticLengthItems //nolint:gosec // A field count is non-negative.
+		return uint64(lex.XMLFieldCount(string(normal))), diagnosticLengthItems //nolint:gosec // A field count is non-negative.
 	}
 	if parsed != nil {
 		unit := diagnosticLengthCharacters
@@ -381,13 +389,8 @@ func diagnosticLength[T byteText](t *typeDef, lexical T, parsed *parsedValue) (u
 		}
 		return uint64(parsed.atom.lexical.length), unit
 	}
-	// A value rejected from borrowed text was measured in its normal form.
-	text := []byte(lexical)
-	if t.whitespace == WhitespaceCollapse {
-		text = lex.TrimXMLWhitespaceBytes(text)
-	}
 	var count uint64
-	for range string(text) {
+	for range string(normal) {
 		count++
 	}
 	return count, diagnosticLengthCharacters

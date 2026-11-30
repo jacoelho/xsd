@@ -484,6 +484,45 @@ func TestBorrowedEntryFollowsEffectiveBound(t *testing.T) {
 	}
 }
 
+func TestBorrowedEntryNamesTheDerivedEnumerationThatRejectsAPaddedValue(t *testing.T) {
+	inherited := []borrowedFacet{restrictEnumeration("", "a", "ab")}
+	narrowed := []borrowedFacet{restrictEnumeration("", "ab")}
+	for _, builtin := range []string{"token", "NMTOKEN", "Name", "NCName", "anyURI"} {
+		t.Run(builtin, func(t *testing.T) {
+			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			base, _ := restrictBuiltin(t, builder, builtin, inherited)
+			derived, whitespace := restrictBuiltin(t, builder, builtin, inherited, narrowed)
+			program, err := value.SealAll(builder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			probe := &borrowedProbe{t: t, name: builtin, program: program, id: derived, whitespace: whitespace}
+			inheritedProbe := &borrowedProbe{t: t, name: builtin + " base", program: program, id: base, whitespace: whitespace}
+			accepted, narrowedPadded := 0, 0
+			for _, form := range borrowedForms(t, "string") {
+				if probe.agrees(form) {
+					accepted++
+					continue
+				}
+				if inheritedProbe.bytes(form, 16<<20) == nil && strings.Trim(form, xmlWhitespace) != form {
+					narrowedPadded++
+				}
+			}
+			if accepted == 0 || narrowedPadded == 0 {
+				t.Errorf("accepted %d forms and rejected %d padded forms its base accepts; want both above zero", accepted, narrowedPadded)
+			}
+
+			const want = `value " a " is not one of ["ab"]`
+			if got := probe.bytes(" a ", 16<<20); got == nil || got.Error() != want {
+				t.Errorf("ValidateBytes(%q) = %v, want %s", " a ", got, want)
+			}
+			if _, got := program.Validate(derived, " a ", lawResolver(), 0, lawLimits(), &probe.scratch); got == nil || got.Error() != want {
+				t.Errorf("Validate(%q) = %v, want %s", " a ", got, want)
+			}
+		})
+	}
+}
+
 // TestBorrowedUnionEntryAgreesWithStringEntry covers a union whose members
 // carry facets checked on borrowed text: a value its first member accepts
 // validates from the borrowed bytes whenever it holds no whitespace.
