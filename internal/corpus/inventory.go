@@ -35,10 +35,8 @@ const SchemaPhase = "schema"
 
 // Inventory is the hand-written corpus inventory: every case, in shard order.
 type Inventory struct {
-	Version       string
-	Specification string
-	Shards        []string
-	Cases         []Case
+	Shards []string
+	Cases  []Case
 }
 
 // Case is one corpus case: an optional schema phase and its instance phases.
@@ -253,7 +251,7 @@ func LoadInventory(fsys fs.FS) (Inventory, error) {
 	if idx.Version == "" || idx.Specification == "" || len(idx.Shards) == 0 {
 		return Inventory{}, fmt.Errorf("%s needs a version, a specification and shards", IndexPath)
 	}
-	inv := Inventory{Version: idx.Version, Specification: idx.Specification, Shards: idx.Shards}
+	inv := Inventory{Shards: idx.Shards}
 	seen := make(map[string]bool, len(idx.Shards))
 	for _, name := range idx.Shards {
 		if seen[name] {
