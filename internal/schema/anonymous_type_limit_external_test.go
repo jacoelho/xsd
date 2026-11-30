@@ -1,11 +1,12 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -59,8 +60,8 @@ func writeAnonymousElementTree(b *strings.Builder, name string, types int) {
 	b.WriteString(`</xs:complexType></xs:element>`)
 }
 
-func compileAnonymousTypes(shape anonymousTypeShape, types int, options xsd.CompileOptions) error {
-	_, err := xsd.CompileWithOptions(options, xsd.Bytes("schema.xsd", []byte(shape.schema(types))))
+func compileAnonymousTypes(shape anonymousTypeShape, types int, options schema.Options) error {
+	_, err := schema.Compile(options, []source.Source{source.Bytes("schema.xsd", []byte(shape.schema(types)))})
 	return err
 }
 
@@ -71,13 +72,13 @@ func TestAnonymousTypesInternNoNames(t *testing.T) {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()
 			names := 1
-			for compileAnonymousTypes(shape, 3, xsd.CompileOptions{MaxSchemaNames: names}) != nil {
+			for compileAnonymousTypes(shape, 3, schema.Options{MaxSchemaNames: names}) != nil {
 				if names > 10_000 {
 					t.Fatal("three anonymous types fail to compile at every MaxSchemaNames up to 10000")
 				}
 				names++
 			}
-			if err := compileAnonymousTypes(shape, 3_000, xsd.CompileOptions{MaxSchemaNames: names}); err != nil {
+			if err := compileAnonymousTypes(shape, 3_000, schema.Options{MaxSchemaNames: names}); err != nil {
 				t.Fatalf("3000 anonymous types under MaxSchemaNames %d, enough for 3, error = %v", names, err)
 			}
 		})
@@ -92,7 +93,7 @@ func TestAnonymousTypeCountIsBoundedByMaxSchemaInstantiatedNodes(t *testing.T) {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()
 			compile := func(nodes int) error {
-				return compileAnonymousTypes(shape, types, xsd.CompileOptions{MaxSchemaInstantiatedNodes: nodes})
+				return compileAnonymousTypes(shape, types, schema.Options{MaxSchemaInstantiatedNodes: nodes})
 			}
 			low, high := 1, 1_000_000
 			if err := compile(high); err != nil {

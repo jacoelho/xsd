@@ -1,11 +1,11 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -41,7 +41,7 @@ func TestSchemaReaderRejectsForbiddenCharactersInValueLiterals(t *testing.T) {
 		for _, forbidden := range forbiddenXMLText {
 			t.Run(literal.name+"/"+forbidden.name, func(t *testing.T) {
 				t.Parallel()
-				_, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(literal.before+forbidden.text+literal.after)))
+				_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(literal.before+forbidden.text+literal.after))})
 				diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 				if !ok || diagnostic.Code() != xsderrors.CodeSchemaXML {
 					t.Fatalf("Compile() error = %v, want code %s", err, xsderrors.CodeSchemaXML)
@@ -54,9 +54,9 @@ func TestSchemaReaderRejectsForbiddenCharactersInValueLiterals(t *testing.T) {
 func TestInstanceReaderRejectsForbiddenCharactersInValues(t *testing.T) {
 	t.Parallel()
 
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	rt, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 <xs:element name="e" nillable="true"><xs:complexType><xs:simpleContent><xs:extension base="xs:string">
-<xs:attribute name="a" type="xs:string"/></xs:extension></xs:simpleContent></xs:complexType></xs:element></xs:schema>`)))
+<xs:attribute name="a" type="xs:string"/></xs:extension></xs:simpleContent></xs:complexType></xs:element></xs:schema>`))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestInstanceReaderRejectsForbiddenCharactersInValues(t *testing.T) {
 		for _, forbidden := range forbiddenXMLText {
 			t.Run(value.name+"/"+forbidden.name, func(t *testing.T) {
 				t.Parallel()
-				err := engine.Validate(strings.NewReader(value.before + forbidden.text + value.after))
+				err := validateWithRuntime(rt, value.before+forbidden.text+value.after)
 				diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 				if !ok || diagnostic.Code() != xsderrors.CodeValidationXML {
 					t.Fatalf("Validate() error = %v, want code %s", err, xsderrors.CodeValidationXML)

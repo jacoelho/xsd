@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -32,22 +33,22 @@ func compileDiagnosticLocation(t *testing.T, err error, code xsderrors.Code) com
 func TestSourceSetFailuresCarryNoLocation(t *testing.T) {
 	t.Parallel()
 
-	two := []xsd.SchemaSource{
-		xsd.Bytes("a.xsd", []byte(`<xs:schema `+xsNS+`/>`)),
-		xsd.Bytes("b.xsd", []byte(`<xs:schema `+xsNS+`/>`)),
+	two := []source.Source{
+		source.Bytes("a.xsd", []byte(`<xs:schema `+xsNS+`/>`)),
+		source.Bytes("b.xsd", []byte(`<xs:schema `+xsNS+`/>`)),
 	}
 	for _, test := range []struct {
 		name string
-		opts xsd.CompileOptions
-		srcs []xsd.SchemaSource
+		opts schema.Options
+		srcs []source.Source
 		code xsderrors.Code
 	}{
-		{"no sources", xsd.CompileOptions{}, nil, xsderrors.CodeSchemaNoSources},
-		{"more sources than MaxSchemaSources", xsd.CompileOptions{MaxSchemaSources: 1}, two, xsderrors.CodeSchemaLimit},
+		{"no sources", schema.Options{}, nil, xsderrors.CodeSchemaNoSources},
+		{"more sources than MaxSchemaSources", schema.Options{MaxSchemaSources: 1}, two, xsderrors.CodeSchemaLimit},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.CompileWithOptions(test.opts, test.srcs...)
+			_, err := schema.Compile(test.opts, test.srcs)
 			if got := compileDiagnosticLocation(t, err, test.code); got != (compileLocation{}) {
 				t.Fatalf("location = %+v, want none: %v", got, err)
 			}
@@ -60,35 +61,35 @@ func TestWholeDocumentFailuresCarryOnlyThePath(t *testing.T) {
 
 	for _, test := range []struct {
 		name string
-		opts xsd.CompileOptions
+		opts schema.Options
 		path string
-		src  xsd.SchemaSource
+		src  source.Source
 		code xsderrors.Code
 	}{
 		{
 			name: "explicit source that cannot be opened",
 			path: "missing.xsd",
-			src:  xsd.Open("missing.xsd", func() (io.ReadCloser, error) { return nil, errors.New("no such file") }),
+			src:  source.Opener("missing.xsd", func() (io.ReadCloser, error) { return nil, errors.New("no such file") }),
 			code: xsderrors.CodeSchemaRead,
 		},
 		{
 			name: "explicit source above MaxSchemaSourceBytes",
-			opts: xsd.CompileOptions{MaxSchemaSourceBytes: 8},
+			opts: schema.Options{MaxSchemaSourceBytes: 8},
 			path: "big.xsd",
-			src:  xsd.Bytes("big.xsd", []byte(`<xs:schema `+xsNS+`/>`)),
+			src:  source.Bytes("big.xsd", []byte(`<xs:schema `+xsNS+`/>`)),
 			code: xsderrors.CodeSchemaLimit,
 		},
 		{
 			name: "explicit source reaching MaxSchemaSourceBytes in the prolog",
-			opts: xsd.CompileOptions{MaxSchemaSourceBytes: 23},
+			opts: schema.Options{MaxSchemaSourceBytes: 23},
 			path: "prolog.xsd",
-			src:  xsd.Bytes("prolog.xsd", []byte("<?xml version=\"1.0\"?>\n\n<xs:schema "+xsNS+"/>")),
+			src:  source.Bytes("prolog.xsd", []byte("<?xml version=\"1.0\"?>\n\n<xs:schema "+xsNS+"/>")),
 			code: xsderrors.CodeSchemaLimit,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.CompileWithOptions(test.opts, test.src)
+			_, err := schema.Compile(test.opts, []source.Source{test.src})
 			want := compileLocation{path: test.path}
 			if got := compileDiagnosticLocation(t, err, test.code); got != want {
 				t.Fatalf("location = %+v, want %+v: %v", got, want, err)
@@ -103,26 +104,26 @@ func TestReferencedDocumentThatCannotBeObtainedIsLocatedAtItsReference(t *testin
 	root := "<xs:schema " + xsNS + ">\n<xs:include schemaLocation=\"a.xsd\"/>\n</xs:schema>"
 	for _, test := range []struct {
 		name   string
-		opts   xsd.CompileOptions
-		target xsd.SchemaSource
+		opts   schema.Options
+		target source.Source
 		code   xsderrors.Code
 	}{
 		{
 			name:   "referenced source that cannot be opened",
-			target: xsd.Open("a.xsd", func() (io.ReadCloser, error) { return nil, errors.New("permission denied") }),
+			target: source.Opener("a.xsd", func() (io.ReadCloser, error) { return nil, errors.New("permission denied") }),
 			code:   xsderrors.CodeSchemaRead,
 		},
 		{
 			name:   "referenced source above MaxSchemaSourceBytes",
-			opts:   xsd.CompileOptions{MaxSchemaSourceBytes: int64(len(root))},
-			target: xsd.Bytes("a.xsd", []byte(root+strings.Repeat(" ", 8))),
+			opts:   schema.Options{MaxSchemaSourceBytes: int64(len(root))},
+			target: source.Bytes("a.xsd", []byte(root+strings.Repeat(" ", 8))),
 			code:   xsderrors.CodeSchemaLimit,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			resolver := xsd.ResolverFunc(func(string, string) (xsd.SchemaSource, error) { return test.target, nil })
-			_, err := xsd.CompileWithOptions(test.opts, xsd.Bytes("root.xsd", []byte(root)).WithResolver(resolver))
+			resolver := source.Resolver(func(string, string) (source.Source, error) { return test.target, nil })
+			_, err := schema.Compile(test.opts, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)})
 			want := compileLocation{path: "root.xsd", line: 2}
 			if got := compileDiagnosticLocation(t, err, test.code); got != want {
 				t.Fatalf("location = %+v, want %+v: %v", got, want, err)
@@ -145,8 +146,7 @@ func TestTargetContextLimitIsLocatedAtTheDocumentBeingAdded(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTargetContexts: 2},
-				xsd.Bytes("a.xsd", empty), xsd.Bytes("b.xsd", test.b), xsd.Bytes("c.xsd", empty))
+			_, err := schema.Compile(schema.Options{MaxSchemaTargetContexts: 2}, []source.Source{source.Bytes("a.xsd", empty), source.Bytes("b.xsd", test.b), source.Bytes("c.xsd", empty)})
 			want := compileLocation{path: "c.xsd", line: 1}
 			if got := compileDiagnosticLocation(t, err, xsderrors.CodeSchemaLimit); got != want {
 				t.Fatalf("location = %+v, want %+v: %v", got, want, err)
@@ -169,7 +169,7 @@ func TestIncompleteSchemaDocumentIsLocatedWhereReadingStopped(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.Compile(xsd.Bytes("doc.xsd", []byte(test.text)))
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("doc.xsd", []byte(test.text))})
 			want := compileLocation{path: "doc.xsd", line: test.line}
 			if got := compileDiagnosticLocation(t, err, test.code); got != want {
 				t.Fatalf("location = %+v, want %+v: %v", got, want, err)
@@ -182,7 +182,7 @@ func TestSchemaDocumentWithASecondRootIsLocatedAtTheSecondRoot(t *testing.T) {
 	t.Parallel()
 
 	root := `<xs:schema ` + xsNS + `/>`
-	_, err := xsd.Compile(xsd.Bytes("doc.xsd", []byte(root+"\n"+root)))
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("doc.xsd", []byte(root+"\n"+root))})
 	want := compileLocation{path: "doc.xsd", line: 2}
 	if got := compileDiagnosticLocation(t, err, xsderrors.CodeSchemaXML); got != want {
 		t.Fatalf("location = %+v, want %+v: %v", got, want, err)
@@ -192,7 +192,7 @@ func TestSchemaDocumentWithASecondRootIsLocatedAtTheSecondRoot(t *testing.T) {
 func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) {
 	t.Parallel()
 
-	instanceEngine, err := xsd.Compile(xsd.Bytes("instance.xsd", []byte(`<xs:schema `+xsNS+`><xs:element name="root"/></xs:schema>`)))
+	instanceSchema, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("instance.xsd", []byte(`<xs:schema `+xsNS+`><xs:element name="root"/></xs:schema>`))})
 	if err != nil {
 		t.Fatalf("Compile(instance.xsd) error = %v", err)
 	}
@@ -216,7 +216,7 @@ func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) 
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, compileErr := xsd.Compile(xsd.Bytes("doc.xsd", []byte(test.text)))
+			_, compileErr := schema.Compile(schema.Options{}, []source.Source{source.Bytes("doc.xsd", []byte(test.text))})
 			schemaDiagnostic := singleDiagnostic(t, compileErr)
 			if schemaDiagnostic.Code() != test.code {
 				t.Fatalf("Compile() code = %s, want %s: %v", schemaDiagnostic.Code(), test.code, compileErr)
@@ -224,7 +224,7 @@ func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) 
 			if schemaDiagnostic.Line() != test.line || schemaDiagnostic.Column() != test.column {
 				t.Fatalf("Compile() location = %d:%d, want %d:%d: %v", schemaDiagnostic.Line(), schemaDiagnostic.Column(), test.line, test.column, compileErr)
 			}
-			validateErr := instanceEngine.Validate(strings.NewReader(test.text))
+			validateErr := validateWithRuntime(instanceSchema, test.text)
 			instanceDiagnostic := singleDiagnostic(t, validateErr)
 			if instanceDiagnostic.Line() != test.line || instanceDiagnostic.Column() != test.column {
 				t.Fatalf("Validate() location = %d:%d, want %d:%d: %v", instanceDiagnostic.Line(), instanceDiagnostic.Column(), test.line, test.column, validateErr)
@@ -275,18 +275,18 @@ func TestUPAInsideReferencedGroupNamesTheLowestEnclosingModel(t *testing.T) {
 	}, "\n")
 	for _, test := range []struct {
 		name    string
-		sources []xsd.SchemaSource
+		sources []source.Source
 		want    compileLocation
 	}{
 		{
 			name:    "referenced from another document",
-			sources: []xsd.SchemaSource{xsd.Bytes("a.xsd", []byte(referrer)), xsd.Bytes("b.xsd", []byte(group))},
+			sources: []source.Source{source.Bytes("a.xsd", []byte(referrer)), source.Bytes("b.xsd", []byte(group))},
 			want:    compileLocation{path: "a.xsd", line: 3},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.Compile(test.sources...)
+			_, err := schema.Compile(schema.Options{}, test.sources)
 			if !strings.Contains(err.Error(), `UPA violation in complex type "T": element "a" and element "a" overlap`) {
 				t.Fatalf("error = %v, want the automaton's UPA violation on a in T", err)
 			}
@@ -365,7 +365,7 @@ func TestUPAInsideGroupIsLocatedAtTheFirstModelInSourceOrderThatReachesIt(t *tes
 				`</xs:group>`,
 				`</xs:schema>`,
 			}, "\n")
-			_, err := xsd.Compile(xsd.Bytes("a.xsd", []byte(referrer)), xsd.Bytes("b.xsd", []byte(group)))
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("a.xsd", []byte(referrer)), source.Bytes("b.xsd", []byte(group))})
 			if err == nil || !strings.Contains(err.Error(), "UPA violation") {
 				t.Fatalf("error = %v, want a UPA violation", err)
 			}
@@ -393,13 +393,13 @@ func TestContentModelBudgetFailuresNameTheCheckedComponent(t *testing.T) {
 		`</xs:schema>`,
 	}, "\n")
 	const derivedLine = 3
-	sources := []xsd.SchemaSource{xsd.Bytes("a.xsd", []byte(first)), xsd.Bytes("b.xsd", []byte(second))}
+	sources := []source.Source{source.Bytes("a.xsd", []byte(first)), source.Bytes("b.xsd", []byte(second))}
 	atDerived := false
 	for limit := 1; limit <= 100_000; limit++ {
-		engine, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxContentModelAnalysisSteps: limit}, sources...)
+		rt, err := schema.Compile(schema.Options{MaxContentModelAnalysisSteps: limit}, sources)
 		if err == nil {
-			if engine == nil {
-				t.Fatal("successful compilation returned no engine")
+			if rt == nil {
+				t.Fatal("successful compilation returned no schema")
 			}
 			if !atDerived {
 				t.Fatalf("no budget failure named the derived type at b.xsd:%d", derivedLine)
@@ -415,4 +415,31 @@ func TestContentModelBudgetFailuresNameTheCheckedComponent(t *testing.T) {
 		}
 	}
 	t.Fatal("schema did not compile within the swept content-model budgets")
+}
+
+func TestSchemaTextDiagnosticLocatedAtFirstNonWhitespaceCharacter(t *testing.T) {
+	const head = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"><xs:sequence>`
+	for _, test := range []struct {
+		text         string
+		line, column int
+	}{
+		{"x", 1, len(head) + 1},
+		{"\n  x", 2, 3},
+		{"\r\n\tx", 2, 2},
+		{"&#32;\n x", 2, 2},
+		{"<![CDATA[\n x]]>", 2, 2},
+		{"\n &amp;", 2, 2},
+		{"\n <!--c-->x", 2, 10},
+	} {
+		xsdText := head + test.text + `</xs:sequence></xs:complexType></xs:schema>`
+		_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("text.xsd", []byte(xsdText))})
+		leaves := xsderrors.Flatten(err)
+		if len(leaves) != 1 {
+			t.Fatalf("%q: diagnostics = %v, want one", test.text, leaves)
+		}
+		diagnostic, ok := errors.AsType[*xsderrors.Error](leaves[0])
+		if !ok || diagnostic.Code() != xsderrors.CodeSchemaContentModel || diagnostic.Line() != test.line || diagnostic.Column() != test.column {
+			t.Fatalf("%q: error = %v, want %s at %d:%d", test.text, err, xsderrors.CodeSchemaContentModel, test.line, test.column)
+		}
+	}
 }

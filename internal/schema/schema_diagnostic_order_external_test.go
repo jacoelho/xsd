@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -8,21 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
-
-// The tests in this file enforce the schema document diagnostics order that
-// ARCHITECTURE.md states for internal/schema. A violation has a decision
-// point: the start tag or the end tag of one element. Parse-tier violations
-// are reported in document order of their decision points and, at one
-// decision point, in stage order; compile-tier violations are reported only
-// when no document has a parse-tier violation.
-//
-// The catalogue in schema_diagnostic_catalogue_test.go declares each
-// violation's tier and stage from that contract. Every expected winner below
-// is computed from those declarations and the position of the deciding tag in
-// the generated document, never from compiler output.
 
 type diagnosticTier uint8
 
@@ -534,11 +523,11 @@ func compileSchemaDocuments(documents map[string]string) compileOutcome {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	sources := make([]xsd.SchemaSource, 0, len(names))
+	sources := make([]source.Source, 0, len(names))
 	for _, name := range names {
-		sources = append(sources, xsd.Bytes(name, []byte(documents[name])))
+		sources = append(sources, source.Bytes(name, []byte(documents[name])))
 	}
-	_, err := xsd.Compile(sources...)
+	_, err := schema.Compile(schema.Options{}, sources)
 	diagnostic, _ := errors.AsType[*xsderrors.Error](err)
 	return compileOutcome{diagnostic: diagnostic, err: err}
 }

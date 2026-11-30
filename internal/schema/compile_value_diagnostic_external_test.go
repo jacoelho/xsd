@@ -1,11 +1,12 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -34,7 +35,7 @@ func TestCompileValueFailuresCarryValueReason(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(tt.schema)))
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(tt.schema))})
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || diagnostic.Code() != tt.code {
 				t.Fatalf("Compile() error = %v, want code %s", err, tt.code)

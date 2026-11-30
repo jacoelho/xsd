@@ -1,11 +1,12 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -31,16 +32,16 @@ func TestAttributeProhibitionDependencyBudget(t *testing.T) {
 					t.Parallel()
 					document := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:attributeGroup name="G">` +
 						strings.Repeat(shape.attribute, test.count) + `</xs:attributeGroup></xs:schema>`
-					engine, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: test.limit}, xsd.Bytes("prohibitions.xsd", []byte(document)))
+					rt, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: test.limit}, []source.Source{source.Bytes("prohibitions.xsd", []byte(document))})
 					if test.wantLimit {
-						if engine != nil {
-							t.Fatal("failed compilation published an engine")
+						if rt != nil {
+							t.Fatal("failed compilation published a schema")
 						}
 						expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 						return
 					}
-					if err != nil || engine == nil {
-						t.Fatalf("compilation: engine=%v, error=%v", engine != nil, err)
+					if err != nil || rt == nil {
+						t.Fatalf("compilation: schema=%v, error=%v", rt != nil, err)
 					}
 				})
 			}
@@ -63,9 +64,9 @@ func TestAttributeDirectiveDiagnosticPrecedence(t *testing.T) {
     <xs:attribute ` + test.attributes + `/>
   </xs:complexType>
 </xs:schema>`
-			engine, err := xsd.Compile(xsd.Bytes(path, []byte(document)))
-			if engine != nil {
-				t.Fatal("failed compilation published an engine")
+			rt, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes(path, []byte(document))})
+			if rt != nil {
+				t.Fatal("failed compilation published a schema")
 			}
 			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)

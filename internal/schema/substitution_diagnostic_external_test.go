@@ -1,10 +1,11 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -49,7 +50,7 @@ func TestSubstitutionDiagnosticNamesAnAnonymousTypeByItsKind(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(upaSchema(test.schema))))
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(upaSchema(test.schema)))})
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || diagnostic.Code() != xsderrors.CodeSchemaReference {
 				t.Fatalf("Compile() error = %v, want %s", err, xsderrors.CodeSchemaReference)
@@ -64,13 +65,13 @@ func TestSubstitutionDiagnosticNamesAnAnonymousTypeByItsKind(t *testing.T) {
 func TestSubstitutionDiagnosticNamesAnUnavailableTypeApartFromANamedTypeOfTheSameName(t *testing.T) {
 	t.Parallel()
 
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:o="urn:o">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:o="urn:o">
   <xs:import namespace="urn:o"/>
   <xs:simpleType name="missing"><xs:restriction base="xs:string"/></xs:simpleType>
   <xs:element name="h" type="missing"/>
   <xs:element name="m" type="o:Gone" substitutionGroup="h"/>
 </xs:schema>`
-	_, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok || diagnostic.Code() != xsderrors.CodeSchemaReference {
 		t.Fatalf("Compile() error = %v, want %s", err, xsderrors.CodeSchemaReference)
@@ -102,7 +103,7 @@ func TestCyclicTypeDiagnosticNamesTheType(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(upaSchema(test.schema))))
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(upaSchema(test.schema)))})
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || diagnostic.Code() != xsderrors.CodeSchemaReference {
 				t.Fatalf("Compile() error = %v, want %s", err, xsderrors.CodeSchemaReference)

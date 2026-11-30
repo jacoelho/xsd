@@ -1,24 +1,25 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"fmt"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const defaultPatternAnalysisSteps = 1 << 28
 
-func compileAnalysis(limit int, sources ...xsd.SchemaSource) error {
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternAnalysisSteps: limit}, sources...)
+func compileAnalysis(limit int, sources ...source.Source) error {
+	_, err := schema.Compile(schema.Options{MaxSchemaPatternAnalysisSteps: limit}, sources)
 	return err
 }
 
 // analysisThreshold returns the smallest MaxSchemaPatternAnalysisSteps under
 // which the sources compile.
-func analysisThreshold(t *testing.T, sources ...xsd.SchemaSource) int {
+func analysisThreshold(t *testing.T, sources ...source.Source) int {
 	t.Helper()
 	return leastCompilingLimit(t, defaultPatternAnalysisSteps, func(limit int) error {
 		return compileAnalysis(limit, sources...)
@@ -27,7 +28,7 @@ func analysisThreshold(t *testing.T, sources ...xsd.SchemaSource) int {
 
 func requireAnalysisLimit(t *testing.T, err error, limit int) {
 	t.Helper()
-	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, fmt.Sprintf("MaxSchemaPatternAnalysisSteps (limit %d)", limit))
+	requireSchemaLimit(t, err, fmt.Sprintf("MaxSchemaPatternAnalysisSteps (limit %d)", limit))
 }
 
 func TestPatternAnalysisStepsAreAdditiveInEitherOrder(t *testing.T) {
@@ -44,7 +45,7 @@ func TestPatternAnalysisStepsAreAdditiveInEitherOrder(t *testing.T) {
 			if s1 < 2 || s2 < 2 {
 				t.Fatalf("thresholds %d and %d: both patterns must spend steps", s1, s2)
 			}
-			for _, both := range []xsd.SchemaSource{patternsSource(test.p1, test.p2), patternsSource(test.p2, test.p1)} {
+			for _, both := range []source.Source{patternsSource(test.p1, test.p2), patternsSource(test.p2, test.p1)} {
 				if err := compileAnalysis(s1+s2, both); err != nil {
 					t.Fatalf("at S1+S2=%d: %v", s1+s2, err)
 				}
@@ -78,12 +79,12 @@ func TestPatternAnalysisBreachIsReportedAtTheFacetStartTag(t *testing.T) {
 	t.Parallel()
 	const p1, p2 = `(a|b)*a(a|b){12}`, `(a|c)*a(a|c){12}`
 	s1 := analysisThreshold(t, patternsSource(p1))
-	schema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	xsdText := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 <xs:element name="first" type="missing"/>
 <xs:simpleType name="A"><xs:restriction base="xs:string"><xs:pattern value="` + p1 + `"/></xs:restriction></xs:simpleType>
 <xs:simpleType name="B"><xs:restriction base="xs:string"><xs:pattern value="` + p2 + `"/></xs:restriction></xs:simpleType>
 </xs:schema>`)
-	err := compileAnalysis(s1, xsd.Bytes("p.xsd", schema))
+	err := compileAnalysis(s1, source.Bytes("p.xsd", xsdText))
 	requireAnalysisLimit(t, err, s1)
 	if d, ok := errors.AsType[*xsderrors.Error](err); !ok || d.Line() != 4 || d.Column() != 58 {
 		t.Fatalf("error = %v, want the second pattern's start tag at 4:58, before the unresolved type at 2:1", err)
@@ -102,12 +103,12 @@ func TestPatternAnalysisStepsDefaultStopsTableDefeatingSchemas(t *testing.T) {
 	for i := range patterns {
 		patterns[i] = fmt.Sprintf(`(%c?){1,2000}`, rune(0x100+i))
 	}
-	_, err := xsd.Compile(patternsSource(patterns...))
+	_, err := schema.Compile(schema.Options{}, []source.Source{patternsSource(patterns...)})
 	requireAnalysisLimit(t, err, defaultPatternAnalysisSteps)
 }
 
 func TestNegativePatternAnalysisStepsIsRejected(t *testing.T) {
 	t.Parallel()
 	err := compileAnalysis(-1, patternsSource("a"))
-	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, "MaxSchemaPatternAnalysisSteps")
+	requireSchemaLimit(t, err, "MaxSchemaPatternAnalysisSteps")
 }

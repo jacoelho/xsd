@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -14,26 +15,26 @@ func TestSchemaReaderLimitsNameOptions(t *testing.T) {
 	const prefix = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`
 	tests := []struct {
 		name    string
-		opts    xsd.CompileOptions
+		opts    schema.Options
 		valid   string
 		invalid string
 		option  string
 	}{
-		{name: "depth", opts: xsd.CompileOptions{MaxSchemaDepth: 3},
+		{name: "depth", opts: schema.Options{MaxSchemaDepth: 3},
 			valid:   prefix + `<xs:element name="r"><xs:complexType/></xs:element></xs:schema>`,
 			invalid: prefix + `<xs:element name="r"><xs:complexType><xs:sequence/></xs:complexType></xs:element></xs:schema>`,
 			option:  "MaxSchemaDepth=3"},
-		{name: "attributes", opts: xsd.CompileOptions{MaxSchemaAttributes: 3},
+		{name: "attributes", opts: schema.Options{MaxSchemaAttributes: 3},
 			valid:   `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"/></xs:schema>`,
 			invalid: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" id="a" type="xs:string" nillable="true"/></xs:schema>`,
 			option:  "MaxSchemaAttributes=3"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := xsd.CompileWithOptions(tt.opts, xsd.Bytes("schema.xsd", []byte(tt.valid))); err != nil {
+			if _, err := schema.Compile(tt.opts, []source.Source{source.Bytes("schema.xsd", []byte(tt.valid))}); err != nil {
 				t.Fatalf("at-limit schema: %v", err)
 			}
-			_, err := xsd.CompileWithOptions(tt.opts, xsd.Bytes("schema.xsd", []byte(tt.invalid)))
+			_, err := schema.Compile(tt.opts, []source.Source{source.Bytes("schema.xsd", []byte(tt.invalid))})
 			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 			if !strings.Contains(err.Error(), tt.option) {
 				t.Fatalf("error %q does not name %s", err, tt.option)
@@ -43,7 +44,7 @@ func TestSchemaReaderLimitsNameOptions(t *testing.T) {
 }
 
 func compileSchemaAt(src string, limit int64) error {
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTokenBytes: limit}, xsd.Bytes("schema.xsd", []byte(src)))
+	_, err := schema.Compile(schema.Options{MaxSchemaTokenBytes: limit}, []source.Source{source.Bytes("schema.xsd", []byte(src))})
 	return err
 }
 

@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -7,40 +7,41 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func requireDiagnostic(t *testing.T, err error, code xsderrors.Code, mention string) {
+func requireSchemaLimit(t *testing.T, err error, mention string) {
 	t.Helper()
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Code() != code || !strings.Contains(diagnostic.Error(), mention) {
-		t.Fatalf("error = %v, want %s mentioning %q", err, code, mention)
+	if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit || !strings.Contains(diagnostic.Error(), mention) {
+		t.Fatalf("error = %v, want %s mentioning %q", err, xsderrors.CodeSchemaLimit, mention)
 	}
 }
 
 func TestPatternLiteralIsNotCappedByStateCount(t *testing.T) {
 	long := strings.Repeat("a", 150_000)
-	schema := func(attr string) []byte {
+	xsdText := func(attr string) []byte {
 		return []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="T"><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType>
   <xs:element name="root" type="T" ` + attr + `/>
 </xs:schema>`)
 	}
 	for _, attr := range []string{`fixed="` + long + `"`, `default="` + long + `"`} {
-		if _, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTokenBytes: 1 << 20}, xsd.Bytes("literal.xsd", schema(attr))); err != nil {
+		if _, err := schema.Compile(schema.Options{MaxSchemaTokenBytes: 1 << 20}, []source.Source{source.Bytes("literal.xsd", xsdText(attr))}); err != nil {
 			t.Fatalf("%.12s: %v", attr, err)
 		}
-		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTokenBytes: 1 << 20, MaxSchemaPatternWork: 1_000}, xsd.Bytes("literal.xsd", schema(attr)))
-		requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, "MaxSchemaPatternWork")
+		_, err := schema.Compile(schema.Options{MaxSchemaTokenBytes: 1 << 20, MaxSchemaPatternWork: 1_000}, []source.Source{source.Bytes("literal.xsd", xsdText(attr))})
+		requireSchemaLimit(t, err, "MaxSchemaPatternWork")
 	}
 }
 
 func TestPatternWorkOptionsAcceptFullUnsignedRange(t *testing.T) {
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{
+	_, err := schema.Compile(schema.Options{
 		MaxSchemaPatternWork:      math.MaxUint64,
 		MaxSchemaTotalPatternWork: math.MaxUint64,
-	}, xsd.Bytes("pattern.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType></xs:element></xs:schema>`)))
+	}, []source.Source{source.Bytes("pattern.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType></xs:element></xs:schema>`))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -55,24 +56,24 @@ func TestMaxSchemaPatternWorkIsPerLiteral(t *testing.T) {
 	for _, r := range "abcde" {
 		enumerations.WriteString(`<xs:enumeration value="` + strings.Repeat(string(r), 1_000) + `"/>`)
 	}
-	schema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	xsdText := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Item"><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType>
   <xs:simpleType name="Items"><xs:list itemType="Item"/></xs:simpleType>
   <xs:simpleType name="T"><xs:restriction base="Items">` + enumerations.String() + `</xs:restriction></xs:simpleType>
   <xs:element name="root" type="T"/>
 </xs:schema>`)
-	if _, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: 2_000}, xsd.Bytes("enum.xsd", schema)); err != nil {
+	if _, err := schema.Compile(schema.Options{MaxSchemaPatternWork: 2_000}, []source.Source{source.Bytes("enum.xsd", xsdText)}); err != nil {
 		t.Fatalf("budget of one literal: %v", err)
 	}
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: 1_999}, xsd.Bytes("enum.xsd", schema))
-	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, "MaxSchemaPatternWork")
+	_, err := schema.Compile(schema.Options{MaxSchemaPatternWork: 1_999}, []source.Source{source.Bytes("enum.xsd", xsdText)})
+	requireSchemaLimit(t, err, "MaxSchemaPatternWork")
 	// The per-literal pair is unchanged under a large aggregate.
 	const large = 1 << 40
-	if _, err = xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: 2_000, MaxSchemaTotalPatternWork: large}, xsd.Bytes("enum.xsd", schema)); err != nil {
+	if _, err = schema.Compile(schema.Options{MaxSchemaPatternWork: 2_000, MaxSchemaTotalPatternWork: large}, []source.Source{source.Bytes("enum.xsd", xsdText)}); err != nil {
 		t.Fatalf("one literal per value under a large total: %v", err)
 	}
-	_, err = xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: 1_999, MaxSchemaTotalPatternWork: large}, xsd.Bytes("enum.xsd", schema))
-	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, "MaxSchemaPatternWork=1999")
+	_, err = schema.Compile(schema.Options{MaxSchemaPatternWork: 1_999, MaxSchemaTotalPatternWork: large}, []source.Source{source.Bytes("enum.xsd", xsdText)})
+	requireSchemaLimit(t, err, "MaxSchemaPatternWork=1999")
 }
 
 // Every compile-time evaluation is charged to the aggregate. Each of the five
@@ -83,7 +84,7 @@ func TestMaxSchemaTotalPatternWorkSumsLiterals(t *testing.T) {
 	for _, r := range "abcde" {
 		enumerations.WriteString(`<xs:enumeration value="` + strings.Repeat(string(r), 1_000) + `"/>`)
 	}
-	schema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	xsdText := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Item"><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType>
   <xs:simpleType name="Items"><xs:list itemType="Item"/></xs:simpleType>
   <xs:simpleType name="T"><xs:restriction base="Items">` + enumerations.String() + `</xs:restriction></xs:simpleType>
@@ -91,13 +92,13 @@ func TestMaxSchemaTotalPatternWorkSumsLiterals(t *testing.T) {
 </xs:schema>`)
 	const t1, evaluations = 2_000, 5
 	compile := func(total uint64) error {
-		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: t1, MaxSchemaTotalPatternWork: total}, xsd.Bytes("enum.xsd", schema))
+		_, err := schema.Compile(schema.Options{MaxSchemaPatternWork: t1, MaxSchemaTotalPatternWork: total}, []source.Source{source.Bytes("enum.xsd", xsdText)})
 		return err
 	}
 	if err := compile(t1 * evaluations); err != nil {
 		t.Fatalf("total of %d*T1: %v", evaluations, err)
 	}
-	requireDiagnostic(t, compile(t1*evaluations-1), xsderrors.CodeSchemaLimit, "MaxSchemaTotalPatternWork="+strconv.Itoa(t1*evaluations-1))
+	requireSchemaLimit(t, compile(t1*evaluations-1), "MaxSchemaTotalPatternWork="+strconv.Itoa(t1*evaluations-1))
 }
 
 // Default and fixed value constraints are evaluated once, and publication
@@ -118,19 +119,19 @@ func TestMaxSchemaTotalPatternWorkChargesValueConstraintsOnce(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			schema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+			xsdText := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="T"><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType>
   ` + tt.decls + `
 </xs:schema>`)
 			compile := func(total uint64) error {
-				_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTotalPatternWork: total}, xsd.Bytes("vc.xsd", schema))
+				_, err := schema.Compile(schema.Options{MaxSchemaTotalPatternWork: total}, []source.Source{source.Bytes("vc.xsd", xsdText)})
 				return err
 			}
 			w := tt.literals * cost
 			if err := compile(w); err != nil {
 				t.Fatalf("total W=%d: %v", w, err)
 			}
-			requireDiagnostic(t, compile(w-1), xsderrors.CodeSchemaLimit, "MaxSchemaTotalPatternWork="+strconv.FormatUint(w-1, 10))
+			requireSchemaLimit(t, compile(w-1), "MaxSchemaTotalPatternWork="+strconv.FormatUint(w-1, 10))
 		})
 	}
 }
@@ -141,21 +142,21 @@ func TestMaxSchemaPatternWorkFollowsDocumentedUnit(t *testing.T) {
 	for _, r := range "abcde" {
 		enumerations.WriteString(`<xs:enumeration value="x` + strings.Repeat(string(r), 1_000) + `"/>`)
 	}
-	schema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	xsdText := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Item"><xs:restriction base="xs:string"><xs:pattern value="x[a-z]+"/></xs:restriction></xs:simpleType>
   <xs:simpleType name="T"><xs:restriction base="Item">` + enumerations.String() + `</xs:restriction></xs:simpleType>
   <xs:element name="root" type="T"/>
 </xs:schema>`)
-	if _, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: 2_002}, xsd.Bytes("enum.xsd", schema)); err != nil {
+	if _, err := schema.Compile(schema.Options{MaxSchemaPatternWork: 2_002}, []source.Source{source.Bytes("enum.xsd", xsdText)}); err != nil {
 		t.Fatalf("budget of one literal: %v", err)
 	}
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternWork: 2_001}, xsd.Bytes("enum.xsd", schema))
-	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, "MaxSchemaPatternWork")
+	_, err := schema.Compile(schema.Options{MaxSchemaPatternWork: 2_001}, []source.Source{source.Bytes("enum.xsd", xsdText)})
+	requireSchemaLimit(t, err, "MaxSchemaPatternWork")
 }
 
-func compileTotal(t *testing.T, total uint64, schema string) error {
+func compileTotal(t *testing.T, total uint64, xsdText string) error {
 	t.Helper()
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaTotalPatternWork: total}, xsd.Bytes("total.xsd", []byte(schema)))
+	_, err := schema.Compile(schema.Options{MaxSchemaTotalPatternWork: total}, []source.Source{source.Bytes("total.xsd", []byte(xsdText))})
 	return err
 }
 
@@ -169,15 +170,15 @@ func TestMaxSchemaTotalPatternWorkSharedFixedAcrossUseSets(t *testing.T) {
 		for i := range n {
 			types.WriteString(`<xs:element name="e` + strconv.Itoa(i) + `"><xs:complexType><xs:attribute name="b` + strconv.Itoa(i) + `"/><xs:attributeGroup ref="g"/></xs:complexType></xs:element>`)
 		}
-		schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+		xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="T"><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType>
   <xs:attribute name="a" type="T" fixed="` + strings.Repeat("a", 1_000) + `"/>
   <xs:attributeGroup name="g"><xs:attribute ref="a"/></xs:attributeGroup>` + types.String() + `
 </xs:schema>`
-		if err := compileTotal(t, cost, schema); err != nil {
+		if err := compileTotal(t, cost, xsdText); err != nil {
 			t.Fatalf("N=%d total %d: %v", n, cost, err)
 		}
-		requireDiagnostic(t, compileTotal(t, cost-1, schema), xsderrors.CodeSchemaLimit, "MaxSchemaTotalPatternWork=1999")
+		requireSchemaLimit(t, compileTotal(t, cost-1, xsdText), "MaxSchemaTotalPatternWork=1999")
 	}
 }
 
@@ -185,15 +186,15 @@ func TestMaxSchemaTotalPatternWorkSharedFixedAcrossUseSets(t *testing.T) {
 func TestMaxSchemaTotalPatternWorkChargesFacetLiteralBaseCheck(t *testing.T) {
 	const cost = 2_000
 	literal := strings.Repeat("a", 1_000)
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="T"><xs:restriction base="xs:string"><xs:pattern value="[a-z]+"/></xs:restriction></xs:simpleType>
   <xs:simpleType name="U"><xs:restriction base="T"><xs:enumeration value="` + literal + `"/></xs:restriction></xs:simpleType>
   <xs:element name="root" type="U"/>
 </xs:schema>`
-	if err := compileTotal(t, cost, schema); err != nil {
+	if err := compileTotal(t, cost, xsdText); err != nil {
 		t.Fatalf("total %d: %v", cost, err)
 	}
-	requireDiagnostic(t, compileTotal(t, cost-1, schema), xsderrors.CodeSchemaLimit, "MaxSchemaTotalPatternWork=1999")
+	requireSchemaLimit(t, compileTotal(t, cost-1, xsdText), "MaxSchemaTotalPatternWork=1999")
 
 	// No pattern anywhere: nothing to charge.
 	noPattern := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -214,5 +215,5 @@ func TestMaxSchemaTotalPatternWorkChargesFacetLiteralBaseCheck(t *testing.T) {
 	if err := compileTotal(t, c, bound); err != nil {
 		t.Fatalf("total C=%d: %v", c, err)
 	}
-	requireDiagnostic(t, compileTotal(t, c-1, bound), xsderrors.CodeSchemaLimit, "MaxSchemaTotalPatternWork="+strconv.Itoa(c-1))
+	requireSchemaLimit(t, compileTotal(t, c-1, bound), "MaxSchemaTotalPatternWork="+strconv.Itoa(c-1))
 }

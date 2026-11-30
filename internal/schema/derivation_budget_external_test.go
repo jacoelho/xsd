@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -31,18 +32,18 @@ func TestDerivationBudgetExhaustionKeepsSchemaLimitDiagnostic(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			schema := xsd.Bytes("derivation.xsd", []byte(test.schema))
+			xsdText := source.Bytes("derivation.xsd", []byte(test.schema))
 			// Sweep failing phases without depending on an internal step count.
 			for limit := 1; limit <= 1024; limit++ {
-				engine, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: limit}, schema)
+				rt, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: limit}, []source.Source{xsdText})
 				if err == nil {
-					if engine == nil {
-						t.Fatal("successful compilation returned no engine")
+					if rt == nil {
+						t.Fatal("successful compilation returned no schema")
 					}
 					return
 				}
-				if engine != nil {
-					t.Fatal("failed compilation returned an engine")
+				if rt != nil {
+					t.Fatal("failed compilation returned a schema")
 				}
 				expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 				diagnostic, _ := errors.AsType[*xsderrors.Error](err)
@@ -65,20 +66,20 @@ func TestModelGroupDependencyBudgetPreservesReferenceLocation(t *testing.T) {
   <xs:element name="r" type="C"/>
 </xs:schema>`
 	const path = "model-group-work.xsd"
-	input := xsd.Bytes(path, []byte(schemaText))
-	var bounded *xsd.Engine
+	input := source.Bytes(path, []byte(schemaText))
+	var bounded *schema.Schema
 	located := false
 	for budget := 1; budget <= 1024; budget++ {
-		engine, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: budget}, input)
+		rt, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: budget}, []source.Source{input})
 		if err == nil {
-			if engine == nil {
-				t.Fatal("successful bounded compile returned no engine")
+			if rt == nil {
+				t.Fatal("successful bounded compile returned no schema")
 			}
-			bounded = engine
+			bounded = rt
 			break
 		}
-		if engine != nil {
-			t.Fatal("failed compile published an engine")
+		if rt != nil {
+			t.Fatal("failed compile published a schema")
 		}
 		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 		if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit {
@@ -89,29 +90,11 @@ func TestModelGroupDependencyBudgetPreservesReferenceLocation(t *testing.T) {
 		}
 	}
 	if bounded == nil || !located {
-		t.Fatalf("bounded compilation: engine=%v, reference-location failure=%v", bounded != nil, located)
+		t.Fatalf("bounded compilation: schema=%v, reference-location failure=%v", bounded != nil, located)
 	}
 }
 
 const xsNS = `xmlns:xs="http://www.w3.org/2001/XMLSchema"`
-
-// doublingGroups returns group declarations g0..gN where g0 holds one element
-// with minOccurs leafMin and every gi is a sequence of two references to
-// g(i-1) with minOccurs refMin, so gN holds 2^N element particles once its
-// references are expanded.
-func doublingGroups(n, leafMin, refMin int) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, `<xs:group name="g0"><xs:sequence><xs:element name="e" type="xs:string" minOccurs="%d"/></xs:sequence></xs:group>`, leafMin)
-	for i := 1; i <= n; i++ {
-		fmt.Fprintf(&b, `<xs:group name="g%d"><xs:sequence><xs:group ref="g%d" minOccurs="%d"/><xs:group ref="g%d" minOccurs="%d"/></xs:sequence></xs:group>`, i, i-1, refMin, i-1, refMin)
-	}
-	return b.String()
-}
-
-func doublingSchema(n, leafMin, refMin int) string {
-	return `<xs:schema ` + xsNS + `>` + doublingGroups(n, leafMin, refMin) +
-		fmt.Sprintf(`<xs:complexType name="T"><xs:group ref="g%d"/></xs:complexType><xs:element name="root" type="T"/></xs:schema>`, n)
-}
 
 func expectDependencyLimit(t *testing.T, err error) {
 	t.Helper()
@@ -149,29 +132,29 @@ func TestChoiceWithoutBranchesBesideWildcardsChargesEachPairRead(t *testing.T) {
 	}
 	b.WriteString(strings.Repeat(`<xs:choice/>`, choices))
 	b.WriteString(`</xs:choice></xs:complexType></xs:element></xs:schema>`)
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxContentModelAnalysisSteps: wildcards * choices}, xsd.Bytes("w.xsd", []byte(b.String())))
+	_, err := schema.Compile(schema.Options{MaxContentModelAnalysisSteps: wildcards * choices}, []source.Source{source.Bytes("w.xsd", []byte(b.String()))})
 	expectNamedLimit(t, err, "MaxContentModelAnalysisSteps")
 }
 
 func TestExpandedGroupReferencesAreChargedToAnalysisBudget(t *testing.T) {
 	const analysis = "MaxContentModelAnalysisSteps"
 	t.Run("doubling groups at small budget", func(t *testing.T) {
-		schema := doublingSchema(10, 1, 1)
-		if _, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("d.xsd", []byte(schema))); err != nil {
+		xsdText := doublingSchema(10, 1, 1)
+		if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("d.xsd", []byte(xsdText))}); err != nil {
 			t.Fatalf("N=10 at default: %v", err)
 		}
-		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxContentModelAnalysisSteps: 1000}, xsd.Bytes("d.xsd", []byte(schema)))
+		_, err := schema.Compile(schema.Options{MaxContentModelAnalysisSteps: 1000}, []source.Source{source.Bytes("d.xsd", []byte(xsdText))})
 		expectNamedLimit(t, err, analysis)
 	})
 	t.Run("fan-out charges each reference once", func(t *testing.T) {
 		// One reference to g12 (4,096 elements) compiles in about 75,000
 		// steps, two need about 107,500, and charging the expansion of one
 		// reference twice needs about 111,500.
-		opts := xsd.CompileOptions{MaxContentModelAnalysisSteps: 90_000}
-		if _, err := xsd.CompileWithOptions(opts, xsd.Bytes("f.xsd", []byte(fanOutSchema(12, 1)))); err != nil {
+		opts := schema.Options{MaxContentModelAnalysisSteps: 90_000}
+		if _, err := schema.Compile(opts, []source.Source{source.Bytes("f.xsd", []byte(fanOutSchema(12, 1)))}); err != nil {
 			t.Fatalf("one reference: %v", err)
 		}
-		_, err := xsd.CompileWithOptions(opts, xsd.Bytes("f.xsd", []byte(fanOutSchema(12, 2))))
+		_, err := schema.Compile(opts, []source.Source{source.Bytes("f.xsd", []byte(fanOutSchema(12, 2)))})
 		expectNamedLimit(t, err, analysis)
 	})
 }
@@ -179,7 +162,7 @@ func TestExpandedGroupReferencesAreChargedToAnalysisBudget(t *testing.T) {
 func TestOnlyExtensionsWithEffectiveContentChargeTheirOwnContentModel(t *testing.T) {
 	t.Parallel()
 	const extensions = 50
-	schema := func(baseMixed bool, extension string) string {
+	xsdText := func(baseMixed bool, extension string) string {
 		s := fmt.Sprintf(`<xs:schema `+xsNS+`><xs:complexType name="base" mixed="%t"><xs:sequence>`, baseMixed)
 		for i := range 30 {
 			s += fmt.Sprintf(`<xs:element name="e%d" minOccurs="0"/>`, i)
@@ -190,7 +173,7 @@ func TestOnlyExtensionsWithEffectiveContentChargeTheirOwnContentModel(t *testing
 		}
 		return s + `</xs:schema>`
 	}
-	opts := xsd.CompileOptions{MaxContentModelAnalysisSteps: 50_000}
+	opts := schema.Options{MaxContentModelAnalysisSteps: 50_000}
 	for _, test := range []struct {
 		name      string
 		baseMixed bool
@@ -206,7 +189,7 @@ func TestOnlyExtensionsWithEffectiveContentChargeTheirOwnContentModel(t *testing
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.CompileWithOptions(opts, xsd.Bytes("ext.xsd", []byte(schema(test.baseMixed, test.extension))))
+			_, err := schema.Compile(opts, []source.Source{source.Bytes("ext.xsd", []byte(xsdText(test.baseMixed, test.extension)))})
 			if !test.ownModel {
 				if err != nil {
 					t.Fatalf("%d extensions: %v", extensions, err)
@@ -236,12 +219,12 @@ func TestRetainedAttributeUsesAreChargedToDependencyBudget(t *testing.T) {
 	}
 	extensions += `<xs:element name="root" type="base"/></xs:schema>`
 	viaGroup += `<xs:element name="root" type="d0"/></xs:schema>`
-	for name, schema := range map[string]string{"extensions": extensions, "attribute group": viaGroup} {
+	for name, xsdText := range map[string]string{"extensions": extensions, "attribute group": viaGroup} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: 5000}, xsd.Bytes("uses.xsd", []byte(schema)))
+			_, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: 5000}, []source.Source{source.Bytes("uses.xsd", []byte(xsdText))})
 			expectDependencyLimit(t, err)
-			if _, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: 100000}, xsd.Bytes("uses.xsd", []byte(schema))); err != nil {
+			if _, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: 100000}, []source.Source{source.Bytes("uses.xsd", []byte(xsdText))}); err != nil {
 				t.Fatalf("budget 100000: %v", err)
 			}
 		})
@@ -262,10 +245,10 @@ func TestRetainedWildcardNamespacesAreChargedToDependencyBudget(t *testing.T) {
 			i, i-1, strings.Join(ns, " "))
 	}
 	b.WriteString(`<xs:element name="root" type="t50"/></xs:schema>`)
-	schema := b.String()
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: 50000}, xsd.Bytes("ns.xsd", []byte(schema)))
+	xsdText := b.String()
+	_, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: 50000}, []source.Source{source.Bytes("ns.xsd", []byte(xsdText))})
 	expectDependencyLimit(t, err)
-	if _, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("ns.xsd", []byte(schema))); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("ns.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("default budget: %v", err)
 	}
 }
@@ -321,33 +304,33 @@ func TestDependencyBudgetFailuresNameTheirDocument(t *testing.T) {
 <xs:include schemaLocation="part.xsd"/>
 <xs:element name="root" type="t6"/>
 </xs:schema>`
-	partSource := xsd.Bytes("main.xsd", []byte(main)).WithResolver(xsd.ResolverFunc(func(_, location string) (xsd.SchemaSource, error) {
+	partSource := source.Bytes("main.xsd", []byte(main)).WithResolver(source.Resolver(func(_, location string) (source.Source, error) {
 		if location != "part.xsd" {
-			return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
+			return source.Source{}, xsderrors.ErrSchemaNotFound
 		}
-		return xsd.Bytes("part.xsd", []byte(schemaDocumentText(elementChain))), nil
+		return source.Bytes("part.xsd", []byte(schemaDocumentText(elementChain))), nil
 	}))
 	for _, fixture := range []struct {
 		name   string
-		source xsd.SchemaSource
+		source source.Source
 		paths  []string
 	}{
-		{"element chain", xsd.Bytes("a.xsd", []byte(schemaDocumentText(elementChain+`<xs:element name="root" type="t6"/>`))), []string{"a.xsd"}},
-		{"attribute chain", xsd.Bytes("b.xsd", []byte(schemaDocumentText(attributeChain+`<xs:element name="root" type="t6"/>`))), []string{"b.xsd"}},
-		{"wildcards", xsd.Bytes("c.xsd", []byte(schemaDocumentText(wildcards+`<xs:element name="root" type="w"/>`))), []string{"c.xsd"}},
-		{"all scopes", xsd.Bytes("d.xsd", []byte(schemaDocumentText(allScopes))), []string{"d.xsd"}},
+		{"element chain", source.Bytes("a.xsd", []byte(schemaDocumentText(elementChain+`<xs:element name="root" type="t6"/>`))), []string{"a.xsd"}},
+		{"attribute chain", source.Bytes("b.xsd", []byte(schemaDocumentText(attributeChain+`<xs:element name="root" type="t6"/>`))), []string{"b.xsd"}},
+		{"wildcards", source.Bytes("c.xsd", []byte(schemaDocumentText(wildcards+`<xs:element name="root" type="w"/>`))), []string{"c.xsd"}},
+		{"all scopes", source.Bytes("d.xsd", []byte(schemaDocumentText(allScopes))), []string{"d.xsd"}},
 		{"include set", partSource, []string{"main.xsd", "part.xsd"}},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			t.Parallel()
-			if _, err := xsd.Compile(fixture.source); err != nil {
+			if _, err := schema.Compile(schema.Options{}, []source.Source{fixture.source}); err != nil {
 				t.Fatalf("fixture does not compile at the default limits: %v", err)
 			}
 			for limit := 1; ; limit++ {
 				if limit > 5000 {
 					t.Fatal("fixture never compiled within the dependency budget")
 				}
-				_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: limit}, fixture.source)
+				_, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: limit}, []source.Source{fixture.source})
 				if err == nil {
 					return
 				}
@@ -419,13 +402,13 @@ func TestDependencyBudgetFailureNamesTheFailingDocument(t *testing.T) {
 	for _, test := range rows {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			input := xsd.Bytes("main.xsd", []byte(test.main)).WithResolver(xsd.ResolverFunc(func(_, location string) (xsd.SchemaSource, error) {
+			input := source.Bytes("main.xsd", []byte(test.main)).WithResolver(source.Resolver(func(_, location string) (source.Source, error) {
 				if location != "part.xsd" {
-					return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
+					return source.Source{}, xsderrors.ErrSchemaNotFound
 				}
-				return xsd.Bytes("part.xsd", []byte(test.part)), nil
+				return source.Bytes("part.xsd", []byte(test.part)), nil
 			}))
-			_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaDependencySteps: limit}, input)
+			_, err := schema.Compile(schema.Options{MaxSchemaDependencySteps: limit}, []source.Source{input})
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 				t.Fatalf("error = %v, want schema-limit diagnostic", err)
@@ -451,24 +434,24 @@ func TestSetWideAndPlanningLimitFailuresAreLocated(t *testing.T) {
 	main := `<xs:schema ` + xsNS + `><xs:include schemaLocation="0dep.xsd"/><xs:include schemaLocation="zz.xsd"/></xs:schema>`
 	tests := []struct {
 		name     string
-		opts     xsd.CompileOptions
+		opts     schema.Options
 		wantPath string
 	}{
-		{"substitution closure", xsd.CompileOptions{MaxSubstitutionClosureEntries: 1}, "main.xsd"},
-		{"references", xsd.CompileOptions{MaxSchemaReferences: 1}, "main.xsd"},
-		{"target contexts", xsd.CompileOptions{MaxSchemaTargetContexts: 1}, ""},
+		{"substitution closure", schema.Options{MaxSubstitutionClosureEntries: 1}, "main.xsd"},
+		{"references", schema.Options{MaxSchemaReferences: 1}, "main.xsd"},
+		{"target contexts", schema.Options{MaxSchemaTargetContexts: 1}, ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			input := xsd.Bytes("main.xsd", []byte(main)).WithResolver(xsd.ResolverFunc(func(_, location string) (xsd.SchemaSource, error) {
+			input := source.Bytes("main.xsd", []byte(main)).WithResolver(source.Resolver(func(_, location string) (source.Source, error) {
 				part, ok := parts[location]
 				if !ok {
-					return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
+					return source.Source{}, xsderrors.ErrSchemaNotFound
 				}
-				return xsd.Bytes(location, []byte(part)), nil
+				return source.Bytes(location, []byte(part)), nil
 			}))
-			_, err := xsd.CompileWithOptions(test.opts, input)
+			_, err := schema.Compile(test.opts, []source.Source{input})
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 				t.Fatalf("error = %v, want schema-limit diagnostic", err)

@@ -1,39 +1,40 @@
-package xsd_test
+package schema_test
 
 import (
 	"runtime"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 )
 
 func enumeratedPatternSchema(pattern string, literals int) string {
-	var schema strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	var xsdText strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="base"><xs:restriction base="xs:string">
     <xs:pattern value="` + pattern + `"/>
   </xs:restriction></xs:simpleType>
   <xs:simpleType name="enumerated"><xs:restriction base="base">
 `)
 	for literal := range literals {
-		schema.WriteString(`    <xs:enumeration value="`)
+		xsdText.WriteString(`    <xs:enumeration value="`)
 		for bit := range 11 {
-			schema.WriteByte("ab"[literal>>bit&1])
+			xsdText.WriteByte("ab"[literal>>bit&1])
 		}
-		schema.WriteString("\"/>\n")
+		xsdText.WriteString("\"/>\n")
 	}
-	schema.WriteString(`  </xs:restriction></xs:simpleType>
+	xsdText.WriteString(`  </xs:restriction></xs:simpleType>
   <xs:element name="root" type="enumerated"/>
 </xs:schema>`)
-	return schema.String()
+	return xsdText.String()
 }
 
-func compileAllocatedBytes(t *testing.T, schema string) uint64 {
+func compileAllocatedBytes(t *testing.T, xsdText string) uint64 {
 	t.Helper()
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	if _, err := xsd.Compile(xsd.Bytes("literals.xsd", []byte(schema))); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("literals.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 	runtime.ReadMemStats(&after)

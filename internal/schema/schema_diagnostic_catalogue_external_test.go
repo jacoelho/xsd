@@ -1,11 +1,8 @@
-package xsd_test
+package schema_test
 
-import "github.com/jacoelho/xsd/xsderrors"
-
-// The catalogue of single schema-document violations. Each entry's tier and
-// stage is transcribed from the schema document diagnostics contract in
-// ARCHITECTURE.md (internal/schema), never from compiler output; its code and
-// message fragment only identify which violation the compiler reported.
+import (
+	"github.com/jacoelho/xsd/xsderrors"
+)
 
 // knownSchemaDiagnosticOrderGaps names the catalogue entries the compiler
 // decides later than the contract declares, with the reason each stays open.

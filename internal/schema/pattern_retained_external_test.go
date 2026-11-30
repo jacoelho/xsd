@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -24,8 +25,8 @@ func patternsSchema(patterns ...string) []byte {
 	return []byte(b.String())
 }
 
-func patternsSource(patterns ...string) xsd.SchemaSource {
-	return xsd.Bytes("p.xsd", patternsSchema(patterns...))
+func patternsSource(patterns ...string) source.Source {
+	return source.Bytes("p.xsd", patternsSchema(patterns...))
 }
 
 // leastCompilingLimit returns the smallest limit from 1 to limit under which
@@ -48,14 +49,14 @@ func leastCompilingLimit[T int | int64](t *testing.T, limit T, compile func(T) e
 	return lo
 }
 
-func compileRetained(limit int64, sources ...xsd.SchemaSource) error {
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaPatternRetainedBytes: limit}, sources...)
+func compileRetained(limit int64, sources ...source.Source) error {
+	_, err := schema.Compile(schema.Options{MaxSchemaPatternRetainedBytes: limit}, sources)
 	return err
 }
 
 // retainedThreshold returns the smallest MaxSchemaPatternRetainedBytes under
 // which the sources compile.
-func retainedThreshold(t *testing.T, sources ...xsd.SchemaSource) int64 {
+func retainedThreshold(t *testing.T, sources ...source.Source) int64 {
 	t.Helper()
 	return leastCompilingLimit(t, defaultPatternRetainedBytes, func(limit int64) error {
 		return compileRetained(limit, sources...)
@@ -64,7 +65,7 @@ func retainedThreshold(t *testing.T, sources ...xsd.SchemaSource) int64 {
 
 func requireRetainedLimit(t *testing.T, err error, limit int64) {
 	t.Helper()
-	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, fmt.Sprintf("MaxSchemaPatternRetainedBytes=%d exceeded", limit))
+	requireSchemaLimit(t, err, fmt.Sprintf("MaxSchemaPatternRetainedBytes=%d exceeded", limit))
 }
 
 func TestPatternRetainedBytesAreAdditive(t *testing.T) {
@@ -105,13 +106,13 @@ func TestPatternRetainedBytesChargeIdenticalTextOnce(t *testing.T) {
 <xs:include schemaLocation="inc.xsd"/>
 <xs:simpleType name="Own"><xs:restriction base="xs:string"><xs:pattern value="` + p1 + `"/></xs:restriction></xs:simpleType>
 </xs:schema>`)
-		source := xsd.Bytes("root.xsd", root).WithResolver(xsd.ResolverFunc(func(_, location string) (xsd.SchemaSource, error) {
-			return xsd.Bytes(location, included), nil
+		src := source.Bytes("root.xsd", root).WithResolver(source.Resolver(func(_, location string) (source.Source, error) {
+			return source.Bytes(location, included), nil
 		}))
-		if err := compileRetained(s1, source); err != nil {
+		if err := compileRetained(s1, src); err != nil {
 			t.Fatalf("at S1=%d: %v", s1, err)
 		}
-		requireRetainedLimit(t, compileRetained(s1-1, source), s1-1)
+		requireRetainedLimit(t, compileRetained(s1-1, src), s1-1)
 	})
 	t.Run("distinct text", func(t *testing.T) {
 		distinct := patternsSource(p1, p2)
@@ -125,12 +126,12 @@ func TestPatternRetainedBytesChargeIdenticalTextOnce(t *testing.T) {
 func TestPatternRetainedBreachIsReportedAtTheFacetStartTag(t *testing.T) {
 	const p1, p2 = "(ab|c){1,200}", "(ab|d){1,200}"
 	s1 := retainedThreshold(t, patternsSource(p1))
-	schema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	xsdText := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 <xs:element name="first" type="missing"/>
 <xs:simpleType name="A"><xs:restriction base="xs:string"><xs:pattern value="` + p1 + `"/></xs:restriction></xs:simpleType>
 <xs:simpleType name="B"><xs:restriction base="xs:string"><xs:pattern value="` + p2 + `"/></xs:restriction></xs:simpleType>
 </xs:schema>`)
-	err := compileRetained(s1, xsd.Bytes("p.xsd", schema))
+	err := compileRetained(s1, source.Bytes("p.xsd", xsdText))
 	requireRetainedLimit(t, err, s1)
 	if d, ok := errors.AsType[*xsderrors.Error](err); !ok || d.Line() != 4 || d.Column() != 58 {
 		t.Fatalf("error = %v, want the second pattern's start tag at 4:58, before the unresolved type at 2:1", err)
@@ -139,7 +140,7 @@ func TestPatternRetainedBreachIsReportedAtTheFacetStartTag(t *testing.T) {
 
 func TestInheritedPatternsAreNotRecharged(t *testing.T) {
 	const p1, p2 = "(ab|c){1,200}", "(ab|d){1,200}"
-	schema := func(extra string) xsd.SchemaSource {
+	xsdText := func(extra string) source.Source {
 		var b strings.Builder
 		b.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
 		fmt.Fprintf(&b, `<xs:simpleType name="Base"><xs:restriction base="xs:string"><xs:pattern value="%s"/></xs:restriction></xs:simpleType>`, p1)
@@ -150,14 +151,14 @@ func TestInheritedPatternsAreNotRecharged(t *testing.T) {
 			fmt.Fprintf(&b, `<xs:simpleType name="Extra"><xs:restriction base="Base"><xs:pattern value="%s"/></xs:restriction></xs:simpleType>`, extra)
 		}
 		b.WriteString(`</xs:schema>`)
-		return xsd.Bytes("p.xsd", []byte(b.String()))
+		return source.Bytes("p.xsd", []byte(b.String()))
 	}
 	s1 := retainedThreshold(t, patternsSource(p1))
 	s2 := retainedThreshold(t, patternsSource(p2))
-	if got := retainedThreshold(t, schema("")); got != s1 {
+	if got := retainedThreshold(t, xsdText("")); got != s1 {
 		t.Fatalf("50 derived types need %d, want S1=%d", got, s1)
 	}
-	if got := retainedThreshold(t, schema(p2)); got != s1+s2 {
+	if got := retainedThreshold(t, xsdText(p2)); got != s1+s2 {
 		t.Fatalf("one extra distinct pattern needs %d, want S1+S2=%d", got, s1+s2)
 	}
 }
@@ -170,7 +171,7 @@ func distinctPattern(i int) string {
 }
 
 func TestPatternRetainedBytesDefaultRejects(t *testing.T) {
-	src := func(from, to int) xsd.SchemaSource {
+	src := func(from, to int) source.Source {
 		patterns := make([]string, 0, to-from)
 		for i := from; i < to; i++ {
 			patterns = append(patterns, distinctPattern(i))
@@ -182,14 +183,14 @@ func TestPatternRetainedBytesDefaultRejects(t *testing.T) {
 	if n < 2 || n > 1000 {
 		t.Fatalf("n = %d patterns fit under the default; adjust the pattern size", n)
 	}
-	if _, err := xsd.Compile(src(0, n-1)); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{src(0, n-1)}); err != nil {
 		t.Fatalf("%d patterns: %v", n-1, err)
 	}
-	_, err := xsd.Compile(src(0, n+1))
+	_, err := schema.Compile(schema.Options{}, []source.Source{src(0, n+1)})
 	requireRetainedLimit(t, err, defaultPatternRetainedBytes)
 }
 
 func TestNegativePatternRetainedBytesIsRejected(t *testing.T) {
 	err := compileRetained(-1, patternsSource("a"))
-	requireDiagnostic(t, err, xsderrors.CodeSchemaLimit, "MaxSchemaPatternRetainedBytes")
+	requireSchemaLimit(t, err, "MaxSchemaPatternRetainedBytes")
 }

@@ -1,12 +1,12 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 )
 
 func TestNamespaceAttributeSourceResolution(t *testing.T) {
@@ -27,16 +27,16 @@ func TestNamespaceAttributeSourceResolution(t *testing.T) {
   <xs:import namespace="%s" schemaLocation="%s"/>
   <xs:element name="root"><xs:complexType><xs:attribute ref="%s:%s"/></xs:complexType></xs:element>
 </xs:schema>`, ns.prefix, ns.uri, ns.uri, location, ns.prefix, ns.attribute)
-			dependency := xsd.Bytes("attributes.xsd", []byte(declarations))
+			dependency := source.Bytes("attributes.xsd", []byte(declarations))
 			calls := 0
-			root := xsd.Bytes("schema.xsd", []byte(principal)).WithResolver(xsd.ResolverFunc(func(base, reference string) (xsd.SchemaSource, error) {
+			root := source.Bytes("schema.xsd", []byte(principal)).WithResolver(source.Resolver(func(base, reference string) (source.Source, error) {
 				calls++
 				if base != "schema.xsd" || reference != location {
 					t.Fatalf("ResolveSchema(%q, %q), want schema.xsd and %s", base, reference, location)
 				}
 				return dependency, nil
 			}))
-			engine, err := xsd.Compile(root)
+			rt, err := schema.Compile(schema.Options{}, []source.Source{root})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -52,7 +52,7 @@ func TestNamespaceAttributeSourceResolution(t *testing.T) {
 				{" " + ns.valid + " ", true},
 			} {
 				doc := fmt.Sprintf(`<root xmlns:%s="%s" %s:%s="%s"/>`, ns.prefix, ns.uri, ns.prefix, ns.attribute, instance.value)
-				if err := engine.Validate(strings.NewReader(doc)); (err == nil) != instance.valid {
+				if err := validateWithRuntime(rt, doc); (err == nil) != instance.valid {
 					t.Errorf("Validate(%s) = %v, want valid=%v", doc, err, instance.valid)
 				}
 			}
@@ -67,10 +67,10 @@ func TestNamespaceAttributeResolverFailure(t *testing.T) {
 			principal := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:import namespace="%s" schemaLocation="attributes.xsd"/>
 </xs:schema>`, namespace)
-			root := xsd.Bytes("schema.xsd", []byte(principal)).WithResolver(xsd.ResolverFunc(func(_, _ string) (xsd.SchemaSource, error) {
-				return xsd.SchemaSource{}, failure
+			root := source.Bytes("schema.xsd", []byte(principal)).WithResolver(source.Resolver(func(_, _ string) (source.Source, error) {
+				return source.Source{}, failure
 			}))
-			if _, err := xsd.Compile(root); !errors.Is(err, failure) {
+			if _, err := schema.Compile(schema.Options{}, []source.Source{root}); !errors.Is(err, failure) {
 				t.Fatalf("Compile() = %v, want resolver failure", err)
 			}
 		})

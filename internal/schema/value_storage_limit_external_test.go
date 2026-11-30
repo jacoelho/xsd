@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -26,8 +27,8 @@ func minInclusiveChain(depth int) []byte {
 func TestCompileValueStorageLimitNamesOptions(t *testing.T) {
 	t.Parallel()
 
-	reduced := xsd.CompileOptions{MaxSchemaTotalBytes: 128 << 10, MaxSchemaInstantiatedNodes: 4000}
-	_, err := xsd.CompileWithOptions(reduced, xsd.Bytes("chain.xsd", minInclusiveChain(600)))
+	reduced := schema.Options{MaxSchemaTotalBytes: 128 << 10, MaxSchemaInstantiatedNodes: 4000}
+	_, err := schema.Compile(reduced, []source.Source{source.Bytes("chain.xsd", minInclusiveChain(600))})
 	var xerr *xsderrors.Error
 	if !errors.As(err, &xerr) || xerr.Code() != xsderrors.CodeSchemaLimit {
 		t.Fatalf("600-deep chain under reduced options = %v, want schema.limit", err)
@@ -35,10 +36,10 @@ func TestCompileValueStorageLimitNamesOptions(t *testing.T) {
 	if !strings.Contains(err.Error(), "MaxSchemaTotalBytes") || !strings.Contains(err.Error(), "MaxSchemaInstantiatedNodes") {
 		t.Fatalf("error %q does not name the options sizing the value budget", err)
 	}
-	if _, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("chain.xsd", minInclusiveChain(600))); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("chain.xsd", minInclusiveChain(600))}); err != nil {
 		t.Fatalf("600-deep chain under default options = %v", err)
 	}
-	if _, err := xsd.CompileWithOptions(reduced, xsd.Bytes("chain.xsd", minInclusiveChain(50))); err != nil {
+	if _, err := schema.Compile(reduced, []source.Source{source.Bytes("chain.xsd", minInclusiveChain(50))}); err != nil {
 		t.Fatalf("50-deep chain under reduced options = %v", err)
 	}
 }

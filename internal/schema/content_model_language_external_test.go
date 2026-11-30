@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -13,7 +13,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -559,7 +561,7 @@ func (model *oracleModel) instanceWords(alphabet []oracleName, live map[string]b
 	return words
 }
 
-func (model *oracleModel) schema() string {
+func (model *oracleModel) xsdText() string {
 	var groups, doc strings.Builder
 	defined := map[int]bool{}
 	var render func(*strings.Builder, *oracleParticle)
@@ -797,34 +799,34 @@ type oracleTally struct {
 
 func checkContentModelLanguage(t *testing.T, model *oracleModel, rng *rand.Rand, tally *oracleTally) {
 	t.Helper()
-	schema := model.schema()
+	xsdText := model.xsdText()
 	alphabet := model.alphabet()
 	witness, complete := model.ambiguity(append(slices.Clip(alphabet), model.emptyChoiceItems()...), oracleConfigurations)
 	if !complete {
-		t.Fatalf("the reference model reaches more than %d configurations\nschema: %s", oracleConfigurations, schema)
+		t.Fatalf("the reference model reaches more than %d configurations\nschema: %s", oracleConfigurations, xsdText)
 	}
-	engine, err := xsd.Compile(xsd.Bytes("model.xsd", []byte(schema)))
+	rt, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("model.xsd", []byte(xsdText))})
 	if err != nil {
 		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 		if !ok || diagnostic.Code() != xsderrors.CodeSchemaContentModel || !strings.Contains(diagnostic.Message(), "UPA violation") {
-			t.Fatalf("Compile() error = %v, want nil or a %s UPA violation\nschema: %s", err, xsderrors.CodeSchemaContentModel, schema)
+			t.Fatalf("Compile() error = %v, want nil or a %s UPA violation\nschema: %s", err, xsderrors.CodeSchemaContentModel, xsdText)
 		}
 		tally.rejected.Add(1)
 		if witness == nil {
-			t.Fatalf("Compile() rejected the content model, but no prefix of a word of the model ends in an item two particles can consume\nerror: %v\nschema: %s", err, schema)
+			t.Fatalf("Compile() rejected the content model, but no prefix of a word of the model ends in an item two particles can consume\nerror: %v\nschema: %s", err, xsdText)
 		}
 		return
 	}
 	if witness != nil {
-		t.Fatalf("Compile() accepted a content model in which two particles can consume the last item of %v\nschema: %s", witness, schema)
+		t.Fatalf("Compile() accepted a content model in which two particles can consume the last item of %v\nschema: %s", witness, xsdText)
 	}
-	session, err := engine.NewSession(xsd.ValidateOptions{})
+	session, err := validate.NewSessionPool(rt).NewSession(validate.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	live, complete := model.liveConfigurations(alphabet, oracleConfigurations)
 	if !complete {
-		t.Fatalf("words over the instance alphabet reach more than %d configurations\nschema: %s", oracleConfigurations, schema)
+		t.Fatalf("words over the instance alphabet reach more than %d configurations\nschema: %s", oracleConfigurations, xsdText)
 	}
 	words := model.instanceWords(alphabet, live, rng)
 	tally.accepted.Add(1)
@@ -835,12 +837,12 @@ func checkContentModelLanguage(t *testing.T, model *oracleModel, rng *rand.Rand,
 		err := session.Validate(strings.NewReader(instance))
 		if want {
 			if err != nil {
-				t.Fatalf("Validate() = %v, want valid\nschema: %s\ninstance: %s", err, schema, instance)
+				t.Fatalf("Validate() = %v, want valid\nschema: %s\ninstance: %s", err, xsdText, instance)
 			}
 			continue
 		}
 		if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic.Category() != xsderrors.CategoryValidation {
-			t.Fatalf("Validate() = %v, want a %s diagnostic\nschema: %s\ninstance: %s", err, xsderrors.CategoryValidation, schema, instance)
+			t.Fatalf("Validate() = %v, want a %s diagnostic\nschema: %s\ninstance: %s", err, xsderrors.CategoryValidation, xsdText, instance)
 		}
 	}
 }

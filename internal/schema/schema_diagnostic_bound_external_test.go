@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -6,7 +6,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -79,10 +80,10 @@ func TestSchemaDiagnosticsBoundHostileText(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			failing := xsd.ResolverFunc(func(base, location string) (xsd.SchemaSource, error) {
-				return xsd.SchemaSource{}, errors.New("unavailable")
+			failing := source.Resolver(func(base, location string) (source.Source, error) {
+				return source.Source{}, errors.New("unavailable")
 			})
-			_, err := xsd.Compile(xsd.Bytes("s.xsd", []byte(tt.schema)).WithResolver(failing))
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("s.xsd", []byte(tt.schema)).WithResolver(failing)})
 			if err == nil {
 				t.Fatal("hostile schema compiled")
 			}

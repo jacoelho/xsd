@@ -1,11 +1,12 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -17,7 +18,7 @@ func TestXMLDeclarationDiagnosticsBoundHostileText(t *testing.T) {
 	// 128-byte value bound, escaped up to 4x, plus fixed message text.
 	const maxMessage = 1024
 	const schemaText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"/></xs:schema>`
-	engine, err := xsd.Compile(xsd.Bytes("s.xsd", []byte(schemaText)))
+	rt, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("s.xsd", []byte(schemaText))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,11 +61,11 @@ func TestXMLDeclarationDiagnosticsBoundHostileText(t *testing.T) {
 				}
 			}
 			t.Run("instance", func(t *testing.T) {
-				err := engine.Validate(strings.NewReader(`<?xml ` + tt.decl + `?><r/>`))
+				err := validateWithRuntime(rt, `<?xml `+tt.decl+`?><r/>`)
 				check(t, err, tt.instance)
 			})
 			t.Run("schema", func(t *testing.T) {
-				_, err := xsd.Compile(xsd.Bytes("h.xsd", []byte(`<?xml `+tt.decl+`?>`+schemaText)))
+				_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("h.xsd", []byte(`<?xml `+tt.decl+`?>`+schemaText))})
 				check(t, err, tt.schema)
 			})
 		})

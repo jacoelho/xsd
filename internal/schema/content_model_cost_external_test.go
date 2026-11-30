@@ -1,4 +1,4 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -20,13 +21,13 @@ const oracleCostCeiling = 1 << 22
 
 type oracleCostLimit struct {
 	name, names string
-	set         func(*xsd.CompileOptions, int)
+	set         func(*schema.Options, int)
 }
 
 var oracleCostLimits = []oracleCostLimit{
-	{name: "MaxContentModelStates", names: "content model DFA state limit", set: func(o *xsd.CompileOptions, n int) { o.MaxContentModelStates = n }},
-	{name: "MaxContentModelAnalysisSteps", names: "MaxContentModelAnalysisSteps", set: func(o *xsd.CompileOptions, n int) { o.MaxContentModelAnalysisSteps = n }},
-	{name: "MaxSchemaDependencySteps", names: "MaxSchemaDependencySteps", set: func(o *xsd.CompileOptions, n int) { o.MaxSchemaDependencySteps = n }},
+	{name: "MaxContentModelStates", names: "content model DFA state limit", set: func(o *schema.Options, n int) { o.MaxContentModelStates = n }},
+	{name: "MaxContentModelAnalysisSteps", names: "MaxContentModelAnalysisSteps", set: func(o *schema.Options, n int) { o.MaxContentModelAnalysisSteps = n }},
+	{name: "MaxSchemaDependencySteps", names: "MaxSchemaDependencySteps", set: func(o *schema.Options, n int) { o.MaxSchemaDependencySteps = n }},
 }
 
 func TestChoiceWithoutBranchesCostsNoMoreThanItsElementTwin(t *testing.T) {
@@ -42,7 +43,7 @@ func TestChoiceWithoutBranchesCostsNoMoreThanItsElementTwin(t *testing.T) {
 			for {
 				model := generator.model()
 				if twin, ok := elementTwin(model); ok {
-					checkCostNoMoreThanTwin(t, model.schema(), twin.schema())
+					checkCostNoMoreThanTwin(t, model.xsdText(), twin.xsdText())
 					return
 				}
 			}
@@ -78,15 +79,15 @@ func elementTwin(model *oracleModel) (*oracleModel, bool) {
 
 func checkCostNoMoreThanTwin(t *testing.T, empty, twin string) {
 	t.Helper()
-	ample := xsd.CompileOptions{MaxContentModelStates: oracleCostCeiling, MaxContentModelAnalysisSteps: oracleCostCeiling, MaxSchemaDependencySteps: oracleCostCeiling}
-	if _, err := xsd.CompileWithOptions(ample, xsd.Bytes("twin.xsd", []byte(twin))); err != nil {
+	ample := schema.Options{MaxContentModelStates: oracleCostCeiling, MaxContentModelAnalysisSteps: oracleCostCeiling, MaxSchemaDependencySteps: oracleCostCeiling}
+	if _, err := schema.Compile(ample, []source.Source{source.Bytes("twin.xsd", []byte(twin))}); err != nil {
 		t.Skipf("the twin does not compile within %d of each limit: %v", oracleCostCeiling, err)
 	}
 	for _, limit := range oracleCostLimits {
 		least := leastLimit(t, twin, ample, limit)
 		opts := ample
 		limit.set(&opts, least)
-		if _, err := xsd.CompileWithOptions(opts, xsd.Bytes("empty.xsd", []byte(empty))); err != nil {
+		if _, err := schema.Compile(opts, []source.Source{source.Bytes("empty.xsd", []byte(empty))}); err != nil {
 			t.Fatalf("with %s %d, where the element twin compiles: %v\nschema: %s\ntwin: %s", limit.name, least, err, empty, twin)
 		}
 	}
@@ -95,24 +96,24 @@ func checkCostNoMoreThanTwin(t *testing.T, empty, twin string) {
 // leastLimit returns the least value of limit at which schema compiles, with
 // the other limits at ample. It doubles a bound until schema compiles, then
 // bisects below it.
-func leastLimit(t *testing.T, schema string, ample xsd.CompileOptions, limit oracleCostLimit) int {
+func leastLimit(t *testing.T, xsdText string, ample schema.Options, limit oracleCostLimit) int {
 	t.Helper()
 	compiles := func(n int) bool {
 		opts := ample
 		limit.set(&opts, n)
-		_, err := xsd.CompileWithOptions(opts, xsd.Bytes("twin.xsd", []byte(schema)))
+		_, err := schema.Compile(opts, []source.Source{source.Bytes("twin.xsd", []byte(xsdText))})
 		if err == nil {
 			return true
 		}
 		if !isSchemaLimit(err) || !strings.Contains(err.Error(), limit.names) {
-			t.Fatalf("Compile() with %s %d = %v, want nil or a limit error naming it\nschema: %s", limit.name, n, err, schema)
+			t.Fatalf("Compile() with %s %d = %v, want nil or a limit error naming it\nschema: %s", limit.name, n, err, xsdText)
 		}
 		return false
 	}
 	high := 1
 	for !compiles(high) {
 		if high >= oracleCostCeiling {
-			t.Fatalf("the twin needs more than %s %d\nschema: %s", limit.name, oracleCostCeiling, schema)
+			t.Fatalf("the twin needs more than %s %d\nschema: %s", limit.name, oracleCostCeiling, xsdText)
 		}
 		high *= 2
 	}

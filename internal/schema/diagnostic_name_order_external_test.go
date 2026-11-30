@@ -1,11 +1,12 @@
-package xsd_test
+package schema_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 )
 
 // nameOrderVariant is one way to write the same schema: its declarations in
@@ -13,11 +14,11 @@ import (
 // before the schema's own declarations.
 type nameOrderVariant struct {
 	name    string
-	sources []xsd.SchemaSource
+	sources []source.Source
 }
 
 func nameOrderVariants(declarations []string, earlier string) []nameOrderVariant {
-	schema := func(decls []string) []byte {
+	xsdText := func(decls []string) []byte {
 		return []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + strings.Join(decls, "") + `</xs:schema>`)
 	}
 	reversed := make([]string, len(declarations))
@@ -25,11 +26,11 @@ func nameOrderVariants(declarations []string, earlier string) []nameOrderVariant
 		reversed[len(declarations)-1-i] = decl
 	}
 	return []nameOrderVariant{
-		{name: "declared", sources: []xsd.SchemaSource{xsd.Bytes("schema.xsd", schema(declarations))}},
-		{name: "reversed", sources: []xsd.SchemaSource{xsd.Bytes("schema.xsd", schema(reversed))}},
-		{name: "names interned earlier", sources: []xsd.SchemaSource{
-			xsd.Bytes("0-earlier.xsd", []byte(earlier)),
-			xsd.Bytes("schema.xsd", schema(declarations)),
+		{name: "declared", sources: []source.Source{source.Bytes("schema.xsd", xsdText(declarations))}},
+		{name: "reversed", sources: []source.Source{source.Bytes("schema.xsd", xsdText(reversed))}},
+		{name: "names interned earlier", sources: []source.Source{
+			source.Bytes("0-earlier.xsd", []byte(earlier)),
+			source.Bytes("schema.xsd", xsdText(declarations)),
 		}},
 	}
 }
@@ -50,11 +51,11 @@ func TestExpectedChildDiagnosticListsNamesInExpandedNameOrder(t *testing.T) {
 	const want = `unexpected child element "zzz"; expected next child ["aaa", "bbb", "ccc", "ddd", "eee", "fff", "ggg", "hhh", ...]`
 
 	for _, variant := range nameOrderVariants(declarations, earlier) {
-		engine, err := xsd.Compile(variant.sources...)
+		rt, err := schema.Compile(schema.Options{}, variant.sources)
 		if err != nil {
 			t.Fatalf("%s: Compile() error = %v", variant.name, err)
 		}
-		err = engine.Validate(strings.NewReader(`<root><zzz/></root>`))
+		err = validateWithRuntime(rt, `<root><zzz/></root>`)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: Validate() error = %v, want it to contain %q", variant.name, err, want)
 		}
@@ -75,12 +76,12 @@ func TestExpectedChildDiagnosticListsAWildcardAlternativeWhateverTheNumberOfElem
 		{name: "wildcard first", choice: wildcard + elements},
 	} {
 		name, choice := variant.name, variant.choice
-		schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:choice>` + choice + `</xs:choice></xs:complexType></xs:element></xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
+		xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:choice>` + choice + `</xs:choice></xs:complexType></xs:element></xs:schema>`
+		rt, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 		if err != nil {
 			t.Fatalf("%s: Compile() error = %v", name, err)
 		}
-		err = engine.Validate(strings.NewReader(`<root><zzz/></root>`))
+		err = validateWithRuntime(rt, `<root><zzz/></root>`)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: Validate() error = %v, want it to contain %q", name, err, want)
 		}
@@ -102,12 +103,12 @@ func TestExpectedChildDiagnosticGivesWildcardsAtMostHalfTheListWhileElementNames
 		{name: "wildcards first", choice: wildcards + elements},
 		{name: "elements first", choice: elements + wildcards},
 	} {
-		schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:choice>` + variant.choice + `</xs:choice></xs:complexType></xs:element></xs:schema>`
-		engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
+		xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:choice>` + variant.choice + `</xs:choice></xs:complexType></xs:element></xs:schema>`
+		rt, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 		if err != nil {
 			t.Fatalf("%s: Compile() error = %v", variant.name, err)
 		}
-		err = engine.Validate(strings.NewReader(`<root><zzz/></root>`))
+		err = validateWithRuntime(rt, `<root><zzz/></root>`)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: Validate() error = %v, want it to contain %q", variant.name, err, want)
 		}
@@ -124,11 +125,11 @@ func TestExpectedChildDiagnosticListsWildcardNamespacesInTextOrder(t *testing.T)
 	const want = `expected next child [an element in namespace ["urn:a", "urn:b", "urn:c", "urn:d", "urn:e", "urn:f", "urn:g", "urn:h", ...]]`
 
 	for _, variant := range nameOrderVariants(declarations, earlier) {
-		engine, err := xsd.Compile(variant.sources...)
+		rt, err := schema.Compile(schema.Options{}, variant.sources)
 		if err != nil {
 			t.Fatalf("%s: Compile() error = %v", variant.name, err)
 		}
-		err = engine.Validate(strings.NewReader(`<root><zzz/></root>`))
+		err = validateWithRuntime(rt, `<root><zzz/></root>`)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: Validate() error = %v, want it to contain %q", variant.name, err, want)
 		}
@@ -149,7 +150,7 @@ func TestUniqueParticleAttributionDiagnosticIsTheSameWhateverTheNameOrder(t *tes
 
 	var first string
 	for _, variant := range nameOrderVariants(declarations, earlier) {
-		_, err := xsd.Compile(variant.sources...)
+		_, err := schema.Compile(schema.Options{}, variant.sources)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: Compile() error = %v, want it to contain %q", variant.name, err, want)
 		}
@@ -178,7 +179,7 @@ func TestElementDeclarationsConsistentReportsTheSameConflictWhateverTheNameOrder
 	variants := nameOrderVariants(declarations, earlier)
 
 	compileText := func(variant nameOrderVariant, steps int) string {
-		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxContentModelAnalysisSteps: steps}, variant.sources...)
+		_, err := schema.Compile(schema.Options{MaxContentModelAnalysisSteps: steps}, variant.sources)
 		if err == nil {
 			return ""
 		}
@@ -223,7 +224,7 @@ func TestSubstitutionGroupRestrictionReportsTheSameFailureWhateverTheNameOrder(t
 	variants := nameOrderVariants(declarations, earlier)
 
 	compileText := func(variant nameOrderVariant, steps int) string {
-		_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxContentModelAnalysisSteps: steps}, variant.sources...)
+		_, err := schema.Compile(schema.Options{MaxContentModelAnalysisSteps: steps}, variant.sources)
 		if err == nil {
 			return ""
 		}
@@ -263,11 +264,11 @@ func TestExpectedChildDiagnosticAtTheTraversalLimitIsTheSameInAnyDeclarationOrde
 	const want = `unexpected child element "zzz"; expected next child ["n000", "n001", "n002", "n003", "n004", "n005", "n006", "n007", ...]`
 
 	for _, variant := range nameOrderVariants(declarations, earlier) {
-		engine, err := xsd.Compile(variant.sources...)
+		rt, err := schema.Compile(schema.Options{}, variant.sources)
 		if err != nil {
 			t.Fatalf("%s: Compile() error = %v", variant.name, err)
 		}
-		err = engine.Validate(strings.NewReader(`<root><zzz/></root>`))
+		err = validateWithRuntime(rt, `<root><zzz/></root>`)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: Validate() error = %v, want it to contain %q", variant.name, err, want)
 		}
@@ -277,20 +278,20 @@ func TestExpectedChildDiagnosticAtTheTraversalLimitIsTheSameInAnyDeclarationOrde
 func TestExpectedChildDiagnosticListsAnElementBesideASubstitutionGroupWiderThanTheTraversalLimit(t *testing.T) {
 	t.Parallel()
 
-	var schema strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	var xsdText strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 <xs:element name="head" abstract="true"/>
 <xs:element name="root"><xs:complexType><xs:choice><xs:element ref="head"/><xs:element name="a"/></xs:choice></xs:complexType></xs:element>`)
 	for i := range 300 {
-		fmt.Fprintf(&schema, `<xs:element name="m%03d" substitutionGroup="head"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:element name="m%03d" substitutionGroup="head"/>`, i)
 	}
-	schema.WriteString(`</xs:schema>`)
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema.String())))
+	xsdText.WriteString(`</xs:schema>`)
+	rt, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText.String()))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 	const want = `unexpected child element "zzz"; expected next child ["a", "m000", "m001", "m002", "m003", "m004", "m005", "m006", ...]`
-	err = engine.Validate(strings.NewReader(`<root><zzz/></root>`))
+	err = validateWithRuntime(rt, `<root><zzz/></root>`)
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("Validate() error = %v, want it to contain %q", err, want)
 	}

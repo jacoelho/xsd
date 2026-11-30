@@ -1,10 +1,11 @@
-package xsd_test
+package schema_test
 
 import (
 	"errors"
 	"testing"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -12,9 +13,9 @@ func upaSchema(body string) string {
 	return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">` + body + `</xs:schema>`
 }
 
-func compileUPAMessage(t *testing.T, sources ...xsd.SchemaSource) string {
+func compileUPAMessage(t *testing.T, sources ...source.Source) string {
 	t.Helper()
-	_, err := xsd.Compile(sources...)
+	_, err := schema.Compile(schema.Options{}, sources)
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok || diagnostic.Code() != xsderrors.CodeSchemaContentModel {
 		t.Fatalf("Compile() error = %v, want %s", err, xsderrors.CodeSchemaContentModel)
@@ -108,7 +109,7 @@ func TestUPADiagnosticNamesTheComplexTypeAndBothParticles(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			got := compileUPAMessage(t, xsd.Bytes("schema.xsd", []byte(upaSchema(test.schema))))
+			got := compileUPAMessage(t, source.Bytes("schema.xsd", []byte(upaSchema(test.schema))))
 			if got != test.want {
 				t.Fatalf("message = %s\nwant      %s", got, test.want)
 			}
@@ -139,7 +140,7 @@ func TestUPADiagnosticNamesTheTypeWhoseDefinitionHoldsTheViolation(t *testing.T)
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := compileUPAMessage(t, xsd.Bytes("schema.xsd", []byte(upaSchema(test.schema)))); got != want {
+			if got := compileUPAMessage(t, source.Bytes("schema.xsd", []byte(upaSchema(test.schema)))); got != want {
 				t.Fatalf("message = %s\nwant      %s", got, want)
 			}
 		})
@@ -150,10 +151,10 @@ func TestUPADiagnosticNamesTheNamespaceTwoTruncatedWildcardListsShare(t *testing
 	t.Parallel()
 
 	shared := "urn:a urn:b urn:c urn:d urn:e urn:f urn:g urn:h"
-	schema := upaSchema(`<xs:complexType name="T"><xs:choice><xs:any namespace="` + shared + ` urn:x"/><xs:any namespace="` + shared + ` urn:z urn:x"/></xs:choice></xs:complexType>`)
+	xsdText := upaSchema(`<xs:complexType name="T"><xs:choice><xs:any namespace="` + shared + ` urn:x"/><xs:any namespace="` + shared + ` urn:z urn:x"/></xs:choice></xs:complexType>`)
 	const lists = `wildcard for an element in namespace ["urn:a", "urn:b", "urn:c", "urn:d", "urn:e", "urn:f", "urn:g", "urn:h", ...]`
 	const want = `UPA violation in complex type "{urn:t}T": ` + lists + ` and ` + lists + ` overlap on namespace "urn:a"`
-	if got := compileUPAMessage(t, xsd.Bytes("schema.xsd", []byte(schema))); got != want {
+	if got := compileUPAMessage(t, source.Bytes("schema.xsd", []byte(xsdText))); got != want {
 		t.Fatalf("message = %s\nwant      %s", got, want)
 	}
 }
@@ -167,9 +168,9 @@ func TestUPADiagnosticNamesAMemberOnlyWhenTheParticlesShareNoDeclarationName(t *
 		`<xs:complexType name="T"><xs:choice><xs:element ref="head"/><xs:any namespace="##other"/></xs:choice></xs:complexType>` +
 		`</xs:schema>`
 	const want = `UPA violation in complex type "T": element "head" and wildcard for an element in a non-empty namespace other than "" overlap on substitution group member "{urn:t}bbb"`
-	for _, order := range [][]xsd.SchemaSource{
-		{xsd.Bytes("root.xsd", []byte(root)), xsd.Bytes("members.xsd", []byte(members))},
-		{xsd.Bytes("members.xsd", []byte(members)), xsd.Bytes("root.xsd", []byte(root))},
+	for _, order := range [][]source.Source{
+		{source.Bytes("root.xsd", []byte(root)), source.Bytes("members.xsd", []byte(members))},
+		{source.Bytes("members.xsd", []byte(members)), source.Bytes("root.xsd", []byte(root))},
 	} {
 		if got := compileUPAMessage(t, order...); got != want {
 			t.Fatalf("message = %s\nwant      %s", got, want)
@@ -185,8 +186,8 @@ func TestUPADiagnosticListsTheParticlesInOneOrderWhateverTheDeclarationOrder(t *
 		`<xs:element name="a"/><xs:any/>`,
 		`<xs:any/><xs:element name="a"/>`,
 	} {
-		schema := upaSchema(`<xs:complexType name="T"><xs:choice>` + choice + `</xs:choice></xs:complexType>`)
-		if got := compileUPAMessage(t, xsd.Bytes("schema.xsd", []byte(schema))); got != want {
+		xsdText := upaSchema(`<xs:complexType name="T"><xs:choice>` + choice + `</xs:choice></xs:complexType>`)
+		if got := compileUPAMessage(t, source.Bytes("schema.xsd", []byte(xsdText))); got != want {
 			t.Fatalf("%s: message = %s\nwant      %s", choice, got, want)
 		}
 	}
