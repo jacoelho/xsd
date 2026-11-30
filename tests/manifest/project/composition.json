@@ -2895,6 +2895,435 @@
           "role": "principal"
         }
       ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/complex-type-anytype",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/complex-type-anytype.xsd",
+        "description": "A schema document whose target namespace is the XSD namespace may declare a complex type named anyType, as the schema for schemas does: the declaration represents the built-in every schema holds, not a second component.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/complex-type-anytype.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/complex-type-anytype.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/simple-type-string",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/simple-type-string.xsd",
+        "description": "A simple type declaration named string in the XSD namespace is accepted, and its base xs:string is the built-in, so the declaration is not circular.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/simple-type-string.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-057"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/simple-type-string.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/complex-type-string",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/complex-type-string.xsd",
+        "description": "A complex type declaration that names the built-in simple type string is accepted and leaves the built-in in force.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/complex-type-string.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/complex-type-string.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/simple-type-anytype",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/simple-type-anytype.xsd",
+        "description": "A simple type declaration that names the built-in complex type anyType is accepted and leaves the built-in in force.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/simple-type-anytype.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/simple-type-anytype.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/unresolved-base",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/unresolved-base.xsd",
+        "description": "A declaration of a built-in type name is still a declaration of its schema document, so a base it cannot resolve is an error.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/unresolved-base.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.reference",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-resolve",
+          "clause": "src-resolve in XML Schema Part 1"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-057"
+          },
+          "xmlschema": {
+            "record": "I-057"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/unresolved-base.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/declared-twice",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/declared-twice.xsd",
+        "description": "Two declarations of one built-in type name in the schema documents are two components with one name.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/declared-twice.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.duplicate",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/declared-twice.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/anytype-governs",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/anytype-governs/schema.xsd",
+        "description": "An element typed xs:anyType keeps the built-in definition when a schema document declares an empty complex type named anyType, so element children stay valid.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/anytype-governs/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "child",
+          "file": "corpus/project/composition/builtin-type-redeclaration/anytype-governs/child.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-type",
+            "clause": "cvc-type in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "empty",
+          "file": "corpus/project/composition/builtin-type-redeclaration/anytype-governs/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-type",
+            "clause": "cvc-type in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/anytype-governs/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/anytype-governs/child.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/anytype-governs/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/string-governs",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/string-governs/schema.xsd",
+        "description": "An element typed xs:string keeps the built-in definition when a schema document declares string as a restriction of xs:decimal, so text that is no decimal stays valid.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/string-governs/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "text",
+          "file": "corpus/project/composition/builtin-type-redeclaration/string-governs/text.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-type",
+            "clause": "cvc-type in XML Schema Part 1"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-057"
+            }
+          }
+        },
+        {
+          "testName": "number",
+          "file": "corpus/project/composition/builtin-type-redeclaration/string-governs/number.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-type",
+            "clause": "cvc-type in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/string-governs/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/string-governs/text.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/string-governs/number.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/builtin-type-redeclaration/imported",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/builtin-type-redeclaration/imported/schema.xsd",
+        "description": "An imported schema document that declares an empty complex type named anyType leaves the built-in in force for the importing document.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/builtin-type-redeclaration/imported/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct",
+          "clause": "sch-props-correct clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "child",
+          "file": "corpus/project/composition/builtin-type-redeclaration/imported/child.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-type",
+            "clause": "cvc-type in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "empty",
+          "file": "corpus/project/composition/builtin-type-redeclaration/imported/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-type",
+            "clause": "cvc-type in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/imported/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/imported/builtins.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/imported/child.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/builtin-type-redeclaration/imported/empty.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

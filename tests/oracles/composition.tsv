@@ -1,3 +1,63 @@
+project/composition/builtin-type-redeclaration/anytype-governs	child	dotnet	valid	warning: child.xml:1:55: Could not find schema information for the element 'child'.
+project/composition/builtin-type-redeclaration/anytype-governs	child	libxml2	valid	
+project/composition/builtin-type-redeclaration/anytype-governs	child	xerces	valid	
+project/composition/builtin-type-redeclaration/anytype-governs	child	xmlschema	valid	
+project/composition/builtin-type-redeclaration/anytype-governs	empty	dotnet	valid	
+project/composition/builtin-type-redeclaration/anytype-governs	empty	libxml2	valid	
+project/composition/builtin-type-redeclaration/anytype-governs	empty	xerces	valid	
+project/composition/builtin-type-redeclaration/anytype-governs	empty	xmlschema	valid	
+project/composition/builtin-type-redeclaration/anytype-governs	schema	dotnet	schema-valid	
+project/composition/builtin-type-redeclaration/anytype-governs	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/anytype-governs	schema	xerces	schema-valid	
+project/composition/builtin-type-redeclaration/anytype-governs	schema	xmlschema	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-anytype	schema	dotnet	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-anytype	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-anytype	schema	xerces	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-anytype	schema	xmlschema	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-string	schema	dotnet	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-string	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-string	schema	xerces	schema-valid	
+project/composition/builtin-type-redeclaration/complex-type-string	schema	xmlschema	error	XMLSchemaValueError: wrong XSD element '{http://www.w3.org/2001/XMLSchema}complexType' for <class 'xmlschema.validators.simple_types.XsdAtomicBuiltin'>, must be one of ('{http://www.w3.org/2001/XMLSchema}restriction', '{http://www.w3.org/2001/XMLSchema}simpleType')
+project/composition/builtin-type-redeclaration/declared-twice	schema	dotnet	schema-invalid	declared-twice.xsd:1:140: The complexType 'http://www.w3.org/2001/XMLSchema:anyType' has already been declared.
+project/composition/builtin-type-redeclaration/declared-twice	schema	libxml2	schema-invalid	declared-twice.xsd:1: element complexType: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}complexType': A global complex type definition '{http://www.w3.org/2001/XMLSchema}anyType' does already exist.␊WXS schema declared-twice.xsd failed to compile
+project/composition/builtin-type-redeclaration/declared-twice	schema	xerces	schema-invalid	declared-twice.xsd:1:171: sch-props-correct.2: A schema cannot contain two global components with the same name; this schema contains two occurrences of 'http://www.w3.org/2001/XMLSchema,anyType'.
+project/composition/builtin-type-redeclaration/declared-twice	schema	xmlschema	schema-invalid	duplicated value ('anyType',) for XsdKey(name='xs:type'):␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="anyType" />␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: declared-twice.xsd
+project/composition/builtin-type-redeclaration/imported	child	dotnet	valid	warning: child.xml:1:8: Could not find schema information for the element 'child'.
+project/composition/builtin-type-redeclaration/imported	child	libxml2	valid	
+project/composition/builtin-type-redeclaration/imported	child	xerces	valid	
+project/composition/builtin-type-redeclaration/imported	child	xmlschema	valid	
+project/composition/builtin-type-redeclaration/imported	empty	dotnet	valid	
+project/composition/builtin-type-redeclaration/imported	empty	libxml2	valid	
+project/composition/builtin-type-redeclaration/imported	empty	xerces	valid	
+project/composition/builtin-type-redeclaration/imported	empty	xmlschema	valid	
+project/composition/builtin-type-redeclaration/imported	schema	dotnet	schema-valid	
+project/composition/builtin-type-redeclaration/imported	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/imported	schema	xerces	schema-valid	
+project/composition/builtin-type-redeclaration/imported	schema	xmlschema	schema-valid	
+project/composition/builtin-type-redeclaration/simple-type-anytype	schema	dotnet	schema-valid	
+project/composition/builtin-type-redeclaration/simple-type-anytype	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/simple-type-anytype	schema	xerces	schema-valid	
+project/composition/builtin-type-redeclaration/simple-type-anytype	schema	xmlschema	schema-valid	
+project/composition/builtin-type-redeclaration/simple-type-string	schema	dotnet	schema-invalid	simple-type-string.xsd:1:108: Circular type reference.
+project/composition/builtin-type-redeclaration/simple-type-string	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/simple-type-string	schema	xerces	schema-valid	
+project/composition/builtin-type-redeclaration/simple-type-string	schema	xmlschema	schema-valid	
+project/composition/builtin-type-redeclaration/string-governs	number	dotnet	valid	
+project/composition/builtin-type-redeclaration/string-governs	number	libxml2	valid	
+project/composition/builtin-type-redeclaration/string-governs	number	xerces	valid	
+project/composition/builtin-type-redeclaration/string-governs	number	xmlschema	valid	
+project/composition/builtin-type-redeclaration/string-governs	schema	dotnet	schema-valid	
+project/composition/builtin-type-redeclaration/string-governs	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/string-governs	schema	xerces	schema-valid	
+project/composition/builtin-type-redeclaration/string-governs	schema	xmlschema	schema-valid	
+project/composition/builtin-type-redeclaration/string-governs	text	dotnet	invalid	text.xml:1:58: The 'http://www.w3.org/2001/XMLSchema:root' element is invalid - The value 'ab' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:string' - The string 'ab' is not a valid Decimal value.
+project/composition/builtin-type-redeclaration/string-governs	text	libxml2	valid	
+project/composition/builtin-type-redeclaration/string-governs	text	xerces	valid	
+project/composition/builtin-type-redeclaration/string-governs	text	xmlschema	valid	
+project/composition/builtin-type-redeclaration/unresolved-base	schema	dotnet	schema-invalid	unresolved-base.xsd:1:137: Type 'http://www.w3.org/2001/XMLSchema:missing' is not declared, or is not a simple type.
+project/composition/builtin-type-redeclaration/unresolved-base	schema	libxml2	schema-valid	
+project/composition/builtin-type-redeclaration/unresolved-base	schema	xerces	schema-invalid	unresolved-base.xsd:1:171: src-resolve: Cannot resolve the name 'xs:missing' to a(n) 'type definition' component.
+project/composition/builtin-type-redeclaration/unresolved-base	schema	xmlschema	schema-valid	
 project/composition/chameleon-import-without-namespace	int-value	dotnet	valid	
 project/composition/chameleon-import-without-namespace	int-value	xerces	valid	
 project/composition/chameleon-import-without-namespace	int-value	xmlschema	valid	

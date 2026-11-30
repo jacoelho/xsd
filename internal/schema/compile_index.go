@@ -68,7 +68,16 @@ func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, lab
 	return nil
 }
 
+// indexType runs before any declaration is compiled, so a name GlobalTypes
+// already holds is a built-in's.
 func (c *compiler) indexType(child *schemaNode, q QName, label string, component schemaComponent, dst map[QName]schemaComponent) error {
+	if _, builtin := c.rt.GlobalTypes[q]; builtin {
+		if _, exists := c.builtinRedeclarations[q]; exists {
+			return withSchemaCompileLocation(child, schemaTypeNameConflictError(label))
+		}
+		c.builtinRedeclarations[q] = component
+		return nil
+	}
 	if _, exists := dst[q]; exists {
 		return withSchemaCompileLocation(child, addSchemaComponent(dst, q, component, label))
 	}

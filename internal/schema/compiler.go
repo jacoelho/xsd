@@ -129,6 +129,11 @@ type compilerIndexState struct {
 	attributeComponents      map[QName]schemaComponent
 	groupComponents          map[QName]schemaComponent
 	attributeGroupComponents map[QName]schemaComponent
+	// builtinRedeclarations holds, by name, the type declarations of schema
+	// documents that name a built-in type. The built-in keeps the name
+	// (docs/spec/INTERPRETATIONS.md I-057), and each declaration is compiled
+	// as a type nothing references, so its own rules still apply.
+	builtinRedeclarations map[QName]schemaComponent
 }
 
 type compilerBuildState struct {
@@ -257,6 +262,7 @@ func newCompiler(limits Limits) (*compiler, error) {
 		attributeComponents:      make(map[QName]schemaComponent),
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
+		builtinRedeclarations:    make(map[QName]schemaComponent),
 		attrGroupDone:            make(map[QName]attributeUseSetID),
 		localDone:                make(map[schemaNodeKey]ElementID),
 		identityDeclared:         make(map[schemaNodeKey]IdentityConstraintID),
@@ -313,7 +319,25 @@ func (c *compiler) compileGlobalTypes() error {
 			return err
 		}
 	}
+	for _, q := range sortedBuildQNames(&c.rt, c.builtinRedeclarations) {
+		if err := c.compileBuiltinRedeclaration(q, c.builtinRedeclarations[q]); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func (c *compiler) compileBuiltinRedeclaration(q QName, raw schemaComponent) error {
+	n := raw.sourceNode()
+	if n.local == vocab.XSDElemSimpleType {
+		_, err := c.compileAnonymousSimple(raw.ctx, n)
+		return err
+	}
+	id, err := c.reserveAnonymousComplexType(raw.ctx, n, namedComplexTypeLabel(q))
+	if err != nil {
+		return err
+	}
+	return c.completeComplexDefinition(id)
 }
 
 func (c *compiler) compileGlobalAttributeAndModelGroups() error {

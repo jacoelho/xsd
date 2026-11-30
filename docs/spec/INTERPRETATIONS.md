@@ -170,7 +170,9 @@ lookup still enforces the requested kind and expanded name; missing components
 retain their ordinary error or unavailability policy.
 A supplied custom component in the XSD namespace therefore needs an explicit
 source but no import; matching a built-in type's local name in another symbol
-space cannot select that type. Canonical builtins remain immutable, and supplied
+space cannot select that type. Canonical builtins remain immutable, also beside a
+declaration of their name
+([I-057](#i-057--a-declaration-of-a-built-in-types-name-leaves-the-built-in-in-force)), and supplied
 XSI attribute declarations remain forbidden. The four intrinsic XSI declarations
 are available without obtaining an XSI schema document. Unknown XSI attribute
 references still fail lookup.
@@ -3348,3 +3350,55 @@ by `&#32;`, `&#x20;` or `&#9;`, and reports nothing. Xerces-J 2.12.2, xmlschema
 
 Cases: `project/xml/schema-second-root` and
 `project/xml/outer-nonliteral-whitespace/schema-after-*`.
+
+## I-057 — a declaration of a built-in type's name leaves the built-in in force
+
+**Status:** XSD 1.0 text read with its normative schema for schemas; where the
+text is silent, the [processor tie-break](#processor-tie-break) decides.
+
+[§3.4.7](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#ur-type-itself)
+says "There is a complex type definition nearly equivalent to the ·ur-type
+definition· present in every schema by definition", and
+[§3.14.7](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#simple-ur-type-itself)
+that the built-in primitive datatypes "are present by definition in every
+schema" and the built-in derived datatypes likewise, "with properties as
+specified in [XML Schemas: Datatypes] and as represented in XML in Schema for
+Schemas (normative) (§A)". That
+[schema for schemas](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema)
+is a schema document whose target namespace is the XML Schema namespace, and it
+declares `<xs:complexType name="anyType" mixed="true">` with the annotation "Not
+the real urType, but as close an approximation as we can get in the XML
+representation". A type declaration that names a built-in is therefore a
+representation of a component the schema already holds, not a second component.
+[sch-props-correct](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sch-props-correct)
+clause 2, "must not contain two or more schema components with the same {name}
+and {target namespace}", is not breached by it, and the built-in keeps the
+properties the specification gives it
+([I-006](#i-006--xsdxsi-schema-references)). A reading that rejects the
+declaration rejects the normative schema for schemas.
+
+The text does not say what a declaration that differs from the built-in does.
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+
+- All four accept a schema document that declares `anyType` or `string`, as a
+  complex or as a simple type, except that .NET reports a circular reference for
+  a simple type `string` that restricts `xs:string`, and xmlschema fails with an
+  internal error on a complex type named `string`.
+- Xerces-J, xmlschema and libxml2 resolve every reference to the built-in: an
+  element of type `xs:anyType` admits element children beside an empty
+  declaration of `anyType`, and one of type `xs:string` admits `ab` beside a
+  declaration of `string` that restricts `xs:decimal`. .NET agrees for
+  `anyType` and lets the simple type declaration replace `string`, so it
+  rejects `ab`.
+- Xerces-J and .NET still apply
+  [src-resolve](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-resolve)
+  to the declaration and reject a base it cannot resolve; xmlschema and libxml2
+  accept it.
+- All four reject two declarations of one built-in name; Xerces-J cites
+  sch-props-correct clause 2.
+
+The library follows Xerces-J: the declaration is compiled and checked as a type
+definition that nothing references, the built-in keeps the name, and a second
+declaration of the name is a duplicate.
+
+Cases: `project/composition/builtin-type-redeclaration/*`.
