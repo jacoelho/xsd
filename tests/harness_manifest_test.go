@@ -161,18 +161,8 @@ func validateManifestCorpus(dir string, m corpus.Inventory) error {
 
 func manifestFileNames(m corpus.Inventory) []string {
 	var names []string
-	for _, tc := range m.Cases {
-		if tc.Schema != nil {
-			for _, doc := range tc.Schema.Documents {
-				names = append(names, doc.File)
-			}
-		}
-		for _, inst := range tc.Instances {
-			names = append(names, inst.File)
-		}
-		for _, file := range tc.Files {
-			names = append(names, file.File)
-		}
+	for i := range m.Cases {
+		names = append(names, m.Cases[i].DeclaredFiles()...)
 	}
 	return names
 }

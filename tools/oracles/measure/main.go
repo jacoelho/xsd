@@ -17,9 +17,11 @@
 // found and removed. A rebuild yields a new image ID even from unchanged
 // inputs, so the image is identified by the digest of its inputs, every file
 // git tracks under tools/oracles outside this command, and is built from a
-// context holding exactly those files. Each run's output is cached under a
-// key covering that digest, the run arguments and the bytes of every argument
-// and case file, so an interrupted measurement resumes where it stopped. Runs
+// context holding exactly those files. Every run of a case mounts the deepest
+// directory containing every file the case declares. Each run's output is
+// cached under a key covering that digest, the run arguments and the bytes of
+// every file under the mounted directory, so an interrupted measurement
+// resumes where it stopped. Runs
 // that report an error verdict are not cached and are retried once, serially,
 // after the parallel pass.
 package main
@@ -532,7 +534,8 @@ func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case
 
 // runInputs is the files of one phase run: the case's schema documents in
 // manifest order and, for an instance phase, the instance. root is the
-// directory run.sh mounts, which measure passes as --root.
+// directory run.sh mounts, which measure passes as --root and which every
+// phase of a case shares.
 type runInputs struct {
 	instance string
 	root     string
@@ -547,7 +550,7 @@ func phaseInputs(c *corpus.Case, instance string) (runInputs, error) {
 	if instance != "" {
 		in.instance = filepath.Join("tests", instance)
 	}
-	root, err := in.mountRoot()
+	root, err := mountRoot(c)
 	if err != nil {
 		return runInputs{}, err
 	}
@@ -555,13 +558,14 @@ func phaseInputs(c *corpus.Case, instance string) (runInputs, error) {
 	return in, nil
 }
 
-// mountRoot returns the deepest directory containing every run file: the
-// directory run.sh mounts by default. Each file's directory is resolved through
-// symlinks and the file's own name is kept, as run.sh does.
-func (in runInputs) mountRoot() (string, error) {
+// mountRoot returns the deepest directory containing every file c declares,
+// so the providers, which read only the mounted directory, see every schema
+// root, dependency and instance of the case. Each file's directory is resolved
+// through symlinks and the file's own name is kept, as run.sh does.
+func mountRoot(c *corpus.Case) (string, error) {
 	var root string
-	for _, name := range in.files() {
-		abs, err := filepath.Abs(name)
+	for _, file := range c.DeclaredFiles() {
+		abs, err := filepath.Abs(filepath.Join("tests", filepath.FromSlash(file)))
 		if err != nil {
 			return "", err
 		}
@@ -578,7 +582,7 @@ func (in runInputs) mountRoot() (string, error) {
 		}
 	}
 	if root == string(filepath.Separator) {
-		return "", errors.New("run files share no directory narrower than /")
+		return "", errors.New("case files share no directory narrower than /")
 	}
 	return root, nil
 }
@@ -600,13 +604,6 @@ func (in runInputs) args() []string {
 		args = append(args, in.instance)
 	}
 	return args
-}
-
-func (in runInputs) files() []string {
-	if in.instance == "" {
-		return in.schemas
-	}
-	return append(slices.Clip(in.schemas), in.instance)
 }
 
 // fileDigests memoises the content digest of each file by absolute path, so
@@ -636,9 +633,9 @@ func (d *fileDigests) of(abs string) ([sha256.Size]byte, error) {
 
 // cacheKey covers the image digest, the case, the run arguments and the bytes
 // of every regular file under the mount root, since the providers read the
-// whole mounted directory, then the declared case files outside the root. The
-// root enters the key relative to the working directory, so checkouts at
-// different paths share cached runs.
+// whole mounted directory and nothing outside it. The root enters the key
+// relative to the working directory, so checkouts at different paths share
+// cached runs.
 func (d *fileDigests) cacheKey(digest string, c *corpus.Case, in runInputs) (string, error) {
 	h := sha256.New()
 	writeField(h, digest)
@@ -661,15 +658,6 @@ func (d *fileDigests) cacheKey(digest string, c *corpus.Case, in runInputs) (str
 	}
 	if err := d.writeTree(h, in.root); err != nil {
 		return "", err
-	}
-	for _, name := range declaredOutside(c, in.root) {
-		abs, err := filepath.Abs(name)
-		if err != nil {
-			return "", err
-		}
-		if err := d.write(h, filepath.ToSlash(name), abs); err != nil {
-			return "", err
-		}
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
@@ -695,26 +683,6 @@ func (d *fileDigests) write(h hash.Hash, label, abs string) error {
 	writeField(h, label)
 	writeField(h, string(sum[:]))
 	return nil
-}
-
-// declaredOutside returns the sorted case files that are not under root.
-func declaredOutside(c *corpus.Case, root string) []string {
-	var outside []string
-	for _, f := range c.Files {
-		name := filepath.Join("tests", filepath.FromSlash(f.File))
-		abs, err := filepath.Abs(name)
-		if err != nil {
-			abs = name
-		}
-		if dir, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
-			abs = filepath.Join(dir, filepath.Base(abs))
-		}
-		if !within(root, abs) {
-			outside = append(outside, name)
-		}
-	}
-	slices.Sort(outside)
-	return slices.Compact(outside)
 }
 
 func writeField(h hash.Hash, s string) {

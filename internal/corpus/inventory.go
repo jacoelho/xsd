@@ -160,6 +160,25 @@ func (c *Case) Phases() []Phase {
 	return phases
 }
 
+// DeclaredFiles returns the slash-separated paths, relative to the tests
+// directory, of every file c declares: its schema roots, its instances and its
+// files entries, in that order. A file declared twice appears twice.
+func (c *Case) DeclaredFiles() []string {
+	var files []string
+	if c.Schema != nil {
+		for _, doc := range c.Schema.Documents {
+			files = append(files, doc.File)
+		}
+	}
+	for _, inst := range c.Instances {
+		files = append(files, inst.File)
+	}
+	for _, f := range c.Files {
+		files = append(files, f.File)
+	}
+	return files
+}
+
 // Measured reports whether the oracle observation contract of the
 // tests/README.md Corpus Contract covers c: c is a project case, or a W3C case
 // with a phase that carries an oracle.w3c expectation. LoadInventory rejects
