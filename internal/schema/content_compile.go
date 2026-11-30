@@ -913,15 +913,20 @@ func (c *contentModelCompiler) compileDirectModel(model contentModelNode) (compi
 }
 
 // directParticles passes each execution particle of model, as
-// executionParticle reduces it, to add. c is the walk compileDirectModel
-// builds with, so an error of the walk itself means it diverged from the
-// admission walk.
+// executionParticle reduces it and directParticle takes it, to add. c is the
+// walk compileDirectModel builds with, so an error of the walk itself, or a
+// particle directParticle does not take, means it diverged from the admission
+// walk.
 func (c *contentModelCompiler) directParticles(model contentModelNode, add func(contentParticle) error) error {
 	var addErr error
 	err := c.executionParticles(model, func(particle contentParticle) (bool, error) {
 		particle, err := c.executionParticle(particle)
 		if err != nil {
 			return false, err
+		}
+		particle, ok := c.directParticle(particle)
+		if !ok {
+			return false, newBuildDefect("direct content model build met a particle its admission rejected")
 		}
 		addErr = add(particle)
 		return addErr == nil, nil
@@ -946,8 +951,9 @@ func (c *contentModelCompiler) admitDirectModel(model contentModelNode) (directM
 }
 
 // directModelAdmission owns the rules of direct compilation: which particles
-// it takes and how many rows its table holds. The builders fail with an
-// internal invariant when they meet a particle or row it did not admit.
+// it takes and how many rows its table holds. The build walk fails with an
+// internal invariant when it meets a particle the admission did not take, and
+// the builders when they add a row it did not count.
 type directModelAdmission struct {
 	compiler  *contentModelCompiler
 	rows      int
@@ -990,10 +996,6 @@ func (c *contentModelCompiler) directParticle(particle contentParticle) (content
 		particle.Occurs = occurrence{}
 	}
 	return particle, empty
-}
-
-func unadmittedDirectParticle() error {
-	return xsderrors.InternalInvariant("direct content model build met a particle its admission rejected", nil)
 }
 
 func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
@@ -1041,10 +1043,6 @@ type directSequenceSpan struct {
 }
 
 func (b *directSequenceCompilation) addParticle(particle contentParticle) error {
-	particle, ok := b.compiler.directParticle(particle)
-	if !ok {
-		return unadmittedDirectParticle()
-	}
 	if particle.Occurs.IsAbsent() {
 		return nil
 	}
@@ -1168,10 +1166,6 @@ type directChoiceCompilation struct {
 }
 
 func (b *directChoiceCompilation) addParticle(particle contentParticle) error {
-	particle, ok := b.compiler.directParticle(particle)
-	if !ok {
-		return unadmittedDirectParticle()
-	}
 	if particle.Occurs.IsAbsent() {
 		b.rows[0].Accept = true
 		return nil
@@ -1390,7 +1384,7 @@ func singleParticle(p contentParticle) contentParticle {
 }
 
 func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiledModel, error) {
-	if err := c.checkAllUPA(model); err != nil {
+	if err := c.checkPairwiseUPA(model.Particles); err != nil {
 		return compiledModel{}, err
 	}
 	if err := c.retained.spend(len(model.Particles)); err != nil {
@@ -1420,10 +1414,6 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 		AllBitLen: allBitLen,
 		Empty:     model.Occurs.Min == 0 || !required,
 	}, nil
-}
-
-func (c *contentModelCompiler) checkAllUPA(model contentModelNode) error {
-	return c.checkPairwiseUPA(model.Particles)
 }
 
 func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) error {

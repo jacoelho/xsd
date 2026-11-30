@@ -151,7 +151,7 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			_, err = analysis.cachedParticleEmptiable(contentParticle{Kind: particleKind(200)})
+			_, err = analysis.ParticleEmptiable(contentParticle{Kind: particleKind(200)})
 			return err
 		}(),
 		"emptiability of an optional model": func() error {

@@ -36,8 +36,6 @@ var auditOutsideFunctions = map[string]bool{
 var auditTypedCallees = map[string]bool{
 	"auditError":                true,
 	"spendTypeDerivationWork":   true,
-	"spendContentModelWork":     true,
-	"spendContentModelWorkN":    true,
 	"chargedParticles":          true,
 	"withSchemaCompileLocation": true,
 }

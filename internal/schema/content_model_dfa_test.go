@@ -462,7 +462,7 @@ func TestValidateContentRestrictionMissingModelIsInternalInvariant(t *testing.T)
 	}
 }
 
-func TestDeterministicRowCapsTransitionGroupBeforeStateLookup(t *testing.T) {
+func TestDeterministicRowRejectsTransitionGroupAboveStateLimit(t *testing.T) {
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 	b := &dfaBuilder{
 		c:     &contentModelCompiler{work: &work, retained: testDependencyWork()},
@@ -474,15 +474,8 @@ func TestDeterministicRowCapsTransitionGroupBeforeStateLookup(t *testing.T) {
 			},
 		}},
 	}
-	calledStateID := false
-	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}}, func([]dfaConfig) (uint32, error) {
-		calledStateID = true
-		return 0, nil
-	})
+	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
-	if calledStateID {
-		t.Fatal("deterministicRow called stateID after transition group exceeded limit")
-	}
 }
 
 func TestDeterministicRowDeduplicatesTransitionGroupBeforeLimit(t *testing.T) {
@@ -497,16 +490,12 @@ func TestDeterministicRowDeduplicatesTransitionGroupBeforeLimit(t *testing.T) {
 			},
 		}},
 	}
-	var stateConfigs int
-	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}}, func(configs []dfaConfig) (uint32, error) {
-		stateConfigs = len(configs)
-		return 0, nil
-	})
+	row, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
 	if err != nil {
 		t.Fatalf("deterministicRow() error = %v", err)
 	}
-	if stateConfigs != 1 {
-		t.Fatalf("state configs = %d, want compacted duplicate", stateConfigs)
+	if len(row.Edges) != 1 {
+		t.Fatalf("row edges = %d, want the one transition of the duplicated edge", len(row.Edges))
 	}
 }
 
@@ -526,10 +515,7 @@ func TestDeterministicRowChargesRejectedGuards(t *testing.T) {
 			}},
 		}},
 	}
-	_, err := mustDeterministicModelCompilation(t, b).deterministicRow(
-		[]dfaConfig{{}},
-		func([]dfaConfig) (uint32, error) { return 0, nil },
-	)
+	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 

@@ -311,13 +311,6 @@ func (a *contentModelTableAudit) advance() error {
 	return nil
 }
 
-func spendContentModelWork(work contentModelWork) error {
-	if err := requireContentModelWork(work); err != nil {
-		return err
-	}
-	return work(1)
-}
-
 func requireContentModelWork(work contentModelWork) error {
 	if work == nil {
 		return newBuildDefect("content-model work budget is required")

@@ -37,7 +37,7 @@ func (a *contentModelAnalysis) ParticleWildcardContinuations(particles []content
 // a repeated leaf continues itself, and a group continues with its start
 // particles when it repeats and with its model's continuation set.
 func (a *contentModelAnalysis) memberContinuations(particles []contentParticle, i int, view continuationView) (continuationSets, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return continuationSets{}, err
 	}
 	p := particles[i]
@@ -154,7 +154,7 @@ func (a *contentModelAnalysis) ModelContinuations(id contentModelID) ([]contentP
 	if a.continuationPath[id] {
 		return nil, newBuildDefect("content model continuation analysis contains a cycle")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return nil, err
 	}
 	model, ok := a.contentModel(id)
@@ -225,7 +225,7 @@ func (a *contentModelAnalysis) lastParticles(model contentModelNode) ([]contentP
 		return model.Particles, nil
 	case modelSequence:
 		for i, p := range slices.Backward(model.Particles) {
-			emptiable, err := a.cachedParticleEmptiable(p)
+			emptiable, err := a.ParticleEmptiable(p)
 			if err != nil {
 				return nil, err
 			}
@@ -262,10 +262,10 @@ func (a *contentModelAnalysis) startParticles(model contentModelNode) ([]content
 
 func (a *contentModelAnalysis) sequenceStart(particles []contentParticle) ([]contentParticle, error) {
 	for i, p := range particles {
-		if err := spendContentModelWork(a.work); err != nil {
+		if err := a.work(1); err != nil {
 			return nil, err
 		}
-		emptiable, err := a.cachedParticleEmptiable(p)
+		emptiable, err := a.ParticleEmptiable(p)
 		if err != nil {
 			return nil, err
 		}

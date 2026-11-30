@@ -248,7 +248,7 @@ func (p *contentExpectationProjection) allContent(model *compiledModelRead, scra
 }
 
 func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index int, scratch *ContentScratch, purpose contentExpectationPurpose) bool {
-	seen, valid := scratch.AllSeen(index)
+	seen, valid := scratch.allSeen(index)
 	if !valid {
 		return false
 	}

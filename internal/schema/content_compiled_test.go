@@ -45,13 +45,13 @@ func TestContentScratchReportsBitsOutsideItsStorageAsInvalid(t *testing.T) {
 	t.Parallel()
 
 	scratch := ContentScratch{}
-	if _, ok := scratch.AllSeen(0); ok {
-		t.Fatal("AllSeen accepted zero-length bitset")
+	if _, ok := scratch.allSeen(0); ok {
+		t.Fatal("allSeen accepted zero-length bitset")
 	}
 
 	scratch = NewContentScratch(nil, 0, 1)
-	if _, ok := scratch.AllSeen(0); ok {
-		t.Fatal("AllSeen accepted missing bit storage")
+	if _, ok := scratch.allSeen(0); ok {
+		t.Fatal("allSeen accepted missing bit storage")
 	}
 }
 

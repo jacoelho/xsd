@@ -17,7 +17,7 @@ type ContentState struct {
 
 // HasModel reports whether state references a compiled content model.
 func (st ContentState) HasModel() bool {
-	return st.present && st.model != noContentModel
+	return st.present
 }
 
 // ContentScratch is the caller-owned all-group occurrence bit storage for one
@@ -34,8 +34,8 @@ func NewContentScratch(bits []uint64, base, length int) ContentScratch {
 	return ContentScratch{bits: bits, base: base, length: length}
 }
 
-// AllSeen reports whether all-group particle i has already matched.
-func (s *ContentScratch) AllSeen(i int) (seen, valid bool) {
+// allSeen reports whether all-group particle i has already matched.
+func (s *ContentScratch) allSeen(i int) (seen, valid bool) {
 	idx, bit, ok := s.allBit(i)
 	if !ok {
 		return false, false
@@ -546,7 +546,7 @@ func readAll(source []compiledAllTerm, elements publishedElements) ([]compiledAl
 // term and published edge: each edge of a run once, and otherwise each edge of
 // each row.
 func chargeCompiledModelProjectionWork(model compiledModel, work contentModelWork) error {
-	if err := spendContentModelWorkN(work, 1+len(model.All)+len(model.Run)); err != nil {
+	if err := work(1 + len(model.All) + len(model.Run)); err != nil {
 		return err
 	}
 	for _, row := range model.Rows {
@@ -554,24 +554,11 @@ func chargeCompiledModelProjectionWork(model compiledModel, work contentModelWor
 		if model.Run != nil {
 			edges = 0
 		}
-		if err := spendContentModelWorkN(work, 1+edges); err != nil {
+		if err := work(1 + edges); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func spendContentModelWorkN(work contentModelWork, count int) error {
-	for range count {
-		if err := spendContentModelWork(work); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func sameCompiledParticleRead(a, b compiledParticleRead) bool {
-	return a == b
 }
 
 // ContentState returns the initial mutable content-model state for the frame.
@@ -585,17 +572,17 @@ func (f contentFrame) AllBitLen() int {
 }
 
 func (rt *Schema) contentFrameForModel(modelID contentModelID) (contentFrame, bool) {
-	frame := contentFrame{state: ContentState{model: modelID, present: true}}
 	if modelID == noContentModel {
-		return frame, true
+		return contentFrame{}, true
 	}
 	if !validContentModelID(modelID, len(rt.program.CompiledModels)) {
 		return contentFrame{}, false
 	}
 	model := &rt.program.CompiledModels[modelID]
-	frame.state.state = model.Start
-	frame.allLen = int(model.AllBitLen)
-	return frame, true
+	return contentFrame{
+		state:  ContentState{model: modelID, state: model.Start, present: true},
+		allLen: int(model.AllBitLen),
+	}, true
 }
 
 // NextContent offers the child in to the content model st is in and returns
@@ -611,7 +598,7 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 	var match contentMatch
 	switch model.Kind {
 	case compiledModelAny:
-		match = rt.matchPublishedAnyContent(in)
+		match = rt.matchPublishedLax(in)
 	case compiledModelAll:
 		match = rt.nextPublishedAllContent(model, in, scratch)
 	case compiledModelDFA:
@@ -649,15 +636,6 @@ func (rt *Schema) CompleteContent(st ContentState, scratch *ContentScratch) Cont
 	}
 }
 
-func (rt *Schema) matchPublishedAnyContent(in ContentInput) contentMatch {
-	if in.Name.known {
-		if id, ok := rt.program.GlobalElements[in.Name.name]; ok {
-			return declaredContentMatch(id)
-		}
-	}
-	return assessUndeclaredContentMatch()
-}
-
 func (rt *Schema) nextPublishedAllContent(model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
 	if model.allNames != nil {
 		return rt.nextIndexedAllContent(model, in, scratch)
@@ -683,10 +661,10 @@ func (rt *Schema) nextPublishedAllContent(model *compiledModelRead, in ContentIn
 }
 
 func (rt *Schema) nextIndexedAllContent(model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
-	if _, valid := scratch.AllSeen(0); !valid {
+	if _, valid := scratch.allSeen(0); !valid {
 		return invalidContentMatch()
 	}
-	if _, valid := scratch.AllSeen(len(model.All) - 1); !valid {
+	if _, valid := scratch.allSeen(len(model.All) - 1); !valid {
 		return invalidContentMatch()
 	}
 	if !in.Name.known {
@@ -728,7 +706,7 @@ func inspectPublishedAllContent(model *compiledModelRead, scratch *ContentScratc
 	empty = true
 	missingRequired = false
 	for i, term := range model.All {
-		seen, valid := scratch.AllSeen(i)
+		seen, valid := scratch.allSeen(i)
 		if !valid {
 			return false, false, false
 		}
@@ -959,9 +937,18 @@ func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput
 	case ProcessSkip:
 		return skipContentMatch()
 	case ProcessLax:
-		if match, ok := rt.matchPublishedGlobalElement(in); ok {
-			return match
-		}
+		return rt.matchPublishedLax(in)
+	default:
+		return invalidContentMatch()
+	}
+}
+
+// matchPublishedLax selects the global declaration of the child's name, or
+// assessment without a declaration: the lax rule of a lax wildcard and of
+// xs:anyType content.
+func (rt *Schema) matchPublishedLax(in ContentInput) contentMatch {
+	if match, ok := rt.matchPublishedGlobalElement(in); ok {
+		return match
 	}
 	return assessUndeclaredContentMatch()
 }
@@ -1017,7 +1004,7 @@ func nextPublishedDFAState(st ContentState, model *compiledModelRead, edge compi
 	next := &model.Rows[to]
 	var count uint32
 	var ok bool
-	if from.Counted && to == st.state && sameCompiledParticleRead(edge.Particle, from.CountParticle) {
+	if from.Counted && to == st.state && edge.Particle == from.CountParticle {
 		count, ok = nextPublishedDFASelfCount(st.count, from)
 	} else {
 		count, ok = nextPublishedDFATransitionCount(st.count, from, next, edge.Particle)
@@ -1048,7 +1035,7 @@ func nextPublishedDFATransitionCount(
 	if from.Counted && count < from.Min {
 		return 0, false
 	}
-	if next.Counted && sameCompiledParticleRead(particle, next.CountParticle) {
+	if next.Counted && particle == next.CountParticle {
 		return 1, true
 	}
 	return 0, true

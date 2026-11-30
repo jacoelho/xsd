@@ -69,12 +69,6 @@ func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) (*contentMo
 	}, nil
 }
 
-// ParticleEmptiable reports whether p accepts an empty sequence, charging and
-// memoizing every nested-model derivation.
-func (a *contentModelAnalysis) ParticleEmptiable(p contentParticle) (bool, error) {
-	return a.cachedParticleEmptiable(p)
-}
-
 // ModelEmptiable reports whether a model accepts an empty sequence, charging
 // and memoizing every nested-model derivation.
 func (a *contentModelAnalysis) ModelEmptiable(id contentModelID) (bool, error) {
@@ -128,7 +122,7 @@ func (a *contentModelAnalysis) ModelCountRange(id contentModelID) (countRange, e
 // ParticleCountRange derives the number of elements p can consume, charging
 // and memoizing every nested-model derivation.
 func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return countRange{}, err
 	}
 	var term countRange
@@ -154,7 +148,7 @@ func (a *contentModelAnalysis) cachedModelCountRange(id contentModelID) (countRa
 	if a.rangePath[id] {
 		return countRange{}, newBuildDefect("content model count analysis contains a cycle")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return countRange{}, err
 	}
 	model, ok := a.contentModel(id)
@@ -242,7 +236,7 @@ func (o particleOverlap) swapped() particleOverlap {
 // Overlap reports the element or wildcard terms that left and right start
 // with and that accept a common element name.
 func (a *contentModelAnalysis) Overlap(left, right contentParticle) (particleOverlap, bool, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return particleOverlap{}, false, err
 	}
 	switch {
@@ -348,14 +342,14 @@ func (a *contentModelAnalysis) modelStartParticleOverlap(
 	kind modelKind,
 	child, particle contentParticle,
 ) (modelStartParticleMatch, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return modelStartParticleMatch{}, err
 	}
 	particles, overlap, err := a.Overlap(child, particle)
 	if overlap || err != nil || kind != modelSequence {
 		return modelStartParticleMatch{particles: particles, overlap: overlap}, err
 	}
-	emptiable, err := a.cachedParticleEmptiable(child)
+	emptiable, err := a.ParticleEmptiable(child)
 	return modelStartParticleMatch{stop: !emptiable}, err
 }
 
@@ -380,7 +374,7 @@ func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedN
 		return QName{}, false, err
 	}
 	for _, name := range accepted.ordered {
-		if err := spendContentModelWork(a.work); err != nil {
+		if err := a.work(1); err != nil {
 			return QName{}, false, err
 		}
 		if _, exists := other.byName[name]; exists {
@@ -396,7 +390,7 @@ func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAccepted
 		return QName{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
 	}
 	for _, name := range accepted.ordered {
-		if err := spendContentModelWork(a.work); err != nil {
+		if err := a.work(1); err != nil {
 			return QName{}, false, err
 		}
 		if wildcardAllowsNamespace(wildcard, name.Namespace) {
@@ -414,7 +408,7 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 	if !ok {
 		return particleAcceptedNames{}, newBuildDefect("content model overlap analysis references missing element")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return particleAcceptedNames{}, err
 	}
 	accepted := particleAcceptedNames{
@@ -443,7 +437,7 @@ type particleAcceptedNameCollector struct {
 }
 
 func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
-	c.err = spendContentModelWork(c.analysis.work)
+	c.err = c.analysis.work(1)
 	if c.err != nil {
 		return false
 	}
@@ -457,8 +451,10 @@ func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
 	return true
 }
 
-func (a *contentModelAnalysis) cachedParticleEmptiable(particle contentParticle) (bool, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+// ParticleEmptiable reports whether particle accepts an empty sequence,
+// charging and memoizing every nested-model derivation.
+func (a *contentModelAnalysis) ParticleEmptiable(particle contentParticle) (bool, error) {
+	if err := a.work(1); err != nil {
 		return false, err
 	}
 	switch particle.Kind {
@@ -485,7 +481,7 @@ func (a *contentModelAnalysis) cachedModelEmptiable(id contentModelID) (bool, er
 	if !ok {
 		return false, newBuildDefect("content model emptiability analysis references missing content model")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return false, err
 	}
 	a.emptyPath[id] = true
@@ -526,7 +522,7 @@ func (a *contentModelAnalysis) modelEmptiableValue(model contentModelNode) (bool
 
 func (a *contentModelAnalysis) allParticlesEmptiable(particles []contentParticle) (bool, error) {
 	for _, particle := range particles {
-		emptiable, err := a.cachedParticleEmptiable(particle)
+		emptiable, err := a.ParticleEmptiable(particle)
 		if err != nil {
 			return false, err
 		}
@@ -539,7 +535,7 @@ func (a *contentModelAnalysis) allParticlesEmptiable(particles []contentParticle
 
 func (a *contentModelAnalysis) anyParticleEmptiable(particles []contentParticle) (bool, error) {
 	for _, particle := range particles {
-		emptiable, err := a.cachedParticleEmptiable(particle)
+		emptiable, err := a.ParticleEmptiable(particle)
 		if err != nil {
 			return false, err
 		}

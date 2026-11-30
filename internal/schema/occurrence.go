@@ -41,7 +41,7 @@ const (
 // uint32 cap alone.
 type occurrenceAdmission struct {
 	limit  uint64
-	max    maxOccurrence
+	max    maxOccursLexical
 	min    uint32
 	scope  occurrenceScope
 	hasMin bool
@@ -94,20 +94,16 @@ func (a *occurrenceAdmission) admitMax(value string) error {
 	if err != nil {
 		return err
 	}
-	maximum := maxOccurrence{kind: maxOccurrenceUnbounded}
-	if !lexical.unbounded {
-		if maxOccursLimitExceeded(lexical.count, a.limit) {
-			return xsderrors.Schema(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
-		}
-		maximum = maxOccurrence{value: uint32(lexical.count), kind: maxOccurrenceFinite} // #nosec G115 -- maxOccursLimitExceeded enforces the uint32 cap.
+	if !lexical.unbounded && maxOccursLimitExceeded(lexical.count, a.limit) {
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
 	}
 	switch {
-	case a.scope == occurrenceScopeAllGroup && !allGroupMaxAdmitted(maximum):
+	case a.scope == occurrenceScopeAllGroup && !allGroupMaxAdmitted(lexical):
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
-	case a.scope == occurrenceScopeAllMember && maximum.repeats():
+	case a.scope == occurrenceScopeAllMember && lexical.repeats():
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
 	}
-	a.max, a.hasMax = maximum, true
+	a.max, a.hasMax = lexical, true
 	return nil
 }
 
@@ -118,27 +114,17 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 	if a.hasMin {
 		minimum = a.min
 	}
-	maximum := maxOccurrence{value: 1, kind: maxOccurrenceFinite}
+	maximum := maxOccursLexical{count: 1}
 	if a.hasMax {
 		maximum = a.max
 	}
-	return maximum.withMinimum(minimum)
-}
-
-func (m maxOccurrence) withMinimum(minOccurs uint32) (occurrence, error) {
-	switch m.kind {
-	case maxOccurrenceUnbounded:
-		return occurrence{Min: minOccurs, Unbounded: true}, nil
-	case maxOccurrenceFinite:
-	case maxOccurrenceInvalid:
-		return occurrence{}, xsderrors.InternalInvariant("maxOccurs parser returned an invalid kind", nil)
-	default:
-		return occurrence{}, xsderrors.InternalInvariant("maxOccurs parser returned an unknown kind", nil)
+	if maximum.unbounded {
+		return occurrence{Min: minimum, Unbounded: true}, nil
 	}
-	if m.value < minOccurs {
+	if maximum.count < uint64(minimum) {
 		return occurrence{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "maxOccurs is less than minOccurs", nil)
 	}
-	return occurrence{Min: minOccurs, Max: m.value}, nil
+	return occurrence{Min: minimum, Max: uint32(maximum.count)}, nil // #nosec G115 -- admitMax enforces the uint32 cap.
 }
 
 // parseMinOccursLexical parses the lexical form of minOccurs. The result is
@@ -171,38 +157,22 @@ func parseMaxOccursLexical(value string) (maxOccursLexical, error) {
 	return maxOccursLexical{count: count}, nil
 }
 
-type maxOccurrence struct {
-	value uint32
-	kind  maxOccurrenceKind
-}
-
-type maxOccurrenceKind uint8
-
-const (
-	maxOccurrenceInvalid maxOccurrenceKind = iota
-	maxOccurrenceFinite
-	maxOccurrenceUnbounded
-)
-
-func (m maxOccurrence) repeats() bool {
-	return m.kind == maxOccurrenceUnbounded || m.value > 1
+func (m maxOccursLexical) repeats() bool {
+	return m.unbounded || m.count > 1
 }
 
 func allGroupMinAdmitted(minimum uint32) bool {
 	return minimum <= 1
 }
 
-func allGroupMaxAdmitted(maximum maxOccurrence) bool {
-	return maximum.kind == maxOccurrenceFinite && maximum.value == 1
+func allGroupMaxAdmitted(maximum maxOccursLexical) bool {
+	return !maximum.unbounded && maximum.count == 1
 }
 
 // validateAllModelOccurrence checks occurs, the occurrence a model group
 // reference gives an xs:all group, against the range of an xs:all.
 func validateAllModelOccurrence(occurs occurrence) error {
-	maximum := maxOccurrence{value: occurs.Max, kind: maxOccurrenceFinite}
-	if occurs.Unbounded {
-		maximum = maxOccurrence{kind: maxOccurrenceUnbounded}
-	}
+	maximum := maxOccursLexical{count: uint64(occurs.Max), unbounded: occurs.Unbounded}
 	if !allGroupMinAdmitted(occurs.Min) || !allGroupMaxAdmitted(maximum) {
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
 	}

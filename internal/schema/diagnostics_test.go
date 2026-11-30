@@ -112,7 +112,7 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 	if !valid || expected.Len() != 0 || !expected.More {
 		t.Fatalf("traversal was not bounded before the 300th term: len=%d more=%v valid=%v", expected.Len(), expected.More, valid)
 	}
-	if seen, valid := scratch.AllSeen(299); !valid || seen {
+	if seen, valid := scratch.allSeen(299); !valid || seen {
 		t.Fatal("projection changed the unseen child")
 	}
 }

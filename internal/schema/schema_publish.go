@@ -169,7 +169,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 		return schemaProgram{}, err
 	}
 	for _, count := range []int{len(build.Names.locals), len(build.Identities), len(build.SimpleTypes) + build.droppedSimpleTypes.types, len(build.ComplexTypes)} {
-		if workErr := spendContentModelWorkN(work, count); workErr != nil {
+		if workErr := work(count); workErr != nil {
 			return schemaProgram{}, workErr
 		}
 	}

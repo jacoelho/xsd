@@ -204,7 +204,6 @@ func TestIndexCompiledModelsRowsAdmissionFailureAllowsRetry(t *testing.T) {
 		name string
 		work contentModelWork
 	}{
-		{name: "missing work"},
 		{name: "failed admission", work: func(int) error { return budgetFailure }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -223,11 +222,7 @@ func TestIndexCompiledModelsRowsAdmissionFailureAllowsRetry(t *testing.T) {
 			model := testProjectedModel(compiled)
 			want := testProjectedModel(compiled)
 			err := newBuildNumberedDFARowIndexAnalysis(build, tc.work, testDependencyWork()).indexModel(&model, nil)
-			if tc.work == nil {
-				if err == nil {
-					t.Fatalf("missing work error = %v, want required-budget error", err)
-				}
-			} else if !errors.Is(err, budgetFailure) {
+			if !errors.Is(err, budgetFailure) {
 				t.Fatalf("admission error = %v, want budget failure", err)
 			}
 			if !reflect.DeepEqual(model, want) {

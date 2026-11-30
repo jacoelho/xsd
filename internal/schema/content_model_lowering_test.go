@@ -110,35 +110,35 @@ func TestValidateModelGroupChildAdmission(t *testing.T) {
 		{
 			name:   "sequence accepts element child",
 			parent: modelSequence,
-			child:  modelChildAdmission{Kind: modelChildElement},
+			child:  modelChildAdmission{Kind: particleElement},
 		},
 		{
 			name:   "all accepts element child",
 			parent: modelAll,
-			child:  modelChildAdmission{Kind: modelChildElement},
+			child:  modelChildAdmission{Kind: particleElement},
 		},
 		{
 			name:     "all rejects wildcard child",
 			parent:   modelAll,
-			child:    modelChildAdmission{Kind: modelChildWildcard},
+			child:    modelChildAdmission{Kind: particleWildcard},
 			wantCode: xsderrors.CodeSchemaContentModel,
 		},
 		{
 			name:     "all rejects nested model child",
 			parent:   modelAll,
-			child:    modelChildAdmission{Kind: modelChildModel, ModelKind: modelSequence},
+			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
 			wantCode: xsderrors.CodeSchemaContentModel,
 		},
 		{
 			name:     "sequence rejects all model child",
 			parent:   modelSequence,
-			child:    modelChildAdmission{Kind: modelChildModel, ModelKind: modelAll},
+			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelAll},
 			wantCode: xsderrors.CodeSchemaContentModel,
 		},
 		{
 			name:   "sequence accepts sequence model child",
 			parent: modelSequence,
-			child:  modelChildAdmission{Kind: modelChildModel, ModelKind: modelSequence},
+			child:  modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
 		},
 	}
 	for _, tt := range tests {
