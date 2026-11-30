@@ -155,13 +155,15 @@ type QName struct {
 }
 
 // SplitQName splits s into its prefix and local part and reports whether s is
-// an XML QName.
+// an XML QName. The result is the zero QName when it is not.
 func SplitQName(s string) (QName, bool) {
 	prefix, local, prefixed := strings.Cut(s, ":")
 	if !prefixed {
-		return QName{Local: s}, IsNCName(s)
+		prefix, local = "", s
+	} else if !IsNCName(prefix) {
+		return QName{}, false
 	}
-	if !IsNCName(prefix) || !IsNCName(local) {
+	if !IsNCName(local) {
 		return QName{}, false
 	}
 	return QName{Prefix: prefix, Local: local}, true
@@ -215,7 +217,7 @@ type RuneRange struct {
 
 // xmlNameStartCharRanges is XML 1.0 (Fifth Edition) production [4] in
 // ascending order; TestXMLNameRangesMatchNamePredicates checks it against
-// IsXMLNameStartChar.
+// isXMLNameStartChar.
 var xmlNameStartCharRanges = [...]RuneRange{
 	{':', ':'}, {'A', 'Z'}, {'_', '_'}, {'a', 'z'},
 	{0xC0, 0xD6}, {0xD8, 0xF6}, {0xF8, 0x2FF}, {0x370, 0x37D},
@@ -229,14 +231,14 @@ var xmlNameCharExtraRanges = [...]RuneRange{
 	{'-', '.'}, {'0', '9'}, {0xB7, 0xB7}, {0x300, 0x36F}, {0x203F, 0x2040},
 }
 
-// XMLNameStartCharRanges returns the code points IsXMLNameStartChar accepts,
+// XMLNameStartCharRanges returns the code points that can start an XML Name,
 // as ascending disjoint ranges.
 func XMLNameStartCharRanges() []RuneRange {
 	return slices.Clone(xmlNameStartCharRanges[:])
 }
 
-// XMLNameCharRanges returns the code points IsXMLNameChar accepts, as
-// ranges that may be unordered but are disjoint.
+// XMLNameCharRanges returns the code points that can appear in an XML Name,
+// as ranges that may be unordered but are disjoint.
 func XMLNameCharRanges() []RuneRange {
 	return slices.Concat(xmlNameStartCharRanges[:], xmlNameCharExtraRanges[:])
 }
@@ -321,15 +323,7 @@ func (k nameKind) acceptsRune(r rune, position namePosition) bool {
 
 // IsNMTOKEN reports whether s is an XML NMTOKEN.
 func IsNMTOKEN(s string) bool {
-	if s == "" || !utf8.ValidString(s) {
-		return false
-	}
-	for _, r := range s {
-		if !isXMLNameChar(r) {
-			return false
-		}
-	}
-	return true
+	return IsNMTOKENBytes([]byte(s))
 }
 
 // IsLanguage reports whether s matches the lexical space of xs:language.

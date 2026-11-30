@@ -136,7 +136,7 @@ func TestSplitQName(t *testing.T) {
 			if ok != tt.ok {
 				t.Fatalf("SplitQName(%q) ok = %v, want %v", tt.in, ok, tt.ok)
 			}
-			if ok && (name.Prefix != tt.prefix || name.Local != tt.local) {
+			if name.Prefix != tt.prefix || name.Local != tt.local {
 				t.Fatalf("SplitQName(%q) = (%q, %q), want (%q, %q)", tt.in, name.Prefix, name.Local, tt.prefix, tt.local)
 			}
 		})
@@ -199,10 +199,10 @@ func TestXMLNameRangesMatchNamePredicates(t *testing.T) {
 	start, name := XMLNameStartCharRanges(), XMLNameCharRanges()
 	for r := rune(0); r <= utf8.MaxRune; r++ {
 		if got, want := inRanges(start, r), isXMLNameStartChar(r); got != want {
-			t.Fatalf("XMLNameStartCharRanges contains %U = %v, IsXMLNameStartChar = %v", r, got, want)
+			t.Fatalf("XMLNameStartCharRanges contains %U = %v, isXMLNameStartChar = %v", r, got, want)
 		}
 		if got, want := inRanges(name, r), isXMLNameChar(r); got != want {
-			t.Fatalf("XMLNameCharRanges contains %U = %v, IsXMLNameChar = %v", r, got, want)
+			t.Fatalf("XMLNameCharRanges contains %U = %v, isXMLNameChar = %v", r, got, want)
 		}
 	}
 }
@@ -214,7 +214,7 @@ func TestASCIIXMLNamePredicatesAcrossByteRange(t *testing.T) {
 	for i := range 256 {
 		b := byte(i)
 		if got, want := isASCIIXMLNameStart(b), strings.IndexByte(nameStart, b) >= 0; got != want {
-			t.Errorf("IsASCIIXMLNameStart(0x%02x) = %v, want %v", b, got, want)
+			t.Errorf("isASCIIXMLNameStart(0x%02x) = %v, want %v", b, got, want)
 		}
 		if got, want := IsASCIIXMLNameChar(b), strings.IndexByte(nameChar, b) >= 0; got != want {
 			t.Errorf("IsASCIIXMLNameChar(0x%02x) = %v, want %v", b, got, want)
@@ -222,7 +222,7 @@ func TestASCIIXMLNamePredicatesAcrossByteRange(t *testing.T) {
 	}
 }
 
-func TestIsNMTOKENBytesAcceptsOnlyXMLNameCharacters(t *testing.T) {
+func TestNMTOKENValidatorsAcceptOnlyXMLNameCharacters(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		in   string
@@ -244,7 +244,10 @@ func TestIsNMTOKENBytesAcceptsOnlyXMLNameCharacters(t *testing.T) {
 		t.Run(tt.in, func(t *testing.T) {
 			t.Parallel()
 			if got := IsNMTOKENBytes([]byte(tt.in)); got != tt.want {
-				t.Fatalf("IsNMTOKENBytes(%q) = %v, want %v", tt.in, got, tt.want)
+				t.Errorf("IsNMTOKENBytes(%q) = %v, want %v", tt.in, got, tt.want)
+			}
+			if got := IsNMTOKEN(tt.in); got != tt.want {
+				t.Errorf("IsNMTOKEN(%q) = %v, want %v", tt.in, got, tt.want)
 			}
 		})
 	}
