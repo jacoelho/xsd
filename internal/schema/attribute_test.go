@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -94,9 +94,9 @@ func TestAttributeDeclRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value := testQNameValue(t, "urn:fixed")
+	v := testQNameValue(t, "urn:fixed")
 	fixed := &valueConstraint{
-		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: value,
+		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: v,
 		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:fixed", Local: "item"}},
 		Fixed:         true,
 	}
@@ -109,7 +109,7 @@ func TestAttributeDeclRead(t *testing.T) {
 	}
 	for range 2 {
 		got, present := decl.FixedValue()
-		if !present || got.ApplicationText() != "p:item" || got.CanonicalText() != "{urn:fixed}item" || got.Value().CanonicalText() != "{urn:fixed}item" || !got.Value().Equal(value) {
+		if !present || got.ApplicationText() != "p:item" || got.CanonicalText() != "{urn:fixed}item" || got.Value().CanonicalText() != "{urn:fixed}item" || !got.Value().Equal(v) {
 			t.Fatalf("FixedValue() = %+v, %v; want p:item, {urn:fixed}item, typed QName, true", got, present)
 		}
 	}
@@ -129,7 +129,7 @@ func TestAttributeDeclRead(t *testing.T) {
 
 func testAttributeUseSetReads(t *testing.T, names *nameTable, sets []attributeUseSet) []AttributeUseSetRead {
 	t.Helper()
-	reads, err := newAttributeUseSetReads(names, sets, valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	reads, err := newAttributeUseSetReads(names, sets, value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,9 +140,9 @@ func TestAttributeUseSetReadRejectsUnavailableInputMetadata(t *testing.T) {
 	t.Parallel()
 
 	names, name, _ := attributeUseNameTable(t)
-	values := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	values := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	reads, err := newAttributeUseSetReads(&names, []attributeUseSet{{
-		Uses: []attributeUse{{Name: name, Type: valuepkg.BuiltinTypeCount}},
+		Uses: []attributeUse{{Name: name, Type: value.BuiltinTypeCount}},
 	}}, values)
 	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	if reads != nil {
@@ -541,16 +541,16 @@ type namedSimpleType struct {
 // cover I-016: xs:ID, a list of xs:ID, and a union with an xs:ID member.
 func attributeUseSetIDFixture(t *testing.T) (*schemaBuild, []namedSimpleType) {
 	t.Helper()
-	b := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, found := builtinTypeID("ID")
 	if !found {
 		t.Fatal("missing builtin ID")
 	}
-	list := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{
-		Base: valuepkg.NoType, ListItem: id,
+	list := completeConstraintFixtureType(t, b, value.TypeSpec{
+		Base: value.NoType, ListItem: id,
 	})
-	union := completeConstraintFixtureType(t, b, valuepkg.TypeSpec{
-		Base: valuepkg.NoType, ListItem: valuepkg.NoType, Union: []valuepkg.TypeID{valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), id},
+	union := completeConstraintFixtureType(t, b, value.TypeSpec{
+		Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), id},
 	})
 	build := &schemaBuild{valueBuilder: b, SimpleTypes: make([]simpleType, int(max(list, union))+1)}
 	return build, []namedSimpleType{{name: "ID", id: id}, {name: "list of ID", id: list}, {name: "union with ID", id: union}}

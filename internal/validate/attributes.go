@@ -3,7 +3,7 @@ package validate
 import (
 	"encoding/xml"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/vocab"
 )
 
@@ -71,12 +71,12 @@ const (
 )
 
 type attributeWildcardMatch struct {
-	attribute   xsdSchema.AttributeID
+	attribute   schema.AttributeID
 	disposition attributeWildcardDisposition
 }
 
-func matchAttributeWildcard(rt *xsdSchema.Schema, wildcard xsdSchema.WildcardID, name xsdSchema.RuntimeName) (attributeWildcardMatch, bool) {
-	if wildcard == xsdSchema.NoWildcard {
+func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name schema.RuntimeName) (attributeWildcardMatch, bool) {
+	if wildcard == schema.NoWildcard {
 		return attributeWildcardMatch{}, true
 	}
 	w, ok := rt.WildcardView(wildcard)
@@ -86,7 +86,7 @@ func matchAttributeWildcard(rt *xsdSchema.Schema, wildcard xsdSchema.WildcardID,
 	if !w.AllowsURI(name.Namespace()) {
 		return attributeWildcardMatch{}, true
 	}
-	if w.Process() == xsdSchema.ProcessSkip {
+	if w.Process() == schema.ProcessSkip {
 		return attributeWildcardMatch{disposition: attributeWildcardSkip}, true
 	}
 	if q, known := name.QName(); known {
@@ -101,7 +101,7 @@ func matchAttributeWildcard(rt *xsdSchema.Schema, wildcard xsdSchema.WildcardID,
 			}, true
 		}
 	}
-	if w.Process() == xsdSchema.ProcessLax {
+	if w.Process() == schema.ProcessLax {
 		return attributeWildcardMatch{disposition: attributeWildcardLaxMissing}, true
 	}
 	return attributeWildcardMatch{disposition: attributeWildcardStrictMissing}, true

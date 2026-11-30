@@ -4,15 +4,15 @@ import (
 	"encoding/xml"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 type xsiIdentityKey struct {
 	key       string
-	name      xsdSchema.QName
+	name      schema.QName
 	textBytes int
 	present   bool
 }
@@ -22,7 +22,7 @@ type xsiIdentityKey struct {
 // the schema does not declare has no key. For xsi:type that type is QName, so
 // a bound QName naming an unknown or non-derived type is still an identity
 // value; semantic xsi:type diagnostics belong to start assessment.
-func xsiAttributeIdentityKey(ctx startContext, rt *xsdSchema.Schema, name xml.Name, lexical string, resolve xsdValue.QNameResolver, eval xsdValue.EvaluationLimits) (xsiIdentityKey, error) {
+func xsiAttributeIdentityKey(ctx startContext, rt *schema.Schema, name xml.Name, lexical string, resolve value.QNameResolver, eval value.EvaluationLimits) (xsiIdentityKey, error) {
 	q, known := rt.ResolveName(name.Space, name.Local).QName()
 	if !known {
 		return xsiIdentityKey{}, nil
@@ -31,7 +31,7 @@ func xsiAttributeIdentityKey(ctx startContext, rt *xsdSchema.Schema, name xml.Na
 	if err != nil || !declared {
 		return xsiIdentityKey{}, err
 	}
-	evaluation := xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: xsdValue.Resolver{QName: resolve}, needs: xsdValue.NeedIdentity, eval: eval}
+	evaluation := xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: value.Resolver{QName: resolve}, needs: value.NeedIdentity, eval: eval}
 	v, err := evaluation.value(typ, lexical)
 	if err != nil {
 		return xsiIdentityKey{}, err
@@ -41,17 +41,17 @@ func xsiAttributeIdentityKey(ctx startContext, rt *xsdSchema.Schema, name xml.Na
 
 // xsiAttributeType returns the simple type of the global attribute
 // declaration the schema holds for an XSI attribute name.
-func xsiAttributeType(rt *xsdSchema.Schema, name xsdSchema.QName) (typ xsdSchema.SimpleTypeID, declared bool, err error) {
+func xsiAttributeType(rt *schema.Schema, name schema.QName) (typ schema.SimpleTypeID, declared bool, err error) {
 	id, present, valid := rt.GlobalAttribute(name)
 	if !valid {
-		return xsdSchema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is invalid", nil)
+		return schema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is invalid", nil)
 	}
 	if !present {
-		return xsdSchema.NoSimpleType, false, nil
+		return schema.NoSimpleType, false, nil
 	}
 	decl, ok := rt.AttributeDecl(id)
 	if !ok {
-		return xsdSchema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is missing", nil)
+		return schema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is missing", nil)
 	}
 	return decl.TypeID(), true, nil
 }
@@ -60,13 +60,13 @@ func xsiAttributeType(rt *xsdSchema.Schema, name xsdSchema.QName) (typ xsdSchema
 // It is the only evaluator of XSI attribute values after start assessment:
 // the schema-location hint check and identity capture both read its verdict.
 type xsiEvaluation struct {
-	rt       *xsdSchema.Schema
-	scratch  *xsdValue.Scratch
-	resolver xsdValue.Resolver
+	rt       *schema.Schema
+	scratch  *value.Scratch
+	resolver value.Resolver
 	name     xml.Name
-	eval     xsdValue.EvaluationLimits
+	eval     value.EvaluationLimits
 	ctx      startContext
-	needs    xsdValue.Needs
+	needs    value.Needs
 }
 
 // xsiValue is the identity of an evaluated XSI attribute value. It is empty
@@ -80,7 +80,7 @@ type xsiValue struct {
 // evaluation with its own work budget, and the failure of one names that
 // item: no limit counts hint items, and MaxInstanceTokenBytes bounds the
 // attribute.
-func (e *xsiEvaluation) value(typ xsdSchema.SimpleTypeID, lexical string) (xsiValue, error) {
+func (e *xsiEvaluation) value(typ schema.SimpleTypeID, lexical string) (xsiValue, error) {
 	item, isList := e.rt.ValueProgram().ListItem(typ)
 	if !isList {
 		return e.atom(typ, lexical)
@@ -94,7 +94,7 @@ func (e *xsiEvaluation) value(typ xsdSchema.SimpleTypeID, lexical string) (xsiVa
 		if err != nil {
 			return xsiValue{}, err
 		}
-		if e.needs&xsdValue.NeedIdentity == 0 {
+		if e.needs&value.NeedIdentity == 0 {
 			continue
 		}
 		if len(keys) != 0 {
@@ -103,18 +103,18 @@ func (e *xsiEvaluation) value(typ xsdSchema.SimpleTypeID, lexical string) (xsiVa
 		textBytes += v.textBytes
 		keys = append(keys, v.key)
 	}
-	if e.needs&xsdValue.NeedIdentity == 0 {
+	if e.needs&value.NeedIdentity == 0 {
 		return xsiValue{}, nil
 	}
-	return xsiValue{key: xsdValue.ListIdentityKey(keys), textBytes: textBytes}, nil
+	return xsiValue{key: value.ListIdentityKey(keys), textBytes: textBytes}, nil
 }
 
-func (e *xsiEvaluation) atom(typ xsdSchema.SimpleTypeID, lexical string) (xsiValue, error) {
+func (e *xsiEvaluation) atom(typ schema.SimpleTypeID, lexical string) (xsiValue, error) {
 	v, err := e.rt.ValueProgram().Validate(typ, lexical, e.resolver, e.needs, e.eval, e.scratch)
 	if err != nil {
 		return xsiValue{}, e.failure(lexical, err)
 	}
-	if e.needs&xsdValue.NeedIdentity == 0 {
+	if e.needs&value.NeedIdentity == 0 {
 		return xsiValue{}, nil
 	}
 	if !v.HasIdentity() {

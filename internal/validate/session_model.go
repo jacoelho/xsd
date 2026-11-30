@@ -3,14 +3,14 @@ package validate
 import (
 	"errors"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // acceptChild selects the assessment of a child into the caller-owned start
 // and advances the parent's content model past it. A recoverable content
 // failure is returned after start holds the lax assessment that recovers it.
-func (s *session) acceptChild(parent *frame, rn xsdSchema.RuntimeName, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
+func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
 	if parent.Mode != elementAssessed {
 		*start = wildcardSkippedSchemaStart()
 		return nil
@@ -23,14 +23,14 @@ func (s *session) acceptChild(parent *frame, rn xsdSchema.RuntimeName, flags xsi
 		return s.recoverableChildIssue(rn, line, col, issue, start)
 	}
 	scratch := s.contentScratch(parent)
-	transition, status := s.rt.NextContent(parent.Content, xsdSchema.ContentInput{
+	transition, status := s.rt.NextContent(parent.Content, schema.ContentInput{
 		Name:       rn,
 		HasXSIType: flags.Type,
 	}, &scratch)
-	if status == xsdSchema.ContentTransitionInvalid {
+	if status == schema.ContentTransitionInvalid {
 		return xsderrors.InternalInvariant("content model state is invalid", nil)
 	}
-	if status == xsdSchema.ContentTransitionNoMatch {
+	if status == schema.ContentTransitionNoMatch {
 		return s.recoverableChildIssue(rn, line, col, s.unexpectedContentIssue(parent, rn), start)
 	}
 	if !transition.Commit(&parent.Content, &scratch) {
@@ -38,20 +38,20 @@ func (s *session) acceptChild(parent *frame, rn xsdSchema.RuntimeName, flags xsi
 	}
 	kind, element := transition.Match()
 	switch kind {
-	case xsdSchema.ContentMatchStrictMissing:
+	case schema.ContentMatchStrictMissing:
 		return s.recoverableChildIssue(rn, line, col, strictMissingChildIssue(rn), start)
-	case xsdSchema.ContentMatchSkip:
+	case schema.ContentMatchSkip:
 		*start = wildcardSkippedSchemaStart()
 		return nil
-	case xsdSchema.ContentMatchAssessUndeclared:
+	case schema.ContentMatchAssessUndeclared:
 		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
 		return nil
-	case xsdSchema.ContentMatchDeclared:
+	case schema.ContentMatchDeclared:
 		if !s.declareStart(start, element) {
 			return xsderrors.InternalInvariant("content model matched invalid element declaration", nil)
 		}
 		return nil
-	case xsdSchema.ContentMatchInvalid:
+	case schema.ContentMatchInvalid:
 		return xsderrors.InternalInvariant("planned content transition has invalid match kind", nil)
 	default:
 	}
@@ -60,7 +60,7 @@ func (s *session) acceptChild(parent *frame, rn xsdSchema.RuntimeName, flags xsi
 
 // recoverableChildIssue reports a parent content failure and assesses the
 // child laxly, so the child's own subtree still reports its diagnostics.
-func (s *session) recoverableChildIssue(rn xsdSchema.RuntimeName, line, col int, issue validationIssue, start *schemaStart) error {
+func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int, issue validationIssue, start *schemaStart) error {
 	if err := s.laxSchemaStart(rn, start); err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func (s *session) recoverableChildIssue(rn xsdSchema.RuntimeName, line, col int,
 
 // laxSchemaStart selects lax assessment (cvc-assess-elt) for an element no
 // particle governs: its global declaration when one exists, otherwise anyType.
-func (s *session) laxSchemaStart(rn xsdSchema.RuntimeName, start *schemaStart) error {
+func (s *session) laxSchemaStart(rn schema.RuntimeName, start *schemaStart) error {
 	id, ok := s.rt.GlobalElement(rn)
 	if !ok {
 		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
@@ -101,7 +101,7 @@ func (s *session) end(line, col int) error {
 			Element:           f.Element,
 			Mode:              f.Mode,
 			Nilled:            f.Nilled,
-			SimpleContent:     f.SimpleContent != xsdSchema.NoSimpleType,
+			SimpleContent:     f.SimpleContent != schema.NoSimpleType,
 			ContentCaptured:   contentCaptured,
 			AssessmentInvalid: f.AssessmentInvalid,
 		}, s.recover)
@@ -135,7 +135,7 @@ func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
 		}
 	}
 	if !s.doc.identity.hasConstraints() &&
-		f.SimpleContent == xsdSchema.NoSimpleType && !f.TextContent.HasValueConstraint() {
+		f.SimpleContent == schema.NoSimpleType && !f.TextContent.HasValueConstraint() {
 		return false, nil
 	}
 	contentCaptured, err := s.validateSimpleContent(f, line, col)
@@ -151,15 +151,15 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 	}
 	scratch := s.contentScratch(f)
 	status := s.rt.CompleteContent(f.Content, &scratch)
-	if status == xsdSchema.ContentCompletionInvalid {
+	if status == schema.ContentCompletionInvalid {
 		return xsderrors.InternalInvariant("content model state is invalid", nil)
 	}
-	if status == xsdSchema.ContentCompletionComplete {
+	if status == schema.ContentCompletionComplete {
 		return nil
 	}
 	return validationFromIssue(s.startContext(line, col), s.incompleteContentIssue(f))
 }
 
-func (s *session) contentScratch(f *frame) xsdSchema.ContentScratch {
-	return xsdSchema.NewContentScratch(s.doc.allBits, f.BitBase, f.BitLen)
+func (s *session) contentScratch(f *frame) schema.ContentScratch {
+	return schema.NewContentScratch(s.doc.allBits, f.BitBase, f.BitLen)
 }

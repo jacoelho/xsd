@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -96,9 +96,9 @@ func TestComplexTypeDerivationForComplexType(t *testing.T) {
 func TestSimpleTypeDerivationFromView(t *testing.T) {
 	t.Parallel()
 
-	view := valuepkg.TypeView{Variety: valuepkg.Union, Base: 3, Union: []SimpleTypeID{1, 2}}
+	view := value.TypeView{Variety: value.Union, Base: 3, Union: []SimpleTypeID{1, 2}}
 	got := newSimpleTypeDerivation(view, true)
-	if got.Base != 3 || got.Variety != valuepkg.Union || !got.UnionHasFacets || !slices.Equal(got.Union, []SimpleTypeID{1, 2}) {
+	if got.Base != 3 || got.Variety != value.Union || !got.UnionHasFacets || !slices.Equal(got.Union, []SimpleTypeID{1, 2}) {
 		t.Fatalf("newSimpleTypeDerivation() = %+v, want base 3, union variety, facets and members [1 2]", got)
 	}
 }
@@ -106,7 +106,7 @@ func TestSimpleTypeDerivationFromView(t *testing.T) {
 func TestTypeDerivationRead(t *testing.T) {
 	t.Parallel()
 
-	simpleTypes := []simpleTypeDerivation{testSimpleType(valuepkg.Atomic, NoSimpleType)}
+	simpleTypes := []simpleTypeDerivation{testSimpleType(value.Atomic, NoSimpleType)}
 	complexTypes := []complexTypeMetadata{{
 		Derivation: derivationKindNone,
 		Block:      DerivationRestriction,
@@ -141,9 +141,9 @@ func TestTypeDerivationMaskSimpleTypeRestrictionAndUnionBase(t *testing.T) {
 	root, restriction, union := userSimpleType(0), userSimpleType(1), userSimpleType(2)
 	rt := derivationFixture{
 		simple: map[SimpleTypeID]simpleTypeDerivation{
-			root:        {Base: NoSimpleType, Variety: valuepkg.Atomic},
-			restriction: {Base: root, Variety: valuepkg.Atomic},
-			union:       {Base: NoSimpleType, Variety: valuepkg.Union, Union: []SimpleTypeID{root}},
+			root:        {Base: NoSimpleType, Variety: value.Atomic},
+			restriction: {Base: root, Variety: value.Atomic},
+			union:       {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{root}},
 		},
 		complex: []complexTypeDerivation{{Kind: derivationKindNone}},
 	}
@@ -186,7 +186,7 @@ func TestTypeDerivationMaskComplexSimpleBase(t *testing.T) {
 	rt := derivationFixture{
 		anyType: 0,
 		simple: map[SimpleTypeID]simpleTypeDerivation{
-			root: {Base: NoSimpleType, Variety: valuepkg.Atomic},
+			root: {Base: NoSimpleType, Variety: value.Atomic},
 		},
 		complex: []complexTypeDerivation{
 			{Kind: derivationKindNone},
@@ -248,9 +248,9 @@ func TestTypeDerivationMaskHandlesDeepComplexSimpleBaseChain(t *testing.T) {
 	t.Parallel()
 
 	const depth = 10_000
-	simpleTypes := map[SimpleTypeID]simpleTypeDerivation{userSimpleType(0): {Base: NoSimpleType, Variety: valuepkg.Atomic}}
+	simpleTypes := map[SimpleTypeID]simpleTypeDerivation{userSimpleType(0): {Base: NoSimpleType, Variety: value.Atomic}}
 	for i := SimpleTypeID(1); i < depth; i++ {
-		simpleTypes[userSimpleType(i)] = simpleTypeDerivation{Base: userSimpleType(i - 1), Variety: valuepkg.Atomic}
+		simpleTypes[userSimpleType(i)] = simpleTypeDerivation{Base: userSimpleType(i - 1), Variety: value.Atomic}
 	}
 	rt := derivationFixture{
 		simple:  simpleTypes,
@@ -269,10 +269,10 @@ func TestTypeDerivationMaskFindsRestrictionOfALaterUnionMember(t *testing.T) {
 	root, restriction, other, union := userSimpleType(0), userSimpleType(1), userSimpleType(2), userSimpleType(3)
 	rt := derivationFixture{
 		simple: map[SimpleTypeID]simpleTypeDerivation{
-			root:        {Base: NoSimpleType, Variety: valuepkg.Atomic},
-			restriction: {Base: root, Variety: valuepkg.Atomic},
-			other:       {Base: NoSimpleType, Variety: valuepkg.Atomic},
-			union:       {Base: NoSimpleType, Variety: valuepkg.Union, Union: []SimpleTypeID{other, root}},
+			root:        {Base: NoSimpleType, Variety: value.Atomic},
+			restriction: {Base: root, Variety: value.Atomic},
+			other:       {Base: NoSimpleType, Variety: value.Atomic},
+			union:       {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{other, root}},
 		},
 	}
 	mask, ok := typeDerivationMaskForTest(rt.build(), simpleRef(restriction), simpleRef(union))
@@ -291,8 +291,8 @@ func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T)
 	intact := func() tables {
 		return tables{
 			simple: []simpleTypeDerivation{
-				testSimpleType(valuepkg.Atomic, NoSimpleType),
-				testSimpleType(valuepkg.Atomic, 0),
+				testSimpleType(value.Atomic, NoSimpleType),
+				testSimpleType(value.Atomic, 0),
 			},
 			complex: []complexTypeMetadata{
 				{Derivation: derivationKindNone},
@@ -334,9 +334,9 @@ func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T)
 
 func TestIndexedTypeDerivationReusesBoundedScratch(t *testing.T) {
 	simple := []simpleTypeDerivation{
-		testSimpleType(valuepkg.Atomic, NoSimpleType),
-		testSimpleType(valuepkg.Atomic, 0),
-		testSimpleType(valuepkg.Union, NoSimpleType, 0),
+		testSimpleType(value.Atomic, NoSimpleType),
+		testSimpleType(value.Atomic, 0),
+		testSimpleType(value.Union, NoSimpleType, 0),
 	}
 	read := newTypeDerivationReadForTest(t, simple, nil)
 	var scratch TypeDerivationScratch
@@ -364,12 +364,12 @@ func TestTypeDerivationScratchIsBoundToPublishedGraph(t *testing.T) {
 	derived := simpleRef(1)
 	base := simpleRef(0)
 	withDerivation := newTypeDerivationReadForTest(t, []simpleTypeDerivation{
-		testSimpleType(valuepkg.Atomic, NoSimpleType),
-		testSimpleType(valuepkg.Atomic, 0),
+		testSimpleType(value.Atomic, NoSimpleType),
+		testSimpleType(value.Atomic, 0),
 	}, nil)
 	withoutDerivation := newTypeDerivationReadForTest(t, []simpleTypeDerivation{
-		testSimpleType(valuepkg.Atomic, NoSimpleType),
-		testSimpleType(valuepkg.Atomic, NoSimpleType),
+		testSimpleType(value.Atomic, NoSimpleType),
+		testSimpleType(value.Atomic, NoSimpleType),
 	}, nil)
 
 	var scratch TypeDerivationScratch
@@ -382,7 +382,7 @@ func TestTypeDerivationScratchIsBoundToPublishedGraph(t *testing.T) {
 }
 
 func TestTypeDerivationScratchIsBoundToCompleteIndex(t *testing.T) {
-	simpleTypes := []simpleTypeDerivation{testSimpleType(valuepkg.Atomic, NoSimpleType)}
+	simpleTypes := []simpleTypeDerivation{testSimpleType(value.Atomic, NoSimpleType)}
 	extension, err := newTypeDerivationRead(0, simpleTypes, []complexTypeMetadata{
 		{Derivation: derivationKindNone},
 		{Base: complexRef(0), Derivation: derivationKindExtension},
@@ -481,7 +481,7 @@ func TestDerivationTraversalWorkFailureCanBeRetried(t *testing.T) {
 // userSimpleType returns the ID a fresh value.Builder issues to the n-th type
 // it reserves: the first ID after the builtins.
 func userSimpleType(n SimpleTypeID) SimpleTypeID {
-	return valuepkg.BuiltinTypeCount + n
+	return value.BuiltinTypeCount + n
 }
 
 // fixtureSimpleTypes completes, in ID order, the user simple types
@@ -492,16 +492,16 @@ func userSimpleType(n SimpleTypeID) SimpleTypeID {
 // sentinel. It panics when the builder rejects a description or completes a
 // different derivation, since the build is then not the graph the test
 // describes.
-func fixtureSimpleTypes(derivations map[SimpleTypeID]simpleTypeDerivation) ([]simpleType, *valuepkg.Builder) {
+func fixtureSimpleTypes(derivations map[SimpleTypeID]simpleTypeDerivation) ([]simpleType, *value.Builder) {
 	var count SimpleTypeID
 	for id := range derivations {
-		if id < valuepkg.BuiltinTypeCount {
+		if id < value.BuiltinTypeCount {
 			panic(fmt.Sprintf("simple derivation fixture %d is a builtin ID", id))
 		}
-		count = max(count, id-valuepkg.BuiltinTypeCount+1)
+		count = max(count, id-value.BuiltinTypeCount+1)
 	}
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxDepth: math.MaxUint16, MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	types := make([]simpleType, valuepkg.BuiltinTypeCount, valuepkg.BuiltinTypeCount+count)
+	builder := value.NewBuilder(value.BuilderOptions{MaxDepth: math.MaxUint16, MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	types := make([]simpleType, value.BuiltinTypeCount, value.BuiltinTypeCount+count)
 	for i := range count {
 		id, err := builder.Reserve()
 		if err != nil || id != userSimpleType(i) {
@@ -535,7 +535,7 @@ func fixtureSimpleTypes(derivations map[SimpleTypeID]simpleTypeDerivation) ([]si
 
 // The simple types of restrictionFixtureTypes.
 const (
-	fixtureRoot SimpleTypeID = valuepkg.BuiltinTypeCount + iota
+	fixtureRoot SimpleTypeID = value.BuiltinTypeCount + iota
 	fixtureRestriction
 	fixtureUnrelated
 )
@@ -544,27 +544,27 @@ const (
 // an unrelated root.
 func restrictionFixtureTypes() map[SimpleTypeID]simpleTypeDerivation {
 	return map[SimpleTypeID]simpleTypeDerivation{
-		fixtureRoot:        {Base: NoSimpleType, Variety: valuepkg.Atomic},
-		fixtureRestriction: {Base: fixtureRoot, Variety: valuepkg.Atomic},
-		fixtureUnrelated:   {Base: NoSimpleType, Variety: valuepkg.Atomic},
+		fixtureRoot:        {Base: NoSimpleType, Variety: value.Atomic},
+		fixtureRestriction: {Base: fixtureRoot, Variety: value.Atomic},
+		fixtureUnrelated:   {Base: NoSimpleType, Variety: value.Atomic},
 	}
 }
 
-func fixtureSimpleTypeSpec(d simpleTypeDerivation) valuepkg.TypeSpec {
-	spec := valuepkg.TypeSpec{Base: d.Base, ListItem: valuepkg.NoType}
+func fixtureSimpleTypeSpec(d simpleTypeDerivation) value.TypeSpec {
+	spec := value.TypeSpec{Base: d.Base, ListItem: value.NoType}
 	switch d.Variety {
-	case valuepkg.Atomic:
+	case value.Atomic:
 		if spec.Base == NoSimpleType {
-			spec.Base = valuepkg.BuiltinType(valuepkg.PrimitiveString)
+			spec.Base = value.BuiltinType(value.PrimitiveString)
 		}
-	case valuepkg.Union:
+	case value.Union:
 		if spec.Base == NoSimpleType {
 			spec.Union = d.Union
 		}
 		if d.UnionHasFacets {
-			spec.Facets.Enumeration = []valuepkg.LiteralSpec{{Lexical: "x", Type: valuepkg.NoType}}
+			spec.Facets.Enumeration = []value.LiteralSpec{{Lexical: "x", Type: value.NoType}}
 		}
-	case valuepkg.List:
+	case value.List:
 		panic("list fixture types are not supported")
 	}
 	return spec

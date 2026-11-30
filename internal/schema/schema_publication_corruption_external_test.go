@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -24,7 +24,7 @@ func TestPublishSchemaConsumesBuildOnSuccess(t *testing.T) {
 	if published == nil {
 		t.Fatal("PublishSchema() returned nil schema")
 	}
-	if !reflect.DeepEqual(*build, xsdSchema.SchemaBuild{}) {
+	if !reflect.DeepEqual(*build, schema.SchemaBuild{}) {
 		t.Fatalf("PublishSchema() retained consumed build state: %#v", *build)
 	}
 }
@@ -36,7 +36,7 @@ func TestPublishSchemaChargesContentModelAuditWork(t *testing.T) {
 	want := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="child"/></xs:sequence></xs:complexType></xs:element></xs:schema>`)
 	budgetExceeded := xsderrors.Schema(xsderrors.CodeSchemaLimit, "content work exceeded", nil)
 	remaining := 1
-	published, err := xsdSchema.PublishSchema(build, func(steps int) error {
+	published, err := schema.PublishSchema(build, func(steps int) error {
 		remaining -= steps
 		if remaining < 0 {
 			return budgetExceeded
@@ -55,12 +55,12 @@ func TestPublishSchemaChargesContentModelAuditWork(t *testing.T) {
 }
 
 func TestPublishSchemaRejectsMissingGlobalAttributeBindingAndAllowsRetry(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:attribute name="ga" type="xs:string"/></xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:attribute name="ga" type="xs:string"/></xs:schema>`
+	build := mutableSchemaBuild(t, xsdText)
 	q := mustQName(t, &build.Names, "ga")
 	id := build.GlobalAttributes[q]
 	delete(build.GlobalAttributes, q)
-	expected := mutableSchemaBuild(t, schema)
+	expected := mutableSchemaBuild(t, xsdText)
 	delete(expected.GlobalAttributes, mustQName(t, &expected.Names, "ga"))
 
 	published, err := publishSchema(build)
@@ -81,12 +81,12 @@ func TestPublishSchemaRejectsMissingGlobalElementAndTypeBindingsAndAllowsRetry(t
 	tests := []struct {
 		name   string
 		schema string
-		remove func(t *testing.T, build *xsdSchema.SchemaBuild) func()
+		remove func(t *testing.T, build *schema.SchemaBuild) func()
 	}{
 		{
 			name:   "element",
 			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`,
-			remove: func(t *testing.T, build *xsdSchema.SchemaBuild) func() {
+			remove: func(t *testing.T, build *schema.SchemaBuild) func() {
 				t.Helper()
 				q := mustQName(t, &build.Names, "root")
 				id := build.GlobalElements[q]
@@ -97,7 +97,7 @@ func TestPublishSchemaRejectsMissingGlobalElementAndTypeBindingsAndAllowsRetry(t
 		{
 			name:   "simple type",
 			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="T"><xs:restriction base="xs:string"/></xs:simpleType></xs:schema>`,
-			remove: func(t *testing.T, build *xsdSchema.SchemaBuild) func() {
+			remove: func(t *testing.T, build *schema.SchemaBuild) func() {
 				t.Helper()
 				q := mustQName(t, &build.Names, "T")
 				id := build.GlobalTypes[q]
@@ -108,7 +108,7 @@ func TestPublishSchemaRejectsMissingGlobalElementAndTypeBindingsAndAllowsRetry(t
 		{
 			name:   "complex type",
 			schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"/></xs:schema>`,
-			remove: func(t *testing.T, build *xsdSchema.SchemaBuild) func() {
+			remove: func(t *testing.T, build *schema.SchemaBuild) func() {
 				t.Helper()
 				q := mustQName(t, &build.Names, "T")
 				id := build.GlobalTypes[q]
@@ -141,19 +141,19 @@ func TestPublishSchemaRejectsMissingGlobalElementAndTypeBindingsAndAllowsRetry(t
 }
 
 func TestPublishSchemaRejectsMissingGlobalIdentityBindingAndAllowsRetry(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:key name="k"><xs:selector xpath="."/><xs:field xpath="."/></xs:key>
   </xs:element>
 </xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	build := mutableSchemaBuild(t, xsdText)
 	q := build.Identities[0].Name
 	id, ok := build.GlobalIdentities[q]
-	if !ok || id != xsdSchema.IdentityConstraintID(0) {
+	if !ok || id != schema.IdentityConstraintID(0) {
 		t.Fatalf("global identity binding = %d, %t; want 0, true", id, ok)
 	}
 	delete(build.GlobalIdentities, q)
-	expected := mutableSchemaBuild(t, schema)
+	expected := mutableSchemaBuild(t, xsdText)
 	delete(expected.GlobalIdentities, expected.Identities[0].Name)
 
 	published, err := publishSchema(build)
@@ -171,33 +171,33 @@ func TestPublishSchemaRejectsMissingGlobalIdentityBindingAndAllowsRetry(t *testi
 }
 
 func TestPublishSchemaRejectsInvalidDeclarationScopeAndAllowsRetry(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`
+	build := mutableSchemaBuild(t, xsdText)
 	id := build.GlobalElements[mustQName(t, &build.Names, "root")]
-	build.Elements[id].Scope = xsdSchema.DeclarationScopeInvalid
-	expected := mutableSchemaBuild(t, schema)
+	build.Elements[id].Scope = schema.DeclarationScopeInvalid
+	expected := mutableSchemaBuild(t, xsdText)
 	expectedID := expected.GlobalElements[mustQName(t, &expected.Names, "root")]
-	expected.Elements[expectedID].Scope = xsdSchema.DeclarationScopeInvalid
+	expected.Elements[expectedID].Scope = schema.DeclarationScopeInvalid
 
 	published, err := publishSchema(build)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	if published != nil || !reflect.DeepEqual(*build, *expected) {
 		t.Fatal("PublishSchema() consumed build after invalid declaration scope")
 	}
-	build.Elements[id].Scope = xsdSchema.DeclarationScopeGlobal
+	build.Elements[id].Scope = schema.DeclarationScopeGlobal
 	if _, err := publishSchema(build); err != nil {
 		t.Fatalf("PublishSchema() retry error = %v", err)
 	}
 }
 
 func TestPublishSchemaAcceptsNonGlobalMissingSimpleTypeSentinel(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:m="urn:missing"><xs:import namespace="urn:missing"/><xs:element name="root" type="m:T"/></xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:m="urn:missing"><xs:import namespace="urn:missing"/><xs:element name="root" type="m:T"/></xs:schema>`
+	build := mutableSchemaBuild(t, xsdText)
 	found := false
 	for _, typ := range build.SimpleTypes {
 		if typ.Missing {
 			found = true
-			if typ.Scope != xsdSchema.DeclarationScopeNonGlobal {
+			if typ.Scope != schema.DeclarationScopeNonGlobal {
 				t.Fatalf("missing simple type scope = %v, want non-global", typ.Scope)
 			}
 		}
@@ -211,7 +211,7 @@ func TestPublishSchemaAcceptsNonGlobalMissingSimpleTypeSentinel(t *testing.T) {
 }
 
 func TestPublishSchemaRejectsInvalidIdentityOwnershipAndAllowsRetry(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="other"/>
   <xs:element name="root">
     <xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:attribute name="id" use="required"/></xs:complexType></xs:element></xs:sequence></xs:complexType>
@@ -220,40 +220,40 @@ func TestPublishSchemaRejectsInvalidIdentityOwnershipAndAllowsRetry(t *testing.T
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, build *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, build *schema.SchemaBuild)
 	}{
-		{name: "orphan", mutate: func(t *testing.T, build *xsdSchema.SchemaBuild) {
+		{name: "orphan", mutate: func(t *testing.T, build *schema.SchemaBuild) {
 			t.Helper()
 			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
 			build.Elements[root].Identity = nil
 		}},
-		{name: "detached but owned", mutate: func(t *testing.T, build *xsdSchema.SchemaBuild) {
+		{name: "detached but owned", mutate: func(t *testing.T, build *schema.SchemaBuild) {
 			t.Helper()
 			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
 			build.Identities[build.Elements[root].Identity[0]].Detached = true
 		}},
-		{name: "duplicate on owner", mutate: func(t *testing.T, build *xsdSchema.SchemaBuild) {
+		{name: "duplicate on owner", mutate: func(t *testing.T, build *schema.SchemaBuild) {
 			t.Helper()
 			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
 			build.Elements[root].Identity = append(build.Elements[root].Identity, build.Elements[root].Identity[0])
 		}},
-		{name: "shared by elements", mutate: func(t *testing.T, build *xsdSchema.SchemaBuild) {
+		{name: "shared by elements", mutate: func(t *testing.T, build *schema.SchemaBuild) {
 			t.Helper()
 			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
 			other := build.GlobalElements[mustQName(t, &build.Names, "other")]
 			build.Elements[other].Identity = append(build.Elements[other].Identity, build.Elements[root].Identity[0])
 		}},
-		{name: "invalid id", mutate: func(t *testing.T, build *xsdSchema.SchemaBuild) {
+		{name: "invalid id", mutate: func(t *testing.T, build *schema.SchemaBuild) {
 			t.Helper()
 			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
-			build.Elements[root].Identity[0] = xsdSchema.NoIdentityConstraint
+			build.Elements[root].Identity[0] = schema.NoIdentityConstraint
 		}},
 	}
 	for _, test := range mutations {
 		t.Run(test.name, func(t *testing.T) {
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			test.mutate(t, build)
-			expected := mutableSchemaBuild(t, schema)
+			expected := mutableSchemaBuild(t, xsdText)
 			test.mutate(t, expected)
 
 			published, err := publishSchema(build)
@@ -264,7 +264,7 @@ func TestPublishSchemaRejectsInvalidIdentityOwnershipAndAllowsRetry(t *testing.T
 			if !reflect.DeepEqual(*build, *expected) {
 				t.Fatal("PublishSchema() changed build after identity ownership audit failure")
 			}
-			*build = *mutableSchemaBuild(t, schema)
+			*build = *mutableSchemaBuild(t, xsdText)
 			if _, err := publishSchema(build); err != nil {
 				t.Fatalf("PublishSchema() retry error = %v", err)
 			}
@@ -273,7 +273,7 @@ func TestPublishSchemaRejectsInvalidIdentityOwnershipAndAllowsRetry(t *testing.T
 }
 
 func TestPublishSchemaAdmitsIdentityConstraintOfZeroCountElementWithoutOwner(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType><xs:sequence>
       <xs:element name="absent" minOccurs="0" maxOccurs="0">
@@ -283,7 +283,7 @@ func TestPublishSchemaAdmitsIdentityConstraintOfZeroCountElementWithoutOwner(t *
     </xs:sequence></xs:complexType>
   </xs:element>
 </xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	build := mutableSchemaBuild(t, xsdText)
 	if len(build.Identities) != 1 || !build.Identities[0].Detached {
 		t.Fatalf("identities = %+v, want one detached constraint", build.Identities)
 	}
@@ -298,13 +298,13 @@ func TestPublishSchemaAdmitsIdentityConstraintOfZeroCountElementWithoutOwner(t *
 }
 
 func TestPublishSchemaRejectsForgedMissingSimpleTypeWithoutConsumingBuild(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="User"><xs:restriction base="xs:string"/></xs:simpleType>
 </xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	build := mutableSchemaBuild(t, xsdText)
 	id := simpleBuildTypeIDByName(t, build, "User")
 	build.SimpleTypes[id].Missing = true
-	expected := mutableSchemaBuild(t, schema)
+	expected := mutableSchemaBuild(t, xsdText)
 	expectedID := simpleBuildTypeIDByName(t, expected, "User")
 	expected.SimpleTypes[expectedID].Missing = true
 
@@ -319,7 +319,7 @@ func TestPublishSchemaRejectsForgedMissingSimpleTypeWithoutConsumingBuild(t *tes
 }
 
 func TestPublishSchemaRejectsCompiledContentThatMisnamesItsSources(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="R"><xs:sequence><xs:element name="a"/></xs:sequence></xs:complexType>
   <xs:group name="unused"><xs:sequence><xs:element name="u"/></xs:sequence></xs:group>
   <xs:element name="root" type="R"/>
@@ -329,32 +329,32 @@ func TestPublishSchemaRejectsCompiledContentThatMisnamesItsSources(t *testing.T)
 		unordered      = "schema compiled content-model sources are not ascending source models"
 		rootMissing    = "schema compiled content-model table lacks a complex-type root"
 	)
-	root := func(build *xsdSchema.SchemaBuild) int {
+	root := func(build *schema.SchemaBuild) int {
 		index, _ := slices.BinarySearch(build.CompiledContent.Sources, build.ComplexTypes[complexBuildTypeIDByName(t, build, "R")].Content)
 		return index
 	}
 	for _, test := range []struct {
 		name    string
-		corrupt func(*xsdSchema.SchemaBuild)
+		corrupt func(*schema.SchemaBuild)
 		message string
 	}{
-		{name: "model missing", message: lengthMismatch, corrupt: func(build *xsdSchema.SchemaBuild) {
+		{name: "model missing", message: lengthMismatch, corrupt: func(build *schema.SchemaBuild) {
 			build.CompiledContent.Models = build.CompiledContent.Models[:len(build.CompiledContent.Models)-1]
 		}},
-		{name: "run missing", message: lengthMismatch, corrupt: func(build *xsdSchema.SchemaBuild) {
+		{name: "run missing", message: lengthMismatch, corrupt: func(build *schema.SchemaBuild) {
 			build.CompiledContent.Runs = build.CompiledContent.Runs[:len(build.CompiledContent.Runs)-1]
 		}},
-		{name: "source repeated", message: unordered, corrupt: func(build *xsdSchema.SchemaBuild) {
+		{name: "source repeated", message: unordered, corrupt: func(build *schema.SchemaBuild) {
 			build.CompiledContent.Sources = append(build.CompiledContent.Sources, build.CompiledContent.Sources[len(build.CompiledContent.Sources)-1])
-			build.CompiledContent.Models = append(build.CompiledContent.Models, xsdSchema.CompiledModel{})
+			build.CompiledContent.Models = append(build.CompiledContent.Models, schema.CompiledModel{})
 			build.CompiledContent.Runs = append(build.CompiledContent.Runs, nil)
 		}},
-		{name: "source outside the model table", message: unordered, corrupt: func(build *xsdSchema.SchemaBuild) {
-			build.CompiledContent.Sources = append(build.CompiledContent.Sources, xsdSchema.NoContentModel)
-			build.CompiledContent.Models = append(build.CompiledContent.Models, xsdSchema.CompiledModel{})
+		{name: "source outside the model table", message: unordered, corrupt: func(build *schema.SchemaBuild) {
+			build.CompiledContent.Sources = append(build.CompiledContent.Sources, schema.NoContentModel)
+			build.CompiledContent.Models = append(build.CompiledContent.Models, schema.CompiledModel{})
 			build.CompiledContent.Runs = append(build.CompiledContent.Runs, nil)
 		}},
-		{name: "root missing", message: rootMissing, corrupt: func(build *xsdSchema.SchemaBuild) {
+		{name: "root missing", message: rootMissing, corrupt: func(build *schema.SchemaBuild) {
 			i := root(build)
 			build.CompiledContent.Sources = slices.Delete(build.CompiledContent.Sources, i, i+1)
 			build.CompiledContent.Models = slices.Delete(build.CompiledContent.Models, i, i+1)
@@ -362,13 +362,13 @@ func TestPublishSchemaRejectsCompiledContentThatMisnamesItsSources(t *testing.T)
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			valid := build.CompiledContent
 			build.CompiledContent.Sources = slices.Clone(valid.Sources)
 			build.CompiledContent.Models = slices.Clone(valid.Models)
 			build.CompiledContent.Runs = slices.Clone(valid.Runs)
 			test.corrupt(build)
-			expected := mutableSchemaBuild(t, schema)
+			expected := mutableSchemaBuild(t, xsdText)
 			expected.CompiledContent.Sources = slices.Clone(expected.CompiledContent.Sources)
 			expected.CompiledContent.Models = slices.Clone(expected.CompiledContent.Models)
 			expected.CompiledContent.Runs = slices.Clone(expected.CompiledContent.Runs)
@@ -391,24 +391,24 @@ func TestPublishSchemaRejectsCompiledContentThatMisnamesItsSources(t *testing.T)
 }
 
 func TestPublishSchemaRejectsContentModelCyclesWithoutConsumingBuild(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
-	one := xsdSchema.Occurrence{Min: 1, Max: 1}
-	addCycle := func(build *xsdSchema.SchemaBuild, size int) {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
+	one := schema.Occurrence{Min: 1, Max: 1}
+	addCycle := func(build *schema.SchemaBuild, size int) {
 		start := len(build.Models)
 		for range size {
-			build.Models = append(build.Models, xsdSchema.ContentModel{Kind: xsdSchema.ModelSequence, Occurs: one})
+			build.Models = append(build.Models, schema.ContentModel{Kind: schema.ModelSequence, Occurs: one})
 		}
 		for i := range size {
 			child := start + (i+1)%size
-			childID := xsdSchema.ContentModelID(child) //nolint:gosec // the test model table is bounded to two added entries.
-			build.Models[start+i].Particles = []xsdSchema.Particle{xsdSchema.ModelParticle(childID, one)}
+			childID := schema.ContentModelID(child) //nolint:gosec // the test model table is bounded to two added entries.
+			build.Models[start+i].Particles = []schema.Particle{schema.ModelParticle(childID, one)}
 		}
 	}
 	for _, size := range []int{1, 2} {
 		t.Run(map[int]string{1: "self", 2: "multi-node"}[size], func(t *testing.T) {
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			addCycle(build, size)
-			expected := mutableSchemaBuild(t, schema)
+			expected := mutableSchemaBuild(t, xsdText)
 			addCycle(expected, size)
 
 			published, err := publishSchema(build)
@@ -424,26 +424,26 @@ func TestPublishSchemaRejectsContentModelCyclesWithoutConsumingBuild(t *testing.
 }
 
 func TestPublishSchemaRejectsComplexTypeCyclesWithoutConsumingBuild(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="A"/>
   <xs:complexType name="B"/>
 </xs:schema>`
-	addCycle := func(t *testing.T, build *xsdSchema.SchemaBuild, size int) {
+	addCycle := func(t *testing.T, build *schema.SchemaBuild, size int) {
 		t.Helper()
 		a := complexBuildTypeIDByName(t, build, "A")
 		if size == 1 {
-			build.ComplexTypes[a].Base = xsdSchema.ComplexRef(a)
+			build.ComplexTypes[a].Base = schema.ComplexRef(a)
 			return
 		}
 		b := complexBuildTypeIDByName(t, build, "B")
-		build.ComplexTypes[a].Base = xsdSchema.ComplexRef(b)
-		build.ComplexTypes[b].Base = xsdSchema.ComplexRef(a)
+		build.ComplexTypes[a].Base = schema.ComplexRef(b)
+		build.ComplexTypes[b].Base = schema.ComplexRef(a)
 	}
 	for _, size := range []int{1, 2} {
 		t.Run(map[int]string{1: "self", 2: "multi-node"}[size], func(t *testing.T) {
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			addCycle(t, build, size)
-			expected := mutableSchemaBuild(t, schema)
+			expected := mutableSchemaBuild(t, xsdText)
 			addCycle(t, expected, size)
 
 			published, err := publishSchema(build)
@@ -458,16 +458,16 @@ func TestPublishSchemaRejectsComplexTypeCyclesWithoutConsumingBuild(t *testing.T
 	}
 }
 
-func mutableSchemaBuild(t *testing.T, schema string) *xsdSchema.SchemaBuild {
+func mutableSchemaBuild(t *testing.T, xsdText string) *schema.SchemaBuild {
 	t.Helper()
-	return compiledCompilerRuntime(t, schema).RuntimeForTest()
+	return compiledCompilerRuntime(t, xsdText).RuntimeForTest()
 }
 
-func validateSchemaBuild(build *xsdSchema.SchemaBuild) error {
-	return xsdSchema.ValidateBuildForTest(build)
+func validateSchemaBuild(build *schema.SchemaBuild) error {
+	return schema.ValidateBuildForTest(build)
 }
 
-func rootBuildContentModel(t *testing.T, build *xsdSchema.SchemaBuild) xsdSchema.ContentModelID {
+func rootBuildContentModel(t *testing.T, build *schema.SchemaBuild) schema.ContentModelID {
 	t.Helper()
 	root := build.GlobalElements[mustQName(t, &build.Names, rootContentModelName)]
 	typ, ok := build.Elements[root].Type.Complex()
@@ -477,7 +477,7 @@ func rootBuildContentModel(t *testing.T, build *xsdSchema.SchemaBuild) xsdSchema
 	return build.ComplexTypes[typ].Content
 }
 
-func rootBuildAttributeUseSet(t *testing.T, build *xsdSchema.SchemaBuild) *xsdSchema.AttributeUseSet {
+func rootBuildAttributeUseSet(t *testing.T, build *schema.SchemaBuild) *schema.AttributeUseSet {
 	t.Helper()
 	root := build.GlobalElements[mustQName(t, &build.Names, "root")]
 	typ, ok := build.Elements[root].Type.Complex()
@@ -485,13 +485,13 @@ func rootBuildAttributeUseSet(t *testing.T, build *xsdSchema.SchemaBuild) *xsdSc
 		t.Fatal("root type is not complex")
 	}
 	attrs := build.ComplexTypes[typ].Attrs
-	if attrs == xsdSchema.NoAttributeUseSet {
+	if attrs == schema.NoAttributeUseSet {
 		t.Fatal("root complex type has no attribute use set")
 	}
 	return &build.AttributeUseSets[attrs]
 }
 
-func complexBuildTypeIDByName(t *testing.T, build *xsdSchema.SchemaBuild, local string) xsdSchema.ComplexTypeID {
+func complexBuildTypeIDByName(t *testing.T, build *schema.SchemaBuild, local string) schema.ComplexTypeID {
 	t.Helper()
 	typ, ok := build.GlobalTypes[mustQName(t, &build.Names, local)]
 	if !ok {
@@ -504,7 +504,7 @@ func complexBuildTypeIDByName(t *testing.T, build *xsdSchema.SchemaBuild, local 
 	return id
 }
 
-func simpleBuildTypeIDByName(t *testing.T, build *xsdSchema.SchemaBuild, local string) xsdSchema.SimpleTypeID {
+func simpleBuildTypeIDByName(t *testing.T, build *schema.SchemaBuild, local string) schema.SimpleTypeID {
 	t.Helper()
 	typ, ok := build.GlobalTypes[mustQName(t, &build.Names, local)]
 	if !ok {
@@ -517,26 +517,26 @@ func simpleBuildTypeIDByName(t *testing.T, build *xsdSchema.SchemaBuild, local s
 	return id
 }
 
-func buildValueConstraint(t *testing.T, build *xsdSchema.SchemaBuild, id xsdSchema.SimpleTypeID, lexical string) *xsdSchema.ValueConstraint {
+func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.SimpleTypeID, lexical string) *schema.ValueConstraint {
 	t.Helper()
-	resolver := valuepkg.Resolver{
-		QName: func(lexical string) (valuepkg.ExpandedName, bool) {
-			return valuepkg.ExpandedName{Local: lexical}, true
+	resolver := value.Resolver{
+		QName: func(lexical string) (value.ExpandedName, bool) {
+			return value.ExpandedName{Local: lexical}, true
 		},
 		Notation: func(namespace, local string) bool {
 			q, ok := build.Names.LookupQName(namespace, local)
 			return ok && build.Notations[q]
 		},
 	}
-	validated, err := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(id, lexical, resolver, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
+	validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(id, lexical, resolver, value.NeedCanonical|value.NeedIdentity)
 	if err != nil {
 		t.Fatalf("validate %q: %v", lexical, err)
 	}
-	return &xsdSchema.ValueConstraint{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated}
+	return &schema.ValueConstraint{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated}
 }
 
 func TestFreezeRejectsInvalidWildcards(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
       <xs:sequence>
@@ -546,7 +546,7 @@ func TestFreezeRejectsInvalidWildcards(t *testing.T) {
     </xs:complexType>
   </xs:element>
 </xs:schema>`
-	wildcardByMode := func(t *testing.T, rt *xsdSchema.SchemaBuild, mode xsdSchema.WildcardMode) *xsdSchema.Wildcard {
+	wildcardByMode := func(t *testing.T, rt *schema.SchemaBuild, mode schema.WildcardMode) *schema.Wildcard {
 		t.Helper()
 		for i := range rt.Wildcards {
 			if rt.Wildcards[i].Mode == mode {
@@ -558,38 +558,38 @@ func TestFreezeRejectsInvalidWildcards(t *testing.T) {
 	}
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "invalid process",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				wildcardByMode(t, rt, xsdSchema.WildcardList).Process = xsdSchema.ProcessContents(99)
+				wildcardByMode(t, rt, schema.WildcardList).Process = schema.ProcessContents(99)
 			},
 		},
 		{
 			name: "invalid mode",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				wildcardByMode(t, rt, xsdSchema.WildcardList).Mode = xsdSchema.WildcardMode(99)
+				wildcardByMode(t, rt, schema.WildcardList).Mode = schema.WildcardMode(99)
 			},
 		},
 		{
 			name: "stale other field",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ns, ok := rt.Names.LookupNamespace("urn:a")
 				if !ok {
 					t.Fatal("urn:a namespace not interned")
 				}
-				wildcardByMode(t, rt, xsdSchema.WildcardList).OtherThan = ns
+				wildcardByMode(t, rt, schema.WildcardList).OtherThan = ns
 			},
 		},
 		{
 			name: "unnormalized namespace list",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				w := wildcardByMode(t, rt, xsdSchema.WildcardList)
+				w := wildcardByMode(t, rt, schema.WildcardList)
 				if len(w.Namespaces) < 2 {
 					t.Fatalf("wildcard namespace list length = %d, want >= 2", len(w.Namespaces))
 				}
@@ -598,15 +598,15 @@ func TestFreezeRejectsInvalidWildcards(t *testing.T) {
 		},
 		{
 			name: "invalid namespace id",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				wildcardByMode(t, rt, xsdSchema.WildcardOther).OtherThan = xsdSchema.NamespaceID(1 << 30)
+				wildcardByMode(t, rt, schema.WildcardOther).OtherThan = schema.NamespaceID(1 << 30)
 			},
 		},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -618,16 +618,16 @@ func TestFreezeRejectsInvalidWildcards(t *testing.T) {
 }
 
 func TestFreezeRejectsInconsistentValueConstraints(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string" default="abc"/></xs:schema>`
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string" default="abc"/></xs:schema>`
 	for _, mismatch := range []string{"canonical", "owner type"} {
 		t.Run(mismatch, func(t *testing.T) {
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
 			vc := build.Elements[root].ValueConstraint
 			if mismatch == "canonical" {
 				vc.Canonical = "other"
 			} else {
-				validated, err := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(valuepkg.BuiltinType(valuepkg.PrimitiveBoolean), "true", valuepkg.Resolver{}, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
+				validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(value.BuiltinType(value.PrimitiveBoolean), "true", value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -639,7 +639,7 @@ func TestFreezeRejectsInconsistentValueConstraints(t *testing.T) {
 }
 
 func TestFreezeRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Code">
     <xs:restriction base="xs:string">
       <xs:enumeration value="A"/>
@@ -647,7 +647,7 @@ func TestFreezeRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
   </xs:simpleType>
   <xs:element name="root" type="Code" default="A"/>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() before mutation error = %v", err)
 	}
@@ -660,35 +660,35 @@ func TestFreezeRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
 }
 
 func TestFreezeRejectsInvalidResolvedQNameReplay(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:element name="root" type="xs:QName" default="t:item"/>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() before mutation error = %v", err)
 	}
 	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
 	defaultValue := rt.Elements[rootID].ValueConstraint
 	defaultValue.Lexical = "bad::item"
-	defaultValue.Canonical = xsdSchema.FormatExpandedName("urn:test", "item")
-	defaultValue.ResolvedNames = []xsdSchema.ResolvedValueName{{Lexical: defaultValue.Lexical, NS: "urn:test", Local: "item"}}
+	defaultValue.Canonical = schema.FormatExpandedName("urn:test", "item")
+	defaultValue.ResolvedNames = []schema.ResolvedValueName{{Lexical: defaultValue.Lexical, NS: "urn:test", Local: "item"}}
 	err := validateSchemaBuild(rt)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestFreezeRejectsUnusedResolvedNameProof(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:element name="root" type="xs:QName" default="t:item"/>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() before mutation error = %v", err)
 	}
 	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
 	defaultValue := rt.Elements[rootID].ValueConstraint
-	defaultValue.ResolvedNames = append(defaultValue.ResolvedNames, xsdSchema.ResolvedValueName{Lexical: "t:other", NS: "urn:test", Local: "other"})
+	defaultValue.ResolvedNames = append(defaultValue.ResolvedNames, schema.ResolvedValueName{Lexical: "t:other", NS: "urn:test", Local: "other"})
 	err := validateSchemaBuild(rt)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
@@ -698,7 +698,7 @@ func TestFreezeRejectsUnusedResolvedNameProof(t *testing.T) {
 // structural proof rule checks membership, not counts, so this valid build must
 // pass; if the compiler records no duplicate, the test is a positive control.
 func TestFreezeAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:simpleType name="Other">
     <xs:restriction base="xs:QName"><xs:enumeration value="t:other"/></xs:restriction>
@@ -709,7 +709,7 @@ func TestFreezeAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
   <xs:simpleType name="U"><xs:union memberTypes="Other Item"/></xs:simpleType>
   <xs:element name="root" type="U" default="t:item"/>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() error = %v", err)
 	}
@@ -718,14 +718,14 @@ func TestFreezeAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
 }
 
 func TestFreezeRejectsNondeterministicResolvedNameProof(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:p="urn:a">
   <xs:simpleType name="QNames">
     <xs:list itemType="xs:QName"/>
   </xs:simpleType>
   <xs:element name="root" type="QNames" default="p:x p:x"/>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() before mutation error = %v", err)
 	}
@@ -734,7 +734,7 @@ func TestFreezeRejectsNondeterministicResolvedNameProof(t *testing.T) {
 	if len(defaultValue.ResolvedNames) != 2 {
 		t.Fatalf("resolved names = %d, want 2", len(defaultValue.ResolvedNames))
 	}
-	canonical := xsdSchema.FormatExpandedName("urn:a", "x") + " " + xsdSchema.FormatExpandedName("urn:b", "x")
+	canonical := schema.FormatExpandedName("urn:a", "x") + " " + schema.FormatExpandedName("urn:b", "x")
 	defaultValue.ResolvedNames[1].NS = "urn:b"
 	defaultValue.Canonical = canonical
 	err := validateSchemaBuild(rt)
@@ -742,12 +742,12 @@ func TestFreezeRejectsNondeterministicResolvedNameProof(t *testing.T) {
 }
 
 func TestFreezeRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" default="text">
     <xs:complexType mixed="true"/>
   </xs:element>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() before mutation error = %v", err)
 	}
@@ -758,36 +758,36 @@ func TestFreezeRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
 }
 
 func TestFreezeRejectsMixedValueConstraintResolvedNameProof(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" default="text">
     <xs:complexType mixed="true"/>
   </xs:element>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() before mutation error = %v", err)
 	}
 	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	rt.Elements[rootID].ValueConstraint.ResolvedNames = []xsdSchema.ResolvedValueName{{Lexical: "p:x", NS: "urn:test", Local: "x"}}
+	rt.Elements[rootID].ValueConstraint.ResolvedNames = []schema.ResolvedValueName{{Lexical: "p:x", NS: "urn:test", Local: "x"}}
 	err := validateSchemaBuild(rt)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestFreezeRejectsInconsistentNameTable(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:string"/>
 </xs:schema>`
-	rt := mutableSchemaBuild(t, schema)
+	rt := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(rt); err != nil {
 		t.Fatalf("ValidateSchema() before mutation error = %v", err)
 	}
-	rt.Names = xsdSchema.NameTable{}
+	rt.Names = schema.NameTable{}
 	err := validateSchemaBuild(rt)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestFreezeRejectsGlobalNameMismatch(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="a" type="xs:string"/>
   <xs:element name="b" type="xs:string"/>
   <xs:attribute name="ga" type="xs:string"/>
@@ -821,32 +821,32 @@ func TestFreezeRejectsGlobalNameMismatch(t *testing.T) {
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "global element points at other declaration",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.GlobalElements[mustQName(t, &rt.Names, "a")] = rt.GlobalElements[mustQName(t, &rt.Names, "b")]
 			},
 		},
 		{
 			name: "global attribute points at other declaration",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.GlobalAttributes[mustQName(t, &rt.Names, "ga")] = rt.GlobalAttributes[mustQName(t, &rt.Names, "gb")]
 			},
 		},
 		{
 			name: "global type points at other type",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.GlobalTypes[mustQName(t, &rt.Names, "t1")] = rt.GlobalTypes[mustQName(t, &rt.Names, "t2")]
 			},
 		},
 		{
 			name: "global identity points at other constraint",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.GlobalIdentities[mustQName(t, &rt.Names, "k1")] = rt.GlobalIdentities[mustQName(t, &rt.Names, "k2")]
 			},
@@ -854,7 +854,7 @@ func TestFreezeRejectsGlobalNameMismatch(t *testing.T) {
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -866,7 +866,7 @@ func TestFreezeRejectsGlobalNameMismatch(t *testing.T) {
 }
 
 func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
       <xs:sequence>
@@ -893,47 +893,47 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "key stores refer",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]].Refer = rt.GlobalIdentities[mustQName(t, &rt.Names, "kr1")]
 			},
 		},
 		{
 			name: "keyref missing refer",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "kr1")]].Refer = xsdSchema.NoIdentityConstraint
+				rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "kr1")]].Refer = schema.NoIdentityConstraint
 			},
 		},
 		{
 			name: "keyref references keyref",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "kr1")]].Refer = rt.GlobalIdentities[mustQName(t, &rt.Names, "kr2")]
 			},
 		},
 		{
 			name: "keyref field count drift",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				kr := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "kr1")]]
-				kr.Fields = append(kr.Fields, xsdSchema.IdentityField{})
+				kr.Fields = append(kr.Fields, schema.IdentityField{})
 			},
 		},
 		{
 			name: "missing selector",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]].Selector = nil
 			},
 		},
 		{
 			name: "missing fields",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
 				ic.Fields = nil
@@ -941,7 +941,7 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 		},
 		{
 			name: "field without paths",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
 				ic.Fields[0].Paths = nil
@@ -949,39 +949,39 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 		},
 		{
 			name: "selector wildcard stores ignored name",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
 				ic.Selector[0].Steps[0].Wildcard = true
-				ic.Selector[0].Steps[0].Name = xsdSchema.QName{}
+				ic.Selector[0].Steps[0].Name = schema.QName{}
 			},
 		},
 		{
 			name: "self field stores ignored attribute",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
-				ic.Fields[0].Paths[0] = xsdSchema.IdentityFieldPath{
+				ic.Fields[0].Paths[0] = schema.IdentityFieldPath{
 					Attribute: mustQName(t, &rt.Names, "id"),
 				}
 			},
 		},
 		{
 			name: "element field stores ignored attribute",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
-				ic.Fields[0].Paths[0] = xsdSchema.IdentityFieldPath{
-					Steps: []xsdSchema.IdentityStep{{
+				ic.Fields[0].Paths[0] = schema.IdentityFieldPath{
+					Steps: []schema.IdentityStep{{
 						Name: mustQName(t, &rt.Names, "item"),
 					}},
-					Attribute: xsdSchema.QName{},
+					Attribute: schema.QName{},
 				}
 			},
 		},
 		{
 			name: "attribute wildcard stores ignored name",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ic := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "k")]]
 				ic.Fields[0].Paths[0].AttrWildcard = true
@@ -991,7 +991,7 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1004,14 +1004,14 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 
 func TestFreezeRejectsAttributeUseSetIndexDrift(t *testing.T) {
 	t.Run("stale index on empty uses", func(t *testing.T) {
-		const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+		const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
       <xs:anyAttribute processContents="lax"/>
     </xs:complexType>
   </xs:element>
 </xs:schema>`
-		rt := mutableSchemaBuild(t, schema)
+		rt := mutableSchemaBuild(t, xsdText)
 		if err := validateSchemaBuild(rt); err != nil {
 			t.Fatalf("ValidateSchema() before mutation error = %v", err)
 		}
@@ -1019,7 +1019,7 @@ func TestFreezeRejectsAttributeUseSetIndexDrift(t *testing.T) {
 		if len(set.Uses) != 0 {
 			t.Fatalf("expected empty attribute uses, got %d", len(set.Uses))
 		}
-		set.Index = map[xsdSchema.QName]uint32{mustQName(t, &rt.Names, "root"): 5}
+		set.Index = map[schema.QName]uint32{mustQName(t, &rt.Names, "root"): 5}
 		err := validateSchemaBuild(rt)
 		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
@@ -1047,7 +1047,7 @@ func TestFreezeRejectsAttributeUseSetIndexDrift(t *testing.T) {
 }
 
 func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:attribute name="inherited" type="xs:string" fixed="fixed"/>
   <xs:element name="root">
     <xs:complexType>
@@ -1059,7 +1059,7 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
     <xs:key name="defaultKey"><xs:selector xpath="."/><xs:field xpath="@defaulted"/></xs:key>
   </xs:element>
 </xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	build := mutableSchemaBuild(t, xsdText)
 	uses := rootBuildAttributeUseSet(t, build).Uses
 	rootID := build.GlobalElements[mustQName(t, &build.Names, "root")]
 	typ := build.Elements[rootID].Type
@@ -1075,7 +1075,7 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 		t.Helper()
 		for _, test := range []struct {
 			name string
-			got  xsdSchema.AttributeUseSlots
+			got  schema.AttributeUseSlots
 			want []uint32
 		}{{"required", read.RequiredSlots(), []uint32{1, 3}}, {"constraints", read.ValueConstraintSlots(), []uint32{2, 3}}} {
 			if test.got.Len() != len(test.want) {
@@ -1140,7 +1140,7 @@ func TestFreezeRejectsIDAttributeSchemaInvariantDrift(t *testing.T) {
 			t.Fatalf("ValidateSchema() before mutation error = %v", err)
 		}
 		root := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-		rt.Elements[root].Type = xsdSchema.SimpleRef(builtinSimpleValueIDForTest(t, "ID"))
+		rt.Elements[root].Type = schema.SimpleRef(builtinSimpleValueIDForTest(t, "ID"))
 		rt.Elements[root].ValueConstraint = buildValueConstraint(t, rt, builtinSimpleValueIDForTest(t, "ID"), "abc")
 		err := validateSchemaBuild(rt)
 		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
@@ -1197,51 +1197,51 @@ func TestFreezeRejectsBareNotationElementValueConstraint(t *testing.T) {
 	if !ok {
 		t.Fatal("NOTATION builtin is not a simple type")
 	}
-	rt.Elements[root].Type = xsdSchema.SimpleRef(notationID)
+	rt.Elements[root].Type = schema.SimpleRef(notationID)
 	rt.Elements[root].ValueConstraint = buildValueConstraint(t, rt, notationID, "gif")
 	err := validateSchemaBuild(rt)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestFreezeRejectsZeroTypeID(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="CT"><xs:sequence/></xs:complexType>
   <xs:element name="root" type="CT"/>
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "element type",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-				rt.Elements[rootID].Type = xsdSchema.TypeID{}
+				rt.Elements[rootID].Type = schema.TypeID{}
 			},
 		},
 		{
 			name: "complex type base",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				ctID, ok := rt.GlobalTypes[mustQName(t, &rt.Names, "CT")].Complex()
 				if !ok {
 					t.Fatal("CT is not a complex type")
 				}
-				rt.ComplexTypes[ctID].Base = xsdSchema.TypeID{}
+				rt.ComplexTypes[ctID].Base = schema.TypeID{}
 			},
 		},
 		{
 			name: "global type",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				rt.GlobalTypes[mustQName(t, &rt.Names, "CT")] = xsdSchema.TypeID{}
+				rt.GlobalTypes[mustQName(t, &rt.Names, "CT")] = schema.TypeID{}
 			},
 		},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1256,61 +1256,61 @@ func TestFreezeRejectsInvalidSimpleFinalMask(t *testing.T) {
 	build := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Plain"><xs:restriction base="xs:string"/></xs:simpleType>
 </xs:schema>`)
-	build.SimpleTypes[simpleBuildTypeIDByName(t, build, "Plain")].Final = xsdSchema.DerivationExtension
+	build.SimpleTypes[simpleBuildTypeIDByName(t, build, "Plain")].Final = schema.DerivationExtension
 	_, err := publishSchema(build)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestFreezeRejectsBuiltinHandleDrift(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "builtin simple declaration has wrong name",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.SimpleTypes[builtinSimpleValueIDForTest(t, "string")].Name = rt.SimpleTypes[builtinSimpleValueIDForTest(t, "boolean")].Name
 			},
 		},
 		{
 			name: "global type binding drift",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				q, ok := rt.Names.LookupQName(vocab.XSDNamespaceURI, "string")
 				if !ok {
 					t.Fatal("xs:string name not found")
 				}
-				rt.GlobalTypes[q] = xsdSchema.SimpleRef(builtinSimpleValueIDForTest(t, "boolean"))
+				rt.GlobalTypes[q] = schema.SimpleRef(builtinSimpleValueIDForTest(t, "boolean"))
 			},
 		},
 		{
 			name: "missing builtin declaration table",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.Wildcards = nil
 			},
 		},
 		{
 			name: "anyType shape drift",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				rt.ComplexTypes[rt.AnyType].ContentKind = xsdSchema.ContentElementOnly
+				rt.ComplexTypes[rt.AnyType].ContentKind = schema.ContentElementOnly
 			},
 		},
 		{
 			name: "anyType wildcard drift",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				attrs := rt.ComplexTypes[rt.AnyType].Attrs
-				rt.AttributeUseSets[attrs].Wildcard = xsdSchema.NoWildcard
+				rt.AttributeUseSets[attrs].Wildcard = schema.NoWildcard
 			},
 		},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1322,7 +1322,7 @@ func TestFreezeRejectsBuiltinHandleDrift(t *testing.T) {
 }
 
 func TestFreezeRejectsInvalidContentModelShape(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="r">
     <xs:complexType>
       <xs:sequence>
@@ -1334,35 +1334,35 @@ func TestFreezeRejectsInvalidContentModelShape(t *testing.T) {
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "invalid kind",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				rt.Models[rootBuildContentModel(t, rt)].Kind = xsdSchema.ModelKind(255)
+				rt.Models[rootBuildContentModel(t, rt)].Kind = schema.ModelKind(255)
 			},
 		},
 		{
 			name: "invalid occurrence range",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				model := &rt.Models[rootBuildContentModel(t, rt)]
-				model.Occurs = xsdSchema.Occurrence{Min: 2, Max: 1}
+				model.Occurs = schema.Occurrence{Min: 2, Max: 1}
 			},
 		},
 		{
 			name: "any model is not the canonical anyType content",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				model := &rt.Models[rt.ComplexTypes[rt.AnyType].Content]
-				model.Occurs = xsdSchema.Occurrence{Min: 0, Max: 1}
+				model.Occurs = schema.Occurrence{Min: 0, Max: 1}
 			},
 		},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1374,7 +1374,7 @@ func TestFreezeRejectsInvalidContentModelShape(t *testing.T) {
 }
 
 func TestFreezeRejectsInvalidComplexTypeShape(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
       <xs:sequence><xs:element name="child" type="xs:string"/></xs:sequence>
@@ -1383,54 +1383,54 @@ func TestFreezeRejectsInvalidComplexTypeShape(t *testing.T) {
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild, ct *xsdSchema.ComplexType)
+		mutate func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType)
 	}{
 		{
 			name: "missing content",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild, ct *xsdSchema.ComplexType) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Content = xsdSchema.NoContentModel
+				ct.Content = schema.NoContentModel
 			},
 		},
 		{
 			name: "missing attrs",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild, ct *xsdSchema.ComplexType) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Attrs = xsdSchema.NoAttributeUseSet
+				ct.Attrs = schema.NoAttributeUseSet
 			},
 		},
 		{
 			name: "invalid content kind",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild, ct *xsdSchema.ComplexType) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.ContentKind = xsdSchema.ContentKind(255)
+				ct.ContentKind = schema.ContentKind(255)
 			},
 		},
 		{
 			name: "invalid derivation",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild, ct *xsdSchema.ComplexType) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Derivation = xsdSchema.DerivationKind(255)
+				ct.Derivation = schema.DerivationKind(255)
 			},
 		},
 		{
 			name: "invalid block mask",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild, ct *xsdSchema.ComplexType) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Block = xsdSchema.DerivationSubstitution
+				ct.Block = schema.DerivationSubstitution
 			},
 		},
 		{
 			name: "invalid final mask",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild, ct *xsdSchema.ComplexType) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Final = xsdSchema.DerivationSubstitution
+				ct.Final = schema.DerivationSubstitution
 			},
 		},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1457,7 +1457,7 @@ func TestFreezeRejectsWildcardAndModelIDsOutsideTheirTables(t *testing.T) {
 		}
 		base := complexBuildTypeIDByName(t, rt, "Base")
 		set := &rt.AttributeUseSets[rt.ComplexTypes[base].Attrs]
-		bad := xsdSchema.WildcardID(1 << 30)
+		bad := schema.WildcardID(1 << 30)
 		set.Wildcard = bad
 		err := validateSchemaBuild(rt)
 		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
@@ -1474,36 +1474,36 @@ func TestFreezeRejectsWildcardAndModelIDsOutsideTheirTables(t *testing.T) {
 		}
 		base := complexBuildTypeIDByName(t, rt, "Base")
 		model := &rt.Models[rt.ComplexTypes[base].Content]
-		model.Particles[0] = xsdSchema.ModelParticle(xsdSchema.ContentModelID(1<<30), xsdSchema.Occurrence{Min: 1, Max: 1})
+		model.Particles[0] = schema.ModelParticle(schema.ContentModelID(1<<30), schema.Occurrence{Min: 1, Max: 1})
 		err := validateSchemaBuild(rt)
 		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
 }
 
 func TestFreezeRejectsInvalidElementMasks(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:string"/>
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(decl *xsdSchema.ElementDecl)
+		mutate func(decl *schema.ElementDecl)
 	}{
 		{
 			name: "invalid block",
-			mutate: func(decl *xsdSchema.ElementDecl) {
-				decl.Block = xsdSchema.DerivationList
+			mutate: func(decl *schema.ElementDecl) {
+				decl.Block = schema.DerivationList
 			},
 		},
 		{
 			name: "invalid final",
-			mutate: func(decl *xsdSchema.ElementDecl) {
-				decl.Final = xsdSchema.DerivationSubstitution
+			mutate: func(decl *schema.ElementDecl) {
+				decl.Final = schema.DerivationSubstitution
 			},
 		},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1516,7 +1516,7 @@ func TestFreezeRejectsInvalidElementMasks(t *testing.T) {
 }
 
 func TestFreezeRejectsParticleWithStaleInactiveFields(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
       <xs:sequence><xs:element name="child" type="xs:string"/></xs:sequence>
@@ -1525,16 +1525,16 @@ func TestFreezeRejectsParticleWithStaleInactiveFields(t *testing.T) {
 </xs:schema>`
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "model particle",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				for i := range rt.Models {
 					for j := range rt.Models[i].Particles {
 						p := &rt.Models[i].Particles[j]
-						if p.Kind == xsdSchema.ParticleElement {
+						if p.Kind == schema.ParticleElement {
 							p.Wildcard = 0
 							return
 						}
@@ -1546,7 +1546,7 @@ func TestFreezeRejectsParticleWithStaleInactiveFields(t *testing.T) {
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1558,7 +1558,7 @@ func TestFreezeRejectsParticleWithStaleInactiveFields(t *testing.T) {
 }
 
 func TestFreezeRejectsInconsistentComplexContent(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="S">
     <xs:simpleContent><xs:extension base="xs:string"/></xs:simpleContent>
   </xs:complexType>
@@ -1568,7 +1568,7 @@ func TestFreezeRejectsInconsistentComplexContent(t *testing.T) {
   <xs:element name="s" type="S"/>
   <xs:element name="e" type="E"/>
 </xs:schema>`
-	complexID := func(t *testing.T, rt *xsdSchema.SchemaBuild, local string) xsdSchema.ComplexTypeID {
+	complexID := func(t *testing.T, rt *schema.SchemaBuild, local string) schema.ComplexTypeID {
 		t.Helper()
 		typ := rt.GlobalTypes[mustQName(t, &rt.Names, local)]
 		id, ok := typ.Complex()
@@ -1579,18 +1579,18 @@ func TestFreezeRejectsInconsistentComplexContent(t *testing.T) {
 	}
 	mutations := []struct {
 		name   string
-		mutate func(t *testing.T, rt *xsdSchema.SchemaBuild)
+		mutate func(t *testing.T, rt *schema.SchemaBuild)
 	}{
 		{
 			name: "text type without simple content",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				rt.ComplexTypes[complexID(t, rt, "E")].TextType = builtinSimpleValueIDForTest(t, "string")
 			},
 		},
 		{
 			name: "simple content with particles",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
 				elementOnly := rt.ComplexTypes[complexID(t, rt, "E")]
 				rt.ComplexTypes[complexID(t, rt, "S")].Content = elementOnly.Content
@@ -1598,15 +1598,15 @@ func TestFreezeRejectsInconsistentComplexContent(t *testing.T) {
 		},
 		{
 			name: "simple content with invalid text type",
-			mutate: func(t *testing.T, rt *xsdSchema.SchemaBuild) {
+			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
-				rt.ComplexTypes[complexID(t, rt, "S")].TextType = xsdSchema.SimpleTypeID(1 << 30)
+				rt.ComplexTypes[complexID(t, rt, "S")].TextType = schema.SimpleTypeID(1 << 30)
 			},
 		},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			rt := mutableSchemaBuild(t, schema)
+			rt := mutableSchemaBuild(t, xsdText)
 			if err := validateSchemaBuild(rt); err != nil {
 				t.Fatalf("ValidateSchema() before mutation error = %v", err)
 			}
@@ -1638,33 +1638,33 @@ func TestPublishedElementValueConstraints(t *testing.T) {
   <xs:element name="defaultQName" type="xs:QName" default="q:item"/>
 </xs:schema>`)
 	stringID, decimalID := builtinSimpleValueIDForTest(t, "string"), builtinSimpleValueIDForTest(t, "decimal")
-	qnameID := valuepkg.BuiltinType(valuepkg.PrimitiveQName)
-	simpleContent := xsdSchema.ComplexRef(complexBuildTypeIDByName(t, build, "SimpleContent"))
-	mixed := xsdSchema.ComplexRef(complexBuildTypeIDByName(t, build, "Mixed"))
+	qnameID := value.BuiltinType(value.PrimitiveQName)
+	simpleContent := schema.ComplexRef(complexBuildTypeIDByName(t, build, "SimpleContent"))
+	mixed := schema.ComplexRef(complexBuildTypeIDByName(t, build, "Mixed"))
 	tests := []struct {
 		name, lexical, canonical       string
-		owner                          xsdSchema.TypeID
-		valueType                      xsdSchema.SimpleTypeID
+		owner                          schema.TypeID
+		valueType                      schema.SimpleTypeID
 		fixed, def, abstract, nillable bool
-		block                          xsdSchema.DerivationMask
+		block                          schema.DerivationMask
 	}{
-		{name: "plain0", owner: xsdSchema.SimpleRef(stringID)},
-		{name: "fixed", owner: xsdSchema.SimpleRef(decimalID), valueType: decimalID, lexical: "5.0", canonical: "5.0", fixed: true, abstract: true, nillable: true, block: xsdSchema.DerivationRestriction},
-		{name: "gap1", owner: xsdSchema.SimpleRef(stringID)},
-		{name: "default", owner: xsdSchema.SimpleRef(stringID), valueType: stringID, lexical: "shared", canonical: "shared", def: true},
-		{name: "gap2", owner: xsdSchema.SimpleRef(stringID)},
-		{name: "fixedSharedA", owner: xsdSchema.SimpleRef(decimalID), valueType: decimalID, lexical: "5.0", canonical: "5.0", fixed: true},
-		{name: "gap3", owner: xsdSchema.SimpleRef(stringID)},
-		{name: "fixedSharedB", owner: xsdSchema.SimpleRef(decimalID), valueType: decimalID, lexical: "5.0", canonical: "5.0", fixed: true},
+		{name: "plain0", owner: schema.SimpleRef(stringID)},
+		{name: "fixed", owner: schema.SimpleRef(decimalID), valueType: decimalID, lexical: "5.0", canonical: "5.0", fixed: true, abstract: true, nillable: true, block: schema.DerivationRestriction},
+		{name: "gap1", owner: schema.SimpleRef(stringID)},
+		{name: "default", owner: schema.SimpleRef(stringID), valueType: stringID, lexical: "shared", canonical: "shared", def: true},
+		{name: "gap2", owner: schema.SimpleRef(stringID)},
+		{name: "fixedSharedA", owner: schema.SimpleRef(decimalID), valueType: decimalID, lexical: "5.0", canonical: "5.0", fixed: true},
+		{name: "gap3", owner: schema.SimpleRef(stringID)},
+		{name: "fixedSharedB", owner: schema.SimpleRef(decimalID), valueType: decimalID, lexical: "5.0", canonical: "5.0", fixed: true},
 		{name: "simpleContent", owner: simpleContent, valueType: stringID, lexical: "sc", canonical: "sc", def: true},
-		{name: "gap4", owner: xsdSchema.SimpleRef(stringID)},
-		{name: "defaultShared", owner: xsdSchema.SimpleRef(stringID), valueType: stringID, lexical: "shared", canonical: "shared", def: true},
-		{name: "emptyDefault", owner: xsdSchema.SimpleRef(stringID), valueType: stringID, def: true},
-		{name: "mixed", owner: mixed, valueType: xsdSchema.NoSimpleType, lexical: "mixed", canonical: "mixed", def: true},
-		{name: "fixedQName", owner: xsdSchema.SimpleRef(qnameID), valueType: qnameID, lexical: "p:item", canonical: "{urn:fixed}item", fixed: true},
-		{name: "defaultQName", owner: xsdSchema.SimpleRef(qnameID), valueType: qnameID, lexical: "q:item", canonical: "{urn:default}item", def: true},
+		{name: "gap4", owner: schema.SimpleRef(stringID)},
+		{name: "defaultShared", owner: schema.SimpleRef(stringID), valueType: stringID, lexical: "shared", canonical: "shared", def: true},
+		{name: "emptyDefault", owner: schema.SimpleRef(stringID), valueType: stringID, def: true},
+		{name: "mixed", owner: mixed, valueType: schema.NoSimpleType, lexical: "mixed", canonical: "mixed", def: true},
+		{name: "fixedQName", owner: schema.SimpleRef(qnameID), valueType: qnameID, lexical: "p:item", canonical: "{urn:fixed}item", fixed: true},
+		{name: "defaultQName", owner: schema.SimpleRef(qnameID), valueType: qnameID, lexical: "q:item", canonical: "{urn:default}item", def: true},
 	}
-	ids := make(map[string]xsdSchema.ElementID, len(tests))
+	ids := make(map[string]schema.ElementID, len(tests))
 	for _, test := range tests {
 		q := mustQName(t, &build.Names, test.name)
 		id, ok := build.GlobalElements[q]
@@ -1673,7 +1673,7 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 		}
 		ids[test.name] = id
 	}
-	count := xsdSchema.ElementID(len(build.Elements)) //nolint:gosec // The fixed fixture contains fifteen element declarations.
+	count := schema.ElementID(len(build.Elements)) //nolint:gosec // The fixed fixture contains fifteen element declarations.
 	fixedAlias := build.Elements[ids["fixed"]].ValueConstraint
 	defaultAlias := build.Elements[ids["default"]].ValueConstraint
 	build.Elements[ids["fixedSharedA"]].ValueConstraint = fixedAlias
@@ -1685,8 +1685,8 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 	}
 	for phase, label := range []string{"published", "after source alias mutation"} {
 		if phase == 1 {
-			fixedAlias.Lexical, fixedAlias.Canonical, fixedAlias.Value = "poison", "poison", valuepkg.Value{}
-			defaultAlias.Lexical, defaultAlias.Canonical, defaultAlias.Value = "poison", "poison", valuepkg.Value{}
+			fixedAlias.Lexical, fixedAlias.Canonical, fixedAlias.Value = "poison", "poison", value.Value{}
+			defaultAlias.Lexical, defaultAlias.Canonical, defaultAlias.Value = "poison", "poison", value.Value{}
 		}
 		for _, test := range tests {
 			t.Run(label+"/"+test.name, func(t *testing.T) {
@@ -1709,14 +1709,14 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 						t.Fatalf("constraint = lexical %q, canonical %q, value %+v; want %q, %q, type %d", value.ApplicationText(), value.CanonicalText(), value.Value(), test.lexical, test.canonical, test.valueType)
 					}
 				}
-				if (!test.fixed && fixed != (xsdSchema.ValueConstraintRead{})) || (!test.def && def != (xsdSchema.ValueConstraintRead{})) {
+				if (!test.fixed && fixed != (schema.ValueConstraintRead{})) || (!test.def && def != (schema.ValueConstraintRead{})) {
 					t.Fatalf("absent constraint retained value: fixed %+v, default %+v", fixed, def)
 				}
-				wantStart := xsdSchema.ElementStartInfo{Type: test.owner, Block: test.block, Abstract: test.abstract, Nillable: test.nillable, Fixed: test.fixed, Default: test.def}
+				wantStart := schema.ElementStartInfo{Type: test.owner, Block: test.block, Abstract: test.abstract, Nillable: test.nillable, Fixed: test.fixed, Default: test.def}
 				if start, ok := published.Element(id); !ok || start != wantStart {
 					t.Fatalf("Element(%d) = %+v, %v; want %+v", id, start, ok, wantStart)
 				}
-				var typeStart xsdSchema.TypeStart
+				var typeStart schema.TypeStart
 				if start, ok := published.ElementStart(id, &typeStart); !ok || start != wantStart || typeStart.Type != test.owner {
 					t.Fatalf("ElementStart(%d) = %+v, %v, starting type %+v; want %+v", id, start, ok, typeStart.Type, wantStart)
 				}
@@ -1726,20 +1726,20 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 			})
 		}
 	}
-	for _, id := range []xsdSchema.ElementID{xsdSchema.NoElement, count, count + 1} {
+	for _, id := range []schema.ElementID{schema.NoElement, count, count + 1} {
 		constraints, present, valid := published.ElementValueConstraints(id)
-		if constraints != (xsdSchema.ElementValueConstraints{}) || present || valid != (id == xsdSchema.NoElement) {
-			t.Fatalf("ElementValueConstraints(%d) = %+v, %v, %v; want zero, absent, validity %v", id, constraints, present, valid, id == xsdSchema.NoElement)
+		if constraints != (schema.ElementValueConstraints{}) || present || valid != (id == schema.NoElement) {
+			t.Fatalf("ElementValueConstraints(%d) = %+v, %v, %v; want zero, absent, validity %v", id, constraints, present, valid, id == schema.NoElement)
 		}
 		fixed, hasFixed := constraints.FixedValue()
 		def, hasDefault := constraints.DefaultValueConstraint()
-		if hasFixed || hasDefault || fixed != (xsdSchema.ValueConstraintRead{}) || def != (xsdSchema.ValueConstraintRead{}) {
+		if hasFixed || hasDefault || fixed != (schema.ValueConstraintRead{}) || def != (schema.ValueConstraintRead{}) {
 			t.Fatalf("absent element retained constraints: fixed %+v/%v, default %+v/%v", fixed, hasFixed, def, hasDefault)
 		}
 	}
 }
 
-func builtinSimpleValueIDForTest(t *testing.T, local string) valuepkg.TypeID {
+func builtinSimpleValueIDForTest(t *testing.T, local string) value.TypeID {
 	t.Helper()
 	id, ok := builtinTypeID(local)
 	if !ok {
@@ -1760,19 +1760,19 @@ func TestPublishRejectsMemberTypedConstraintCacheAndRetries(t *testing.T) {
 	tests := []struct {
 		name       string
 		context    string
-		constraint func(*testing.T, *xsdSchema.SchemaBuild) *xsdSchema.ValueConstraint
+		constraint func(*testing.T, *schema.SchemaBuild) *schema.ValueConstraint
 	}{
-		{name: "element", context: "element declaration default", constraint: func(t *testing.T, build *xsdSchema.SchemaBuild) *xsdSchema.ValueConstraint {
+		{name: "element", context: "element declaration default", constraint: func(t *testing.T, build *schema.SchemaBuild) *schema.ValueConstraint {
 			t.Helper()
 			id := build.GlobalElements[mustQName(t, &build.Names, "value")]
 			return build.Elements[id].ValueConstraint
 		}},
-		{name: "attribute declaration", context: "attribute declaration default", constraint: func(t *testing.T, build *xsdSchema.SchemaBuild) *xsdSchema.ValueConstraint {
+		{name: "attribute declaration", context: "attribute declaration default", constraint: func(t *testing.T, build *schema.SchemaBuild) *schema.ValueConstraint {
 			t.Helper()
 			id := build.GlobalAttributes[mustQName(t, &build.Names, "ga")]
 			return build.Attributes[id].ValueConstraint
 		}},
-		{name: "attribute use", context: "attribute use default", constraint: func(t *testing.T, build *xsdSchema.SchemaBuild) *xsdSchema.ValueConstraint {
+		{name: "attribute use", context: "attribute use default", constraint: func(t *testing.T, build *schema.SchemaBuild) *schema.ValueConstraint {
 			t.Helper()
 			return rootBuildAttributeUseSet(t, build).Uses[0].ValueConstraint
 		}},
@@ -1819,22 +1819,22 @@ func TestBuiltinDeclarationIdentityRejectsConsistentRenameAndRetries(t *testing.
 		t.Fatal("xs:anyType binding missing")
 	}
 	build.SimpleTypes[stringID].Name, build.SimpleTypes[booleanID].Name = booleanName, stringName
-	build.GlobalTypes[stringName], build.GlobalTypes[booleanName] = xsdSchema.SimpleRef(booleanID), xsdSchema.SimpleRef(stringID)
+	build.GlobalTypes[stringName], build.GlobalTypes[booleanName] = schema.SimpleRef(booleanID), schema.SimpleRef(stringID)
 	published, err := publishSchema(build)
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if published != nil || !ok || diagnostic.Category() != xsderrors.CategoryInternal || diagnostic.Code() != xsderrors.CodeInternalInvariant {
 		t.Fatalf("renamed builtin publication: schema=%v err=%v", published, err)
 	}
-	if build.SimpleTypes[stringID].Name != booleanName || build.SimpleTypes[booleanID].Name != stringName || build.GlobalTypes[stringName] != xsdSchema.SimpleRef(booleanID) || build.GlobalTypes[booleanName] != xsdSchema.SimpleRef(stringID) || build.GlobalTypes[anyTypeName] != anyType {
+	if build.SimpleTypes[stringID].Name != booleanName || build.SimpleTypes[booleanID].Name != stringName || build.GlobalTypes[stringName] != schema.SimpleRef(booleanID) || build.GlobalTypes[booleanName] != schema.SimpleRef(stringID) || build.GlobalTypes[anyTypeName] != anyType {
 		t.Fatal("failed publication changed declarations or bindings")
 	}
 	build.SimpleTypes[stringID].Name, build.SimpleTypes[booleanID].Name = stringName, booleanName
-	build.GlobalTypes[stringName], build.GlobalTypes[booleanName] = xsdSchema.SimpleRef(stringID), xsdSchema.SimpleRef(booleanID)
+	build.GlobalTypes[stringName], build.GlobalTypes[booleanName] = schema.SimpleRef(stringID), schema.SimpleRef(booleanID)
 	published, err = publishSchema(build)
 	if err != nil || published == nil {
 		t.Fatalf("same-build publication retry: schema=%v err=%v", published, err)
 	}
-	if !reflect.DeepEqual(*build, xsdSchema.SchemaBuild{}) {
+	if !reflect.DeepEqual(*build, schema.SchemaBuild{}) {
 		t.Fatal("successful retry did not consume the build")
 	}
 }
@@ -1867,7 +1867,7 @@ func TestAllocatedAnyTypeBindingRejectsConsistentRenameAndRetries(t *testing.T) 
 	if err != nil || published == nil {
 		t.Fatalf("same-build allocated builtin retry: schema=%v err=%v", published, err)
 	}
-	if !reflect.DeepEqual(*build, xsdSchema.SchemaBuild{}) {
+	if !reflect.DeepEqual(*build, schema.SchemaBuild{}) {
 		t.Fatal("successful retry did not consume the build")
 	}
 }
@@ -1875,7 +1875,7 @@ func TestAllocatedAnyTypeBindingRejectsConsistentRenameAndRetries(t *testing.T) 
 func TestPublishSchemaRejectsSimpleTypeAvailabilityThatDiffersFromSimpleTypes(t *testing.T) {
 	t.Parallel()
 
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="3"/></xs:restriction></xs:simpleType></xs:element></xs:schema>`
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:simpleType><xs:restriction base="xs:string"><xs:maxLength value="3"/></xs:restriction></xs:simpleType></xs:element></xs:schema>`
 	for _, tc := range []struct {
 		name  string
 		delta int
@@ -1885,8 +1885,8 @@ func TestPublishSchemaRejectsSimpleTypeAvailabilityThatDiffersFromSimpleTypes(t 
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			build := mutableSchemaBuild(t, schema)
-			xsdSchema.ResizeSimpleTypeAvailabilityForTest(build, tc.delta)
+			build := mutableSchemaBuild(t, xsdText)
+			schema.ResizeSimpleTypeAvailabilityForTest(build, tc.delta)
 			published, err := publishSchema(build)
 			expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 			if published != nil {
@@ -1898,17 +1898,17 @@ func TestPublishSchemaRejectsSimpleTypeAvailabilityThatDiffersFromSimpleTypes(t 
 
 func TestPublishSchemaRejectsANamedAnonymousType(t *testing.T) {
 	t.Parallel()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="complex"><xs:complexType/></xs:element>
   <xs:element name="simple"><xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType></xs:element>
 </xs:schema>`
-	if published, err := publishSchema(mutableSchemaBuild(t, schema)); err != nil || published == nil {
+	if published, err := publishSchema(mutableSchemaBuild(t, xsdText)); err != nil || published == nil {
 		t.Fatalf("PublishSchema() of unaltered anonymous types = %v, %v", published, err)
 	}
 	for _, element := range []string{"complex", "simple"} {
 		t.Run(element, func(t *testing.T) {
 			t.Parallel()
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			name := mustQName(t, &build.Names, element)
 			typ := build.Elements[build.GlobalElements[name]].Type
 			if id, ok := typ.Complex(); ok {
@@ -1928,16 +1928,16 @@ func TestPublishSchemaRejectsANamedAnonymousType(t *testing.T) {
 
 func TestPublishSchemaRejectsAGlobalTypeWithAnUninternedName(t *testing.T) {
 	t.Parallel()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="complex"/>
   <xs:simpleType name="simple"><xs:restriction base="xs:string"/></xs:simpleType>
 </xs:schema>`
 	for _, kind := range []string{"complex", "simple"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			typ := build.GlobalTypes[mustQName(t, &build.Names, kind)]
-			uninterned := xsdSchema.QName{Namespace: 99, Local: 99}
+			uninterned := schema.QName{Namespace: 99, Local: 99}
 			if id, ok := typ.Complex(); ok {
 				build.ComplexTypes[id].Name = uninterned
 			} else {
@@ -1953,11 +1953,11 @@ func TestPublishSchemaRejectsAGlobalTypeWithAnUninternedName(t *testing.T) {
 	}
 }
 
-func builtinTypeID(local string) (valuepkg.TypeID, bool) {
-	for id := range valuepkg.BuiltinTypeCount {
-		if name, _ := valuepkg.BuiltinTypeName(id); name == local {
+func builtinTypeID(local string) (value.TypeID, bool) {
+	for id := range value.BuiltinTypeCount {
+		if name, _ := value.BuiltinTypeName(id); name == local {
 			return id, true
 		}
 	}
-	return valuepkg.NoType, false
+	return value.NoType, false
 }

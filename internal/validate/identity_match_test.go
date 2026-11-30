@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 )
 
@@ -54,8 +54,8 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 	t.Parallel()
 
 	fixture := compiledIdentityRuntimeForTest(t)
-	otherAttr := xsdSchema.QName{Namespace: 999, Local: fixture.attrName.Local}
-	namePath := []xsdSchema.RuntimeName{fixture.elemName}
+	otherAttr := schema.QName{Namespace: 999, Local: fixture.attrName.Local}
+	namePath := []schema.RuntimeName{fixture.elemName}
 
 	constraint, ok := fixture.rt.IdentityDispatch().Program(fixture.constraintID)
 	if !ok {
@@ -74,7 +74,7 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 	if !exactProgram.Matches(fixture.rt, namePath, 1, 1) || !exactProgram.KnownAttributeMatches(fixture.attrName) {
 		t.Fatal("exact attribute field path did not match")
 	}
-	nestedNamePath := []xsdSchema.RuntimeName{
+	nestedNamePath := []schema.RuntimeName{
 		fixture.elemName,
 		fixture.elemName,
 	}
@@ -100,12 +100,12 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 }
 
 type compiledIdentityFixture struct {
-	rt           *xsdSchema.Schema
-	elemID       xsdSchema.ElementID
-	constraintID xsdSchema.IdentityConstraintID
-	elemName     xsdSchema.RuntimeName
-	attrName     xsdSchema.QName
-	attrRuntime  xsdSchema.RuntimeName
+	rt           *schema.Schema
+	elemID       schema.ElementID
+	constraintID schema.IdentityConstraintID
+	elemName     schema.RuntimeName
+	attrName     schema.QName
+	attrRuntime  schema.RuntimeName
 }
 
 func compiledIdentityRuntimeForTest(tb testing.TB) compiledIdentityFixture {
@@ -128,8 +128,8 @@ func compiledIdentityRuntimeWithSelectorForTest(tb testing.TB, selector string) 
 	</xs:key>
   </xs:element>
 </xs:schema>`
-	schema := strings.Replace(schemaTemplate, "SELECTOR", selector, 1)
-	rt, err := compileSources([]source.Source{source.Bytes("identity.xsd", []byte(schema))})
+	xsdText := strings.Replace(schemaTemplate, "SELECTOR", selector, 1)
+	rt, err := compileSources([]source.Source{source.Bytes("identity.xsd", []byte(xsdText))})
 	if err != nil {
 		tb.Fatalf("Compile() error = %v", err)
 	}
@@ -174,7 +174,7 @@ func BenchmarkIdentityDirectFieldPath(b *testing.B) {
 		b.Fatal("IdentityCompiledFieldProgramRead.Path() returned no exact path")
 	}
 	program := path
-	namePath := make([]xsdSchema.RuntimeName, 256)
+	namePath := make([]schema.RuntimeName, 256)
 	for i := range namePath {
 		namePath[i] = fixture.elemName
 	}

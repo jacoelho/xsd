@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -434,9 +434,9 @@ func TestContentRestrictionChargesTypeDerivation(t *testing.T) {
 	t.Parallel()
 
 	const depth = 32
-	derivations := map[SimpleTypeID]simpleTypeDerivation{userSimpleType(0): {Base: NoSimpleType, Variety: valuepkg.Atomic}}
+	derivations := map[SimpleTypeID]simpleTypeDerivation{userSimpleType(0): {Base: NoSimpleType, Variety: value.Atomic}}
 	for i := SimpleTypeID(1); i < depth; i++ {
-		derivations[userSimpleType(i)] = simpleTypeDerivation{Base: userSimpleType(i - 1), Variety: valuepkg.Atomic}
+		derivations[userSimpleType(i)] = simpleTypeDerivation{Base: userSimpleType(i - 1), Variety: value.Atomic}
 	}
 	name := QName{Namespace: emptyNamespaceID, Local: 1}
 	rt := contentRestrictionFixture{

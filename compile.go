@@ -1,7 +1,7 @@
 package xsd
 
 import (
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/validate"
 )
 
@@ -85,7 +85,7 @@ func Compile(sources ...SchemaSource) (*Engine, error) {
 
 // CompileWithOptions compiles schema sources with explicit resource limits.
 func CompileWithOptions(opts CompileOptions, sources ...SchemaSource) (*Engine, error) {
-	rt, err := xsdSchema.CompileMappedSources(xsdSchema.Options(opts), sources, internalSchemaSource)
+	rt, err := schema.CompileMappedSources(schema.Options(opts), sources, internalSchemaSource)
 	if err != nil {
 		return nil, err
 	}

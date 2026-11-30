@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -579,7 +579,7 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 	t.Parallel()
 
 	const (
-		atomic SimpleTypeID = valuepkg.BuiltinTypeCount + iota
+		atomic SimpleTypeID = value.BuiltinTypeCount + iota
 		restrictsAtomic
 		unionAtomicFirst
 		unionRestrictionFirst
@@ -597,14 +597,14 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 	rt := derivationFixture{
 		anyType: anyType,
 		simple: map[SimpleTypeID]simpleTypeDerivation{
-			atomic:                {Base: NoSimpleType, Variety: valuepkg.Atomic},
-			restrictsAtomic:       {Base: atomic, Variety: valuepkg.Atomic},
-			unionAtomicFirst:      {Base: NoSimpleType, Variety: valuepkg.Union, Union: []SimpleTypeID{atomic, restrictsAtomic}},
-			unionRestrictionFirst: {Base: NoSimpleType, Variety: valuepkg.Union, Union: []SimpleTypeID{restrictsAtomic, atomic}},
-			unionOfAtomic:         {Base: NoSimpleType, Variety: valuepkg.Union, Union: []SimpleTypeID{atomic}},
-			facetedUnion:          {Base: unionOfAtomic, Variety: valuepkg.Union, Union: []SimpleTypeID{atomic}, UnionHasFacets: true},
-			restrictsFacetedUnion: {Base: facetedUnion, Variety: valuepkg.Union, Union: []SimpleTypeID{atomic}, UnionHasFacets: true},
-			nestedUnion:           {Base: NoSimpleType, Variety: valuepkg.Union, Union: []SimpleTypeID{unionAtomicFirst}},
+			atomic:                {Base: NoSimpleType, Variety: value.Atomic},
+			restrictsAtomic:       {Base: atomic, Variety: value.Atomic},
+			unionAtomicFirst:      {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{atomic, restrictsAtomic}},
+			unionRestrictionFirst: {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{restrictsAtomic, atomic}},
+			unionOfAtomic:         {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{atomic}},
+			facetedUnion:          {Base: unionOfAtomic, Variety: value.Union, Union: []SimpleTypeID{atomic}, UnionHasFacets: true},
+			restrictsFacetedUnion: {Base: facetedUnion, Variety: value.Union, Union: []SimpleTypeID{atomic}, UnionHasFacets: true},
+			nestedUnion:           {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{unionAtomicFirst}},
 		},
 		complex: []complexTypeDerivation{
 			anyType:            {Kind: derivationKindNone},

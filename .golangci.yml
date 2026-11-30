@@ -91,6 +91,7 @@ linters:
     - tparallel
     - usestdlibvars
     - usetesting
+    - importas
 
   settings:
     govet:
@@ -278,6 +279,14 @@ linters:
       case:
         rules:
           json: camel
+
+    importas:
+      # A package is imported under its own name. The listed alias is the one
+      # import whose name a package-level declaration takes.
+      no-extra-aliases: true
+      alias:
+        - pkg: go/parser
+          alias: goparser
 
     revive:
       # Pin the full policy rather than inheriting Revive defaults.

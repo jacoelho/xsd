@@ -3,8 +3,8 @@ package validate
 import (
 	"encoding/xml"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -17,7 +17,7 @@ import (
 // the same evaluation (xsiEvaluation), so the verdicts cannot diverge. Hints
 // never take part in component selection and no hint state is retained. name
 // must be one of the two hint names.
-func checkSchemaLocationHint(ctx startContext, rt *xsdSchema.Schema, name xml.Name, value string, eval xsdValue.EvaluationLimits, scratch *xsdValue.Scratch) error {
+func checkSchemaLocationHint(ctx startContext, rt *schema.Schema, name xml.Name, lexical string, eval value.EvaluationLimits, scratch *value.Scratch) error {
 	q, known := rt.ResolveName(name.Space, name.Local).QName()
 	if !known {
 		return xsderrors.InternalInvariant("XSI schema-location hint name is missing", nil)
@@ -30,7 +30,7 @@ func checkSchemaLocationHint(ctx startContext, rt *xsdSchema.Schema, name xml.Na
 		return xsderrors.InternalInvariant("XSI schema-location hint is not declared", nil)
 	}
 	evaluation := xsiEvaluation{ctx: ctx, rt: rt, name: name, eval: eval, scratch: scratch}
-	_, err = evaluation.value(typ, value)
+	_, err = evaluation.value(typ, lexical)
 	return err
 }
 

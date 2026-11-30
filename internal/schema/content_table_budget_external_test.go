@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 // The schemas of each pair declare the same components and particles and
@@ -53,8 +53,8 @@ func TestCompiledContentTablesChargeEveryRowEdgeAndIndexEntry(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			limit := func(steps int) xsdSchema.Options {
-				return xsdSchema.Options{MaxSchemaDependencySteps: steps}
+			limit := func(steps int) schema.Options {
+				return schema.Options{MaxSchemaDependencySteps: steps}
 			}
 			schema := func(content string) string {
 				return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T">` + content + `</xs:complexType></xs:schema>`

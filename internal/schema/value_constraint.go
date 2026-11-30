@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -19,7 +19,7 @@ type valueConstraint struct {
 	Lexical       string
 	Canonical     string
 	ResolvedNames []resolvedValueName
-	Value         valuepkg.Value
+	Value         value.Value
 	Fixed         bool
 }
 
@@ -114,7 +114,7 @@ func (vc *valueConstraint) fixedConstraint() *valueConstraint {
 type valueConstraintValidation struct {
 	Lexical          string
 	Canonical        string
-	Value            valuepkg.Value
+	Value            value.Value
 	HasResolvedNames bool
 }
 
@@ -123,16 +123,16 @@ type valueConstraintValidation struct {
 type ValueConstraintRead struct {
 	application string
 	canonical   string
-	value       valuepkg.Value
+	value       value.Value
 }
 
 // newValueConstraintRead returns the immutable validation read projection for
 // one prevalidated value constraint.
-func newValueConstraintRead(application, canonical string, value valuepkg.Value) ValueConstraintRead {
+func newValueConstraintRead(application, canonical string, v value.Value) ValueConstraintRead {
 	return ValueConstraintRead{
 		application: application,
 		canonical:   canonical,
-		value:       value,
+		value:       v,
 	}
 }
 
@@ -146,8 +146,8 @@ func newValueConstraintReadFromConstraint(vc *valueConstraint) (ValueConstraintR
 	return newValueConstraintRead(application, vc.Canonical, vc.Value), true
 }
 
-func valueConstraintApplication(lexical, canonical string, value valuepkg.Value) string {
-	if value.HasQualifiedNames() {
+func valueConstraintApplication(lexical, canonical string, v value.Value) string {
+	if v.HasQualifiedNames() {
 		// Expanded QName/NOTATION projections are not lexical XML values.
 		return lexical
 	}
@@ -166,7 +166,7 @@ func (v ValueConstraintRead) CanonicalText() string {
 }
 
 // Value returns the cached canonical value.
-func (v ValueConstraintRead) Value() valuepkg.Value {
+func (v ValueConstraintRead) Value() value.Value {
 	return v.value
 }
 
@@ -238,22 +238,22 @@ func newValueConstraintNameReplay(entries []resolvedValueName) (valueConstraintN
 }
 
 // ResolveQName replays one captured QName resolution.
-func (r *valueConstraintNameReplay) ResolveQName(lexical string) (valuepkg.ExpandedName, bool) {
+func (r *valueConstraintNameReplay) ResolveQName(lexical string) (value.ExpandedName, bool) {
 	parts, ok := resolvedValueNameLexicalParts(lexical)
 	if !ok {
-		return valuepkg.ExpandedName{}, false
+		return value.ExpandedName{}, false
 	}
 	for i, resolved := range r.entries {
 		if r.used[i] || resolved.Lexical != lexical {
 			continue
 		}
 		if resolved.Local != parts.Local {
-			return valuepkg.ExpandedName{}, false
+			return value.ExpandedName{}, false
 		}
 		r.used[i] = true
-		return valuepkg.ExpandedName{Namespace: resolved.NS, Local: resolved.Local}, true
+		return value.ExpandedName{Namespace: resolved.NS, Local: resolved.Local}, true
 	}
-	return valuepkg.ExpandedName{}, false
+	return value.ExpandedName{}, false
 }
 
 func resolvedValueNameLexicalParts(lexical string) (lex.QName, bool) {
@@ -266,7 +266,7 @@ type constraintIdentity struct {
 	Lexical       string
 	Canonical     string
 	ResolvedNames []resolvedValueName
-	Value         valuepkg.Value
+	Value         value.Value
 	Present       bool
 }
 
@@ -302,7 +302,7 @@ func fixedValueConstraintEqual(base, derived constraintIdentity) bool {
 // as strings and typed ones only in value space; internal/value owns typed
 // equality, so no lexical or canonical fallback applies.
 func fixedValueEqual(base, derived constraintIdentity) bool {
-	if base.Value.Type() == valuepkg.NoType || derived.Value.Type() == valuepkg.NoType {
+	if base.Value.Type() == value.NoType || derived.Value.Type() == value.NoType {
 		return base.Canonical == derived.Canonical
 	}
 	return base.Value.Equal(derived.Value)
@@ -404,7 +404,7 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 		if vc.Value.CanonicalText() != vc.Canonical {
 			return newBuildDefect("canonical value mismatch")
 		}
-		if vc.Value.Type() != valuepkg.NoType ||
+		if vc.Value.Type() != value.NoType ||
 			vc.Canonical != vc.Lexical ||
 			vc.Value.IDs() != "" ||
 			vc.Value.IDRefs() != "" ||

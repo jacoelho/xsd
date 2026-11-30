@@ -3,7 +3,7 @@ package schema_test
 import (
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 func TestDetachedIdentityConstraintPublishesNoProgramOrSelectorBranch(t *testing.T) {
@@ -22,8 +22,8 @@ func TestDetachedIdentityConstraintPublishesNoProgramOrSelectorBranch(t *testing
 	if _, ok := rt.DiagnosticIdentityName(2); ok {
 		t.Fatal("DiagnosticIdentityName(2) succeeded, want exactly two published identity constraints")
 	}
-	ids := map[string]xsdSchema.IdentityConstraintID{}
-	for _, id := range []xsdSchema.IdentityConstraintID{0, 1} {
+	ids := map[string]schema.IdentityConstraintID{}
+	for _, id := range []schema.IdentityConstraintID{0, 1} {
 		name, ok := rt.DiagnosticIdentityName(id)
 		if !ok {
 			t.Fatalf("DiagnosticIdentityName(%d) failed", id)

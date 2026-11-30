@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -67,7 +67,7 @@ func attributeUseSetReadHasSingleUse(s AttributeUseSetRead) bool {
 	return ok && slot == 0
 }
 
-func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *valuepkg.Builder) ([]AttributeUseSetRead, error) {
+func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *value.Builder) ([]AttributeUseSetRead, error) {
 	out := make([]AttributeUseSetRead, len(sets))
 	for i := range sets {
 		read, err := newAttributeUseSetRead(names, &sets[i], values)
@@ -83,7 +83,7 @@ func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *v
 // restriction. HasIDUse comes only from completed value-builder input
 // requirements; missing metadata is an invariant error, never a cue to scan
 // raw type specifications or ancestry.
-func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valuepkg.Builder) (AttributeUseSetRead, error) {
+func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *value.Builder) (AttributeUseSetRead, error) {
 	uses := make([]AttributeUseRead, len(set.Uses))
 	var required, valueConstraints []uint32
 	var hasIDUse bool

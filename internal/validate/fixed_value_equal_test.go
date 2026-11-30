@@ -3,17 +3,17 @@ package validate
 import (
 	"testing"
 
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
-func durationValueForTest(t *testing.T, lexical string, needs xsdValue.Needs) xsdValue.Value {
+func durationValueForTest(t *testing.T, lexical string, needs value.Needs) value.Value {
 	t.Helper()
-	b := xsdValue.NewBuilder(xsdValue.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	p, err := sealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(xsdValue.BuiltinType(xsdValue.PrimitiveDuration), lexical, xsdValue.Resolver{}, needs, xsdValue.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(value.BuiltinType(value.PrimitiveDuration), lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,16 +22,16 @@ func durationValueForTest(t *testing.T, lexical string, needs xsdValue.Needs) xs
 
 func TestFixedValueEqualUsesValueSpace(t *testing.T) {
 	t.Parallel()
-	const withIdentity = xsdValue.NeedCanonical | xsdValue.NeedIdentity
+	const withIdentity = value.NeedCanonical | value.NeedIdentity
 	fixed := durationValueForTest(t, "P1Y", withIdentity)
 	for _, tc := range []struct {
 		name         string
-		actual       xsdValue.Value
+		actual       value.Value
 		equal, valid bool
 	}{
 		{"equal in value space", durationValueForTest(t, "P12M", withIdentity), true, true},
 		{"different value", durationValueForTest(t, "P13M", withIdentity), false, true},
-		{"missing identity", durationValueForTest(t, "P12M", xsdValue.NeedCanonical), false, false},
+		{"missing identity", durationValueForTest(t, "P12M", value.NeedCanonical), false, false},
 	} {
 		equal, valid := fixedValueEqual(tc.actual, fixed)
 		if equal != tc.equal || valid != tc.valid {

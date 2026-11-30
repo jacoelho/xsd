@@ -3,7 +3,7 @@ package schema
 import (
 	"encoding/xml"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -77,7 +77,7 @@ func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNod
 	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
 		return c.compileAnonymousSimple(ctx, simple)
 	}
-	return valuepkg.AnySimpleTypeID, nil
+	return value.AnySimpleTypeID, nil
 }
 
 // validateAttributeValueConstraint returns constraint, which owner carries
@@ -107,9 +107,9 @@ func (c *compiler) validateAttributeValueConstraint(
 
 // validateValueConstraint validates constraint, which the component kind
 // names for owner, against id.
-func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, resolve valuepkg.QNameResolver, owner QName, kind string) (*valueConstraint, error) {
+func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, resolve value.QNameResolver, owner QName, kind string) (*valueConstraint, error) {
 	lexical := constraint.Lexical
-	validated, resolvedNames, err := c.validateValue(id, lexical, resolve, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
+	validated, resolvedNames, err := c.validateValue(id, lexical, resolve, value.NeedCanonical|value.NeedIdentity)
 	if err != nil {
 		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
 	}
@@ -124,11 +124,11 @@ func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueCon
 }
 
 type valueConstraintResolver struct {
-	resolve valuepkg.QNameResolver
+	resolve value.QNameResolver
 	names   []resolvedValueName
 }
 
-func (r *valueConstraintResolver) resolveQName(lexical string) (valuepkg.ExpandedName, bool) {
+func (r *valueConstraintResolver) resolveQName(lexical string) (value.ExpandedName, bool) {
 	name, ok := r.resolve(lexical)
 	if ok {
 		r.names = append(r.names, resolvedValueName{Lexical: lexical, NS: name.Namespace, Local: name.Local})
@@ -136,13 +136,13 @@ func (r *valueConstraintResolver) resolveQName(lexical string) (valuepkg.Expande
 	return name, ok
 }
 
-func schemaQNameResolver(n *schemaNode) valuepkg.QNameResolver {
-	return func(lexical string) (valuepkg.ExpandedName, bool) {
+func schemaQNameResolver(n *schemaNode) value.QNameResolver {
+	return func(lexical string) (value.ExpandedName, bool) {
 		name, err := n.resolveQName(lexical)
 		if err != nil {
-			return valuepkg.ExpandedName{}, false
+			return value.ExpandedName{}, false
 		}
-		return valuepkg.ExpandedName{Namespace: name.Space, Local: name.Local}, true
+		return value.ExpandedName{Namespace: name.Space, Local: name.Local}, true
 	}
 }
 

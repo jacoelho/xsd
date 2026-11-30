@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 )
 
@@ -118,7 +118,7 @@ func (r *chunkCountingReader) Read(p []byte) (int, error) {
 }
 
 func BenchmarkNestedIdentityTablePropagation(b *testing.B) {
-	const constraint xsdSchema.IdentityConstraintID = 1
+	const constraint schema.IdentityConstraintID = 1
 	for _, depth := range []int{16, 64, 256} {
 		b.Run(fmt.Sprintf("depth_%d", depth), func(b *testing.B) {
 			keys := make([]string, depth)
@@ -131,7 +131,7 @@ func BenchmarkNestedIdentityTablePropagation(b *testing.B) {
 				for i := range scopes {
 					scopeDepth := i + 1
 					scopes[i].depth = scopeDepth
-					scopes[i].tables = map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry{
+					scopes[i].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
 						constraint: {keys[i]: {node: uint64(scopeDepth), originDepth: scopeDepth}},
 					}
 				}

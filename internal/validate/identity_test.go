@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -151,7 +151,7 @@ func TestIdentityStateLimitsBoundStaging(t *testing.T) {
 }
 
 // startSelectionForTest starts a selection under the default entry limit for white-box state tests.
-func (s *identityState) startSelectionForTest(ctx startContext, scope, depth int, constraint xsdSchema.IdentityConstraintID, fieldCount int) {
+func (s *identityState) startSelectionForTest(ctx startContext, scope, depth int, constraint schema.IdentityConstraintID, fieldCount int) {
 	if err := s.startSelection(ctx, scope, depth, constraint, fieldCount, defaultMaxIdentityEntries); err != nil {
 		panic(err)
 	}
@@ -455,7 +455,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		},
 		scopes: append(make([]identityScope, 0, 2),
 			identityScope{
-				tables: map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry{
+				tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{
 					1: {"a": {path: explicitRetainedPath("/id")}},
 				},
 				constraints: constraints,
@@ -558,7 +558,7 @@ func TestIdentityStateStartScopeEnforcesLimit(t *testing.T) {
 	t.Parallel()
 
 	var state identityState
-	const id xsdSchema.IdentityConstraintID = 1
+	const id schema.IdentityConstraintID = 1
 	constraints := scopeIdentityConstraintsForTest(t, id)
 	ctx := identityTestContext("/root", 2, 3)
 	if err := state.startScope(ctx, constraints, 1, 1); err != nil {
@@ -576,8 +576,8 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	t.Parallel()
 
 	var state identityState
-	const id xsdSchema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{id}, 1, "/root")
+	const id schema.IdentityConstraintID = 1
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, id, 1)
 
 	err := state.captureFields(identityTestContext("/row/id", 6, 7), nil, []identityFieldMatch{{Selection: 1, Field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
@@ -598,8 +598,8 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 		t.Fatal("duplicate field match did not invalidate its owning scope")
 	}
 	if err := state.finishSelectionWithConstraint(identityTestContext("/row", 10, 11), nil,
-		xsdSchema.IdentityUnique,
-		xsdSchema.NoIdentityConstraint,
+		schema.IdentityUnique,
+		schema.NoIdentityConstraint,
 		state.selections[0],
 		testIdentityLimits,
 	); err != nil {
@@ -614,8 +614,8 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	t.Parallel()
 
 	var state identityState
-	const id xsdSchema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{id}, 1, "/root")
+	const id schema.IdentityConstraintID = 1
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
 
 	err := state.rejectFieldsWithoutSimpleValue(identityTestContext("/root/item", 6, 7), nil,
@@ -631,8 +631,8 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 		t.Fatal("rejected field node did not invalidate its owning scope")
 	}
 	if err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 8, 9), nil,
-		xsdSchema.IdentityKey,
-		xsdSchema.NoIdentityConstraint,
+		schema.IdentityKey,
+		schema.NoIdentityConstraint,
 		state.selections[0],
 		testIdentityLimits,
 	); err != nil {
@@ -643,7 +643,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 func TestEndIdentityCapture(t *testing.T) {
 	t.Parallel()
 
-	const elem xsdSchema.ElementID = 1
+	const elem schema.ElementID = 1
 	tests := []struct {
 		name string
 		end  identityElementEnd
@@ -666,7 +666,7 @@ func TestEndIdentityCapture(t *testing.T) {
 		},
 		{
 			name: "nilled undeclared element without simple content",
-			end:  identityElementEnd{Element: xsdSchema.NoElement, Nilled: true},
+			end:  identityElementEnd{Element: schema.NoElement, Nilled: true},
 			want: endIdentityCaptureComplexElement,
 		},
 		{
@@ -695,13 +695,13 @@ func TestIdentityStateFinishSelectionsReportsMissingKeyField(t *testing.T) {
 	t.Parallel()
 
 	var state identityState
-	const keyID xsdSchema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 1, "/root")
+	const keyID schema.IdentityConstraintID = 1
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, keyID, 1)
 
 	var got error
-	err := finishSelectionsForTest(identityTestContext("/row", 6, 7), &state, identityInfo(map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest{
-		keyID: {Kind: xsdSchema.IdentityKey},
+	err := finishSelectionsForTest(identityTestContext("/row", 6, 7), &state, identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
+		keyID: {Kind: schema.IdentityKey},
 	}), 2, func(err error) error {
 		got = err
 		return nil
@@ -721,10 +721,10 @@ func TestIdentityStateFinishSelectionsRejectsDuplicateKeyWithoutSecondReserve(t 
 	t.Parallel()
 
 	var state identityState
-	const keyID xsdSchema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 1, "/root")
-	info := identityInfo(map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest{
-		keyID: {Kind: xsdSchema.IdentityKey},
+	const keyID schema.IdentityConstraintID = 1
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
+	info := identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
+		keyID: {Kind: schema.IdentityKey},
 	})
 	state.startSelectionForTest(identityTestContext("/first", 4, 5), 0, 2, keyID, 1)
 	captureIdentityField(t, &state, 0, "a")
@@ -756,14 +756,14 @@ func TestIdentityStateCloseScopesResolvesKeyRefWithinScope(t *testing.T) {
 
 	var state identityState
 	const (
-		keyID xsdSchema.IdentityConstraintID = 1
-		refID xsdSchema.IdentityConstraintID = 2
+		keyID schema.IdentityConstraintID = 1
+		refID schema.IdentityConstraintID = 2
 	)
-	info := identityInfo(map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest{
-		keyID: {Kind: xsdSchema.IdentityKey},
-		refID: {Kind: xsdSchema.IdentityKeyRef, Refer: keyID},
+	info := identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
+		keyID: {Kind: schema.IdentityKey},
+		refID: {Kind: schema.IdentityKeyRef, Refer: keyID},
 	})
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID, refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID, refID}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/key", 4, 5), 0, 2, keyID, 1)
 	state.startSelectionForTest(identityTestContext("/ref", 6, 7), 0, 2, refID, 1)
 	captureIdentityField(t, &state, 0, "a")
@@ -785,14 +785,14 @@ func TestIdentityStateCloseScopesReportsUnresolvedKeyRef(t *testing.T) {
 
 	var state identityState
 	const (
-		keyID xsdSchema.IdentityConstraintID = 1
-		refID xsdSchema.IdentityConstraintID = 2
+		keyID schema.IdentityConstraintID = 1
+		refID schema.IdentityConstraintID = 2
 	)
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/ref", 4, 5), 0, 2, refID, 1)
 	captureIdentityField(t, &state, 0, "missing")
-	if err := finishSelectionsForTest(identityTestContext("/ref", 6, 7), &state, identityInfo(map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest{
-		refID: {Kind: xsdSchema.IdentityKeyRef, Refer: keyID},
+	if err := finishSelectionsForTest(identityTestContext("/ref", 6, 7), &state, identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
+		refID: {Kind: schema.IdentityKeyRef, Refer: keyID},
 	}), 2, failIdentityReport(t)); err != nil {
 		t.Fatalf("FinishSelections() error = %v", err)
 	}
@@ -818,16 +818,16 @@ func TestIdentityStateMergedChildKeyConflictKeepsParentKeyRefUnresolved(t *testi
 
 	var state identityState
 	const (
-		keyID xsdSchema.IdentityConstraintID = 1
-		refID xsdSchema.IdentityConstraintID = 2
+		keyID schema.IdentityConstraintID = 1
+		refID schema.IdentityConstraintID = 2
 	)
-	info := identityInfo(map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest{
-		keyID: {Kind: xsdSchema.IdentityKey},
-		refID: {Kind: xsdSchema.IdentityKeyRef, Refer: keyID},
+	info := identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
+		keyID: {Kind: schema.IdentityKey},
+		refID: {Kind: schema.IdentityKeyRef, Refer: keyID},
 	})
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1, "/root")
 
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 2, "/root/a")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/a")
 	state.startSelectionForTest(identityTestContext("/root/a/id", 4, 5), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/a", 6, 7), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -837,7 +837,7 @@ func TestIdentityStateMergedChildKeyConflictKeepsParentKeyRefUnresolved(t *testi
 		t.Fatalf("closeScopes(first child) error = %v", err)
 	}
 
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 2, "/root/b")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/b")
 	state.startSelectionForTest(identityTestContext("/root/b/id", 8, 9), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/b", 10, 11), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -868,20 +868,20 @@ func TestIdentityStateMergedChildKeyConflictKeepsParentKeyRefUnresolved(t *testi
 func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *testing.T) {
 	t.Parallel()
 
-	const keyID xsdSchema.IdentityConstraintID = 1
+	const keyID schema.IdentityConstraintID = 1
 
 	t.Run("local before child", func(t *testing.T) {
 		t.Parallel()
 
 		var state identityState
-		startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 1, "/root")
-		startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 2, "/root/root")
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/root")
 		parentDepth := state.scopes[0].depth
 		childDepth := state.scopes[1].depth
-		state.scopes[0].tables = map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry{
+		state.scopes[0].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
 			keyID: {"x": {path: explicitRetainedPath("/root"), node: 1, originDepth: parentDepth}},
 		}
-		state.scopes[1].tables = map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry{
+		state.scopes[1].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
 			keyID: {"x": {path: explicitRetainedPath("/root/root"), node: 2, originDepth: childDepth}},
 		}
 
@@ -898,11 +898,11 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 		t.Parallel()
 
 		var state identityState
-		startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 1, "/root")
-		startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 2, "/root/root")
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/root")
 		parentDepth := state.scopes[0].depth
 		childDepth := state.scopes[1].depth
-		state.scopes[1].tables = map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry{
+		state.scopes[1].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
 			keyID: {"x": {path: explicitRetainedPath("/root/root"), node: 2, originDepth: childDepth}},
 		}
 		state.entries = 1
@@ -973,16 +973,16 @@ func TestIdentityStateMergedChildKeyConflictUsesSelectedNodeNotPath(t *testing.T
 
 	var state identityState
 	const (
-		keyID xsdSchema.IdentityConstraintID = 1
-		refID xsdSchema.IdentityConstraintID = 2
+		keyID schema.IdentityConstraintID = 1
+		refID schema.IdentityConstraintID = 2
 	)
-	info := identityInfo(map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest{
-		keyID: {Kind: xsdSchema.IdentityKey},
-		refID: {Kind: xsdSchema.IdentityKeyRef, Refer: keyID},
+	info := identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
+		keyID: {Kind: schema.IdentityKey},
+		refID: {Kind: schema.IdentityKeyRef, Refer: keyID},
 	})
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1, "/root")
 
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 2, "/root/group")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/group")
 	state.startSelectionForTest(identityTestContext("/root/group/id", 4, 5), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/group", 6, 7), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -992,7 +992,7 @@ func TestIdentityStateMergedChildKeyConflictUsesSelectedNodeNotPath(t *testing.T
 		t.Fatalf("closeScopes(first child) error = %v", err)
 	}
 
-	startIdentityScope(t, &state, []xsdSchema.IdentityConstraintID{keyID}, 2, "/root/group")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/group")
 	state.startSelectionForTest(identityTestContext("/root/group/id", 8, 9), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/group", 10, 11), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -1021,13 +1021,13 @@ func TestIdentityStateMergedChildKeyConflictUsesSelectedNodeNotPath(t *testing.T
 }
 
 type identityConstraintInfoForTest struct {
-	Kind  xsdSchema.IdentityKind
-	Refer xsdSchema.IdentityConstraintID
+	Kind  schema.IdentityKind
+	Refer schema.IdentityConstraintID
 }
 
-type identityInfoRuntime map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest
+type identityInfoRuntime map[schema.IdentityConstraintID]identityConstraintInfoForTest
 
-func identityInfo(in map[xsdSchema.IdentityConstraintID]identityConstraintInfoForTest) identityInfoRuntime {
+func identityInfo(in map[schema.IdentityConstraintID]identityConstraintInfoForTest) identityInfoRuntime {
 	return identityInfoRuntime(in)
 }
 
@@ -1078,7 +1078,7 @@ func closeIdentityScopesForTest(s *identityState, depth int, report func(error) 
 	return invalid, err
 }
 
-func startIdentityScope(t *testing.T, state *identityState, constraints []xsdSchema.IdentityConstraintID, depth int, path string) {
+func startIdentityScope(t *testing.T, state *identityState, constraints []schema.IdentityConstraintID, depth int, path string) {
 	t.Helper()
 	err := state.startScope(identityTestContext(path, 0, 0), scopeIdentityConstraintsForTest(t, constraints...), depth, defaultMaxIdentityScopes)
 	if err != nil {
@@ -1090,7 +1090,7 @@ func startIdentityScope(t *testing.T, state *identityState, constraints []xsdSch
 // attaches to its scope element, which declares ids; ids must ascend without
 // gaps, because the compiler numbers constraints in document order and the
 // preceding filler elements take the lower IDs.
-func scopeIdentityConstraintsForTest(tb testing.TB, ids ...xsdSchema.IdentityConstraintID) xsdSchema.IdentityConstraintIDs {
+func scopeIdentityConstraintsForTest(tb testing.TB, ids ...schema.IdentityConstraintID) schema.IdentityConstraintIDs {
 	tb.Helper()
 	if len(ids) == 0 {
 		tb.Fatal("scope needs at least one identity constraint")
@@ -1105,7 +1105,7 @@ func scopeIdentityConstraintsForTest(tb testing.TB, ids ...xsdSchema.IdentityCon
 	}
 	b.WriteString(`<xs:element name="scope" type="xs:string">`)
 	for index, id := range ids {
-		if id != ids[0]+xsdSchema.IdentityConstraintID(index) {
+		if id != ids[0]+schema.IdentityConstraintID(index) {
 			tb.Fatalf("scope identity constraints %v do not ascend without gaps", ids)
 		}
 		b.WriteString(unique(int(id)))

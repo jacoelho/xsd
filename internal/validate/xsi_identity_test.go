@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -139,7 +139,7 @@ func TestXSIAttributeIdentityKeyErrors(t *testing.T) {
 	}
 }
 
-func simpleTypeIDByNameForTest(t *testing.T, rt *xsdSchema.Schema, ns, local string) xsdSchema.SimpleTypeID {
+func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string) schema.SimpleTypeID {
 	t.Helper()
 
 	name, ok := rt.LookupQName(ns, local)

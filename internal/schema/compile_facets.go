@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xsdregex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -27,10 +27,10 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 		state.apply(st)
 	}
 	step := orderedFacetStep{
-		MinInclusive: state.stepFacets&valuepkg.FacetMinInclusive != 0,
-		MinExclusive: state.stepFacets&valuepkg.FacetMinExclusive != 0,
-		MaxInclusive: state.stepFacets&valuepkg.FacetMaxInclusive != 0,
-		MaxExclusive: state.stepFacets&valuepkg.FacetMaxExclusive != 0,
+		MinInclusive: state.stepFacets&value.FacetMinInclusive != 0,
+		MinExclusive: state.stepFacets&value.FacetMinExclusive != 0,
+		MaxInclusive: state.stepFacets&value.FacetMaxInclusive != 0,
+		MaxExclusive: state.stepFacets&value.FacetMaxExclusive != 0,
 	}
 	if err := validateOrderedFacetStep(step); err != nil {
 		return xsderrors.Schema(xsderrors.CodeSchemaFacet, err.Error(), nil)
@@ -42,9 +42,9 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 }
 
 type compiledFacetState struct {
-	valueEnumeration []valuepkg.LiteralSpec
-	valuePatterns    []*valuepkg.Pattern
-	stepFacets       valuepkg.FacetMask
+	valueEnumeration []value.LiteralSpec
+	valuePatterns    []*value.Pattern
+	stepFacets       value.FacetMask
 	// unavailable marks a base lost to optional-import recovery. Bound and
 	// enumeration literals are then skipped rather than evaluated, while
 	// source checks and facets decidable without the base still run.
@@ -78,7 +78,7 @@ func (c *compiler) compileFacetChild(child *schemaNode, st *simpleTypeDraft, bas
 // validateFacetChildSource returns the facet child declares after checking
 // that the base type admits it. A facet the restriction repeats was rejected
 // at its start tag; see childOrderState.acceptFacet.
-func validateFacetChildSource(child *schemaNode, st *simpleTypeDraft) (valuepkg.FacetMask, error) {
+func validateFacetChildSource(child *schemaNode, st *simpleTypeDraft) (value.FacetMask, error) {
 	if _, err := requiredSemanticSource[*schemaFacetSource](child); err != nil {
 		return 0, err
 	}
@@ -93,19 +93,19 @@ func validateFacetChildSource(child *schemaNode, st *simpleTypeDraft) (valuepkg.
 
 func (c *compiler) compileFacetValue(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, state *compiledFacetState, facet facetInput) error {
 	switch facet.flag {
-	case valuepkg.FacetLength, valuepkg.FacetMinLength, valuepkg.FacetMaxLength, valuepkg.FacetTotalDigits, valuepkg.FacetFractionDigits:
+	case value.FacetLength, value.FacetMinLength, value.FacetMaxLength, value.FacetTotalDigits, value.FacetFractionDigits:
 		compileSizeFacet(st, facet)
 		return nil
-	case valuepkg.FacetMinInclusive, valuepkg.FacetMaxInclusive, valuepkg.FacetMinExclusive, valuepkg.FacetMaxExclusive:
+	case value.FacetMinInclusive, value.FacetMaxInclusive, value.FacetMinExclusive, value.FacetMaxExclusive:
 		return c.compileBoundFacet(child, st, base, facet, state)
-	case valuepkg.FacetEnumeration:
+	case value.FacetEnumeration:
 		if state.unavailable {
 			return nil
 		}
 		return c.compileEnumerationFacet(child, base, facet.value, state)
-	case valuepkg.FacetPattern:
+	case value.FacetPattern:
 		return c.compilePatternFacet(child, facet.parsed.pattern, state)
-	case valuepkg.FacetWhiteSpace:
+	case value.FacetWhiteSpace:
 		compileWhitespaceFacet(st, facet)
 		return nil
 	}
@@ -134,17 +134,17 @@ func (*compiler) compilePatternFacet(child *schemaNode, pattern *xsdregex.Patter
 type facetInput struct {
 	value  string
 	parsed facetValue
-	flag   valuepkg.FacetMask
+	flag   value.FacetMask
 	fixed  bool
 }
 
-func facetAttrs(n *schemaNode, flag valuepkg.FacetMask) (facetInput, error) {
+func facetAttrs(n *schemaNode, flag value.FacetMask) (facetInput, error) {
 	source, err := requiredSemanticSource[*schemaFacetSource](n)
 	if err != nil {
 		return facetInput{}, err
 	}
-	value := source.Value.Value
-	return facetInput{value: value, parsed: source.Parsed, flag: flag, fixed: source.Parsed.fixed}, nil
+	lexical := source.Value.Value
+	return facetInput{value: lexical, parsed: source.Parsed, flag: flag, fixed: source.Parsed.fixed}, nil
 }
 
 func compileSizeFacet(st *simpleTypeDraft, facet facetInput) {
@@ -164,63 +164,63 @@ func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, bas
 	if err := c.ensureValueBuilder().AdmitBoundLiteral(base, facet.flag, facet.value); err != nil {
 		return withSchemaCompileLocation(child, c.facetValueError(facet.value, err))
 	}
-	setValueBoundFacet(&st.spec.Facets, facet, valuepkg.LiteralSpec{Lexical: facet.value, Type: base})
+	setValueBoundFacet(&st.spec.Facets, facet, value.LiteralSpec{Lexical: facet.value, Type: base})
 	return nil
 }
 
 func compileWhitespaceFacet(st *simpleTypeDraft, facet facetInput) {
-	st.spec.Facets.Whitespace = valuepkg.WhitespaceFacet{Mode: facet.parsed.whitespace, Present: true}
+	st.spec.Facets.Whitespace = value.WhitespaceFacet{Mode: facet.parsed.whitespace, Present: true}
 	if facet.fixed {
-		st.spec.Facets.Fixed |= valuepkg.FacetWhiteSpace
+		st.spec.Facets.Fixed |= value.FacetWhiteSpace
 	}
 }
 
-func setValueCardinalityFacet(f *valuepkg.FacetSpec, flag valuepkg.FacetMask, size uint32) {
-	cardinality := valuepkg.CardinalityFacet{Value: size, Present: true}
+func setValueCardinalityFacet(f *value.FacetSpec, flag value.FacetMask, size uint32) {
+	cardinality := value.CardinalityFacet{Value: size, Present: true}
 	switch flag {
-	case valuepkg.FacetLength:
+	case value.FacetLength:
 		f.Length = cardinality
-	case valuepkg.FacetMinLength:
+	case value.FacetMinLength:
 		f.MinLength = cardinality
-	case valuepkg.FacetMaxLength:
+	case value.FacetMaxLength:
 		f.MaxLength = cardinality
-	case valuepkg.FacetTotalDigits:
+	case value.FacetTotalDigits:
 		f.TotalDigits = cardinality
-	case valuepkg.FacetFractionDigits:
+	case value.FacetFractionDigits:
 		f.FractionDigits = cardinality
-	case valuepkg.FacetMinInclusive, valuepkg.FacetMaxInclusive, valuepkg.FacetMinExclusive, valuepkg.FacetMaxExclusive,
-		valuepkg.FacetEnumeration, valuepkg.FacetPattern, valuepkg.FacetWhiteSpace:
+	case value.FacetMinInclusive, value.FacetMaxInclusive, value.FacetMinExclusive, value.FacetMaxExclusive,
+		value.FacetEnumeration, value.FacetPattern, value.FacetWhiteSpace:
 	}
 }
 
-func setValueBoundFacet(f *valuepkg.FacetSpec, facet facetInput, literal valuepkg.LiteralSpec) {
-	bound := valuepkg.BoundFacet{LiteralSpec: literal, Present: true}
+func setValueBoundFacet(f *value.FacetSpec, facet facetInput, literal value.LiteralSpec) {
+	bound := value.BoundFacet{LiteralSpec: literal, Present: true}
 	switch facet.flag {
-	case valuepkg.FacetMinInclusive:
+	case value.FacetMinInclusive:
 		f.MinInclusive = bound
-	case valuepkg.FacetMaxInclusive:
+	case value.FacetMaxInclusive:
 		f.MaxInclusive = bound
-	case valuepkg.FacetMinExclusive:
+	case value.FacetMinExclusive:
 		f.MinExclusive = bound
-	case valuepkg.FacetMaxExclusive:
+	case value.FacetMaxExclusive:
 		f.MaxExclusive = bound
-	case valuepkg.FacetLength, valuepkg.FacetMinLength, valuepkg.FacetMaxLength, valuepkg.FacetTotalDigits, valuepkg.FacetFractionDigits,
-		valuepkg.FacetEnumeration, valuepkg.FacetPattern, valuepkg.FacetWhiteSpace:
+	case value.FacetLength, value.FacetMinLength, value.FacetMaxLength, value.FacetTotalDigits, value.FacetFractionDigits,
+		value.FacetEnumeration, value.FacetPattern, value.FacetWhiteSpace:
 	}
 	if facet.fixed {
 		f.Fixed |= facet.flag
 	}
 }
 
-func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, resolve valuepkg.QNameResolver) (valuepkg.LiteralSpec, error) {
-	_, names, err := c.validateValue(base, lexical, resolve, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
+func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, resolve value.QNameResolver) (value.LiteralSpec, error) {
+	_, names, err := c.validateValue(base, lexical, resolve, value.NeedCanonical|value.NeedIdentity)
 	if err != nil {
-		return valuepkg.LiteralSpec{}, c.facetValueError(lexical, err)
+		return value.LiteralSpec{}, c.facetValueError(lexical, err)
 	}
-	literal := valuepkg.LiteralSpec{
+	literal := value.LiteralSpec{
 		Lexical: lexical,
 		Type:    base,
-		Resolver: valuepkg.Resolver{Notation: func(namespace, local string) bool {
+		Resolver: value.Resolver{Notation: func(namespace, local string) bool {
 			q, ok := c.rt.lookupQName(namespace, local)
 			return ok && c.rt.notationDeclared(q)
 		}},
@@ -228,7 +228,7 @@ func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, resolve val
 	if len(names) != 0 {
 		replay, replayErr := newValueConstraintNameReplay(names)
 		if replayErr != nil {
-			return valuepkg.LiteralSpec{}, c.facetValueError(lexical, replayErr)
+			return value.LiteralSpec{}, c.facetValueError(lexical, replayErr)
 		}
 		literal.Resolver.QName = replay.ResolveQName
 	}

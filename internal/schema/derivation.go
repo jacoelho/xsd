@@ -5,20 +5,20 @@ import (
 	"math"
 	"slices"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 // simpleTypeDerivation is the graph metadata needed to test simple-type derivation.
 type simpleTypeDerivation struct {
 	Union          []SimpleTypeID
 	Base           SimpleTypeID
-	Variety        valuepkg.Variety
+	Variety        value.Variety
 	UnionHasFacets bool
 }
 
 // newSimpleTypeDerivation returns the derivation projection of a completed
 // simple type from its value-owned structure.
-func newSimpleTypeDerivation(view valuepkg.TypeView, constrained bool) simpleTypeDerivation {
+func newSimpleTypeDerivation(view value.TypeView, constrained bool) simpleTypeDerivation {
 	return simpleTypeDerivation{
 		Union:          view.Union,
 		Base:           view.Base,
@@ -29,7 +29,7 @@ func newSimpleTypeDerivation(view valuepkg.TypeView, constrained bool) simpleTyp
 
 // valueSimpleTypeDerivation reads the derivation projection of id from the
 // builder.
-func valueSimpleTypeDerivation(builder *valuepkg.Builder, id SimpleTypeID) (simpleTypeDerivation, error) {
+func valueSimpleTypeDerivation(builder *value.Builder, id SimpleTypeID) (simpleTypeDerivation, error) {
 	view, ok := builder.TypeView(id)
 	if !ok {
 		return simpleTypeDerivation{}, errSimpleDerivationNoValueType
@@ -94,7 +94,7 @@ var (
 // structure of every simple type from the builder that completed it.
 func newTypeDerivationReadForTypes(
 	anyType ComplexTypeID,
-	builder *valuepkg.Builder,
+	builder *value.Builder,
 	simpleTypes []simpleType,
 	complexTypes []complexTypeMetadata,
 ) (typeDerivationRead, error) {
@@ -938,7 +938,7 @@ func simpleTypeDerivationMaskOf(
 	if err != nil || !ok {
 		return 0, false, err
 	}
-	if baseType.Variety != valuepkg.Union {
+	if baseType.Variety != value.Union {
 		return simpleTypeBaseChainDerivationMask(rt, base, st, work)
 	}
 	return simpleTypeUnionDerivationMask(rt, derived, base, work)
@@ -1121,7 +1121,7 @@ func (s *simpleTypeUnionDerivationSearch) enter(
 // through from typ: none unless typ is a union without facets, as I-010 of
 // docs/spec/INTERPRETATIONS.md records for restricted unions.
 func unionMembers(typ simpleTypeDerivation) []SimpleTypeID {
-	if typ.Variety != valuepkg.Union || typ.UnionHasFacets {
+	if typ.Variety != value.Union || typ.UnionHasFacets {
 		return nil
 	}
 	return typ.Union

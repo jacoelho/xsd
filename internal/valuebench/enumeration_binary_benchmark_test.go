@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 func BenchmarkAuditStringEnumerationValidation(b *testing.B) {
@@ -23,8 +23,8 @@ func BenchmarkAuditStringEnumerationValidation(b *testing.B) {
 					b.ReportAllocs()
 					b.SetBytes(int64(len(input)))
 					for b.Loop() {
-						_, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, valuepkg.ErrFacet)) {
+						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", input, err, wantFacet)
 						}
 					}
@@ -55,11 +55,11 @@ func BenchmarkAuditBase64EnumerationValidation(b *testing.B) {
 							for b.Loop() {
 								var err error
 								if api == "bytes" {
-									_, err = program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+									_, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 								} else {
-									_, err = program.Validate(id, input, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+									_, err = program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 								}
-								if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, valuepkg.ErrFacet)) {
+								if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
 									b.Fatalf("validation(%q) error = %v, want facet=%t", input, err, wantFacet)
 								}
 							}
@@ -72,7 +72,7 @@ func BenchmarkAuditBase64EnumerationValidation(b *testing.B) {
 }
 
 func BenchmarkAuditBase64NonEnumeration(b *testing.B) {
-	program, err := sealAll(valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -92,10 +92,10 @@ func BenchmarkAuditBase64NonEnumeration(b *testing.B) {
 			// force the parsed binary path changed by the candidate.
 			for _, needs := range []struct {
 				name  string
-				value valuepkg.Needs
+				value value.Needs
 			}{
 				{name: "none", value: 0},
-				{name: "canonical", value: valuepkg.NeedCanonical},
+				{name: "canonical", value: value.NeedCanonical},
 			} {
 				for _, api := range []string{"string", "bytes"} {
 					b.Run(fmt.Sprintf("bytes=%d/%s/%s/%s", payloadSize, spelling, needs.name, api), func(b *testing.B) {
@@ -105,9 +105,9 @@ func BenchmarkAuditBase64NonEnumeration(b *testing.B) {
 						for b.Loop() {
 							var err error
 							if api == "bytes" {
-								_, err = program.ValidateBytes(id, raw, valuepkg.Resolver{}, needs.value, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+								_, err = program.ValidateBytes(id, raw, value.Resolver{}, needs.value, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 							} else {
-								_, err = program.Validate(id, input, valuepkg.Resolver{}, needs.value, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+								_, err = program.Validate(id, input, value.Resolver{}, needs.value, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
 							}
 							if err != nil {
 								b.Fatal(err)
@@ -127,14 +127,14 @@ func BenchmarkAuditStringEnumerationCompile(b *testing.B) {
 			b.Run(fmt.Sprintf("n=%d/%s", size, shape), func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
-					builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+					builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 					reservedID, reserveErr := builder.Reserve()
 					if reserveErr != nil {
 						b.Fatalf("Reserve() error = %v", reserveErr)
 					}
-					if err := builder.Complete(reservedID, valuepkg.TypeSpec{
-						Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
-						Facets: valuepkg.FacetSpec{Enumeration: literals},
+					if err := builder.Complete(reservedID, value.TypeSpec{
+						Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+						Facets: value.FacetSpec{Enumeration: literals},
 					}); err != nil {
 						b.Fatal(err)
 					}
@@ -147,17 +147,17 @@ func BenchmarkAuditStringEnumerationCompile(b *testing.B) {
 	}
 }
 
-func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*valuepkg.Program, valuepkg.TypeID, []string) {
+func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*value.Program, value.TypeID, []string) {
 	tb.Helper()
 	values := auditStringEnumerationLiterals(size, shape)
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		tb.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, valuepkg.TypeSpec{
-		Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
-		Facets: valuepkg.FacetSpec{Enumeration: auditStringLiteralSpecs(values)},
+	err = builder.Complete(id, value.TypeSpec{
+		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Facets: value.FacetSpec{Enumeration: auditStringLiteralSpecs(values)},
 	})
 	if err != nil {
 		tb.Fatal(err)
@@ -169,22 +169,22 @@ func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*valu
 	return program, id, values
 }
 
-func auditBase64EnumerationProgram(tb testing.TB, payloadSize, groupSize int) (*valuepkg.Program, valuepkg.TypeID, []string) {
+func auditBase64EnumerationProgram(tb testing.TB, payloadSize, groupSize int) (*value.Program, value.TypeID, []string) {
 	tb.Helper()
 	values := make([]string, groupSize)
-	literals := make([]valuepkg.LiteralSpec, groupSize)
+	literals := make([]value.LiteralSpec, groupSize)
 	for i := range values {
 		values[i] = auditBase64Value(payloadSize, i)
-		literals[i] = valuepkg.LiteralSpec{Lexical: values[i], Type: valuepkg.NoType}
+		literals[i] = value.LiteralSpec{Lexical: values[i], Type: value.NoType}
 	}
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		tb.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, valuepkg.TypeSpec{
-		Base: valuepkg.BuiltinType(valuepkg.PrimitiveBase64Binary), ListItem: valuepkg.NoType,
-		Facets: valuepkg.FacetSpec{Enumeration: literals},
+	err = builder.Complete(id, value.TypeSpec{
+		Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
+		Facets: value.FacetSpec{Enumeration: literals},
 	})
 	if err != nil {
 		tb.Fatal(err)
@@ -211,10 +211,10 @@ func auditStringEnumerationLiterals(size int, shape string) []string {
 	return values
 }
 
-func auditStringLiteralSpecs(values []string) []valuepkg.LiteralSpec {
-	literals := make([]valuepkg.LiteralSpec, len(values))
-	for i, value := range values {
-		literals[i] = valuepkg.LiteralSpec{Lexical: value, Type: valuepkg.NoType}
+func auditStringLiteralSpecs(values []string) []value.LiteralSpec {
+	literals := make([]value.LiteralSpec, len(values))
+	for i, lexical := range values {
+		literals[i] = value.LiteralSpec{Lexical: lexical, Type: value.NoType}
 	}
 	return literals
 }

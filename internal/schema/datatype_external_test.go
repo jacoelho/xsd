@@ -3,7 +3,7 @@ package schema_test
 import (
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 )
 
@@ -26,7 +26,7 @@ func TestDecimalAndIntegerCanonicalValuesDiverge(t *testing.T) {
 	}
 }
 
-func builtinSimpleTypeID(t *testing.T, rt *xsdSchema.Schema, local string) xsdSchema.SimpleTypeID {
+func builtinSimpleTypeID(t *testing.T, rt *schema.Schema, local string) schema.SimpleTypeID {
 	t.Helper()
 	name, ok := rt.LookupQName("http://www.w3.org/2001/XMLSchema", local)
 	if !ok {

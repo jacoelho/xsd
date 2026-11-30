@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -107,7 +107,7 @@ func TestIdentityFieldDispatchCleansPartialAttributeFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	evaluation.selections = append(evaluation.selections, identitySelection{
-		constraint: xsdSchema.NoIdentityConstraint,
+		constraint: schema.NoIdentityConstraint,
 		depth:      evaluation.selections[0].depth,
 		fieldStart: len(evaluation.fieldValues),
 		fieldLen:   1,

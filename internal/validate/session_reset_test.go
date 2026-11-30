@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -230,7 +230,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 	s.doc.retainedPaths.nodes = make([]documentPathNode, 1, maxRetainedSliceCap+1)
 	s.doc.retainedPaths.namespaces = make([]string, 1, maxRetainedSliceCap+1)
 	s.doc.text = make([]byte, 1, maxRetainedBufferCap+1)
-	s.doc.identity.path = make([]xsdSchema.RuntimeName, 1, maxRetainedSliceCap+1)
+	s.doc.identity.path = make([]schema.RuntimeName, 1, maxRetainedSliceCap+1)
 	s.doc.allBits = make([]uint64, 1, maxRetainedSliceCap+1)
 	s.doc.identity.ids = map[string]retainedPath{"stale": explicitRetainedPath("/stale")}
 	s.doc.identity.entries = 1
@@ -442,7 +442,7 @@ func assertSessionDocumentStateReset(t *testing.T, s *session) {
 		}
 	}
 	for i, name := range s.doc.identity.path[:cap(s.doc.identity.path)] {
-		if name != (xsdSchema.RuntimeName{}) {
+		if name != (schema.RuntimeName{}) {
 			t.Fatalf("name path tail %d retains references: %+v", i, name)
 		}
 	}

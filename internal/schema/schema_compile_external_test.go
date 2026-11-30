@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/validate"
@@ -26,20 +26,20 @@ func TestCompileInheritedEnumerationRestrictionChain(t *testing.T) {
 		depth            = 100
 		enumerationCount = 100
 	)
-	var schema strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
-	schema.WriteString(`<xs:simpleType name="t0"><xs:restriction base="xs:decimal">`)
+	var xsdText strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
+	xsdText.WriteString(`<xs:simpleType name="t0"><xs:restriction base="xs:decimal">`)
 	for i := range enumerationCount {
-		fmt.Fprintf(&schema, `<xs:enumeration value="%d"/>`, i)
+		fmt.Fprintf(&xsdText, `<xs:enumeration value="%d"/>`, i)
 	}
-	schema.WriteString(`</xs:restriction></xs:simpleType>`)
+	xsdText.WriteString(`</xs:restriction></xs:simpleType>`)
 	for i := 1; i <= depth; i++ {
-		fmt.Fprintf(&schema, `<xs:simpleType name="t%d"><xs:restriction base="t%d"><xs:minInclusive value="0"/></xs:restriction></xs:simpleType>`, i, i-1)
+		fmt.Fprintf(&xsdText, `<xs:simpleType name="t%d"><xs:restriction base="t%d"><xs:minInclusive value="0"/></xs:restriction></xs:simpleType>`, i, i-1)
 	}
-	fmt.Fprintf(&schema, `<xs:element name="root" type="t%d"/></xs:schema>`, depth)
+	fmt.Fprintf(&xsdText, `<xs:element name="root" type="t%d"/></xs:schema>`, depth)
 
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
-		source.Bytes("schema.xsd", []byte(schema.String())),
+	engine, err := compileSources(schema.Options{}, []source.Source{
+		source.Bytes("schema.xsd", []byte(xsdText.String())),
 	})
 
 	if err != nil {
@@ -537,7 +537,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			sources := append([]source.Source{source.Bytes("schema.xsd", []byte(test.schema))}, test.dependencies...)
-			compiled, err := compileSources(xsdSchema.Options{}, sources)
+			compiled, err := compileSources(schema.Options{}, sources)
 			if compiled != nil {
 				t.Fatal("invalid schema was published")
 			}
@@ -570,7 +570,7 @@ func TestMissingIncludedSchemaLocationDoesNotInvalidateSchema(t *testing.T) {
 		}
 		return source.Source{}, xsderrors.ErrSchemaNotFound
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:include schemaLocation="missing.xsd"/>
 </xs:schema>`)).WithResolver(resolver)})
@@ -590,7 +590,7 @@ func TestOpaqueSourceMissingRelativeIncludeDoesNotInvalidateSchema(t *testing.T)
 		}),
 	}
 	for _, src := range sources {
-		engine, err := compileSources(xsdSchema.Options{}, []source.Source{src})
+		engine, err := compileSources(schema.Options{}, []source.Source{src})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}
@@ -600,7 +600,7 @@ func TestOpaqueSourceMissingRelativeIncludeDoesNotInvalidateSchema(t *testing.T)
 
 func TestLocalAndOpaqueSchemaIdentitiesRemainDistinct(t *testing.T) {
 	t.Parallel()
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("./urn:types", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:local"/>`)),
 		source.Bytes("urn:types", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:opaque"/>`)),
 	})
@@ -616,7 +616,7 @@ func TestJoinedMissingResolverErrorIsNotSuppressed(t *testing.T) {
 	resolver := source.Resolver(func(_, _ string) (source.Source, error) {
 		return source.Source{}, errors.Join(xsderrors.ErrSchemaNotFound, fatal)
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:include schemaLocation="missing.xsd"/>
 </xs:schema>`)).WithResolver(resolver)})
@@ -648,7 +648,7 @@ func TestMissingResolvedIncludeDoesNotInvalidateSchema(t *testing.T) {
 					return nil, tt.err
 				}), nil
 			})
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+			_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:include schemaLocation="optional.xsd"/>
 </xs:schema>`)).WithResolver(resolver)})
@@ -663,12 +663,12 @@ func TestMissingResolvedIncludeDoesNotInvalidateSchema(t *testing.T) {
 func TestSchemaSetReferenceRules(t *testing.T) {
 	validSchema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	readFailure := errors.New("read failed")
-	resolved := func(name, schema string) source.Resolver {
+	resolved := func(name, xsdText string) source.Resolver {
 		return func(_, location string) (source.Source, error) {
 			if location != name {
 				return source.Source{}, errors.New("unexpected location " + location)
 			}
-			return source.Bytes(name, []byte(schema)), nil
+			return source.Bytes(name, []byte(xsdText)), nil
 		}
 	}
 	tests := []struct {
@@ -771,7 +771,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := compileSources(xsdSchema.Options{}, tt.sources())
+			_, err := compileSources(schema.Options{}, tt.sources())
 			expectCategoryCode(t, err, tt.category, tt.code)
 			if !strings.Contains(err.Error(), tt.message) {
 				t.Fatalf("Compile() error = %v, want message containing %q", err, tt.message)
@@ -817,7 +817,7 @@ func TestSchemaSetValidReferenceRules(t *testing.T) {
 				}
 				return source.Bytes(tt.childName, []byte(tt.child)), nil
 			})
-			if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(tt.root)).WithResolver(resolver)}); err != nil {
+			if _, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(tt.root)).WithResolver(resolver)}); err != nil {
 				t.Fatalf("Compile() error = %v", err)
 			}
 		})
@@ -834,12 +834,12 @@ func TestSchemaDirectivesMustPrecedeGlobalDeclarations(t *testing.T) {
 			calls++
 			return source.Bytes("child.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)), nil
 		})
-		schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:root">
+		xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:root">
   <xs:element name="root"/>
   <xs:annotation><xs:documentation>late directive</xs:documentation></xs:annotation>
   ` + directive + `
 </xs:schema>`
-		_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema)).WithResolver(resolver)})
+		_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText)).WithResolver(resolver)})
 		expectCode(t, err, xsderrors.CodeSchemaContentModel)
 		expectSchemaCompileLine(t, err, 4)
 		if calls != 0 {
@@ -862,7 +862,7 @@ func TestSchemaTopLevelOrderAcceptsLeadingDirectivesAndAnnotations(t *testing.T)
 		}
 		return source.Bytes("child.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)), nil
 	})
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)}); err != nil {
+	if _, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 }
@@ -879,26 +879,26 @@ func TestLocalImportRulesApplyWhenTargetIsUnavailable(t *testing.T) {
 		resolver := source.Resolver(func(_, _ string) (source.Source, error) {
 			return source.Source{}, xsderrors.ErrSchemaNotFound
 		})
-		_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(test.root)).WithResolver(resolver)})
+		_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(test.root)).WithResolver(resolver)})
 		expectCode(t, err, test.code)
 	}
 }
 
 func TestInvalidSchemaDefaultsPrecedeResolverCalls(t *testing.T) {
 	t.Parallel()
-	for _, schema := range []string{
+	for _, xsdText := range []string{
 		`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace=""><xs:include schemaLocation="child.xsd"/></xs:schema>`,
 		`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="invalid"><xs:include schemaLocation="child.xsd"/></xs:schema>`,
 		`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" blockDefault="invalid"><xs:include schemaLocation="child.xsd"/></xs:schema>`,
 	} {
-		t.Run(schema, func(t *testing.T) {
+		t.Run(xsdText, func(t *testing.T) {
 			t.Parallel()
 			calls := 0
 			resolver := source.Resolver(func(_, _ string) (source.Source, error) {
 				calls++
 				return source.Source{}, errors.New("resolver must not be called")
 			})
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(schema)).WithResolver(resolver)})
+			_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(xsdText)).WithResolver(resolver)})
 			expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 			if calls != 0 {
 				t.Fatalf("resolver calls = %d, want 0", calls)
@@ -919,7 +919,7 @@ func TestInvalidChildSchemaDefaultsPrecedeDescendantResolverCalls(t *testing.T) 
 		}
 		return source.Source{}, errors.New("descendant resolver must not be called")
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)})
 	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 	if want := []string{"child.xsd"}; !slices.Equal(calls, want) {
 		t.Fatalf("resolver calls = %v, want %v", calls, want)
@@ -977,7 +977,7 @@ func TestReferenceRejectionLoadsDescendantsBeforePlanTimeCheck(t *testing.T) {
 					return source.Source{}, errors.New("unexpected location " + location)
 				}
 			}
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(test.root)).WithResolver(resolver)})
+			_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(test.root)).WithResolver(resolver)})
 			if test.valid {
 				if err != nil {
 					t.Fatalf("Compile() error = %v", err)
@@ -1017,7 +1017,7 @@ func TestCachedReferenceTargetMismatchDoesNotActivateResolverContext(t *testing.
 		}
 		return source.Source{}, errors.New("unexpected location " + location)
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a-compatible.xsd", []byte(compatible)).WithResolver(compatibleResolver),
 		source.Bytes("b-incompatible.xsd", []byte(incompatible)).WithResolver(incompatibleResolver),
 	})
@@ -1038,7 +1038,7 @@ func TestIdentityOnlyReferenceChecksNonExplicitLoadedTarget(t *testing.T) {
 		}
 		return source.Bytes("shared.xsd", []byte(shared)), nil
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a-compatible.xsd", []byte(compatible)).WithResolver(resolver),
 		source.Bytes("b-incompatible.xsd", []byte(incompatible)),
 	})
@@ -1058,7 +1058,7 @@ func TestUnresolvedFragmentSchemaLocationIsOptional(t *testing.T) {
 				return source.Source{}, xsderrors.ErrSchemaNotFound
 			}),
 		} {
-			engine, err := compileSources(xsdSchema.Options{}, []source.Source{src})
+			engine, err := compileSources(schema.Options{}, []source.Source{src})
 			if err != nil {
 				t.Fatalf("Compile(%q) error = %v", location, err)
 			}
@@ -1082,7 +1082,7 @@ func TestUnsupportedLocalSchemaLocationsAreOptional(t *testing.T) {
 			}
 			sources = append(sources, source.File(rootPath))
 			for _, src := range sources {
-				engine, err := compileSources(xsdSchema.Options{}, []source.Source{src})
+				engine, err := compileSources(schema.Options{}, []source.Source{src})
 				if err != nil {
 					t.Fatalf("Compile(%q, %q) error = %v", location, src.Name(), err)
 				}
@@ -1091,7 +1091,7 @@ func TestUnsupportedLocalSchemaLocationsAreOptional(t *testing.T) {
 		}
 	}
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="sub?version=1"><xs:include schemaLocation="missing.xsd"/><xs:element name="root"/></xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root))})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root))})
 	if err != nil {
 		t.Fatalf("Compile(xml:base) error = %v", err)
 	}
@@ -1099,11 +1099,11 @@ func TestUnsupportedLocalSchemaLocationsAreOptional(t *testing.T) {
 }
 
 func TestArbitrarySourceIdentityIsNotParsedAsURIBase(t *testing.T) {
-	for _, schema := range []string{
+	for _, xsdText := range []string{
 		`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="sub/"><xs:element name="root"/></xs:schema>`,
 		`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="child.xsd"/><xs:element name="root"/></xs:schema>`,
 	} {
-		engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("x:%zz", []byte(schema))})
+		engine, err := compileSources(schema.Options{}, []source.Source{source.Bytes("x:%zz", []byte(xsdText))})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}
@@ -1117,7 +1117,7 @@ func TestUnixFileFallbackPreservesEffectiveBase(t *testing.T) {
 		rootPath := filepath.Join(dir, "root.xsd")
 		writeCompileTestFile(t, rootPath, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="?version=1"><xs:include schemaLocation="child.xsd"/></xs:schema>`)
 		writeCompileTestFile(t, filepath.Join(dir, "child.xsd"), `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="included"/></xs:schema>`)
-		engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+		engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1129,7 +1129,7 @@ func TestUnixFileFallbackPreservesEffectiveBase(t *testing.T) {
 		rootPath := filepath.Join(dir, "root.xsd")
 		writeCompileTestFile(t, rootPath, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="child\name.xsd"/></xs:schema>`)
 		writeCompileTestFile(t, filepath.Join(dir, "child\\name.xsd"), `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="included"/></xs:schema>`)
-		engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+		engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1143,7 +1143,7 @@ func TestUnixFileFallbackPreservesEffectiveBase(t *testing.T) {
 		writeCompileTestFile(t, childPath, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="included"/></xs:schema>`)
 		root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="//cdn.example/schemas/"><xs:include schemaLocation="` + childPath + `"/></xs:schema>`
 		writeCompileTestFile(t, rootPath, root)
-		engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+		engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1257,7 +1257,7 @@ func TestCustomResolverReceivesNonLocalXMLBase(t *testing.T) {
 			if name == "" {
 				name = "root.xsd"
 			}
-			engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+			engine, err := compileSources(schema.Options{}, []source.Source{
 				source.Bytes(name, []byte(test.root)).WithResolver(resolver),
 			})
 
@@ -1272,7 +1272,7 @@ func TestCustomResolverReceivesNonLocalXMLBase(t *testing.T) {
 func TestFragmentBearingXMLBaseCompiles(t *testing.T) {
 	t.Run("without references", func(t *testing.T) {
 		root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="#fragment"><xs:element name="root"/></xs:schema>`
-		engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root))})
+		engine, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root))})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}
@@ -1291,7 +1291,7 @@ func TestFragmentBearingXMLBaseCompiles(t *testing.T) {
 		if err := os.WriteFile(childPath, []byte(child), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+		engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}
@@ -1312,7 +1312,7 @@ func TestAbsoluteFileReferenceOverridesNonLocalXMLBase(t *testing.T) {
 	if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -1329,7 +1329,7 @@ func TestFileFragmentSchemaLocationDoesNotOpenFragmentlessFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(`<not-a-schema/>`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -1338,7 +1338,7 @@ func TestFileFragmentSchemaLocationDoesNotOpenFragmentlessFile(t *testing.T) {
 
 func TestMalformedFragmentSchemaLocationRemainsFatal(t *testing.T) {
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="missing.xsd#%zz"/></xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root))})
 	expectCode(t, err, xsderrors.CodeSchemaReference)
 }
 
@@ -1352,7 +1352,7 @@ func TestResolvedIdentityUsesResolverReturnedSourceName(t *testing.T) {
 		}
 		return source.Bytes("alias/common.xsd", []byte(alias)), nil
 	})
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("dir/main.xsd", []byte(main)).WithResolver(resolver),
 		source.Bytes("dir/common.xsd", []byte(competing)),
 	})
@@ -1374,7 +1374,7 @@ func TestResolverHandlesSchemaLocationBeforeGenericURIResolution(t *testing.T) {
 		}
 		return source.Bytes("urn:cache:child#v1", []byte(child)), nil
 	})
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("urn:opaque:root", []byte(root)).WithResolver(resolver),
 	})
 
@@ -1394,7 +1394,7 @@ func TestMalformedSchemaLocationPrecedesSuccessfulResolver(t *testing.T) {
 		called = true
 		return source.Bytes("child.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)), nil
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("root.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="child.xsd#%zz"/></xs:schema>`)).WithResolver(resolver),
 	})
 
@@ -1407,7 +1407,7 @@ func TestMalformedSchemaLocationPrecedesSuccessfulResolver(t *testing.T) {
 func TestResolverReturnedSourceRequiresIdentity(t *testing.T) {
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="child.xsd"/></xs:schema>`
 	resolver := source.Resolver(func(_, _ string) (source.Source, error) { return source.Source{}, nil })
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("root.xsd", []byte(root)).WithResolver(resolver),
 	})
 
@@ -1425,7 +1425,7 @@ func TestSameResolvedIdentityRejectsDifferentDocumentContent(t *testing.T) {
 			return source.Bytes("shared.xsd", []byte(doc)), nil
 		}
 	}
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(root)).WithResolver(resolverFor("a")),
 		source.Bytes("b.xsd", []byte(root)).WithResolver(resolverFor("b")),
 	})
@@ -1446,7 +1446,7 @@ func TestSameResolverGraphRejectsDifferentContentForOneIdentity(t *testing.T) {
 		doc := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="` + strings.TrimSuffix(location, ".xsd") + `"/></xs:schema>`
 		return source.Bytes("shared.xsd", []byte(doc)), nil
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("root.xsd", []byte(root)).WithResolver(resolver),
 	})
 
@@ -1473,7 +1473,7 @@ func TestCachedSourceIdentityKeepsDistinctFallbackContexts(t *testing.T) {
 		{source.Bytes(rootPath, rootData), source.File(rootPath).WithResolver(nil)},
 		{source.File(rootPath).WithResolver(nil), source.Bytes(rootPath, rootData)},
 	} {
-		engine, err := compileSources(xsdSchema.Options{}, sources)
+		engine, err := compileSources(schema.Options{}, sources)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1496,7 +1496,7 @@ func TestCachedSourceIdentityKeepsDistinctFallbackContexts(t *testing.T) {
 			return source.Source{}, xsderrors.ErrSchemaNotFound
 		}
 	})
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", root).WithResolver(resolver)})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", root).WithResolver(resolver)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1521,7 +1521,7 @@ func TestCanonicalAliasesPreserveReturnedNamesAsDescendantBases(t *testing.T) {
 			return source.Source{}, xsderrors.ErrSchemaNotFound
 		}
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("root.xsd", []byte(root)).WithResolver(resolver),
 	})
 
@@ -1550,7 +1550,7 @@ func TestSameResolvedIdentityRejectsDifferentDescendantIdentities(t *testing.T) 
 			}
 		}
 	}
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(root)).WithResolver(resolverFor("a")),
 		source.Bytes("b.xsd", []byte(root)).WithResolver(resolverFor("b")),
 	})
@@ -1588,7 +1588,7 @@ func TestResolverMissDoesNotBindTentativeDescendantIdentity(t *testing.T) {
 		{name: "success then miss", firstMissing: false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+			engine, err := compileSources(schema.Options{}, []source.Source{
 				source.Bytes("a.xsd", []byte(root)).WithResolver(resolverFor(test.firstMissing)),
 				source.Bytes("b.xsd", []byte(root)).WithResolver(resolverFor(!test.firstMissing)),
 			})
@@ -1611,7 +1611,7 @@ func TestLateLoadedGenericReferenceContributesTargetContext(t *testing.T) {
 		}
 		return source.Bytes("shared.xsd", []byte(shared)), nil
 	})
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(rootA)),
 		source.Bytes("b.xsd", []byte(rootB)).WithResolver(resolver),
 	})
@@ -1633,7 +1633,7 @@ func TestLateLoadedGenericReferenceValidatesTargetNamespace(t *testing.T) {
 		}
 		return source.Bytes("shared.xsd", []byte(shared)), nil
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(rootA)),
 		source.Bytes("b.xsd", []byte(rootB)).WithResolver(resolver),
 	})
@@ -1680,7 +1680,7 @@ func TestLateLoadedGenericCandidateConflictsWithSuccessfulBinding(t *testing.T) 
 			return source.Source{}, errors.New("unexpected location " + location)
 		}
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(root)).WithResolver(resolverA),
 		source.Bytes("b.xsd", []byte(root)).WithResolver(resolverB),
 		source.Bytes("c.xsd", []byte(triggerRoot)).WithResolver(resolverC),
@@ -1693,16 +1693,16 @@ func TestLateLoadedGenericCandidateConflictsWithSuccessfulBinding(t *testing.T) 
 }
 
 func TestSchemaLoaderCanonicalizesURIIdentityComponents(t *testing.T) {
-	schema := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`)
+	xsdText := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`)
 	for _, names := range [][2]string{
 		{"https://example.test/schema.xsd?q=~", "https://example.test/schema.xsd?q=%7e"},
 		{"urn:item~", "urn:item%7E"},
 		{"urn:a b", "urn:a%20b"},
 		{"https://example.test/schema.xsd#~", "https://example.test/schema.xsd#%7e"},
 	} {
-		if _, err := compileSources(xsdSchema.Options{}, []source.Source{
-			source.Bytes(names[0], schema),
-			source.Bytes(names[1], schema),
+		if _, err := compileSources(schema.Options{}, []source.Source{
+			source.Bytes(names[0], xsdText),
+			source.Bytes(names[1], xsdText),
 		}); err != nil {
 			t.Errorf("Compile(%q, %q) error = %v", names[0], names[1], err)
 		}
@@ -1716,7 +1716,7 @@ func TestSchemaLoaderRejectsConflictingURIIdentityAliases(t *testing.T) {
 		{"https://example.test/schema.xsd?q=~", "https://example.test/schema.xsd?q=%7e"},
 		{"urn:a b", "urn:a%20b"},
 	} {
-		_, err := compileSources(xsdSchema.Options{}, []source.Source{
+		_, err := compileSources(schema.Options{}, []source.Source{
 			source.Bytes(names[0], first),
 			source.Bytes(names[1], second),
 		})
@@ -1729,7 +1729,7 @@ func TestSchemaLoaderRejectsConflictingURIIdentityAliases(t *testing.T) {
 }
 
 func TestSchemaLoaderKeepsEmptyAuthorityIdentityDistinct(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("foo:", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:no-authority"/>`)),
 		source.Bytes("foo://", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:empty-authority"/>`)),
 	})
@@ -1742,7 +1742,7 @@ func TestSchemaLoaderKeepsEmptyAuthorityIdentityDistinct(t *testing.T) {
 func TestSchemaLoaderRejectsConflictingCanonicalSource(t *testing.T) {
 	first := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="first"/></xs:schema>`
 	second := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="second"/></xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("dir/../schema.xsd", []byte(first)),
 		source.Bytes("schema.xsd", []byte(second)),
 	})
@@ -1784,7 +1784,7 @@ func TestCachedSchemaIdentityRetainsResolverContext(t *testing.T) {
 			return source.Source{}, errors.New("unexpected location " + location)
 		}
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(root)).WithResolver(resolverA),
 		source.Bytes("b.xsd", []byte(root)).WithResolver(resolverB),
 	})
@@ -1823,17 +1823,17 @@ func TestCachedSchemaIdentityResolverContextCountsReferences(t *testing.T) {
 			source.Bytes("b.xsd", []byte(root)).WithResolver(resolver(true)),
 		}
 	}
-	if _, err := compileSources(xsdSchema.Options{MaxSchemaReferences: 4}, sources()); err != nil {
+	if _, err := compileSources(schema.Options{MaxSchemaReferences: 4}, sources()); err != nil {
 		t.Fatalf("Compile(exact references) error = %v", err)
 	}
-	_, err := compileSources(xsdSchema.Options{MaxSchemaReferences: 3}, sources())
+	_, err := compileSources(schema.Options{MaxSchemaReferences: 3}, sources())
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
 func TestSchemaLoaderMatchesCanonicalURLIdentity(t *testing.T) {
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="%74ypes.xsd"/></xs:schema>`
 	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="canonical"/></xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("https://EXAMPLE.test/main.xsd", []byte(root)),
 		source.Bytes("https://example.test/types.xsd", []byte(child)),
 	})
@@ -1858,7 +1858,7 @@ func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -1885,7 +1885,7 @@ func TestFileSourceResolvesFromRelativePathContainingColon(t *testing.T) {
 	if writeErr := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); writeErr != nil {
 		t.Fatal(writeErr)
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -1893,8 +1893,8 @@ func TestFileSourceResolvesFromRelativePathContainingColon(t *testing.T) {
 }
 
 func TestEmptyIncludeLocationResolvesCurrentDocument(t *testing.T) {
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="   "/><xs:element name="root"/></xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="   "/><xs:element name="root"/></xs:schema>`
+	engine, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -1912,7 +1912,7 @@ func TestEmptyIncludeLocationResolvesXMLBaseWithFileSource(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.File(rootPath)})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.File(rootPath)})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -1922,7 +1922,7 @@ func TestEmptyIncludeLocationResolvesXMLBaseWithFileSource(t *testing.T) {
 func TestQueryOnlyXMLBaseUsesRFC2396ForGenericIdentity(t *testing.T) {
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:test" xml:base="?y"><xs:include schemaLocation=""/></xs:schema>`
 	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="from-child"/></xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("http://a/b/c/d;p?q", []byte(root)),
 		source.Bytes("http://a/b/c/d;p?y", []byte(child)),
 	})
@@ -1944,7 +1944,7 @@ func TestFileSourceResolverMissFallsBackToLocalInclude(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.File(rootPath).WithResolver(func(_, _ string) (source.Source, error) {
 			return source.Source{}, xsderrors.ErrSchemaNotFound
 		}),
@@ -1973,7 +1973,7 @@ func TestSchemaLoaderResolvesBreadthFirst(t *testing.T) {
 		return source.Bytes(location, []byte(schema)), nil
 	})
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a.xsd"/><xs:include schemaLocation="b.xsd"/></xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)}); err != nil {
+	if _, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 	want := []string{"a.xsd", "b.xsd", "leaf-a.xsd", "leaf-b.xsd"}
@@ -2003,7 +2003,7 @@ func TestResolvedSourceNameAndResolverErrorsRemainStructured(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(tt.resolver)})
+			_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(tt.resolver)})
 			expectCategoryCode(t, err, tt.category, xsderrors.CodeSchemaRead)
 			xerr, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || xerr.Path() != "root.xsd" || xerr.Line() != 2 || xerr.Column() == 0 {
@@ -2023,12 +2023,12 @@ func TestResolutionInternalInvariantIsNotReportedAsReadFailure(t *testing.T) {
 	resolver := source.Resolver(func(_, _ string) (source.Source, error) {
 		return source.Source{}, xsderrors.InternalInvariant("resolution broke its contract", nil)
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)})
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestSchemaReferenceErrorsFollowSourceNameOrder(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("b/../a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include/></xs:schema>`)),
 		source.Bytes("a/../b.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:import namespace=""/></xs:schema>`)),
 	})
@@ -2037,7 +2037,7 @@ func TestSchemaReferenceErrorsFollowSourceNameOrder(t *testing.T) {
 }
 
 func TestLocalReferenceErrorsPrecedeResolvedEdgeErrors(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a"><xs:import namespace="urn:a"/></xs:schema>`)),
 		source.Bytes("z.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:z"><xs:include schemaLocation="child.xsd"/></xs:schema>`)),
 		source.Bytes("child.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:child"/>`)),
@@ -2068,12 +2068,12 @@ func TestChameleonIncludesCloneTransitivelyForMultipleTargets(t *testing.T) {
 		}
 	})
 	root := func(target string) source.Source {
-		schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="` + target + `">
+		xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="` + target + `">
   <xs:include schemaLocation="common.xsd"/>
 </xs:schema>`
-		return source.Bytes(strings.TrimPrefix(target, "urn:")+".xsd", []byte(schema)).WithResolver(resolver)
+		return source.Bytes(strings.TrimPrefix(target, "urn:")+".xsd", []byte(xsdText)).WithResolver(resolver)
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{root("urn:b"), root("urn:a")})
+	engine, err := compileSources(schema.Options{}, []source.Source{root("urn:b"), root("urn:a")})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -2112,10 +2112,10 @@ func TestChameleonIncludesInstantiateAbsentAndNonEmptyTargetsTransitively(t *tes
 		if target != "" {
 			targetAttribute = ` targetNamespace="` + target + `"`
 		}
-		schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"` + targetAttribute + `>
+		xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"` + targetAttribute + `>
   <xs:include schemaLocation="common.xsd"/>
 </xs:schema>`
-		return source.Bytes(name, []byte(schema)).WithResolver(resolver)
+		return source.Bytes(name, []byte(xsdText)).WithResolver(resolver)
 	}
 	for _, tt := range []struct {
 		name       string
@@ -2126,7 +2126,7 @@ func TestChameleonIncludesInstantiateAbsentAndNonEmptyTargetsTransitively(t *tes
 		{name: "non-empty target assigned first", absentName: "z-absent.xsd", namedName: "a-named.xsd"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+			engine, err := compileSources(schema.Options{}, []source.Source{
 				root(tt.absentName, ""),
 				root(tt.namedName, "urn:test"),
 			})
@@ -2159,14 +2159,14 @@ func TestExplicitChameleonSourceRetainsAbsentTargetContext(t *testing.T) {
 			source.Bytes("named.xsd", []byte(named)),
 		}
 	}
-	engine, err := compileSources(xsdSchema.Options{MaxSchemaTargetContexts: 3}, sources())
+	engine, err := compileSources(schema.Options{MaxSchemaTargetContexts: 3}, sources())
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 	mustValidate(t, engine, `<shared>absent</shared>`)
 	mustValidate(t, engine, `<shared xmlns="urn:named">named</shared>`)
 
-	_, err = compileSources(xsdSchema.Options{MaxSchemaTargetContexts: 2}, sources())
+	_, err = compileSources(schema.Options{MaxSchemaTargetContexts: 2}, sources())
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
@@ -2178,7 +2178,7 @@ func TestImportedAbsentTargetChecksTransitiveIncludeTarget(t *testing.T) {
   <xs:include schemaLocation="foreign.xsd"/>
 </xs:schema>`
 	const foreign = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:foreign"/>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("root.xsd", []byte(root)),
 		source.Bytes("child.xsd", []byte(child)),
 		source.Bytes("foreign.xsd", []byte(foreign)),
@@ -2214,7 +2214,7 @@ func TestResolverImportAndNamedIncludeInstantiateSharedChameleonTransitively(t *
 		}
 		return source.Bytes(location, []byte(schema)).WithResolver(resolver), nil
 	}
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("root.xsd", []byte(root)).WithResolver(resolver),
 	})
 
@@ -2234,7 +2234,7 @@ func TestAbsentTargetIncludeCycleEstablishesRootContext(t *testing.T) {
   <xs:include schemaLocation="a.xsd"/>
   <xs:element name="b" type="xs:string"/>
 </xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("a.xsd", []byte(a)),
 		source.Bytes("b.xsd", []byte(b)),
 	})
@@ -2270,7 +2270,7 @@ func TestIdenticalSchemasResolveSourceRelativeIncludesIndependently(t *testing.T
 			return source.Source{}, errors.New("unexpected base " + base)
 		}
 	})
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("b/main.xsd", []byte(main)).WithResolver(resolver),
 		source.Bytes("a/main.xsd", []byte(main)).WithResolver(resolver),
 	})
@@ -2293,7 +2293,7 @@ func TestSameLocationIncludedTwiceIsOneDocument(t *testing.T) {
   <xs:element name="shared"/>
 </xs:schema>`)), nil
 	})
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("one.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:test">
   <xs:include schemaLocation="common.xsd"/>
@@ -2375,14 +2375,14 @@ func TestByteIdenticalSchemasAtDistinctLocationsConflict(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := compileSources(xsdSchema.Options{}, test.sources)
+			_, err := compileSources(schema.Options{}, test.sources)
 			expectCode(t, err, xsderrors.CodeSchemaDuplicate)
 		})
 	}
 }
 
 func TestIPv6ZoneCaseKeepsSourceIdentitiesDistinct(t *testing.T) {
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("http://[fe80::1%25ZoneA]/schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a"><xs:element name="a"/></xs:schema>`)),
 		source.Bytes("http://[fe80::1%25zonea]/schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:b"><xs:element name="b"/></xs:schema>`)),
 	})
@@ -2414,7 +2414,7 @@ func TestByteIdenticalSameTargetDuplicateKeepsImportGraphValidation(t *testing.T
 			return source.Source{}, errors.New("unexpected base " + base)
 		}
 	})
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("b/main.xsd", []byte(main)).WithResolver(resolver),
 		source.Bytes("a/main.xsd", []byte(main)).WithResolver(resolver),
 	})
@@ -2445,7 +2445,7 @@ func lineOf(s, needle string) int {
 }
 
 func TestInvalidSchemaContentOrdering(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="bad">
     <xs:attribute name="a"/>
@@ -2455,7 +2455,7 @@ func TestInvalidSchemaContentOrdering(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="bad">
     <xs:attribute name="a"/>
@@ -2465,7 +2465,7 @@ func TestInvalidSchemaContentOrdering(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="bad">
     <xs:attribute name="a"/>
@@ -2475,21 +2475,21 @@ func TestInvalidSchemaContentOrdering(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="bad"><xs:complexType name="localName"/></xs:element>
 </xs:schema>`))})
 
 	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="bad" block="substitution"/>
 </xs:schema>`))})
 
 	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="base"><xs:sequence><xs:element name="a"/></xs:sequence></xs:complexType>
   <xs:complexType name="bad"><xs:complexContent mixed="true"><xs:extension base="base"/></xs:complexContent></xs:complexType>
@@ -2497,7 +2497,7 @@ func TestInvalidSchemaContentOrdering(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="base"/>
   <xs:complexType name="bad"><xs:complexContent><xs:extension base="base"/><xs:annotation/></xs:complexContent></xs:complexType>
@@ -2505,7 +2505,7 @@ func TestInvalidSchemaContentOrdering(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="base"/>
   <xs:complexType name="bad"><xs:complexContent><xs:restriction base="base"><xs:sequence/><xs:choice/></xs:restriction></xs:complexContent></xs:complexType>
@@ -2513,7 +2513,7 @@ func TestInvalidSchemaContentOrdering(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="base"><xs:sequence><xs:element name="a"/></xs:sequence></xs:complexType>
   <xs:complexType name="bad"><xs:complexContent><xs:extension base="base"><xs:all><xs:element name="b"/></xs:all></xs:extension></xs:complexContent></xs:complexType>
@@ -2523,14 +2523,14 @@ func TestInvalidSchemaContentOrdering(t *testing.T) {
 }
 
 func TestInvalidAnnotationStructureIsSchemaError(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation><xs:annotation/></xs:annotation>
 </xs:schema>`))})
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:annotation/>
@@ -2540,21 +2540,21 @@ func TestInvalidAnnotationStructureIsSchemaError(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation foo="bar"/>
 </xs:schema>`))})
 
 	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation><xs:documentation xml:lang=" "/></xs:annotation>
 </xs:schema>`))})
 
 	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:attributeGroup name="g">
     <xs:attribute name="a"/>
@@ -2566,7 +2566,7 @@ func TestInvalidAnnotationStructureIsSchemaError(t *testing.T) {
 }
 
 func TestComplexContentCannotDeriveFromItself(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="bad"><xs:complexContent><xs:extension base="bad"><xs:sequence><xs:element name="child"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>
 </xs:schema>`))})
@@ -2575,7 +2575,7 @@ func TestComplexContentCannotDeriveFromItself(t *testing.T) {
 }
 
 func TestSimpleTypeCannotRestrictAnySimpleType(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="bad"><xs:restriction base="xs:anySimpleType"/></xs:simpleType>
 </xs:schema>`))})
@@ -2584,7 +2584,7 @@ func TestSimpleTypeCannotRestrictAnySimpleType(t *testing.T) {
 }
 
 func TestSimpleAndComplexTypesShareNames(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="dup"><xs:restriction base="xs:string"/></xs:simpleType>
   <xs:complexType name="dup"/>
@@ -2634,7 +2634,7 @@ func TestSubstitutionImplicitTypeInheritanceWaitsForCompleteHead(t *testing.T) {
 }
 
 func TestSubstitutionInheritedTypeReplaysValueConstraint(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="head" type="xs:int"/>
   <xs:element name="member" substitutionGroup="head" default="not-int"/>
@@ -2644,7 +2644,7 @@ func TestSubstitutionInheritedTypeReplaysValueConstraint(t *testing.T) {
 }
 
 func TestDuplicateSingleValueFacetRejectedPerRestrictionStep(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="bad">
     <xs:restriction base="xs:string">
@@ -2717,7 +2717,7 @@ func TestUnionMissingMemberInvalidatesOnlyAffectedType(t *testing.T) {
 }
 
 func TestUnionRejectsMissingSchemaNamespaceMember(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="bad"><xs:union memberTypes="xs:absent"/></xs:simpleType>
 </xs:schema>`))})
@@ -2747,12 +2747,12 @@ func TestUnionPreservesConstrainedUnionMembers(t *testing.T) {
 }
 
 func TestUnionCanonicalizesRepeatedFlattenedMembers(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="inner"><xs:union memberTypes="xs:int xs:string xs:int"/></xs:simpleType>
   <xs:simpleType name="outer"><xs:union memberTypes="inner inner xs:boolean inner"/></xs:simpleType>
   <xs:element name="value" type="outer"/>
 </xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	build := mutableSchemaBuild(t, xsdText)
 	outer := simpleBuildTypeIDByName(t, build, "outer")
 	derivation, ok, err := build.SimpleTypeDerivation(outer)
 	if err != nil || !ok {
@@ -2773,36 +2773,36 @@ func TestUnionCanonicalizesRepeatedFlattenedMembers(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Fatalf("outer flattened member order = %v, want %v", names, want)
 	}
-	engine := mustCompile(t, schema)
+	engine := mustCompile(t, xsdText)
 	mustValidate(t, engine, `<value>1</value>`)
 	mustValidate(t, engine, `<value>true</value>`)
 }
 
 func TestSimpleUnionMemberEntryLimit(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="u0"><xs:union memberTypes="xs:int"/></xs:simpleType>
   <xs:simpleType name="u1"><xs:union memberTypes="u0 xs:string"/></xs:simpleType>
   <xs:simpleType name="u2"><xs:union memberTypes="u1 xs:boolean"/></xs:simpleType>
 </xs:schema>`
-	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(schema))} }
-	if _, err := compileSources(xsdSchema.Options{MaxSimpleUnionMemberEntries: 6}, sourceFor()); err != nil {
+	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(xsdText))} }
+	if _, err := compileSources(schema.Options{MaxSimpleUnionMemberEntries: 6}, sourceFor()); err != nil {
 		t.Fatalf("Compile(exact union member entries) error = %v", err)
 	}
-	_, err := compileSources(xsdSchema.Options{MaxSimpleUnionMemberEntries: 5}, sourceFor())
+	_, err := compileSources(schema.Options{MaxSimpleUnionMemberEntries: 5}, sourceFor())
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
 func TestSimpleUnionMemberEntryLimitIncludesRestrictions(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="u"><xs:union memberTypes="xs:int xs:string"/></xs:simpleType>
   <xs:simpleType name="r1"><xs:restriction base="u"/></xs:simpleType>
   <xs:simpleType name="r2"><xs:restriction base="r1"/></xs:simpleType>
 </xs:schema>`
-	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(schema))} }
-	if _, err := compileSources(xsdSchema.Options{MaxSimpleUnionMemberEntries: 6}, sourceFor()); err != nil {
+	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(xsdText))} }
+	if _, err := compileSources(schema.Options{MaxSimpleUnionMemberEntries: 6}, sourceFor()); err != nil {
 		t.Fatalf("Compile(exact restricted-union member entries) error = %v", err)
 	}
-	_, err := compileSources(xsdSchema.Options{MaxSimpleUnionMemberEntries: 5}, sourceFor())
+	_, err := compileSources(schema.Options{MaxSimpleUnionMemberEntries: 5}, sourceFor())
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
@@ -2831,7 +2831,7 @@ func TestUnavailableRestrictionsRetainDecidableFacetState(t *testing.T) {
 		`<xs:length value="4"/>`,
 		`<xs:maxLength value="2"/>`,
 	} {
-		_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+		_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="badList"><xs:list itemType="absent"/></xs:simpleType>
   <xs:simpleType name="base"><xs:restriction base="badList">
@@ -2845,7 +2845,7 @@ func TestUnavailableRestrictionsRetainDecidableFacetState(t *testing.T) {
 }
 
 func TestUnavailableSimpleContentRestrictionsRetainDecidableFacetState(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="badList"><xs:list itemType="absent"/></xs:simpleType>
   <xs:complexType name="badContent">
@@ -2868,7 +2868,7 @@ func TestUnavailableRestrictionStillValidatesFacetSyntax(t *testing.T) {
 		`<xs:pattern value="["/>`,
 		`<xs:enumeration/>`,
 	} {
-		_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+		_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="bad"><xs:union memberTypes="absent xs:int"/></xs:simpleType>
   <xs:simpleType name="restricted"><xs:restriction base="bad">`+facet+`</xs:restriction></xs:simpleType>
@@ -2890,7 +2890,7 @@ func TestMissingSchemaNamespaceTypesInvalidateSchema(t *testing.T) {
 		{name: "list", declaration: `<xs:simpleType name="bad"><xs:list itemType="xs:absent"/></xs:simpleType>`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+			_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+test.declaration+`</xs:schema>`))})
 
 			expectCode(t, err, xsderrors.CodeSchemaReference)
@@ -3018,7 +3018,7 @@ func TestUnavailableAttributeTypesReportValidationErrors(t *testing.T) {
 }
 
 func TestElementDeclarationsMustBeConsistent(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="bad">
     <xs:sequence>
@@ -3032,7 +3032,7 @@ func TestElementDeclarationsMustBeConsistent(t *testing.T) {
 }
 
 func TestExtendedElementDeclarationsMustBeConsistent(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="base">
     <xs:sequence><xs:element name="item" type="xs:int"/></xs:sequence>
@@ -3050,7 +3050,7 @@ func TestExtendedElementDeclarationsMustBeConsistent(t *testing.T) {
 }
 
 func TestTypeFinalBlocksDerivation(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:test" targetNamespace="urn:test">
   <xs:complexType name="Base" final="extension"><xs:sequence><xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType>
   <xs:complexType name="Derived"><xs:complexContent><xs:extension base="tns:Base"><xs:sequence><xs:element name="b" type="xs:string"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>
@@ -3058,7 +3058,7 @@ func TestTypeFinalBlocksDerivation(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaReference)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:test" targetNamespace="urn:test">
   <xs:simpleType name="Base" final="restriction"><xs:restriction base="xs:string"/></xs:simpleType>
   <xs:simpleType name="Derived"><xs:restriction base="tns:Base"><xs:minLength value="1"/></xs:restriction></xs:simpleType>
@@ -3066,7 +3066,7 @@ func TestTypeFinalBlocksDerivation(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaReference)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Base" final="extension">
     <xs:simpleContent>
@@ -3084,12 +3084,12 @@ func TestTypeFinalBlocksDerivation(t *testing.T) {
 }
 
 func TestAnonymousSimpleTypeCannotHaveName(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="parent"><xs:restriction><xs:simpleType name="child"><xs:restriction base="xs:string"/></xs:simpleType></xs:restriction></xs:simpleType></xs:schema>`))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="parent"><xs:restriction><xs:simpleType name="child"><xs:restriction base="xs:string"/></xs:simpleType></xs:restriction></xs:simpleType></xs:schema>`))})
 	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 }
 
 func TestSimpleDerivationAnnotationMustPrecedeContent(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="t">
     <xs:list>
@@ -3101,7 +3101,7 @@ func TestSimpleDerivationAnnotationMustPrecedeContent(t *testing.T) {
 
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="t">
     <xs:union>
@@ -3121,15 +3121,15 @@ func TestSimpleContentRestrictionSimpleTypeMustPrecedeFacets(t *testing.T) {
 	const inline = `<xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType>`
 	const suffix = `</xs:restriction></xs:simpleContent></xs:complexType></xs:element></xs:schema>`
 
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("ordered.xsd", []byte(prefix+inline+`<xs:minLength value="1"/>`+suffix))}); err != nil {
+	if _, err := compileSources(schema.Options{}, []source.Source{source.Bytes("ordered.xsd", []byte(prefix+inline+`<xs:minLength value="1"/>`+suffix))}); err != nil {
 		t.Fatalf("Compile(ordered) error = %v", err)
 	}
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("reversed.xsd", []byte(prefix+`<xs:minLength value="1"/>`+inline+suffix))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("reversed.xsd", []byte(prefix+`<xs:minLength value="1"/>`+inline+suffix))})
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 }
 
 func TestTopLevelSimpleTypeRequiresName(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType>
 </xs:schema>`))})
@@ -3145,7 +3145,7 @@ func TestRestrictionElementPropertiesCannotBeLoosened(t *testing.T) {
 		 <xs:complexType name="derived"><xs:complexContent><xs:restriction base="base"><xs:choice><xs:element name="e1" block="extension substitution"/></xs:choice></xs:restriction></xs:complexContent></xs:complexType>`,
 	}
 	for _, body := range tests {
-		_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+body+`</xs:schema>`))})
+		_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+body+`</xs:schema>`))})
 		expectCode(t, err, xsderrors.CodeSchemaContentModel)
 	}
 }
@@ -3169,7 +3169,7 @@ func TestRestrictionElementPreservesFixedValueIdentity(t *testing.T) {
 }
 
 func TestRestrictionElementTypeCannotUseExtension(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:test" xmlns:t="urn:test">
   <xs:complexType name="baseType"><xs:choice><xs:element name="f1"/><xs:element name="f2"/></xs:choice></xs:complexType>
   <xs:complexType name="extendedType">
@@ -3217,7 +3217,7 @@ func TestSubstitutionMemberWithMissingHeadUsesDefaultType(t *testing.T) {
 }
 
 func TestSchemaAdmissionRejectsForeignElementsOutsideAnnotationPayload(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("foreign.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("foreign.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:foreign">
   <f:extension/>
 </xs:schema>`))})
@@ -3226,7 +3226,7 @@ func TestSchemaAdmissionRejectsForeignElementsOutsideAnnotationPayload(t *testin
 }
 
 func TestSchemaAdmissionTreatsAnnotationPayloadAsOpaque(t *testing.T) {
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation id="outer"><xs:appinfo>
     <xs:element xs:unknown="allowed-in-payload" id="outer" name="not a schema name">
       <xs:future id="outer"/>
@@ -3234,7 +3234,7 @@ func TestSchemaAdmissionTreatsAnnotationPayloadAsOpaque(t *testing.T) {
   </xs:appinfo></xs:annotation>
   <xs:element name="root"/>
 </xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("opaque.xsd", []byte(schema))})
+	engine, err := compileSources(schema.Options{}, []source.Source{source.Bytes("opaque.xsd", []byte(xsdText))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -3244,8 +3244,8 @@ func TestSchemaAdmissionTreatsAnnotationPayloadAsOpaque(t *testing.T) {
 func TestSchemaAdmissionRejectsSchemaAttributesOnAnnotationEnvelopes(t *testing.T) {
 	for _, envelope := range []string{"appinfo", "documentation"} {
 		t.Run(envelope, func(t *testing.T) {
-			schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:` + envelope + ` xs:bogus="value"/></xs:annotation></xs:schema>`
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes(envelope+".xsd", []byte(schema))})
+			xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:` + envelope + ` xs:bogus="value"/></xs:annotation></xs:schema>`
+			_, err := compileSources(schema.Options{}, []source.Source{source.Bytes(envelope+".xsd", []byte(xsdText))})
 			expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 		})
 	}
@@ -3258,15 +3258,15 @@ func TestSchemaAdmissionRejectsDirectiveChildren(t *testing.T) {
 			if directive == "import" {
 				attrs += ` namespace="urn:other"`
 			}
-			schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:` + directive + attrs + `><xs:element name="bad"/></xs:` + directive + `></xs:schema>`
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes(directive+".xsd", []byte(schema))})
+			xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:` + directive + attrs + `><xs:element name="bad"/></xs:` + directive + `></xs:schema>`
+			_, err := compileSources(schema.Options{}, []source.Source{source.Bytes(directive+".xsd", []byte(xsdText))})
 			expectCode(t, err, xsderrors.CodeSchemaContentModel)
 		})
 	}
 }
 
 func TestSchemaCompileDiagnosticIdentifiesSource(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{
+	_, err := compileSources(schema.Options{}, []source.Source{
 		source.Bytes("good.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:good"/>`)),
 		source.Bytes("broken.xsd", []byte("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n<xs:element/>\n</xs:schema>")),
 	})
@@ -3320,7 +3320,7 @@ func TestAnonymousLocalTypeCanRestrictContainingType(t *testing.T) {
 }
 
 func TestNamedComplexTypeCannotDeriveFromItself(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="self">
     <xs:complexContent><xs:extension base="self"/></xs:complexContent>
@@ -3331,7 +3331,7 @@ func TestNamedComplexTypeCannotDeriveFromItself(t *testing.T) {
 }
 
 func TestComplexContentExtensionCannotDropMixedBase(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="base" mixed="true">
     <xs:sequence><xs:element name="a"/></xs:sequence>
@@ -3347,7 +3347,7 @@ func TestComplexContentExtensionCannotDropMixedBase(t *testing.T) {
 		t.Fatalf("Compile() unexpected error: %v", err)
 	}
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="base" mixed="true">
     <xs:sequence><xs:element name="a" minOccurs="0"/></xs:sequence>
@@ -3367,7 +3367,7 @@ func TestComplexContentExtensionCannotDropMixedBase(t *testing.T) {
 }
 
 func TestRecursiveComplexTypeThroughElementRefCompiles(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="node"/>
   <xs:element name="child" type="node"/>
@@ -3384,30 +3384,30 @@ func TestRecursiveComplexTypeThroughElementRefCompiles(t *testing.T) {
 }
 
 func TestUnsupportedFeaturesAreExplicit(t *testing.T) {
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:redefine schemaLocation="a.xsd"/></xs:schema>`))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:redefine schemaLocation="a.xsd"/></xs:schema>`))})
 	expectCode(t, err, xsderrors.CodeUnsupportedRedefine)
 
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:anyAttribute notQName="##defined"/></xs:complexType></xs:element></xs:schema>`))})
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:anyAttribute notQName="##defined"/></xs:complexType></xs:element></xs:schema>`))})
 	expectCode(t, err, xsderrors.CodeUnsupportedXSD11)
 }
 
 func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 	deepSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>ok</xs:documentation></xs:annotation></xs:schema>`
-	_, err := compileSources(xsdSchema.Options{MaxSchemaDepth: 2}, []source.Source{source.Bytes("schema.xsd", []byte(deepSchema))})
+	_, err := compileSources(schema.Options{MaxSchemaDepth: 2}, []source.Source{source.Bytes("schema.xsd", []byte(deepSchema))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
-	if _, boundaryErr := compileSources(xsdSchema.Options{MaxSchemaDepth: 3}, []source.Source{source.Bytes("schema.xsd", []byte(deepSchema))}); boundaryErr != nil {
+	if _, boundaryErr := compileSources(schema.Options{MaxSchemaDepth: 3}, []source.Source{source.Bytes("schema.xsd", []byte(deepSchema))}); boundaryErr != nil {
 		t.Fatalf("Compile() depth boundary error = %v", boundaryErr)
 	}
 
 	attrSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:test"><xs:element name="root"/></xs:schema>`
-	_, err = compileSources(xsdSchema.Options{MaxSchemaAttributes: 1}, []source.Source{source.Bytes("schema.xsd", []byte(attrSchema))})
+	_, err = compileSources(schema.Options{MaxSchemaAttributes: 1}, []source.Source{source.Bytes("schema.xsd", []byte(attrSchema))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
-	if _, boundaryErr := compileSources(xsdSchema.Options{MaxSchemaAttributes: 2}, []source.Source{source.Bytes("schema.xsd", []byte(attrSchema))}); boundaryErr != nil {
+	if _, boundaryErr := compileSources(schema.Options{MaxSchemaAttributes: 2}, []source.Source{source.Bytes("schema.xsd", []byte(attrSchema))}); boundaryErr != nil {
 		t.Fatalf("Compile() attribute boundary error = %v", boundaryErr)
 	}
 
 	textSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>` + strings.Repeat("x", 129) + `</xs:documentation></xs:annotation></xs:schema>`
-	_, err = compileSources(xsdSchema.Options{MaxSchemaTokenBytes: 128}, []source.Source{source.Bytes("schema.xsd", []byte(textSchema))})
+	_, err = compileSources(schema.Options{MaxSchemaTokenBytes: 128}, []source.Source{source.Bytes("schema.xsd", []byte(textSchema))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	t.Run("token forms", func(t *testing.T) {
@@ -3428,7 +3428,7 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 		}
 		for name, build := range forms {
 			t.Run(name, func(t *testing.T) {
-				opts := xsdSchema.Options{MaxSchemaTokenBytes: 128}
+				opts := schema.Options{MaxSchemaTokenBytes: 128}
 				_, tokenErr := compileSources(opts, []source.Source{source.Bytes("big.xsd", []byte(build(200)))})
 				expectCategoryCode(t, tokenErr, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 				if !strings.Contains(tokenErr.Error(), "MaxSchemaTokenBytes=128") {
@@ -3451,7 +3451,7 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 				input := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>` +
 					strings.Repeat("a", 64) + `<?p?>` + strings.Repeat("b", test.secondBytes) +
 					`</xs:documentation></xs:annotation><xs:element name="r" type="xs:string"/></xs:schema>`
-				compiled, compileErr := compileSources(xsdSchema.Options{MaxSchemaTokenBytes: 128}, []source.Source{source.Bytes("opaque-cumulative.xsd", []byte(input))})
+				compiled, compileErr := compileSources(schema.Options{MaxSchemaTokenBytes: 128}, []source.Source{source.Bytes("opaque-cumulative.xsd", []byte(input))})
 				if test.wantLimit {
 					diagnostic, ok := errors.AsType[*xsderrors.Error](compileErr)
 					if compiled != nil || !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit || diagnostic.Path() != "opaque-cumulative.xsd" || diagnostic.Line() != 1 || diagnostic.Column() != 158 {
@@ -3468,16 +3468,16 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 	})
 
 	nodeSchema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:appinfo><payload/></xs:appinfo></xs:annotation></xs:schema>`
-	_, err = compileSources(xsdSchema.Options{MaxSchemaInstantiatedNodes: 3}, []source.Source{source.Bytes("schema.xsd", []byte(nodeSchema))})
+	_, err = compileSources(schema.Options{MaxSchemaInstantiatedNodes: 3}, []source.Source{source.Bytes("schema.xsd", []byte(nodeSchema))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestSchemaParserDoesNotRetainOpaqueAnnotationPayload(t *testing.T) {
-	limits, err := xsdSchema.NormalizeOptions(xsdSchema.Options{})
+	limits, err := schema.NormalizeOptions(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := xsdSchema.ParseSchemaRootForTest([]byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:appinfo>text<payload attr="value"><nested/></payload></xs:appinfo></xs:annotation></xs:schema>`), limits)
+	root, err := schema.ParseSchemaRootForTest([]byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:appinfo>text<payload attr="value"><nested/></payload></xs:appinfo></xs:annotation></xs:schema>`), limits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3488,21 +3488,21 @@ func TestSchemaParserDoesNotRetainOpaqueAnnotationPayload(t *testing.T) {
 }
 
 func TestCompileOptionsSchemaSourceByteLimit(t *testing.T) {
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{MaxSchemaSourceBytes: int64(len(schema))}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`
+	if _, err := compileSources(schema.Options{MaxSchemaSourceBytes: int64(len(xsdText))}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile() source byte boundary error = %v", err)
 	}
 
-	_, err := compileSources(xsdSchema.Options{MaxSchemaSourceBytes: int64(len(schema) - 1)}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	_, err := compileSources(schema.Options{MaxSchemaSourceBytes: int64(len(xsdText) - 1)}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
-	limits, err := xsdSchema.NormalizeOptions(xsdSchema.Options{})
+	limits, err := schema.NormalizeOptions(schema.Options{})
 	if err != nil {
 		t.Fatalf("NormalizeOptions() error = %v", err)
 	}
-	root, err := xsdSchema.ParseSchemaRootForTest([]byte(`
+	root, err := schema.ParseSchemaRootForTest([]byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
            xmlns:t="urn:test"
            xmlns="urn:test"
@@ -3541,7 +3541,7 @@ func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
 
 func TestCompileOptionsRejectNegativeLimits(t *testing.T) {
 	schemaSource := source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))
-	tests := []xsdSchema.Options{
+	tests := []schema.Options{
 		{MaxSchemaDepth: -1},
 		{MaxSchemaAttributes: -1},
 		{MaxSchemaTokenBytes: -1},
@@ -3556,18 +3556,18 @@ func TestCompileOptionsRejectNegativeLimits(t *testing.T) {
 }
 
 func TestFreezeReplaysResolvedQNameValueConstraint(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:element name="root" type="xs:QName" default="t:item"/>
 </xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	build := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(build); err != nil {
 		t.Fatalf("validateSchemaBuild() error = %v", err)
 	}
 }
 
 func TestRuntimeKeyRefAmbiguousSiblingKeysWithSameDisplayPathDoesNotResolve(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
       <xs:sequence>
@@ -3589,7 +3589,7 @@ func TestRuntimeKeyRefAmbiguousSiblingKeysWithSameDisplayPathDoesNotResolve(t *t
     </xs:keyref>
   </xs:element>
 </xs:schema>`
-	engine := mustCompile(t, schema)
+	engine := mustCompile(t, xsdText)
 	mustNotValidate(t, engine, `<root rid="1"><group id="1"/><group id="1"/></root>`, xsderrors.CodeValidationIdentity)
 }
 
@@ -3638,7 +3638,7 @@ func TestFreezeRuntimeClearsCompilerMutationAliases(t *testing.T) {
     </xs:complexType>
   </xs:element>
 </xs:schema>`)
-	frozen, err := xsdSchema.FreezeCompilerRuntimeForTest(c)
+	frozen, err := schema.FreezeCompilerRuntimeForTest(c)
 	if err != nil {
 		t.Fatalf("compile.FreezeCompilerRuntimeForTest() error = %v", err)
 	}
@@ -3655,7 +3655,7 @@ func TestFreezeRuntimeClearsCompilerMutationAliases(t *testing.T) {
 }
 
 func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Code">
     <xs:union memberTypes="xs:int xs:string"/>
   </xs:simpleType>
@@ -3685,7 +3685,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
     </xs:key>
   </xs:element>
 </xs:schema>`
-	c := compiledCompilerRuntime(t, schema)
+	c := compiledCompilerRuntime(t, xsdText)
 	build := c.RuntimeForTest()
 	aliases := *build
 
@@ -3707,8 +3707,8 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	}
 
 	aliases.GlobalElements[rootName] = headID
-	aliases.GlobalTypes[mustQName(t, &aliases.Names, "Code")] = xsdSchema.ComplexRef(itemType)
-	aliases.Elements[rootID].Identity[0] = xsdSchema.NoIdentityConstraint
+	aliases.GlobalTypes[mustQName(t, &aliases.Names, "Code")] = schema.ComplexRef(itemType)
+	aliases.Elements[rootID].Identity[0] = schema.NoIdentityConstraint
 	aliases.Identities[identityID].Selector[0].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[0].Attribute = itemName
 	aliases.Identities[identityID].Fields[0].Paths[1].Steps[0].Name = headName
@@ -3764,7 +3764,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	attrs.Uses[attrs.Index[idName]].Required = false
 	attrs.Uses[codeSlot].ValueConstraint = nil
 
-	interner := xsdSchema.NewNameInterner(&aliases.Names)
+	interner := schema.NewNameInterner(&aliases.Names)
 	if _, err := interner.InternQName("urn:poison", "poison"); err != nil {
 		t.Fatalf("InternQName() error = %v", err)
 	}
@@ -3773,7 +3773,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	if _, ok := engine.LookupQName("urn:poison", "poison"); ok {
 		t.Fatal("published name table retained compiler storage")
 	}
-	if member, ok := aliases.Substitutions.MemberByName(headID, itemName); !ok || member == xsdSchema.NoElement {
+	if member, ok := aliases.Substitutions.MemberByName(headID, itemName); !ok || member == schema.NoElement {
 		t.Fatal("test schema did not compile a substitution lookup")
 	}
 	mustValidate(t, engine, `<root><item id="one" code="US"/><h/></root>`)
@@ -3788,9 +3788,9 @@ func TestFreezeRuntimeKeepsCompilerStateOnValidationFailure(t *testing.T) {
 </xs:schema>`)
 	build := c.RuntimeForTest()
 	rootName := mustQName(t, &build.Names, "r")
-	build.GlobalElements[rootName] = xsdSchema.NoElement
+	build.GlobalElements[rootName] = schema.NoElement
 
-	_, err := xsdSchema.FreezeCompilerRuntimeForTest(c)
+	_, err := schema.FreezeCompilerRuntimeForTest(c)
 	if err == nil {
 		t.Fatal("compile.FreezeCompilerRuntimeForTest() error = nil, want validation error")
 	}
@@ -3803,17 +3803,17 @@ func TestFreezeRuntimeKeepsCompilerStateOnValidationFailure(t *testing.T) {
 	}
 }
 
-func frozenCompilerRuntime(t *testing.T, schema string) (*xsdSchema.Compiler, *xsdSchema.Schema) {
+func frozenCompilerRuntime(t *testing.T, xsdText string) (*schema.Compiler, *schema.Schema) {
 	t.Helper()
-	c := compiledCompilerRuntime(t, schema)
-	frozen, err := xsdSchema.FreezeCompilerRuntimeForTest(c)
+	c := compiledCompilerRuntime(t, xsdText)
+	frozen, err := schema.FreezeCompilerRuntimeForTest(c)
 	if err != nil {
 		t.Fatalf("compile.FreezeCompilerRuntimeForTest() error = %v", err)
 	}
 	return c, validationRuntimeForTest(t, frozen)
 }
 
-func validationRuntimeForTest(tb testing.TB, rt *xsdSchema.Schema) *xsdSchema.Schema {
+func validationRuntimeForTest(tb testing.TB, rt *schema.Schema) *schema.Schema {
 	tb.Helper()
 	if rt != nil {
 		return rt
@@ -3822,17 +3822,17 @@ func validationRuntimeForTest(tb testing.TB, rt *xsdSchema.Schema) *xsdSchema.Sc
 	return nil
 }
 
-func compiledCompilerRuntime(t *testing.T, schema string) *xsdSchema.Compiler {
+func compiledCompilerRuntime(t *testing.T, xsdText string) *schema.Compiler {
 	t.Helper()
-	limits, err := xsdSchema.NormalizeOptions(xsdSchema.Options{})
+	limits, err := schema.NormalizeOptions(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := xsdSchema.NewCompilerForTest(limits)
+	c, err := schema.NewCompilerForTest(limits)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = c.LoadForTest([]source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	err = c.LoadForTest([]source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err != nil {
 		t.Fatalf("load() error = %v", err)
 	}
@@ -3848,7 +3848,7 @@ func compiledCompilerRuntime(t *testing.T, schema string) *xsdSchema.Compiler {
 }
 
 func TestSimpleContentFacetRestrictionValidatesBounds(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Base">
     <xs:simpleContent>
       <xs:extension base="xs:int"/>
@@ -3864,7 +3864,7 @@ func TestSimpleContentFacetRestrictionValidatesBounds(t *testing.T) {
     </xs:complexType>
 	</xs:element>
 </xs:schema>`
-	engine := mustCompile(t, schema)
+	engine := mustCompile(t, xsdText)
 	mustValidate(t, engine, `<root>10</root>`)
 	mustNotValidate(t, engine, `<root>11</root>`, xsderrors.CodeValidationFacet)
 }
@@ -3889,7 +3889,7 @@ func TestSimpleContentRestrictionAllowsEmptiableMixedBaseWithInlineType(t *testi
 }
 
 type qnameLookup interface {
-	LookupQName(namespace, local string) (xsdSchema.QName, bool)
+	LookupQName(namespace, local string) (schema.QName, bool)
 }
 
 func writeCompileTestFile(t *testing.T, path, data string) {
@@ -3899,7 +3899,7 @@ func writeCompileTestFile(t *testing.T, path, data string) {
 	}
 }
 
-func mustQName(t *testing.T, rt qnameLookup, local string) xsdSchema.QName {
+func mustQName(t *testing.T, rt qnameLookup, local string) schema.QName {
 	t.Helper()
 	q, ok := rt.LookupQName("", local)
 	if !ok {
@@ -3909,7 +3909,7 @@ func mustQName(t *testing.T, rt qnameLookup, local string) xsdSchema.QName {
 }
 
 func TestFixedWhitespaceFacetFreezes(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Collapsed">
     <xs:restriction base="xs:string">
       <xs:whiteSpace value="collapse" fixed="true"/>
@@ -3917,7 +3917,7 @@ func TestFixedWhitespaceFacetFreezes(t *testing.T) {
   </xs:simpleType>
   <xs:element name="root" type="Collapsed"/>
 </xs:schema>`
-	build := mutableSchemaBuild(t, schema)
+	build := mutableSchemaBuild(t, xsdText)
 	if err := validateSchemaBuild(build); err != nil {
 		t.Fatalf("validateSchemaBuild() error = %v", err)
 	}
@@ -3936,7 +3936,7 @@ func TestSimpleContentMixedAttributeDoesNotAdmitMixedExtension(t *testing.T) {
   </xs:complexType>
   <xs:element name="root" type="C"/>
 </xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(mixedBase))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(mixedBase))})
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 
 	const nonMixedBase = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -3948,18 +3948,18 @@ func TestSimpleContentMixedAttributeDoesNotAdmitMixedExtension(t *testing.T) {
   </xs:complexType>
   <xs:element name="root" type="B"/>
 </xs:schema>`
-	_, err = compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(nonMixedBase))})
+	_, err = compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(nonMixedBase))})
 	expectCode(t, err, xsderrors.CodeSchemaContentModel)
 }
 
 func TestRuntimeElementAccessor(t *testing.T) {
 	engine := mustCompile(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>`)
 	rt := engineRuntime(t, engine)
-	for _, id := range []xsdSchema.ElementID{xsdSchema.NoElement, xsdSchema.ElementID(1 << 30)} {
+	for _, id := range []schema.ElementID{schema.NoElement, schema.ElementID(1 << 30)} {
 		if _, ok := rt.Element(id); ok {
 			t.Errorf("Element(%d) resolved, want miss", id)
 		}
-		var start xsdSchema.TypeStart
+		var start schema.TypeStart
 		if _, ok := rt.ElementStart(id, &start); ok {
 			t.Errorf("ElementStart(%d) resolved, want miss", id)
 		}
@@ -3983,7 +3983,7 @@ func TestGlobalAttributeTypeRequiresSimpleType(t *testing.T) {
   </xs:complexType>
   <xs:element name="r" type="T"/>
 </xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("kind.xsd", []byte(invalid))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("kind.xsd", []byte(invalid))})
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != `unknown simple type "C"` {
 		t.Fatalf("Compile(complex attribute type) = %v; want schema reference error for unknown simple type C", err)
@@ -3999,7 +3999,7 @@ func TestGlobalAttributeTypeRequiresSimpleType(t *testing.T) {
   </xs:complexType>
   <xs:element name="r" type="T"/>
 </xs:schema>`
-	compiled, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("kind.xsd", []byte(valid))})
+	compiled, err := compileSources(schema.Options{}, []source.Source{source.Bytes("kind.xsd", []byte(valid))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -4007,11 +4007,11 @@ func TestGlobalAttributeTypeRequiresSimpleType(t *testing.T) {
 }
 
 func TestCompileReportsIDReferenceValueConstraintOnAttributeUse(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:attribute name="a" type="xs:ID"/>
   <xs:element name="r"><xs:complexType><xs:attribute ref="a" fixed="x"/></xs:complexType></xs:element>
 </xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("id-reference.xsd", []byte(schema))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("id-reference.xsd", []byte(xsdText))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 	diagnostic, _ := errors.AsType[*xsderrors.Error](err)
 	if diagnostic.Line() != 3 || !strings.Contains(err.Error(), "ID-typed attribute use stores value constraint") {
@@ -4022,13 +4022,13 @@ func TestCompileReportsIDReferenceValueConstraintOnAttributeUse(t *testing.T) {
 func TestCompileLocatesNameLimitBreachAtIdentityConstraint(t *testing.T) {
 	t.Parallel()
 
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:string">
     <xs:key name="onlyIdentityName"><xs:selector xpath="."/><xs:field xpath="."/></xs:key>
   </xs:element>
 </xs:schema>`
 	compile := func(maxNames int) error {
-		_, err := compileSources(xsdSchema.Options{MaxSchemaNames: maxNames}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+		_, err := compileSources(schema.Options{MaxSchemaNames: maxNames}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 		return err
 	}
 	fits := 1

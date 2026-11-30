@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 func TestElementDeclByID(t *testing.T) {
@@ -189,7 +189,7 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 	t.Parallel()
 	fixture := notationConstraintFixture(t)
 	rt := fixture.build
-	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
+	stringID := value.BuiltinType(value.PrimitiveString)
 	id, found := builtinTypeID("ID")
 	if !found {
 		t.Fatal("missing builtin ID")
@@ -234,7 +234,7 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 	t.Parallel()
 	rt, idTypes := attributeUseSetIDFixture(t)
-	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
+	stringID := value.BuiltinType(value.PrimitiveString)
 	id, list, union := idTypes[0].id, idTypes[1].id, idTypes[2].id
 	tests := []struct {
 		name       string
@@ -276,7 +276,7 @@ func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 func TestSourceValueConstraint(t *testing.T) {
 	t.Parallel()
 
-	present := func(value string) lexicalAttribute { return lexicalAttribute{Value: value, Present: true} }
+	present := func(lexical string) lexicalAttribute { return lexicalAttribute{Value: lexical, Present: true} }
 	tests := []struct {
 		name        string
 		defaultAttr lexicalAttribute

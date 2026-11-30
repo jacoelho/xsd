@@ -3,13 +3,13 @@ package validate
 import (
 	"encoding/xml"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func (s *session) validateAttributes(typ xsdSchema.TypeID, attrs []xmlstream.Attr, line, col int) error {
+func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, line, col int) error {
 	set, isComplex, ok := s.attributeUseSetForType(typ)
 	if !isComplex {
 		return s.validateSimpleTypeAttributes(attrs, line, col)
@@ -20,11 +20,11 @@ func (s *session) validateAttributes(typ xsdSchema.TypeID, attrs []xmlstream.Att
 	return s.validateAttributeSet(set, attrs, line, col)
 }
 
-func (s *session) attributeUseSetForType(typ xsdSchema.TypeID) (set xsdSchema.AttributeUseSetRead, present, valid bool) {
+func (s *session) attributeUseSetForType(typ schema.TypeID) (set schema.AttributeUseSetRead, present, valid bool) {
 	return s.rt.AttributeUseSetForType(typ)
 }
 
-func (s *session) attributeDecl(id xsdSchema.AttributeID) (xsdSchema.AttributeDeclRead, bool) {
+func (s *session) attributeDecl(id schema.AttributeID) (schema.AttributeDeclRead, bool) {
 	return s.rt.AttributeDecl(id)
 }
 
@@ -32,19 +32,19 @@ func (s *session) attributeDecl(id xsdSchema.AttributeID) (xsdSchema.AttributeDe
 // configures the reader to skip values, so a skipped value is an invariant
 // violation.
 func (s *session) attributeValue(attr *xmlstream.Attr) (string, error) {
-	value, err := s.reader.AttrValue(attr)
+	lexical, err := s.reader.AttrValue(attr)
 	if err != nil {
 		return "", xsderrors.InternalInvariant("instance reader skipped attribute value", err)
 	}
-	return value, nil
+	return lexical, nil
 }
 
 func (s *session) validateSimpleValueBytes(
-	id xsdSchema.SimpleTypeID,
+	id schema.SimpleTypeID,
 	lexical []byte,
-	input xsdValue.InputRequirements,
-	needs xsdValue.Needs,
-) (xsdValue.Value, error) {
+	input value.InputRequirements,
+	needs value.Needs,
+) (value.Value, error) {
 	program := s.rt.ValueProgram()
 	resolve := s.simpleValueQNameResolver(input)
 	// QName/NOTATION resolution and document identity projections consume
@@ -57,11 +57,11 @@ func (s *session) validateSimpleValueBytes(
 	return program.ValidateBytes(id, lexical, resolve, needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 }
 
-func (s *session) validateAdmittedSimpleValue(id xsdSchema.SimpleTypeID, lexical string, input xsdValue.InputRequirements, needs xsdValue.Needs) (xsdValue.Value, error) {
+func (s *session) validateAdmittedSimpleValue(id schema.SimpleTypeID, lexical string, input value.InputRequirements, needs value.Needs) (value.Value, error) {
 	return s.rt.ValueProgram().ValidateAdmitted(id, lexical, s.simpleValueQNameResolver(input), needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 }
 
-func (s *session) validateAttributeSet(set xsdSchema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
+func (s *session) validateAttributeSet(set schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
 	seen := newAttributeSeenWithScratch(set.UseCount(), &s.attributeSeen)
 	ctx := s.startContext(line, col)
 	for i := range attrs {
@@ -72,7 +72,7 @@ func (s *session) validateAttributeSet(set xsdSchema.AttributeUseSetRead, attrs 
 	return s.validateRequiredAndDefaultAttributes(ctx, set, seen)
 }
 
-func (s *session) validateAttribute(ctx startContext, set xsdSchema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
+func (s *session) validateAttribute(ctx startContext, set schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
 	handled, err := s.validateReservedAttribute(attr, line, col)
 	if err != nil || handled {
 		if handled && set.RequiredSlots().Len() != 0 {
@@ -92,7 +92,7 @@ func (s *session) validateAttribute(ctx startContext, set xsdSchema.AttributeUse
 
 // Intrinsic XSI assessment bypasses declared value constraints, but physical
 // presence still satisfies required uses.
-func (s *session) markIntrinsicAttributePresent(set xsdSchema.AttributeUseSetRead, seen *attributeSeen, name xml.Name) {
+func (s *session) markIntrinsicAttributePresent(set schema.AttributeUseSetRead, seen *attributeSeen, name xml.Name) {
 	if !isXSIAttributeName(name) {
 		return
 	}
@@ -105,7 +105,7 @@ func (s *session) markIntrinsicAttributePresent(set xsdSchema.AttributeUseSetRea
 	}
 }
 
-func (s *session) validateDeclaredAttribute(ctx startContext, set xsdSchema.AttributeUseSetRead, seen *attributeSeen, rn xsdSchema.RuntimeName, attr *xmlstream.Attr) (bool, error) {
+func (s *session) validateDeclaredAttribute(ctx startContext, set schema.AttributeUseSetRead, seen *attributeSeen, rn schema.RuntimeName, attr *xmlstream.Attr) (bool, error) {
 	q, known := rn.QName()
 	if !known {
 		return false, nil
@@ -118,7 +118,7 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set xsdSchema.Attr
 	return true, s.recoverAssessment(s.validateDeclaredAttributeUse(ctx, &use, rn, attr))
 }
 
-func (s *session) validateUndeclaredAttribute(ctx startContext, set xsdSchema.AttributeUseSetRead, rn xsdSchema.RuntimeName, attr *xmlstream.Attr) error {
+func (s *session) validateUndeclaredAttribute(ctx startContext, set schema.AttributeUseSetRead, rn schema.RuntimeName, attr *xmlstream.Attr) error {
 	handled, err := s.validateWildcardAttribute(ctx, set, rn, attr)
 	if err != nil {
 		return s.recoverUnassessedIdentityAttribute(rn, err)
@@ -160,22 +160,22 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 	if !isXSIAttributeName(name) {
 		return false, nil
 	}
-	value, err := s.attributeValue(attr)
+	lexical, err := s.attributeValue(attr)
 	if err != nil {
 		return true, err
 	}
 	if isSchemaLocationHintName(name) {
-		hintErr := checkSchemaLocationHint(s.startContext(line, col), s.rt, name, value, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+		hintErr := checkSchemaLocationHint(s.startContext(line, col), s.rt, name, lexical, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 		if err := s.recoverAssessment(hintErr); err != nil {
 			return true, err
 		}
 	}
-	return true, s.validateXSIAttribute(name, value, line, col)
+	return true, s.validateXSIAttribute(name, lexical, line, col)
 }
 
 func (s *session) validateDeclaredAttributeUse(
-	ctx startContext, use *xsdSchema.AttributeUseRead,
-	rn xsdSchema.RuntimeName,
+	ctx startContext, use *schema.AttributeUseRead,
+	rn schema.RuntimeName,
 	attr *xmlstream.Attr,
 ) error {
 	identityTarget, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
@@ -201,19 +201,19 @@ func (s *session) validateDeclaredAttributeUse(
 }
 
 type declaredAttributePlan struct {
-	fixed    xsdSchema.ValueConstraintRead
-	typeID   xsdSchema.SimpleTypeID
+	fixed    schema.ValueConstraintRead
+	typeID   schema.SimpleTypeID
 	target   identityValueTarget
-	input    xsdValue.InputRequirements
-	needs    xsdValue.Needs
+	input    value.InputRequirements
+	needs    value.Needs
 	hasFixed bool
 }
 
-func newDeclaredAttributePlan(use *xsdSchema.AttributeUseRead, target identityValueTarget, input xsdValue.InputRequirements) declaredAttributePlan {
+func newDeclaredAttributePlan(use *schema.AttributeUseRead, target identityValueTarget, input value.InputRequirements) declaredAttributePlan {
 	fixed, hasFixed := use.FixedValue()
-	var needs xsdValue.Needs
+	var needs value.Needs
 	if target.needsIdentity() || hasFixed {
-		needs |= xsdValue.NeedIdentity
+		needs |= value.NeedIdentity
 	}
 	return declaredAttributePlan{typeID: use.TypeID(), target: target, fixed: fixed, needs: needs, hasFixed: hasFixed, input: input}
 }
@@ -231,7 +231,7 @@ func (p *declaredAttributePlan) canValidateRaw() bool {
 	return !p.target.needsIdentity() && !p.hasFixed
 }
 
-func (s *session) validateDeclaredAttributeFast(ctx startContext, plan *declaredAttributePlan, attr *xmlstream.Attr, rn xsdSchema.RuntimeName) (bool, error) {
+func (s *session) validateDeclaredAttributeFast(ctx startContext, plan *declaredAttributePlan, attr *xmlstream.Attr, rn schema.RuntimeName) (bool, error) {
 	if plan.canValidateFixedString() {
 		lexical, err := s.attributeValue(attr)
 		if err != nil {
@@ -248,36 +248,36 @@ func (s *session) validateDeclaredAttributeFast(ctx startContext, plan *declared
 	}
 	if raw, ok := s.reader.AttrRawValue(attr); ok {
 		typeID := plan.typeID
-		value, err := s.validateSimpleValueBytes(typeID, raw, plan.input, 0)
+		v, err := s.validateSimpleValueBytes(typeID, raw, plan.input, 0)
 		if err != nil {
 			return true, simpleValueError(ctx, xsderrors.CodeValidationFacet, invalidAttributeMessage(rn), err, s.limits.evaluation(&s.patternTotal))
 		}
-		return true, s.doc.identity.assessValue(ctx, plan.target, value, nil)
+		return true, s.doc.identity.assessValue(ctx, plan.target, v, nil)
 	}
 	return false, nil
 }
 
-func validateFixedAttributeString(ctx startContext, value string, fixed xsdSchema.ValueConstraintRead, rn xsdSchema.RuntimeName) error {
-	if value != fixed.CanonicalText() {
-		return attributeValidation(ctx, fixedAttributeMessage(rn, value, fixed.CanonicalText()))
+func validateFixedAttributeString(ctx startContext, lexical string, fixed schema.ValueConstraintRead, rn schema.RuntimeName) error {
+	if lexical != fixed.CanonicalText() {
+		return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, fixed.CanonicalText()))
 	}
 	return nil
 }
 
-func (s *session) validateDeclaredAttributeValue(ctx startContext, plan *declaredAttributePlan, lexical string, rn xsdSchema.RuntimeName) error {
+func (s *session) validateDeclaredAttributeValue(ctx startContext, plan *declaredAttributePlan, lexical string, rn schema.RuntimeName) error {
 	typeID := plan.typeID
-	value, err := s.validateAdmittedSimpleValue(typeID, lexical, plan.input, plan.needs)
+	v, err := s.validateAdmittedSimpleValue(typeID, lexical, plan.input, plan.needs)
 	if err != nil {
 		return s.declaredAttributeValueError(ctx, plan.target, rn, err)
 	}
 	var mismatch error
 	if plan.hasFixed {
-		mismatch = fixedAttributeMismatch(ctx, value, plan.fixed, rn, lexical)
+		mismatch = fixedAttributeMismatch(ctx, v, plan.fixed, rn, lexical)
 	}
-	return s.doc.identity.assessValue(ctx, plan.target, value, mismatch)
+	return s.doc.identity.assessValue(ctx, plan.target, v, mismatch)
 }
 
-func (s *session) declaredAttributeValueError(ctx startContext, target identityValueTarget, rn xsdSchema.RuntimeName, err error) error {
+func (s *session) declaredAttributeValueError(ctx startContext, target identityValueTarget, rn schema.RuntimeName, err error) error {
 	if rejectErr := s.doc.identity.rejectValue(target); rejectErr != nil {
 		return rejectErr
 	}
@@ -292,8 +292,8 @@ func (s *session) rejectAttributeIdentityValue(target identityValueTarget, reaso
 }
 
 func (s *session) validateWildcardAttribute(
-	ctx startContext, set xsdSchema.AttributeUseSetRead,
-	rn xsdSchema.RuntimeName,
+	ctx startContext, set schema.AttributeUseSetRead,
+	rn schema.RuntimeName,
 	attr *xmlstream.Attr,
 ) (bool, error) {
 	match, valid := matchAttributeWildcard(s.rt, set.Wildcard(), rn)
@@ -314,18 +314,18 @@ func (s *session) validateWildcardAttribute(
 		if !ok {
 			return true, xsderrors.InternalInvariant("attribute wildcard matched invalid declaration", nil)
 		}
-		value, err := s.attributeValue(attr)
+		lexical, err := s.attributeValue(attr)
 		if err != nil {
 			return true, err
 		}
-		return true, s.validateKnownWildcardAttribute(ctx, set, decl, rn, value)
+		return true, s.validateKnownWildcardAttribute(ctx, set, decl, rn, lexical)
 	}
 	return true, xsderrors.InternalInvariant("attribute wildcard match disposition is invalid", nil)
 }
 
 // captureUnknownIdentityAttribute records an attribute that a lax wildcard
 // admitted without a declaration; identity fields see it as an unknown value.
-func (s *session) captureUnknownIdentityAttribute(ctx startContext, rn xsdSchema.RuntimeName) error {
+func (s *session) captureUnknownIdentityAttribute(ctx startContext, rn schema.RuntimeName) error {
 	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
 	if err != nil {
 		return err
@@ -333,7 +333,7 @@ func (s *session) captureUnknownIdentityAttribute(ctx startContext, rn xsdSchema
 	return s.doc.identity.captureUnknownValue(ctx, target)
 }
 
-func (s *session) recoverUnassessedIdentityAttribute(rn xsdSchema.RuntimeName, err error) error {
+func (s *session) recoverUnassessedIdentityAttribute(rn schema.RuntimeName, err error) error {
 	target, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
 	if targetErr != nil {
 		return targetErr
@@ -350,9 +350,9 @@ func (s *session) recoverUnassessedIdentityAttribute(rn xsdSchema.RuntimeName, e
 // that use is absent from the instance, and the conflict is reported before
 // any value is recorded.
 func (s *session) validateKnownWildcardAttribute(
-	ctx startContext, set xsdSchema.AttributeUseSetRead,
-	decl xsdSchema.AttributeDeclRead,
-	rn xsdSchema.RuntimeName,
+	ctx startContext, set schema.AttributeUseSetRead,
+	decl schema.AttributeDeclRead,
+	rn schema.RuntimeName,
 	lexical string,
 ) error {
 	identityTarget, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
@@ -363,9 +363,9 @@ func (s *session) validateKnownWildcardAttribute(
 		return s.rejectAttributeIdentityValue(identityTarget, err)
 	}
 	fixed, hasFixed := decl.FixedValue()
-	needs := xsdValue.NeedCanonical
+	needs := value.NeedCanonical
 	if identityTarget.needsIdentity() || hasFixed {
-		needs |= xsdValue.NeedIdentity
+		needs |= value.NeedIdentity
 	}
 	typeID := decl.TypeID()
 	input, ok := s.rt.ValueProgram().InputRequirements(typeID)
@@ -375,14 +375,14 @@ func (s *session) validateKnownWildcardAttribute(
 	if set.HasIDUse() && input.CarriesID {
 		return s.rejectAttributeIdentityValue(identityTarget, attributeValidation(ctx, msgWildcardIDDeclaredUse))
 	}
-	value, err := s.validateAdmittedSimpleValue(typeID, lexical, input, needs)
+	v, err := s.validateAdmittedSimpleValue(typeID, lexical, input, needs)
 	if err != nil {
 		return s.wildcardAttributeValueError(ctx, identityTarget, rn, err)
 	}
-	return s.commitKnownWildcardAttributeValue(ctx, identityTarget, value, optionalFixedAttribute{value: fixed, present: hasFixed}, rn, lexical)
+	return s.commitKnownWildcardAttributeValue(ctx, identityTarget, v, optionalFixedAttribute{value: fixed, present: hasFixed}, rn, lexical)
 }
 
-func (s *session) wildcardAttributeValueError(ctx startContext, target identityValueTarget, rn xsdSchema.RuntimeName, err error) error {
+func (s *session) wildcardAttributeValueError(ctx startContext, target identityValueTarget, rn schema.RuntimeName, err error) error {
 	if rejectErr := s.doc.identity.rejectValue(target); rejectErr != nil {
 		return rejectErr
 	}
@@ -390,24 +390,24 @@ func (s *session) wildcardAttributeValueError(ctx startContext, target identityV
 }
 
 type optionalFixedAttribute struct {
-	value   xsdSchema.ValueConstraintRead
+	value   schema.ValueConstraintRead
 	present bool
 }
 
-func (s *session) commitKnownWildcardAttributeValue(ctx startContext, identityTarget identityValueTarget, value xsdValue.Value, fixed optionalFixedAttribute, rn xsdSchema.RuntimeName, lexical string) error {
+func (s *session) commitKnownWildcardAttributeValue(ctx startContext, identityTarget identityValueTarget, v value.Value, fixed optionalFixedAttribute, rn schema.RuntimeName, lexical string) error {
 	var mismatch error
 	if fixed.present {
-		mismatch = fixedAttributeMismatch(ctx, value, fixed.value, rn, lexical)
+		mismatch = fixedAttributeMismatch(ctx, v, fixed.value, rn, lexical)
 	}
-	return s.doc.identity.assessValue(ctx, identityTarget, value, mismatch)
+	return s.doc.identity.assessValue(ctx, identityTarget, v, mismatch)
 }
 
 // fixedAttributeMismatch returns the diagnostic of an attribute value that
 // differs from its fixed value in value space, or nil when they agree.
 func fixedAttributeMismatch(
-	ctx startContext, actual xsdValue.Value,
-	fixed xsdSchema.ValueConstraintRead,
-	rn xsdSchema.RuntimeName,
+	ctx startContext, actual value.Value,
+	fixed schema.ValueConstraintRead,
+	rn schema.RuntimeName,
 	lexical string,
 ) error {
 	equal, valid := fixedValueEqual(actual, fixed.Value())
@@ -420,7 +420,7 @@ func fixedAttributeMismatch(
 	return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, fixed.CanonicalText()))
 }
 
-func (s *session) validateAttributeTypeAvailable(ctx startContext, id xsdSchema.SimpleTypeID, rn xsdSchema.RuntimeName) error {
+func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.SimpleTypeID, rn schema.RuntimeName) error {
 	unavailable, ok := s.rt.SimpleTypeUnavailable(id)
 	if !ok {
 		return xsderrors.InternalInvariant("attribute type metadata is invalid", nil)
@@ -432,7 +432,7 @@ func (s *session) validateAttributeTypeAvailable(ctx startContext, id xsdSchema.
 }
 
 func (s *session) validateRequiredAndDefaultAttributes(
-	ctx startContext, set xsdSchema.AttributeUseSetRead,
+	ctx startContext, set schema.AttributeUseSetRead,
 	seen attributeSeen,
 ) error {
 	if err := s.validateRequiredAttributes(ctx, set, seen); err != nil {
@@ -441,7 +441,7 @@ func (s *session) validateRequiredAndDefaultAttributes(
 	return s.validateDefaultAttributes(ctx, set, seen)
 }
 
-func (s *session) validateRequiredAttributes(ctx startContext, set xsdSchema.AttributeUseSetRead, seen attributeSeen) error {
+func (s *session) validateRequiredAttributes(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen) error {
 	required := set.RequiredSlots()
 	for slotIndex := range required.Len() {
 		if err := s.recoverAssessment(requiredAttributeError(ctx, set, seen, required, slotIndex)); err != nil {
@@ -451,7 +451,7 @@ func (s *session) validateRequiredAttributes(ctx startContext, set xsdSchema.Att
 	return nil
 }
 
-func requiredAttributeError(ctx startContext, set xsdSchema.AttributeUseSetRead, seen attributeSeen, required xsdSchema.AttributeUseSlots, slotIndex int) error {
+func requiredAttributeError(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
 	slot, ok := required.At(slotIndex)
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
@@ -466,7 +466,7 @@ func requiredAttributeError(ctx startContext, set xsdSchema.AttributeUseSetRead,
 	return attributeValidation(ctx, requiredAttributeMessage(use.QuotedName()))
 }
 
-func (s *session) validateDefaultAttributes(ctx startContext, set xsdSchema.AttributeUseSetRead, seen attributeSeen) error {
+func (s *session) validateDefaultAttributes(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen) error {
 	valueConstraints := set.ValueConstraintSlots()
 	for slotIndex := range valueConstraints.Len() {
 		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, valueConstraints, slotIndex)); err != nil {
@@ -476,7 +476,7 @@ func (s *session) validateDefaultAttributes(ctx startContext, set xsdSchema.Attr
 	return nil
 }
 
-func (s *session) validateDefaultAttribute(ctx startContext, set xsdSchema.AttributeUseSetRead, seen attributeSeen, valueConstraints xsdSchema.AttributeUseSlots, slotIndex int) error {
+func (s *session) validateDefaultAttribute(ctx startContext, set schema.AttributeUseSetRead, seen attributeSeen, valueConstraints schema.AttributeUseSlots, slotIndex int) error {
 	slot, ok := valueConstraints.At(slotIndex)
 	if !ok {
 		return xsderrors.InternalInvariant("value constraint attribute slot is invalid", nil)
@@ -498,15 +498,15 @@ func (s *session) validateDefaultAttribute(ctx startContext, set xsdSchema.Attri
 	return s.applyDefaultAttributeValue(ctx, use, vc.Value())
 }
 
-func (s *session) applyDefaultAttributeValue(ctx startContext, use xsdSchema.AttributeUseRead, value xsdValue.Value) error {
+func (s *session) applyDefaultAttributeValue(ctx startContext, use schema.AttributeUseRead, v value.Value) error {
 	target, err := s.doc.identity.prepareDeclaredAttributeValue(use.Name(), s.doc.Depth())
 	if err != nil {
 		return err
 	}
-	return s.doc.identity.assessValue(ctx, target, value, nil)
+	return s.doc.identity.assessValue(ctx, target, v, nil)
 }
 
-func (s *session) validateXSIAttribute(name xml.Name, value string, line, col int) error {
+func (s *session) validateXSIAttribute(name xml.Name, lexical string, line, col int) error {
 	rn := s.runtimeName(name)
 	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
 	if err != nil {
@@ -515,7 +515,7 @@ func (s *session) validateXSIAttribute(name xml.Name, value string, line, col in
 	if err := s.doc.identity.captureXSIAttribute(
 		s.startContext(line, col), target,
 		name,
-		value,
+		lexical,
 		s.qnameResolver(),
 		s.limits.evaluation(&s.patternTotal),
 	); err != nil {
@@ -526,7 +526,7 @@ func (s *session) validateXSIAttribute(name xml.Name, value string, line, col in
 
 // fixedValueEqual compares in value space; valid is false when either side
 // lacks identity. Validation owns this policy for attribute and element paths.
-func fixedValueEqual(actual, fixed xsdValue.Value) (equal, valid bool) {
+func fixedValueEqual(actual, fixed value.Value) (equal, valid bool) {
 	if !actual.HasIdentity() || !fixed.HasIdentity() {
 		return false, false
 	}

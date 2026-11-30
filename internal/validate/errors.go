@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -94,19 +94,19 @@ func (s *session) locateCurrent(err error, line, col int) error {
 	return xsderrors.WithLocation(s.doc.PathString(), line, col, err)
 }
 
-func invalidAttributeMessage(name xsdSchema.RuntimeName) string {
+func invalidAttributeMessage(name schema.RuntimeName) string {
 	return "invalid attribute " + name.Quoted()
 }
-func invalidWildcardAttributeMessage(name xsdSchema.RuntimeName) string {
+func invalidWildcardAttributeMessage(name schema.RuntimeName) string {
 	return "invalid wildcard attribute " + name.Quoted()
 }
-func undeclaredAttributeMessage(name xsdSchema.RuntimeName) string {
+func undeclaredAttributeMessage(name schema.RuntimeName) string {
 	return "attribute " + name.Quoted() + " is not allowed by the element's attribute declarations or wildcard"
 }
-func strictAttributeMessage(name xsdSchema.RuntimeName) string {
+func strictAttributeMessage(name schema.RuntimeName) string {
 	return "attribute " + name.Quoted() + " matches a strict wildcard, but no global attribute declaration is available"
 }
-func fixedAttributeMessage(name xsdSchema.RuntimeName, actual, expected string) string {
+func fixedAttributeMessage(name schema.RuntimeName, actual, expected string) string {
 	return "attribute " + name.Quoted() + " has value " + diagnostictext.Quote(actual) + "; expected fixed value " + diagnostictext.Quote(expected)
 }
 func fixedElementMessage[T ~string | ~[]byte](actual T, expected string) string {
@@ -125,17 +125,17 @@ func limitMessage(name, option string, observed, configured int64) string {
 	return name + " limit exceeded: " + strconv.FormatInt(observed, 10) + " exceeds " + option + "=" + strconv.FormatInt(configured, 10)
 }
 
-func unexpectedChildIssue(name xsdSchema.RuntimeName) validationIssue {
+func unexpectedChildIssue(name schema.RuntimeName) validationIssue {
 	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; no child elements are allowed here"}
 }
-func strictMissingChildIssue(name xsdSchema.RuntimeName) validationIssue {
+func strictMissingChildIssue(name schema.RuntimeName) validationIssue {
 	return validationIssue{code: xsderrors.CodeValidationElement, message: "element " + name.Quoted() + " matches a strict wildcard, but no global element declaration or xsi:type is available"}
 }
 func nilledContentIssue() validationIssue {
 	return validationIssue{code: xsderrors.CodeValidationNil, message: msgNilledContent}
 }
 
-func contentExpectationMessage(expected xsdSchema.ContentExpectations) string {
+func contentExpectationMessage(expected schema.ContentExpectations) string {
 	var text strings.Builder
 	text.WriteByte('[')
 	for i := range expected.Len() {
@@ -162,41 +162,41 @@ func invalidXSITypeQNameMessage(lexical string) string {
 	return "xsi:type value " + diagnostictext.Quote(lexical) + " is not a valid QName or uses an undeclared namespace prefix"
 }
 
-func unknownXSITypeMessage(lexical string, name xsdValue.ExpandedName) string {
+func unknownXSITypeMessage(lexical string, name value.ExpandedName) string {
 	return "xsi:type " + diagnostictext.Quote(lexical) + " resolves to " + diagnostictext.ExpandedName(name.Namespace, name.Local) + ", but no global type declaration is available"
 }
-func typeDiagnosticLabel(rt *xsdSchema.Schema, id xsdSchema.TypeID) string {
+func typeDiagnosticLabel(rt *schema.Schema, id schema.TypeID) string {
 	if name, ok := rt.DiagnosticTypeName(id); ok {
 		return diagnostictext.ExpandedName(name.Namespace, name.Local)
 	}
 	return "(anonymous)"
 }
-func xsiTypeDerivationMessage(rt *xsdSchema.Schema, actual, declared xsdSchema.TypeID) string {
+func xsiTypeDerivationMessage(rt *schema.Schema, actual, declared schema.TypeID) string {
 	return "xsi:type " + typeDiagnosticLabel(rt, actual) + " is not validly derived from declared type " + typeDiagnosticLabel(rt, declared)
 }
-func xsiTypeBlockedByDeclarationMessage(rt *xsdSchema.Schema, actual xsdSchema.TypeID, method string) string {
+func xsiTypeBlockedByDeclarationMessage(rt *schema.Schema, actual schema.TypeID, method string) string {
 	return "xsi:type " + typeDiagnosticLabel(rt, actual) + " uses " + method + ", which the element declaration blocks"
 }
-func xsiTypeBlockedByTypeMessage(rt *xsdSchema.Schema, actual, declared xsdSchema.TypeID, method string) string {
+func xsiTypeBlockedByTypeMessage(rt *schema.Schema, actual, declared schema.TypeID, method string) string {
 	return "xsi:type " + typeDiagnosticLabel(rt, actual) + " uses " + method + ", which declared type " + typeDiagnosticLabel(rt, declared) + " blocks"
 }
-func identityConstraintLabel(rt *xsdSchema.Schema, id xsdSchema.IdentityConstraintID) string {
+func identityConstraintLabel(rt *schema.Schema, id schema.IdentityConstraintID) string {
 	if name, ok := rt.DiagnosticIdentityName(id); ok {
 		return "identity constraint " + diagnostictext.ExpandedName(name.Namespace, name.Local)
 	}
 	return "identity constraint"
 }
-func identityFieldMessage(rt *xsdSchema.Schema, id xsdSchema.IdentityConstraintID, index int, problem string) string {
+func identityFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, index int, problem string) string {
 	return identityConstraintLabel(rt, id) + ", field " + strconv.Itoa(index+1) + ": " + problem
 }
-func identityDuplicateMessage(rt *xsdSchema.Schema, id xsdSchema.IdentityConstraintID, path string) string {
+func identityDuplicateMessage(rt *schema.Schema, id schema.IdentityConstraintID, path string) string {
 	return "duplicate value for " + identityConstraintLabel(rt, id) + "; first seen at " + path
 }
-func identityReferenceMessage(rt *xsdSchema.Schema, id xsdSchema.IdentityConstraintID) string {
+func identityReferenceMessage(rt *schema.Schema, id schema.IdentityConstraintID) string {
 	return "keyref value does not match any value of referenced " + identityConstraintLabel(rt, id)
 }
 
-func missingKeyFieldMessage(rt *xsdSchema.Schema, id xsdSchema.IdentityConstraintID, fields []identityFieldValue) string {
+func missingKeyFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, fields []identityFieldValue) string {
 	for index, field := range fields {
 		if field.state == identityFieldAbsent || field.state == identityFieldNilled {
 			return identityFieldMessage(rt, id, index, "a key requires a value, but the selected node is absent or nilled")
@@ -213,10 +213,10 @@ const (
 	msgWildcardIDDeclaredUse = "wildcard ID attribute conflicts with a declared ID attribute use"
 )
 
-func simpleTypeAttributeMessage(name xsdSchema.RuntimeName) string {
+func simpleTypeAttributeMessage(name schema.RuntimeName) string {
 	return "attribute " + name.Quoted() + " is not allowed because the element has a simple type"
 }
-func unavailableAttributeTypeMessage(name xsdSchema.RuntimeName) string {
+func unavailableAttributeTypeMessage(name schema.RuntimeName) string {
 	return "attribute " + name.Quoted() + " has a type whose schema declaration was not loaded"
 }
 func requiredAttributeMessage(quotedName string) string {
@@ -228,16 +228,16 @@ func undeclaredRootMessage(name xml.Name) string {
 func fixedChildContentMessage(expected string) string {
 	return "element has child content but requires fixed value " + diagnostictext.Quote(expected)
 }
-func unresolvedIDREFMessage(value string) string {
-	return "IDREF " + diagnostictext.Quote(value) + " does not match any xs:ID value in the document"
+func unresolvedIDREFMessage(lexical string) string {
+	return "IDREF " + diagnostictext.Quote(lexical) + " does not match any xs:ID value in the document"
 }
-func duplicateIDMessage(value, path string) string {
-	return "duplicate ID " + diagnostictext.Quote(value) + "; first seen at " + path
+func duplicateIDMessage(lexical, path string) string {
+	return "duplicate ID " + diagnostictext.Quote(lexical) + "; first seen at " + path
 }
 
-func (s *session) unexpectedContentIssue(parent *frame, name xsdSchema.RuntimeName) validationIssue {
+func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) validationIssue {
 	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, xsdSchema.ExpectedNextChild)
+	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.ExpectedNextChild)
 	if !valid {
 		return validationIssue{code: xsderrors.CodeInternalInvariant, message: msgContentExpectationMetadata}
 	}
@@ -248,7 +248,7 @@ func (s *session) unexpectedContentIssue(parent *frame, name xsdSchema.RuntimeNa
 }
 func (s *session) incompleteContentIssue(parent *frame) validationIssue {
 	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, xsdSchema.MissingRequiredContent)
+	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.MissingRequiredContent)
 	if !valid {
 		return validationIssue{code: xsderrors.CodeInternalInvariant, message: msgContentExpectationMetadata}
 	}
@@ -261,17 +261,17 @@ func attributeValidation(ctx startContext, msg string) error {
 
 // terminalValueError preserves operational failures before ordinary value errors
 // are rendered with an assessment-specific code and message.
-func terminalValueError(ctx startContext, err error, eval xsdValue.EvaluationLimits) error {
-	if errors.Is(err, xsdValue.ErrMetadata) {
+func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits) error {
+	if errors.Is(err, value.ErrMetadata) {
 		return xsderrors.InternalInvariant("simple value metadata is invalid", err)
 	}
-	if errors.Is(err, xsdValue.ErrPatternTotalLimit) {
+	if errors.Is(err, value.ErrPatternTotalLimit) {
 		return validation(ctx, xsderrors.CodeValidationLimit, msgSimpleValueLimit+": "+optionMaxInstanceTotalPatternWork+"="+strconv.FormatUint(eval.PatternTotal.Limit(), 10))
 	}
-	if errors.Is(err, xsdValue.ErrPatternLimit) {
+	if errors.Is(err, value.ErrPatternLimit) {
 		return validation(ctx, xsderrors.CodeValidationLimit, msgSimpleValueLimit+": "+optionMaxInstancePatternWork+"="+strconv.FormatUint(eval.PatternWork, 10))
 	}
-	if errors.Is(err, xsdValue.ErrLimit) {
+	if errors.Is(err, value.ErrLimit) {
 		return validation(ctx, xsderrors.CodeValidationLimit, msgSimpleValueLimit+": MaxInstanceValueWork="+strconv.FormatUint(eval.Work, 10))
 	}
 	if xsderrors.IsUnsupported(err) {
@@ -285,7 +285,7 @@ func terminalValueError(ctx startContext, err error, eval xsdValue.EvaluationLim
 	return nil
 }
 
-func simpleValueError(ctx startContext, code xsderrors.Code, message string, err error, eval xsdValue.EvaluationLimits) error {
+func simpleValueError(ctx startContext, code xsderrors.Code, message string, err error, eval value.EvaluationLimits) error {
 	if terminalErr := terminalValueError(ctx, err, eval); terminalErr != nil {
 		return terminalErr
 	}
@@ -303,13 +303,13 @@ func validationFromIssue(ctx startContext, issue validationIssue) error {
 	return validation(ctx, issue.code, issue.message)
 }
 
-func abstractElementMessage(rt *xsdSchema.Schema, id xsdSchema.ElementID) string {
+func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {
 	if name, ok := rt.DiagnosticElementName(id); ok {
 		return "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + " is abstract; use a concrete substitution-group member"
 	}
 	return msgAbstractElement
 }
-func elementStartDiagnosticIssue(rt *xsdSchema.Schema, start *schemaStart, issue validationIssue) validationIssue {
+func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, issue validationIssue) validationIssue {
 	if issue.code == xsderrors.CodeValidationType {
 		issue.message = "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"
 		return issue
@@ -319,7 +319,7 @@ func elementStartDiagnosticIssue(rt *xsdSchema.Schema, start *schemaStart, issue
 	}
 	return issue
 }
-func unavailableElementTypeMessage(rt *xsdSchema.Schema, id xsdSchema.TypeID) string {
+func unavailableElementTypeMessage(rt *schema.Schema, id schema.TypeID) string {
 	return "element type " + typeDiagnosticLabel(rt, id) + " is unavailable because its schema declaration was not loaded"
 }
 

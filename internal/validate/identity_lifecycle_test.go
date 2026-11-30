@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -48,7 +48,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	if err := evaluation.registerIdentityScope(1); err != nil {
 		t.Fatalf("register nested scope: %v", err)
 	}
-	evaluation.path = []xsdSchema.RuntimeName{rootName, rootName}
+	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	requireHits("nested register", 2, 0, 1)
 	if _, err := evaluation.closeScopes(2, identityTestPaths, nil); err != nil {
 		t.Fatalf("close nested scope: %v", err)
@@ -63,7 +63,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	if err := evaluation.registerIdentityScope(1); err != nil {
 		t.Fatalf("register reused nested scope: %v", err)
 	}
-	evaluation.path = []xsdSchema.RuntimeName{rootName, rootName}
+	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	requireHits("reused nested register", 2, 0, 1)
 	if _, err := evaluation.closeScopes(2, identityTestPaths, nil); err != nil {
 		t.Fatalf("close reused nested scope: %v", err)
@@ -103,7 +103,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	if err := evaluation.registerIdentityScope(1); err != nil {
 		t.Fatalf("register unresolved-ref scope: %v", err)
 	}
-	evaluation.path = []xsdSchema.RuntimeName{rootName, rootName}
+	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	stop := errors.New("stop keyref recovery")
 	if _, err := evaluation.closeScopes(2, identityTestPaths, func(error) error { return stop }); !errors.Is(err, stop) {
 		t.Fatalf("close unresolved-ref scope = %v, want %v", err, stop)
@@ -181,13 +181,13 @@ func TestIdentityScopeRemovalAndLimitsSurviveSessionReuse(t *testing.T) {
 
 func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 	t.Parallel()
-	const keyID xsdSchema.IdentityConstraintID = 1
+	const keyID schema.IdentityConstraintID = 1
 	for _, shape := range []string{"larger parent", "larger child"} {
 		t.Run(shape, func(t *testing.T) {
 			t.Parallel()
 			var evaluation identityEvaluation
 			evaluation.scopes = []identityScope{{depth: 1}, {depth: 2}}
-			publish := func(scope *identityScope, id xsdSchema.IdentityConstraintID, key string, node uint64) {
+			publish := func(scope *identityScope, id schema.IdentityConstraintID, key string, node uint64) {
 				t.Helper()
 				if err := evaluation.publishIdentityKey(identityTestContext("/row", 1, 1), nil, scope, identitySelection{constraint: id, node: node}, key, testIdentityLimits); err != nil {
 					t.Fatal(err)
@@ -195,7 +195,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			}
 			middle := &evaluation.scopes[1]
 			if shape == "larger parent" {
-				for id := xsdSchema.IdentityConstraintID(2); id < 5; id++ {
+				for id := schema.IdentityConstraintID(2); id < 5; id++ {
 					publish(middle, id, "local", uint64(id))
 				}
 			}
@@ -212,7 +212,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			if shape == "larger child" {
 				publish(&child, keyID, "other2", 31)
 				publish(&child, keyID, "other3", 32)
-				for id := xsdSchema.IdentityConstraintID(2); id < 5; id++ {
+				for id := schema.IdentityConstraintID(2); id < 5; id++ {
 					publish(&child, id, "local", uint64(id))
 				}
 			}
@@ -229,7 +229,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			mergeIdentityTables(&evaluation.scopes[0], &fresh)
 			parent := &evaluation.scopes[0]
 			parent.refs = []identityTupleRef{{refer: keyID, key: "conflict"}, {refer: keyID, key: "kept"}, {refer: keyID, key: "other"}}
-			for id := xsdSchema.IdentityConstraintID(2); id < 5; id++ {
+			for id := schema.IdentityConstraintID(2); id < 5; id++ {
 				parent.refs = append(parent.refs, identityTupleRef{refer: id, key: "local"})
 			}
 			if err := validateIdentityScopeRefs(nil, parent, identityTestPaths, failIdentityReport(t)); err != nil {

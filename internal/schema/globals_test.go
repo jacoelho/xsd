@@ -3,7 +3,7 @@ package schema
 import (
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 func TestGlobalLookupHelpers(t *testing.T) {
@@ -14,7 +14,7 @@ func TestGlobalLookupHelpers(t *testing.T) {
 	types := map[QName]TypeID{qnames["simple"]: simpleRef(0)}
 	derivations := newTypeDerivationReadForTest(
 		t,
-		[]simpleTypeDerivation{testSimpleType(valuepkg.Atomic, NoSimpleType)},
+		[]simpleTypeDerivation{testSimpleType(value.Atomic, NoSimpleType)},
 		[]complexTypeMetadata{{Derivation: derivationKindNone}},
 	)
 	if typ, ok := globalTypeByName(types, derivations, qnames["simple"]); !ok || typ != simpleRef(0) {

@@ -3,19 +3,19 @@ package valuebench
 import (
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
 func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	booleanID, err := builder.Reserve()
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(booleanID, valuepkg.TypeSpec{
-		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveBoolean),
-		ListItem: valuepkg.NoType,
+	err = builder.Complete(booleanID, value.TypeSpec{
+		Base:     value.BuiltinType(value.PrimitiveBoolean),
+		ListItem: value.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -24,10 +24,10 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(stringID, valuepkg.TypeSpec{
-		Facets:   valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}},
-		Base:     valuepkg.BuiltinType(valuepkg.PrimitiveString),
-		ListItem: valuepkg.NoType,
+	err = builder.Complete(stringID, value.TypeSpec{
+		Facets:   value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
+		Base:     value.BuiltinType(value.PrimitiveString),
+		ListItem: value.NoType,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -36,10 +36,10 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(unionID, valuepkg.TypeSpec{
-		Base:     valuepkg.NoType,
-		ListItem: valuepkg.NoType,
-		Union:    []valuepkg.TypeID{booleanID, stringID},
+	err = builder.Complete(unionID, value.TypeSpec{
+		Base:     value.NoType,
+		ListItem: value.NoType,
+		Union:    []value.TypeID{booleanID, stringID},
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -51,7 +51,7 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	raw := []byte("value")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(unionID, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+		if _, err := program.ValidateBytes(unionID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -68,32 +68,32 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 	}
 	for _, fixture := range []struct {
 		name, input string
-		first       valuepkg.TypeSpec
+		first       value.TypeSpec
 	}{
-		{name: "Enumeration", input: "waiting", first: valuepkg.TypeSpec{
-			Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}, Enumeration: []valuepkg.LiteralSpec{{Lexical: "ready", Type: valuepkg.NoType}}},
+		{name: "Enumeration", input: "waiting", first: value.TypeSpec{
+			Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+			Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Enumeration: []value.LiteralSpec{{Lexical: "ready", Type: value.NoType}}},
 		}},
-		{name: "Pattern", input: "other", first: valuepkg.TypeSpec{
-			Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{Whitespace: valuepkg.WhitespaceFacet{Mode: valuepkg.WhitespaceCollapse, Present: true}, Patterns: [][]*valuepkg.Pattern{{pattern}}},
+		{name: "Pattern", input: "other", first: value.TypeSpec{
+			Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+			Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: [][]*value.Pattern{{pattern}}},
 		}},
-		{name: "IntegerBound", input: "9", first: valuepkg.TypeSpec{
-			Base: integerID, ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{MinInclusive: valuepkg.BoundFacet{
-				LiteralSpec: valuepkg.LiteralSpec{Lexical: "10", Type: valuepkg.NoType}, Present: true,
+		{name: "IntegerBound", input: "9", first: value.TypeSpec{
+			Base: integerID, ListItem: value.NoType,
+			Facets: value.FacetSpec{MinInclusive: value.BoundFacet{
+				LiteralSpec: value.LiteralSpec{Lexical: "10", Type: value.NoType}, Present: true,
 			}},
 		}},
-		{name: "ListItem", input: "1 other", first: valuepkg.TypeSpec{
-			Base: valuepkg.NoType, ListItem: integerID,
+		{name: "ListItem", input: "1 other", first: value.TypeSpec{
+			Base: value.NoType, ListItem: integerID,
 		}},
-		{name: "ListLength", input: "1 2 3", first: valuepkg.TypeSpec{
-			Base: valuepkg.NoType, ListItem: integerID,
-			Facets: valuepkg.FacetSpec{Length: valuepkg.CardinalityFacet{Value: 2, Present: true}},
+		{name: "ListLength", input: "1 2 3", first: value.TypeSpec{
+			Base: value.NoType, ListItem: integerID,
+			Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}},
 		}},
 	} {
 		b.Run(fixture.name, func(b *testing.B) {
-			builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 			firstID, reserveErr := builder.Reserve()
 			if reserveErr != nil {
 				b.Fatal(reserveErr)
@@ -101,14 +101,14 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 			if completeErr := builder.Complete(firstID, fixture.first); completeErr != nil {
 				b.Fatal(completeErr)
 			}
-			stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
+			stringID := value.BuiltinType(value.PrimitiveString)
 			unionID, reserveErr := builder.Reserve()
 			if reserveErr != nil {
 				b.Fatal(reserveErr)
 			}
-			if completeErr := builder.Complete(unionID, valuepkg.TypeSpec{
-				Base: valuepkg.NoType, ListItem: valuepkg.NoType,
-				Union: []valuepkg.TypeID{firstID, stringID},
+			if completeErr := builder.Complete(unionID, value.TypeSpec{
+				Base: value.NoType, ListItem: value.NoType,
+				Union: []value.TypeID{firstID, stringID},
 			}); completeErr != nil {
 				b.Fatal(completeErr)
 			}
@@ -119,18 +119,18 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 			raw := []byte(fixture.input)
 			for _, api := range []string{"string", "bytes", "admitted"} {
 				b.Run(api, func(b *testing.B) {
-					var scratch valuepkg.Scratch
-					validate := func(needs valuepkg.Needs) (valuepkg.Value, error) {
+					var scratch value.Scratch
+					validate := func(needs value.Needs) (value.Value, error) {
 						switch api {
 						case "bytes":
-							return program.ValidateBytes(unionID, raw, valuepkg.Resolver{}, needs, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+							return program.ValidateBytes(unionID, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 						case "admitted":
-							return program.ValidateAdmitted(unionID, fixture.input, valuepkg.Resolver{}, needs, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+							return program.ValidateAdmitted(unionID, fixture.input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 						default:
-							return program.Validate(unionID, fixture.input, valuepkg.Resolver{}, needs, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+							return program.Validate(unionID, fixture.input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 						}
 					}
-					projected, validationErr := validate(valuepkg.NeedCanonical | valuepkg.NeedIdentity)
+					projected, validationErr := validate(value.NeedCanonical | value.NeedIdentity)
 					if validationErr != nil || projected.Type() != unionID || projected.CanonicalText() != fixture.input || !projected.HasIdentity() {
 						b.Fatalf("projected validation: type=%d canonical=%q identity=%t error=%v", projected.Type(), projected.CanonicalText(), projected.HasIdentity(), validationErr)
 					}

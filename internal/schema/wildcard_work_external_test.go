@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -16,15 +16,15 @@ func TestWildcardNamespaceComparisonsChargeEveryNamespaceCompared(t *testing.T) 
 	all := wildcardNamespaceList(0, 1, 2*namespaces)
 	even := wildcardNamespaceList(0, 2, namespaces)
 	odd := wildcardNamespaceList(1, 2, namespaces)
-	contentLimit := func(steps int) xsdSchema.Options {
-		return xsdSchema.Options{MaxContentModelAnalysisSteps: steps}
+	contentLimit := func(steps int) schema.Options {
+		return schema.Options{MaxContentModelAnalysisSteps: steps}
 	}
-	dependencyLimit := func(steps int) xsdSchema.Options {
-		return xsdSchema.Options{MaxSchemaDependencySteps: steps}
+	dependencyLimit := func(steps int) schema.Options {
+		return schema.Options{MaxSchemaDependencySteps: steps}
 	}
 	for _, test := range []struct {
 		name               string
-		limit              func(int) xsdSchema.Options
+		limit              func(int) schema.Options
 		compared, separate string
 	}{
 		{
@@ -99,7 +99,7 @@ func wildcardWorkSchema(body string) string {
 	return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + body + `</xs:schema>`
 }
 
-func minimumCompileLimit(t *testing.T, document string, limit func(int) xsdSchema.Options) int {
+func minimumCompileLimit(t *testing.T, document string, limit func(int) schema.Options) int {
 	t.Helper()
 	compiles := func(steps int) bool {
 		_, err := compileSources(limit(steps), []source.Source{source.Bytes("schema.xsd", []byte(document))})

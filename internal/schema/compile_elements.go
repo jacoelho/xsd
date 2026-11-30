@@ -3,7 +3,7 @@ package schema
 import (
 	"encoding/xml"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -325,7 +325,7 @@ func mixedContentConstraint(constraint *valueConstraint) *valueConstraint {
 	return &valueConstraint{
 		Lexical:   lexical,
 		Canonical: lexical,
-		Value:     valuepkg.NewUntypedValue(lexical),
+		Value:     value.NewUntypedValue(lexical),
 		Fixed:     constraint.Fixed,
 	}
 }

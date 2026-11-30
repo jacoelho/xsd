@@ -3,7 +3,7 @@ package validate
 import (
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
@@ -61,7 +61,7 @@ func TestIdentityTupleRefIdleStoragePrefersLargerAndPreservesAdmission(t *testin
 	}
 	state.entries = 1
 	var scope identityScope
-	if err := state.publishIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, xsdSchema.IdentityConstraintID(1), identitySelection{}, "rejected", identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
+	if err := state.publishIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, schema.IdentityConstraintID(1), identitySelection{}, "rejected", identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 		t.Fatal("identity admission exceeded configured limit")
 	}
 	if scope.refs != nil || cap(state.idleRefs) != 8 {

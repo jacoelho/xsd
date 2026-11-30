@@ -4,14 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 type intrinsicTypeMutation struct {
 	name   string
-	mutate func(st *xsdSchema.SimpleType)
+	mutate func(st *schema.SimpleType)
 }
 
 // intrinsicDeclarationMutations changes one declaration field of an intrinsic
@@ -19,14 +19,14 @@ type intrinsicTypeMutation struct {
 // alter.
 func intrinsicDeclarationMutations() []intrinsicTypeMutation {
 	return []intrinsicTypeMutation{
-		{name: "Final", mutate: func(st *xsdSchema.SimpleType) { st.Final = xsdSchema.DerivationRestriction }},
-		{name: "Scope", mutate: func(st *xsdSchema.SimpleType) { st.Scope = xsdSchema.DeclarationScopeGlobal }},
+		{name: "Final", mutate: func(st *schema.SimpleType) { st.Final = schema.DerivationRestriction }},
+		{name: "Scope", mutate: func(st *schema.SimpleType) { st.Scope = schema.DeclarationScopeGlobal }},
 	}
 }
 
 func TestPublishSchemaRejectsAlteredMissingSimpleTypeSentinel(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:m="urn:missing"><xs:import namespace="urn:missing"/><xs:element name="root" type="m:T"/></xs:schema>`
-	sentinel := func(t *testing.T, build *xsdSchema.SchemaBuild) *xsdSchema.SimpleType {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:m="urn:missing"><xs:import namespace="urn:missing"/><xs:element name="root" type="m:T"/></xs:schema>`
+	sentinel := func(t *testing.T, build *schema.SchemaBuild) *schema.SimpleType {
 		t.Helper()
 		for i := range build.SimpleTypes {
 			if build.SimpleTypes[i].Missing {
@@ -36,12 +36,12 @@ func TestPublishSchemaRejectsAlteredMissingSimpleTypeSentinel(t *testing.T) {
 		t.Fatal("compiler did not create missing simple type sentinel")
 		return nil
 	}
-	if err := validateSchemaBuild(mutableSchemaBuild(t, schema)); err != nil {
+	if err := validateSchemaBuild(mutableSchemaBuild(t, xsdText)); err != nil {
 		t.Fatalf("unaltered sentinel error = %v", err)
 	}
 	for _, test := range intrinsicDeclarationMutations() {
 		t.Run(test.name, func(t *testing.T) {
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			test.mutate(sentinel(t, build))
 			err := validateSchemaBuild(build)
 			expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
@@ -53,8 +53,8 @@ func TestPublishSchemaRejectsAlteredMissingSimpleTypeSentinel(t *testing.T) {
 }
 
 func TestPublishSchemaRejectsAlteredSchemaLocationType(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`
-	schemaLocation := func(t *testing.T, build *xsdSchema.SchemaBuild) *xsdSchema.SimpleType {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`
+	schemaLocation := func(t *testing.T, build *schema.SchemaBuild) *schema.SimpleType {
 		t.Helper()
 		name, ok := build.Names.LookupQName(vocab.XSINamespaceURI, "$schemaLocation")
 		if !ok {
@@ -68,12 +68,12 @@ func TestPublishSchemaRejectsAlteredSchemaLocationType(t *testing.T) {
 		t.Fatal("missing intrinsic schemaLocation type")
 		return nil
 	}
-	if err := validateSchemaBuild(mutableSchemaBuild(t, schema)); err != nil {
+	if err := validateSchemaBuild(mutableSchemaBuild(t, xsdText)); err != nil {
 		t.Fatalf("unaltered schemaLocation type error = %v", err)
 	}
 	for _, test := range intrinsicDeclarationMutations() {
 		t.Run(test.name, func(t *testing.T) {
-			build := mutableSchemaBuild(t, schema)
+			build := mutableSchemaBuild(t, xsdText)
 			test.mutate(schemaLocation(t, build))
 			err := validateSchemaBuild(build)
 			expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)

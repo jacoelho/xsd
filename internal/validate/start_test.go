@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -76,9 +76,9 @@ func TestParseXSINil(t *testing.T) {
 		{"", false, false},
 	}
 	for _, tt := range tests {
-		value, ok := parseXSINil(tt.lexical)
-		if value != tt.value || ok != tt.ok {
-			t.Errorf("ParseXSINil(%q) = (%v, %v), want (%v, %v)", tt.lexical, value, ok, tt.value, tt.ok)
+		isNil, ok := parseXSINil(tt.lexical)
+		if isNil != tt.value || ok != tt.ok {
+			t.Errorf("ParseXSINil(%q) = (%v, %v), want (%v, %v)", tt.lexical, isNil, ok, tt.value, tt.ok)
 		}
 	}
 }
@@ -111,11 +111,11 @@ func TestResolveXSITypeReportsUnknownType(t *testing.T) {
 			_, err := resolveXSIType(
 				rt,
 				lexical,
-				func(value string) (xsdValue.ExpandedName, bool) {
-					if value != lexical {
-						return xsdValue.ExpandedName{}, false
+				func(qname string) (value.ExpandedName, bool) {
+					if qname != lexical {
+						return value.ExpandedName{}, false
 					}
-					return xsdValue.ExpandedName{Namespace: "urn:missing", Local: "Missing"}, true
+					return value.ExpandedName{Namespace: "urn:missing", Local: "Missing"}, true
 				},
 			)
 			want := "validation.type: xsi:type \"" + lexical + "\" resolves to \"{urn:missing}Missing\", but no global type declaration is available"
@@ -128,7 +128,7 @@ func TestResolveXSITypeReportsUnknownType(t *testing.T) {
 }
 
 func TestSessionStartOwnsXSITypeAndNilPolicy(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     targetNamespace="urn:t" xmlns:t="urn:t" elementFormDefault="qualified">
   <xs:complexType name="Base"/>
   <xs:complexType name="Derived">
@@ -143,7 +143,7 @@ func TestSessionStartOwnsXSITypeAndNilPolicy(t *testing.T) {
   <xs:element name="typeBlocked" type="t:TypeBlockedBase"/>
 </xs:schema>`
 	rt, err := compileSources([]source.Source{
-		source.Bytes("schema.xsd", []byte(schema)),
+		source.Bytes("schema.xsd", []byte(xsdText)),
 	})
 
 	if err != nil {
@@ -187,16 +187,16 @@ func expectXSDCode(t *testing.T, err error, code xsderrors.Code) {
 	}
 }
 
-func compileRuntimeForTest(t *testing.T, schema string) *xsdSchema.Schema {
+func compileRuntimeForTest(t *testing.T, xsdText string) *schema.Schema {
 	t.Helper()
-	rt, err := compileSources([]source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	rt, err := compileSources([]source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return rt
 }
 
-func resolveKnownNameForTest(tb testing.TB, rt *xsdSchema.Schema, ns, local string) xsdSchema.RuntimeName {
+func resolveKnownNameForTest(tb testing.TB, rt *schema.Schema, ns, local string) schema.RuntimeName {
 	tb.Helper()
 	name := rt.ResolveName(ns, local)
 	if _, ok := name.QName(); !ok {

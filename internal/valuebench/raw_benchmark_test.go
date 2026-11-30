@@ -6,18 +6,18 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 func BenchmarkPublishedRawStringEnumeration(b *testing.B) {
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		b.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, valuepkg.TypeSpec{
-		Base: valuepkg.BuiltinType(valuepkg.PrimitiveString), ListItem: valuepkg.NoType,
-		Facets: valuepkg.FacetSpec{Enumeration: []valuepkg.LiteralSpec{{Lexical: "ready"}, {Lexical: "waiting"}}},
+	err = builder.Complete(id, value.TypeSpec{
+		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: "ready"}, {Lexical: "waiting"}}},
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -29,7 +29,7 @@ func BenchmarkPublishedRawStringEnumeration(b *testing.B) {
 	raw := []byte("ready")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -44,14 +44,14 @@ func BenchmarkPublishedRawNMTokensList(b *testing.B) {
 	raw := []byte("one two three")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
 func BenchmarkPublishedRawIntegerBounds(b *testing.B) {
-	program, err := sealAll(valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -59,15 +59,15 @@ func BenchmarkPublishedRawIntegerBounds(b *testing.B) {
 	raw := []byte("18446744073709551615")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
-func mustBuiltinProgram(tb testing.TB, name string) (*valuepkg.Program, bool) {
+func mustBuiltinProgram(tb testing.TB, name string) (*value.Program, bool) {
 	tb.Helper()
-	program, err := sealAll(valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -77,31 +77,31 @@ func mustBuiltinProgram(tb testing.TB, name string) (*valuepkg.Program, bool) {
 
 type admittedNumericFixture struct {
 	name, min, max, input string
-	builtin               valuepkg.BuiltinKind
+	builtin               value.BuiltinKind
 	opponents             []struct{ input, message string }
 }
 
 func admittedNumericFixtures() [3]admittedNumericFixture {
 	return [3]admittedNumericFixture{
-		{name: "NegativePaddedInteger", min: "-0002", max: "-0001", input: "-1", builtin: valuepkg.BuiltinInteger,
+		{name: "NegativePaddedInteger", min: "-0002", max: "-0001", input: "-1", builtin: value.BuiltinInteger,
 			opponents: []struct{ input, message string }{{"-3", `value "-3" does not satisfy minInclusive "-2"`}, {"0", `value "0" does not satisfy maxInclusive "-1"`}}},
-		{name: "SignedZeroInteger", min: "-0000", max: "+0001", input: "-0000", builtin: valuepkg.BuiltinInteger,
+		{name: "SignedZeroInteger", min: "-0000", max: "+0001", input: "-0000", builtin: value.BuiltinInteger,
 			opponents: []struct{ input, message string }{{"+0001", ""}, {"-1", `value "-1" does not satisfy minInclusive "0"`}, {"2", `value "2" does not satisfy maxInclusive "1"`}, {"1.0", `value "1.0" is not valid for xs:integer: invalid integer`}}},
 		{name: "LongPaddedDecimal", min: "0", max: "+" + strings.Repeat("0", 1024) + "1.5000", input: "1.5",
 			opponents: []struct{ input, message string }{{"1.5001", `value "1.5001" does not satisfy maxInclusive "1.5"`}}},
 	}
 }
 
-func admittedNumericSpec(f admittedNumericFixture) valuepkg.TypeSpec {
-	base := valuepkg.BuiltinType(valuepkg.PrimitiveDecimal)
-	if f.builtin == valuepkg.BuiltinInteger {
+func admittedNumericSpec(f admittedNumericFixture) value.TypeSpec {
+	base := value.BuiltinType(value.PrimitiveDecimal)
+	if f.builtin == value.BuiltinInteger {
 		base, _ = builtinTypeID("integer")
 	}
-	return valuepkg.TypeSpec{
-		Base: base, ListItem: valuepkg.NoType,
-		Facets: valuepkg.FacetSpec{
-			MinInclusive: valuepkg.BoundFacet{LiteralSpec: valuepkg.LiteralSpec{Lexical: f.min, Type: valuepkg.NoType}, Present: true},
-			MaxInclusive: valuepkg.BoundFacet{LiteralSpec: valuepkg.LiteralSpec{Lexical: f.max, Type: valuepkg.NoType}, Present: true},
+	return value.TypeSpec{
+		Base: base, ListItem: value.NoType,
+		Facets: value.FacetSpec{
+			MinInclusive: value.BoundFacet{LiteralSpec: value.LiteralSpec{Lexical: f.min, Type: value.NoType}, Present: true},
+			MaxInclusive: value.BoundFacet{LiteralSpec: value.LiteralSpec{Lexical: f.max, Type: value.NoType}, Present: true},
 		},
 	}
 }
@@ -109,7 +109,7 @@ func admittedNumericSpec(f admittedNumericFixture) valuepkg.TypeSpec {
 func BenchmarkAdmittedNumericBounds(b *testing.B) {
 	for _, fixture := range admittedNumericFixtures() {
 		b.Run(fixture.name, func(b *testing.B) {
-			builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 			id, err := builder.Reserve()
 			if err != nil {
 				b.Fatal(err)
@@ -121,13 +121,13 @@ func BenchmarkAdmittedNumericBounds(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			var scratch valuepkg.Scratch
+			var scratch value.Scratch
 			checkAdmittedNumericFixture(b, program, id, fixture, &scratch)
 			raw := []byte(fixture.input)
-			var last valuepkg.Value
+			var last value.Value
 			b.ReportAllocs()
 			for b.Loop() {
-				last, err = program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				last, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -141,13 +141,13 @@ func BenchmarkAdmittedNumericBounds(b *testing.B) {
 func BenchmarkColdNumericBoundConstruction(b *testing.B) {
 	fixtures := admittedNumericFixtures()
 	selected := [2]admittedNumericFixture{fixtures[0], fixtures[2]}
-	specs := [2]valuepkg.TypeSpec{admittedNumericSpec(selected[0]), admittedNumericSpec(selected[1])}
+	specs := [2]value.TypeSpec{admittedNumericSpec(selected[0]), admittedNumericSpec(selected[1])}
 	program, ids, err := buildAdmittedNumericPair(specs)
 	if err != nil {
 		b.Fatal(err)
 	}
 	check := func() {
-		var scratch valuepkg.Scratch
+		var scratch value.Scratch
 		for i, fixture := range selected {
 			checkAdmittedNumericFixture(b, program, ids[i], fixture, &scratch)
 		}
@@ -163,9 +163,9 @@ func BenchmarkColdNumericBoundConstruction(b *testing.B) {
 	check()
 }
 
-func buildAdmittedNumericPair(specs [2]valuepkg.TypeSpec) (*valuepkg.Program, [2]valuepkg.TypeID, error) {
-	var ids [2]valuepkg.TypeID
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+func buildAdmittedNumericPair(specs [2]value.TypeSpec) (*value.Program, [2]value.TypeID, error) {
+	var ids [2]value.TypeID
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	for i, spec := range specs {
 		id, err := builder.Reserve()
 		if err != nil {
@@ -180,10 +180,10 @@ func buildAdmittedNumericPair(specs [2]valuepkg.TypeSpec) (*valuepkg.Program, [2
 	return program, ids, err
 }
 
-func checkAdmittedNumericFixture(tb testing.TB, program *valuepkg.Program, id valuepkg.TypeID, f admittedNumericFixture, scratch *valuepkg.Scratch) {
+func checkAdmittedNumericFixture(tb testing.TB, program *value.Program, id value.TypeID, f admittedNumericFixture, scratch *value.Scratch) {
 	tb.Helper()
 	for _, opponent := range f.opponents {
-		got, err := program.ValidateBytes(id, []byte(opponent.input), valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, scratch)
+		got, err := program.ValidateBytes(id, []byte(opponent.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, scratch)
 		if opponent.message != "" {
 			if err == nil || err.Error() != opponent.message {
 				tb.Fatalf("ValidateBytes(%q) = %v, want %q", opponent.input, err, opponent.message)
@@ -195,7 +195,7 @@ func checkAdmittedNumericFixture(tb testing.TB, program *valuepkg.Program, id va
 			checkRawPlanResult(tb, got, id)
 		}
 	}
-	got, err := program.ValidateBytes(id, []byte(f.input), valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, scratch)
+	got, err := program.ValidateBytes(id, []byte(f.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, scratch)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -203,14 +203,14 @@ func checkAdmittedNumericFixture(tb testing.TB, program *valuepkg.Program, id va
 }
 
 func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		b.Fatal(err)
 	}
-	bound := valuepkg.BoundFacet{Lexical: "0", Type: valuepkg.NoType, Present: true}
-	err = builder.Complete(id, valuepkg.TypeSpec{Base: valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), ListItem: valuepkg.NoType,
-		Facets: valuepkg.FacetSpec{MinInclusive: bound, MaxInclusive: bound}})
+	bound := value.BoundFacet{Lexical: "0", Type: value.NoType, Present: true}
+	err = builder.Complete(id, value.TypeSpec{Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+		Facets: value.FacetSpec{MinInclusive: bound, MaxInclusive: bound}})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -218,9 +218,9 @@ func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	var scratch valuepkg.Scratch
+	var scratch value.Scratch
 	for _, test := range []struct{ input, message string }{{"-.1", `value "-.1" does not satisfy minInclusive "0.0"`}, {".1", `value ".1" does not satisfy maxInclusive "0.0"`}, {"0", ""}} {
-		_, checkErr := program.ValidateBytes(id, []byte(test.input), valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		_, checkErr := program.ValidateBytes(id, []byte(test.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 		if test.message == "" {
 			if checkErr != nil {
 				b.Fatal(checkErr)
@@ -230,13 +230,13 @@ func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
 		}
 	}
 	raw := []byte("-000.0000")
-	got, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+	got, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 	if err != nil {
 		b.Fatal(err)
 	}
 	checkRawPlanResult(b, got, id)
 	for b.Loop() {
-		got, err = program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		got, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -259,23 +259,23 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 		{name: "FractionDigitsReject", min: "0", max: "10", fraction: true, input: "1.25", message: `value "1.25" has 2 fractional digits; fractionDigits permits at most 1`},
 	} {
 		b.Run(test.name, func(b *testing.B) {
-			builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 			id, err := builder.Reserve()
 			if err != nil {
 				b.Fatal(err)
 			}
-			var facets valuepkg.FacetSpec
+			var facets value.FacetSpec
 			if test.min != "" {
-				facets.MinInclusive = valuepkg.BoundFacet{Lexical: test.min, Type: valuepkg.NoType, Present: true}
+				facets.MinInclusive = value.BoundFacet{Lexical: test.min, Type: value.NoType, Present: true}
 			}
 			if test.max != "" {
-				facets.MaxInclusive = valuepkg.BoundFacet{Lexical: test.max, Type: valuepkg.NoType, Present: true}
+				facets.MaxInclusive = value.BoundFacet{Lexical: test.max, Type: value.NoType, Present: true}
 			}
 			if test.fraction {
-				facets.FractionDigits = valuepkg.CardinalityFacet{Value: 1, Present: true}
+				facets.FractionDigits = value.CardinalityFacet{Value: 1, Present: true}
 			}
-			if completeErr := builder.Complete(id, valuepkg.TypeSpec{
-				Base: valuepkg.BuiltinType(valuepkg.PrimitiveDecimal), ListItem: valuepkg.NoType, Facets: facets,
+			if completeErr := builder.Complete(id, value.TypeSpec{
+				Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType, Facets: facets,
 			}); completeErr != nil {
 				b.Fatal(completeErr)
 			}
@@ -284,11 +284,11 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 				b.Fatal(err)
 			}
 			raw := []byte(test.input)
-			var scratch valuepkg.Scratch
-			check := func(input, message string, facet bool) valuepkg.Value {
-				got, validationErr := program.ValidateBytes(id, []byte(input), valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			var scratch value.Scratch
+			check := func(input, message string, facet bool) value.Value {
+				got, validationErr := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 				if message != "" {
-					if validationErr == nil || validationErr.Error() != message || facet && !errors.Is(validationErr, valuepkg.ErrFacet) {
+					if validationErr == nil || validationErr.Error() != message || facet && !errors.Is(validationErr, value.ErrFacet) {
 						b.Fatalf("ValidateBytes(%q) = %v, want %q", input, validationErr, message)
 					}
 					return got
@@ -311,15 +311,15 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 				}
 			}
 			preflight()
-			var last valuepkg.Value
+			var last value.Value
 			b.ReportAllocs()
 			for b.Loop() {
-				last, err = program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				last, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 				if test.message == "" {
 					if err != nil {
 						b.Fatal(err)
 					}
-				} else if err == nil || err.Error() != test.message || test.fraction && !errors.Is(err, valuepkg.ErrFacet) {
+				} else if err == nil || err.Error() != test.message || test.fraction && !errors.Is(err, value.ErrFacet) {
 					b.Fatalf("ValidateBytes(%q) = %v, want %q", test.input, err, test.message)
 				}
 			}
@@ -331,7 +331,7 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 	}
 }
 
-func checkRawPlanResult(tb testing.TB, got valuepkg.Value, id valuepkg.TypeID) {
+func checkRawPlanResult(tb testing.TB, got value.Value, id value.TypeID) {
 	tb.Helper()
 	if got.Type() != id || got.CanonicalText() != "" || got.IdentityKey() != "" || got.IDs() != "" || got.IDRefs() != "" || got.HasQualifiedNames() {
 		tb.Fatalf("unprojected decimal result = %#v", got)
@@ -345,56 +345,56 @@ type probeOppExpected struct {
 }
 
 func BenchmarkUnprojectedProbeOpposing(b *testing.B) {
-	program, err := sealAll(valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		b.Fatal(err)
 	}
-	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
+	stringID := value.BuiltinType(value.PrimitiveString)
 	for _, tc := range []struct {
 		name  string
-		id    valuepkg.TypeID
+		id    value.TypeID
 		raw   []byte
 		work  uint64
-		needs valuepkg.Needs
+		needs value.Needs
 		want  probeOppExpected
 	}{
 		{name: "string_empty", id: stringID, work: 1},
 		{name: "string_short", id: stringID, raw: []byte("ready"), work: 6},
 		{name: "string_32KiB", id: stringID, raw: bytes.Repeat([]byte{'x'}, 32768), work: 32769},
-		{name: "anysimple_multibyte", id: valuepkg.AnySimpleTypeID, raw: []byte("é"), work: 3},
-		{name: "string_projected", id: stringID, raw: []byte("é"), work: 3, needs: valuepkg.NeedCanonical | valuepkg.NeedIdentity,
+		{name: "anysimple_multibyte", id: value.AnySimpleTypeID, raw: []byte("é"), work: 3},
+		{name: "string_projected", id: stringID, raw: []byte("é"), work: 3, needs: value.NeedCanonical | value.NeedIdentity,
 			want: probeOppExpected{canonical: "é", key: "\x00\x1eé", identity: true}},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
-			var scratch valuepkg.Scratch
-			last, validationErr := program.ValidateBytes(tc.id, tc.raw, valuepkg.Resolver{}, tc.needs, valuepkg.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			var scratch value.Scratch
+			last, validationErr := program.ValidateBytes(tc.id, tc.raw, value.Resolver{}, tc.needs, value.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 			checkProbeOppSuccess(b, last, validationErr, tc.id, tc.want)
 			b.ReportAllocs()
 			for b.Loop() {
-				last, validationErr = program.ValidateBytes(tc.id, tc.raw, valuepkg.Resolver{}, tc.needs, valuepkg.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				last, validationErr = program.ValidateBytes(tc.id, tc.raw, value.Resolver{}, tc.needs, value.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 			}
 			checkProbeOppSuccess(b, last, validationErr, tc.id, tc.want)
 		})
 	}
 	b.Run("limit_then_reuse_pair", func(b *testing.B) {
-		var scratch valuepkg.Scratch
+		var scratch value.Scratch
 		raw := []byte("é")
-		failed, failedErr := program.ValidateBytes(stringID, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-		passed, passedErr := program.ValidateBytes(stringID, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		failed, failedErr := program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		passed, passedErr := program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 		checkProbeOppFailure(b, failed, failedErr)
 		checkProbeOppSuccess(b, passed, passedErr, stringID, probeOppExpected{})
 		b.ReportAllocs()
 		// One operation is the full failure/success pair, each with a fresh call budget.
 		for b.Loop() {
-			failed, failedErr = program.ValidateBytes(stringID, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-			passed, passedErr = program.ValidateBytes(stringID, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			failed, failedErr = program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			passed, passedErr = program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 		}
 		checkProbeOppFailure(b, failed, failedErr)
 		checkProbeOppSuccess(b, passed, passedErr, stringID, probeOppExpected{})
 	})
 }
 
-func checkProbeOppSuccess(b *testing.B, got valuepkg.Value, err error, typ valuepkg.TypeID, want probeOppExpected) {
+func checkProbeOppSuccess(b *testing.B, got value.Value, err error, typ value.TypeID, want probeOppExpected) {
 	b.Helper()
 	if err != nil {
 		b.Fatal(err)
@@ -410,9 +410,9 @@ func checkProbeOppSuccess(b *testing.B, got valuepkg.Value, err error, typ value
 	}
 }
 
-func checkProbeOppFailure(b *testing.B, got valuepkg.Value, err error) {
+func checkProbeOppFailure(b *testing.B, got value.Value, err error) {
 	b.Helper()
-	if !errors.Is(err, valuepkg.ErrLimit) || got != (valuepkg.Value{}) {
+	if !errors.Is(err, value.ErrLimit) || got != (value.Value{}) {
 		b.Fatalf("failed leg = %+v/%v, want zero result and ErrLimit", got, err)
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -63,12 +63,12 @@ func choiceGroupReferencesSchema(k, refs int, occurs string) string {
 // compileAllocated compiles one schema under default options and returns the
 // bytes allocated process wide while doing so. Callers must not run in
 // parallel.
-func compileAllocated(t *testing.T, schema string) (uint64, error) {
+func compileAllocated(t *testing.T, xsdText string) (uint64, error) {
 	t.Helper()
 	runtime.GC()
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("admission.xsd", []byte(schema))})
+	_, err := compileSources(schema.Options{}, []source.Source{source.Bytes("admission.xsd", []byte(xsdText))})
 	runtime.ReadMemStats(&after)
 	return after.TotalAlloc - before.TotalAlloc, err
 }

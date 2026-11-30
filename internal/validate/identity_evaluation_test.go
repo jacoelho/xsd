@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -311,9 +311,9 @@ func TestIdentityEvaluationFinishesOnlySelectionsAtCurrentDepth(t *testing.T) {
 
 type startedIdentityEvaluationFixture struct {
 	evaluation *identityEvaluation
-	elemID     xsdSchema.ElementID
-	elemName   xsdSchema.RuntimeName
-	attrName   xsdSchema.RuntimeName
+	elemID     schema.ElementID
+	elemName   schema.RuntimeName
+	attrName   schema.RuntimeName
 }
 
 func startedIdentityEvaluationForTest(t *testing.T) startedIdentityEvaluationFixture {
@@ -413,7 +413,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	}
 }
 
-func rowElementForTest(tb testing.TB, evaluation *identityEvaluation) xsdSchema.ElementID {
+func rowElementForTest(tb testing.TB, evaluation *identityEvaluation) schema.ElementID {
 	tb.Helper()
 	element, ok := evaluation.rt.GlobalElement(resolveKnownNameForTest(tb, evaluation.rt, "", "row"))
 	if !ok {

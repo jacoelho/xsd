@@ -6,7 +6,7 @@ import (
 	"strconv"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -363,7 +363,7 @@ type childOrderState struct {
 	levelSeen int
 	// facets records the facets a restriction has specified, so a second one
 	// of a kind is rejected at its own start tag (src-single-facet-value).
-	facets       valuepkg.FacetMask
+	facets       value.FacetMask
 	terminalSeen bool
 }
 
@@ -413,7 +413,7 @@ func (s *childOrderState) accept(n *schemaSyntaxNode, order *childOrder, parent 
 // (src-single-facet-value).
 func (s *childOrderState) acceptFacet(n *schemaSyntaxNode) error {
 	mask, ok := facetMaskForLocal(n.Name.Local)
-	if !ok || mask == valuepkg.FacetPattern || mask == valuepkg.FacetEnumeration {
+	if !ok || mask == value.FacetPattern || mask == value.FacetEnumeration {
 		return nil
 	}
 	if s.facets&mask != 0 {

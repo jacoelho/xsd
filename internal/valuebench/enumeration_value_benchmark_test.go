@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 // enumerationValueKind is a non-string enumeration whose group is value-keyed
@@ -34,10 +34,10 @@ var enumerationValueKinds = []enumerationValueKind{
 // an unindexed scan dominates.
 var enumerationValueSizes = []int{4, 7, 8, 16, 32, 2048, 8192}
 
-func enumerationValueLiterals(kind enumerationValueKind, size int) []valuepkg.LiteralSpec {
-	literals := make([]valuepkg.LiteralSpec, size)
+func enumerationValueLiterals(kind enumerationValueKind, size int) []value.LiteralSpec {
+	literals := make([]value.LiteralSpec, size)
 	for i := range literals {
-		literals[i] = valuepkg.LiteralSpec{Lexical: kind.literal(i), Type: valuepkg.NoType}
+		literals[i] = value.LiteralSpec{Lexical: kind.literal(i), Type: value.NoType}
 	}
 	return literals
 }
@@ -45,14 +45,14 @@ func enumerationValueLiterals(kind enumerationValueKind, size int) []valuepkg.Li
 // enumerationValueProgram builds a chain of steps restrictions that each
 // enumerate the same literals; every step after the first validates each
 // literal against its base's group at construction.
-func enumerationValueProgram(tb testing.TB, kind enumerationValueKind, size, steps int) (*valuepkg.Program, valuepkg.TypeID) {
+func enumerationValueProgram(tb testing.TB, kind enumerationValueKind, size, steps int) (*value.Program, value.TypeID) {
 	tb.Helper()
 	builtin, ok := builtinTypeID(kind.base)
 	if !ok {
 		tb.Fatalf("builtinTypeID(%q) missing", kind.base)
 	}
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	complete := func(spec valuepkg.TypeSpec) valuepkg.TypeID {
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	complete := func(spec value.TypeSpec) value.TypeID {
 		id, err := builder.Reserve()
 		if err != nil {
 			tb.Fatalf("Reserve() error = %v", err)
@@ -62,16 +62,16 @@ func enumerationValueProgram(tb testing.TB, kind enumerationValueKind, size, ste
 		}
 		return id
 	}
-	base := valuepkg.TypeSpec{Base: builtin, ListItem: valuepkg.NoType}
+	base := value.TypeSpec{Base: builtin, ListItem: value.NoType}
 	if kind.list {
-		base = valuepkg.TypeSpec{
-			ListItem: builtin, Base: valuepkg.NoType,
+		base = value.TypeSpec{
+			ListItem: builtin, Base: value.NoType,
 		}
-		base = valuepkg.TypeSpec{Base: complete(base), ListItem: valuepkg.NoType}
+		base = value.TypeSpec{Base: complete(base), ListItem: value.NoType}
 	}
 	literals := enumerationValueLiterals(kind, size)
 	restricted := base
-	restricted.Facets = valuepkg.FacetSpec{Enumeration: literals}
+	restricted.Facets = value.FacetSpec{Enumeration: literals}
 	id := complete(restricted)
 	for range steps - 1 {
 		restricted.Base = id
@@ -101,8 +101,8 @@ func BenchmarkEnumerationValueKindValidation(b *testing.B) {
 				b.Run(fmt.Sprintf("%s/n_%d/%s", kind.name, size, position), func(b *testing.B) {
 					b.ReportAllocs()
 					for b.Loop() {
-						_, err := program.ValidateBytes(id, raw, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, valuepkg.ErrFacet)) {
+						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", raw, err, wantFacet)
 						}
 					}
@@ -131,30 +131,30 @@ func BenchmarkEnumerationValueKindDerivedCompile(b *testing.B) {
 // key exceeds the runtime's 32-byte string-conversion buffer.
 func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
 	const namespace = "urn:example:enumeration:long-namespace:0123456"
-	resolver := valuepkg.Resolver{QName: func(lexical string) (valuepkg.ExpandedName, bool) {
+	resolver := value.Resolver{QName: func(lexical string) (value.ExpandedName, bool) {
 		prefix, local, ok := strings.Cut(lexical, ":")
 		if !ok || prefix != "a" {
-			return valuepkg.ExpandedName{}, false
+			return value.ExpandedName{}, false
 		}
-		return valuepkg.ExpandedName{Namespace: namespace, Local: local}, true
+		return value.ExpandedName{Namespace: namespace, Local: local}, true
 	}}
 	builtin, ok := builtinTypeID("QName")
 	if !ok {
 		b.Fatal(`builtinTypeID("QName") missing`)
 	}
 	for _, size := range []int{16, 2048} {
-		literals := make([]valuepkg.LiteralSpec, size)
+		literals := make([]value.LiteralSpec, size)
 		for i := range literals {
-			literals[i] = valuepkg.LiteralSpec{Lexical: fmt.Sprintf("a:l%d", i), Type: valuepkg.NoType, Resolver: resolver}
+			literals[i] = value.LiteralSpec{Lexical: fmt.Sprintf("a:l%d", i), Type: value.NoType, Resolver: resolver}
 		}
-		builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+		builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 		id, err := builder.Reserve()
 		if err != nil {
 			b.Fatalf("Reserve() error = %v", err)
 		}
-		if err = builder.Complete(id, valuepkg.TypeSpec{
-			Base: builtin, ListItem: valuepkg.NoType,
-			Facets: valuepkg.FacetSpec{Enumeration: literals},
+		if err = builder.Complete(id, value.TypeSpec{
+			Base: builtin, ListItem: value.NoType,
+			Facets: value.FacetSpec{Enumeration: literals},
 		}); err != nil {
 			b.Fatalf("QName n=%d: %v", size, err)
 		}
@@ -166,7 +166,7 @@ func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
 		b.Run(fmt.Sprintf("n_%d/last", size), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := program.Validate(id, input, resolver, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+				if _, err := program.Validate(id, input, resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
 					b.Fatalf("Validate(%q) error = %v", input, err)
 				}
 			}

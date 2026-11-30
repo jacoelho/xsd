@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -72,11 +72,11 @@ func TestPublishedSchemaValidatesEveryTypeAgainstItsOwnModel(t *testing.T) {
 	t.Parallel()
 
 	build := mutableSchemaBuild(t, enteredModelsSchema)
-	roots := make(map[xsdSchema.ContentModelID]bool, len(build.ComplexTypes))
+	roots := make(map[schema.ContentModelID]bool, len(build.ComplexTypes))
 	for i := range build.ComplexTypes {
 		roots[build.ComplexTypes[i].Content] = true
 	}
-	userRoot := func(name string) xsdSchema.ContentModelID {
+	userRoot := func(name string) schema.ContentModelID {
 		typ, ok := build.GlobalTypes[mustQName(t, &build.Names, name)].Complex()
 		if !ok {
 			t.Fatalf("%s is not a complex type", name)
@@ -86,15 +86,15 @@ func TestPublishedSchemaValidatesEveryTypeAgainstItsOwnModel(t *testing.T) {
 	// The cases below catch a misdirected root only if published indexes
 	// differ from source IDs, so the shifted types must sit above a dropped
 	// model, and the extension must share its base's model.
-	firstOrphan := xsdSchema.NoContentModel
+	firstOrphan := schema.NoContentModel
 	for id := range build.Models {
-		if !roots[xsdSchema.ContentModelID(id)] {
-			firstOrphan = xsdSchema.ContentModelID(id)
+		if !roots[schema.ContentModelID(id)] {
+			firstOrphan = schema.ContentModelID(id)
 			break
 		}
 	}
 	for _, name := range []string{"T2", "T3", "T4"} {
-		if root := userRoot(name); firstOrphan == xsdSchema.NoContentModel || root < firstOrphan {
+		if root := userRoot(name); firstOrphan == schema.NoContentModel || root < firstOrphan {
 			t.Fatalf("fixture: %s root %d is not above a dropped model (first dropped %d)", name, root, firstOrphan)
 		}
 	}
@@ -168,7 +168,7 @@ func TestCompileAppliesStateLimitOnlyToComplexTypeContent(t *testing.T) {
 		text := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + repeat + `
   <xs:element name="r"><xs:complexType>` + content + `</xs:complexType></xs:element>
 </xs:schema>`
-		_, err := compileSources(xsdSchema.Options{MaxContentModelStates: 8}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
+		_, err := compileSources(schema.Options{MaxContentModelStates: 8}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
 		return err
 	}
 	if err := compile(`<xs:sequence><xs:element name="a"/></xs:sequence>`); err != nil {

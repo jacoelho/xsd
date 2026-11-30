@@ -4,7 +4,7 @@ import (
 	"io"
 	"sync/atomic"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -15,13 +15,13 @@ import (
 // Rejected: splitting out only the parser's inline buffer for reuse, because
 // the remaining reusable session state would still be allocated per call.
 type SessionPool struct {
-	rt   *xsdSchema.Schema
+	rt   *schema.Schema
 	idle atomic.Pointer[session]
 }
 
 // NewSessionPool creates an automatic validation-session owner for the
 // compiled schema rt.
-func NewSessionPool(rt *xsdSchema.Schema) *SessionPool {
+func NewSessionPool(rt *schema.Schema) *SessionPool {
 	return &SessionPool{rt: rt}
 }
 

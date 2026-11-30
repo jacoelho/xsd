@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -22,8 +22,8 @@ type placementAttributeCase struct {
 
 func compilePlacementAttributeCase(t *testing.T, tc placementAttributeCase) {
 	t.Helper()
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + "\n" + tc.body + "\n</xs:schema>"
-	compiled, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + "\n" + tc.body + "\n</xs:schema>"
+	compiled, err := compileSources(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if tc.wantMsg == "" {
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)

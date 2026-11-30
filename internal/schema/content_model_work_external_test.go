@@ -1,9 +1,9 @@
 package schema_test
 
-import xsdSchema "github.com/jacoelho/xsd/internal/schema"
+import "github.com/jacoelho/xsd/internal/schema"
 
 func unlimitedContentModelWork(int) error { return nil }
 
-func publishSchema(build *xsdSchema.SchemaBuild) (*xsdSchema.Schema, error) {
-	return xsdSchema.PublishSchema(build, unlimitedContentModelWork)
+func publishSchema(build *schema.SchemaBuild) (*schema.Schema, error) {
+	return schema.PublishSchema(build, unlimitedContentModelWork)
 }

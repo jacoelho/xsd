@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 const unreachedValidationSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -64,7 +64,7 @@ const unreachedValidationDeclarations = `<xs:element name="gone" minOccurs="0" m
 // global declaration, so publishing only reached declarations renumbers every
 // live one; the schema without unreached declarations is the oracle.
 func TestUnreachedElementDeclarationsDoNotChangeValidation(t *testing.T) {
-	compile := func(t *testing.T, group, declarations string) *xsdSchema.Schema {
+	compile := func(t *testing.T, group, declarations string) *schema.Schema {
 		t.Helper()
 		return mustCompile(t, fmt.Sprintf(unreachedValidationSchema, group, declarations))
 	}

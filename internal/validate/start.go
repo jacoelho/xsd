@@ -4,8 +4,8 @@ import (
 	"encoding/xml"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -15,17 +15,17 @@ import (
 type namespaceLookup func(string) (string, bool)
 
 // resolveLexicalQName resolves a lexical QName after XML whitespace collapse.
-func resolveLexicalQName(lexical string, lookup namespaceLookup) (xsdValue.ExpandedName, bool) {
+func resolveLexicalQName(lexical string, lookup namespaceLookup) (value.ExpandedName, bool) {
 	v := lex.CollapseXMLWhitespace(lexical)
 	parts, ok := lex.SplitQName(v)
 	if !ok {
-		return xsdValue.ExpandedName{}, false
+		return value.ExpandedName{}, false
 	}
 	uri, ok := lookup(parts.Prefix)
 	if !ok {
-		return xsdValue.ExpandedName{}, false
+		return value.ExpandedName{}, false
 	}
-	return xsdValue.ExpandedName{Namespace: uri, Local: parts.Local}, true
+	return value.ExpandedName{Namespace: uri, Local: parts.Local}, true
 }
 
 type pathSource interface {
@@ -76,7 +76,7 @@ func (ctx startContext) retainPathAtDepth(depth int) retainedPath {
 }
 
 type startDeclaration struct {
-	block    xsdSchema.DerivationMask
+	block    schema.DerivationMask
 	present  bool
 	abstract bool
 	nillable bool
@@ -91,8 +91,8 @@ type assessedNilValue struct {
 type elementEffectiveState struct {
 	declaration startDeclaration
 	nil         assessedNilValue
-	typeID      xsdSchema.TypeID
-	typeInfo    xsdSchema.TypeInfo
+	typeID      schema.TypeID
+	typeInfo    schema.TypeInfo
 }
 
 func (state elementEffectiveState) issue() validationIssue {
@@ -116,7 +116,7 @@ func (state elementEffectiveState) nilled() bool {
 	return state.nil.value && state.declaration.present
 }
 
-func elementEffectiveTypeIssue(typeID xsdSchema.TypeID, info xsdSchema.TypeInfo) validationIssue {
+func elementEffectiveTypeIssue(typeID schema.TypeID, info schema.TypeInfo) validationIssue {
 	if typeID.IsComplex() && info.Abstract {
 		return validationIssue{code: xsderrors.CodeValidationType, message: msgAbstractType}
 	}
@@ -124,17 +124,17 @@ func elementEffectiveTypeIssue(typeID xsdSchema.TypeID, info xsdSchema.TypeInfo)
 }
 
 type xsiTypeOverrideInput struct {
-	declared    xsdSchema.TypeID
-	override    xsdSchema.TypeID
+	declared    schema.TypeID
+	override    schema.TypeID
 	declaration startDeclaration
 	// declaredBlock is the declared type's {prohibited substitutions}; it is
 	// kept apart from the declaration's mask so a rejection names its owner.
-	declaredBlock xsdSchema.DerivationMask
+	declaredBlock schema.DerivationMask
 }
 
 func validateXSITypeOverride(
-	rt *xsdSchema.Schema,
-	scratch *xsdSchema.TypeDerivationScratch,
+	rt *schema.Schema,
+	scratch *schema.TypeDerivationScratch,
 	input xsiTypeOverrideInput,
 ) error {
 	derivation, derived := rt.TypeDerivationWithScratch(input.override, input.declared, scratch)
@@ -148,8 +148,8 @@ func validateXSITypeOverride(
 	// first when both block the same method.
 	for _, method := range [...]struct {
 		name string
-		mask xsdSchema.DerivationMask
-	}{{"extension", xsdSchema.DerivationExtension}, {"restriction", xsdSchema.DerivationRestriction}} {
+		mask schema.DerivationMask
+	}{{"extension", schema.DerivationExtension}, {"restriction", schema.DerivationRestriction}} {
 		if derivation&method.mask == 0 {
 			continue
 		}
@@ -164,20 +164,20 @@ func validateXSITypeOverride(
 }
 
 func resolveXSIType(
-	rt *xsdSchema.Schema,
-	value string,
-	resolve xsdValue.QNameResolver,
-) (xsdSchema.TypeID, error) {
-	name, ok := resolve(value)
+	rt *schema.Schema,
+	lexical string,
+	resolve value.QNameResolver,
+) (schema.TypeID, error) {
+	name, ok := resolve(lexical)
 	if !ok {
-		return xsdSchema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(value), nil)
+		return schema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(lexical), nil)
 	}
 	if q, knownName := rt.LookupQName(name.Namespace, name.Local); knownName {
 		if typ, ok := rt.GlobalType(q); ok {
 			return typ, nil
 		}
 	}
-	return xsdSchema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, unknownXSITypeMessage(value, name), nil)
+	return schema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
 }
 
 // isXSITypeName reports whether name is the xsi:type attribute.
@@ -207,7 +207,7 @@ func xsiStartAttributeFlagsFor(attrs []xmlstream.Attr) xsiStartAttributeFlags {
 }
 
 // parseXSINil parses an xsi:nil attribute value after XML whitespace collapse.
-func parseXSINil(lexical string) (value, valid bool) {
-	parsed, err := xsdValue.ParseBooleanValue(lex.CollapseXMLWhitespace(lexical))
+func parseXSINil(lexical string) (isNil, valid bool) {
+	parsed, err := value.ParseBooleanValue(lex.CollapseXMLWhitespace(lexical))
 	return parsed, err == nil
 }

@@ -1,7 +1,7 @@
 package validate
 
 import (
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -25,11 +25,11 @@ func childFramePolicy(parent *frame) childStartPolicy {
 	return childStartPolicy{}
 }
 
-func childContentPolicy(typ xsdSchema.TypeID, simpleContent xsdSchema.SimpleTypeID, state xsdSchema.ContentState, name xsdSchema.RuntimeName) validationIssue {
+func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID, state schema.ContentState, name schema.RuntimeName) validationIssue {
 	if !typ.IsComplex() {
 		return validationIssue{code: xsderrors.CodeValidationContent, message: msgSimpleTypeChild}
 	}
-	if simpleContent != xsdSchema.NoSimpleType {
+	if simpleContent != schema.NoSimpleType {
 		return validationIssue{code: xsderrors.CodeValidationContent, message: msgSimpleContentChild}
 	}
 	if !state.HasModel() {
@@ -38,6 +38,6 @@ func childContentPolicy(typ xsdSchema.TypeID, simpleContent xsdSchema.SimpleType
 	return validationIssue{}
 }
 
-func contentCompletionRequired(nilled bool, typ xsdSchema.TypeID, content xsdSchema.ContentState) bool {
+func contentCompletionRequired(nilled bool, typ schema.TypeID, content schema.ContentState) bool {
 	return !nilled && typ.IsComplex() && content.HasModel()
 }
