@@ -209,6 +209,14 @@ const (
 	attributeTypeBorrowedText
 )
 
+// The conversion compiles only while value.InputRequirements has exactly the
+// fields newAttributeTypeFacts packs and DeclaredAttributeUse.InputRequirements
+// unpacks, so a requirement added there fails this build instead of reading
+// false for every declared attribute.
+var _ = struct {
+	NeedsQName, DocumentIdentity, CarriesID, UnconstrainedString, LexicalCanonical, BorrowedText bool
+}(value.InputRequirements{})
+
 func newAttributeTypeFacts(input value.InputRequirements, unavailable bool) attributeTypeFacts {
 	var facts attributeTypeFacts
 	for _, fact := range [...]struct {
