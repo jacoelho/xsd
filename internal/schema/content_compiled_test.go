@@ -610,7 +610,7 @@ func TestContentTransitionRejectsNonMatchKinds(t *testing.T) {
 
 	state := ContentState{model: 1, present: true}
 	transition := newContentTransition(state, state, contentMatch{})
-	if transition.IsPlanned() {
+	if transition != (ContentTransition{}) {
 		t.Fatal("newContentTransition(zero) planned a transition")
 	}
 	kind, element := transition.Match()

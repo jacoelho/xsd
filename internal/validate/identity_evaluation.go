@@ -119,8 +119,7 @@ func newIdentityDispatchState(index xsdSchema.IdentityDispatchRead) identityDisp
 //
 // Rejected: a generic event-sink or matcher/evaluator interface, because there
 // is one evaluator and one validation caller; it would hide the required
-// transaction and element-lifecycle sequencing without creating a
-// substitution boundary.
+// element-lifecycle sequencing without creating a substitution boundary.
 type identityEvaluation struct {
 	identityState
 
@@ -144,7 +143,7 @@ type identityEvaluation struct {
 	documentIdentityActive bool
 }
 
-func newIdentityEvaluation(rt *xsdSchema.Schema, limits identityLimits) identityEvaluation {
+func newIdentityEvaluation(rt *xsdSchema.Schema) identityEvaluation {
 	dispatch := xsdSchema.IdentityDispatchRead{}
 	if rt != nil {
 		dispatch = rt.IdentityDispatch()
@@ -152,7 +151,6 @@ func newIdentityEvaluation(rt *xsdSchema.Schema, limits identityLimits) identity
 	return identityEvaluation{
 		rt:                 rt,
 		dispatch:           newIdentityDispatchState(dispatch),
-		limits:             limits,
 		constraintsEnabled: rt.HasIdentityConstraints(),
 	}
 }
@@ -566,105 +564,6 @@ func (e *identityEvaluation) active() bool {
 	return e != nil && (e.constraintsEnabled || e.documentIdentityActive)
 }
 
-func (e *identityEvaluation) beginStart() error {
-	if e.startJournal.active {
-		return xsderrors.InternalInvariant("identity start transaction already active", nil)
-	}
-	if e.targetPhase != identityTargetInactive {
-		return xsderrors.InternalInvariant("identity value target remains active at element start", nil)
-	}
-	j := &e.startJournal
-	if !e.constraintsEnabled && !e.documentIdentityActive {
-		// A dormant document has no identity stack or mutable identity state.
-		// Keep only the activation bit so a first ID/IDREF record can still be
-		// rolled back if the enclosing XML start fails fatally. The previous
-		// transaction already cleared the retained undo buffers.
-		j.identityStartCheckpoint = identityStartCheckpoint{active: true}
-		return nil
-	}
-	clear(j.addedIDs)
-	clear(j.fieldUndos)
-	clear(j.scopeUndos)
-	j.addedIDs = j.addedIDs[:0]
-	j.fieldUndos = j.fieldUndos[:0]
-	j.scopeUndos = j.scopeUndos[:0]
-	j.identityStartCheckpoint = identityStartCheckpoint{
-		active:                 true,
-		documentIdentityActive: e.documentIdentityActive,
-		pathLen:                len(e.path),
-		elementsLen:            len(e.elements),
-		idrefsLen:              len(e.idrefs),
-		scopesLen:              len(e.scopes),
-		selectionsLen:          len(e.selections),
-		fieldValuesLen:         len(e.fieldValues),
-		entries:                e.entries,
-		nextNodeID:             e.nextNodeID,
-	}
-	return nil
-}
-
-func (e *identityEvaluation) validateStartCommit() error {
-	if !e.startJournal.active {
-		return xsderrors.InternalInvariant("identity start transaction is not active", nil)
-	}
-	if e.targetPhase != identityTargetInactive {
-		return xsderrors.InternalInvariant("identity value target remains active at start commit", nil)
-	}
-	return nil
-}
-
-func (e *identityEvaluation) commitStart() {
-	e.clearStartJournal()
-}
-
-func (e *identityEvaluation) abortStart() {
-	j := &e.startJournal
-	if !j.active {
-		return
-	}
-	for _, undo := range slices.Backward(j.fieldUndos) {
-		e.fieldValues[undo.index] = undo.value
-	}
-	for _, undo := range slices.Backward(j.scopeUndos) {
-		e.scopes[undo.index].invalid = undo.invalid
-	}
-	for _, id := range j.addedIDs {
-		delete(e.ids, id)
-	}
-	clear(e.idrefs[j.idrefsLen:])
-	e.idrefs = e.idrefs[:j.idrefsLen]
-	for index := len(e.scopes) - 1; index >= j.scopesLen; index-- {
-		e.unregisterIdentityScope(index, e.scopes[index].constraints)
-	}
-	clear(e.scopes[j.scopesLen:])
-	e.scopes = e.scopes[:j.scopesLen]
-	clear(e.selections[j.selectionsLen:])
-	e.selections = e.selections[:j.selectionsLen]
-	clear(e.fieldValues[j.fieldValuesLen:])
-	e.fieldValues = e.fieldValues[:j.fieldValuesLen]
-	clear(e.path[j.pathLen:])
-	e.path = e.path[:j.pathLen]
-	clear(e.elements[j.elementsLen:])
-	e.elements = e.elements[:j.elementsLen]
-	e.entries = j.entries
-	e.nextNodeID = j.nextNodeID
-	e.documentIdentityActive = j.documentIdentityActive
-	e.releaseTarget()
-	e.generation++
-	e.clearStartJournal()
-}
-
-func (e *identityEvaluation) clearStartJournal() {
-	j := &e.startJournal
-	clear(j.addedIDs)
-	clear(j.fieldUndos)
-	clear(j.scopeUndos)
-	j.addedIDs = j.addedIDs[:0]
-	j.fieldUndos = j.fieldUndos[:0]
-	j.scopeUndos = j.scopeUndos[:0]
-	j.identityStartCheckpoint = identityStartCheckpoint{}
-}
-
 func (e *identityEvaluation) startElement(in identityElementStart) error {
 	if e.targetPhase != identityTargetInactive {
 		return xsderrors.InternalInvariant("identity value target remains active at element start", nil)
@@ -689,7 +588,7 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 		return nil
 	}
 	e.path = append(e.path, in.Name)
-	// Skipped subtrees retain structural depth for end/rollback, but contribute
+	// Skipped subtrees retain structural depth for the element end, but contribute
 	// no identity nodes, scopes, or selector rows; their fields stay absent, so
 	// an assessed ancestor's key still requires complete fields.
 	if in.Mode != elementAssessed {
@@ -878,12 +777,6 @@ func (e *identityEvaluation) activateDocumentIdentity(depth int) error {
 	}
 	if len(e.elements) != 0 {
 		return xsderrors.InternalInvariant("identity activation found a non-empty dormant stack", nil)
-	}
-	if e.startJournal.active {
-		// The checkpoint stores the prior activation state. Keep activation
-		// itself free of the large identity journal so the dormant fast path
-		// pays only this one bit of transactional state.
-		e.startJournal.documentIdentityActive = e.documentIdentityActive
 	}
 	e.elements = append(e.elements, make([]identityElementState, depth)...)
 	e.documentIdentityActive = true
@@ -1099,7 +992,6 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 		e.ids = make(map[string]retainedPath, len(pendingIDs))
 	}
 	for _, canonical := range pendingIDs {
-		e.rememberAddedID(canonical)
 		e.ids[canonical] = path
 	}
 	for _, canonical := range pendingRefs {

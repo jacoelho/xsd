@@ -28,7 +28,7 @@ func TestNextContentQNameBounds(t *testing.T) {
 			st := ContentState{model: 0, present: true}
 			transition, status := rt.NextContent(st, ContentInput{Name: test.input}, &ContentScratch{})
 			if test.want == NoElement {
-				if status != ContentTransitionNoMatch || transition.IsPlanned() {
+				if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
 					t.Fatalf("missing name = %+v/%v, want no match", transition, status)
 				}
 				return
@@ -47,7 +47,7 @@ func TestNextContentQNameBounds(t *testing.T) {
 		lower := contentContractBuild(t, []QName{{Local: 10}, {Local: 11}})
 		runtime := contentContractSchema(lower, testCompiledModelReads(lower.CompiledContent.Models))
 		transition, status := runtime.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 12}}}, &ContentScratch{})
-		if status != ContentTransitionNoMatch || transition.IsPlanned() {
+		if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
 			t.Fatalf("above-span name = %+v/%v, want no match", transition, status)
 		}
 	})

@@ -91,7 +91,7 @@ The principal state machines are deliberately linear or owner-local:
 | Compiler | normalize -> load closed graph -> plan/index -> compile/finalize -> seal | No engine before publication; failed sealing does not consume the retryable build |
 | Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most one idle session; concurrent calls never wait; a panic drops the checked-out session; a zero or nil `Engine` fails with `validation.session` after normalization |
 | Validation session | idle -> guarded document -> semantic or syntax-only processing -> reset -> idle | Overlap, and a zero or nil `Session`, fail with `validation.session` before input; every exit clears document references before releasing the guard |
-| Element start | prepared -> XML/namespace committed -> semantic commit | Fatal failure rolls back every staged owner; semantic stop retains only syntax state needed to finish parsing |
+| Element start | reader frame admitted -> parent content advanced, start assessed -> on the XML stack -> identity and attributes assessed | A failure ends the document and nothing is restored: the session is reset before it validates again. Semantic stop keeps the element on the XML stack to finish parsing |
 | Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure |
 | XML stream | reset -> borrowed token -> advance/invalidate -> EOF/error -> detach | Borrowed bytes never survive advance; only token-boundary EOF is success |
 | Namespace frame | prepare -> commit -> end or abort | The opaque top-frame capability is the sole pop authority |
@@ -703,7 +703,7 @@ Cross-module contracts:
   once, when it is created (`initializeSession`), and resolves the name of
   each element start, and of each attribute it matches against a complex
   type's attribute uses and wildcard, through `Schema.ResolveSymbols` with
-  the symbols the reader returns (`session.runStartTransaction`,
+  the symbols the reader returns (`session.start`,
   `session.validateAttribute`). A session validates against one schema for
   life, so the reader's symbols never outlive it. Every other name (an
   attribute of a simple-type element, XSI attributes, the QName value of
@@ -720,11 +720,11 @@ Cross-module contracts:
   (located on the parent at the child's position). Pre-commit start
   assessment returns unlocated errors that `locatePendingStart` locates on the
   admitted start (`Reader.StartLocation`). It receives the selected mode from
-  `recoverElementStartAssessment` and, through `sessionStartTransaction.fail`,
-  from `runStartTransaction`, so a start renders one path segment before and
-  after commit. The exception is a fatal failure before selection: it renders
+  `recoverElementStartAssessment` and, through `failPendingStart`, from
+  `session.start`, so a start renders one path segment before and after it
+  joins the XML stack. The exception is a fatal failure before selection: it renders
   the lexical segment and ends the document.
-  `sessionStartTransaction.fail` and `validateTokens` locate every remaining
+  `failCommittedStart` and `validateTokens` locate every remaining
   unlocated diagnostic, document-end diagnostics use the reader position, and
   diagnostics are located before they are joined. Every validation or
   unsupported diagnostic produced while reading a document therefore carries a
@@ -1814,7 +1814,7 @@ graph preserves these ownership rules:
   the start name in a session helper around `Schema.ResolveSymbols` is past
   the inlining budget: with it, and with the ring scanned through a helper
   that returned a slot, the benchmark was 2.1% slower than with both
-  written out in `session.runStartTransaction` and
+  written out in `session.start` and
   `nameCache.internSymbol`.
 - The reader's 8-entry ring in front of its spelling map is promoted, after 1024
   ring misses, to a two-way set-associative table of 32 sets indexed by a hash
@@ -1864,7 +1864,7 @@ graph preserves these ownership rules:
 - Containing a failed-selection subtree was rejected: it hid descendant facet,
   identity, and IDREF diagnostics that Xerces reports, and needed a third
   element mode. Lax assessment reuses the anyType and lax-wildcard paths.
-- Scanning every scope index on close, closure callbacks, and a second
+- Scanning every scope index on close, closure callbacks, and a
   registration journal were rejected. The evaluator unwinds its own scope
   declarations directly.
 - A stored self flag on identity paths and a schema-wide list of self selector
@@ -1872,8 +1872,7 @@ graph preserves these ownership rules:
   every self constraint at every start, although a self branch matches only
   where its scope opened.
 - Scanning every active selection's field paths instead of terminal-filtered
-  dispatch was rejected after unrelated field names regressed. A maintained
-  selection index would add membership updates to rollback.
+  dispatch was rejected after unrelated field names regressed.
 - Per-constraint attribute-field depth windows were rejected because they need
   a second, constraint-ordered membership index. Publishing raw step bounds was
   rejected because validation would duplicate the matcher's depth rule.
@@ -1910,8 +1909,14 @@ graph preserves these ownership rules:
   and the library never uses hints.
 - Checking hints before selection was rejected: it checked skip-processed
   content and needed a guessed path mode.
-- Staging the path mode on the start transaction was rejected: assessment can
+- Storing the path mode of a pending start was rejected: assessment can
   replace the start, so the mode is passed at the failure site.
+- Rolling a failed element start back (a checkpoint of the XML stack and
+  retained paths, a journal of identity mutations, the parent's content
+  transition staged until the start succeeded) was rejected: an error from a
+  start ends the document and the session is reset before it validates again,
+  so nothing read the restored state, while every start paid for the
+  checkpoint and every new piece of document state had to join it.
 - Per-value heap staging and post-hoc limit checks for ID/IDREF batches were
   rejected: they created garbage per value and could exceed the identity budget
   before failing.
@@ -1920,10 +1925,10 @@ graph preserves these ownership rules:
   three independent ceilings.
 - Eager path strings, per-element path nodes, chunked encodings, and global
   interners were rejected because they copied shared prefixes or namespaces per
-  fact, or added rollback-sensitive document-wide state. An identity-owned path
+  fact, or added document-wide state. An identity-owned path
   arena or separate path limit would add a competing writer or public policy
   dimension. Equal consecutive siblings share one path node through a slot on
-  their parent's frame, not a document-wide index, so rollback clears it with
+  their parent's frame, not a document-wide index, so a pop clears it with
   the frame. Retained paths hold only a node reference; the store pointer they
   carried cost 8 bytes per ID, IDREF, and identity fact, and diagnostics
   receive the document explicitly. Together these cut the live heap at 99% of

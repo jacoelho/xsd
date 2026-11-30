@@ -81,7 +81,7 @@ func (s *session) validateAttribute(ctx startContext, set xsdSchema.AttributeUse
 		}
 		return err
 	}
-	// Resolved here, as in runStartTransaction: a helper would not inline.
+	// Resolved here, as in session.start: a helper would not inline.
 	namespace, local := s.reader.AttrSymbols(attr)
 	rn := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local)
 	handled, err = s.validateDeclaredAttribute(ctx, set, seen, rn, attr)

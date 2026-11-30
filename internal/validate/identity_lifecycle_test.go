@@ -11,7 +11,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestIdentityScopeDispatchIndexUnregistersNestedReuseAndAbortedStart(t *testing.T) {
+func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	t.Parallel()
 
 	// ".//." is dispatched through activeByConstraint and matches the scope
@@ -71,22 +71,6 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuseAndAbortedStart(t *test
 	evaluation.path = evaluation.path[:1]
 	requireHits("after reused close", 1, 0)
 	requireRegistrations("after reused close", 1)
-
-	if err := evaluation.beginStart(); err != nil {
-		t.Fatalf("beginStart(aborted scope): %v", err)
-	}
-	evaluation.scopes = append(evaluation.scopes, identityScope{depth: 2, constraints: constraints})
-	if err := evaluation.registerIdentityScope(1); err != nil {
-		t.Fatalf("register aborted scope: %v", err)
-	}
-	evaluation.path = []xsdSchema.RuntimeName{rootName, rootName}
-	requireHits("aborted scope registration", 2, 0, 1)
-	evaluation.abortStart()
-	if len(evaluation.scopes) != 1 {
-		t.Fatalf("scopes after abort = %d, want parent only", len(evaluation.scopes))
-	}
-	requireHits("after abort", 1, 0)
-	requireRegistrations("after abort", 1)
 
 	// A failed keyref report leaves the scope registered and dispatchable. The
 	// next close, after recovery accepts the report, removes that scope.
@@ -158,53 +142,6 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuseAndAbortedStart(t *test
 	parent.refs = []identityTupleRef{{refer: constraint, key: "conflict"}, {refer: constraint, key: "kept"}}
 	if err := validateIdentityScopeRefs(nil, parent, identityTestPaths, failIdentityReport(t)); err != nil {
 		t.Fatalf("parent references after completed-child removal: %v", err)
-	}
-}
-
-func TestIdentityInheritedFramesPreserveScopeAllowanceAfterStartAbort(t *testing.T) {
-	t.Parallel()
-
-	fixture := startedIdentityEvaluationForTest(t)
-	evaluation := fixture.evaluation
-	constraint := evaluation.selections[0].constraint
-	constraints := evaluation.scopes[0].constraints
-	child := identityScope{depth: 3}
-	if err := evaluation.publishIdentityKey(identityTestContext("/root/wrap/row", 1, 1), nil, &child, identitySelection{constraint: constraint, node: 10}, "kept", identityLimits{}); err != nil {
-		t.Fatal(err)
-	}
-	evaluation.scopes = append(evaluation.scopes, child)
-	if _, err := evaluation.closeScopes(3, identityTestPaths, failIdentityReport(t)); err != nil {
-		t.Fatal(err)
-	}
-	if err := evaluation.beginStart(); err != nil {
-		t.Fatal(err)
-	}
-	ctx := identityTestContext("/root/wrap/child", 1, 1)
-	if err := evaluation.startScope(ctx, constraints, 3, 2); err != nil {
-		t.Fatalf("inherited frame consumed declared-scope allowance: %v", err)
-	}
-	if err := evaluation.registerIdentityScope(len(evaluation.scopes) - 1); err != nil {
-		t.Fatal(err)
-	}
-	evaluation.abortStart()
-	if err := evaluation.startScope(ctx, constraints, 3, 1); err == nil {
-		t.Fatal("start abort lost the active declared scope from the allowance")
-	} else {
-		expectXSDCode(t, err, xsderrors.CodeValidationLimit)
-	}
-	if err := evaluation.startScope(ctx, constraints, 3, 2); err != nil {
-		t.Fatalf("start abort retained a declared-scope charge: %v", err)
-	}
-	if _, err := evaluation.closeScopes(3, identityTestPaths, failIdentityReport(t)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := evaluation.closeScopes(2, identityTestPaths, failIdentityReport(t)); err != nil {
-		t.Fatal(err)
-	}
-	parent := &evaluation.scopes[0]
-	parent.refs = []identityTupleRef{{refer: constraint, key: "kept"}}
-	if err := validateIdentityScopeRefs(nil, parent, identityTestPaths, failIdentityReport(t)); err != nil {
-		t.Fatalf("start abort lost inherited rows: %v", err)
 	}
 }
 

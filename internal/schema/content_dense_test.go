@@ -72,7 +72,7 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 			transition, status := rt.NextContent(st, ContentInput{Name: test.input}, &ContentScratch{})
 			kind, element := transition.Match()
 			if test.want == NoElement {
-				if status != ContentTransitionNoMatch || transition.IsPlanned() {
+				if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
 					t.Fatalf("missing QName = %+v/%v, want no match", transition, status)
 				}
 				return
@@ -109,7 +109,7 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	}
 	before := st
 	transition, status = rt.NextContent(st, input, &ContentScratch{})
-	if status != ContentTransitionNoMatch || transition.IsPlanned() || st != before {
+	if status != ContentTransitionNoMatch || transition != (ContentTransition{}) || st != before {
 		t.Fatalf("exhausted count = %+v/%v, want no match without mutation", st, status)
 	}
 	if rt.CompleteContent(st, &ContentScratch{}) != ContentCompletionComplete {
@@ -203,7 +203,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 				if status != contentTransitionMatched || kind != ContentMatchDeclared || member != 16 {
 					t.Fatalf("substitution = %v/%v/%v, want actual member 16", status, kind, member)
 				}
-			} else if status != ContentTransitionNoMatch || transition.IsPlanned() {
+			} else if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
 				t.Fatalf("excluded substitution = %v/%v/%v", status, kind, member)
 			}
 		})

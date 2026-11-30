@@ -75,7 +75,7 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 		name  QName
 	}{{0, qnames["member"]}, {1, qnames["child"]}} {
 		transition, status := published.NextContent(ContentState{model: excluded.model, present: true}, ContentInput{Name: RuntimeName{known: true, name: excluded.name}}, &ContentScratch{})
-		if status != ContentTransitionNoMatch || transition.IsPlanned() {
+		if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
 			t.Fatalf("NextContent admitted an excluded substitution: %+v/%v", transition, status)
 		}
 	}

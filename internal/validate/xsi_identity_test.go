@@ -210,7 +210,7 @@ func TestCaptureXSIAttributeDropsOnlyConclusiveValueFailures(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			evaluation := newIdentityEvaluation(rt, identityLimits{})
+			evaluation := newIdentityEvaluation(rt)
 			ctx := identityTestContext("/root", 1, 1)
 			if err := evaluation.startElement(identityElementStart{
 				Context: ctx,

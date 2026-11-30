@@ -259,62 +259,6 @@ func TestIdentityEvaluationCanRejectRecordedOrCapturedValue(t *testing.T) {
 	}
 }
 
-func TestIdentityEvaluationStartTransactionRollsBackState(t *testing.T) {
-	t.Parallel()
-
-	fixture := startedIdentityEvaluationForTest(t)
-	evaluation := fixture.evaluation
-	evaluation.maxScopes = len(evaluation.scopes)
-	pathLen := len(evaluation.path)
-	elementLen := len(evaluation.elements)
-	scopeLen := len(evaluation.scopes)
-	selectionLen := len(evaluation.selections)
-	fieldLen := len(evaluation.fieldValues)
-	if err := evaluation.beginStart(); err != nil {
-		t.Fatal(err)
-	}
-	err := evaluation.startElement(identityElementStart{
-		Context: identityTestContext("/root/child", 2, 3),
-		Name:    fixture.elemName,
-		Element: fixture.elemID,
-		Mode:    elementAssessed,
-	})
-	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
-	evaluation.abortStart()
-	if len(evaluation.path) != pathLen || len(evaluation.elements) != elementLen ||
-		len(evaluation.scopes) != scopeLen || len(evaluation.selections) != selectionLen ||
-		len(evaluation.fieldValues) != fieldLen {
-		t.Fatalf("aborted identity start retained state: path=%d elements=%d scopes=%d selections=%d fields=%d",
-			len(evaluation.path), len(evaluation.elements), len(evaluation.scopes), len(evaluation.selections), len(evaluation.fieldValues))
-	}
-}
-
-func TestIdentityEvaluationStartTransactionRestoresPreexistingMutations(t *testing.T) {
-	t.Parallel()
-
-	fixture := startedIdentityEvaluationForTest(t)
-	evaluation := fixture.evaluation
-	evaluation.fieldValues[0] = identityFieldValue{value: "original", state: identityFieldPresent}
-	if err := evaluation.beginStart(); err != nil {
-		t.Fatal(err)
-	}
-	err := evaluation.captureFields(identityTestContext("/root/child", 2, 3), nil,
-		[]identityFieldMatch{{Selection: 0, Field: 0}},
-		identityFieldValue{value: "duplicate", state: identityFieldPresent},
-	)
-	expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
-	if !evaluation.scopes[0].invalid || evaluation.fieldValues[0].state != identityFieldInvalid {
-		t.Fatal("test mutation did not invalidate the pre-existing field and scope")
-	}
-	evaluation.abortStart()
-	if got := evaluation.fieldValues[0]; got != (identityFieldValue{value: "original", state: identityFieldPresent}) {
-		t.Fatalf("abort restored field = %+v, want original present value", got)
-	}
-	if evaluation.scopes[0].invalid {
-		t.Fatal("abort retained pre-existing scope invalidation")
-	}
-}
-
 func TestIdentityEvaluationRecordsIDBatchAtomically(t *testing.T) {
 	t.Parallel()
 
@@ -383,7 +327,7 @@ func startedIdentityEvaluationWithSelectorForTest(t *testing.T, selector string)
 	t.Helper()
 
 	fixture := compiledIdentityRuntimeWithSelectorForTest(t, selector)
-	evaluation := newIdentityEvaluation(fixture.rt, identityLimits{})
+	evaluation := newIdentityEvaluation(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
 		Context: identityTestContext("/root", 1, 1),
 		Name:    fixture.elemName,
@@ -418,7 +362,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
     <xs:key name="idKey"><xs:selector xpath="row"/><xs:field xpath="@id"/></xs:key>
   </xs:element>
 </xs:schema>`)
-	evaluation := newIdentityEvaluation(rt, identityLimits{})
+	evaluation := newIdentityEvaluation(rt)
 	startIdentityRetryElement(t, identityTestContext("/root", 1, 1), &evaluation, "root")
 
 	first := identityTestContext("/root/row[1]", 2, 1)

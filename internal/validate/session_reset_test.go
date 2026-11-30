@@ -478,3 +478,46 @@ func assertSessionDocumentStateReset(t *testing.T, s *session) {
 		}
 	}
 }
+
+func TestFatalStartAfterRecordingAnIDLeavesNothingForTheNextDocument(t *testing.T) {
+	t.Parallel()
+
+	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType><xs:sequence><xs:element name="child" maxOccurs="unbounded">
+      <xs:complexType>
+        <xs:attribute name="id" type="xs:ID"/>
+        <xs:attribute name="ref" type="xs:IDREF"/>
+      </xs:complexType>
+    </xs:element></xs:sequence></xs:complexType>
+  </xs:element>
+</xs:schema>`)
+	opts := Options{MaxIdentityEntries: 1}
+	const failing = "<root>\n  <child id=\"one\" ref=\"one\"/>\n</root>"
+	const reusing = `<root><child id="one"/></root>`
+	session, err := newSessionForTest(rt, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := NewSessionPool(rt)
+	for name, validate := range map[string]func(string) error{
+		"session": func(doc string) error { return session.Validate(strings.NewReader(doc)) },
+		"pool":    func(doc string) error { return pool.Validate(strings.NewReader(doc), opts) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			err := validate(failing)
+			leaves := xsderrors.Flatten(err)
+			if len(leaves) != 1 {
+				t.Fatalf("diagnostics = %v, want one", leaves)
+			}
+			diagnostic, ok := errors.AsType[*xsderrors.Error](leaves[0])
+			if !ok || diagnostic.Code() != xsderrors.CodeValidationLimit || diagnostic.Path() != "/root/child" || diagnostic.Line() != 2 || diagnostic.Column() != 3 {
+				t.Fatalf("diagnostic = %v, want validation.limit at /root/child 2:3", err)
+			}
+			if err := validate(reusing); err != nil {
+				t.Fatalf("document reusing the ID after the failed one: %v", err)
+			}
+		})
+	}
+}
