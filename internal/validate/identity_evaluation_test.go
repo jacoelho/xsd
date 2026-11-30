@@ -76,17 +76,7 @@ func TestIdentitySelectorDescendantSelfBranchUsesBroadDispatch(t *testing.T) {
 	}
 }
 
-func TestIdentityEvaluationRejectsUnfinishedAssessment(t *testing.T) {
-	t.Parallel()
-
-	var evaluation identityEvaluation
-	for _, assessment := range []identityElementAssessment{identityElementAssessmentUnknown, identityElementAssessment(99)} {
-		_, err := evaluation.finishAncestorIdentitySelections(ancestorIdentityFinish{assessment: assessment}, failIdentityReport(t))
-		expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
-	}
-}
-
-func TestIdentityEvaluationCommitsValueAndClosesElement(t *testing.T) {
+func TestIdentityEvaluationAssessesValueAndClosesElement(t *testing.T) {
 	t.Parallel()
 
 	fixture := startedIdentityEvaluationForTest(t)
@@ -96,32 +86,21 @@ func TestIdentityEvaluationCommitsValueAndClosesElement(t *testing.T) {
 		t.Fatalf("prepareElementValue() error = %v", err)
 	}
 	ctx := identityTestContext("/root", 2, 3)
-	err = evaluation.recordValue(ctx, target, identityValueForTest(t, "string", "root-key", value.NeedIdentity))
-	if err != nil {
-		t.Fatalf("recordValue() error = %v", err)
+	rootKey := identityValueForTest(t, "string", "root-key", value.NeedIdentity)
+	if err = evaluation.assessValue(ctx, target, rootKey, nil); err != nil {
+		t.Fatalf("assessValue() error = %v", err)
 	}
-	err = evaluation.captureValue(ctx, target)
-	if err != nil {
-		t.Fatalf("captureValue() error = %v", err)
-	}
-	err = evaluation.commitValue(target)
-	if err != nil {
-		t.Fatalf("commitValue() error = %v", err)
-	}
-	result, err := evaluation.endElement(identityElementEnd{Context: ctx, Element: fixture.elemID, Mode: elementAssessed, ContentCaptured: true}, failIdentityReport(t))
+	err = evaluation.endElement(identityElementEnd{Context: ctx, Element: fixture.elemID, Mode: elementAssessed, ContentCaptured: true}, failIdentityReport(t))
 	if err != nil {
 		t.Fatalf("endElement() error = %v", err)
-	}
-	if result.AssessmentInvalid {
-		t.Fatal("endElement() invalidated a valid identity scope")
 	}
 	if len(evaluation.path) != 0 || len(evaluation.scopes) != 0 || len(evaluation.selections) != 0 {
 		t.Fatalf("endElement() retained lifecycle state: path=%d scopes=%d selections=%d",
 			len(evaluation.path), len(evaluation.scopes), len(evaluation.selections))
 	}
-	err = evaluation.commitValue(target)
+	err = evaluation.assessValue(ctx, target, rootKey, nil)
 	if err == nil {
-		t.Fatal("commitValue() accepted a stale target")
+		t.Fatal("assessValue() accepted a stale target")
 	} else {
 		expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 	}
@@ -143,7 +122,7 @@ func TestIdentityEvaluationResetInvalidatesBorrowedTarget(t *testing.T) {
 	} else {
 		expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 	}
-	if len(evaluation.path) != 0 || evaluation.targetPhase != identityTargetInactive {
+	if len(evaluation.path) != 0 || evaluation.targetActive {
 		t.Fatal("reset() retained active evaluator lifecycle state")
 	}
 	err = evaluation.startElement(identityElementStart{
@@ -167,31 +146,23 @@ func TestIdentityEvaluationRejectsSecondIDAttributeOnElement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("prepareAttributeValue(first) error = %v", err)
 	}
-	err = evaluation.recordValue(ctx, target, identityValueForTest(t, "ID", "first", value.NeedIdentity))
+	err = evaluation.assessValue(ctx, target, identityValueForTest(t, "ID", "first", value.NeedIdentity), nil)
 	if err != nil {
-		t.Fatalf("recordValue(first) error = %v", err)
-	}
-	err = evaluation.captureValue(ctx, target)
-	if err != nil {
-		t.Fatalf("captureValue(first) error = %v", err)
-	}
-	err = evaluation.commitValue(target)
-	if err != nil {
-		t.Fatalf("commitValue(first) error = %v", err)
+		t.Fatalf("assessValue(first) error = %v", err)
 	}
 
 	target, err = evaluation.prepareAttributeValue(fixture.attrName, 1)
 	if err != nil {
 		t.Fatalf("prepareAttributeValue(second) error = %v", err)
 	}
-	err = evaluation.recordValue(ctx, target, identityValueForTest(t, "ID", "second", value.NeedIdentity))
+	err = evaluation.assessValue(ctx, target, identityValueForTest(t, "ID", "second", value.NeedIdentity), nil)
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, "an element must not have more than one attribute of type xs:ID")
-	if evaluation.targetPhase != identityTargetInactive {
-		t.Fatal("recordValue(second) retained the rejected target")
+	if evaluation.targetActive {
+		t.Fatal("assessValue(second) retained the rejected target")
 	}
 	if _, ok := evaluation.ids["second"]; ok {
-		t.Fatal("recordValue(second) stored the rejected ID")
+		t.Fatal("assessValue(second) stored the rejected ID")
 	}
 }
 
@@ -206,56 +177,18 @@ func TestIdentityEvaluationRejectsSecondIDAfterFirstIDRecordFails(t *testing.T) 
 	if err != nil {
 		t.Fatalf("prepareAttributeValue(first) error = %v", err)
 	}
-	err = evaluation.recordValue(ctx, target, identityValueForTest(t, "ID", "too-long", value.NeedIdentity))
+	err = evaluation.assessValue(ctx, target, identityValueForTest(t, "ID", "too-long", value.NeedIdentity), nil)
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 
 	target, err = evaluation.prepareAttributeValue(fixture.attrName, 1)
 	if err != nil {
 		t.Fatalf("prepareAttributeValue(second) error = %v", err)
 	}
-	err = evaluation.recordValue(ctx, target, identityValueForTest(t, "ID", "x", value.NeedIdentity))
+	err = evaluation.assessValue(ctx, target, identityValueForTest(t, "ID", "x", value.NeedIdentity), nil)
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, "an element must not have more than one attribute of type xs:ID")
 	if _, ok := evaluation.ids["x"]; ok {
-		t.Fatal("recordValue(second) stored the rejected ID")
-	}
-}
-
-func TestIdentityEvaluationCanRejectRecordedOrCapturedValue(t *testing.T) {
-	for _, capture := range []bool{false, true} {
-		name := "recorded"
-		if capture {
-			name = "captured"
-		}
-		t.Run(name, func(t *testing.T) {
-			fixture := startedIdentityEvaluationForTest(t)
-			evaluation := fixture.evaluation
-			ctx := identityTestContext("/root", 2, 3)
-			target, err := evaluation.prepareElementValue(1)
-			if err != nil {
-				t.Fatalf("prepareElementValue() error = %v", err)
-			}
-			err = evaluation.recordValue(ctx, target, identityValueForTest(t, "string", "root-key", value.NeedIdentity))
-			if err != nil {
-				t.Fatalf("recordValue() error = %v", err)
-			}
-			if capture {
-				err = evaluation.captureValue(ctx, target)
-				if err != nil {
-					t.Fatalf("captureValue() error = %v", err)
-				}
-			}
-			err = evaluation.rejectValue(target)
-			if err != nil {
-				t.Fatalf("rejectValue() error = %v", err)
-			}
-			if evaluation.targetPhase != identityTargetInactive {
-				t.Fatal("rejectValue() retained the rejected target")
-			}
-			if evaluation.fieldValues[0].state != identityFieldInvalid {
-				t.Fatal("rejectValue() did not invalidate the matched field")
-			}
-		})
+		t.Fatal("assessValue(second) stored the rejected ID")
 	}
 }
 
@@ -269,7 +202,7 @@ func TestIdentityEvaluationRecordsIDBatchAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = evaluation.recordValue(identityTestContext("/root", 0, 0), target, identityValueForTest(t, "IDREFS", "one two", value.NeedIdentity))
+	err = evaluation.assessValue(identityTestContext("/root", 0, 0), target, identityValueForTest(t, "IDREFS", "one two", value.NeedIdentity), nil)
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 	if len(evaluation.ids) != 0 || evaluation.entries != 0 {
 		t.Fatalf("failed ID batch changed identity state: ids=%v entries=%d", evaluation.ids, evaluation.entries)
@@ -369,7 +302,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	startIdentityRetryElement(t, first, &evaluation, "row")
 	captureIdentityRetryAttribute(t, first, &evaluation, "a", "first-a")
 	captureIdentityRetryAttribute(t, first, &evaluation, "id", "shared-id")
-	if _, err := evaluation.endElement(identityElementEnd{Context: first, Element: rowElementForTest(t, &evaluation), Mode: elementAssessed}, failIdentityReport(t)); err != nil {
+	if err := evaluation.endElement(identityElementEnd{Context: first, Element: rowElementForTest(t, &evaluation), Mode: elementAssessed}, failIdentityReport(t)); err != nil {
 		t.Fatalf("endElement(first row) error = %v", err)
 	}
 
@@ -446,14 +379,8 @@ func captureIdentityRetryAttribute(tb testing.TB, ctx startContext, evaluation *
 	if err != nil {
 		tb.Fatalf("prepareAttributeValue(%q) error = %v", local, err)
 	}
-	if err := evaluation.recordValue(ctx, target, identityValueForTest(tb, "string", lexical, value.NeedIdentity)); err != nil {
-		tb.Fatalf("recordValue(%q) error = %v", local, err)
-	}
-	if err := evaluation.captureValue(ctx, target); err != nil {
-		tb.Fatalf("captureValue(%q) error = %v", local, err)
-	}
-	if err := evaluation.commitValue(target); err != nil {
-		tb.Fatalf("commitValue(%q) error = %v", local, err)
+	if err := evaluation.assessValue(ctx, target, identityValueForTest(tb, "string", lexical, value.NeedIdentity), nil); err != nil {
+		tb.Fatalf("assessValue(%q) error = %v", local, err)
 	}
 }
 

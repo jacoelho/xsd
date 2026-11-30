@@ -17,15 +17,6 @@ const (
 	identityAttributeValue
 )
 
-type identityValuePhase uint8
-
-const (
-	identityTargetInactive identityValuePhase = iota
-	identityTargetPrepared
-	identityTargetRecorded
-	identityTargetCaptured
-)
-
 // attributeFieldName is what attribute field paths match in an attribute
 // name: its QName when the schema knows the name, else its namespace. It
 // carries no rendering text, so field dispatch reads no name table.
@@ -82,18 +73,6 @@ type identityElementEnd struct {
 	AssessmentInvalid bool
 }
 
-type identityElementResult struct {
-	AssessmentInvalid bool
-}
-
-type identityElementAssessment uint8
-
-const (
-	identityElementAssessmentUnknown identityElementAssessment = iota
-	identityElementAssessmentValid
-	identityElementAssessmentInvalid
-)
-
 type identityActiveScope struct {
 	index int
 	order int
@@ -126,14 +105,14 @@ type identityDocument struct {
 	identityState
 
 	activeByConstraint map[schema.IdentityConstraintID][]identityActiveScope
-	targetKey          string
 	path               []schema.RuntimeName
 	attributeScratch   []identityFieldMatch
 	selectorHits       []identitySelectorHit
 	fieldDispatch      identityFieldDispatchScratch
-	targetTextBytes    int
 	targetKind         identityValueKind
-	targetPhase        identityValuePhase
+	// targetActive reports that a prepared target matched fields and has not
+	// been assessed, rejected or captured yet.
+	targetActive bool
 	// seenIDAttribute reports that the attribute pass in progress recorded an
 	// ID-typed attribute (cvc-complex-type 5.1).
 	seenIDAttribute bool
@@ -557,7 +536,7 @@ func (e *identityEvaluation) beginAttributes() {
 }
 
 func (e *identityEvaluation) startElement(in identityElementStart) error {
-	if e.targetPhase != identityTargetInactive {
+	if e.targetActive {
 		return xsderrors.InternalInvariant("identity value target remains active at element start", nil)
 	}
 	switch in.Mode {
@@ -613,7 +592,7 @@ func (e *identityEvaluation) prepareValue(kind identityValueKind, name attribute
 }
 
 func (e *identityEvaluation) prepareFieldValue(kind identityValueKind, name attributeFieldName, depth int) (identityValueTarget, error) {
-	if e.targetPhase != identityTargetInactive {
+	if e.targetActive {
 		return identityValueTarget{}, xsderrors.InternalInvariant("identity value target already active", nil)
 	}
 	if depth <= 0 {
@@ -647,71 +626,48 @@ func (e *identityEvaluation) prepareFieldValue(kind identityValueKind, name attr
 		e.generation++
 	}
 	e.targetKind = kind
-	e.targetKey = ""
-	e.targetTextBytes = 0
-	e.targetPhase = identityTargetPrepared
+	e.targetActive = true
 	target.generation = e.generation
 	target.matched = true
 	return target, nil
 }
 
 // assessValue is the one sequence that takes a value into identity state:
-// record, then fixed check, then capture, then commit. mismatch is the
-// diagnostic of a value that violates its fixed constraint, nil when none
-// applies. A mismatch rejects the target before capture, so the fields the
-// value matched become invalid exactly as for a type-invalid value and later
-// nodes selected by those fields are absorbed, leaving the one diagnostic of
-// the violation. A satisfied value is captured and committed. A value
-// no identity state reads, the common case on the attribute and element hot
+// its IDs and IDREFs are recorded, then the fields target matched either take
+// the value or, on a fixed-value violation, become invalid, and the target is
+// released. mismatch is the diagnostic of a value that violates its fixed
+// constraint, nil when none applies. A mismatch invalidates the matched fields
+// exactly as a type-invalid value does, so later nodes selected by those
+// fields are absorbed, leaving the one diagnostic of the violation. A value no
+// identity state reads, the common case on the attribute and element hot
 // paths, returns before any of these steps.
 func (e *identityEvaluation) assessValue(ctx startContext, target identityValueTarget, v value.Value, mismatch error) error {
-	if mismatch == nil && !target.matched && e.targetPhase == identityTargetInactive && !v.CarriesDocumentIdentity() {
+	if mismatch == nil && !target.matched && !e.targetActive && !v.CarriesDocumentIdentity() {
 		return nil
 	}
-	if err := e.recordValue(ctx, target, v); err != nil {
-		return err
-	}
-	if mismatch != nil {
-		if err := e.rejectValue(target); err != nil {
-			return err
-		}
-		return mismatch
-	}
-	if err := e.captureValue(ctx, target); err != nil {
-		return err
-	}
-	return e.commitValue(target)
-}
-
-func (e *identityEvaluation) recordValue(ctx startContext, target identityValueTarget, v value.Value) error {
-	if !target.matched && e.targetPhase == identityTargetInactive && !v.CarriesDocumentIdentity() {
-		return nil
-	}
-	return e.recordTargetValue(ctx, target, v)
-}
-
-func (e *identityEvaluation) recordTargetValue(ctx startContext, target identityValueTarget, v value.Value) error {
 	if err := e.validateTarget(target); err != nil {
 		return err
-	}
-	if target.matched && e.targetPhase != identityTargetPrepared {
-		return xsderrors.InternalInvariant("identity value target recorded more than once", nil)
 	}
 	if err := e.recordDocumentIdentityValue(ctx, target, v); err != nil {
 		return err
 	}
 	if !target.matched {
-		return nil
+		return mismatch
 	}
 	key, ok := simpleValueIdentityKey(v)
-	if !ok {
-		e.releaseTarget()
-		return xsderrors.InternalInvariant("identity field value references invalid simple type", nil)
+	var err error
+	switch {
+	case !ok:
+		err = xsderrors.InternalInvariant("identity field value references invalid simple type", nil)
+	case mismatch != nil:
+		if err = e.invalidateFields(e.matches); err == nil {
+			err = mismatch
+		}
+	default:
+		err = e.captureFields(ctx, e.rt, e.matches, identityFieldValue{value: key, textBytes: v.IdentityTextBytes(), state: identityFieldPresent})
 	}
-	e.targetKey = key
-	e.targetTextBytes = v.IdentityTextBytes()
-	e.targetPhase = identityTargetRecorded
-	return nil
+	e.releaseTarget()
+	return err
 }
 
 func (e *identityEvaluation) recordDocumentIdentityValue(ctx startContext, target identityValueTarget, v value.Value) error {
@@ -728,44 +684,6 @@ func (e *identityEvaluation) recordDocumentIdentityValue(ctx startContext, targe
 	if err := e.recordIdentityFields(ctx, target.depth, ids, idrefs); err != nil {
 		return e.rejectAfterRecordFailure(target, err)
 	}
-	return nil
-}
-
-func (e *identityEvaluation) captureValue(ctx startContext, target identityValueTarget) error {
-	if err := e.validateTarget(target); err != nil {
-		return err
-	}
-	if !target.matched {
-		return nil
-	}
-	if e.targetPhase == identityTargetPrepared {
-		return xsderrors.InternalInvariant("identity value target captured before recording", nil)
-	}
-	if e.targetPhase == identityTargetCaptured {
-		return xsderrors.InternalInvariant("identity value target captured more than once", nil)
-	}
-	if e.targetPhase != identityTargetRecorded {
-		return xsderrors.InternalInvariant("identity value target is not ready for capture", nil)
-	}
-	if err := e.captureFields(ctx, e.rt, e.matches, identityFieldValue{value: e.targetKey, textBytes: e.targetTextBytes, state: identityFieldPresent}); err != nil {
-		e.releaseTarget()
-		return err
-	}
-	e.targetPhase = identityTargetCaptured
-	return nil
-}
-
-func (e *identityEvaluation) commitValue(target identityValueTarget) error {
-	if err := e.validateTarget(target); err != nil {
-		return err
-	}
-	if !target.matched {
-		return nil
-	}
-	if e.targetPhase != identityTargetCaptured {
-		return xsderrors.InternalInvariant("identity value target committed before capture", nil)
-	}
-	e.releaseTarget()
 	return nil
 }
 
@@ -791,9 +709,6 @@ func (e *identityEvaluation) captureUnknownValue(ctx startContext, target identi
 	if !target.matched {
 		return nil
 	}
-	if e.targetPhase != identityTargetPrepared {
-		return xsderrors.InternalInvariant("unknown identity value target is not ready for capture", nil)
-	}
 	defer e.releaseTarget()
 	return e.captureFields(ctx, e.rt, e.matches, identityFieldValue{state: identityFieldUnknown})
 }
@@ -810,9 +725,6 @@ func (e *identityEvaluation) captureXSIAttribute(
 	}
 	if !target.matched {
 		return nil
-	}
-	if e.targetPhase != identityTargetPrepared {
-		return xsderrors.InternalInvariant("xsi identity value target is not ready for capture", nil)
 	}
 	defer e.releaseTarget()
 	identity, err := xsiAttributeIdentityKey(ctx, e.rt, name, lexical, resolve, eval)
@@ -835,7 +747,7 @@ func (e *identityEvaluation) captureXSIAttribute(
 
 func (e *identityEvaluation) validateTarget(target identityValueTarget) error {
 	if !target.matched {
-		if e.targetPhase != identityTargetInactive {
+		if e.targetActive {
 			return xsderrors.InternalInvariant("inactive identity value target overlaps an active target", nil)
 		}
 		if target.kind != identityElementValue && target.kind != identityAttributeValue {
@@ -843,7 +755,7 @@ func (e *identityEvaluation) validateTarget(target identityValueTarget) error {
 		}
 		return nil
 	}
-	if e.targetPhase == identityTargetInactive || target.generation == 0 || target.generation != e.generation || target.kind != e.targetKind {
+	if !e.targetActive || target.generation == 0 || target.generation != e.generation || target.kind != e.targetKind {
 		return xsderrors.InternalInvariant("identity value target is stale", nil)
 	}
 	return nil
@@ -864,9 +776,7 @@ func (e *identityEvaluation) rejectAfterRecordFailure(target identityValueTarget
 func (e *identityEvaluation) releaseTarget() {
 	e.matches = e.matches[:0]
 	e.targetKind = 0
-	e.targetPhase = identityTargetInactive
-	e.targetKey = ""
-	e.targetTextBytes = 0
+	e.targetActive = false
 }
 
 // recordIdentityFields records the IDs and IDREFs of a value of the element at
@@ -957,80 +867,70 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 
 // endElement finishes identity in a fixed order: selections owned by this
 // element's scope take the current nillable-field markers and finish; the
-// scope closes; scope-local failure folds into the element assessment and
-// invalidates still-pending ancestor-owned fields; then ancestor selections
-// finish.
-func (e *identityEvaluation) endElement(in identityElementEnd, report func(error) error) (identityElementResult, error) {
-	result := identityElementResult{AssessmentInvalid: in.AssessmentInvalid}
-	if e.targetPhase != identityTargetInactive {
-		return result, xsderrors.InternalInvariant("identity value target remains active at element end", nil)
+// scope closes; scope-local failure invalidates still-pending ancestor-owned
+// fields; then ancestor selections finish.
+func (e *identityEvaluation) endElement(in identityElementEnd, report func(error) error) error {
+	if e.targetActive {
+		return xsderrors.InternalInvariant("identity value target remains active at element end", nil)
 	}
 	if !e.constraintsEnabled {
-		return result, nil
+		return nil
 	}
 	if len(e.path) == 0 {
-		return result, xsderrors.InternalInvariant("identity element stack is empty", nil)
+		return xsderrors.InternalInvariant("identity element stack is empty", nil)
 	}
 	defer e.popElement()
 	if in.Mode == elementWildcardSkipped {
-		return result, nil
+		return nil
 	}
 	depth := len(e.path)
 	if err := e.finishCurrentIdentityScope(in, depth, report); err != nil {
-		return result, err
+		return err
 	}
-	invalid, err := e.closeScopes(depth, in.Context.document, report)
+	scopeInvalid, err := e.closeScopes(depth, in.Context.document, report)
 	if err != nil {
-		return result, err
+		return err
 	}
-	assessment := identityElementAssessmentValid
-	if invalid {
-		assessment = identityElementAssessmentInvalid
+	if scopeInvalid {
+		if err := e.invalidateNillableElementFields(in.Element); err != nil {
+			return err
+		}
 	}
-	return e.finishAncestorIdentitySelections(ancestorIdentityFinish{
-		result: result, end: in, depth: depth, assessment: assessment,
-	}, report)
+	return e.finishSelections(in.Context, depth, identitySelectionsOwnedByAncestorScope, report)
 }
 
 func (e *identityEvaluation) finishCurrentIdentityScope(in identityElementEnd, depth int, report func(error) error) error {
 	if err := e.finishElementValue(in, report); err != nil {
 		return err
 	}
-	assessment := identityElementAssessmentValid
+	var err error
 	if in.AssessmentInvalid {
-		assessment = identityElementAssessmentInvalid
+		err = e.invalidateNillableElementFields(in.Element)
+	} else {
+		err = e.markNillableElementKeyFields(in.Element)
 	}
-	if err := e.finishNillableKeyFields(in.Element, assessment); err != nil {
+	if err != nil {
 		return err
 	}
 	return e.finishSelections(in.Context, depth, identitySelectionsOwnedByCurrentScope, report)
 }
 
-type ancestorIdentityFinish struct {
-	end        identityElementEnd
-	depth      int
-	result     identityElementResult
-	assessment identityElementAssessment
+// invalidateNillableElementFields invalidates the fields that selected an
+// element of a nillable declaration whose assessment or scope is invalid.
+func (e *identityEvaluation) invalidateNillableElementFields(element schema.ElementID) error {
+	matches, err := e.nillableElementFieldMatches(element)
+	if err != nil {
+		return err
+	}
+	return e.invalidateFields(matches)
 }
 
-func (e *identityEvaluation) finishAncestorIdentitySelections(in ancestorIdentityFinish, report func(error) error) (identityElementResult, error) {
-	switch in.assessment {
-	case identityElementAssessmentValid:
-	case identityElementAssessmentInvalid:
-		in.result.AssessmentInvalid = true
-		if err := e.finishNillableKeyFields(in.end.Element, identityElementAssessmentInvalid); err != nil {
-			return in.result, err
-		}
-	case identityElementAssessmentUnknown:
-		return in.result, xsderrors.InternalInvariant("identity element assessment is invalid", nil)
-	default:
-		err := xsderrors.InternalInvariant("identity element assessment is invalid", nil)
-		return in.result, err
+func (e *identityEvaluation) markNillableElementKeyFields(element schema.ElementID) error {
+	matches, err := e.nillableElementFieldMatches(element)
+	if err != nil {
+		return err
 	}
-	if err := e.finishSelections(in.end.Context, in.depth, identitySelectionsOwnedByAncestorScope, report); err != nil {
-		return in.result, err
-	}
-	return in.result, nil
+	return e.markNillableKeyFields(e.rt, matches)
 }
 
 func (e *identityEvaluation) finishElementValue(in identityElementEnd, report func(error) error) error {
@@ -1054,28 +954,20 @@ func (e *identityEvaluation) finishElementValue(in identityElementEnd, report fu
 	}
 }
 
-func (e *identityEvaluation) finishNillableKeyFields(element schema.ElementID, assessment identityElementAssessment) error {
+// nillableElementFieldMatches returns the fields that selected the ending
+// element when its declaration is nillable, and none otherwise.
+func (e *identityEvaluation) nillableElementFieldMatches(element schema.ElementID) ([]identityFieldMatch, error) {
 	if element == schema.NoElement {
-		return nil
+		return nil, nil
 	}
 	decl, ok := e.rt.Element(element)
 	if !ok {
-		return xsderrors.InternalInvariant("element declaration metadata is invalid", nil)
+		return nil, xsderrors.InternalInvariant("element declaration metadata is invalid", nil)
 	}
 	if !decl.Nillable {
-		return nil
+		return nil, nil
 	}
-	matches := e.dispatchElementFieldMatches()
-	switch assessment {
-	case identityElementAssessmentValid:
-		return e.markNillableKeyFields(e.rt, matches)
-	case identityElementAssessmentInvalid:
-		return e.invalidateFields(matches)
-	case identityElementAssessmentUnknown:
-		return xsderrors.InternalInvariant("identity element assessment is invalid", nil)
-	default:
-	}
-	return xsderrors.InternalInvariant("identity element assessment is invalid", nil)
+	return e.dispatchElementFieldMatches(), nil
 }
 
 type identitySelectionOwnership uint8

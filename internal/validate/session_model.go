@@ -86,7 +86,7 @@ func (s *session) end(line, col int) error {
 	if errors.Is(stop, errSemanticStop) {
 		stop = nil
 	} else if stop == nil && s.doc.identity.hasConstraints() {
-		result, identityErr := s.doc.identity.endElement(identityElementEnd{
+		stop = s.doc.identity.endElement(identityElementEnd{
 			Context:           s.startContext(line, col),
 			Element:           f.Element,
 			Mode:              f.Mode,
@@ -95,8 +95,6 @@ func (s *session) end(line, col int) error {
 			ContentCaptured:   contentCaptured,
 			AssessmentInvalid: f.AssessmentInvalid,
 		}, s.recover)
-		f.AssessmentInvalid = result.AssessmentInvalid
-		stop = identityErr
 		if errors.Is(stop, errSemanticStop) {
 			stop = nil
 		}

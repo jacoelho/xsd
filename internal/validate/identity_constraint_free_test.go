@@ -25,13 +25,10 @@ func TestIDREFWithoutIdentityConstraintsRunsTheDocumentFinalCheck(t *testing.T) 
 	if err != nil {
 		t.Fatalf("prepareElementValue() error = %v", err)
 	}
-	if err := evaluation.recordValue(identityTestContext("/root", 2, 3), target, identityValueForTest(t, "IDREF", "missing", value.NeedIdentity)); err != nil {
-		t.Fatalf("recordValue() error = %v", err)
+	if err := evaluation.assessValue(identityTestContext("/root", 2, 3), target, identityValueForTest(t, "IDREF", "missing", value.NeedIdentity), nil); err != nil {
+		t.Fatalf("assessValue() error = %v", err)
 	}
-	if err := evaluation.commitValue(target); err != nil {
-		t.Fatalf("commitValue() error = %v", err)
-	}
-	if _, err := evaluation.endElement(identityElementEnd{
+	if err := evaluation.endElement(identityElementEnd{
 		Context:         identityTestContext("/root", 2, 3),
 		ContentCaptured: true,
 	}, failIdentityReport(t)); err != nil {

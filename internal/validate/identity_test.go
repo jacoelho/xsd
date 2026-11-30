@@ -261,7 +261,7 @@ func TestIdentityStateRejectsDuplicateIDWithoutMutating(t *testing.T) {
 	evaluation := identityEvaluation{limits: testIdentityLimits}
 	ctx := identityTestContext("/first", 2, 3)
 	if err := evaluation.recordIdentityFields(ctx, 0, "a", ""); err != nil {
-		t.Fatalf("recordValue(first) error = %v", err)
+		t.Fatalf("recordIdentityFields(first) error = %v", err)
 	}
 	err := evaluation.recordIdentityFields(identityTestContext("/second", 4, 5), 0, "a", "")
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
@@ -293,10 +293,10 @@ func TestIdentityStateResolvesIDREFAgainstLaterID(t *testing.T) {
 
 	evaluation := identityEvaluation{limits: testIdentityLimits}
 	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "a"); err != nil {
-		t.Fatalf("recordValue(IDREF) error = %v", err)
+		t.Fatalf("recordIdentityFields(IDREF) error = %v", err)
 	}
 	if err := evaluation.recordIdentityFields(identityTestContext("/id", 4, 5), 0, "a", ""); err != nil {
-		t.Fatalf("recordValue(ID) error = %v", err)
+		t.Fatalf("recordIdentityFields(ID) error = %v", err)
 	}
 	err := evaluation.endDocument(identityTestPaths, func(err error) error {
 		t.Fatalf("checkIDRefs reported resolved ref: %v", err)
@@ -313,7 +313,7 @@ func TestIdentityStateReportsMissingIDREFAtOriginalLocation(t *testing.T) {
 
 	evaluation := identityEvaluation{limits: testIdentityLimits}
 	if err := evaluation.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "missing"); err != nil {
-		t.Fatalf("recordValue(IDREF) error = %v", err)
+		t.Fatalf("recordIdentityFields(IDREF) error = %v", err)
 	}
 	var got error
 	err := evaluation.endDocument(identityTestPaths, func(err error) error {
@@ -334,13 +334,13 @@ func TestIdentityStateUsesXMLWhitespaceFields(t *testing.T) {
 
 	evaluation := identityEvaluation{limits: testIdentityLimits}
 	if err := evaluation.recordIdentityFields(identityTestContext("/ids", 2, 3), 0, "a\tb\nc", ""); err != nil {
-		t.Fatalf("recordValue(IDs) error = %v", err)
+		t.Fatalf("recordIdentityFields(IDs) error = %v", err)
 	}
 	if len(evaluation.ids) != 3 {
 		t.Fatalf("ids = %d, want 3", len(evaluation.ids))
 	}
 	if err := evaluation.recordIdentityFields(identityTestContext("/refs", 4, 5), 0, "", "a\u00a0b"); err != nil {
-		t.Fatalf("recordValue(IDRefs) error = %v", err)
+		t.Fatalf("recordIdentityFields(IDRefs) error = %v", err)
 	}
 	var got error
 	if err := evaluation.endDocument(identityTestPaths, func(err error) error {
@@ -415,7 +415,7 @@ func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 
 	evaluation := identityEvaluation{limits: identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}}
 	if err := evaluation.recordIdentityFields(identityTestContext("/id", 2, 3), 0, "a", ""); err != nil {
-		t.Fatalf("recordValue(ID) error = %v", err)
+		t.Fatalf("recordIdentityFields(ID) error = %v", err)
 	}
 	err := evaluation.recordIdentityFields(identityTestContext("/ref", 4, 5), 0, "", "b")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
