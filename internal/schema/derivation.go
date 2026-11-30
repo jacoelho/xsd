@@ -337,25 +337,16 @@ func (a *derivationForestAudit) complete(last, node int) {
 
 // AnyTypeID returns the complex type ID of xs:anyType.
 func (r typeDerivationRead) AnyTypeID() ComplexTypeID {
-	if r.index == nil {
-		return 0
-	}
 	return r.index.anyType
 }
 
 // SimpleTypeCount returns the number of simple-type derivation nodes.
 func (r typeDerivationRead) SimpleTypeCount() int {
-	if r.index == nil {
-		return 0
-	}
 	return len(r.index.simpleIn)
 }
 
 // ComplexTypeCount returns the number of complex-type derivation nodes.
 func (r typeDerivationRead) ComplexTypeCount() int {
-	if r.index == nil {
-		return 0
-	}
 	return len(r.index.complexIn)
 }
 
@@ -503,9 +494,6 @@ type TypeDerivationScratch struct {
 
 // Reset clears document-local derivation state while retaining bounded storage.
 func (s *TypeDerivationScratch) Reset(maxRetainedEntries int) {
-	if s == nil {
-		return
-	}
 	if cap(s.unionStack) > maxRetainedEntries {
 		s.unionStack = nil
 	} else {
@@ -534,31 +522,17 @@ func (s *TypeDerivationScratch) bind(owner *typeDerivationIndex) {
 }
 
 func (r typeDerivationRead) derivation(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
-	if scratch != nil {
-		scratch.bind(r.index)
-	}
-	index := r.index
-	if index == nil {
-		return 0, false
-	}
+	scratch.bind(r.index)
 	if derived == base {
 		return 0, true
 	}
 	pair := typeDerivationPair{derived: derived, base: base}
-	if result, ok := lookupTypeDerivationMemo(scratch, pair); ok {
+	if result, ok := scratch.memo[pair]; ok {
 		return result.mask, result.found
 	}
 	mask, found := r.deriveUncached(derived, base, scratch)
 	storeTypeDerivationMemo(scratch, pair, typeDerivationResult{mask: mask, found: found})
 	return mask, found
-}
-
-func lookupTypeDerivationMemo(scratch *TypeDerivationScratch, pair typeDerivationPair) (typeDerivationResult, bool) {
-	if scratch == nil || scratch.memo == nil {
-		return typeDerivationResult{}, false
-	}
-	result, ok := scratch.memo[pair]
-	return result, ok
 }
 
 func (r typeDerivationRead) deriveUncached(
@@ -614,9 +588,6 @@ func storeTypeDerivationMemo(
 	pair typeDerivationPair,
 	result typeDerivationResult,
 ) {
-	if scratch == nil {
-		return
-	}
 	if scratch.memo == nil {
 		scratch.memo = make(map[typeDerivationPair]typeDerivationResult)
 	}
@@ -628,9 +599,6 @@ func storeTypeDerivationMemo(
 
 func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
 	index := r.index
-	if index == nil {
-		return 0, false
-	}
 	if derived == base {
 		return 0, true
 	}
@@ -646,18 +614,11 @@ func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID, scratch
 	if len(unionMembers(index.simpleTypes[base])) == 0 {
 		return 0, false
 	}
-	if scratch == nil {
-		var local TypeDerivationScratch
-		scratch = &local
-	}
 	return r.simpleUnionDerivation(derived, base, scratch)
 }
 
 func (r typeDerivationRead) simpleUnionDerivation(derived, base SimpleTypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
 	index := r.index
-	if index == nil {
-		return 0, false
-	}
 	generation, stack := prepareSimpleUnionDerivationScratch(scratch, len(index.simpleIn), base)
 	defer func() { scratch.unionStack = stack[:0] }()
 	for len(stack) != 0 {
@@ -720,7 +681,7 @@ func (r typeDerivationRead) simpleUnionCandidate(
 
 func (r typeDerivationRead) complexDerivation(derived, base ComplexTypeID) (DerivationMask, bool) {
 	index := r.index
-	if index == nil || !validComplexTypeID(derived, len(index.complexIn)) || !validComplexTypeID(base, len(index.complexIn)) ||
+	if !validComplexTypeID(derived, len(index.complexIn)) || !validComplexTypeID(base, len(index.complexIn)) ||
 		index.complexIn[base] > index.complexIn[derived] || index.complexIn[derived] >= index.complexOut[base] {
 		return 0, false
 	}
@@ -736,7 +697,7 @@ func (r typeDerivationRead) complexDerivation(derived, base ComplexTypeID) (Deri
 
 func (r typeDerivationRead) complexAnyTypeDerivation(derived ComplexTypeID) (DerivationMask, bool) {
 	index := r.index
-	if index == nil || !validComplexTypeID(derived, len(index.complexIn)) || !validComplexTypeID(index.anyType, len(index.complexIn)) {
+	if !validComplexTypeID(derived, len(index.complexIn)) || !validComplexTypeID(index.anyType, len(index.complexIn)) {
 		return 0, false
 	}
 	if derived == index.anyType {

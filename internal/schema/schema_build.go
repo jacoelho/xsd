@@ -7,9 +7,13 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func newSchemaBuild(names nameTable) schemaBuild {
+// newSchemaBuild returns an empty build over names that charges derivation
+// traversals to typeWork and constructs simple types in values.
+func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder) schemaBuild {
 	return schemaBuild{
 		Names:            names,
+		typeWork:         typeWork,
+		valueBuilder:     values,
 		GlobalElements:   make(map[QName]ElementID),
 		GlobalAttributes: make(map[QName]AttributeID, len(builtinXSIAttributes)),
 		GlobalTypes:      make(map[QName]TypeID, builtinGlobalTypeCount()),
@@ -288,7 +292,7 @@ func (c *compiler) addSimpleType(typ simpleType) (SimpleTypeID, error) {
 		return NoSimpleType, err
 	}
 	if id >= value.BuiltinTypeCount {
-		reserved, reserveErr := c.ensureValueBuilder().Reserve()
+		reserved, reserveErr := c.rt.valueBuilder.Reserve()
 		if reserveErr != nil {
 			return NoSimpleType, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", reserveErr)
 		}
@@ -372,7 +376,7 @@ func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
 	if c.missingSimple != NoSimpleType && c.missingSimple >= next {
 		keep = c.missingSimple
 	}
-	builder := c.ensureValueBuilder()
+	builder := c.rt.valueBuilder
 	if err := c.chargeDroppedSimpleTypes(builder, next, keep); err != nil {
 		return err
 	}

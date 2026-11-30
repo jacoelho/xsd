@@ -106,7 +106,7 @@ func (c *compiler) reserveIndexedComponentStorage() error {
 	c.rt.simpleTypeUnavailable = slices.Grow(c.rt.simpleTypeUnavailable, len(c.simpleComponents))
 	// Value capacity counts total nonbuiltin slots, including existing intrinsics.
 	valueTypes := len(c.rt.SimpleTypes) - int(value.BuiltinTypeCount) + len(c.simpleComponents)
-	if err := c.ensureValueBuilder().ReserveCapacity(valueTypes); err != nil {
+	if err := c.rt.valueBuilder.ReserveCapacity(valueTypes); err != nil {
 		return schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", err)
 	}
 	return nil
@@ -254,8 +254,6 @@ func newCompiler(limits Limits) (*compiler, error) {
 	if err != nil {
 		return nil, err
 	}
-	rt := newSchemaBuild(names)
-	rt.valueBuilder = newSchemaValueBuilder(limits)
 	c := &compiler{
 		simpleComponents:         make(map[QName]schemaComponent),
 		complexComponents:        make(map[QName]schemaComponent),
@@ -270,14 +268,13 @@ func newCompiler(limits Limits) (*compiler, error) {
 		compilingAttrGrp:         make(map[QName]bool),
 		compilingModel:           make(map[schemaNodeKey]bool),
 		modelDone:                make(map[schemaNodeKey]compiledModelGroup),
-		rt:                       rt,
 		missingSimple:            NoSimpleType,
 		limits:                   limits,
 		contentWork:              newWorkBudget(contentModelWorkBudget, limits.MaxContentModelAnalysisSteps),
 		dependencyWork:           newWorkBudget(dependencyWorkBudget, math.MaxInt),
 		patterns:                 newSchemaPatterns(limits),
 	}
-	c.rt.typeWork = &c.dependencyWork
+	c.rt = newSchemaBuild(names, &c.dependencyWork, newSchemaValueBuilder(limits))
 	// The builtin components are a fixed set, not admitted from the caller's
 	// sources, so seeding them spends no MaxSchemaDependencySteps work and a
 	// limit failure always has a schema document to locate it.

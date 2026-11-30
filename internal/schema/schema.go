@@ -14,8 +14,7 @@ type schemaBuild struct {
 	GlobalIdentities map[QName]IdentityConstraintID
 	GlobalTypes      map[QName]TypeID
 	// typeWork charges derivation traversals to the compiler's dependency
-	// budget while this mutable build is being compiled or published. A nil
-	// budget is reserved for isolated unit-test fixtures.
+	// budget while this mutable build is being compiled or published.
 	typeWork *workBudget
 	// valueBuilder owns canonical simple-type construction until publication.
 	// It is private compiler state and never escapes as a mutable object.
@@ -201,9 +200,6 @@ type Schema struct {
 }
 
 func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
-	if rt.typeWork == nil {
-		return nil
-	}
 	return rt.typeWork.spend(steps)
 }
 

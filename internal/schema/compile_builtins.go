@@ -49,7 +49,7 @@ func (c *compiler) addBuiltinXSIAttributes() error {
 }
 
 func (c *compiler) addBuiltinSimpleTypes() error {
-	builder := c.ensureValueBuilder()
+	builder := c.rt.valueBuilder
 	for raw := range value.BuiltinTypeCount {
 		if err := c.addBuiltinSimpleType(builder, raw); err != nil {
 			return err

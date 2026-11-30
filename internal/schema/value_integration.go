@@ -81,13 +81,6 @@ func multiplyBounded(a, b uint64) uint64 {
 	return a * b
 }
 
-func (c *compiler) ensureValueBuilder() *value.Builder {
-	if c.rt.valueBuilder == nil {
-		c.rt.valueBuilder = newSchemaValueBuilder(c.limits)
-	}
-	return c.rt.valueBuilder
-}
-
 // schemaValueError is the single translation of value-owned evaluation
 // failures into compile diagnostics. Precedence follows the validate-side
 // model: metadata, then limits (aggregate pattern work, per-literal pattern
@@ -115,7 +108,7 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 	if id < value.BuiltinTypeCount {
 		return nil
 	}
-	if err := c.ensureValueBuilder().Complete(id, spec); err != nil {
+	if err := c.rt.valueBuilder.Complete(id, spec); err != nil {
 		return schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", err)
 	}
 	if _, ok := c.rt.valueBuilder.TypeView(id); !ok {
@@ -133,22 +126,16 @@ func (c *compiler) validateValue(id SimpleTypeID, lexical string, resolve value.
 	if resolve != nil {
 		resolver.QName = recorder.resolveQName
 	}
-	validated, err := c.ensureValueBuilder().Validate(id, lexical, resolver, needs)
+	validated, err := c.rt.valueBuilder.Validate(id, lexical, resolver, needs)
 	return validated, recorder.names, err
 }
 
 // ValueProgram returns the immutable value program used by validation.
 func (rt *Schema) ValueProgram() *value.Program {
-	if rt == nil {
-		return nil
-	}
 	return rt.program.Value
 }
 
 // NotationDeclared reports whether one expanded name is a schema notation.
 func (rt *Schema) NotationDeclared(namespace, local string) bool {
-	if rt == nil {
-		return false
-	}
 	return rt.program.Notations[ExpandedName{Namespace: namespace, Local: local}]
 }

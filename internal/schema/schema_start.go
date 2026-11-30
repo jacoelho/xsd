@@ -129,7 +129,7 @@ func (rt *Schema) Namespace(id namespaceID) string {
 // SimpleTypeUnavailable reports whether id contains an intentionally absent
 // schema subcomponent. ok is false only for invalid published metadata.
 func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
-	if rt == nil || rt.program.Value == nil || !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
+	if !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
 		return false, false
 	}
 	return rt.program.SimpleTypeUnavailable[id], true

@@ -583,6 +583,7 @@ func (f derivationFixture) build() *schemaBuild {
 	return &schemaBuild{
 		SimpleTypes:  simpleTypes,
 		valueBuilder: builder,
+		typeWork:     testDependencyWork(),
 		ComplexTypes: fixtureComplexTypes(f.complex),
 		AnyType:      f.anyType,
 	}

@@ -14,7 +14,7 @@ import (
 func TestSchemaBuildGlobalRegistrationIsAtomic(t *testing.T) {
 	t.Parallel()
 
-	c := compiler{rt: newSchemaBuild(nameTable{})}
+	c := compiler{rt: newTestSchemaBuild(nameTable{})}
 	name := QName{Namespace: 1, Local: 2}
 	decl := elementDecl{Name: name}
 	id, err := c.registerGlobalElement(name, decl)
@@ -29,7 +29,7 @@ func TestSchemaBuildGlobalRegistrationIsAtomic(t *testing.T) {
 func TestSchemaBuildPlaceholderCompletionKeepsStableID(t *testing.T) {
 	t.Parallel()
 
-	c := compiler{rt: newSchemaBuild(nameTable{})}
+	c := compiler{rt: newTestSchemaBuild(nameTable{})}
 	firstName := QName{Local: 1}
 	secondName := QName{Local: 2}
 	first, err := c.addElement(elementDecl{Name: firstName})
@@ -215,7 +215,7 @@ func TestSchemaBuildOwnsNameInterning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt := newSchemaBuild(names)
+	rt := newTestSchemaBuild(names)
 	q, err := rt.internQName("urn:test", "value")
 	if err != nil {
 		t.Fatal(err)

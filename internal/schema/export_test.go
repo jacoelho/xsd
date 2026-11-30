@@ -18,6 +18,16 @@ func compileSources(opts Options, sources []source.Source) (*Schema, error) {
 	return CompileMappedSources(opts, sources, func(src source.Source) source.Source { return src })
 }
 
+// newTestSchemaBuild returns an empty build over names with an unlimited
+// dependency budget and a value builder at the default limits.
+func newTestSchemaBuild(names nameTable) schemaBuild {
+	limits, err := NormalizeOptions(Options{})
+	if err != nil {
+		panic(err)
+	}
+	return newSchemaBuild(names, testDependencyWork(), newSchemaValueBuilder(limits))
+}
+
 // ValidateBuildForTest checks construction invariants without consuming the
 // value builder, so fault-injection tests can validate then mutate a fixture.
 func ValidateBuildForTest(build *schemaBuild) error {

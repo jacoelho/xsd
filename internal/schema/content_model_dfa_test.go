@@ -733,7 +733,7 @@ func compiledModelRuntimeFixture(t *testing.T, kind modelKind) compiledModelFixt
 }
 
 func (f compiledModelFixture) build() *schemaBuild {
-	b := &schemaBuild{Models: fixtureMapSlice(f.models), Wildcards: fixtureMapSlice(f.wildcards), AnyType: f.anyType}
+	b := &schemaBuild{Models: fixtureMapSlice(f.models), Wildcards: fixtureMapSlice(f.wildcards), AnyType: f.anyType, typeWork: testDependencyWork()}
 	for i := range b.Models {
 		if !b.Models[i].NonUnitParticle {
 			b.Models[i].NonUnitParticle = slices.ContainsFunc(b.Models[i].Particles, nonUnitParticle)

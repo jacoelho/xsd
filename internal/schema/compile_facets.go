@@ -161,7 +161,7 @@ func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, bas
 	if state.unavailable {
 		return nil
 	}
-	if err := c.ensureValueBuilder().AdmitBoundLiteral(base, facet.flag, facet.value); err != nil {
+	if err := c.rt.valueBuilder.AdmitBoundLiteral(base, facet.flag, facet.value); err != nil {
 		return withSchemaCompileLocation(child, c.facetValueError(facet.value, err))
 	}
 	setValueBoundFacet(&st.spec.Facets, facet, value.LiteralSpec{Lexical: facet.value, Type: base})

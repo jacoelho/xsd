@@ -11,9 +11,6 @@ import "github.com/jacoelho/xsd/xsderrors"
 // published element IDs, without copying them, and copies the substitution
 // table over published element IDs while sharing its name index with build.
 func publishSchema(build *schemaBuild, work contentModelWork) (*Schema, error) {
-	if build == nil {
-		return nil, xsderrors.InternalInvariant("schema build is nil", nil)
-	}
 	if err := requireContentModelWork(work); err != nil {
 		return nil, untypedFailure(err)
 	}
@@ -40,18 +37,12 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err != nil {
 		return nil, auditError("", err)
 	}
-	if build.valueBuilder == nil {
-		return nil, xsderrors.InternalInvariant("schema build has no value program builder", nil)
-	}
 	if err = validatePublishedSimpleTypes(&program, build); err != nil {
 		return nil, err
 	}
 	valueProgram, err := build.valueBuilder.SealKeeping(build.ReachableSimpleTypes)
 	if err != nil {
 		return nil, auditError("sealing the value program", err)
-	}
-	if valueProgram == nil {
-		return nil, xsderrors.InternalInvariant("value builder returned nil program", nil)
 	}
 	program.Value = valueProgram
 	published := &Schema{program: program}
