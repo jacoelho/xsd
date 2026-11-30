@@ -2015,6 +2015,14 @@ graph preserves these ownership rules:
   copied into its own made `BenchmarkLargePaymentsValidation` 1.5% slower than
   the three separate reads it replaced, where filling the session's record in
   place makes it 3.7% faster.
+- An inlinable test in front of `identityEvaluation.assessValue` was rejected.
+  The test for a value no identity state reads has four terms (no fixed-value
+  mismatch, an unmatched target, no active target, no ID or IDREF in the
+  value); with the call of an outlined body it costs 92 against the compiler's
+  inlining budget of 80, and 77 without the value term, which no shorter test
+  replaces. Moving the test to the six call sites was rejected because each
+  would restate the target protocol. The value pays one call that returns at
+  the test.
 - Containing a failed-selection subtree was rejected: it hid descendant facet,
   identity, and IDREF diagnostics that Xerces reports, and needed a third
   element mode. Lax assessment reuses the anyType and lax-wildcard paths.
