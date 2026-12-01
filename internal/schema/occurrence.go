@@ -89,17 +89,8 @@ func (a *occurrenceAdmission) admitMin(value string) error {
 		return err
 	}
 	a.min, a.hasMin = minimum, true
-	return a.minRangeError()
-}
-
-func (a *occurrenceAdmission) minRangeError() error {
-	switch {
-	case !a.hasMin:
-		return nil
-	case a.scope == occurrenceScopeAllGroup && !allGroupMinAdmitted(a.min.value):
-		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
-	case a.scope == occurrenceScopeAllMember && a.min.value > 1:
-		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
+	if !a.scope.admitsMin(minimum.value) {
+		return a.scope.rangeError()
 	}
 	return nil
 }
@@ -110,19 +101,34 @@ func (a *occurrenceAdmission) admitMax(value string) error {
 		return err
 	}
 	a.max, a.hasMax = lexical, true
-	return a.maxRangeError()
-}
-
-func (a *occurrenceAdmission) maxRangeError() error {
-	switch {
-	case !a.hasMax:
-		return nil
-	case a.scope == occurrenceScopeAllGroup && !allGroupMaxAdmitted(a.max):
-		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
-	case a.scope == occurrenceScopeAllMember && a.max.repeats():
-		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
+	if !a.scope.admitsMax(lexical) {
+		return a.scope.rangeError()
 	}
 	return nil
+}
+
+func (s occurrenceScope) admitsMin(minimum uint64) bool {
+	if s == occurrenceScopeAllGroup {
+		return allGroupMinAdmitted(minimum)
+	}
+	return s != occurrenceScopeAllMember || minimum <= 1
+}
+
+func (s occurrenceScope) admitsMax(maximum maxOccursValue) bool {
+	if s == occurrenceScopeAllGroup {
+		return allGroupMaxAdmitted(maximum)
+	}
+	return s != occurrenceScopeAllMember || !maximum.repeats()
+}
+
+// rangeError is the error of a count outside the xs:all range of s. Range
+// checks run on every particle start tag; building the error here keeps the
+// checks within the inlining budget.
+func (s occurrenceScope) rangeError() error {
+	if s == occurrenceScopeAllGroup {
+		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
+	}
+	return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
 }
 
 // deferred reports whether the start tag leaves its occurrence to
@@ -148,13 +154,9 @@ func (a *occurrenceAdmission) referencesNothing() (bool, error) {
 // xs:all range of minOccurs and of maxOccurs, and then complete.
 func (a *occurrenceAdmission) completeReference(kind modelKind) (occurrence, error) {
 	if kind == modelAll {
-		all := *a
-		all.scope = occurrenceScopeAllGroup
-		if err := all.minRangeError(); err != nil {
-			return occurrence{}, err
-		}
-		if err := all.maxRangeError(); err != nil {
-			return occurrence{}, err
+		all := occurrenceScopeAllGroup
+		if a.hasMin && !all.admitsMin(a.min.value) || a.hasMax && !all.admitsMax(a.max) {
+			return occurrence{}, all.rangeError()
 		}
 	}
 	return a.complete()
@@ -197,19 +199,17 @@ func parseMinOccursLexical(value string) (occurrenceCount, error) {
 
 // occurrenceCount is a finite occurrence count as written. value is exact
 // through uint32; above it value only signals the overflow
-// (parseSchemaNonNegativeInteger) and digits holds the count's decimal digits
-// without sign or leading zeros, so counts of any magnitude compare exactly.
+// (parseSchemaNonNegativeInteger) and less compares the decimal digits of
+// text, the count's trimmed lexical form, so counts of any magnitude compare
+// exactly.
 type occurrenceCount struct {
-	digits string
-	value  uint64
+	text  string
+	value uint64
 }
 
 func parseOccurrenceCount(trimmed string) (occurrenceCount, error) {
 	value, err := parseSchemaNonNegativeInteger(trimmed)
-	if err != nil || value <= maxUint32Value {
-		return occurrenceCount{value: value}, err
-	}
-	return occurrenceCount{value: value, digits: strings.TrimLeft(strings.TrimPrefix(trimmed, "+"), "0")}, nil
+	return occurrenceCount{text: trimmed, value: value}, err
 }
 
 // less reports whether c is a smaller count than d.
@@ -217,10 +217,19 @@ func (c occurrenceCount) less(d occurrenceCount) bool {
 	if c.value <= maxUint32Value || d.value <= maxUint32Value {
 		return c.value < d.value
 	}
-	if len(c.digits) != len(d.digits) {
-		return len(c.digits) < len(d.digits)
+	return c.digitsLess(d)
+}
+
+// digitsLess compares the decimal digits of c and d, without sign or leading
+// zeros. It is apart from less so that counts within uint32 compare without a
+// call.
+func (c occurrenceCount) digitsLess(d occurrenceCount) bool {
+	cd := strings.TrimLeft(strings.TrimPrefix(c.text, "+"), "0")
+	dd := strings.TrimLeft(strings.TrimPrefix(d.text, "+"), "0")
+	if len(cd) != len(dd) {
+		return len(cd) < len(dd)
 	}
-	return c.digits < d.digits
+	return cd < dd
 }
 
 // maxOccursValue is a maximum occurrence: unbounded, or a count.
