@@ -820,7 +820,8 @@ func (g *loadedSchemaGraph) instantiateTargetContexts() error {
 		return err
 	}
 
-	return g.applyTargetContexts(contexts)
+	g.applyTargetContexts(contexts)
+	return nil
 }
 
 func (g *loadedSchemaGraph) seedTargetContexts(contexts *schemaTargetContexts) error {
@@ -920,7 +921,7 @@ func (g *loadedSchemaGraph) propagateTargetContext(contexts *schemaTargetContext
 	return nil
 }
 
-func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) error {
+func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) {
 	baseCount := len(g.documents)
 	var views []schemaSetDocument
 	for i := range baseCount {
@@ -945,7 +946,6 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) e
 		})
 	}
 	g.documents = append(g.documents, views...)
-	return nil
 }
 
 func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {
