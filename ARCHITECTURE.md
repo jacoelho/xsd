@@ -1421,7 +1421,7 @@ graph preserves these ownership rules:
   stays outside the verification contract.
 - The oracle measurement target builds the pinned cross-validator image and
   rewrites `tests/oracles` from it. It needs Docker and stays outside the
-  verification contract. No target builds the image alone:
+  verification contract. No Make target builds the image alone:
   `go run ./tools/oracles/measure -build` owns its recipe and tag, and
   `tools/oracles/run.sh` and the measurement command run that build before
   they run the image.
