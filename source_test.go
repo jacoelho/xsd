@@ -15,9 +15,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-var _ = xsd.Compile
-var _ xsderrors.Code
-
 func TestOpenDefersAndBoundsSchemaReadUntilCompile(t *testing.T) {
 	t.Parallel()
 

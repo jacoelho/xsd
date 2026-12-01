@@ -37,8 +37,14 @@ var (
 	_ func(xsd.CompileOptions, ...xsd.SchemaSource) (*xsd.Engine, error)     = xsd.CompileWithOptions
 	_ func(*xsd.Engine, io.Reader) error                                    = (*xsd.Engine).Validate
 	_ func(*xsd.Engine, io.Reader, xsd.ValidateOptions) error               = (*xsd.Engine).ValidateWithOptions
+	_ func(*xsd.Engine, xsd.ValidateOptions) (*xsd.Session, error)          = (*xsd.Engine).NewSession
 	_ func(*xsd.Session, io.Reader) error                                   = (*xsd.Session).Validate
+	_ func(string) xsd.SchemaSource                                         = xsd.File
+	_ func(string, []byte) xsd.SchemaSource                                 = xsd.Bytes
 	_ func(string, func() (io.ReadCloser, error)) xsd.SchemaSource          = xsd.Open
+	_ func(xsd.SchemaSource, xsd.Resolver) xsd.SchemaSource                 = xsd.SchemaSource.WithResolver
+	_ func(xsd.Resolver, string, string) (xsd.SchemaSource, error)          = xsd.Resolver.ResolveSchema
+	_ func(xsd.ResolverFunc, string, string) (xsd.SchemaSource, error)      = xsd.ResolverFunc.ResolveSchema
 	_ xsd.Resolver                                                          = xsd.ResolverFunc(func(string, string) (xsd.SchemaSource, error) { return xsd.SchemaSource{}, nil })
 	_ func(error) bool                                                       = xsderrors.IsConclusiveValidation
 )

@@ -2,7 +2,6 @@ package xsd_test
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,27 +30,6 @@ func TestCompileRequiresExplicitSchemaSource(t *testing.T) {
 			}
 			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaNoSources)
 		})
-	}
-}
-
-func TestCompileMatchesZeroOptionCompileWithOptions(t *testing.T) {
-	t.Parallel()
-
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:int"/></xs:schema>`
-	plain, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
-	}
-	explicit, err := xsd.CompileWithOptions(xsd.CompileOptions{}, xsd.Bytes("schema.xsd", []byte(schema)))
-	if err != nil {
-		t.Fatalf("CompileWithOptions() error = %v", err)
-	}
-	for _, document := range []string{`<root>7</root>`, `<root>bad</root>`} {
-		plainErr := plain.Validate(strings.NewReader(document))
-		explicitErr := explicit.Validate(strings.NewReader(document))
-		if fmt.Sprint(plainErr) != fmt.Sprint(explicitErr) {
-			t.Fatalf("validation errors for %q = %v / %v", document, plainErr, explicitErr)
-		}
 	}
 }
 

@@ -11,9 +11,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-var _ = xsd.Compile
-var _ xsderrors.Code
-
 func TestNilReadersReturnStructuredErrors(t *testing.T) {
 	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`)))
 	if err != nil {
