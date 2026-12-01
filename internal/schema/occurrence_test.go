@@ -202,38 +202,89 @@ func TestOccurrenceAdmissionOfAllGroupAndMember(t *testing.T) {
 	}
 }
 
-func TestValidateAllModelOccurrence(t *testing.T) {
+func TestOccurrenceOfModelGroupReferenceIsDecidedWithTheReferencedCompositor(t *testing.T) {
 	t.Parallel()
 
+	const (
+		groupText    = "xs:all occurrence must be zero or one"
+		relationText = "maxOccurs is less than minOccurs"
+	)
 	tests := []struct {
 		name     string
-		occurs   occurrence
+		kind     modelKind
+		attrs    occurrenceTag
+		limits   Limits
+		want     occurrence
 		wantCode xsderrors.Code
+		wantText string
 	}{
-		{name: "required", occurs: occurrence{Min: 1, Max: 1}},
-		{name: "optional", occurs: occurrence{Min: 0, Max: 1}},
-		{name: "zero max", occurs: occurrence{}, wantCode: xsderrors.CodeSchemaOccurrence},
-		{name: "min greater than one", occurs: occurrence{Min: 2, Max: 2}, wantCode: xsderrors.CodeSchemaOccurrence},
-		{name: "max greater than one", occurs: occurrence{Min: 0, Max: 2}, wantCode: xsderrors.CodeSchemaOccurrence},
-		{name: "unbounded", occurs: occurrence{Min: 0, Unbounded: true}, wantCode: xsderrors.CodeSchemaOccurrence},
+		{name: "all defaults", kind: modelAll, want: occurrence{Min: 1, Max: 1}},
+		{name: "all optional", kind: modelAll, attrs: occurrenceTag{MinOccurs: "0", HasMinOccurs: true}, want: occurrence{Max: 1}},
+		{name: "all minOccurs two", kind: modelAll, attrs: occurrenceTag{MinOccurs: "2", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs unbounded", kind: modelAll, attrs: occurrenceTag{MaxOccurs: "unbounded", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all minOccurs above uint32", kind: modelAll, attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs above uint32", kind: modelAll, attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs above configured limit", kind: modelAll, attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all range before relation", kind: modelAll, attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "1", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "sequence repeats", kind: modelSequence, attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "unbounded", HasMinOccurs: true, HasMaxOccurs: true}, want: occurrence{Min: 2, Unbounded: true}},
+		{name: "sequence maxOccurs above uint32", kind: modelSequence, attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds uint32 limit"},
+		{name: "choice maxOccurs above configured limit", kind: modelChoice, attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds configured limit"},
+		{name: "sequence relation before cap", kind: modelSequence, attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: relationText},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateAllModelOccurrence(tt.occurs)
+			admission := admitModelGroupReferenceTag(t, tt.attrs, tt.limits)
+			if nothing, err := admission.referencesNothing(); nothing || err != nil {
+				t.Fatalf("referencesNothing() = %t, %v, want false, nil", nothing, err)
+			}
+			got, err := admission.completeReference(tt.kind)
 			if tt.wantCode != "" {
 				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
-				if !strings.Contains(err.Error(), "xs:all occurrence must be zero or one") {
-					t.Fatalf("ValidateAllModelOccurrence() error = %v", err)
+				if !strings.Contains(err.Error(), tt.wantText) {
+					t.Fatalf("completeReference() error = %v, want text %q", err, tt.wantText)
 				}
 				return
 			}
-			if err != nil {
-				t.Fatalf("ValidateAllModelOccurrence() error = %v", err)
+			if err != nil || got != tt.want {
+				t.Fatalf("completeReference() = %+v, %v, want %+v", got, err, tt.want)
 			}
 		})
 	}
+}
+
+func TestModelGroupReferenceWithMaxOccursZeroReferencesNothing(t *testing.T) {
+	t.Parallel()
+
+	nothing, err := admitModelGroupReferenceTag(t, occurrenceTag{MinOccurs: "0", MaxOccurs: "0", HasMinOccurs: true, HasMaxOccurs: true}, Limits{}).referencesNothing()
+	if !nothing || err != nil {
+		t.Fatalf("referencesNothing() = %t, %v, want true, nil", nothing, err)
+	}
+	nothing, err = admitModelGroupReferenceTag(t, occurrenceTag{MaxOccurs: "0", HasMaxOccurs: true}, Limits{}).referencesNothing()
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaOccurrence)
+	if nothing {
+		t.Fatal("referencesNothing() = true for minOccurs above maxOccurs 0")
+	}
+}
+
+func admitModelGroupReferenceTag(t *testing.T, tag occurrenceTag, limits Limits) *occurrenceAdmission {
+	t.Helper()
+	admission := newOccurrenceAdmission(xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemGroup}, xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSequence}, limits.MaxFiniteOccurs)
+	if !admission.deferred() {
+		t.Fatal("xs:group start tag decides its occurrence before the group resolves")
+	}
+	if tag.HasMinOccurs {
+		if err := admission.admitAttribute(vocab.XSDAttrMinOccurs, tag.MinOccurs); err != nil {
+			t.Fatalf("admit minOccurs: %v", err)
+		}
+	}
+	if tag.HasMaxOccurs {
+		if err := admission.admitAttribute(vocab.XSDAttrMaxOccurs, tag.MaxOccurs); err != nil {
+			t.Fatalf("admit maxOccurs: %v", err)
+		}
+	}
+	return &admission
 }
 
 func TestOccurrenceLexicalForm(t *testing.T) {

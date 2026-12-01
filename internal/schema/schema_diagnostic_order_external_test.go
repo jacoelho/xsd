@@ -24,7 +24,9 @@ const (
 // at a start tag, the others at an end tag. Contract stage 6 decides, in this
 // order, the attributes a tag requires, the ones that exclude each other, the
 // occurrence bounds against each other and then against their caps, and an
-// attribute declaration's name against its use.
+// attribute declaration's name against its use. A model group reference
+// decides its occurrence bounds at compile time instead, once the group it
+// names resolves.
 const (
 	stageRoot = iota + 1
 	stageVocabulary

@@ -427,7 +427,10 @@ func groupReferenceFixture() fixture {
 			invalidOccurrence(key, "maxOccurs"),
 			requiredAttribute("no ref", reference, "group use missing ref").at(key).dropping("ref"),
 			textInside(key, "group"),
-			occurrenceRelation("maxOccurs zero below the default minOccurs", `maxOccurs="0"`).at(key).dropping("minOccurs"),
+			compileViolation("maxOccurs zero below the default minOccurs", occurrence, "maxOccurs is less than minOccurs").at(key).setting(`maxOccurs="0"`).dropping("minOccurs"),
+			compileViolation("maxOccurs below minOccurs", occurrence, "maxOccurs is less than minOccurs").at(key).setting(`minOccurs="3"`, `maxOccurs="2"`),
+			compileViolation("minOccurs above uint32 above the default maxOccurs", occurrence, "maxOccurs is less than minOccurs").at(key).setting(`minOccurs="4294967296"`).dropping("maxOccurs"),
+			compileViolation("maxOccurs above uint32", xsderrors.CodeSchemaLimit, "maxOccurs exceeds uint32 limit").at(key).setting(`maxOccurs="4294967296"`),
 			compileViolation("unresolved ref", reference, "unknown model group").at(key).setting(`ref="missing"`),
 		},
 	}
@@ -991,6 +994,13 @@ func standaloneFixture() fixture {
 			alone(func(n string) []*node {
 				return []*node{xs("simpleType", `name="s`+n+`"`).with(xs("restriction", `base="xs:int"`).with(
 					xs("enumeration", `value="abc"`).as(key)))}
+			}),
+		compileViolation("group reference to xs:all above uint32", occurrence, allOccurrenceMessage).at(key).
+			alone(func(n string) []*node {
+				return []*node{
+					xs("group", `name="g`+n+`"`).with(xs("all").with(xs("element", `name="e"`))),
+					xs("complexType", `name="t`+n+`"`).with(xs("group", `ref="g`+n+`"`, `maxOccurs="4294967296"`).as(key)),
+				}
 			}),
 		compileViolation("group reference to xs:all repeating it", occurrence, allOccurrenceMessage).at(key).
 			alone(func(n string) []*node {

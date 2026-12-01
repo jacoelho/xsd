@@ -221,15 +221,15 @@ func explicitContentEmpty(modelNode *schemaNode) (bool, error) {
 	if modelNode == nil {
 		return true, nil
 	}
+	if modelNode.local == vocab.XSDElemGroup {
+		return modelGroupRefReferencesNothing(modelNode)
+	}
 	occurs, err := particleOccurrence(modelNode)
 	if err != nil {
 		return false, err
 	}
 	if occurs.IsAbsent() {
 		return true, nil
-	}
-	if modelNode.local == vocab.XSDElemGroup {
-		return false, nil
 	}
 	kind, ok := schemaModelKind(modelNode)
 	if !ok {

@@ -363,7 +363,9 @@ At a start tag:
    with a `use` other than optional; then `minOccurs` not greater than
    `maxOccurs`, each written or by default, compared exactly whatever their
    magnitude, and then each count against uint32 and `MaxFiniteOccurs`
-   (`occurrenceAdmission`); then an
+   (`occurrenceAdmission`), except on a model group reference, whose
+   `xs:all` range, relation and caps compile in that order once the group
+   it names resolves (`completeReference`); then an
    attribute declaration named `xmlns` whose `use` is not prohibited
    (`checkAttributeDeclarationName`).
 
@@ -1493,7 +1495,21 @@ graph preserves these ownership rules:
   the `xs:all` ranges, one owner for All Group Limited, does not hold: the
   schema for schemas states the ranges of `xs:all` and its elements as a
   separate constraint from All Group Limited through a group reference, and
-  each now has its own owner.
+  each now has its own owner. A model group reference is the exception: its
+  occurrence is not tag-decidable, since whether its range is the `xs:all`
+  range and so whether a count above a cap is `schema.occurrence` or
+  `schema.limit` depends on the group it names. Its relation and caps
+  therefore compile with that range and can lose to a later parse-tier
+  violation.
+- Deciding a model group reference's relation at its tag and its `xs:all`
+  range and caps once the group resolves was rejected: the ordered check of
+  `occurrenceAdmission` would run in two places, and the same counts would
+  report the relation first on a reference and the `xs:all` range first on
+  `xs:all` itself.
+- Keeping a model group reference's occurrence as a uint32 `occurrence` and
+  checking the `xs:all` range on it after resolution was rejected: the caps
+  had then already refused a count above them as `schema.limit` that the
+  `xs:all` range makes invalid at any magnitude.
 - Checking the syntax of selector and field paths only when the identity
   constraint compiles was rejected with the tier rule above.
 - Checking each path at its tag without building it and parsing it again at

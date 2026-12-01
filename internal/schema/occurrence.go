@@ -26,6 +26,10 @@ const (
 	occurrenceScopeAllGroup
 	// occurrenceScopeAllMember is a particle of an xs:all model group.
 	occurrenceScopeAllMember
+	// occurrenceScopeModelGroupReference is an xs:group start tag, whose
+	// range is the referenced group's: completeReference decides it once
+	// that group resolves.
+	occurrenceScopeModelGroupReference
 )
 
 const (
@@ -41,7 +45,8 @@ const (
 // A cap is decided last because it refuses a count the schema may still be
 // valid with, so it never stands in for a rule that rejects the count whatever
 // its magnitude. The zero value admits a particle outside xs:all under the
-// uint32 cap alone.
+// uint32 cap alone. A model group reference defers the whole of that order
+// to completeReference, since its xs:all range depends on the group it names.
 type occurrenceAdmission struct {
 	min    occurrenceCount
 	max    maxOccursValue
@@ -59,6 +64,8 @@ func newOccurrenceAdmission(element, parent xml.Name, limit uint64) occurrenceAd
 	switch {
 	case isXSDName(element, vocab.XSDElemAll):
 		scope = occurrenceScopeAllGroup
+	case isXSDName(element, vocab.XSDElemGroup):
+		scope = occurrenceScopeModelGroupReference
 	case isXSDName(parent, vocab.XSDElemAll):
 		scope = occurrenceScopeAllMember
 	}
@@ -81,13 +88,19 @@ func (a *occurrenceAdmission) admitMin(value string) error {
 	if err != nil {
 		return err
 	}
+	a.min, a.hasMin = minimum, true
+	return a.minRangeError()
+}
+
+func (a *occurrenceAdmission) minRangeError() error {
 	switch {
-	case a.scope == occurrenceScopeAllGroup && !allGroupMinAdmitted(minimum.value):
+	case !a.hasMin:
+		return nil
+	case a.scope == occurrenceScopeAllGroup && !allGroupMinAdmitted(a.min.value):
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
-	case a.scope == occurrenceScopeAllMember && minimum.value > 1:
+	case a.scope == occurrenceScopeAllMember && a.min.value > 1:
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
 	}
-	a.min, a.hasMin = minimum, true
 	return nil
 }
 
@@ -96,14 +109,55 @@ func (a *occurrenceAdmission) admitMax(value string) error {
 	if err != nil {
 		return err
 	}
+	a.max, a.hasMax = lexical, true
+	return a.maxRangeError()
+}
+
+func (a *occurrenceAdmission) maxRangeError() error {
 	switch {
-	case a.scope == occurrenceScopeAllGroup && !allGroupMaxAdmitted(lexical):
+	case !a.hasMax:
+		return nil
+	case a.scope == occurrenceScopeAllGroup && !allGroupMaxAdmitted(a.max):
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
-	case a.scope == occurrenceScopeAllMember && lexical.repeats():
+	case a.scope == occurrenceScopeAllMember && a.max.repeats():
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
 	}
-	a.max, a.hasMax = lexical, true
 	return nil
+}
+
+// deferred reports whether the start tag leaves its occurrence to
+// completeReference.
+func (a *occurrenceAdmission) deferred() bool {
+	return a.scope == occurrenceScopeModelGroupReference
+}
+
+// referencesNothing reports whether a model group reference has maxOccurs 0,
+// or the error that refuses its occurrence. Such a reference is no particle
+// and names no term (§3.9.2), so its occurrence is decided without resolving
+// the group.
+func (a *occurrenceAdmission) referencesNothing() (bool, error) {
+	if !a.hasMax || a.max.unbounded || a.max.count.value != 0 {
+		return false, nil
+	}
+	_, err := a.complete()
+	return err == nil, err
+}
+
+// completeReference returns the occurrence of a model group reference to a
+// group of kind, in the order of a start tag that names its compositor: the
+// xs:all range of minOccurs and of maxOccurs, and then complete.
+func (a *occurrenceAdmission) completeReference(kind modelKind) (occurrence, error) {
+	if kind == modelAll {
+		all := *a
+		all.scope = occurrenceScopeAllGroup
+		if err := all.minRangeError(); err != nil {
+			return occurrence{}, err
+		}
+		if err := all.maxRangeError(); err != nil {
+			return occurrence{}, err
+		}
+	}
+	return a.complete()
 }
 
 // complete returns the admitted occurrence, with minOccurs and maxOccurs
@@ -198,16 +252,6 @@ func allGroupMinAdmitted(minimum uint64) bool {
 
 func allGroupMaxAdmitted(maximum maxOccursValue) bool {
 	return !maximum.unbounded && maximum.count.value == 1
-}
-
-// validateAllModelOccurrence checks occurs, the occurrence a model group
-// reference gives an xs:all group, against the range of an xs:all.
-func validateAllModelOccurrence(occurs occurrence) error {
-	maximum := maxOccursValue{count: occurrenceCount{value: uint64(occurs.Max)}, unbounded: occurs.Unbounded}
-	if !allGroupMinAdmitted(uint64(occurs.Min)) || !allGroupMaxAdmitted(maximum) {
-		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
-	}
-	return nil
 }
 
 func maxOccursLimitExceeded(number, limit uint64) bool {

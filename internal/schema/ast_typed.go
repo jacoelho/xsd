@@ -421,9 +421,10 @@ func admitAnnotationEnvelopeStart(n *schemaSyntaxNode, attrs startTagAttributes)
 // The syntax facts it reads are transient; compilation never treats them as a
 // generic XML tree. Which unqualified attributes an element admits and
 // requires in its placement, which of them exclude each other, whether
-// minOccurs exceeds maxOccurs and whether an attribute declaration is named
-// xmlns, is decided here, so those violations precede every later child in
-// document order.
+// minOccurs exceeds maxOccurs or a cap and whether an attribute declaration is
+// named xmlns, is decided here, so those violations precede every later child
+// in document order. A model group reference decides its occurrence when the
+// group it names resolves (occurrenceAdmission.completeReference).
 func admitXSDChildStart(n *schemaSyntaxNode, placement schemaElementPlacement, attrs startTagAttributes) error {
 	if err := checkSchemaAttributesSyntax(n, placement, attrs); err != nil {
 		return err
@@ -434,11 +435,13 @@ func admitXSDChildStart(n *schemaSyntaxNode, placement schemaElementPlacement, a
 	if err := checkValueConstraintAttributes(n, attrs.values.use); err != nil {
 		return err
 	}
-	occurs, err := attrs.values.occurrence.complete()
-	if err != nil {
-		return withSchemaCompileLocation(n, err)
+	if !attrs.values.occurrence.deferred() {
+		occurs, err := attrs.values.occurrence.complete()
+		if err != nil {
+			return withSchemaCompileLocation(n, err)
+		}
+		attrs.values.occurs = occurs
 	}
-	attrs.values.occurs = occurs
 	return checkAttributeDeclarationName(n, attrs.values.use)
 }
 

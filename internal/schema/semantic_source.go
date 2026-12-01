@@ -207,8 +207,7 @@ type schemaUnionDerivationSource struct {
 	MemberTypes schemaQNameListAttribute
 }
 
-// schemaParticleSource is shared by element/group/any and model-group
-// particles. It stores only particle vocabulary; declaration-specific fields
+// schemaParticleSource is shared by element/any and model-group particles. It stores only particle vocabulary; declaration-specific fields
 // stay in their owning records above.
 //
 //nolint:govet // Occurs leads so that the records embedding this one first keep their pointer data contiguous.
@@ -246,10 +245,12 @@ type schemaWildcardSource struct {
 	ProcessContents ProcessContents
 }
 
+// schemaGroupSource is the typed source record for xs:group. A reference keeps
+// its occurrence admission undecided until the group it names resolves.
 type schemaGroupSource struct {
-	schemaParticleSource
-
-	Global schemaGlobalSource
+	Ref        schemaQNameAttribute
+	Global     schemaGlobalSource
+	Occurrence occurrenceAdmission
 }
 
 type schemaAttributeGroupSource struct {
@@ -343,8 +344,6 @@ func (s *schemaSemanticSource) particle() *schemaParticleSource {
 	case *schemaElementSource:
 		return &v.schemaParticleSource
 	case *schemaModelSource:
-		return &v.schemaParticleSource
-	case *schemaGroupSource:
 		return &v.schemaParticleSource
 	case *schemaWildcardSource:
 		return &v.schemaParticleSource
@@ -522,13 +521,10 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 				Kind: kind,
 			}
 		}
-		//nolint:modernize // Keep the embedded particle owner explicit at construction.
 		return &schemaGroupSource{
-			schemaParticleSource: schemaParticleSource{
-				Occurs: values.occurs,
-				Ref:    values.ref,
-			},
-			Global: schemaGlobalSourceFor(n),
+			Ref:        values.ref,
+			Occurrence: values.occurrence,
+			Global:     schemaGlobalSourceFor(n),
 		}
 	case vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
 		//nolint:modernize // Keep the embedded particle owner explicit at construction.

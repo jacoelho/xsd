@@ -12977,6 +12977,78 @@
       ]
     },
     {
+      "id": "project/schema-syntax/all-occurrence/reference-max-above-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/all-occurrence/reference-max-above-uint32",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited"
+        ],
+        "conditions": [
+          "A group reference whose named group is xs:all has maxOccurs=\"4294967296\"; the particle whose term is the all group admits only maxOccurs 1, so the value is invalid whatever its magnitude and the project's uint32 occurrence limit does not decide it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/all-occurrence/reference-max-above-uint32/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.occurrence",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited",
+          "clause": "cos-all-limited clause 1.2 in XML Schema Part 1, under which a particle whose term is an all model group has {min occurs} 0 or 1 and {max occurs} 1; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/all-occurrence/reference-max-above-uint32/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/all-occurrence/reference-min-above-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/all-occurrence/reference-min-above-uint32",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited"
+        ],
+        "conditions": [
+          "A group reference whose named group is xs:all has minOccurs=\"4294967296\" and maxOccurs=\"unbounded\"; the particle whose term is the all group admits only minOccurs 0 or 1, so the value is invalid whatever its magnitude and the project's uint32 occurrence limit does not decide it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/all-occurrence/reference-min-above-uint32/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.occurrence",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited",
+          "clause": "cos-all-limited clause 1.2 in XML Schema Part 1, under which a particle whose term is an all model group has {min occurs} 0 or 1 and {max occurs} 1; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/all-occurrence/reference-min-above-uint32/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
       "id": "project/schema-syntax/all-occurrence/member-max-zero",
       "expectedSource": "project",
       "source": {

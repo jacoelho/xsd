@@ -142,17 +142,20 @@ func (c *compiler) compileModelValue(ctx *schemaSetDocument, n *schemaNode, m co
 // admitted there before the group compiles, so a misplaced reference is
 // reported at its use rather than a defect inside the group.
 func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, ref xml.Name, parent *modelKind) (contentModelID, occurrence, error) {
-	occurs, err := particleOccurrence(n)
-	if err != nil {
+	if nothing, err := modelGroupRefReferencesNothing(n); nothing || err != nil {
 		return noContentModel, occurrence{}, err
 	}
-	// A zero-occurrence reference has no particle and therefore no term to resolve.
-	if occurs.IsAbsent() {
-		return noContentModel, occurs, nil
+	admission, err := modelGroupRefOccurrence(n)
+	if err != nil {
+		return noContentModel, occurrence{}, err
 	}
 	source, err := c.resolveModelGroupRef(ctx, n, ref)
 	if err != nil {
 		return noContentModel, occurrence{}, err
+	}
+	occurs, err := admission.completeReference(source.kind)
+	if err != nil {
+		return noContentModel, occurrence{}, withSchemaCompileLocation(n, err)
 	}
 	if err = admitModelGroupRef(n, source.kind, parent); err != nil {
 		return noContentModel, occurrence{}, err
@@ -167,11 +170,6 @@ func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	id, err := c.compileGroupModel(source.raw.ctx, source.modelNode)
 	if err != nil {
 		return noContentModel, occurrence{}, err
-	}
-	if source.kind == modelAll {
-		if err = validateAllModelOccurrence(occurs); err != nil {
-			return noContentModel, occurrence{}, withSchemaCompileLocation(n, err)
-		}
 	}
 	return id, occurs, nil
 }
@@ -342,6 +340,27 @@ func validateModelGroupChildAtNode(n *schemaNode, parent modelKind, child modelC
 
 // particleOccurrence returns the occurrence the start tag of the particle n
 // admitted.
+// modelGroupRefOccurrence returns the occurrence admission of the model group
+// reference n.
+func modelGroupRefOccurrence(n *schemaNode) (*occurrenceAdmission, error) {
+	source, err := requiredSemanticSource[*schemaGroupSource](n)
+	if err != nil {
+		return nil, err
+	}
+	return &source.Occurrence, nil
+}
+
+// modelGroupRefReferencesNothing reports whether the model group reference n
+// has maxOccurs 0, or the error located at n that refuses its occurrence.
+func modelGroupRefReferencesNothing(n *schemaNode) (bool, error) {
+	admission, err := modelGroupRefOccurrence(n)
+	if err != nil {
+		return false, err
+	}
+	nothing, err := admission.referencesNothing()
+	return nothing, withSchemaCompileLocation(n, err)
+}
+
 func particleOccurrence(n *schemaNode) (occurrence, error) {
 	source := n.semantic.particle()
 	if source == nil {
