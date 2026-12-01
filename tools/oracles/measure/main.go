@@ -12,9 +12,9 @@
 // cases' rows and keeps the profile, whose image digest and provider versions
 // the run must match.
 //
-// With -build it builds the oracle image, tags it xsd-oracles:local, prints its
-// ID and measures nothing: run.sh builds the image that way, so the image has
-// one recipe.
+// With -build, which takes no other argument, it builds the oracle image, tags
+// it xsd-oracles:local, prints its ID and measures nothing: run.sh builds the
+// image that way, so the image has one recipe.
 //
 // It builds the oracle image once and runs every phase against private tags of
 // that image ID, one per concurrent run, so a concurrent rebuild of the tag
@@ -79,12 +79,23 @@ func main() {
 // imageDir holds the image inputs, relative to the repository root.
 const imageDir = "tools/oracles"
 
+// buildMode is the argument that selects the image build. It is a mode, not a
+// flag of the measurement, so no measurement flag can accompany it.
+const buildMode = "-build"
+
 // run parses argv and either builds the image or measures the selected cases.
 func run(argv []string) error {
+	if len(argv) > 0 && argv[0] == buildMode {
+		if len(argv) > 1 {
+			return fmt.Errorf("%s takes no other argument, got %q", buildMode, argv[1:])
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		return printImage(ctx)
+	}
 	flags := flag.NewFlagSet("measure", flag.ContinueOnError)
 	jobs := flags.Int("j", 6, "concurrent run.sh invocations")
 	cacheDir := flags.String("cache", "", "run output cache (default: the user cache directory)")
-	buildOnly := flags.Bool("build", false, "build the oracle image, print its ID and measure nothing")
 	if err := flags.Parse(argv); err != nil {
 		return err
 	}
@@ -93,13 +104,7 @@ func run(argv []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if !*buildOnly {
-		return measure(ctx, flags.Args(), *jobs, *cacheDir)
-	}
-	if flags.NArg() != 0 {
-		return errors.New("-build takes no case IDs")
-	}
-	return printImage(ctx)
+	return measure(ctx, flags.Args(), *jobs, *cacheDir)
 }
 
 // measure measures the cases ids name, or every measured case when there are

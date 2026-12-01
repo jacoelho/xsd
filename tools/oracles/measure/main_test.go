@@ -144,6 +144,20 @@ func TestRecordPartialRunKeepsW3COverrideRowsAndDropsRowsOfUnmeasuredW3CCases(t 
 	}
 }
 
+func TestBuildModeTakesNoMeasurementArgument(t *testing.T) {
+	for _, argv := range [][]string{
+		{"-build", "-cache", "/nonexistent"},
+		{"-build", "-j", "2"},
+		{"-build", "project/a"},
+		{"-cache", "/nonexistent", "-build"},
+		{"-j", "2", "-build"},
+	} {
+		if err := run(argv); err == nil {
+			t.Errorf("run(%q) = nil, want an argument error", argv)
+		}
+	}
+}
+
 func TestSelectCasesAcceptsOnlyMeasuredCases(t *testing.T) {
 	inv := corpus.Inventory{Cases: []corpus.Case{
 		{ID: "project/a", ExpectedSource: corpus.SourceProject},
