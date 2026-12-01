@@ -310,6 +310,31 @@ func TestRootSurfaceRuleRejectsDiagnosticAndInternalExports(t *testing.T) {
 			decl:       validateImport + "type Limits struct{ validate validate.Options }\n",
 			documented: []string{"Limits"},
 		},
+		{
+			name:       "method promoted from an embedded unexported struct",
+			decl:       validateImport + "type inner struct{}\n\nfunc (inner) Leak() validate.Options { return validate.Options{} }\n\ntype Wrapper struct{ inner }\n",
+			documented: []string{"Wrapper"},
+			want: []string{
+				"Wrapper.Leak is not documented root API",
+				"Wrapper.Leak exposes github.com/jacoelho/xsd/internal/validate.Options",
+			},
+		},
+		{
+			name:       "method promoted from an embedded unexported interface",
+			decl:       validateImport + "type inner interface{ Leak() validate.Options }\n\ntype Wrapper interface{ inner }\n",
+			documented: []string{"Wrapper"},
+			want: []string{
+				"Wrapper exposes github.com/jacoelho/xsd/internal/validate.Options",
+				"Wrapper.Leak is not documented root API",
+				"Wrapper.Leak exposes github.com/jacoelho/xsd/internal/validate.Options",
+			},
+		},
+		{
+			name:       "field promoted from an embedded unexported struct",
+			decl:       validateImport + "type inner struct{ Validate validate.Options }\n\ntype Wrapper struct{ *inner }\n",
+			documented: []string{"Wrapper"},
+			want:       []string{"Wrapper exposes github.com/jacoelho/xsd/internal/validate.Options"},
+		},
 	}
 	fset := token.NewFileSet()
 	imports := importer.ForCompiler(fset, "source", nil)
@@ -379,10 +404,10 @@ func checkRootPackage(t *testing.T, fset *token.FileSet, imports types.Importer,
 	return rootPackage{pkg: pkg, declared: declared}
 }
 
-// rootSurfaceViolations reports each exported root name or method that
-// documented omits, and each exported declaration whose type reaches a type
-// of xsderrors or of an internal package through its signature, exported
-// fields, alias target or declared type.
+// rootSurfaceViolations reports each exported root name or method, promoted
+// methods included, that documented omits, and each exported declaration
+// whose type reaches a type of xsderrors or of an internal package through its
+// signature, exported or promoted fields, alias target or declared type.
 func rootSurfaceViolations(root rootPackage, documented []string) []string {
 	var violations []string
 	check := func(name string, typ types.Type) {
@@ -409,16 +434,12 @@ func rootSurfaceViolations(root rootPackage, documented []string) []string {
 		if !ok {
 			continue
 		}
-		if iface, ok := named.Underlying().(*types.Interface); ok {
-			for method := range iface.ExplicitMethods() {
-				if method.Exported() {
-					check(name+"."+method.Name(), method.Type())
-				}
-			}
-			continue
+		receiver := types.Type(named)
+		if !types.IsInterface(named) {
+			receiver = types.NewPointer(named)
 		}
-		for method := range named.Methods() {
-			if method.Exported() {
+		for selection := range types.NewMethodSet(receiver).Methods() {
+			if method := selection.Obj(); method.Exported() {
 				check(name+"."+method.Name(), method.Type())
 			}
 		}
@@ -469,8 +490,15 @@ func foreignTypes(root *types.Package, typ types.Type) []string {
 			}
 		case *types.Struct:
 			for field := range typ.Fields() {
-				if field.Exported() {
+				switch {
+				case field.Exported():
 					walk(field.Type())
+				case field.Embedded():
+					embedded := types.Unalias(field.Type())
+					if pointer, ok := embedded.(*types.Pointer); ok {
+						embedded = pointer.Elem()
+					}
+					walk(embedded.Underlying())
 				}
 			}
 		case *types.Interface:
