@@ -55,6 +55,10 @@ position followed by the first positions of a referenced group shares that
 group's set, each distinct follow set is built when a state first reaches it,
 and a state waiting for its row keeps only a compact key. A sequence compiled
 directly to a table shares one run of edges among the rows that take them.
+Overlap analysis compares each group's start particles once per group, and a
+group that holds no element, wildcard or choice without branches gets no
+position however many paths reach it; a choice without branches gets one
+position per path, so shared groups nested around one grow with the paths.
 
 In the shapes measured, the dominant term of that heap is the edges of the
 determinized automaton's rows. An edge is 32 bytes on every supported platform,

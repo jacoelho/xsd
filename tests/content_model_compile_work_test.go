@@ -304,6 +304,22 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		rejection:   rejectedWith("schema.content_model", "wildcard restriction is not subset of base"),
 	},
 	{
+		name: "choice of references to a group of empty groups",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen + `<xs:group name="E0"><xs:sequence/></xs:group><xs:group name="E"><xs:sequence><xs:group ref="t:E0"/></xs:sequence></xs:group>`)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence><xs:element name="x" maxOccurs="unbounded"/><xs:choice>`, c)
+				b.WriteString(strings.Repeat(`<xs:group ref="t:E"/>`, size))
+				b.WriteString(`</xs:choice><xs:element name="y"/></xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 64, large: 1024,
+		// Measured growth 0.82.
+		growthLimit: 1.3,
+	},
+	{
 		name: "references to one repeated choice group",
 		schema: func(components, size int) string {
 			var b strings.Builder

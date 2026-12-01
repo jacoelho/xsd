@@ -248,6 +248,90 @@ func (a *contentModelAnalysis) repeatedStart(model contentModelNode) ([]contentP
 	return a.startParticles(model)
 }
 
+// modelStarts returns the element and wildcard particles that model id can
+// start with. While no nested group has been met the start particles of a
+// model are the shared prefix startParticles returns, and nothing is cached;
+// from the first nested group on, each model's set is cached and holds each
+// particle once, in the order of its first occurrence, so the work to build
+// it is bounded by the distinct particles the model reaches, not by its paths.
+// Callers must not write the slice.
+func (a *contentModelAnalysis) modelStarts(id contentModelID, model contentModelNode) ([]contentParticle, error) {
+	if cached, ok := a.starts[id]; ok {
+		if cached.pending {
+			return nil, newBuildDefect("content model start analysis contains a cycle")
+		}
+		return cached.set, nil
+	}
+	start, err := a.startParticles(model)
+	if err != nil {
+		return nil, err
+	}
+	if a.starts == nil {
+		if !slices.ContainsFunc(start, isModelParticle) {
+			return start, nil
+		}
+		a.starts = make(map[contentModelID]modelStartSet)
+	}
+	a.starts[id] = modelStartSet{pending: true}
+	if err = a.nestedStarts(start); err != nil {
+		delete(a.starts, id)
+		return nil, err
+	}
+	set, err := a.mergeStarts(start)
+	if err != nil {
+		delete(a.starts, id)
+		return nil, err
+	}
+	a.starts[id] = modelStartSet{set: set}
+	return set, nil
+}
+
+// mergeStarts merges the element and wildcard particles of start with the
+// cached start sets of its groups.
+func (a *contentModelAnalysis) mergeStarts(start []contentParticle) ([]contentParticle, error) {
+	merge := continuationMerge{analysis: a}
+	defer merge.release()
+	for i, p := range start {
+		set := start[i : i+1]
+		if p.Kind == particleModel {
+			set = a.starts[p.Model].set
+		}
+		if err := merge.add(set); err != nil {
+			return nil, err
+		}
+	}
+	return merge.set(), nil
+}
+
+// modelStartSet is the cached start set of one model; pending marks a model
+// whose set is being derived.
+type modelStartSet struct {
+	set     []contentParticle
+	pending bool
+}
+
+// nestedStarts caches the start sets of the groups among particles before a
+// merge reads them, so the merge owns the shared index for its whole duration.
+func (a *contentModelAnalysis) nestedStarts(particles []contentParticle) error {
+	for _, p := range particles {
+		if p.Kind != particleModel {
+			continue
+		}
+		model, ok := a.contentModel(p.Model)
+		if !ok {
+			return newBuildDefect("content model start analysis references missing content model")
+		}
+		if _, err := a.modelStarts(p.Model, model); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func isModelParticle(p contentParticle) bool {
+	return p.Kind == particleModel
+}
+
 // startParticles returns the particles of model that can match its first
 // element, as a shared prefix of its particles.
 func (a *contentModelAnalysis) startParticles(model contentModelNode) ([]contentParticle, error) {

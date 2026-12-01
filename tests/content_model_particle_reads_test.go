@@ -60,7 +60,6 @@ var particleListReaders = map[string]string{
 	"contentModelAnalysis.lastParticles":       "charges each sequence member through ParticleEmptiable; caller continuationsOf charges each choice member, once per model",
 	"contentModelAnalysis.startParticles":      "charges each particle it returns",
 	"contentModelAnalysis.modelEmptiableValue": "callees allParticlesEmptiable and anyParticleEmptiable charge each particle through ParticleEmptiable, once per model",
-	"contentModelAnalysis.modelStartOverlap":   "callee modelStartParticleOverlap charges each particle",
 	"contentModelAnalysis.modelTermCountRange": "callees sequenceCountRange and choiceCountRange charge each particle through ParticleCountRange",
 
 	"contentModelCompiler.particlesNeedUPACheck":                    "callee particleSetNeedsUPACheck charges each pair it reads",
@@ -95,6 +94,15 @@ var particleListReaders = map[string]string{
 	"contentModelAnalysis.nestedContinuations":                      "caller continuationsOf charges each of the same particles through ParticleContinuations",
 	"continuationMerge.copy":                                        "charges the whole set before copying it",
 	"continuationMerge.release":                                     "removes each particle the merge added, each charged by copy",
+	"contentModelAnalysis.modelStartOverlap":                        "callee Overlap charges each start particle it compares",
+	"contentModelAnalysis.modelStarts":                              "startParticles charges each start particle once per model",
+	"contentModelAnalysis.nestedStarts":                             "caller modelStarts reads the start particles startParticles charged",
+	"contentModelAnalysis.mergeStarts":                              "caller modelStarts reads the start particles startParticles charged; the merge charges each set it copies",
+	"contentModelAnalysis.ModelTermless":                            "charges each particle ownTerms read, once per model of groups",
+	"contentModelAnalysis.allGroupsTermless":                        "caller ModelTermless charges each group",
+	"contentModelCompiler.groupTermless":                            "passes the groups of a model to groupsTerms and charges them when the model is termless",
+	"contentModelCompiler.groupsTerms":                              "reads the groups of a model that the walk then descends into and charges, or that caller groupTermless charges when the model is termless",
+	"ownTerms":                                                      "reports the particles it read; ModelTermless charges them, and groupTermless leaves them to the walk that reads the same particles",
 }
 
 func TestContentModelParticleListsAreReadThroughChargedParticles(t *testing.T) {

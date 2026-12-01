@@ -1812,14 +1812,23 @@ graph preserves these ownership rules:
 - Sharing UPA results across roots and eager DFA follow interning were
   rejected because each changes work accounting or limit-failure order. The
   analysis facts the checks read (emptiability, count ranges, continuation
-  sets) are shared: each is computed once per model, charged to the root
-  that first reads it.
+  sets, start sets, and whether a model holds any term) are shared: each is
+  computed once per model, charged to the root that first reads it.
 - Materializing the continuation particles of each sequence member as a fresh
   list was rejected: a list per referring particle copies the lists of its
   nested groups, so shared emptiable groups nested N deep produce 2^N entries
   (277 MiB at N=16 on the doubling-groups schema). Continuation sets are
   memoized per model ID and deduplicated by particle, and the start particles
-  of a repeated group are a shared prefix of its declared particles.
+  of a repeated group are a shared prefix of its declared particles. Walking
+  each path into a shared group elsewhere was rejected for the same reason:
+  the start sets that overlap analysis compares are memoized per
+  model the same way, and a group that holds no element, wildcard or choice
+  without branches at any depth is decided once per model and gets no
+  position, so the automaton builder and the execution projection do not
+  descend into it. A choice without branches keeps one position per
+  occurrence (I-052), so shared groups nested N deep around one still reach
+  2^N positions; `MaxContentModelStates` or `MaxContentModelAnalysisSteps`
+  rejects them.
 - Locating content-model diagnostics at the particle was rejected: particles
   carry no source node, and one per particle adds a pointer to every retained
   particle. The precision limit is that a violation inside a referenced group

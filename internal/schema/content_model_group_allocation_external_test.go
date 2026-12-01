@@ -32,6 +32,20 @@ func doublingSchema(n, leafMin, refMin int) string {
 		fmt.Sprintf(`<xs:complexType name="T"><xs:group ref="g%d"/></xs:complexType><xs:element name="root" type="T"/></xs:schema>`, n)
 }
 
+// sharedNestedGroupsSchema declares s0 as a sequence of leaf and every si as
+// a compositor of two references to s(i-1), so sk reaches s0 by 2^k paths,
+// and places a reference to sk between an element x that repeats and an
+// element y.
+func sharedNestedGroupsSchema(compositor string, k int, leaf string) string {
+	var b strings.Builder
+	b.WriteString(groupAllocationSchemaOpen + `<xs:group name="s0"><xs:sequence>` + leaf + `</xs:sequence></xs:group>`)
+	for i := 1; i <= k; i++ {
+		fmt.Fprintf(&b, `<xs:group name="s%d"><xs:%s><xs:group ref="s%d"/><xs:group ref="s%d"/></xs:%s></xs:group>`, i, compositor, i-1, i-1, compositor)
+	}
+	fmt.Fprintf(&b, `<xs:complexType name="T"><xs:sequence><xs:element name="x" maxOccurs="unbounded"/><xs:group ref="s%d"/><xs:element name="y"/></xs:sequence></xs:complexType><xs:element name="root" type="T"/></xs:schema>`, k)
+	return b.String()
+}
+
 // groupReferencesSchema references group gN of doublingGroups(n, 1, 1) refs
 // times from one compositor.
 func groupReferencesSchema(n, refs int, compositor string) string {
@@ -138,4 +152,37 @@ func TestContentModelReadsShareStoredParticles(t *testing.T) {
 		}
 		expectAllocUnder(t, alloc, 256)
 	})
+}
+
+func TestSharedNestedGroupsWithoutElementsCostWorkPolynomialInDepth(t *testing.T) {
+	const depth = 40
+	for _, compositor := range []string{"sequence", "choice"} {
+		t.Run(compositor, func(t *testing.T) {
+			xsdText := sharedNestedGroupsSchema(compositor, depth, "")
+			rt := mustCompile(t, xsdText)
+			for doc, valid := range map[string]bool{
+				"<root><x/><y/></root>":     true,
+				"<root><x/><x/><y/></root>": true,
+				"<root><y/></root>":         false,
+				"<root><x/></root>":         false,
+			} {
+				if err := validateWithRuntime(rt, doc); (err == nil) != valid {
+					t.Errorf("%s: validation error %v, want valid %t", doc, err, valid)
+				}
+			}
+			opts := schema.Options{MaxContentModelAnalysisSteps: 16 * depth * depth}
+			if _, err := schema.Compile(opts, []source.Source{source.Bytes("shared.xsd", []byte(xsdText))}); err != nil {
+				t.Fatalf("depth %d within %d analysis steps: %v", depth, opts.MaxContentModelAnalysisSteps, err)
+			}
+		})
+	}
+}
+
+func TestSharedNestedGroupsReportAnOverlapInsideThem(t *testing.T) {
+	for _, compositor := range []string{"sequence", "choice"} {
+		t.Run(compositor, func(t *testing.T) {
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("shared.xsd", []byte(sharedNestedGroupsSchema(compositor, 8, `<xs:element name="x" minOccurs="0"/>`)))})
+			expectSchemaCompileCode(t, err, xsderrors.CodeSchemaContentModel)
+		})
+	}
 }

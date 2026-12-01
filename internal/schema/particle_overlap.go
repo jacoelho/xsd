@@ -5,7 +5,8 @@ import (
 )
 
 // contentModelAnalysis is the bounded owner of content-model emptiability,
-// count-range, continuation, substitution-name, and particle-overlap facts.
+// count-range, continuation, start-set, termless, substitution-name, and
+// particle-overlap facts.
 // Facts are memoized per model and shared by every root that reads them;
 // verdicts are not.
 type contentModelAnalysis struct {
@@ -21,6 +22,9 @@ type contentModelAnalysis struct {
 	continuations     map[contentModelID][]contentParticle
 	continuationPath  map[contentModelID]bool
 	continuationIndex map[contentParticle]struct{}
+
+	starts   map[contentModelID]modelStartSet
+	termless map[contentModelID]termlessFact
 
 	wildcards map[contentModelID]modelWildcards
 }
@@ -321,37 +325,17 @@ func (a *contentModelAnalysis) modelStartOverlap(id contentModelID, particle con
 	default:
 		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references invalid model kind")
 	}
-	for _, child := range model.Particles {
-		match, err := a.modelStartParticleOverlap(model.Kind, child, particle)
-		if match.overlap || err != nil {
-			return match.particles, match.overlap, err
-		}
-		if match.stop {
-			break
+	starts, err := a.modelStarts(id, model)
+	if err != nil {
+		return particleOverlap{}, false, err
+	}
+	for _, start := range starts {
+		particles, overlap, err := a.Overlap(start, particle)
+		if overlap || err != nil {
+			return particles, overlap, err
 		}
 	}
 	return particleOverlap{}, false, nil
-}
-
-type modelStartParticleMatch struct {
-	particles particleOverlap
-	overlap   bool
-	stop      bool
-}
-
-func (a *contentModelAnalysis) modelStartParticleOverlap(
-	kind modelKind,
-	child, particle contentParticle,
-) (modelStartParticleMatch, error) {
-	if err := a.work(1); err != nil {
-		return modelStartParticleMatch{}, err
-	}
-	particles, overlap, err := a.Overlap(child, particle)
-	if overlap || err != nil || kind != modelSequence {
-		return modelStartParticleMatch{particles: particles, overlap: overlap}, err
-	}
-	emptiable, err := a.ParticleEmptiable(child)
-	return modelStartParticleMatch{stop: !emptiable}, err
 }
 
 func (a *contentModelAnalysis) elementOverlap(id ElementID, particle contentParticle) (QName, bool, error) {
@@ -450,6 +434,101 @@ func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
 		c.accepted.byName[entry.name] = entry.member
 	}
 	return true
+}
+
+// ModelTermless reports whether model id holds no element, wildcard or choice
+// without branches at any depth, so the empty sequence is the only one it
+// matches and an automaton gives it no position. A model its own particles
+// decide is cached nowhere; the answer for a model that holds only groups is
+// cached, so a group shared by many paths is decided once.
+func (a *contentModelAnalysis) ModelTermless(id contentModelID) (bool, error) {
+	switch a.termless[id] {
+	case modelTermless:
+		return true, nil
+	case modelHoldsTerms:
+		return false, nil
+	case termlessPending:
+		return false, newBuildDefect("content model term analysis contains a cycle")
+	case termlessUnknown:
+	}
+	model, ok := a.contentModel(id)
+	if !ok {
+		return false, newBuildDefect("content model term analysis references missing content model")
+	}
+	own, err := ownTerms(model)
+	if err != nil {
+		return false, err
+	}
+	if workErr := a.work(own.read + 1); workErr != nil || own.decided {
+		return own.termless, workErr
+	}
+	if a.termless == nil {
+		a.termless = make(map[contentModelID]termlessFact)
+	}
+	a.termless[id] = termlessPending
+	result, err := a.allGroupsTermless(model.Particles)
+	if err != nil {
+		delete(a.termless, id)
+		return false, err
+	}
+	a.termless[id] = modelHoldsTerms
+	if result {
+		a.termless[id] = modelTermless
+	}
+	return result, nil
+}
+
+// termlessFact is the cached ModelTermless answer for one model of groups;
+// termlessPending marks a model whose answer is being derived.
+type termlessFact uint8
+
+const (
+	termlessUnknown termlessFact = iota
+	termlessPending
+	modelTermless
+	modelHoldsTerms
+)
+
+// ownTermsVerdict is what the particles of one model decide about
+// ModelTermless: whether they decide it, its answer if they do, and the number
+// of particles read, which the caller charges.
+type ownTermsVerdict struct {
+	termless bool
+	decided  bool
+	read     int
+}
+
+// ownTerms decides ModelTermless from the particles of model alone: a model
+// without particles is termless unless it is a choice without branches, and a
+// model holding an element or wildcard is not. A model of groups only is left
+// undecided.
+func ownTerms(model contentModelNode) (ownTermsVerdict, error) {
+	switch model.Kind {
+	case modelEmpty:
+		return ownTermsVerdict{termless: true, decided: true}, nil
+	case modelSequence, modelAll, modelChoice:
+	default:
+		return ownTermsVerdict{}, newBuildDefect("content model term analysis references invalid model kind")
+	}
+	if len(model.Particles) == 0 {
+		return ownTermsVerdict{termless: model.Kind != modelChoice, decided: true}, nil
+	}
+	for i, p := range model.Particles {
+		if p.Kind != particleModel {
+			return ownTermsVerdict{decided: true, read: i + 1}, nil
+		}
+	}
+	return ownTermsVerdict{read: len(model.Particles)}, nil
+}
+
+func (a *contentModelAnalysis) allGroupsTermless(groups []contentParticle) (bool, error) {
+	for _, group := range groups {
+		termless, err := a.ModelTermless(group.Model)
+		if err != nil || !termless {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // ParticleEmptiable reports whether particle accepts an empty sequence,

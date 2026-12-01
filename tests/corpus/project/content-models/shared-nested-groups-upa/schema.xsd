@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:group name="s0"><xs:sequence><xs:element name="x" minOccurs="0"/></xs:sequence></xs:group>
+  <xs:group name="s1"><xs:sequence><xs:group ref="s0"/><xs:group ref="s0"/></xs:sequence></xs:group>
+  <xs:group name="s2"><xs:sequence><xs:group ref="s1"/><xs:group ref="s1"/></xs:sequence></xs:group>
+  <xs:group name="s3"><xs:sequence><xs:group ref="s2"/><xs:group ref="s2"/></xs:sequence></xs:group>
+  <xs:group name="s4"><xs:sequence><xs:group ref="s3"/><xs:group ref="s3"/></xs:sequence></xs:group>
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="x" maxOccurs="unbounded"/>
+        <xs:group ref="s4"/>
+        <xs:element name="y"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -818,10 +818,72 @@ func (c *contentModelCompiler) yieldExecutionParticle(parent modelKind, p conten
 	if err != nil {
 		return false, err
 	}
-	if ok {
-		return c.yieldExecutionParticles(child, yield)
+	if !ok {
+		return yield(p)
 	}
-	return yield(p)
+	termless, err := c.groupTermless(p.Model)
+	switch {
+	case err != nil:
+		return false, err
+	case !termless:
+		return c.yieldExecutionParticles(child, yield)
+	case parent == modelChoice:
+		return yield(p)
+	}
+	return true, nil
+}
+
+// groupTermless reports ModelTermless for model id. It asks the analysis,
+// which caches the answer, only about a model whose groups include a model of
+// groups, so the direct model build spends on it what its admission walk
+// spent, and a model whose groups decide it allocates no cache. The particles
+// it reads of a model with terms are charged by the walk that then descends
+// into that model and its groups; the groups of a termless model, which no
+// walk visits, are charged here.
+func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
+	model, ok := contentModelByID(c.rt.Models, id)
+	if !ok {
+		return false, newBuildDefect("content model compiler references missing content model")
+	}
+	own, err := ownTerms(model)
+	if err != nil || own.decided {
+		return own.termless, err
+	}
+	own, err = c.groupsTerms(model.Particles)
+	if err != nil || (own.decided && !own.termless) {
+		return false, err
+	}
+	termless := own.termless
+	if !own.decided {
+		termless, err = c.analysis.ModelTermless(id)
+	}
+	if err != nil || !termless {
+		return false, err
+	}
+	return true, c.work.spend(len(model.Particles))
+}
+
+// groupsTerms decides whether groups, the particles of a model of groups,
+// match only the empty sequence from their own particles, leaving it undecided
+// when some group is itself a model of groups and none holds a term.
+func (c *contentModelCompiler) groupsTerms(groups []contentParticle) (ownTermsVerdict, error) {
+	verdict := ownTermsVerdict{termless: true, decided: true}
+	for _, group := range groups {
+		model, ok := contentModelByID(c.rt.Models, group.Model)
+		if !ok {
+			return ownTermsVerdict{}, newBuildDefect("content model compiler references missing content model")
+		}
+		own, err := ownTerms(model)
+		switch {
+		case err != nil:
+			return ownTermsVerdict{}, err
+		case !own.decided:
+			verdict.decided = false
+		case !own.termless:
+			return own, nil
+		}
+	}
+	return verdict, nil
 }
 
 // executionGroup returns the group p contributes to a parent of kind parent
@@ -1842,24 +1904,41 @@ func (b *dfaBuilder) particleNode(p contentParticle) (dfaNode, error) {
 		}
 		node = b.leaf(p)
 	case particleModel:
-		empty, optional, err := b.c.choiceWithoutBranches(p)
-		switch {
-		case err != nil:
-			return dfaNode{}, err
-		case optional:
-			return dfaNode{Nullable: true}, nil
-		case empty && b.repeatedGroups == 0:
-			return b.choiceWithoutBranchesNode(p.Model)
-		}
-		child, err := b.particleModelNode(p)
-		if err != nil {
-			return dfaNode{}, err
+		child, positioned, err := b.groupParticleNode(p)
+		if err != nil || !positioned {
+			return child, err
 		}
 		node = child
 	default:
 		return dfaNode{}, xsderrors.InternalInvariant("content model particle has unknown kind", nil)
 	}
 	return b.repeat(node, p.Occurs)
+}
+
+// groupParticleNode returns the node of the group p names, before p's
+// occurrence applies, and whether that occurrence still applies: a group
+// that matches only the empty sequence, and a choice without branches outside
+// every repeated group, are complete nodes.
+func (b *dfaBuilder) groupParticleNode(p contentParticle) (dfaNode, bool, error) {
+	empty, optional, err := b.c.choiceWithoutBranches(p)
+	if err != nil {
+		return dfaNode{}, false, err
+	}
+	termless := false
+	if !empty {
+		termless, err = b.c.groupTermless(p.Model)
+	}
+	switch {
+	case err != nil:
+		return dfaNode{}, false, err
+	case optional, termless:
+		return dfaNode{Nullable: true}, false, nil
+	case empty && b.repeatedGroups == 0:
+		node, nodeErr := b.choiceWithoutBranchesNode(p.Model)
+		return node, false, nodeErr
+	}
+	node, err := b.particleModelNode(p)
+	return node, true, err
 }
 
 func (b *dfaBuilder) particleModelNode(p contentParticle) (dfaNode, error) {

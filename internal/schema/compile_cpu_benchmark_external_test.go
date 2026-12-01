@@ -193,6 +193,26 @@ func BenchmarkCompileNestedGroups(b *testing.B) {
 	}
 }
 
+// BenchmarkCompileSharedNestedGroups compiles a content model that reaches
+// one empty group through every level of a chain of groups, each holding two
+// references to the level below.
+func BenchmarkCompileSharedNestedGroups(b *testing.B) {
+	for _, compositor := range []string{"sequence", "choice"} {
+		for _, depth := range []int{8, 40} {
+			b.Run(fmt.Sprintf("%s_depth_%d", compositor, depth), func(b *testing.B) {
+				xsdText := []byte(sharedNestedGroupsSchema(compositor, depth, ""))
+				b.SetBytes(int64(len(xsdText)))
+				b.ReportAllocs()
+				for b.Loop() {
+					if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("shared-nested-groups.xsd", xsdText)}); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
+	}
+}
+
 func nestedGroupsSchema(depth int) []byte {
 	var xsdText strings.Builder
 	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType>`)

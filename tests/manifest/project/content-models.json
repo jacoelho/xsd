@@ -38514,6 +38514,161 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/content-models/shared-nested-empty-sequence-groups",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/shared-nested-empty-sequence-groups/schema.xsd",
+        "description": "Above a group s0 holding an empty sequence, each of 22 named sequence groups holds two references to the group below it, so the top group reaches s0 by 2^22 paths and holds no element. The group sits between a repeated element and a required one, so no particle competes and the schema is valid; an instance needs x before y.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/shared-nested-empty-sequence-groups/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "clause": "cos-nonambig in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "x-then-y",
+          "file": "corpus/project/content-models/shared-nested-empty-sequence-groups/x-then-y.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 2.4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "y-without-x",
+          "file": "corpus/project/content-models/shared-nested-empty-sequence-groups/y-without-x.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 2.4 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/shared-nested-empty-sequence-groups/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/shared-nested-empty-sequence-groups/x-then-y.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/shared-nested-empty-sequence-groups/y-without-x.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/shared-nested-empty-choice-groups",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/shared-nested-empty-choice-groups/schema.xsd",
+        "description": "Above a group s0 holding an empty sequence, each of 22 named choice groups holds two references to the group below it, so the top group reaches s0 by 2^22 paths and holds no element. The group sits between a repeated element and a required one, so no particle competes and the schema is valid; an instance needs x before y.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/shared-nested-empty-choice-groups/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "clause": "cos-nonambig in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "x-then-y",
+          "file": "corpus/project/content-models/shared-nested-empty-choice-groups/x-then-y.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 2.4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "y-without-x",
+          "file": "corpus/project/content-models/shared-nested-empty-choice-groups/y-without-x.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "cvc-complex-type clause 2.4 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/shared-nested-empty-choice-groups/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/shared-nested-empty-choice-groups/x-then-y.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/shared-nested-empty-choice-groups/y-without-x.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/shared-nested-groups-upa",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/shared-nested-groups-upa/schema.xsd",
+        "description": "Above a group s0 holding an optional element x, each of 4 named sequence groups holds two references to the group below it, so the top group reaches x by 16 paths. The chain follows a repeated x, so an x after the first can match either particle and the content model violates Unique Particle Attribution.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-model-group"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/shared-nested-groups-upa/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "clause": "cos-nonambig in XML Schema Part 1"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/shared-nested-groups-upa/schema.xsd",
+          "role": "principal"
+        }
+      ]
     }
   ]
 }
