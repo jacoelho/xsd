@@ -40,11 +40,13 @@ func TestParserPreflightRejectsInvalidInputs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			var direct xmlstream.Reader
+			wantLine, wantColumn := direct.ErrorPos(direct.Reset(strings.NewReader(tt.in), xmlstream.Config{}))
 			var reader xmlstream.Reader
-			diagnostic := requireDiagnostic(t, streamError(startContext{}, reader.Reset(strings.NewReader(tt.in), xmlstream.Config{}), Limits{}), tt.code)
-			// Reset precedes the first token, so no instance location exists.
-			if diagnostic.Line() != 0 || diagnostic.Column() != 0 || diagnostic.Path() != "" {
-				t.Fatalf("location = %d:%d %q, want none", diagnostic.Line(), diagnostic.Column(), diagnostic.Path())
+			var doc xmlDocument[struct{}]
+			diagnostic := requireDiagnostic(t, resetInstanceReader(&reader, strings.NewReader(tt.in), &doc, Limits{}), tt.code)
+			if diagnostic.Line() != wantLine || diagnostic.Column() != wantColumn || diagnostic.Path() != "/" {
+				t.Fatalf("location = %d:%d %q, want %d:%d /", diagnostic.Line(), diagnostic.Column(), diagnostic.Path(), wantLine, wantColumn)
 			}
 			if tt.code == xsderrors.CodeUnsupportedXMLVersion && diagnostic.Cause() != nil {
 				t.Fatalf("XML 1.1 cause = %T, want nil", diagnostic.Cause())
@@ -55,7 +57,11 @@ func TestParserPreflightRejectsInvalidInputs(t *testing.T) {
 
 func TestParserPreflightRejectsNilReader(t *testing.T) {
 	var reader xmlstream.Reader
-	requireCode(t, streamError(startContext{}, reader.Reset(nil, xmlstream.Config{}), Limits{}), xsderrors.CodeValidationRead)
+	var doc xmlDocument[struct{}]
+	diagnostic := requireDiagnostic(t, resetInstanceReader(&reader, nil, &doc, Limits{}), xsderrors.CodeValidationRead)
+	if diagnostic.Line() != 0 || diagnostic.Column() != 0 || diagnostic.Path() != "" {
+		t.Fatalf("location = %d:%d %q, want none", diagnostic.Line(), diagnostic.Column(), diagnostic.Path())
+	}
 }
 
 const xmlDeclarationProbeLen = len("<?xml ")
@@ -74,23 +80,26 @@ func TestParserPreflightDoesNotReadWholeDocumentWithoutDeclaration(t *testing.T)
 func TestStreamErrorClassifiesParserErrors(t *testing.T) {
 	tests := []struct {
 		name string
-		err  error
+		in   string
 		code xsderrors.Code
 	}{
-		{name: "non utf8", err: parserErr(t, `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`), code: xsderrors.CodeUnsupportedNonUTF8},
-		{name: "xml 11", err: parserErr(t, `<?xml version="1.1"?><root/>`), code: xsderrors.CodeUnsupportedXMLVersion},
-		{name: "dtd", err: parserErr(t, `<!DOCTYPE root><root/>`), code: xsderrors.CodeUnsupportedDTD},
-		{name: "entity", err: parserErr(t, `<root>&missing;</root>`), code: xsderrors.CodeUnsupportedExternal},
-		{name: "attribute entity", err: parserErr(t, `<root a="&missing;"/>`), code: xsderrors.CodeUnsupportedExternal},
-		{name: "colon entity name", err: parserErr(t, `<root>&a:b;</root>`), code: xsderrors.CodeValidationXML},
-		{name: "colon PI target", err: parserErr(t, `<root><?a:b?></root>`), code: xsderrors.CodeValidationXML},
-		{name: "syntax", err: errors.New("bad xml"), code: xsderrors.CodeValidationXML},
+		{name: "non utf8", in: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, code: xsderrors.CodeUnsupportedNonUTF8},
+		{name: "xml 11", in: `<?xml version="1.1"?><root/>`, code: xsderrors.CodeUnsupportedXMLVersion},
+		{name: "dtd", in: `<!DOCTYPE root><root/>`, code: xsderrors.CodeUnsupportedDTD},
+		{name: "entity", in: `<root>&missing;</root>`, code: xsderrors.CodeUnsupportedExternal},
+		{name: "attribute entity", in: `<root a="&missing;"/>`, code: xsderrors.CodeUnsupportedExternal},
+		{name: "colon entity name", in: `<root>&a:b;</root>`, code: xsderrors.CodeValidationXML},
+		{name: "colon PI target", in: `<root><?a:b?></root>`, code: xsderrors.CodeValidationXML},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			diagnostic := requireDiagnostic(t, streamError(startContext{Path: "/root", Line: 2, Column: 3}, tt.err, Limits{}), tt.code)
-			if diagnostic.Line() != 2 || diagnostic.Column() != 3 || diagnostic.Path() != "/root" {
-				t.Fatalf("location = %d:%d %q, want 2:3 /root", diagnostic.Line(), diagnostic.Column(), diagnostic.Path())
+			var reader xmlstream.Reader
+			err := parserErr(t, &reader, tt.in)
+			wantLine, wantColumn := reader.ErrorPos(err)
+			var doc xmlDocument[struct{}]
+			diagnostic := requireDiagnostic(t, streamError(&reader, err, &doc, Limits{}), tt.code)
+			if diagnostic.Line() != wantLine || diagnostic.Column() != wantColumn || diagnostic.Path() != "/" {
+				t.Fatalf("location = %d:%d %q, want %d:%d /", diagnostic.Line(), diagnostic.Column(), diagnostic.Path(), wantLine, wantColumn)
 			}
 			if tt.code == xsderrors.CodeUnsupportedXMLVersion && diagnostic.Cause() != nil {
 				t.Fatalf("XML 1.1 cause = %T, want nil", diagnostic.Cause())
@@ -100,16 +109,17 @@ func TestStreamErrorClassifiesParserErrors(t *testing.T) {
 }
 
 func TestStreamDTDDiagnosticPreservesCause(t *testing.T) {
-	streamErr := parserErr(t, "\n<!DOCTYPE root><root/>")
-	err := streamError(startContext{Path: "/", Line: 2, Column: 1}, streamErr, Limits{})
+	var reader xmlstream.Reader
+	streamErr := parserErr(t, &reader, "\n<!DOCTYPE root><root/>")
+	var doc xmlDocument[struct{}]
+	err := streamError(&reader, streamErr, &doc, Limits{})
 	if feature, ok := xmlstream.UnsupportedFeatureOf(err); !ok || feature != xmlstream.UnsupportedDTD {
 		t.Fatalf("DTD cause lost: %v", err)
 	}
 }
 
-func parserErr(t *testing.T, doc string) error {
+func parserErr(t *testing.T, reader *xmlstream.Reader, doc string) error {
 	t.Helper()
-	var reader xmlstream.Reader
 	if err := reader.Reset(strings.NewReader(doc), xmlstream.Config{}); err != nil {
 		return err
 	}
@@ -128,7 +138,7 @@ func parserErr(t *testing.T, doc string) error {
 			frames = append(frames, handle)
 		case xmlstream.KindEnd:
 			if len(frames) == 0 {
-				return errors.New("unexpected end element")
+				t.Fatal("unexpected end element")
 			}
 			handle := frames[len(frames)-1]
 			if matchErr := reader.MatchEnd(handle); matchErr != nil {
@@ -188,5 +198,6 @@ func TestStreamErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
 	if !xmlstream.IsMisuse(misuse) {
 		t.Fatalf("Complete on an inactive reader = %v, want misuse", misuse)
 	}
-	requireCode(t, streamError(startContext{}, misuse, Limits{}), xsderrors.CodeInternalInvariant)
+	var doc xmlDocument[struct{}]
+	requireCode(t, streamError(&reader, misuse, &doc, Limits{}), xsderrors.CodeInternalInvariant)
 }

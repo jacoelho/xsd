@@ -81,7 +81,7 @@ func (d *emptyXMLDocument) PrepareStart(start testXMLStartTag, _ *struct{}, maxD
 	if err != nil {
 		return preparedXMLStart{}, err
 	}
-	prepared, err := d.xmlDocument.PrepareStart(&d.reader, Limits{InstanceDepth: maxDepth}, line, col)
+	prepared, err := d.xmlDocument.PrepareStart(&d.reader, Limits{InstanceDepth: maxDepth})
 	if err == nil {
 		d.pendingLexical = start.name
 	}
@@ -360,7 +360,7 @@ func TestXMLDocumentStateRequiresLexicallyMatchingEndTag(t *testing.T) {
 
 func TestXMLDocumentStateCompleteRejectsMissingAndPendingUnclosedRoot(t *testing.T) {
 	var doc emptyXMLDocument
-	requireCode(t, streamError(startContext{}, doc.Complete(), Limits{}), xsderrors.CodeValidationXML)
+	requireCode(t, streamError(&doc.reader, doc.Complete(), &doc.xmlDocument, Limits{}), xsderrors.CodeValidationXML)
 
 	var values struct{}
 	start, err := prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Local: "root"}), &values, 0, 2, 3)
@@ -368,7 +368,7 @@ func TestXMLDocumentStateCompleteRejectsMissingAndPendingUnclosedRoot(t *testing
 		t.Fatal(err)
 	}
 	doc.CommitStart(start)
-	err = streamError(startContext{}, doc.Complete(), Limits{})
+	err = streamError(&doc.reader, doc.Complete(), &doc.xmlDocument, Limits{})
 	requireCode(t, err, xsderrors.CodeInternalInvariant)
 	if !strings.Contains(err.Error(), "end token must be matched and committed before advancing") {
 		t.Fatalf("Complete() error = %v, want pending end-token error", err)

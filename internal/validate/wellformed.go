@@ -26,7 +26,7 @@ type xmlWellFormedChecker struct {
 }
 
 func (c *xmlWellFormedChecker) check(r io.Reader) error {
-	if err := resetInstanceReader(&c.reader, r, c.limits); err != nil {
+	if err := resetInstanceReader(&c.reader, r, &c.doc, c.limits); err != nil {
 		return err
 	}
 	defer c.reader.Detach()
@@ -58,7 +58,7 @@ func (c *xmlWellFormedChecker) finishTokenStream(err error) error {
 func (c *xmlWellFormedChecker) checkToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
-		return c.doc.SyntaxStart(&c.reader, c.limits, tok.Line, tok.Column)
+		return c.doc.SyntaxStart(&c.reader, c.limits)
 	case xmlstream.KindEnd:
 		return c.doc.SyntaxEnd(&c.reader, c.limits)
 	case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
@@ -69,6 +69,5 @@ func (c *xmlWellFormedChecker) checkToken(tok *xmlstream.Token) error {
 }
 
 func (c *xmlWellFormedChecker) streamError(err error) error {
-	line, col := c.reader.ErrorPos(err)
-	return streamError(c.doc.context(line, col), err, c.limits)
+	return streamError(&c.reader, err, &c.doc, c.limits)
 }

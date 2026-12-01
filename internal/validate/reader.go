@@ -12,16 +12,17 @@ import (
 // streamError is the single mapping from xmlstream reader errors to instance
 // diagnostics. It classifies by origin, so a caller reader's error is never
 // taken for this package's own failure whatever its chain carries. Order:
-// reader misuse (internal.invariant), reader limits ('<option>=<n> exceeded' at ctx), unsupported features,
+// reader misuse (internal.invariant), reader limits ('<option>=<n> exceeded'), unsupported features,
 // caller-reader failures (validation.read, including a nil reader; exclusive),
 // document-structure failures (xmlstream.DocumentFailureOf), and finally well-formedness failures.
-// resetInstanceReader locates prologue failures at path "/" and the reader
-// position (line 1 column 1 when none); a nil reader stays unlocated.
-func streamError(ctx startContext, err error, limits Limits) error {
+// A failure is located at reader.ErrorPos(err) and the current path of
+// document; a nil input reader stays unlocated.
+func streamError(reader *xmlstream.Reader, err error, document pathSource, limits Limits) error {
 	if xmlstream.IsMisuse(err) {
 		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
 	}
-	line, col, path := ctx.Line, ctx.Column, ctx.PathString()
+	line, col := reader.ErrorPos(err)
+	path := document.PathString()
 	if limit, ok := xmlstream.LimitOf(err); ok {
 		option, configured, known := readerLimitOption(limit, limits)
 		if !known {
@@ -82,13 +83,11 @@ func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error)
 // resetInstanceReader starts reader on one instance document under the
 // instance limits. Session validation and the schema-free well-formedness check
 // both start here, so they enforce the same reader limits and classify reset
-// failures the same way.
-func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, limits Limits) error {
+// failures the same way. document holds no open element, so a prologue
+// failure is located at the document root path.
+func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSource, limits Limits) error {
 	if err := reader.Reset(r, limits.readerConfig()); err != nil {
-		// A failure while reading the document prologue precedes any element,
-		// so it is located at the document root path.
-		line, col := reader.ErrorPos(err)
-		return streamError(startContext{Path: "/", Line: line, Column: col}, err, limits)
+		return streamError(reader, err, document, limits)
 	}
 	return nil
 }

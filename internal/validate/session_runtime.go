@@ -130,7 +130,7 @@ func (s *session) validate(r io.Reader) error {
 	// Every entry starts a fresh document account, including after a document
 	// that failed mid-stream.
 	s.patternTotal.Reset(s.limits.InstanceTotalPatternWork)
-	if err := resetInstanceReader(&s.reader, r, s.limits); err != nil {
+	if err := resetInstanceReader(&s.reader, r, &s.doc.xmlDocument, s.limits); err != nil {
 		return err
 	}
 	return s.validateTokens()
@@ -178,8 +178,7 @@ func (s *session) validateToken(tok *xmlstream.Token) error {
 }
 
 func (s *session) parseError(err error) error {
-	line, col := s.reader.ErrorPos(err)
-	return streamError(s.startContext(line, col), err, s.limits)
+	return streamError(&s.reader, err, &s.doc.xmlDocument, s.limits)
 }
 
 func (s *session) finishValidation() error {
@@ -322,9 +321,9 @@ func (s *session) discardSemanticState() {
 // current element afterwards.
 func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	if s.doc.syntaxOnly {
-		return s.doc.SyntaxStart(&s.reader, s.limits, line, col)
+		return s.doc.SyntaxStart(&s.reader, s.limits)
 	}
-	se, err := s.doc.PrepareStart(&s.reader, s.limits, line, col)
+	se, err := s.doc.PrepareStart(&s.reader, s.limits)
 	if err != nil {
 		return err
 	}

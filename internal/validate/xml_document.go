@@ -113,14 +113,10 @@ type preparedXMLStart struct {
 	handle xmlstream.Handle
 }
 
-func (d *xmlDocument[P]) PrepareStart(
-	reader *xmlstream.Reader,
-	limits Limits,
-	line, col int,
-) (preparedXMLStart, error) {
+func (d *xmlDocument[P]) PrepareStart(reader *xmlstream.Reader, limits Limits) (preparedXMLStart, error) {
 	handle, element, err := reader.Start()
 	if err != nil {
-		return preparedXMLStart{}, streamError(d.context(line, col), err, limits)
+		return preparedXMLStart{}, streamError(reader, err, d, limits)
 	}
 	return preparedXMLStart{name: element, handle: handle}, nil
 }
@@ -169,8 +165,8 @@ func (d *xmlDocument[P]) CommitEnd(reader *xmlstream.Reader) error {
 
 // SyntaxStart admits an element start that nothing assesses and pushes it
 // with a zero payload.
-func (d *xmlDocument[P]) SyntaxStart(reader *xmlstream.Reader, limits Limits, line, col int) error {
-	start, err := d.PrepareStart(reader, limits, line, col)
+func (d *xmlDocument[P]) SyntaxStart(reader *xmlstream.Reader, limits Limits) error {
+	start, err := d.PrepareStart(reader, limits)
 	if err != nil {
 		return err
 	}
@@ -181,8 +177,7 @@ func (d *xmlDocument[P]) SyntaxStart(reader *xmlstream.Reader, limits Limits, li
 // SyntaxEnd checks and pops the end of an element that nothing assesses.
 func (d *xmlDocument[P]) SyntaxEnd(reader *xmlstream.Reader, limits Limits) error {
 	if err := d.ValidateEnd(reader); err != nil {
-		line, col := reader.ErrorPos(err)
-		return streamError(d.context(line, col), err, limits)
+		return streamError(reader, err, d, limits)
 	}
 	return d.CommitEnd(reader)
 }
