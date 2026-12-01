@@ -95,7 +95,7 @@ var particleListReaders = map[string]string{
 	"continuationMerge.copy":                                        "charges the whole set before copying it",
 	"continuationMerge.release":                                     "removes each particle the merge added, each charged by copy",
 	"contentModelAnalysis.modelStartOverlap":                        "callee Overlap charges each start particle it compares",
-	"contentModelAnalysis.modelStarts":                              "startParticles charges each start particle once per model",
+	"contentModelAnalysis.modelStarts":                              "startParticles charges each start particle it reads: once per model of groups, which is cached, and once per call for a model without groups",
 	"contentModelAnalysis.nestedStarts":                             "caller modelStarts reads the start particles startParticles charged",
 	"contentModelAnalysis.mergeStarts":                              "caller modelStarts reads the start particles startParticles charged; the merge charges each set it copies",
 	"contentModelAnalysis.ModelTermless":                            "charges each particle ownTerms read, once per model of groups",

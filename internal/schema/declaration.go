@@ -123,7 +123,7 @@ func validateAttributeDeclName(names *nameTable, name QName) error {
 }
 
 func validateAttributeName(names *nameTable, name QName) error {
-	if names == nil || !names.ValidQName(name) {
+	if !names.ValidQName(name) {
 		return newBuildDefect("attribute declaration references invalid name")
 	}
 	return nil

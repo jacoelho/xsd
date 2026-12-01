@@ -193,18 +193,9 @@ func (n *nameTable) NameCount() int {
 	return len(n.namespaces) + len(n.locals)
 }
 
-// validateRuntimeNameTable validates runtime name-table shape and required
-// runtime namespace/name seeds.
-func validateRuntimeNameTable(n *nameTable) error {
-	if n == nil {
-		return newBuildDefect("runtime name table is missing")
-	}
-	return n.Validate(requiredRuntimeNamespaces, requiredRuntimeNames)
-}
-
 // Validate reports whether n is internally consistent and contains required names.
 func (n *nameTable) Validate(requiredNamespaces []string, requiredNames []ExpandedName) error {
-	if n == nil || len(n.namespaces) == 0 || n.namespaces[emptyNamespaceID] != vocab.EmptyNamespaceURI {
+	if len(n.namespaces) == 0 || n.namespaces[emptyNamespaceID] != vocab.EmptyNamespaceURI {
 		return newBuildDefect("name table must reserve namespace zero for the empty namespace")
 	}
 	if len(n.nsIndex) != len(n.namespaces) {

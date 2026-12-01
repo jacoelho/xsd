@@ -443,7 +443,7 @@ func validateAttributeUseRuntime(
 	use attributeUse,
 ) (carriesID bool, err error) {
 	carriesID, ok := rt.SimpleTypeCarriesID(use.Type)
-	if names == nil || !names.ValidQName(use.Name) || !ok {
+	if !names.ValidQName(use.Name) || !ok {
 		return false, newBuildDefect("attribute use references invalid name or type")
 	}
 	slot, ok := newUint32Index(i)

@@ -160,8 +160,8 @@ func TestRuntimeNameTableIncludesRequiredSeeds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRuntimeNameTable() error = %v", err)
 	}
-	if err := validateRuntimeNameTable(&names); err != nil {
-		t.Fatalf("ValidateRuntimeNameTable() error = %v", err)
+	if err := names.Validate(requiredRuntimeNamespaces, requiredRuntimeNames); err != nil {
+		t.Fatalf("Validate() error = %v", err)
 	}
 	for _, uri := range []string{
 		EmptyNamespaceURI,
@@ -186,8 +186,8 @@ func TestRuntimeNameTableIncludesRequiredSeeds(t *testing.T) {
 	}
 
 	delete(names.localIndex, "type")
-	if err := validateRuntimeNameTable(&names); err == nil {
-		t.Fatal("ValidateRuntimeNameTable() accepted missing required name")
+	if err := names.Validate(requiredRuntimeNamespaces, requiredRuntimeNames); err == nil {
+		t.Fatal("Validate() accepted missing required name")
 	}
 }
 
