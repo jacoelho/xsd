@@ -27,7 +27,7 @@ type floatValue struct {
 func parseFloatValue(kind PrimitiveKind, normalized string, needs primitiveValueNeed) (floatValue, error) {
 	bits, ok := floatBits(kind)
 	if !ok {
-		return floatValue{}, errors.New(msgInvalidFloatPrimitive)
+		return floatValue{}, errInvalidFloatPrimitive
 	}
 	value, err := parseFloatLexical(normalized, bits)
 	if err != nil {
@@ -145,7 +145,7 @@ func parseFloatLexical(s string, bits int) (float64, error) {
 		return math.NaN(), nil
 	}
 	if !floatLexicalOK(s) {
-		return 0, errors.New(msgInvalidFloat)
+		return 0, errInvalidFloat
 	}
 	v, err := strconv.ParseFloat(s, bits)
 	if err != nil {
@@ -153,7 +153,7 @@ func parseFloatLexical(s string, bits int) (float64, error) {
 		if errors.As(err, &numErr) && errors.Is(numErr.Err, strconv.ErrRange) {
 			return v, nil
 		}
-		return 0, errors.New(msgInvalidFloat)
+		return 0, errInvalidFloat
 	}
 	return v, nil
 }
@@ -185,7 +185,7 @@ func validateFloatLexical[T byteText](raw T) error {
 		return nil
 	}
 	if !floatLexicalOK(raw) {
-		return errors.New(msgInvalidFloat)
+		return errInvalidFloat
 	}
 	return nil
 }

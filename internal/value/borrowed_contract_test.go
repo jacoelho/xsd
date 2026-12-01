@@ -523,6 +523,121 @@ func TestBorrowedEntryNamesTheDerivedEnumerationThatRejectsAPaddedValue(t *testi
 	}
 }
 
+func unionOfBuiltins(t *testing.T, members ...string) (*value.Program, value.TypeID) {
+	t.Helper()
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	ids := make([]value.TypeID, len(members))
+	for i, name := range members {
+		id, ok := value.BuiltinTypeByName(name)
+		if !ok {
+			t.Fatalf("unknown builtin %q", name)
+		}
+		ids[i] = id
+	}
+	union, err := builder.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if completeErr := value.CompleteText(builder, union, value.TypeText{Union: ids, Base: value.NoType, ListItem: value.NoType}); completeErr != nil {
+		t.Fatal(completeErr)
+	}
+	program, err := value.SealAll(builder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return program, union
+}
+
+func TestUnionMemberRejectedByLexicalFormDoesNotAllocate(t *testing.T) {
+	tests := []struct {
+		members []string
+		lexical string
+	}{
+		{members: []string{"int", "date"}, lexical: "2024-02-29"},
+		{members: []string{"date", "int"}, lexical: "42"},
+		{members: []string{"dateTime", "date"}, lexical: "2024-02-29"},
+		{members: []string{"time", "dateTime", "date"}, lexical: "2024-02-29"},
+	}
+	for _, first := range []string{
+		"boolean", "decimal", "integer", "float", "double", "duration", "hexBinary", "base64Binary",
+		"Name", "NCName", "NMTOKEN", "dateTime", "time", "date", "gYearMonth", "gYear", "gMonthDay", "gDay", "gMonth",
+	} {
+		tests = append(tests, struct {
+			members []string
+			lexical string
+		}{members: []string{first, "string"}, lexical: "n/a"})
+	}
+	for _, test := range tests {
+		t.Run(strings.Join(test.members, ",")+"/"+test.lexical, func(t *testing.T) {
+			program, union := unionOfBuiltins(t, test.members...)
+			first, _ := value.BuiltinTypeByName(test.members[0])
+			var scratch value.Scratch
+			limits := lawLimits()
+			raw := []byte(test.lexical)
+			if _, err := program.ValidateBytes(first, raw, value.Resolver{}, 0, limits, &scratch); err == nil {
+				t.Fatalf("the first member accepts %q", test.lexical)
+			}
+			if allocs := testing.AllocsPerRun(10, func() {
+				if _, err := program.ValidateBytes(union, raw, value.Resolver{}, 0, limits, &scratch); err != nil {
+					t.Fatalf("ValidateBytes(%q) = %v", test.lexical, err)
+				}
+			}); allocs != 0 {
+				t.Errorf("ValidateBytes(%q) allocations = %v, want 0", test.lexical, allocs)
+			}
+			if allocs := testing.AllocsPerRun(10, func() {
+				if _, err := program.Validate(union, test.lexical, value.Resolver{}, 0, limits, &scratch); err != nil {
+					t.Fatalf("Validate(%q) = %v", test.lexical, err)
+				}
+			}); allocs != 0 {
+				t.Errorf("Validate(%q) allocations = %v, want 0", test.lexical, allocs)
+			}
+		})
+	}
+}
+
+// TestUnionLedByEachBuiltinCopiesOnlyForANamedReason covers the union of each
+// builtin with xs:string, which accepts every form: the borrowed entry copies
+// a value only when the builtin has no scanner or the value holds whitespace,
+// and a form the builtin rejects costs neither entry an allocation.
+func TestUnionLedByEachBuiltinCopiesOnlyForANamedReason(t *testing.T) {
+	for _, builtin := range borrowedBuiltins {
+		t.Run(builtin.name, func(t *testing.T) {
+			program, union := unionOfBuiltins(t, builtin.name, "string")
+			first, _ := value.BuiltinTypeByName(builtin.name)
+			probe := &borrowedProbe{t: t, name: "union{" + builtin.name + ",string}", program: program, id: union}
+			member := &borrowedProbe{t: t, name: builtin.name, program: program, id: first}
+			resolver, limits := lawResolver(), lawLimits()
+			rejected := 0
+			for _, form := range append(borrowedForms(t, builtin.grid), "%zz") {
+				if !probe.agrees(form) {
+					t.Errorf("%s rejects %q, which xs:string accepts", probe.name, form)
+					continue
+				}
+				reason := builtin.copy
+				if strings.ContainsAny(form, xmlWhitespace) {
+					reason = cmp.Or(reason, copyWhitespace)
+				}
+				probe.copies(form, reason)
+				if strings.ContainsAny(form, xmlWhitespace) || member.bytes(form, 16<<20) == nil {
+					continue
+				}
+				rejected++
+				if allocs := testing.AllocsPerRun(3, func() {
+					if _, err := program.Validate(union, form, resolver, 0, limits, &probe.scratch); err != nil {
+						t.Fatalf("%s: Validate(%q) = %v", probe.name, form, err)
+					}
+				}); allocs != 0 {
+					t.Errorf("%s: Validate(%q) allocations = %v after its first member rejects the form, want 0", probe.name, form, allocs)
+				}
+			}
+			everyForm := builtin.name == "string" || builtin.name == "normalizedString" || builtin.name == "token"
+			if rejected == 0 && !everyForm {
+				t.Errorf("%s rejects no form without whitespace", builtin.name)
+			}
+		})
+	}
+}
+
 // TestBorrowedUnionEntryAgreesWithStringEntry covers a union whose members
 // carry facets checked on borrowed text: a value its first member accepts
 // validates from the borrowed bytes whenever it holds no whitespace.

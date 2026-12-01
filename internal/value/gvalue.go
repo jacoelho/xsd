@@ -1,7 +1,6 @@
 package value
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -32,7 +31,7 @@ func parseGValue(kind PrimitiveKind, s string) (gValue, error) {
 	case primitiveGMonth:
 		return parseGMonthValue(s)
 	default:
-		return gValue{}, errors.New(msgInvalidGPrimitive)
+		return gValue{}, errInvalidGPrimitive
 	}
 }
 
@@ -86,13 +85,13 @@ func parseGYearMonthValue(s string) (gValue, error) {
 		if err != nil {
 			return gValue{}, err
 		}
-		return gValue{}, errors.New(msgInvalidGYearMonth)
+		return gValue{}, errInvalidGYearMonth
 	}
 	month, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || month < 1 || month > 12 {
-		return gValue{}, errors.New(msgInvalidGYearMonth)
+		return gValue{}, errInvalidGYearMonth
 	}
-	tz, err := parseXSDTimezoneToEnd(s, next, "gYearMonth")
+	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGYearMonth)
 	if err != nil {
 		return gValue{}, err
 	}
@@ -104,7 +103,7 @@ func parseGYearValue(s string) (gValue, error) {
 	if err != nil {
 		return gValue{}, err
 	}
-	tz, err := parseXSDTimezoneToEnd(s, next, "gYear")
+	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGYear)
 	if err != nil {
 		return gValue{}, err
 	}
@@ -113,17 +112,17 @@ func parseGYearValue(s string) (gValue, error) {
 
 func parseGMonthDayValue(s string) (gValue, error) {
 	if !strings.HasPrefix(s, "--") {
-		return gValue{}, errors.New(msgInvalidGMonthDay)
+		return gValue{}, errInvalidGMonthDay
 	}
 	month, next, ok := parseTwoDateDigits(s, 2)
 	if !ok || next >= len(s) || s[next] != '-' {
-		return gValue{}, errors.New(msgInvalidGMonthDay)
+		return gValue{}, errInvalidGMonthDay
 	}
 	day, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || month < 1 || month > 12 || day < 1 || day > daysInMonthForLeap(month, true) {
-		return gValue{}, errors.New(msgInvalidGMonthDay)
+		return gValue{}, errInvalidGMonthDay
 	}
-	tz, err := parseXSDTimezoneToEnd(s, next, "gMonthDay")
+	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGMonthDay)
 	if err != nil {
 		return gValue{}, err
 	}
@@ -132,13 +131,13 @@ func parseGMonthDayValue(s string) (gValue, error) {
 
 func parseGDayValue(s string) (gValue, error) {
 	if !strings.HasPrefix(s, "---") {
-		return gValue{}, errors.New(msgInvalidGDay)
+		return gValue{}, errInvalidGDay
 	}
 	day, next, ok := parseTwoDateDigits(s, 3)
 	if !ok || day < 1 || day > 31 {
-		return gValue{}, errors.New(msgInvalidGDay)
+		return gValue{}, errInvalidGDay
 	}
-	tz, err := parseXSDTimezoneToEnd(s, next, "gDay")
+	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGDay)
 	if err != nil {
 		return gValue{}, err
 	}
@@ -147,13 +146,13 @@ func parseGDayValue(s string) (gValue, error) {
 
 func parseGMonthValue(s string) (gValue, error) {
 	if !strings.HasPrefix(s, "--") {
-		return gValue{}, errors.New(msgInvalidGMonth)
+		return gValue{}, errInvalidGMonth
 	}
 	month, next, ok := parseTwoDateDigits(s, 2)
 	if !ok || month < 1 || month > 12 {
-		return gValue{}, errors.New(msgInvalidGMonth)
+		return gValue{}, errInvalidGMonth
 	}
-	tz, err := parseXSDTimezoneToEnd(s, next, "gMonth")
+	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGMonth)
 	if err != nil {
 		return gValue{}, err
 	}

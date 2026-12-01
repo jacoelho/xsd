@@ -280,7 +280,7 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 		return BoundLiteral{}, ErrMetadata
 	}
 	if facet&allowedFacetMask(t.variety, t.primitive) == 0 {
-		return BoundLiteral{}, facetFailure(msgOrderedAtomicRequired)
+		return BoundLiteral{}, errOrderedAtomicRequired
 	}
 	var v parsedValue
 	normalized, err := p.eval(base, lexical, evalOptions{scratch: b.scratch, work: &budget}, &v)
@@ -705,7 +705,7 @@ func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
 			count++
 		}
 	}
-	length, err := checkedUint32(count, msgStringLengthLimit)
+	length, err := checkedUint32(count, errStringLengthLimit)
 	if err != nil {
 		return err
 	}
@@ -768,15 +768,15 @@ func validateNameLexicalBytes(builtin builtinKind, text []byte) error {
 	switch builtin { //nolint:exhaustive // rawLexicalKind gives rawPlanName to these rules only.
 	case builtinNameLexical:
 		if !lex.IsXMLNameBytes(text) {
-			return errors.New(msgInvalidName)
+			return errInvalidName
 		}
 	case builtinNCNameLexical:
 		if !lex.IsNCNameBytes(text) {
-			return errors.New(msgInvalidNCName)
+			return errInvalidNCName
 		}
 	case builtinNMTOKENLexical:
 		if !lex.IsNMTOKENBytes(text) {
-			return errors.New(msgInvalidNMTOKEN)
+			return errInvalidNMTOKEN
 		}
 	default:
 		return ErrMetadata
@@ -794,7 +794,7 @@ func validateAnyURIText(f *facetProgram, text []byte) error {
 	if f.present&(FacetLength|FacetMinLength|FacetMaxLength) == 0 {
 		return nil
 	}
-	length, err := checkedUint32(characters, msgAnyURILengthLimit)
+	length, err := checkedUint32(characters, errAnyURILengthLimit)
 	if err != nil {
 		return err
 	}
@@ -961,7 +961,7 @@ func scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget)
 			return err
 		}
 		if !lex.IsNMTOKENBytes(field) {
-			return errors.New(msgInvalidNMTOKEN)
+			return errInvalidNMTOKEN
 		}
 		start = next
 	}
@@ -1025,9 +1025,9 @@ func projectDocumentIdentity(out *Value, value *parsedValue, t *typeDef) error {
 		out.flags |= valueIDTyped
 	}
 	ids, idrefs := value.ids, value.idrefs
-	idsLength, err := checkedUint32(len(ids), "identity projection exceeds limit")
+	idsLength, err := checkedUint32(len(ids), ErrLimit)
 	if err != nil {
-		return ErrLimit
+		return err
 	}
 	// Concatenation returns the non-empty operand without allocating.
 	out.projection = ids + idrefs
@@ -1376,7 +1376,7 @@ func unionFailure(last, unsupported error) error {
 	if last != nil {
 		return last
 	}
-	return errors.New(msgNoUnionMember)
+	return errNoUnionMember
 }
 
 func finalizeParsedValue(t *typeDef, value *parsedValue, normalized string, needs Needs) {
@@ -1527,7 +1527,7 @@ func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, r
 		name = resolved
 	}
 	if kind == PrimitiveNotation && (resolver.Notation == nil || !resolver.Notation(name.Namespace, name.Local)) {
-		return errors.New(msgUndeclaredNotation)
+		return errUndeclaredNotation
 	}
 	*out = name
 	return nil
@@ -1537,9 +1537,9 @@ func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, r
 // whose prefix has no binding. It runs only after admission has failed.
 func qnameFailure(normalized string) error {
 	if _, ok := lex.SplitQName(normalized); !ok {
-		return errors.New(msgInvalidQName)
+		return errInvalidQName
 	}
-	return errors.New(msgUnresolvedQName)
+	return errUnresolvedQName
 }
 
 func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) string {

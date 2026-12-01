@@ -1,7 +1,6 @@
 package value
 
 import (
-	"errors"
 	"strings"
 )
 
@@ -85,11 +84,11 @@ func (d decimalDigits) nonZero(scan decimalTextScan) bool {
 // one total digit.
 func (d decimalDigits) counts(scan decimalTextScan) (total, fraction uint32, err error) {
 	fracDigits := d.fracTrimEnd - scan.fracStart
-	total, err = checkedUint32(max(scan.intEnd-d.intTrimStart+fracDigits, 1), msgTotalDigitsLimit)
+	total, err = checkedUint32(max(scan.intEnd-d.intTrimStart+fracDigits, 1), errTotalDigitsLimit)
 	if err != nil {
 		return 0, 0, err
 	}
-	fraction, err = checkedUint32(fracDigits, msgFractionDigitsLimit)
+	fraction, err = checkedUint32(fracDigits, errFractionDigitsLimit)
 	return total, fraction, err
 }
 
@@ -227,9 +226,9 @@ func compareDecimalFractionValues(a, b decimalValue) int {
 	return compareFraction(a.text[a.fracStart:a.fracTrimEnd], b.text[b.fracStart:b.fracTrimEnd])
 }
 
-func checkedUint32(n int, msg string) (uint32, error) {
+func checkedUint32(n int, exceeded error) (uint32, error) {
 	if n < 0 || uint64(n) > uint64(^uint32(0)) {
-		return 0, errors.New(msg)
+		return 0, exceeded
 	}
 	return uint32(n), nil
 }

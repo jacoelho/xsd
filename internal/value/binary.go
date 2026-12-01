@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/lex"
@@ -64,21 +63,21 @@ func parseBinaryValue(kind PrimitiveKind, normalized string, needs primitiveValu
 		PrimitiveDuration, PrimitiveDateTime, primitiveTime, primitiveDate,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
 		PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
-		return binaryValue{}, errors.New(msgInvalidBinaryPrimitive)
+		return binaryValue{}, errInvalidBinaryPrimitive
 	default:
 	}
-	return binaryValue{}, errors.New(msgInvalidBinaryPrimitive)
+	return binaryValue{}, errInvalidBinaryPrimitive
 }
 
 // validateHexBinaryLexical validates raw as an XML Schema hexBinary lexical
 // value.
 func validateHexBinaryLexical[T byteText](raw T) error {
 	if len(raw)%2 != 0 {
-		return errors.New(msgInvalidHexBinary)
+		return errInvalidHexBinary
 	}
 	for i := range len(raw) {
 		if !isHexDigit(raw[i]) {
-			return errors.New(msgInvalidHexBinary)
+			return errInvalidHexBinary
 		}
 	}
 	return nil
@@ -100,7 +99,7 @@ func hexBinaryLength(normalized string) (uint32, error) {
 	if err := validateHexBinaryLexical(normalized); err != nil {
 		return 0, err
 	}
-	return checkedUint32(len(normalized)/2, msgHexBinaryLengthLimit)
+	return checkedUint32(len(normalized)/2, errHexBinaryLengthLimit)
 }
 
 // validateBase64BinaryLexical validates raw as an XML Schema base64Binary
@@ -115,7 +114,7 @@ func parseBase64BinaryValue(normalized string, needs primitiveValueNeed) (binary
 	if err != nil {
 		return binaryValue{}, err
 	}
-	length, err := checkedUint32(scan.cleanLen/4*3-scan.pads, msgBase64BinaryLengthLimit)
+	length, err := checkedUint32(scan.cleanLen/4*3-scan.pads, errBase64BinaryLengthLimit)
 	if err != nil {
 		return binaryValue{}, err
 	}
@@ -160,20 +159,20 @@ func scanBase64BinaryLexical[T byteText](raw T) (base64BinaryScan, error) {
 			continue
 		}
 		if scan.pads > 0 {
-			return base64BinaryScan{}, errors.New(msgInvalidBase64Binary)
+			return base64BinaryScan{}, errInvalidBase64Binary
 		}
 		v, ok := base64Value(b)
 		if !ok {
-			return base64BinaryScan{}, errors.New(msgInvalidBase64Binary)
+			return base64BinaryScan{}, errInvalidBase64Binary
 		}
 		scan.cleanLen++
 		lastValue = v
 	}
 	if scan.cleanLen%4 != 0 || scan.pads > 2 {
-		return base64BinaryScan{}, errors.New(msgInvalidBase64Binary)
+		return base64BinaryScan{}, errInvalidBase64Binary
 	}
 	if scan.pads == 1 && lastValue&0x03 != 0 || scan.pads == 2 && lastValue&0x0f != 0 {
-		return base64BinaryScan{}, errors.New(msgInvalidBase64Binary)
+		return base64BinaryScan{}, errInvalidBase64Binary
 	}
 	return scan, nil
 }

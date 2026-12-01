@@ -41,7 +41,7 @@ func parseTextValue(kind PrimitiveKind, normalized string, needs primitiveValueN
 	}
 	value := textValue{canonical: normalized}
 	if needs.has(primitiveNeedLength) {
-		length, err := checkedUint32(utf8.RuneCountInString(normalized), msgStringLengthLimit)
+		length, err := checkedUint32(utf8.RuneCountInString(normalized), errStringLengthLimit)
 		if err != nil {
 			return textValue{}, err
 		}
@@ -59,7 +59,7 @@ func parseAnyURITextValue(normalized string, needs primitiveValueNeed) (textValu
 	if !needs.has(primitiveNeedLength) {
 		return value, nil
 	}
-	length, err := checkedUint32(characters, msgAnyURILengthLimit)
+	length, err := checkedUint32(characters, errAnyURILengthLimit)
 	if err != nil {
 		return textValue{}, err
 	}

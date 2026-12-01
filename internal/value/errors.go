@@ -41,67 +41,63 @@ func (e facetError) Error() string { return string(e) }
 
 func (facetError) Unwrap() error { return ErrFacet }
 
-func facetFailure(message string) error { return facetError(message) }
-
 // Raw numeric rejection can be speculative inside a successful union. Keep its
 // marker unwrapped; ErrFacet classification is added at the terminal boundary.
 type rawBoundError string
 
 func (e rawBoundError) Error() string { return string(e) }
 
+// lexicalError rejects a value outside the lexical space of its type or
+// beyond a checked representation limit. It wraps no sentinel, so errors.Is
+// matches none of ErrFacet, ErrLimit and ErrMetadata.
+type lexicalError string
+
+func (e lexicalError) Error() string { return string(e) }
+
 // Lexical admission and primitive parsing.
 const (
-	msgInvalidName              = "invalid Name"
-	msgInvalidNCName            = "invalid NCName"
-	msgInvalidNMTOKEN           = "invalid NMTOKEN"
-	msgInvalidLanguage          = "invalid language"
-	msgInvalidDecimal           = "invalid decimal"
-	msgInvalidInteger           = "invalid integer"
-	msgInvalidGPrimitive        = "invalid g value primitive"
-	msgInvalidGYearMonth        = "invalid gYearMonth"
-	msgInvalidGMonthDay         = "invalid gMonthDay"
-	msgInvalidGDay              = "invalid gDay"
-	msgInvalidGMonth            = "invalid gMonth"
-	msgInvalidDuration          = "invalid duration"
-	msgInvalidFloatPrimitive    = "invalid float primitive"
-	msgInvalidFloat             = "invalid float"
-	msgInvalidBinaryPrimitive   = "invalid binary primitive"
-	msgInvalidHexBinary         = "invalid hexBinary"
-	msgInvalidBase64Binary      = "invalid base64Binary"
-	msgInvalidTemporalPrimitive = "invalid temporal primitive"
-	msgInvalidDateTime          = "invalid dateTime"
-	msgInvalidDatePart          = "invalid date/time"
-	msgInvalidTimezone          = "invalid timezone"
-	msgInvalidTime              = "invalid time"
-	msgInvalidQName             = "invalid QName syntax; expected a local name or prefix:local name"
-	msgUnresolvedQName          = "unresolved QName"
-	msgUndeclaredNotation       = "undeclared notation"
-	msgNoUnionMember            = "value does not match any union member"
-	msgUnsupportedEntity        = "ENTITY requires DTD entity declarations, which are not supported"
+	errInvalidName              lexicalError = "invalid Name"
+	errInvalidNCName            lexicalError = "invalid NCName"
+	errInvalidNMTOKEN           lexicalError = "invalid NMTOKEN"
+	errInvalidLanguage          lexicalError = "invalid language"
+	errInvalidBoolean           lexicalError = "invalid boolean"
+	errInvalidDecimal           lexicalError = "invalid decimal"
+	errInvalidInteger           lexicalError = "invalid integer"
+	errInvalidGPrimitive        lexicalError = "invalid g value primitive"
+	errInvalidGYearMonth        lexicalError = "invalid gYearMonth"
+	errInvalidGYear             lexicalError = "invalid gYear"
+	errInvalidGMonthDay         lexicalError = "invalid gMonthDay"
+	errInvalidGDay              lexicalError = "invalid gDay"
+	errInvalidGMonth            lexicalError = "invalid gMonth"
+	errInvalidDuration          lexicalError = "invalid duration"
+	errInvalidFloatPrimitive    lexicalError = "invalid float primitive"
+	errInvalidFloat             lexicalError = "invalid float"
+	errInvalidBinaryPrimitive   lexicalError = "invalid binary primitive"
+	errInvalidHexBinary         lexicalError = "invalid hexBinary"
+	errInvalidBase64Binary      lexicalError = "invalid base64Binary"
+	errInvalidTemporalPrimitive lexicalError = "invalid temporal primitive"
+	errInvalidDateTime          lexicalError = "invalid dateTime"
+	errInvalidDate              lexicalError = "invalid date"
+	errInvalidDatePart          lexicalError = "invalid date/time"
+	errInvalidTimezone          lexicalError = "invalid timezone"
+	errInvalidTime              lexicalError = "invalid time"
+	errInvalidQName             lexicalError = "invalid QName syntax; expected a local name or prefix:local name"
+	errUnresolvedQName          lexicalError = "unresolved QName"
+	errUndeclaredNotation       lexicalError = "undeclared notation"
+	errNoUnionMember            lexicalError = "value does not match any union member"
 )
 
 // Checked representation limits.
 const (
-	msgStringLengthLimit       = "string length exceeds uint32 limit"
-	msgAnyURILengthLimit       = "anyURI length exceeds uint32 limit"
-	msgHexBinaryLengthLimit    = "hexBinary length exceeds uint32 limit"
-	msgBase64BinaryLengthLimit = "base64Binary length exceeds uint32 limit"
-	msgTotalDigitsLimit        = "decimal totalDigits exceeds uint32 limit"
-	msgFractionDigitsLimit     = "decimal fractionDigits exceeds uint32 limit"
+	errStringLengthLimit       lexicalError = "string length exceeds uint32 limit"
+	errAnyURILengthLimit       lexicalError = "anyURI length exceeds uint32 limit"
+	errHexBinaryLengthLimit    lexicalError = "hexBinary length exceeds uint32 limit"
+	errBase64BinaryLengthLimit lexicalError = "base64Binary length exceeds uint32 limit"
+	errTotalDigitsLimit        lexicalError = "decimal totalDigits exceeds uint32 limit"
+	errFractionDigitsLimit     lexicalError = "decimal fractionDigits exceeds uint32 limit"
 )
 
-// Facet metadata and literal admission.
-const (
-	msgBoundKindsConflict    = "inclusive and exclusive bounds cannot both be present"
-	msgTotalDigitsPositive   = "totalDigits must be positive"
-	msgFacetCardinality      = "facet cardinality relationship is invalid"
-	msgOrderedAtomicRequired = "ordered facets require an ordered atomic type"
-	msgAtomicDecimalRequired = "digit facets require atomic decimal type"
-	msgLengthCapableRequired = "length facets require a length-capable type"
-	msgUnionLengthForbidden  = "length facets are not valid on union types"
-	msgInvalidOrderedBounds  = "ordered facet bounds are invalid"
-	msgTypeMetadata          = "type %d: %w"
-)
+const msgTypeMetadata = "type %d: %w"
 
 // Effective facets and restrictions retain ErrFacet classification.
 const (
@@ -132,13 +128,15 @@ const (
 	errFixedWhitespaceChanges         facetError    = "fixed whiteSpace facet cannot change"
 	errFixedCardinalityChanges        facetError    = "fixed cardinality facet cannot change"
 	errFixedOrderedChanges            facetError    = "fixed ordered facet cannot change"
+	errBoundKindsConflict             facetError    = "inclusive and exclusive bounds cannot both be present"
+	errTotalDigitsPositive            facetError    = "totalDigits must be positive"
+	errFacetCardinality               facetError    = "facet cardinality relationship is invalid"
+	errOrderedAtomicRequired          facetError    = "ordered facets require an ordered atomic type"
+	errAtomicDecimalRequired          facetError    = "digit facets require atomic decimal type"
+	errLengthCapableRequired          facetError    = "length facets require a length-capable type"
+	errUnionLengthForbidden           facetError    = "length facets are not valid on union types"
+	errInvalidOrderedBounds           facetError    = "ordered facet bounds are invalid"
 )
-
-var errBoolean = errors.New("invalid boolean")
-
-func invalidTypeError(label string) error {
-	return errors.New("invalid " + label)
-}
 
 func enumerationDiagnostic[T byteText](lexical T, literals []enumerationLiteral) string {
 	var message strings.Builder
@@ -163,8 +161,9 @@ func (e *valueDiagnosticError) Is(target error) bool {
 }
 
 // describeValueFailure runs only after a complete value has failed. A rejected
-// union member can still lead to successful validation, so speculative checks
-// return their cheap error identities without formatting diagnostic context.
+// union member can still lead to successful validation, so a speculative check
+// returns a constant or package-level error: it formats no diagnostic context
+// and allocates nothing.
 // It receives no resolver or work budget, so enrichment cannot replay
 // QName/NOTATION resolution or reset evaluation work. A union's own facet
 // failure is described only when a member was selected; a failed list item is

@@ -1,8 +1,6 @@
 package value
 
 import (
-	"errors"
-
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -38,35 +36,35 @@ func validateBuiltinDerived(kind builtinKind, normalized string) error {
 
 func validateXMLNameLexical(normalized string) error {
 	if !lex.IsXMLName(normalized) {
-		return errors.New(msgInvalidName)
+		return errInvalidName
 	}
 	return nil
 }
 
 func validateNCNameLexical(normalized string) error {
 	if !lex.IsNCName(normalized) {
-		return errors.New(msgInvalidNCName)
+		return errInvalidNCName
 	}
 	return nil
 }
 
 func validateNMTOKENLexical(normalized string) error {
 	if !lex.IsNMTOKEN(normalized) {
-		return errors.New(msgInvalidNMTOKEN)
+		return errInvalidNMTOKEN
 	}
 	return nil
 }
 
 func validateLanguageLexical(normalized string) error {
 	if !lex.IsLanguage(normalized) {
-		return errors.New(msgInvalidLanguage)
+		return errInvalidLanguage
 	}
 	return nil
 }
 
 func validateEntityLexical(normalized string) error {
-	if err := validateNCNameLexical(normalized); err != nil {
-		return err
+	if !lex.IsNCName(normalized) {
+		return errInvalidNCName
 	}
 	return errUnsupportedEntity
 }
@@ -74,4 +72,4 @@ func validateEntityLexical(normalized string) error {
 // errUnsupportedEntity is the only unsupported diagnostic that evaluation
 // creates. It reaches union member selection unwrapped, which recognises it
 // by identity; the terminal boundaries classify with xsderrors.IsUnsupported.
-var errUnsupportedEntity = xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, msgUnsupportedEntity, nil)
+var errUnsupportedEntity = xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "ENTITY requires DTD entity declarations, which are not supported", nil)

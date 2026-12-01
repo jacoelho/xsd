@@ -1,7 +1,6 @@
 package value
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"unsafe"
@@ -916,7 +915,7 @@ func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
 	}
 	t.facets = facets
 	if err := validateEffectiveFacetShape(t.facets); err != nil {
-		return 0, facetFailure(err.Error())
+		return 0, err
 	}
 	prepareRawValuePlans(p, t)
 	return inherited, nil
@@ -1107,16 +1106,16 @@ func validPatternGroups(groups [][]*Pattern) bool {
 
 func validateFacetShape(spec typeDef, f facetProgram) error {
 	if invalidBoundKinds(f) {
-		return errors.New(msgBoundKindsConflict)
+		return errBoundKindsConflict
 	}
-	if message := facetVarietyError(spec, f); message != "" {
-		return errors.New(message)
+	if err := facetVarietyError(spec, f); err != nil {
+		return err
 	}
 	if f.totalDigits.Present && f.totalDigits.Value == 0 {
-		return errors.New(msgTotalDigitsPositive)
+		return errTotalDigitsPositive
 	}
 	if facetCardinalityViolation(f) != nil {
-		return errors.New(msgFacetCardinality)
+		return errFacetCardinality
 	}
 	return nil
 }
@@ -1125,28 +1124,28 @@ func invalidBoundKinds(f facetProgram) bool {
 	return f.present&(FacetMinInclusive|FacetMinExclusive) == FacetMinInclusive|FacetMinExclusive || f.present&(FacetMaxInclusive|FacetMaxExclusive) == FacetMaxInclusive|FacetMaxExclusive
 }
 
-func facetVarietyError(spec typeDef, f facetProgram) string {
+func facetVarietyError(spec typeDef, f facetProgram) error {
 	unsupported := f.present &^ allowedFacetMask(spec.variety, spec.primitive)
 	if unsupported&orderedFacetMask != 0 {
-		return msgOrderedAtomicRequired
+		return errOrderedAtomicRequired
 	}
 	if unsupported&(FacetTotalDigits|FacetFractionDigits) != 0 {
-		return msgAtomicDecimalRequired
+		return errAtomicDecimalRequired
 	}
 	if unsupported&lengthFacetMask != 0 && spec.variety == Atomic {
-		return msgLengthCapableRequired
+		return errLengthCapableRequired
 	}
 	if unsupported&lengthFacetMask != 0 && spec.variety == Union {
-		return msgUnionLengthForbidden
+		return errUnionLengthForbidden
 	}
-	return ""
+	return nil
 }
 
 func validateEffectiveFacetShape(f facetProgram) error {
 	for _, lower := range f.lower {
 		for _, upper := range f.upper {
 			if !validBoundPair(lower, upper) {
-				return errors.New(msgInvalidOrderedBounds)
+				return errInvalidOrderedBounds
 			}
 		}
 	}

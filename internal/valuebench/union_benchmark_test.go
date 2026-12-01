@@ -66,6 +66,10 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 	if !ok {
 		b.Fatal("missing integer builtin")
 	}
+	intID, ok := builtinTypeID("int")
+	if !ok {
+		b.Fatal("missing int builtin")
+	}
 	for _, fixture := range []struct {
 		name, input string
 		first       typeText
@@ -88,6 +92,9 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 		{name: "ListLength", input: "1 2 3", first: typeText{
 			Base: value.NoType, ListItem: integerID,
 			Facets: facetText{Length: value.CardinalityFacet{Value: 2, Present: true}},
+		}},
+		{name: "LexicalForm", input: "2024-02-29", first: typeText{
+			Base: intID, ListItem: value.NoType,
 		}},
 	} {
 		b.Run(fixture.name, func(b *testing.B) {

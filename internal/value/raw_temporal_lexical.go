@@ -1,7 +1,5 @@
 package value
 
-import "errors"
-
 const dateTypeName = "date"
 
 func validateDateLexical[T byteText](s T) error {
@@ -9,7 +7,7 @@ func validateDateLexical[T byteText](s T) error {
 	if err != nil {
 		return err
 	}
-	return validateTimezoneToEnd(s, next, "date")
+	return validateTimezoneToEnd(s, next, errInvalidDate)
 }
 
 type dateYear struct {
@@ -24,15 +22,15 @@ func parseDatePart[T byteText](s T) (dateYear, int, error) {
 		return dateYear{}, 0, err
 	}
 	if next >= len(s) || s[next] != '-' {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	month, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || next >= len(s) || s[next] != '-' {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	day, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || month < 1 || month > 12 || day < 1 || day > daysInDateMonth(s, year, month) {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	return year, next, nil
 }
@@ -42,11 +40,11 @@ func parseDatePart[T byteText](s T) (dateYear, int, error) {
 func parseDateYear[T byteText](s T) (dateYear, int, error) {
 	i := 0
 	if i >= len(s) {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	neg := false
 	if s[i] == '+' {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	if s[i] == '-' {
 		neg = true
@@ -57,13 +55,13 @@ func parseDateYear[T byteText](s T) (dateYear, int, error) {
 		i++
 	}
 	if i-start < 4 {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	if i-start > 4 && s[start] == '0' {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	if allZeroDateDigits(s, start, i) {
-		return dateYear{}, 0, errors.New(msgInvalidDatePart)
+		return dateYear{}, 0, errInvalidDatePart
 	}
 	return dateYear{digitsStart: start, digitsEnd: i, neg: neg}, i, nil
 }
@@ -128,13 +126,13 @@ func dateYearMod[T byteText](s T, y dateYear, m int) int {
 	return out
 }
 
-func validateTimezoneToEnd[T byteText](s T, i int, label string) error {
+func validateTimezoneToEnd[T byteText](s T, i int, trailing error) error {
 	next, err := parseTimezoneEnd(s, i)
 	if err != nil {
 		return err
 	}
 	if next != len(s) {
-		return invalidTypeError(label)
+		return trailing
 	}
 	return nil
 }
@@ -147,15 +145,15 @@ func parseTimezoneEnd[T byteText](s T, i int) (int, error) {
 		return i + 1, nil
 	}
 	if s[i] != '+' && s[i] != '-' {
-		return i, errors.New(msgInvalidTimezone)
+		return i, errInvalidTimezone
 	}
 	if i+6 > len(s) || s[i+3] != ':' {
-		return i, errors.New(msgInvalidTimezone)
+		return i, errInvalidTimezone
 	}
 	hour, _, ok1 := parseTwoDateDigits(s, i+1)
 	minute, _, ok2 := parseTwoDateDigits(s, i+4)
 	if !ok1 || !ok2 || !validTimezoneFields(hour, minute) {
-		return i, errors.New(msgInvalidTimezone)
+		return i, errInvalidTimezone
 	}
 	return i + 6, nil
 }

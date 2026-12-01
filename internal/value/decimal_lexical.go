@@ -2,7 +2,6 @@ package value
 
 import (
 	"cmp"
-	"errors"
 )
 
 // rawEvaluationKind names the scanner that admits a type's values from
@@ -145,7 +144,7 @@ func validateIntegerLexical[T byteText](raw T) error {
 func scanIntegerText[T byteText](raw T) (decimalTextScan, error) {
 	scan, err := scanDecimalText(raw)
 	if err != nil || scan.dot {
-		return decimalTextScan{}, errors.New(msgInvalidInteger)
+		return decimalTextScan{}, errInvalidInteger
 	}
 	return scan, nil
 }
@@ -188,7 +187,7 @@ func scanDecimalText[T byteText](raw T) (decimalTextScan, error) {
 		return decimalTextScan{}, err
 	}
 	if digits == 0 {
-		return decimalTextScan{}, errors.New(msgInvalidDecimal)
+		return decimalTextScan{}, errInvalidDecimal
 	}
 
 	intEnd := len(raw)
@@ -208,13 +207,13 @@ func scanDecimalText[T byteText](raw T) (decimalTextScan, error) {
 
 func scanDecimalSign[T byteText](raw T) (int, bool, error) {
 	if len(raw) == 0 {
-		return 0, false, errors.New(msgInvalidDecimal)
+		return 0, false, errInvalidDecimal
 	}
 	if raw[0] != '+' && raw[0] != '-' {
 		return 0, false, nil
 	}
 	if len(raw) == 1 {
-		return 0, false, errors.New(msgInvalidDecimal)
+		return 0, false, errInvalidDecimal
 	}
 	return 1, raw[0] == '-', nil
 }
@@ -228,7 +227,7 @@ func scanDecimalBody[T byteText](raw T, start int) (dot, digits int, err error) 
 		case c >= '0' && c <= '9':
 			digits++
 		default:
-			return 0, 0, errors.New(msgInvalidDecimal)
+			return 0, 0, errInvalidDecimal
 		}
 	}
 	return dot, digits, nil

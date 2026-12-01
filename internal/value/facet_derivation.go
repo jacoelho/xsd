@@ -8,7 +8,7 @@ import "slices"
 // inherited facet values are available.
 func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
 	if err := validateFacetShape(spec, own); err != nil {
-		return facetFailure(err.Error())
+		return err
 	}
 	if declared&^allowedFacetMask(spec.variety, spec.primitive) != 0 {
 		return errFacetNotAllowed
