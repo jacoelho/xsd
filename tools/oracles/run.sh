@@ -33,9 +33,9 @@ reference outside DIR; libxml2 blocks only references that fail to load, so it
 can read an existing image file named by an absolute reference.
 
 Environment:
-  XSD_ORACLES_IMAGE    image tag to build and run (default xsd-oracles:local)
-  XSD_ORACLES_SKIP_BUILD  when non-empty, run XSD_ORACLES_IMAGE (a tag or image
-                       ID) without rebuilding it; for callers that built it once
+  XSD_ORACLES_IMAGE    image (a tag or image ID) to run without building; when
+                       unset, go run ./tools/oracles/measure -build builds the
+                       image and run.sh runs the ID it prints
   XSD_ORACLE_TIMEOUT   per-validator time limit in seconds (default 120)
 EOF
 }
@@ -109,9 +109,10 @@ for f in $extras; do set -- "$@" "$f"; done
 unset IFS
 set +f
 
-image=${XSD_ORACLES_IMAGE:-xsd-oracles:local}
-here=$(cd "$(dirname "$0")" && pwd -P)
-[ -n "${XSD_ORACLES_SKIP_BUILD:-}" ] || docker build --quiet --tag "$image" "$here" >/dev/null
+image=${XSD_ORACLES_IMAGE:-}
+if [ -z "$image" ]; then
+    image=$(cd "$(dirname "$0")/../.." && go run ./tools/oracles/measure -build) || die "cannot build the oracle image"
+fi
 
 exec docker run --rm --network none --read-only --tmpfs /tmp \
     --user "$(id -u):$(id -g)" \

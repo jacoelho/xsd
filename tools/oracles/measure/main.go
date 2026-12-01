@@ -5,11 +5,16 @@
 // Usage, from the repository root:
 //
 //	go run ./tools/oracles/measure [-j N] [-cache DIR] [case-id...]
+//	go run ./tools/oracles/measure -build
 //
 // Without case IDs it measures every such case and rewrites every
 // observation file and the profile. With case IDs it replaces only those
 // cases' rows and keeps the profile, whose image digest and provider versions
 // the run must match.
+//
+// With -build it builds the oracle image, tags it xsd-oracles:local, prints its
+// ID and measures nothing: run.sh builds the image that way, so the image has
+// one recipe.
 //
 // It builds the oracle image once and runs every phase against private tags of
 // that image ID, one per concurrent run, so a concurrent rebuild of the tag
@@ -71,14 +76,16 @@ func main() {
 	}
 }
 
-// run measures the selected cases. It removes the slot tags on every exit
-// after tagging them, and reports a removal failure after the measurement's
-// own error.
-func run(argv []string) (err error) {
+// imageDir holds the image inputs, relative to the repository root.
+const imageDir = "tools/oracles"
+
+// run parses argv and either builds the image or measures the selected cases.
+func run(argv []string) error {
 	flags := flag.NewFlagSet("measure", flag.ContinueOnError)
 	jobs := flags.Int("j", 6, "concurrent run.sh invocations")
 	cacheDir := flags.String("cache", "", "run output cache (default: the user cache directory)")
-	if err = flags.Parse(argv); err != nil {
+	buildOnly := flags.Bool("build", false, "build the oracle image, print its ID and measure nothing")
+	if err := flags.Parse(argv); err != nil {
 		return err
 	}
 	if *jobs < 1 {
@@ -86,20 +93,31 @@ func run(argv []string) (err error) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	if !*buildOnly {
+		return measure(ctx, flags.Args(), *jobs, *cacheDir)
+	}
+	if flags.NArg() != 0 {
+		return errors.New("-build takes no case IDs")
+	}
+	return printImage(ctx)
+}
 
+// measure measures the cases ids name, or every measured case when there are
+// none. It removes the slot tags on every exit after tagging them, and
+// reports a removal failure after the measurement's own error.
+func measure(ctx context.Context, ids []string, jobs int, cacheDir string) (err error) {
 	inv, err := corpus.LoadInventory(os.DirFS("tests"))
 	if err != nil {
 		return err
 	}
-	cases, all, err := selectCases(&inv, flags.Args())
+	cases, all, err := selectCases(&inv, ids)
 	if err != nil {
 		return err
 	}
-	cache, err := cachePath(*cacheDir)
+	cache, err := cachePath(cacheDir)
 	if err != nil {
 		return err
 	}
-	const imageDir = "tools/oracles"
 	inputs, err := readImageInputs(ctx, imageDir)
 	if err != nil {
 		return err
@@ -109,7 +127,7 @@ func run(argv []string) (err error) {
 	if err != nil {
 		return err
 	}
-	slots, err := tagSlots(ctx, imageID, *jobs)
+	slots, err := tagSlots(ctx, imageID, jobs)
 	if err != nil {
 		return err
 	}
@@ -260,19 +278,31 @@ func selectCases(inv *corpus.Inventory, ids []string) ([]*corpus.Case, bool, err
 	return selected, len(selected) == len(measured), nil
 }
 
-// buildImage builds the image from exactly inputs, sent as the build context
-// on standard input, and returns its ID.
-func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, error) {
-	tag := os.Getenv("XSD_ORACLES_IMAGE")
-	if tag == "" {
-		tag = "xsd-oracles:local"
+// printImage builds the image and prints its ID.
+func printImage(ctx context.Context) error {
+	inputs, err := readImageInputs(ctx, imageDir)
+	if err != nil {
+		return err
 	}
+	imageID, err := buildImage(ctx, imageDir, inputs)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Println(imageID)
+	return err
+}
+
+// imageTag is the tag every build of the oracle image carries.
+const imageTag = "xsd-oracles:local"
+
+// buildImage builds the image from exactly inputs, sent as the build context
+// on standard input, tags it imageTag and returns its ID.
+func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, error) {
 	buildCtx, err := buildContext(dir, inputs)
 	if err != nil {
 		return "", err
 	}
-	//nolint:gosec // The tag is the caller's own image name, passed as one argument without a shell.
-	cmd := exec.CommandContext(ctx, "docker", "build", "--quiet", "--tag", tag, "-")
+	cmd := exec.CommandContext(ctx, "docker", "build", "--quiet", "--tag", imageTag, "-")
 	cmd.Stdin = bytes.NewReader(buildCtx)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -701,7 +731,7 @@ func runOracles(ctx context.Context, slot string, args []string) ([]byte, error)
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "tools/oracles/run.sh", args...) //nolint:gosec // Arguments are inventory paths.
-	cmd.Env = append(os.Environ(), "XSD_ORACLES_IMAGE="+slot, "XSD_ORACLES_SKIP_BUILD=1")
+	cmd.Env = append(os.Environ(), "XSD_ORACLES_IMAGE="+slot)
 	cmd.WaitDelay = dockerCleanupTimeout
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
