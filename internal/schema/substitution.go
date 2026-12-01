@@ -345,9 +345,6 @@ func validateSubstitutionForest(
 	elements []elementDecl,
 	globals map[QName]ElementID,
 ) (substitutionForest, error) {
-	if names == nil {
-		return substitutionForest{}, newBuildDefect("substitution table requires name table")
-	}
 	affiliations, hasAffiliations, err := validateSubstitutionAffiliations(names, elements, globals)
 	if err != nil {
 		return substitutionForest{}, err

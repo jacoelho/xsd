@@ -133,8 +133,5 @@ func validateBuiltinDeclarationCounts(counts builtinDeclarationCounts) error {
 }
 
 func builtinAnyTypeQName(names *nameTable) (QName, bool) {
-	if names == nil {
-		return QName{}, false
-	}
 	return names.LookupQName(vocab.XSDNamespaceURI, vocab.XSDValueAnyType)
 }

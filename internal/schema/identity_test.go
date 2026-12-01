@@ -297,18 +297,6 @@ func TestValidateIdentityConstraints(t *testing.T) {
 	}
 }
 
-func TestValidateIdentityConstraintsRejectsNilNameTable(t *testing.T) {
-	t.Parallel()
-
-	table, identities, names := identityValidationFixture(t)
-	_ = table
-	_ = names
-	err := validateIdentityConstraints(nil, identities)
-	if err == nil || !strings.Contains(err.Error(), "identity constraints require name table") {
-		t.Fatalf("ValidateIdentityConstraints(nil, identities) error = %v", err)
-	}
-}
-
 func TestIdentityReadAccessors(t *testing.T) {
 	t.Parallel()
 

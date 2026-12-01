@@ -40,7 +40,7 @@ func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRea
 // declarations.
 func newNotationReadMap(names *nameTable, notations map[QName]bool) map[ExpandedName]bool {
 	count := notationReadCount(notations)
-	if count == 0 || names == nil {
+	if count == 0 {
 		return nil
 	}
 	out := make(map[ExpandedName]bool, count)

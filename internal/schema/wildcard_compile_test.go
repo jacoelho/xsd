@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestAdmittedWildcardDenotesItsNamespaces(t *testing.T) {
@@ -75,13 +74,6 @@ func TestAdmittedWildcardDenotesItsNamespaces(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestWildcardRequiresNamespaceInternerWhenInterning(t *testing.T) {
-	t.Parallel()
-
-	_, err := newWildcardRuntime(nameInterner{}, wildcardNamespaceSyntax{mode: wildcardOther}, processStrict, "")
-	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func wildcardNamespaceIDForTest(t *testing.T, names *nameTable, uri string) namespaceID {

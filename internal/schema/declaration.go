@@ -74,7 +74,7 @@ type attributeDecl struct {
 // validateElementDeclRuntime validates element declaration metadata that can be
 // expressed in runtime vocabulary.
 func validateElementDeclRuntime(names *nameTable, decl elementDecl, limits declRefLimits) error {
-	if names == nil || !names.ValidQName(decl.Name) || !validTypeID(decl.Type, limits.SimpleTypeCount, limits.ComplexTypeCount) {
+	if !names.ValidQName(decl.Name) || !validTypeID(decl.Type, limits.SimpleTypeCount, limits.ComplexTypeCount) {
 		return newBuildDefect("element declaration references invalid name or type")
 	}
 	if !validElementBlockMask(decl.Block) {
@@ -92,7 +92,7 @@ func validateElementDeclRuntime(names *nameTable, decl elementDecl, limits declR
 // validateAttributeDeclRuntime validates attribute declaration metadata that can
 // be expressed in runtime vocabulary.
 func validateAttributeDeclRuntime(names *nameTable, decl attributeDecl, limits declRefLimits) error {
-	if names == nil || !names.ValidQName(decl.Name) || !validSimpleTypeID(decl.Type, limits.SimpleTypeCount) {
+	if !names.ValidQName(decl.Name) || !validSimpleTypeID(decl.Type, limits.SimpleTypeCount) {
 		return newBuildDefect("attribute declaration references invalid name or type")
 	}
 	if err := validateAttributeName(names, decl.Name); err != nil {

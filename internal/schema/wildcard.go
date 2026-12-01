@@ -64,9 +64,6 @@ type WildcardView struct {
 
 // newWildcardView returns a read-only validation view over wildcard.
 func newWildcardView(names *nameTable, wildcard *wildcardComponent) WildcardView {
-	if wildcard == nil {
-		return WildcardView{}
-	}
 	view := WildcardView{
 		mode:    wildcard.Mode,
 		process: wildcard.Process,
@@ -86,7 +83,7 @@ func newWildcardView(names *nameTable, wildcard *wildcardComponent) WildcardView
 }
 
 func newOtherWildcardView(view WildcardView, names *nameTable, otherThan namespaceID) WildcardView {
-	if names == nil || !names.ValidNamespaceID(otherThan) {
+	if !names.ValidNamespaceID(otherThan) {
 		view.valid = false
 		return view
 	}
@@ -95,10 +92,6 @@ func newOtherWildcardView(view WildcardView, names *nameTable, otherThan namespa
 }
 
 func newFiniteWildcardView(view WildcardView, names *nameTable, namespaces []namespaceID) WildcardView {
-	if names == nil {
-		view.valid = false
-		return view
-	}
 	view.namespaces = make([]string, len(namespaces))
 	for i, ns := range namespaces {
 		if !names.ValidNamespaceID(ns) {
@@ -160,9 +153,6 @@ func wildcardViewByID(views []WildcardView, id WildcardID) (WildcardView, bool) 
 
 // validateWildcard validates frozen wildcard metadata.
 func validateWildcard(names *nameTable, w wildcardComponent) error {
-	if names == nil {
-		return newBuildDefect("wildcard requires name table")
-	}
 	if !validProcessContents(w.Process) {
 		return newBuildDefect("wildcard has invalid process contents")
 	}

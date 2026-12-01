@@ -2,9 +2,6 @@ package schema
 
 // validateIdentityConstraints validates canonical identity-constraint metadata.
 func validateIdentityConstraints(names *nameTable, identities []identityConstraintSpec) error {
-	if names == nil {
-		return newBuildDefect("identity constraints require name table")
-	}
 	for i := range identities {
 		if err := validateIdentityConstraint(names, identities, identities[i]); err != nil {
 			return err

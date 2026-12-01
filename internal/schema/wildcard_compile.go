@@ -54,7 +54,7 @@ func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, p
 	switch namespace.mode {
 	case wildcardAny:
 	case wildcardOther:
-		ns, err := internWildcardNamespace(names, targetNS)
+		ns, err := names.InternNamespace(targetNS)
 		if err != nil {
 			return wildcardComponent{}, err
 		}
@@ -62,7 +62,7 @@ func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, p
 	case wildcardList:
 		var namespaces []namespaceID
 		for part := range lex.XMLFieldsSeq(namespace.members) {
-			ns, err := internWildcardNamespace(names, wildcardNamespaceMember(part, targetNS))
+			ns, err := names.InternNamespace(wildcardNamespaceMember(part, targetNS))
 			if err != nil {
 				return wildcardComponent{}, err
 			}
@@ -115,11 +115,4 @@ func parseWildcardProcessContents(process string) (ProcessContents, error) {
 	default:
 		return 0, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid processContents", nil)
 	}
-}
-
-func internWildcardNamespace(names nameInterner, uri string) (namespaceID, error) {
-	if names.table == nil {
-		return 0, xsderrors.InternalInvariant("wildcard parser requires namespace interner", nil)
-	}
-	return names.InternNamespace(uri)
 }

@@ -174,15 +174,6 @@ func TestValidateWildcard(t *testing.T) {
 	}
 }
 
-func TestValidateWildcardRejectsNilNameTable(t *testing.T) {
-	t.Parallel()
-
-	err := validateWildcard(nil, wildcardComponent{Mode: wildcardAny, Process: processStrict})
-	if err == nil || !strings.Contains(err.Error(), "wildcard requires name table") {
-		t.Fatalf("ValidateWildcard(nil, wildcard) error = %v", err)
-	}
-}
-
 func TestWildcardSetPredicates(t *testing.T) {
 	t.Parallel()
 
