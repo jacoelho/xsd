@@ -1362,8 +1362,10 @@ compilation, `internal/validate` for instance validation.
 
 A benchmark follows the same rule. A root benchmark MUST measure what the
 facade adds or what it exposes as a caller's choice: the compile entry point
-through to a first session, one `Engine` shared by concurrent callers, and
-`Engine`-owned against caller-owned sessions. Every other benchmark lives in
+through to a first session, one `Engine` shared by concurrent callers, the
+per-call cost of `Engine.Validate` on its sequential pooled path (a document
+small enough that the pool checkout and reset dominate), and `Engine`-owned
+against caller-owned sessions. Every other benchmark lives in
 the package it measures and calls that package's interface: `internal/schema`
 for compilation, `internal/validate` for instance validation. A benchmark
 keeps its name when it moves. `benchstat` pairs rows by package and name, so a
