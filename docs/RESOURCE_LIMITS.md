@@ -381,7 +381,11 @@ about 16 MiB of active-scope lists, reached only when a schema declares at
 least 4,096 identity constraints and documents nest each of them to
 `MaxInstanceDepth`; and the pattern storage described below, at most about
 11 MB. That is under 40 MiB for one session and under 80 MiB for the idle
-sessions of one engine. These are sums of capacities, not measurements: a
+sessions of one engine. These are sums of capacities.
+`TestIdleSessionRetainsAtMostThePublishedBytes` in `internal/validate` holds
+one session to the 40 MiB figure after documents that grow every capped
+structure past its cap and up to it; that session retains about 7 MB, and
+about 21 MB with every active-scope list filled to the default depth. A
 session that has validated the 10 KB document of
 `BenchmarkSessionOwnershipRetained` holds about 20 KB.
 
