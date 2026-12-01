@@ -1420,8 +1420,9 @@ graph preserves these ownership rules:
 - The oracle measurement target builds the pinned cross-validator image and
   rewrites `tests/oracles` from it. It needs Docker and stays outside the
   verification contract. No target builds the image alone:
-  `tools/oracles/run.sh` and the measurement command each build it before
-  they run it.
+  `go run ./tools/oracles/measure -build` owns its recipe and tag, and
+  `tools/oracles/run.sh` and the measurement command run that build before
+  they run the image.
 
 `.github/workflows/test.yml` owns CI ordering and grouping.
 
