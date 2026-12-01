@@ -2,7 +2,6 @@ package schema
 
 import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -695,23 +694,9 @@ func (c *compiler) compileSimpleContentFacetRestriction(parent *schemaNode, base
 	if first == nil {
 		return baseID, nil
 	}
-	if err := checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	st, err := c.rt.derivedSimpleType(baseID, noQName())
+	st, err := c.restrictSimpleType(parent, first, baseID, noQName())
 	if err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	if err = c.compileFacetChildren(parent, &st, baseID); err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	if st.restricted.Variety == value.Union {
-		if chargeErr := c.chargeSimpleUnionMemberEntries(first, len(st.restricted.Union)); chargeErr != nil {
-			return NoSimpleType, chargeErr
-		}
+		return NoSimpleType, err
 	}
 	id, err := c.addSimpleType(st.decl)
 	if err != nil {

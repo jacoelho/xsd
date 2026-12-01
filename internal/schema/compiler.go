@@ -647,21 +647,28 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 	if err != nil {
 		return simpleTypeDraft{}, err
 	}
-	if err = checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
-		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
+	return c.restrictSimpleType(n, n, baseID, name)
+}
+
+// restrictSimpleType derives a restriction step of baseID named name with the
+// facet children of parent, and charges the union members it carries. Errors
+// are located at at.
+func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
+	if err := checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
-	if err = checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
-		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
+	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	st, err := c.rt.derivedSimpleType(baseID, name)
 	if err != nil {
-		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
-	if err = withSchemaCompileLocation(n, c.compileFacetChildren(n, &st, baseID)); err != nil {
-		return simpleTypeDraft{}, err
+	if err = c.compileFacetChildren(parent, &st, baseID); err != nil {
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	if st.restricted.Variety == value.Union {
-		if err = c.chargeSimpleUnionMemberEntries(n, len(st.restricted.Union)); err != nil {
+		if err = c.chargeSimpleUnionMemberEntries(at, len(st.restricted.Union)); err != nil {
 			return simpleTypeDraft{}, err
 		}
 	}
@@ -836,14 +843,12 @@ func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {
 		return err
 	}
-	remaining := c.compiler.limits.MaxSimpleUnionMemberEntries - c.compiler.unionMemberEntries
-	added, ok, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.seen, remaining)
+	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.seen)
 	if err != nil {
 		return withSchemaCompileLocation(node, xsderrors.InternalInvariant("union member type has no derivation", err))
 	}
-	c.compiler.unionMemberEntries += added
-	if !ok {
-		return withSchemaCompileLocation(node, xsderrors.Schema(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
+	if err = c.compiler.chargeSimpleUnionMemberEntries(node, added); err != nil {
+		return err
 	}
 	reachesList, err := c.compiler.simpleListItemReachesList(id)
 	if err != nil {
