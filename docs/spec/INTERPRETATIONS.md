@@ -1072,6 +1072,10 @@ In element and attribute names the XML parsers of Xerces-J 2.12.2, .NET 10.0.14
 and xmlschema 4.3.2 reject U+02FF and U+037F as well as supplementary
 characters, and the parser of libxml2 2.9.13 admits all of them
 (`project/xml/qname-admission-fifth-edition-ranges`).
+In the regex `\c` class Xerces-J 2.12.2, .NET 10.0.14 and libxml2 2.9.13 reject
+U+0346 and U+203F after a name start, which only the Fifth Edition makes name
+characters, and xmlschema 4.3.2 accepts them
+(`project/datatypes/regex/conformance-shorthand-xml-name`).
 
 Accepted W3C expectations decide the edition, so the
 [processor tie-break](#processor-tie-break) does not apply.

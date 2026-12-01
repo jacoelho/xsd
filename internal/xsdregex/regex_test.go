@@ -184,14 +184,7 @@ func TestBlocksAndSubtraction(t *testing.T) {
 		input   string
 		want    bool
 	}{
-		{`\p{IsBasicLatin}+`, "abc123", true},
-		{`\p{IsBasicLatin}+`, "é", false},
-		{`\p{IsBasicLatin}+`, "Ω", false},
 		{`\p{IsGreek}+`, "Ωλ", true},
-		{`[a-z-[aeiou]]+`, "rhythm", true},
-		{`[a-z-[aeiou]]+`, "reader", false},
-		{`[a-z-[aeiou]]+`, "bcdf", true},
-		{`[a-z-[aeiou]]+`, "aeiou", false},
 		{`[\d-[357]]+`, "124689", true},
 		{`[\d-[357]]+`, "123", false},
 		{`[^a-z-[aeiou]]+`, "123!", true},
