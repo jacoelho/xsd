@@ -14,9 +14,9 @@ project/any-uri-allows-spaces	schema	dotnet	schema-valid
 project/any-uri-allows-spaces	schema	libxml2	schema-valid	
 project/any-uri-allows-spaces	schema	xerces	schema-valid	
 project/any-uri-allows-spaces	schema	xmlschema	schema-valid	
-project/architecture-derived-model-particles-exceed-dependency-budget	schema	dotnet	error	System.OutOfMemoryException: Exception of type 'System.OutOfMemoryException' was thrown.␊   at System.Xml.Schema.ParticleContentValidator.Finish(Boolean useDFA)␊   at System.Xml.Schema.Compiler.CompileComplexContent(XmlSchemaComplexType complexType)␊   at System.Xml.Schema.Compiler.CompileComplexType(XmlSchemaComplexType complexType)␊   at System.Xml.Schema.Compiler.Compile()␊   at System.Xml.Schema.Compiler.Execute(XmlSchemaSet schemaSet, SchemaInfo schemaCompiledInfo)␊   at System.Xml.Schema.XmlSchemaSet.Compile()␊   at Program.Main(String[] args) in /src/Program.cs:line 127
+project/architecture-derived-model-particles-exceed-dependency-budget	schema	dotnet	error	System.OutOfMemoryException: Exception of type 'System.OutOfMemoryException' was thrown.␊   at System.Xml.Schema.ParticleContentValidator.Finish(Boolean useDFA)␊   at System.Xml.Schema.Compiler.CompileComplexContent(XmlSchemaComplexType complexType)␊   at System.Xml.Schema.Compiler.CompileComplexType(XmlSchemaComplexType complexType)␊   at System.Xml.Schema.Compiler.Compile()␊   at System.Xml.Schema.Compiler.Execute(XmlSchemaSet schemaSet, SchemaInfo schemaCompiledInfo)␊   at System.Xml.Schema.XmlSchemaSet.Compile()␊   at Program.Main(String[] args) in /src/Program.cs:line 117
 project/architecture-derived-model-particles-exceed-dependency-budget	schema	libxml2	schema-valid	
-project/architecture-derived-model-particles-exceed-dependency-budget	schema	xerces	error	exit 1:  at org.apache.xerces.impl.xs.XMLSchemaLoader.loadGrammar(Unknown Source)  at org.apache.xerces.jaxp.validation.XMLSchemaFactory.newSchema(Unknown Source)  at XercesOracle.main(XercesOracle.java:119) 
+project/architecture-derived-model-particles-exceed-dependency-budget	schema	xerces	error	exit 1:  at org.apache.xerces.impl.xs.XMLSchemaLoader.loadGrammar(Unknown Source)  at org.apache.xerces.jaxp.validation.XMLSchemaFactory.newSchema(Unknown Source)  at XercesOracle.main(XercesOracle.java:113) 
 project/architecture-derived-model-particles-exceed-dependency-budget	schema	xmlschema	schema-valid	warning: can't verify the content model of {!r} due to exceeding of maximum recursion depth
 project/architecture-derived-model-particles-within-dependency-budget	schema	dotnet	schema-valid	
 project/architecture-derived-model-particles-within-dependency-budget	schema	libxml2	schema-valid	
@@ -78,18 +78,6 @@ project/architecture-pattern-linear-input-above-state-cap	schema	dotnet	schema-v
 project/architecture-pattern-linear-input-above-state-cap	schema	libxml2	schema-valid	
 project/architecture-pattern-linear-input-above-state-cap	schema	xerces	schema-valid	
 project/architecture-pattern-linear-input-above-state-cap	schema	xmlschema	schema-valid	
-project/architecture-regex-class-subtraction-unsupported	schema	dotnet	schema-valid	
-project/architecture-regex-class-subtraction-unsupported	schema	libxml2	schema-valid	
-project/architecture-regex-class-subtraction-unsupported	schema	xerces	schema-valid	
-project/architecture-regex-class-subtraction-unsupported	schema	xmlschema	schema-valid	
-project/architecture-regex-i-escape-unsupported	schema	dotnet	schema-valid	
-project/architecture-regex-i-escape-unsupported	schema	libxml2	schema-valid	
-project/architecture-regex-i-escape-unsupported	schema	xerces	schema-valid	
-project/architecture-regex-i-escape-unsupported	schema	xmlschema	schema-valid	
-project/architecture-regex-unicode-block-unsupported	schema	dotnet	schema-valid	
-project/architecture-regex-unicode-block-unsupported	schema	libxml2	schema-valid	
-project/architecture-regex-unicode-block-unsupported	schema	xerces	schema-valid	
-project/architecture-regex-unicode-block-unsupported	schema	xmlschema	schema-valid	
 project/architecture-repeated-choice-duplicate-optional-upa	schema	dotnet	schema-invalid	schema.xsd:6:10: Multiple definition of element 'a' causes the content model to become ambiguous. A content model must be formed such that during validation of an element information item sequence, the particle contained directly, indirectly or implicitly therein with which to attempt to validate each item in the sequence in turn can be uniquely determined without examining the content or attributes of that item, and without any information about the items in the remainder of the sequence.
 project/architecture-repeated-choice-duplicate-optional-upa	schema	libxml2	schema-valid	
 project/architecture-repeated-choice-duplicate-optional-upa	schema	xerces	schema-invalid	schema.xsd:3:21: cos-nonambig: a and a (or elements from their substitution group) violate "Unique Particle Attribution". During validation against this schema, ambiguity would be created for those two particles.
@@ -2439,7 +2427,7 @@ project/prohibited-no-component-invalid-global-despite-prohibited-ref	schema	xml
 project/prohibited-no-component-invalid-inline-type	schema	dotnet	schema-valid	warning: invalid-inline-type.xsd:1:173: The 'a' attribute is ignored, because the value of 'prohibited' for attribute use only prevents inheritance of an identically named attribute from the base type definition.
 project/prohibited-no-component-invalid-inline-type	schema	libxml2	schema-invalid	invalid-inline-type.xsd:1: element simpleType: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}attribute': The content is not valid. Expected is (annotation?).␊WXS schema invalid-inline-type.xsd failed to compile
 project/prohibited-no-component-invalid-inline-type	schema	xerces	schema-invalid	invalid-inline-type.xsd:1:261: cos-applicable-facets: Facet 'minLength' is not allowed by type #AnonType_aroot.
-project/prohibited-no-component-invalid-inline-type	schema	xmlschema	schema-invalid	one or more facets are not applicable, admitted set is {'assertion', 'pattern', 'whiteSpace'}:␊␊Schema component:␊␊  <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:boolean"><xs:minLength value="1" /></xs:restriction>␊␊Path: /xs:schema/xs:element/xs:complexType/xs:attribute/xs:simpleType/xs:restriction␊␊Schema URL: invalid-inline-type.xsd
+project/prohibited-no-component-invalid-inline-type	schema	xmlschema	schema-invalid	one or more facets are not applicable, admitted set is {'pattern', 'whiteSpace', 'assertion'}:␊␊Schema component:␊␊  <xs:restriction xmlns:xs="http://www.w3.org/2001/XMLSchema" base="xs:boolean"><xs:minLength value="1" /></xs:restriction>␊␊Path: /xs:schema/xs:element/xs:complexType/xs:attribute/xs:simpleType/xs:restriction␊␊Schema URL: invalid-inline-type.xsd
 project/prohibited-no-component-missing-imported-attribute-optional	schema	dotnet	schema-invalid	missing-imported-attribute-optional.xsd:1:209: The 'urn:foreign:missing' attribute is not declared.
 project/prohibited-no-component-missing-imported-attribute-optional	schema	libxml2	schema-invalid	missing-imported-attribute-optional.xsd:1: element attribute: Schemas parser error : attribute use (unknown), attribute 'ref': The QName value '{urn:foreign}missing' does not resolve to a(n) attribute declaration.␊WXS schema missing-imported-attribute-optional.xsd failed to compile
 project/prohibited-no-component-missing-imported-attribute-optional	schema	xerces	schema-invalid	missing-imported-attribute-optional.xsd:1:254: src-resolve: Cannot resolve the name 'f:missing' to a(n) 'attribute declaration' component.

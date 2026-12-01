@@ -77,7 +77,7 @@ w3c/msMeta/Particles_w3c.xml/particlesZ035_a	schema	xerces	schema-invalid	partic
 w3c/msMeta/Particles_w3c.xml/particlesZ035_a	schema	xmlschema	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	particlesZ036_b1.i	dotnet	invalid	particlesZ036_b1.xml:1671:2: The element 'doc' has invalid child element 'b'. List of possible elements expected: 'a'. Content model validation resulted in a large number of states, possibly due to large occurrence ranges. Therefore, content model may not be validated accurately.
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	particlesZ036_b1.i	libxml2	valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	particlesZ036_b1.i	xerces	error	exit 1:  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source) 
+w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	particlesZ036_b1.i	xerces	error	exit 1:  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.expandContentModel(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.buildSyntaxTree(Unknown Source) 
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	particlesZ036_b1.i	xmlschema	valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	schema	dotnet	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	schema	libxml2	schema-valid	
@@ -85,7 +85,7 @@ w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	schema	xerces	schema-valid
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b1	schema	xmlschema	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	particlesZ036_b2.i	dotnet	invalid	particlesZ036_b2.xml:157:2: The element 'doc' has invalid child element 'b'. List of possible elements expected: 'a'. Content model validation resulted in a large number of states, possibly due to large occurrence ranges. Therefore, content model may not be validated accurately.
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	particlesZ036_b2.i	libxml2	valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	particlesZ036_b2.i	xerces	error	exit 1:  at org.apache.xerces.impl.xs.models.CMBuilder.expandContentModel(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.buildSyntaxTree(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.buildSyntaxTree(Unknown Source) 
+w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	particlesZ036_b2.i	xerces	error	exit 1:  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.expandContentModel(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.buildSyntaxTree(Unknown Source) 
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	particlesZ036_b2.i	xmlschema	valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	dotnet	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	libxml2	schema-valid	
@@ -93,7 +93,7 @@ w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	xerces	schema-valid
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	xmlschema	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	dotnet	valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	libxml2	valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	xerces	error	exit 1:  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.expandContentModel(Unknown Source) 
+w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	xerces	error	exit 1:  at org.apache.xerces.impl.xs.models.CMBuilder.multiNodes(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.expandContentModel(Unknown Source)  at org.apache.xerces.impl.xs.models.CMBuilder.buildSyntaxTree(Unknown Source) 
 w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	xmlschema	valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_c	schema	dotnet	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_c	schema	libxml2	schema-valid	
