@@ -4,6 +4,7 @@ import (
 	"io"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // CheckXMLWellFormed checks XML instance syntax without compiling or using a schema runtime.
@@ -63,9 +64,8 @@ func (c *xmlWellFormedChecker) checkToken(tok *xmlstream.Token) error {
 		return c.doc.SyntaxEnd(&c.reader, c.limits)
 	case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
 		return nil
-	default:
 	}
-	return nil
+	return xsderrors.InternalInvariant("unknown xmlstream token kind", nil)
 }
 
 func (c *xmlWellFormedChecker) streamError(err error) error {

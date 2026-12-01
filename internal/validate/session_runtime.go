@@ -174,7 +174,7 @@ func (s *session) validateToken(tok *xmlstream.Token) error {
 	case xmlstream.KindComment, xmlstream.KindPI:
 		return nil
 	}
-	return nil
+	return xsderrors.InternalInvariant("unknown xmlstream token kind", nil)
 }
 
 func (s *session) parseError(err error) error {
