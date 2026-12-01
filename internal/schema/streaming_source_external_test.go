@@ -220,3 +220,55 @@ func (r *stagedSchemaReadCloser) Close() error {
 	r.closed = true
 	return r.closeErr
 }
+
+type invalidCountReader struct {
+	count  func(size int) int
+	err    error
+	buffer int
+}
+
+func (r *invalidCountReader) Read(p []byte) (int, error) {
+	r.buffer = len(p)
+	return r.count(len(p)), r.err
+}
+
+func TestCompileReportsInvalidSourceReadCountWithItsError(t *testing.T) {
+	t.Parallel()
+
+	beside := errors.New("reader failed beside the count")
+	above := func(size int) int { return size + 1 }
+	negative := func(int) int { return -1 }
+	for _, test := range []struct {
+		name    string
+		count   func(size int) int
+		readErr error
+	}{
+		{name: "count above buffer with error", count: above, readErr: beside},
+		{name: "count above buffer without error", count: above},
+		{name: "negative count with EOF", count: negative, readErr: io.EOF},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			reader := &invalidCountReader{count: test.count, err: test.readErr}
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Opener("count.xsd", func() (io.ReadCloser, error) {
+				return io.NopCloser(reader), nil
+			})})
+
+			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+			if !ok || diagnostic.Code() != xsderrors.CodeSchemaRead {
+				t.Fatalf("Compile() error = %v, want %q", err, xsderrors.CodeSchemaRead)
+			}
+			named := fmt.Sprintf("returned count %d for a buffer of %d bytes", test.count(reader.buffer), reader.buffer)
+			if !strings.Contains(err.Error(), named) {
+				t.Fatalf("Compile() error = %v, want it to say %q", err, named)
+			}
+			if test.readErr != nil && !errors.Is(err, test.readErr) {
+				t.Fatalf("Compile() error = %v, want the reader's error %v", err, test.readErr)
+			}
+			if errors.Is(err, io.ErrShortBuffer) {
+				t.Fatalf("Compile() error = %v, want no io.ErrShortBuffer", err)
+			}
+		})
+	}
+}

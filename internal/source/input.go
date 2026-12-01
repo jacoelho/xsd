@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"hash"
 	"io"
 	"math"
@@ -217,7 +218,7 @@ func (in *Input) readChunk(p []byte) (int, error) {
 		n, err = in.stream.Read(p)
 	}
 	if n < 0 || n > len(p) {
-		return 0, io.ErrShortBuffer
+		return 0, invalidReadCount(n, len(p), err)
 	}
 	if n != 0 || err != nil {
 		in.emptyReads = 0
@@ -228,6 +229,16 @@ func (in *Input) readChunk(p []byte) (int, error) {
 		return 0, io.ErrNoProgress
 	}
 	return 0, nil
+}
+
+// invalidReadCount reports a count the source's reader returned that is not a
+// number of bytes of its buffer, joined with the error returned beside it.
+func invalidReadCount(n, size int, readErr error) error {
+	err := fmt.Errorf("schema source reader returned count %d for a buffer of %d bytes", n, size)
+	if readErr != nil {
+		err = errors.Join(err, readErr)
+	}
+	return err
 }
 
 func (in *Input) readResult(err error) error {
