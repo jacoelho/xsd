@@ -184,7 +184,7 @@ func complexDerivationParents(simpleCount int, complexTypes []complexTypeMetadat
 			parents[i] = int(base)
 			continue
 		}
-		if base, ok := complexTypes[i].Base.Simple(); ok && !validSimpleTypeID(base, simpleCount) {
+		if base, ok := complexTypes[i].Base.simpleID(); ok && !validSimpleTypeID(base, simpleCount) {
 			return nil, errComplexDerivationSimpleInvalid
 		}
 	}
@@ -213,7 +213,7 @@ func populateComplexDerivationIndex(
 			r.complexRestricts[i] = r.complexRestricts[parent]
 			r.complexSimpleBase[i] = r.complexSimpleBase[parent]
 			r.complexSimpleMask[i] = r.complexSimpleMask[parent]
-		} else if base, ok := ct.Base.Simple(); ok {
+		} else if base, ok := ct.Base.simpleID(); ok {
 			r.complexSimpleBase[i] = base
 		}
 		if err := applyComplexDerivationKind(r, i, ct.Derivation); err != nil {
@@ -355,7 +355,7 @@ func deriveTypeMask(
 	derived, base TypeID,
 	work func(int) error,
 ) (DerivationMask, bool, error) {
-	if baseID, ok := base.Simple(); ok {
+	if baseID, ok := base.simpleID(); ok {
 		d, found, err := deriveFromSimpleType(rt, derived, baseID, work)
 		return d.mask(), found, err
 	}
@@ -403,7 +403,7 @@ func deriveFromSimpleType(
 		return simpleBaseDerivation{}, false, err
 	}
 	d := simpleBaseDerivation{core: NoSimpleType}
-	if id, ok := derived.Simple(); ok {
+	if id, ok := derived.simpleID(); ok {
 		d.core = id
 	} else if id, ok := derived.complexID(); ok {
 		var err error
@@ -449,7 +449,7 @@ func deriveSubstitution(
 	memberWalk *unionMemberWalk,
 	work func(int) error,
 ) (substitutionDerivation, bool, error) {
-	headID, ok := head.Simple()
+	headID, ok := head.simpleID()
 	if !ok {
 		mask, found, err := deriveTypeMask(rt, member, head, work)
 		return substitutionDerivation{full: mask, blocking: mask}, found, err
@@ -544,8 +544,8 @@ func (r typeDerivationRead) deriveUncached(
 	var found bool
 	derivedComplex, derivedIsComplex := derived.complexID()
 	baseComplex, baseIsComplex := base.complexID()
-	derivedSimple, derivedIsSimple := derived.Simple()
-	baseSimple, baseIsSimple := base.Simple()
+	derivedSimple, derivedIsSimple := derived.simpleID()
+	baseSimple, baseIsSimple := base.simpleID()
 	switch {
 	case base == complexRef(index.anyType):
 		if derivedIsComplex {
@@ -810,7 +810,7 @@ func complexSimpleContentCore(rt *schemaBuild, current complexTypeID, work func(
 			return NoSimpleType, 0, newBuildDefect("complex type derivation references invalid type")
 		}
 		steps |= derivationKindMask(derivation.Kind)
-		if simple, isSimple := derivation.Base.Simple(); isSimple {
+		if simple, isSimple := derivation.Base.simpleID(); isSimple {
 			return simple, steps, nil
 		}
 		var isComplex bool
@@ -867,7 +867,7 @@ func nextComplexAnyTypeDerivation(
 		return complexAnyTypeDerivationStep{}, newBuildDefect("complex type derivation references invalid type")
 	}
 	step := complexAnyTypeDerivationStep{mask: derivationKindMask(typ.Kind), valid: true}
-	if typ.Base.IsSimple() {
+	if typ.Base.isSimple() {
 		step.mask |= DerivationRestriction
 		step.done = true
 		return step, nil

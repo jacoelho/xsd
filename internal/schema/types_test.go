@@ -192,10 +192,10 @@ func TestTypeID(t *testing.T) {
 	t.Parallel()
 
 	simple := SimpleTypeID(7)
-	if !simpleRef(simple).IsSimple() || simpleRef(simple).IsComplex() {
+	if !simpleRef(simple).isSimple() || simpleRef(simple).IsComplex() {
 		t.Fatalf("simpleRef(%d) has wrong classification", simple)
 	}
-	if got, ok := simpleRef(simple).Simple(); !ok || got != simple {
+	if got, ok := simpleRef(simple).simpleID(); !ok || got != simple {
 		t.Fatalf("simpleRef(%d).Simple() = %d, %v; want %d, true", simple, got, ok, simple)
 	}
 	if got, ok := simpleRef(simple).complexID(); ok || got != noComplexType {
@@ -203,20 +203,20 @@ func TestTypeID(t *testing.T) {
 	}
 
 	complexID := complexTypeID(11)
-	if !complexRef(complexID).IsComplex() || complexRef(complexID).IsSimple() {
+	if !complexRef(complexID).IsComplex() || complexRef(complexID).isSimple() {
 		t.Fatalf("complexRef(%d) has wrong classification", complexID)
 	}
 	if got, ok := complexRef(complexID).complexID(); !ok || got != complexID {
 		t.Fatalf("complexRef(%d).Complex() = %d, %v; want %d, true", complexID, got, ok, complexID)
 	}
-	if got, ok := complexRef(complexID).Simple(); ok || got != NoSimpleType {
+	if got, ok := complexRef(complexID).simpleID(); ok || got != NoSimpleType {
 		t.Fatalf("complexRef(%d).Simple() = %d, %v; want NoSimpleType, false", complexID, got, ok)
 	}
-	if (TypeID{}).IsSimple() || (TypeID{}).IsComplex() {
+	if (TypeID{}).isSimple() || (TypeID{}).IsComplex() {
 		t.Fatal("zero TypeID has a concrete classification")
 	}
 	invalid := TypeID{kind: typeKind(255), id: 1}
-	if invalid.IsSimple() || invalid.IsComplex() {
+	if invalid.isSimple() || invalid.IsComplex() {
 		t.Fatal("invalid TypeID tag has a concrete classification")
 	}
 }

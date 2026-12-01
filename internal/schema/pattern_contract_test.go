@@ -39,7 +39,7 @@ func TestPatternFacetAlternativesIntersectInheritedGroups(t *testing.T) {
 	if !known {
 		t.Fatal("missing Derived type")
 	}
-	simple, valid := typeID.Simple()
+	simple, valid := typeID.simpleID()
 	if !valid {
 		t.Fatal("Derived is not simple")
 	}

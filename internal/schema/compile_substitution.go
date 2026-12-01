@@ -236,7 +236,7 @@ func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
 }
 
 func (c *compiler) simpleTypeQNameKnown(q QName) bool {
-	if c.rt.GlobalTypes[q].IsSimple() {
+	if c.rt.GlobalTypes[q].isSimple() {
 		return true
 	}
 	_, ok := c.simpleComponents[q]

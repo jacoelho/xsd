@@ -326,7 +326,7 @@ type mixedValueConstraintContent struct {
 // an element's value constraint: the type itself, the text type of simple
 // content, or NoSimpleType with the content model of mixed content.
 func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mixedValueConstraintContent, error) {
-	if id, ok := typ.Simple(); ok {
+	if id, ok := typ.simpleID(); ok {
 		return id, mixedValueConstraintContent{}, nil
 	}
 	id, ok := typ.complexID()

@@ -3928,8 +3928,11 @@ func TestRuntimeElementAccessor(t *testing.T) {
 		t.Fatal("root element is missing")
 	}
 	var start schema.TypeStart
-	if _, ok := rt.ElementStart(root, &start); !ok || !start.Type.IsSimple() {
-		t.Fatalf("ElementStart(root) starts %+v, %v; want a simple type", start.Type, ok)
+	if _, ok = rt.ElementStart(root, &start); !ok {
+		t.Fatal("ElementStart(root) did not resolve")
+	}
+	if _, simple := start.Type.Simple(); !simple {
+		t.Fatalf("ElementStart(root) starts %+v; want a simple type", start.Type)
 	}
 }
 

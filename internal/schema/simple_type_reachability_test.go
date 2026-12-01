@@ -52,7 +52,7 @@ func buildElementType(t *testing.T, build *schemaBuild, local string) TypeID {
 
 func buildSimpleElementType(t *testing.T, build *schemaBuild, local string) SimpleTypeID {
 	t.Helper()
-	id, ok := buildElementType(t, build, local).Simple()
+	id, ok := buildElementType(t, build, local).simpleID()
 	if !ok {
 		t.Fatalf("element %q has no simple type", local)
 	}
@@ -79,7 +79,7 @@ func buildFirstAttributeUseType(t *testing.T, build *schemaBuild, element string
 
 func buildGlobalSimpleType(t *testing.T, build *schemaBuild, local string) SimpleTypeID {
 	t.Helper()
-	id, ok := build.GlobalTypes[mustBuildQName(t, build, local)].Simple()
+	id, ok := build.GlobalTypes[mustBuildQName(t, build, local)].simpleID()
 	if !ok {
 		t.Fatalf("global type %q is not simple", local)
 	}

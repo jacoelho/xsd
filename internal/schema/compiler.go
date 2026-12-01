@@ -536,7 +536,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return NoSimpleType, err
 	}
-	if id, ok := c.rt.GlobalTypes[q].Simple(); ok {
+	if id, ok := c.rt.GlobalTypes[q].simpleID(); ok {
 		return id, nil
 	}
 	if !exists {

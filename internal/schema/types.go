@@ -190,8 +190,8 @@ func complexRef(id complexTypeID) TypeID {
 	return TypeID{kind: typeComplex, id: uint32(id)}
 }
 
-// IsSimple reports whether t references the simple-type table.
-func (t TypeID) IsSimple() bool {
+// isSimple reports whether t references the simple-type table.
+func (t TypeID) isSimple() bool {
 	return t.kind == typeSimple
 }
 
@@ -200,9 +200,9 @@ func (t TypeID) IsComplex() bool {
 	return t.kind == typeComplex
 }
 
-// Simple returns the simple-type ID if t references a simple type.
-func (t TypeID) Simple() (SimpleTypeID, bool) {
-	if !t.IsSimple() {
+// simpleID returns the simple-type ID if t references a simple type.
+func (t TypeID) simpleID() (SimpleTypeID, bool) {
+	if !t.isSimple() {
 		return NoSimpleType, false
 	}
 	return SimpleTypeID(t.id), true
@@ -217,7 +217,7 @@ func (t TypeID) complexID() (complexTypeID, bool) {
 }
 
 func validTypeID(typ TypeID, simpleCount, complexCount int) bool {
-	if id, ok := typ.Simple(); ok {
+	if id, ok := typ.simpleID(); ok {
 		return validSimpleTypeID(id, simpleCount)
 	}
 	if id, ok := typ.complexID(); ok {

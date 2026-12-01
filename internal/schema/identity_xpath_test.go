@@ -22,7 +22,7 @@ func TestParseIdentityPaths(t *testing.T) {
 	if len(paths) != 3 {
 		t.Fatalf("path count = %d, want 3", len(paths))
 	}
-	if !identitySelectorPathProgramRead(paths[0]).Self() {
+	if !identitySelectorPathProgramRead(paths[0]).selectsSelf() {
 		t.Fatalf("first path = %#v, want self", paths[0])
 	}
 	if !paths[1].Descendant || len(paths[1].Steps) != 2 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") || paths[1].Steps[1].Name != xpaths.qname(t, "", "code") {
@@ -44,7 +44,7 @@ func TestParseIdentityFieldPaths(t *testing.T) {
 	if len(paths) != 3 {
 		t.Fatalf("path count = %d, want 3", len(paths))
 	}
-	if !identityFieldPathProgramRead(paths[0]).Self() || paths[0].Attribute != noIdentityStep() {
+	if !identityFieldPathProgramRead(paths[0]).selectsSelf() || paths[0].Attribute != noIdentityStep() {
 		t.Fatalf("first field path = %#v, want self", paths[0])
 	}
 	if !paths[1].Attr || paths[1].Attribute != (identityStep{Name: xpaths.qname(t, "urn:p", "ref")}) || len(paths[1].Steps) != 1 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") {
@@ -91,7 +91,7 @@ func TestParseIdentityPathShapes(t *testing.T) {
 			t.Fatalf("ParseIdentityPaths(%q) count = %d, want %d", tt.xpath, len(paths), len(tt.want))
 		}
 		for i, path := range paths {
-			got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identitySelectorPathProgramRead(path).Self()}
+			got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identitySelectorPathProgramRead(path).selectsSelf()}
 			if got != tt.want[i] {
 				t.Fatalf("ParseIdentityPaths(%q)[%d] = %+v, want %+v", tt.xpath, i, got, tt.want[i])
 			}
@@ -120,7 +120,7 @@ func TestParseIdentityPathShapes(t *testing.T) {
 			t.Fatalf("ParseIdentityFieldPaths(%q) count = %d, want 1", tt.xpath, len(paths))
 		}
 		path := paths[0]
-		got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identityFieldPathProgramRead(path).Self()}
+		got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identityFieldPathProgramRead(path).selectsSelf()}
 		if got != tt.want || path.Attr != tt.attr {
 			t.Fatalf("ParseIdentityFieldPaths(%q) = %+v attr %v, want %+v attr %v", tt.xpath, got, path.Attr, tt.want, tt.attr)
 		}

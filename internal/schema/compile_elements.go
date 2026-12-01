@@ -206,7 +206,7 @@ func (c *compiler) compileElementProperties(ctx *schemaSetDocument, n *schemaNod
 	if err != nil {
 		return compiledElementProperties{}, err
 	}
-	if simple, ok := typ.Simple(); ok {
+	if simple, ok := typ.simpleID(); ok {
 		if err := c.admitNotationTypeUse(n, simple); err != nil {
 			return compiledElementProperties{}, err
 		}

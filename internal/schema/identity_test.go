@@ -152,7 +152,7 @@ func TestIdentityFieldProgramPreservesGroupAndPathOrder(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s field %d path %d is missing", partition.name, wantField, index)
 				}
-				if len(path.steps) != 1 || path.steps[0].Name != wantNames[index] || path.descendant != wantDescendant[index] || path.Self() {
+				if len(path.steps) != 1 || path.steps[0].Name != wantNames[index] || path.descendant != wantDescendant[index] || path.selectsSelf() {
 					t.Fatalf("%s field %d path %d lost its ordered name or path flags", partition.name, wantField, index)
 				}
 				wantAttribute := noIdentityStep()
@@ -332,13 +332,13 @@ func TestIdentityReadAccessors(t *testing.T) {
 	if len(read.selectors) != 2 {
 		t.Fatalf("selector count = %d, want %d", len(read.selectors), 2)
 	}
-	if !read.selectors[1].Self() {
+	if !read.selectors[1].selectsSelf() {
 		t.Fatal("zero-step selector does not report Self()")
 	}
-	if identitySelectorPathProgramRead(identityPath{Descendant: true}).Self() {
+	if identitySelectorPathProgramRead(identityPath{Descendant: true}).selectsSelf() {
 		t.Fatal("descendant zero-step selector reports Self()")
 	}
-	if identityFieldPathProgramRead(identityFieldPath{Attr: true, Attribute: identityStep{Name: names["id"]}}).Self() {
+	if identityFieldPathProgramRead(identityFieldPath{Attr: true, Attribute: identityStep{Name: names["id"]}}).selectsSelf() {
 		t.Fatal("zero-step attribute field reports Self()")
 	}
 

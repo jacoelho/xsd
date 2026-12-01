@@ -416,7 +416,7 @@ func validateMissingSimpleTypeReferences(rt *schemaValidation, missingID SimpleT
 
 func validateMissingSimpleTypeComplexReferences(rt *schemaValidation, missingID SimpleTypeID) error {
 	for _, ct := range rt.build.ComplexTypes {
-		base, simpleBase := ct.Base.Simple()
+		base, simpleBase := ct.Base.simpleID()
 		if ct.TextType == missingID || (simpleBase && base == missingID) {
 			return xsderrors.InternalInvariant("missing simple type sentinel has invalid complex type reference", nil)
 		}
@@ -426,7 +426,7 @@ func validateMissingSimpleTypeComplexReferences(rt *schemaValidation, missingID 
 
 func validateMissingSimpleTypeGlobals(rt *schemaValidation, missingID SimpleTypeID) error {
 	for _, typ := range rt.build.GlobalTypes {
-		if simple, ok := typ.Simple(); ok && simple == missingID {
+		if simple, ok := typ.simpleID(); ok && simple == missingID {
 			return xsderrors.InternalInvariant("missing simple type sentinel is globally registered", nil)
 		}
 	}
@@ -568,7 +568,7 @@ func validateElementDeclShape(rt *schemaValidation, decl elementDecl) error {
 	}); err != nil {
 		return auditError("", err)
 	}
-	if simple, ok := decl.Type.Simple(); ok {
+	if simple, ok := decl.Type.simpleID(); ok {
 		return validateNotationTypeUse(rt.build, simple)
 	}
 	return nil

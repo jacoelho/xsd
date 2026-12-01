@@ -464,7 +464,7 @@ func (c *elementDeclarationConsistencyChecker) hasNamedType(typ TypeID) (bool, e
 		return false, xsderrors.InternalInvariant("element declaration consistency references invalid type", nil)
 	}
 	var scope declarationScope
-	if id, simple := typ.Simple(); simple {
+	if id, simple := typ.simpleID(); simple {
 		st := c.rt.SimpleTypes[id]
 		if st.Missing {
 			return true, nil

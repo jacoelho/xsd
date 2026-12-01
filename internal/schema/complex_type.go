@@ -227,7 +227,7 @@ func advanceComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGra
 	id := (*stack)[last]
 	base := types[id].Base
 	switch {
-	case base == (TypeID{}), base.IsSimple():
+	case base == (TypeID{}), base.isSimple():
 		state[id] = complexTypeGraphChecked
 		*stack = (*stack)[:last]
 		return nil

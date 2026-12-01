@@ -519,7 +519,7 @@ func validateRestrictedElementProperties(base, derived particleRestrictionElemen
 	if derived.Block&base.Block != base.Block {
 		return contentRestrictionMismatch("element restriction block is not subset of base")
 	}
-	if !derived.Identities.IsSubsetOf(base.Identities) {
+	if !derived.Identities.isSubsetOf(base.Identities) {
 		return contentRestrictionMismatch("element restriction identity constraints are not subset of base")
 	}
 	if base.Fixed.Present && !fixedValueConstraintEqual(base.Fixed, derived.Fixed) {

@@ -48,12 +48,29 @@ var testPackageConsumers = map[string]string{
 // names, in the host build or the js/wasm build, or that a test of the package
 // testPackageConsumers gives for its package names, and every type that the
 // signature or fields of a consumed identifier mention, with the constants of
-// such a type. A method needs a production use in any package, and is reported
-// only when tests use it, because an interface can reach a method with no
-// static use. The types its signature mentions are consumed only when
+// such a type. The types a method's signature mentions are consumed only when
 // production code of another package calls it: a type that nothing else
 // mentions is reported, and its fields are still checked, because another
 // package can hold its values.
+//
+// A method of an exported type is consumed when production code of another
+// package names it, or when it satisfies an interface that code outside its
+// package declares and production code uses its receiver as. Production code
+// of any package uses a type as an interface when it converts a value of the
+// type to the interface: as a call argument, an assigned or declared value, a
+// result, an element of a composite literal, a sent value, or by a conversion.
+// The method then satisfies that interface when the interface has it and is
+// declared outside the method's package; when its own package declares the
+// interface, the method is consumed only if the interface's method is. A
+// method also satisfies an interface that code outside its package asserts an
+// interface value to, by a type assertion or a type switch, when production
+// code converts the receiver type to any interface: that is how fmt reaches
+// String and errors reaches Unwrap. The asserting code is production code of
+// the module or a standard-library package it imports, whose function bodies
+// are type-checked for this. A use inside the method's package alone consumes
+// nothing. A method of an interface is consumed when production code of
+// another package calls it, or converts a type declared outside the
+// interface's package to the interface.
 //
 // Production code of another package consumes a field when it selects the
 // field, selects a promoted field or method through it, keys it in a
@@ -80,7 +97,12 @@ var testPackageConsumers = map[string]string{
 // so a field that another package sets and nothing reads fails.
 //
 // Methods of unexported types are not checked, nor are the fields of a struct
-// type written inside another type. A struct that reaches an encoder through
+// type written inside another type. A type that is used as an interface only
+// as a type argument, a map key, a range variable or a comparison operand, an
+// interface asserted by a standard-library package the module does not import
+// directly or by reflection, and an asserted interface whose signatures hold
+// function types with different parameter names, are not recognised, which
+// can only report a method, never hide one. A struct that reaches an encoder through
 // an interface-typed variable, field or result, a type parameter or a
 // function of another package, a struct assigned to an unnamed struct type
 // without a conversion, and a read by a map keyed on the struct or by
@@ -94,6 +116,7 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 	imp := importer.ForCompiler(fset, "source", nil)
 	wasm := build.Default
 	wasm.GOOS, wasm.GOARCH = "js", "wasm"
+	var imported []string
 	for _, dir := range moduleGoPackageDirs(t, root) {
 		rel, err := filepath.Rel(root, dir)
 		if err != nil {
@@ -114,12 +137,18 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 		// from the strict checks.
 		xtestImp := testVariantImporter{base: imp, path: importPath, pkg: underTest}
 		uses.checkLenient(t, fset, xtestImp, packageVariant{importPath: importPath + "_test", dir: dir, files: host.XTestGoFiles})
+		imported = append(imported, host.Imports...)
 		if js, err := wasm.ImportDir(dir, 0); err == nil {
 			// The source importer resolves imports for the host build, so a
 			// js/wasm-only import such as syscall/js does not type-check; the
 			// uses it leaves resolvable still count.
 			uses.checkLenient(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: js.GoFiles})
+			imported = append(imported, js.Imports...)
 		}
+	}
+	slices.Sort(imported)
+	for _, importPath := range slices.Compact(imported) {
+		uses.checkStandardAssertions(t, fset, imp, importPath)
 	}
 	for _, line := range uses.report(testOnlyExportAllowlist) {
 		t.Error(line)
@@ -130,11 +159,22 @@ func TestInternalExportUseClassification(t *testing.T) {
 	t.Parallel()
 	const encoder = `package json
 
-func Marshal(v any) ([]byte, error) { return nil, nil }
+type Marshaler interface{ MarshalJSON() ([]byte, error) }
+
+func Marshal(v any) ([]byte, error) {
+	if m, ok := v.(Marshaler); ok {
+		return m.MarshalJSON()
+	}
+	return nil, nil
+}
 `
 	const prod = `package p
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+	"sort"
+)
 
 func Used() Result { return Result{} }
 func TestOnly() int { return 2 }
@@ -245,6 +285,56 @@ const RankA Rank = 1
 type Reader interface{ Uncalled() Via }
 
 type Via int
+
+type Wrapped struct{}
+
+func (Wrapped) Error() string { return "" }
+func (Wrapped) Unwrap() error { return nil }
+func (Wrapped) Detail() int   { return 0 }
+
+func Fail() error { return Wrapped{} }
+
+var _ = Wrapped{}.Detail()
+
+type Plain struct{}
+
+func (Plain) Unwrap() error { return nil }
+
+type Label int
+
+func (Label) String() string { return "" }
+
+var _ = fmt.Sprint(Label(0))
+
+type Ordered []int
+
+func (Ordered) Len() int           { return 0 }
+func (Ordered) Less(i, j int) bool { return false }
+func (Ordered) Swap(i, j int)      {}
+
+func init() { sort.Sort(Ordered{}) }
+
+type Measured interface{ Size() int }
+
+type Box struct{}
+
+func (Box) Size() int { return 0 }
+
+func Measure() Measured { return Box{} }
+
+type Shaped interface{ Area() int }
+
+type Square struct{}
+
+func (Square) Area() int { return 0 }
+
+func area(s Shaped) int { return s.Area() }
+
+var _ = area(Square{})
+
+type Source interface{ Next() int }
+
+func Drain(s Source) int { return s.Next() }
 `
 	const test = `package p
 
@@ -286,7 +376,21 @@ var (
 	_ p.Relayed
 	_ p.TestEncoded
 	_ p.Reader
+	_ = p.Fail()
+	_ p.Wrapped
+	_ p.Plain
+	_ p.Label
+	_ p.Ordered
+	_ p.Box
+	_ = p.Measure().Size()
+	_ p.Shaped
+	_ p.Square
+	_ = p.Drain(feed{})
 )
+
+type feed struct{}
+
+func (feed) Next() int { return 0 }
 
 func store(f *p.Fields) {
 	f.Assigned = 1
@@ -326,15 +430,18 @@ var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
 		return file
 	}
 	uses := newExportUses(map[string]string{"m/internal/c": "m/harness"})
-	imports := fixtureImporter{}
+	imports := fixtureImporter{fixtures: map[string]*types.Package{}, standard: importer.ForCompiler(fset, "source", nil)}
 	check := func(importPath string, files ...*ast.File) {
 		info := newExportUseInfo()
 		pkg, err := (&types.Config{Importer: imports}).Check(importPath, fset, files, info)
 		if err != nil {
 			t.Fatal(err)
 		}
-		imports[importPath] = pkg
+		imports.fixtures[importPath] = pkg
 		uses.record(fset, files, info, importPath)
+	}
+	for _, importPath := range []string{"errors", "fmt", "sort"} {
+		uses.checkStandardAssertions(t, fset, imports.standard, importPath)
 	}
 	check("encoding/json", parse("json.go", encoder))
 	check("m/internal/p", parse("p.go", prod), parse("p_test.go", test))
@@ -346,30 +453,37 @@ var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
 	want := []string{
 		"c.go:4:6: m/internal/c.OtherTestOnly is exported but used only by tests in m/other",
 		"c.go:6:24: m/internal/c.Row.OtherTestRead is exported but used only by tests in m/other",
-		"p.go:71:2: m/internal/p.Encoded.Omitted is exported but has no use",
-		"p.go:42:2: m/internal/p.Fields.Assigned is exported but no production code reads it",
-		"p.go:43:2: m/internal/p.Fields.Counted is exported but no production code reads it",
-		"p.go:47:2: m/internal/p.Fields.OwnAndTest is exported but used only inside its package and by tests in m/internal/p",
-		"p.go:46:2: m/internal/p.Fields.OwnOnly is exported but used only inside its package",
-		"p.go:44:2: m/internal/p.Fields.Ranged is exported but no production code reads it",
-		"p.go:41:2: m/internal/p.Fields.SetOnly is exported but no production code reads it",
-		"p.go:45:2: m/internal/p.Fields.TestRead is exported but no production code reads it",
-		"p.go:48:2: m/internal/p.Fields.Unused is exported but has no use",
-		"p.go:101:6: m/internal/p.Grade is exported but used only inside its package",
-		"p.go:103:7: m/internal/p.GradeA is exported but has no use",
-		"p.go:19:6: m/internal/p.Hidden is exported but used only inside its package",
-		"p.go:8:6: m/internal/p.OwnOnly is exported but used only inside its package",
-		"p.go:60:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
-		"p.go:77:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
-		"p.go:21:16: m/internal/p.T.Field is exported but used only by tests in m/internal/p",
-		"p.go:23:10: m/internal/p.T.TestOnlyMethod is exported but used only by tests in m/internal/p",
-		"p.go:83:26: m/internal/p.TestEncoded.Value is exported but used only by tests in m/internal/p",
-		"p.go:6:6: m/internal/p.TestOnly is exported but used only by tests in m/internal/p",
-		"p.go:85:6: m/internal/p.TestType is exported but used only by tests in m/internal/p",
-		"p.go:7:6: m/internal/p.Unused is exported but has no use",
-		"p.go:113:6: m/internal/p.Via is exported but used only inside its package",
-		"p.go:36:22: m/internal/p.chained.Deep is exported but has no use",
-		"p.go:30:27: m/internal/p.leaked.OwnOnly is exported but used only inside its package",
+		"p.go:75:2: m/internal/p.Encoded.Omitted is exported but has no use",
+		"p.go:46:2: m/internal/p.Fields.Assigned is exported but no production code reads it",
+		"p.go:47:2: m/internal/p.Fields.Counted is exported but no production code reads it",
+		"p.go:51:2: m/internal/p.Fields.OwnAndTest is exported but used only inside its package and by tests in m/internal/p",
+		"p.go:50:2: m/internal/p.Fields.OwnOnly is exported but used only inside its package",
+		"p.go:48:2: m/internal/p.Fields.Ranged is exported but no production code reads it",
+		"p.go:45:2: m/internal/p.Fields.SetOnly is exported but no production code reads it",
+		"p.go:49:2: m/internal/p.Fields.TestRead is exported but no production code reads it",
+		"p.go:52:2: m/internal/p.Fields.Unused is exported but has no use",
+		"p.go:105:6: m/internal/p.Grade is exported but used only inside its package",
+		"p.go:107:7: m/internal/p.GradeA is exported but has no use",
+		"p.go:23:6: m/internal/p.Hidden is exported but used only inside its package",
+		"p.go:103:13: m/internal/p.Kind.Uncalled is exported but has no use",
+		"p.go:12:6: m/internal/p.OwnOnly is exported but used only inside its package",
+		"p.go:131:14: m/internal/p.Plain.Unwrap is exported but has no use",
+		"p.go:115:24: m/internal/p.Reader.Uncalled is exported but has no use",
+		"p.go:64:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
+		"p.go:81:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
+		"p.go:155:24: m/internal/p.Shaped.Area is exported but used only inside its package",
+		"p.go:159:15: m/internal/p.Square.Area is exported but has no use",
+		"p.go:25:16: m/internal/p.T.Field is exported but used only by tests in m/internal/p",
+		"p.go:27:10: m/internal/p.T.TestOnlyMethod is exported but used only by tests in m/internal/p",
+		"p.go:28:10: m/internal/p.T.UnusedMethod is exported but has no use",
+		"p.go:87:26: m/internal/p.TestEncoded.Value is exported but used only by tests in m/internal/p",
+		"p.go:10:6: m/internal/p.TestOnly is exported but used only by tests in m/internal/p",
+		"p.go:89:6: m/internal/p.TestType is exported but used only by tests in m/internal/p",
+		"p.go:11:6: m/internal/p.Unused is exported but has no use",
+		"p.go:117:6: m/internal/p.Via is exported but used only inside its package",
+		"p.go:123:16: m/internal/p.Wrapped.Detail is exported but used only inside its package",
+		"p.go:40:22: m/internal/p.chained.Deep is exported but has no use",
+		"p.go:34:27: m/internal/p.leaked.OwnOnly is exported but used only inside its package",
 		"allowlist entry m/internal/p.Gone matches no export outside the consumed surface; remove it",
 	}
 	if !slices.Equal(got, want) {
@@ -377,15 +491,18 @@ var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
 	}
 }
 
-// fixtureImporter imports the packages a fixture has type-checked.
-type fixtureImporter map[string]*types.Package
+// fixtureImporter imports the packages a fixture has type-checked, and every
+// other path from the standard library.
+type fixtureImporter struct {
+	fixtures map[string]*types.Package
+	standard types.Importer
+}
 
 func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
-	pkg, ok := i[importPath]
-	if !ok {
-		return nil, fmt.Errorf("fixture declares no package %s", importPath)
+	if pkg, ok := i.fixtures[importPath]; ok {
+		return pkg, nil
 	}
-	return pkg, nil
+	return i.standard.Import(importPath)
 }
 
 // exportUses records, per checked export, where it is declared and who uses
@@ -398,12 +515,15 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // fields maps each checked field to its struct type;
 // its uses are recorded under its declaration position, and read holds the
 // fields production code of any package reads. consumers is
-// testPackageConsumers.
+// testPackageConsumers. satisfies maps a method to the methods of interfaces
+// of its own package that it satisfies where production code converts its
+// receiver to them; boxed holds the types production code converts to an
+// interface, and asserted the interfaces that code asserts interface values
+// to.
 type exportUses struct {
 	consumers  map[string]string
 	decls      map[string]string
 	fields     map[string]string
-	methods    map[string]bool
 	constTypes map[string]string
 	prod       map[string]bool
 	own        map[string]bool
@@ -411,6 +531,25 @@ type exportUses struct {
 	held       map[string]bool
 	walked     map[typeWalk]bool
 	read       map[string]bool
+	satisfies  map[string][]string
+	boxed      map[string]boxedType
+	asserted   map[string]assertedInterface
+}
+
+// boxedType is a type that production code converts to an interface: the
+// shape of each exported method in its method set, and the export key and
+// package of those the guard checks.
+type boxedType struct {
+	shapes map[string]string
+	keys   map[string]string
+	pkgs   map[string]string
+}
+
+// assertedInterface is an interface type that code of package user asserts an
+// interface value to: the shape of each of its methods.
+type assertedInterface struct {
+	user    string
+	methods map[string]string
 }
 
 // typeUse is what a walk records of the types it visits: that another package
@@ -433,7 +572,6 @@ func newExportUses(consumers map[string]string) *exportUses {
 		consumers:  consumers,
 		decls:      map[string]string{},
 		fields:     map[string]string{},
-		methods:    map[string]bool{},
 		constTypes: map[string]string{},
 		prod:       map[string]bool{},
 		own:        map[string]bool{},
@@ -441,6 +579,9 @@ func newExportUses(consumers map[string]string) *exportUses {
 		held:       map[string]bool{},
 		walked:     map[typeWalk]bool{},
 		read:       map[string]bool{},
+		satisfies:  map[string][]string{},
+		boxed:      map[string]boxedType{},
+		asserted:   map[string]assertedInterface{},
 	}
 }
 
@@ -529,9 +670,6 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 		}
 		if pos := fset.Position(obj.Pos()); !strings.HasSuffix(pos.Filename, "_test.go") {
 			u.decls[key] = pos.String()
-			if isMethod(obj) {
-				u.methods[key] = true
-			}
 			if c, ok := obj.(*types.Const); ok {
 				if typeKey, ok := internalTypeKey(c.Type()); ok {
 					u.constTypes[key] = typeKey
@@ -556,7 +694,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 			continue
 		}
 		if key, ok := checkedExportKey(obj); ok {
-			u.use(key, obj.Pkg().Path(), isMethod(obj), site)
+			u.use(key, obj.Pkg().Path(), false, site)
 		}
 	}
 	var calls []siteCall
@@ -564,6 +702,8 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 		site := useSite{user: user, test: strings.HasSuffix(fset.Position(file.Package).Filename, "_test.go")}
 		if !site.test {
 			u.declareFields(fset, file, info)
+			u.useAsInterfaces(info, file)
+			u.useAssertions(info, file, user)
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch n := n.(type) {
@@ -623,6 +763,348 @@ func (u *exportUses) use(key, pkg string, anyPackage bool, site useSite) {
 		u.prod[key] = true
 	default:
 		u.own[key] = true
+	}
+}
+
+// checkStandardAssertions type-checks the function bodies of the
+// standard-library package importPath, ignoring type errors, and records the
+// interfaces it asserts interface values to. A package outside the standard
+// library is skipped.
+func (u *exportUses) checkStandardAssertions(t *testing.T, fset *token.FileSet, imp types.Importer, importPath string) {
+	t.Helper()
+	pkg, err := build.Default.Import(importPath, "", 0)
+	if err != nil || !pkg.Goroot || len(pkg.GoFiles) == 0 {
+		return
+	}
+	files := parseVariant(t, fset, packageVariant{dir: pkg.Dir, files: pkg.GoFiles})
+	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+	conf := types.Config{Importer: imp, Error: func(error) {}, FakeImportC: true}
+	if _, err := conf.Check(importPath, fset, files, info); err != nil {
+		t.Logf("type-check %s leniently, first ignored error: %v", importPath, err)
+	}
+	for _, file := range files {
+		u.useAssertions(info, file, importPath)
+	}
+}
+
+// useAssertions records every interface type that file, of package user,
+// asserts an interface value to by a type assertion or a type switch.
+func (u *exportUses) useAssertions(info *types.Info, file *ast.File, user string) {
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.TypeAssertExpr:
+			if n.Type != nil {
+				u.assert(info.TypeOf(n.Type), user)
+			}
+		case *ast.TypeSwitchStmt:
+			for _, stmt := range n.Body.List {
+				clause, ok := stmt.(*ast.CaseClause)
+				if !ok {
+					continue
+				}
+				for _, expr := range clause.List {
+					u.assert(info.TypeOf(expr), user)
+				}
+			}
+		}
+		return true
+	})
+}
+
+// assert records that code of package user asserts an interface value to t,
+// when t is an interface another package's type can implement.
+func (u *exportUses) assert(t types.Type, user string) {
+	if t == nil {
+		return
+	}
+	if _, param := types.Unalias(t).(*types.TypeParam); param {
+		return
+	}
+	iface, ok := t.Underlying().(*types.Interface)
+	if !ok || iface.NumMethods() == 0 {
+		return
+	}
+	methods := map[string]string{}
+	id := user
+	for method := range iface.Methods() {
+		if !method.Exported() {
+			return
+		}
+		methods[method.Name()] = methodShape(method)
+		id += " " + method.Name() + methods[method.Name()]
+	}
+	u.asserted[id] = assertedInterface{user: user, methods: methods}
+}
+
+// methodShape writes the parameter and result types of a method without
+// their names, so that two type-checks of one signature give one string.
+func methodShape(method *types.Func) string {
+	sig := method.Signature()
+	var b strings.Builder
+	b.WriteByte('(')
+	for v := range sig.Params().Variables() {
+		b.WriteString(types.TypeString(v.Type(), nil))
+		b.WriteByte(',')
+	}
+	if sig.Variadic() {
+		b.WriteString("...")
+	}
+	b.WriteByte(')')
+	for v := range sig.Results().Variables() {
+		b.WriteString(types.TypeString(v.Type(), nil))
+		b.WriteByte(',')
+	}
+	return b.String()
+}
+
+// useAsInterfaces records every conversion of a value to an interface type
+// that file makes: a call argument, an assigned or declared value, a result,
+// an element of a composite literal, a sent value, and a conversion.
+func (u *exportUses) useAsInterfaces(info *types.Info, file *ast.File) {
+	ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			fun := info.Types[n.Fun]
+			if fun.IsType() {
+				if len(n.Args) == 1 {
+					u.useAsInterface(info.TypeOf(n.Args[0]), fun.Type)
+				}
+				break
+			}
+			if sig, ok := fun.Type.(*types.Signature); ok && !n.Ellipsis.IsValid() {
+				u.useEachAsInterface(info, n.Args, func(i int) types.Type { return parameterType(sig, i) })
+			}
+		case *ast.AssignStmt:
+			u.useEachAsInterface(info, n.Rhs, func(i int) types.Type {
+				if i < len(n.Lhs) {
+					return info.TypeOf(n.Lhs[i])
+				}
+				return nil
+			})
+		case *ast.ValueSpec:
+			if n.Type != nil {
+				declared := info.TypeOf(n.Type)
+				u.useEachAsInterface(info, n.Values, func(int) types.Type { return declared })
+			}
+		case *ast.ReturnStmt:
+			if results := enclosingResults(info, stack); results != nil {
+				u.useEachAsInterface(info, n.Results, func(i int) types.Type {
+					if i < results.Len() {
+						return results.At(i).Type()
+					}
+					return nil
+				})
+			}
+		case *ast.CompositeLit:
+			u.useElementsAsInterfaces(info, n)
+		case *ast.SendStmt:
+			if ch, ok := underlyingOf[*types.Chan](info.TypeOf(n.Chan)); ok {
+				u.useAsInterface(info.TypeOf(n.Value), ch.Elem())
+			}
+		}
+		return true
+	})
+}
+
+// useEachAsInterface records the conversion of each value to the type its
+// position is assigned to; one value of several results is spread over the
+// positions.
+func (u *exportUses) useEachAsInterface(info *types.Info, values []ast.Expr, to func(int) types.Type) {
+	if len(values) == 1 {
+		if tuple, ok := info.TypeOf(values[0]).(*types.Tuple); ok {
+			for i := range tuple.Len() {
+				u.useAsInterface(tuple.At(i).Type(), to(i))
+			}
+			return
+		}
+	}
+	for i, value := range values {
+		u.useAsInterface(info.TypeOf(value), to(i))
+	}
+}
+
+// useElementsAsInterfaces records the conversion of each element of a
+// composite literal to the field, element or key type it initialises.
+func (u *exportUses) useElementsAsInterfaces(info *types.Info, lit *ast.CompositeLit) {
+	t := info.TypeOf(lit)
+	if t == nil {
+		return
+	}
+	switch t := t.Underlying().(type) {
+	case *types.Struct:
+		for i, elt := range lit.Elts {
+			if kv, ok := elt.(*ast.KeyValueExpr); ok {
+				if key, ok := kv.Key.(*ast.Ident); ok && info.Uses[key] != nil {
+					u.useAsInterface(info.TypeOf(kv.Value), info.Uses[key].Type())
+				}
+			} else if i < t.NumFields() {
+				u.useAsInterface(info.TypeOf(elt), t.Field(i).Type())
+			}
+		}
+	case *types.Slice:
+		u.useKeyedElementsAsInterfaces(info, lit, nil, t.Elem())
+	case *types.Array:
+		u.useKeyedElementsAsInterfaces(info, lit, nil, t.Elem())
+	case *types.Map:
+		u.useKeyedElementsAsInterfaces(info, lit, t.Key(), t.Elem())
+	}
+}
+
+func (u *exportUses) useKeyedElementsAsInterfaces(info *types.Info, lit *ast.CompositeLit, key, elem types.Type) {
+	for _, elt := range lit.Elts {
+		if kv, ok := elt.(*ast.KeyValueExpr); ok {
+			u.useAsInterface(info.TypeOf(kv.Key), key)
+			elt = kv.Value
+		}
+		u.useAsInterface(info.TypeOf(elt), elem)
+	}
+}
+
+// underlyingOf returns the underlying type of t when it is a T.
+func underlyingOf[T types.Type](t types.Type) (T, bool) {
+	if t == nil {
+		var zero T
+		return zero, false
+	}
+	u, ok := t.Underlying().(T)
+	return u, ok
+}
+
+// parameterType returns the type an argument at position i of a call of sig
+// is assigned to.
+func parameterType(sig *types.Signature, i int) types.Type {
+	params := sig.Params()
+	if sig.Variadic() && i >= params.Len()-1 {
+		if variadic, ok := params.At(params.Len() - 1).Type().(*types.Slice); ok {
+			return variadic.Elem()
+		}
+		return nil
+	}
+	if i < params.Len() {
+		return params.At(i).Type()
+	}
+	return nil
+}
+
+// enclosingResults returns the results of the innermost function that
+// encloses the node whose ancestors are stack.
+func enclosingResults(info *types.Info, stack []ast.Node) *types.Tuple {
+	for _, n := range slices.Backward(stack) {
+		var t types.Type
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			t = info.TypeOf(n)
+		case *ast.FuncDecl:
+			if obj := info.Defs[n.Name]; obj != nil {
+				t = obj.Type()
+			}
+		default:
+			continue
+		}
+		if sig, ok := t.(*types.Signature); ok {
+			return sig.Results()
+		}
+		return nil
+	}
+	return nil
+}
+
+// useAsInterface records that production code converts a value of type from
+// to the interface type to. Each method of to is satisfied by a method of
+// from: when the two are declared in different packages, each consumes the
+// other; when one package declares both, the satisfying method is consumed
+// only if the interface's method is.
+func (u *exportUses) useAsInterface(from, to types.Type) {
+	if from == nil || to == nil || types.IsInterface(from) {
+		return
+	}
+	if _, param := types.Unalias(to).(*types.TypeParam); param {
+		return
+	}
+	iface, ok := to.Underlying().(*types.Interface)
+	if !ok {
+		return
+	}
+	methods := types.NewMethodSet(from)
+	u.box(from, methods)
+	for required := range iface.Methods() {
+		sel := methods.Lookup(required.Pkg(), required.Name())
+		if sel == nil {
+			continue
+		}
+		method, isFunc := sel.Obj().(*types.Func)
+		if !isFunc {
+			continue
+		}
+		key, checked := checkedExportKey(method)
+		requiredKey, requiredChecked := checkedExportKey(required)
+		elsewhere := method.Pkg() == nil || required.Pkg() == nil || method.Pkg().Path() != required.Pkg().Path()
+		switch {
+		case elsewhere:
+			if checked {
+				u.prod[key] = true
+			}
+			if requiredChecked {
+				u.prod[requiredKey] = true
+			}
+		case checked && requiredChecked:
+			u.satisfies[key] = append(u.satisfies[key], requiredKey)
+		}
+	}
+}
+
+// box records the method set of a type that production code converts to an
+// interface, when the guard checks one of its methods.
+func (u *exportUses) box(t types.Type, methods *types.MethodSet) {
+	id := types.TypeString(t, nil)
+	if _, ok := u.boxed[id]; ok {
+		return
+	}
+	b := boxedType{shapes: map[string]string{}, keys: map[string]string{}, pkgs: map[string]string{}}
+	for sel := range methods.Methods() {
+		method, isFunc := sel.Obj().(*types.Func)
+		if !isFunc || !method.Exported() {
+			continue
+		}
+		b.shapes[method.Name()] = methodShape(method)
+		if key, ok := checkedExportKey(method); ok {
+			b.keys[method.Name()] = key
+			b.pkgs[method.Name()] = method.Pkg().Path()
+		}
+	}
+	if len(b.keys) > 0 {
+		u.boxed[id] = b
+	}
+}
+
+// consumeSatisfyingMethods consumes each method of a boxed type that an
+// interface asserted outside its package has, when the type implements that
+// interface, and each method that satisfies a consumed interface method of
+// its own package.
+func (u *exportUses) consumeSatisfyingMethods() {
+	for _, b := range u.boxed {
+		for _, a := range u.asserted {
+			implements := true
+			for name, shape := range a.methods {
+				if b.shapes[name] != shape {
+					implements = false
+					break
+				}
+			}
+			if !implements {
+				continue
+			}
+			for name := range a.methods {
+				if key, ok := b.keys[name]; ok && b.pkgs[name] != a.user {
+					u.prod[key] = true
+				}
+			}
+		}
+	}
+	for key, required := range u.satisfies {
+		if slices.ContainsFunc(required, func(k string) bool { return u.prod[k] }) {
+			u.prod[key] = true
+		}
 	}
 }
 
@@ -1018,13 +1500,14 @@ func (u *exportUses) hold(typeKey string, use typeUse) {
 // allowlist does not name and one per allowlist entry that names none, so the
 // allowlist cannot go stale.
 func (u *exportUses) report(allow map[string]string) []string {
+	u.consumeSatisfyingMethods()
 	var keys []string
 	for key := range u.decls {
 		if owner, field := u.fields[key]; field && !u.held[owner] {
 			continue
 		}
 		consumed := u.prod[u.useKey(key)] || u.prod[u.constTypes[key]]
-		if !consumed && (len(u.testUsers[u.useKey(key)]) > 0 || !u.methods[key]) || u.unread(key) {
+		if !consumed || u.unread(key) {
 			keys = append(keys, key)
 		}
 	}
@@ -1069,11 +1552,6 @@ func (u *exportUses) report(allow map[string]string) []string {
 		lines = append(lines, fmt.Sprintf("allowlist entry %s matches no export outside the consumed surface; remove it", key))
 	}
 	return lines
-}
-
-func isMethod(obj types.Object) bool {
-	f, ok := obj.(*types.Func)
-	return ok && f.Signature().Recv() != nil
 }
 
 func internalPackage(importPath string) bool {

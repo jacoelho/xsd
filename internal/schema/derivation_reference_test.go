@@ -103,7 +103,7 @@ func realSimple(id SimpleTypeID) SimpleTypeID {
 }
 
 func realType(t TypeID) TypeID {
-	if id, ok := t.Simple(); ok {
+	if id, ok := t.simpleID(); ok {
 		return simpleRef(realSimple(id))
 	}
 	return t
@@ -199,7 +199,7 @@ func (g referenceTypeGraph) complexChain(derived complexTypeID) referenceChain {
 			cur = next
 			continue
 		}
-		if core, ok := typ.base.Simple(); ok {
+		if core, ok := typ.base.simpleID(); ok {
 			chain.core = core
 		}
 		return chain
@@ -210,8 +210,8 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 	if derived == base {
 		return 0, true
 	}
-	if d, ok := derived.Simple(); ok {
-		if b, ok := base.Simple(); ok && g.simpleDerives(d, b) {
+	if d, ok := derived.simpleID(); ok {
+		if b, ok := base.simpleID(); ok && g.simpleDerives(d, b) {
 			return DerivationRestriction, true
 		}
 		if base == complexRef(referenceAnyType) {
@@ -234,7 +234,7 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 	if base == complexRef(referenceAnyType) {
 		return steps | DerivationRestriction, true
 	}
-	b, ok := base.Simple()
+	b, ok := base.simpleID()
 	if !ok || !g.simpleDerives(chain.core, b) {
 		return 0, false
 	}

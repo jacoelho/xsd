@@ -6,7 +6,7 @@ func typeNameByID(simpleTypes []simpleType, complexTypes []complexTypeMetadata, 
 	if !validTypeID(typ, len(simpleTypes), len(complexTypes)) {
 		return QName{}, false
 	}
-	if id, ok := typ.Simple(); ok {
+	if id, ok := typ.simpleID(); ok {
 		return simpleTypes[id].Name, true
 	}
 	id, _ := typ.complexID()

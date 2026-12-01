@@ -146,11 +146,11 @@ func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string
 	if !ok {
 		t.Fatalf("Type(%q, %q) did not find compiled type", ns, local)
 	}
-	id, ok := typ.Simple()
-	if !ok {
-		t.Fatalf("Type(%q, %q) is not simple", ns, local)
+	var start schema.TypeStart
+	if !rt.TypeStart(typ, schema.NoElement, &start) || start.Frame.SimpleContent == schema.NoSimpleType {
+		t.Fatalf("Type(%q, %q) has no simple content", ns, local)
 	}
-	return id
+	return start.Frame.SimpleContent
 }
 
 func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, resolve value.QNameResolver, eval value.EvaluationLimits) *xsiEvaluation {

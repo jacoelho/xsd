@@ -25,8 +25,8 @@ func (r IdentityConstraintIDs) At(index int) (IdentityConstraintID, bool) {
 	return r.values[index], true
 }
 
-// IsSubsetOf reports whether every constraint handle in r occurs in base.
-func (r IdentityConstraintIDs) IsSubsetOf(base IdentityConstraintIDs) bool {
+// isSubsetOf reports whether every constraint handle in r occurs in base.
+func (r IdentityConstraintIDs) isSubsetOf(base IdentityConstraintIDs) bool {
 	for _, id := range r.values {
 		if !slices.Contains(base.values, id) {
 			return false
@@ -73,10 +73,10 @@ func (p IdentityPathProgramRead) finalStep() (identityStep, bool) {
 	return p.steps[len(p.steps)-1], true
 }
 
-// Self reports whether the path selects the current node. Self is derived from
-// the path shape, so "." and "./." have one representation: a non-descendant
-// path with no element steps and no attribute test.
-func (p IdentityPathProgramRead) Self() bool {
+// selectsSelf reports whether the path selects the current node. It is
+// derived from the path shape, so "." and "./." have one representation: a
+// non-descendant path with no element steps and no attribute test.
+func (p IdentityPathProgramRead) selectsSelf() bool {
 	return !p.descendant && len(p.steps) == 0 && !p.attributePath
 }
 
@@ -467,7 +467,7 @@ func addIdentityConstraintDispatch(d *IdentityDispatchRead, constraint IdentityC
 // opened at the current element.
 func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, paths []IdentityPathProgramRead, names nameReadView) {
 	for _, path := range paths {
-		if path.Self() {
+		if path.selectsSelf() {
 			continue
 		}
 		branch := IdentitySelectorDispatchRead{path: path, constraint: constraint}
@@ -500,7 +500,7 @@ func newIdentityConstraintProgramRead(identity identityConstraintSpec) IdentityC
 		kind:       identity.Kind,
 		fieldCount: len(identity.Fields),
 	}
-	program.selectsSelf = slices.ContainsFunc(program.selectors, IdentityPathProgramRead.Self)
+	program.selectsSelf = slices.ContainsFunc(program.selectors, IdentityPathProgramRead.selectsSelf)
 	for fieldIndex, field := range identity.Fields {
 		var elements, wildcards []IdentityPathProgramRead
 		var exact map[QName][]IdentityPathProgramRead

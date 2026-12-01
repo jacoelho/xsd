@@ -119,8 +119,8 @@ const (
 	ExpectedInvalid Expectation = "invalid"
 )
 
-// Known reports whether e is a project expectation.
-func (e Expectation) Known() bool {
+// known reports whether e is a project expectation.
+func (e Expectation) known() bool {
 	return e == ExpectedValid || e == ExpectedInvalid
 }
 
@@ -382,7 +382,7 @@ func validateDocuments(id string, docs []Document) error {
 
 func validatePhase(p *Phase) error {
 	switch {
-	case !p.Expected.Known():
+	case !p.Expected.known():
 		return fmt.Errorf("unknown expected value %q", p.Expected)
 	case p.Expected == ExpectedValid && p.errorCode != "":
 		return fmt.Errorf("errorCode %q on a phase expected valid", p.errorCode)
@@ -407,7 +407,7 @@ func validateProvenance(key string, entry Provenance, effective Expectation) err
 	switch {
 	case key != SourceW3C && key != SourceProject:
 		return fmt.Errorf("unknown oracle key %q", key)
-	case !entry.Expected.Known():
+	case !entry.Expected.known():
 		return fmt.Errorf("oracle %q has unknown expected value %q", key, entry.Expected)
 	case entry.Expected == effective:
 		return fmt.Errorf("oracle %q expectation %q equals the effective expectation, so it corrects nothing", key, entry.Expected)

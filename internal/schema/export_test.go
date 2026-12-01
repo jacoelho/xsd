@@ -14,6 +14,8 @@ type ComplexTypeID = complexTypeID
 
 func (t TypeID) Complex() (ComplexTypeID, bool) { return t.complexID() }
 
+func (t TypeID) Simple() (SimpleTypeID, bool) { return t.simpleID() }
+
 type SchemaBuild = schemaBuild
 
 var PublishSchema = publishSchema

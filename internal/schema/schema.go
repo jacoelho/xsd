@@ -262,7 +262,7 @@ func (rt *schemaBuild) elementTypeLabel(t TypeID) (string, error) {
 	if !validTypeID(t, len(rt.SimpleTypes), len(rt.ComplexTypes)) {
 		return "", xsderrors.InternalInvariant("element type label references an invalid type", nil)
 	}
-	if id, simple := t.Simple(); simple {
+	if id, simple := t.simpleID(); simple {
 		typ := rt.SimpleTypes[id]
 		switch {
 		case typ.Scope == declarationScopeGlobal:

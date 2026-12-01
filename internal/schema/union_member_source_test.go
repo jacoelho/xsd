@@ -101,7 +101,7 @@ func TestCompiledListItemQueryRejectsInvalidRoots(t *testing.T) {
 	if !ok {
 		t.Fatal("compiled outer type missing")
 	}
-	id, ok := c.rt.GlobalTypes[q].Simple()
+	id, ok := c.rt.GlobalTypes[q].simpleID()
 	if !ok {
 		t.Fatal("outer is not a simple type")
 	}

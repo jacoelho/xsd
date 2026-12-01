@@ -67,7 +67,7 @@ func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName,
 // DiagnosticTypeName returns a global type's expanded name. A non-global type,
 // anonymous or intrinsic, has no diagnostic name.
 func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
-	if simple, ok := id.Simple(); ok {
+	if simple, ok := id.simpleID(); ok {
 		if !validSimpleTypeID(simple, len(rt.program.DiagnosticNames.simpleTypes)) {
 			return ExpandedName{}, false
 		}

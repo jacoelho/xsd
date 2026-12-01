@@ -264,7 +264,7 @@ func builtinSimpleTypeIDOf(t *testing.T, rt *schemaBuild, local string) SimpleTy
 	if !ok {
 		t.Fatalf("missing built-in type name %q", local)
 	}
-	id, ok := rt.GlobalTypes[name].Simple()
+	id, ok := rt.GlobalTypes[name].simpleID()
 	if !ok {
 		t.Fatalf("built-in type %q is not simple", local)
 	}
@@ -379,7 +379,7 @@ func buildDefectSimpleType(t *testing.T, rt *schemaBuild, local string) SimpleTy
 	if !ok {
 		t.Fatalf("missing type name %q", local)
 	}
-	id, ok := rt.GlobalTypes[name].Simple()
+	id, ok := rt.GlobalTypes[name].simpleID()
 	if !ok {
 		t.Fatalf("type %q is not simple", local)
 	}

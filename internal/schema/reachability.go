@@ -191,7 +191,7 @@ func (c *compiler) reachElement(r *componentReach, id ElementID) error {
 	}
 	r.elements[id] = true
 	typ := c.rt.Elements[id].Type
-	if simple, ok := typ.Simple(); ok {
+	if simple, ok := typ.simpleID(); ok {
 		return c.reachSimpleType(r, simple)
 	}
 	if complexType, ok := typ.complexID(); ok {
@@ -503,7 +503,7 @@ func (r reachedSimpleTypes) keeps(id SimpleTypeID) bool {
 }
 
 func (r reachedSimpleTypes) keepsType(typ TypeID) bool {
-	id, simple := typ.Simple()
+	id, simple := typ.simpleID()
 	return !simple || r.keeps(id)
 }
 
