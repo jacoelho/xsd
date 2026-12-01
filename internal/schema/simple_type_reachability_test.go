@@ -263,7 +263,12 @@ func TestPublicationRejectsAReadNamingAnUnreachedSimpleType(t *testing.T) {
 		}},
 		{name: "union member of a reached type", message: "sealing the value program: type", holder: func(t *testing.T, build *schemaBuild) SimpleTypeID {
 			t.Helper()
-			return buildTypeView(t, build, buildGlobalSimpleType(t, build, "U")).Union[1]
+			uses, ok := build.valueBuilder.ConstructorUses(buildGlobalSimpleType(t, build, "U"))
+			member, valid := uses.At(1)
+			if !ok || !valid {
+				t.Fatal("union U has no second member")
+			}
+			return member
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

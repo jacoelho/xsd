@@ -111,9 +111,6 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 	if err := c.rt.valueBuilder.Complete(id, spec); err != nil {
 		return schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", err)
 	}
-	if _, ok := c.rt.valueBuilder.TypeView(id); !ok {
-		return xsderrors.InternalInvariant("completed simple type has no value definition", nil)
-	}
 	return nil
 }
 

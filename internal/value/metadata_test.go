@@ -153,7 +153,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 	}
 }
 
-func TestBuilderTypeViewOwnsUnionCopy(t *testing.T) {
+func TestBuilderTypeViewOfAUnionDoesNotAllocate(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
@@ -165,22 +165,12 @@ func TestBuilderTypeViewOwnsUnionCopy(t *testing.T) {
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	view, valid := builder.TypeView(id)
-	if !valid || len(view.Union) != 2 {
-		t.Fatalf("TypeView() = %#v, %v; want two union members", view, valid)
-	}
-	view.Union[0] = builtinInt
-	again, valid := builder.TypeView(id)
-	if !valid || !reflect.DeepEqual(again.Union, []TypeID{builtinBoolean, builtinDecimal}) {
-		t.Fatalf("TypeView() after returned-slice mutation = %#v, %v; want boolean, decimal", again, valid)
-	}
-	program, err := SealAll(builder)
-	if err != nil {
-		t.Fatal(err)
-	}
-	validated, err := program.Validate(id, "true", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
-	if err != nil || validated.Type() != id {
-		t.Fatalf("Validate(true) = type %d, %v; want %d through the boolean member", validated.Type(), err, id)
+	if allocs := testing.AllocsPerRun(10, func() {
+		if view, ok := builder.TypeView(id); !ok || view.Variety != Union {
+			t.Fatalf("TypeView() = %#v, %v; want a union", view, ok)
+		}
+	}); allocs != 0 {
+		t.Errorf("TypeView() allocations = %v, want 0", allocs)
 	}
 }
 

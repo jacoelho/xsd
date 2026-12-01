@@ -16,17 +16,6 @@ type simpleTypeDerivation struct {
 	UnionHasFacets bool
 }
 
-// newSimpleTypeDerivation returns the derivation projection of a completed
-// simple type from its value-owned structure.
-func newSimpleTypeDerivation(view value.TypeView, constrained bool) simpleTypeDerivation {
-	return simpleTypeDerivation{
-		Union:          view.Union,
-		Base:           view.Base,
-		Variety:        view.Variety,
-		UnionHasFacets: constrained,
-	}
-}
-
 // valueSimpleTypeDerivation reads the derivation projection of id from the
 // builder.
 func valueSimpleTypeDerivation(builder *value.Builder, id SimpleTypeID) (simpleTypeDerivation, error) {
@@ -38,7 +27,19 @@ func valueSimpleTypeDerivation(builder *value.Builder, id SimpleTypeID) (simpleT
 	if !ok {
 		return simpleTypeDerivation{}, errSimpleDerivationNoValueType
 	}
-	return newSimpleTypeDerivation(view, constrained), nil
+	derivation := simpleTypeDerivation{Base: view.Base, Variety: view.Variety, UnionHasFacets: constrained}
+	if view.Variety != value.Union {
+		return derivation, nil
+	}
+	uses, ok := builder.ConstructorUses(id)
+	if !ok {
+		return simpleTypeDerivation{}, errSimpleDerivationNoValueType
+	}
+	derivation.Union = make([]SimpleTypeID, uses.Len())
+	for i := range derivation.Union {
+		derivation.Union[i], _ = uses.At(i)
+	}
+	return derivation, nil
 }
 
 // complexTypeDerivation is the graph metadata needed to test complex-type derivation.

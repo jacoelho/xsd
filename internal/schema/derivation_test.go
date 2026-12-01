@@ -94,16 +94,6 @@ func TestComplexTypeDerivationForComplexType(t *testing.T) {
 	}
 }
 
-func TestSimpleTypeDerivationFromView(t *testing.T) {
-	t.Parallel()
-
-	view := value.TypeView{Variety: value.Union, Base: 3, Union: []SimpleTypeID{1, 2}}
-	got := newSimpleTypeDerivation(view, true)
-	if got.Base != 3 || got.Variety != value.Union || !got.UnionHasFacets || !slices.Equal(got.Union, []SimpleTypeID{1, 2}) {
-		t.Fatalf("newSimpleTypeDerivation() = %+v, want base 3, union variety, facets and members [1 2]", got)
-	}
-}
-
 func TestTypeDerivationRead(t *testing.T) {
 	t.Parallel()
 

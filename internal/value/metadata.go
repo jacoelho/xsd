@@ -2,10 +2,9 @@ package value
 
 import "slices"
 
-// TypeView is completed construction metadata for schema callers. Slices in a
-// returned view are caller-owned copies; the program owns the type records.
+// TypeView is completed construction metadata for schema callers. A union's
+// members are read through ConstructorUses.
 type TypeView struct {
-	Union          []TypeID
 	Base           TypeID
 	ListItem       TypeID
 	Variety        Variety
@@ -118,7 +117,6 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 		Whitespace:     t.whitespace,
 		Base:           t.base,
 		ListItem:       t.listItem,
-		Union:          append([]TypeID(nil), t.union...),
 		HasEnumeration: t.facets.enumeration != nil,
 	}
 	return view, true

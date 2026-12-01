@@ -668,7 +668,7 @@ func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeI
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	if st.restricted.Variety == value.Union {
-		if err = c.chargeSimpleUnionMemberEntries(at, len(st.restricted.Union)); err != nil {
+		if err = c.chargeSimpleUnionMemberEntries(at, st.restrictedUnionMembers); err != nil {
 			return simpleTypeDraft{}, err
 		}
 	}

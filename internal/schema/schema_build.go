@@ -98,17 +98,22 @@ func (rt *schemaBuild) appendFlattenedUnionMember(
 // inherits, which the value builder derives again from the base.
 func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	view, ok := rt.valueBuilder.TypeView(id)
-	if !ok || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
+	uses, usesOK := rt.valueBuilder.ConstructorUses(id)
+	if !ok || !usesOK || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("restriction base has no completed simple type", nil)
 	}
 	decl := rt.SimpleTypes[id]
 	decl.Name = name
 	decl.Final = 0
-	return simpleTypeDraft{
+	draft := simpleTypeDraft{
 		decl:       decl,
 		restricted: view,
 		spec:       value.TypeSpec{Base: id, ListItem: value.NoType},
-	}, nil
+	}
+	if view.Variety == value.Union {
+		draft.restrictedUnionMembers = uses.Len()
+	}
+	return draft, nil
 }
 
 func cloneValueConstraint(vc *valueConstraint) *valueConstraint {

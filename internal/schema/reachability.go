@@ -131,17 +131,16 @@ func (c *compiler) reachSimpleType(r *componentReach, id SimpleTypeID) error {
 		return err
 	}
 	view, ok := c.rt.valueBuilder.TypeView(id)
-	if !ok {
+	uses, usesOK := c.rt.valueBuilder.ConstructorUses(id)
+	if !ok || !usesOK {
 		return xsderrors.InternalInvariant("reachable simple type has no value definition", nil)
 	}
 	if err := c.reachSimpleType(r, view.Base); err != nil {
 		return err
 	}
-	if err := c.reachSimpleType(r, view.ListItem); err != nil {
-		return err
-	}
-	for _, member := range view.Union {
-		if err := c.reachSimpleType(r, member); err != nil {
+	for i := range uses.Len() {
+		use, _ := uses.At(i)
+		if err := c.reachSimpleType(r, use); err != nil {
 			return err
 		}
 	}

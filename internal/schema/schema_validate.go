@@ -391,7 +391,7 @@ func missingSimpleTypeID(rt *schemaValidation) (SimpleTypeID, error) {
 // no enumeration. TypeView exposes no other facet, so the audit cannot see one.
 func completedAsIntrinsic(builder *value.Builder, id SimpleTypeID, want value.TypeSpec) bool {
 	view, ok := builder.TypeView(id)
-	if !ok || len(view.Union) != 0 || len(want.Union) != 0 || view.HasEnumeration {
+	if !ok || view.Variety == value.Union || len(want.Union) != 0 || view.HasEnumeration {
 		return false
 	}
 	if want.ListItem != value.NoType {

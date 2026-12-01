@@ -650,7 +650,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   projection for QName context, document identity, raw-text comparison
   eligibility (`UnconstrainedString`, `LexicalCanonical`), and whether
   `ValidateBytes` reads the type's values from borrowed bytes
-  (`BorrowedText`). They never read facet metadata. Builder-only `TypeView`s and `UnionHasFacets` give the
+  (`BorrowedText`). They never read facet metadata. Builder-only `TypeView`s, `ConstructorUses` (a list's item or a union's members, borrowed) and `UnionHasFacets` give the
   compiler component metadata. Value owns the structure of every simple type
   (base, list item, union members, variety, primitive, builtin kind,
   whitespace); the compiler's declaration record (`simpleType`) holds none of
