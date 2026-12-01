@@ -476,7 +476,7 @@ func evalListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) (bool, 
 }
 
 func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
-	if t.carriers != 0 || t.facets.present != 0 || hasXMLWhitespaceBytes(lexical) {
+	if !probesBorrowedText(t) || hasXMLWhitespaceBytes(lexical) {
 		return false, nil
 	}
 	var last, unsupported error

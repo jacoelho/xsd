@@ -606,6 +606,9 @@ func TestUnionLedByEachBuiltinCopiesOnlyForANamedReason(t *testing.T) {
 			first, _ := value.BuiltinTypeByName(builtin.name)
 			probe := &borrowedProbe{t: t, name: "union{" + builtin.name + ",string}", program: program, id: union}
 			member := &borrowedProbe{t: t, name: builtin.name, program: program, id: first}
+			if input, ok := program.InputRequirements(union); !ok || input.BorrowedText != (builtin.copy == "") {
+				t.Errorf("%s: BorrowedText = %v, %v; its reason to copy every value is %q", probe.name, input.BorrowedText, ok, builtin.copy)
+			}
 			resolver, limits := lawResolver(), lawLimits()
 			rejected := 0
 			for _, form := range append(borrowedForms(t, builtin.grid), "%zz") {

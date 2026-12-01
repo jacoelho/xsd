@@ -65,6 +65,10 @@ func TestAttributeOfATypeWithoutATextScannerAllocatesLikeAString(t *testing.T) {
 		{name: "language", typ: `<xs:attribute name="v" type="xs:language"/>`, lexical: "en-GB"},
 		{name: "list of int", typ: `<xs:attribute name="v"><xs:simpleType><xs:list itemType="xs:int"/></xs:simpleType></xs:attribute>`, lexical: "1 2 3"},
 		{name: "bounded date", typ: `<xs:attribute name="v"><xs:simpleType><xs:restriction base="xs:date"><xs:minInclusive value="2000-01-01"/></xs:restriction></xs:simpleType></xs:attribute>`, lexical: "2024-02-29"},
+		{name: "union led by language", typ: `<xs:attribute name="v"><xs:simpleType><xs:union memberTypes="xs:language xs:int"/></xs:simpleType></xs:attribute>`, lexical: "en-GB"},
+		{name: "union led by language, second member", typ: `<xs:attribute name="v"><xs:simpleType><xs:union memberTypes="xs:language xs:int"/></xs:simpleType></xs:attribute>`, lexical: "42"},
+		{name: "union led by a list of int", typ: `<xs:attribute name="v"><xs:simpleType><xs:union><xs:simpleType><xs:list itemType="xs:int"/></xs:simpleType><xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType></xs:union></xs:simpleType></xs:attribute>`, lexical: "1 2 3"},
+		{name: "union within a union led by language", typ: `<xs:attribute name="v"><xs:simpleType><xs:union><xs:simpleType><xs:union memberTypes="xs:language xs:int"/></xs:simpleType><xs:simpleType><xs:restriction base="xs:boolean"/></xs:simpleType></xs:union></xs:simpleType></xs:attribute>`, lexical: "en-GB"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			declared, _ := globalAttributeSchemas(t, test.typ)

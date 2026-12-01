@@ -374,7 +374,7 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 		return ErrStorageLimit
 	}
 	d.needsQName = b.program.typeNeedsQName(&d)
-	d.inputs = inputRequirements(&d)
+	d.inputs = inputRequirements(&d, b.program.readsBorrowedText(&d))
 	if len(spec.Facets.Patterns) != 0 && b.scratch == nil {
 		b.scratch = new(Scratch)
 	}

@@ -142,7 +142,7 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 	}
 	prepareRawBuiltinValuePlans(&definitions)
 	for id := range definitions {
-		definitions[id].inputs = inputRequirements(&definitions[id])
+		definitions[id].inputs = inputRequirements(&definitions[id], scansBorrowedText(&definitions[id]))
 	}
 	return definitions
 }

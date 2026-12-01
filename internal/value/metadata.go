@@ -63,7 +63,9 @@ func (b *Builder) InputRequirements(id TypeID) (InputRequirements, bool) {
 	return t.inputs, true
 }
 
-func inputRequirements(t *typeDef) InputRequirements {
+// inputRequirements returns the requirements of t. borrowedText is whether
+// evalBytes decides a value of t without the typed evaluator.
+func inputRequirements(t *typeDef, borrowedText bool) InputRequirements {
 	lexicalCanonical := t.variety == Atomic &&
 		t.primitive == PrimitiveString &&
 		t.whitespace == WhitespacePreserve &&
@@ -74,17 +76,34 @@ func inputRequirements(t *typeDef) InputRequirements {
 		CarriesID:           t.carriers&carriesID != 0,
 		LexicalCanonical:    lexicalCanonical,
 		UnconstrainedString: lexicalCanonical && t.facets.present == 0,
-		BorrowedText:        readsBorrowedText(t),
+		BorrowedText:        borrowedText,
 	}
 }
 
-// readsBorrowedText reports whether evalBytes can decide a value of t without
-// the typed evaluator. A union still needs every member it tries to do so.
-func readsBorrowedText(t *typeDef) bool {
-	if t.variety == Union {
-		return t.carriers == 0 && t.facets.present == 0
-	}
+// scansBorrowedText reports whether evalBytes decides a value of t, an atomic
+// or list type, without the typed evaluator.
+func scansBorrowedText(t *typeDef) bool {
 	return t.facets.raw.kind != rawPlanNone
+}
+
+// probesBorrowedText reports whether evalUnionBytes tries the members of
+// union t on borrowed text. A union that projects identity or carries a
+// facet goes to the typed evaluator, which keeps the selected member's value.
+func probesBorrowedText(t *typeDef) bool {
+	return t.carriers == 0 && t.facets.present == 0
+}
+
+// readsBorrowedText reports whether evalBytes decides a value of t, the type
+// being completed, without the typed evaluator. evalUnionBytes leaves a value
+// to the typed evaluator as soon as a member it tries does, and it tries the
+// first member for every value. That member is committed, so its answer is
+// stored.
+func (p *Program) readsBorrowedText(t *typeDef) bool {
+	if t.variety != Union {
+		return scansBorrowedText(t)
+	}
+	first, ok := p.typeDef(t.union[0])
+	return ok && probesBorrowedText(t) && first.inputs.BorrowedText
 }
 
 // TypeView returns the metadata of a completed builder type.

@@ -20,6 +20,8 @@ func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, MaxLength: CardinalityFacet{Present: true, Value: 3}}})
 	refList := define(TypeText{Base: NoType, ListItem: builtinIDREF})
 	qnameUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinString, builtinQName}})
+	languageUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinLanguage, builtinString}})
+	nestedUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{languageUnion, builtinString}})
 	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
@@ -34,18 +36,13 @@ func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 		boundedString: {LexicalCanonical: true, BorrowedText: true},
 		refList:       {DocumentIdentity: true},
 		qnameUnion:    {NeedsQName: true, BorrowedText: true},
+		languageUnion: {},
+		nestedUnion:   {},
 	}
 	for id, expected := range want {
 		got, ok := program.InputRequirements(id)
 		if !ok || got != expected {
 			t.Errorf("InputRequirements(%d) = %+v, %v; want %+v", id, got, ok, expected)
-		}
-	}
-	for id := TypeID(0); id < qnameUnion+1; id++ {
-		def, _ := program.typeDef(id)
-		got, ok := program.InputRequirements(id)
-		if !ok || got != inputRequirements(def) {
-			t.Errorf("InputRequirements(%d) = %+v, want recomputed %+v", id, got, inputRequirements(def))
 		}
 	}
 }
