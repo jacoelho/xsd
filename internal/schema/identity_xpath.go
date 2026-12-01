@@ -10,11 +10,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// identityPrefixResolver binds the prefixes of identity XPath name tests.
-type identityPrefixResolver interface {
-	ResolveIdentityPrefix(prefix string) (string, error)
-}
-
 // admitIdentityXPath parses value, the xpath of the selector or field n, into
 // values: the path grammar and the prefix binding of each name test, branch by
 // branch from the left, so the first violating branch is the one reported. It
@@ -241,7 +236,7 @@ func startIdentityBranch(items []identityNameSyntax, start int, descendant, attr
 // accepted branches and name tests. The items are collected on the stack when
 // they can be few and copied out at exactly their length, because the source
 // record keeps them, and otherwise in one reservation.
-func parseIdentityPaths[R identityPrefixResolver](xpath string, resolver R) (identityXPathSyntax, error) {
+func parseIdentityPaths(xpath string, resolver tagIdentityPrefixResolver) (identityXPathSyntax, error) {
 	if hint := identityItemHint(xpath); hint > identityStackItems {
 		items, err := parseIdentityPathsInto(xpath, resolver, make([]identityNameSyntax, 0, hint))
 		return identityXPathSyntax{items: items}, err
@@ -257,7 +252,7 @@ func parseIdentityPaths[R identityPrefixResolver](xpath string, resolver R) (ide
 // identityStackItems is the most items a path collects on the stack.
 const identityStackItems = 8
 
-func parseIdentityPathsInto[R identityPrefixResolver](xpath string, resolver R, items []identityNameSyntax) ([]identityNameSyntax, error) {
+func parseIdentityPathsInto(xpath string, resolver tagIdentityPrefixResolver, items []identityNameSyntax) ([]identityNameSyntax, error) {
 	for rest, more := xpath, true; more; {
 		var part string
 		part, rest, more = strings.Cut(rest, "|")
@@ -294,7 +289,7 @@ func identityItemHint(xpath string) int {
 
 // parseIdentityFieldPaths parses the branches of a field XPath and their name
 // tests: in each branch its attribute's, then its steps'.
-func parseIdentityFieldPaths[R identityPrefixResolver](xpath string, resolver R) (identityXPathSyntax, error) {
+func parseIdentityFieldPaths(xpath string, resolver tagIdentityPrefixResolver) (identityXPathSyntax, error) {
 	if hint := identityItemHint(xpath); hint > identityStackItems {
 		items, err := parseIdentityFieldPathsInto(xpath, resolver, make([]identityNameSyntax, 0, hint))
 		return identityXPathSyntax{items: items}, err
@@ -307,7 +302,7 @@ func parseIdentityFieldPaths[R identityPrefixResolver](xpath string, resolver R)
 	return identityXPathSyntax{items: slices.Clone(items)}, nil
 }
 
-func parseIdentityFieldPathsInto[R identityPrefixResolver](xpath string, resolver R, items []identityNameSyntax) ([]identityNameSyntax, error) {
+func parseIdentityFieldPathsInto(xpath string, resolver tagIdentityPrefixResolver, items []identityNameSyntax) ([]identityNameSyntax, error) {
 	for rest, more := xpath, true; more; {
 		var part string
 		part, rest, more = strings.Cut(rest, "|")
@@ -323,7 +318,7 @@ func parseIdentityFieldPathsInto[R identityPrefixResolver](xpath string, resolve
 	return items, nil
 }
 
-func parseIdentityFieldPathBranch[R identityPrefixResolver](part string, resolver R, items []identityNameSyntax) ([]identityNameSyntax, error) {
+func parseIdentityFieldPathBranch(part string, resolver tagIdentityPrefixResolver, items []identityNameSyntax) ([]identityNameSyntax, error) {
 	desc := false
 	if rest, ok := parseIdentityDescendantPrefix(part); ok {
 		desc = true
@@ -354,7 +349,7 @@ type identityFieldAttribute struct {
 	present     bool
 }
 
-func parseIdentityFieldAttribute[R identityPrefixResolver](part string, resolver R) (identityFieldAttribute, error) {
+func parseIdentityFieldAttribute(part string, resolver tagIdentityPrefixResolver) (identityFieldAttribute, error) {
 	if strings.HasPrefix(part, "/") {
 		return identityFieldAttribute{}, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity field XPath "+diagnostictext.Quote(part), nil)
 	}
@@ -395,7 +390,7 @@ func parseIdentityDescendantPrefix(path string) (string, bool) {
 	return path, false
 }
 
-func parseIdentityNameSyntax[R identityPrefixResolver](lexical string, resolver R) (identityNameSyntax, error) {
+func parseIdentityNameSyntax(lexical string, resolver tagIdentityPrefixResolver) (identityNameSyntax, error) {
 	lexical = lex.TrimXMLWhitespaceString(lexical)
 	if lexical == "*" {
 		return identityNameSyntax{kind: identityNameAny}, nil
@@ -426,7 +421,7 @@ func parseIdentityNameSyntax[R identityPrefixResolver](lexical string, resolver 
 
 // parseIdentityStepNames appends the name tests of an element path to names,
 // in step order, without interning them.
-func parseIdentityStepNames[R identityPrefixResolver](path string, resolver R, names []identityNameSyntax) ([]identityNameSyntax, error) {
+func parseIdentityStepNames(path string, resolver tagIdentityPrefixResolver, names []identityNameSyntax) ([]identityNameSyntax, error) {
 	if err := validateIdentityElementPath(path); err != nil {
 		return nil, err
 	}
@@ -454,7 +449,7 @@ func validateIdentityElementPath(path string) error {
 	return nil
 }
 
-func parseIdentityElementStep[R identityPrefixResolver](part string, resolver R) (identityNameSyntax, bool, error) {
+func parseIdentityElementStep(part string, resolver tagIdentityPrefixResolver) (identityNameSyntax, bool, error) {
 	part = lex.TrimXMLWhitespaceString(part)
 	if part == "" {
 		return identityNameSyntax{}, false, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity XPath step", nil)

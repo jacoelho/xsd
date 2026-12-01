@@ -178,32 +178,16 @@ func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 	}
 }
 
-func TestSchemaBuildConstructionReadsDoNotAliasMutableTopology(t *testing.T) {
+func TestAttributeUseSetProjectionDoesNotAliasTheUseSet(t *testing.T) {
 	t.Parallel()
 
-	constraint := &valueConstraint{
-		ResolvedNames: []resolvedValueName{{Lexical: "p:fixed"}},
-		Lexical:       "fixed",
-		Fixed:         true,
-	}
 	build := schemaBuild{
-		Attributes: []attributeDecl{{ValueConstraint: constraint}},
-		AttributeUseSets: []attributeUseSet{{Uses: []attributeUse{{
-			ValueConstraint: constraint,
-		}}}},
+		AttributeUseSets: []attributeUseSet{{Uses: []attributeUse{{Name: QName{local: 1}}}}},
 	}
-	rt := build
 
-	attribute := rt.attributeUse(0)
-	attribute.ValueConstraint.ResolvedNames[0].Lexical = "changed"
-
-	uses, _ := rt.attributeUsesAndWildcardForCompilation(0)
+	uses, _ := build.attributeUsesAndWildcardForCompilation(0)
 	uses[0] = attributeUse{Name: QName{local: 9}}
-	if rt.Attributes[0].ValueConstraint.ResolvedNames[0].Lexical != "p:fixed" {
-		t.Fatal("attribute-use projection aliases compiler-owned storage")
-	}
-	if rt.AttributeUseSets[0].Uses[0].Name != (QName{}) ||
-		rt.AttributeUseSets[0].Uses[0].ValueConstraint.ResolvedNames[0].Lexical != "p:fixed" {
+	if build.AttributeUseSets[0].Uses[0].Name != (QName{local: 1}) {
 		t.Fatal("attribute-use-set projection aliases compiler-owned storage")
 	}
 }

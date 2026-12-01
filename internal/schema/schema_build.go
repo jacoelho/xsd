@@ -116,21 +116,12 @@ func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTyp
 	return draft, nil
 }
 
-func cloneValueConstraint(vc *valueConstraint) *valueConstraint {
-	if vc == nil {
-		return nil
-	}
-	cloned := *vc
-	cloned.ResolvedNames = slices.Clone(vc.ResolvedNames)
-	return &cloned
-}
-
 func (rt *schemaBuild) attributeUse(id AttributeID) attributeUse {
 	decl := rt.Attributes[id]
 	return attributeUse{
 		Name:            decl.Name,
 		Type:            decl.Type,
-		ValueConstraint: cloneValueConstraint(decl.ValueConstraint),
+		ValueConstraint: decl.ValueConstraint,
 	}
 }
 

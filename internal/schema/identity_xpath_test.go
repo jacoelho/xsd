@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -280,10 +279,11 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 	}
 }
 
-// identityXPathFixture binds the prefixes it holds, parses paths with them, and
-// interns their names into its own name table.
+// identityXPathFixture parses paths against the namespace scope of a start tag
+// that declares the prefixes it holds, and interns their names into its own
+// name table.
 type identityXPathFixture struct {
-	prefixes map[string]string
+	resolver tagIdentityPrefixResolver
 	names    nameTable
 }
 
@@ -293,19 +293,27 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &identityXPathFixture{prefixes: prefixes, names: names}
-}
-
-func (f *identityXPathFixture) ResolveIdentityPrefix(prefix string) (string, error) {
-	ns, ok := f.prefixes[prefix]
-	if !ok {
-		return "", xsderrors.Schema(xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(prefix), nil)
+	var tag strings.Builder
+	tag.WriteString("<selector")
+	for prefix, ns := range prefixes {
+		tag.WriteString(" xmlns:" + prefix + "=\"" + ns + "\"")
 	}
-	return ns, nil
+	tag.WriteString("/>")
+	reader := new(xmlstream.Reader)
+	if err := reader.Reset(strings.NewReader(tag.String()), xmlstream.Config{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := reader.Start(); err != nil {
+		t.Fatal(err)
+	}
+	return &identityXPathFixture{resolver: tagIdentityPrefixResolver{node: &schemaSyntaxNode{scope: reader}}, names: names}
 }
 
 func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
-	syntax, err := parseIdentityPaths(xpath, f)
+	syntax, err := parseIdentityPaths(xpath, f.resolver)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +321,7 @@ func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
 }
 
 func (f *identityXPathFixture) field(xpath string) ([]identityFieldPath, error) {
-	syntax, err := parseIdentityFieldPaths(xpath, f)
+	syntax, err := parseIdentityFieldPaths(xpath, f.resolver)
 	if err != nil {
 		return nil, err
 	}
@@ -455,7 +463,7 @@ func allocatedBytes(f func()) uint64 {
 }
 
 func TestMalformedIdentityPathIsRejectedWithoutAllocatingPerSeparator(t *testing.T) {
-	resolver := newIdentityXPathFixture(t, nil)
+	resolver := newIdentityXPathFixture(t, nil).resolver
 	const separators = 100_000
 	// The smallest heap allocation is 8 bytes, so one allocation per separator
 	// exceeds this bound eightfold. TotalAlloc is process-wide; the slack

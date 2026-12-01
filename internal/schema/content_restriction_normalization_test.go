@@ -342,7 +342,11 @@ func snapshotRestrictionBuild(rt *schemaBuild) restrictionBuildSnapshot {
 	}
 	for i, declaration := range rt.Elements {
 		before.elements[i].Identity = slices.Clone(declaration.Identity)
-		before.elements[i].ValueConstraint = cloneValueConstraint(declaration.ValueConstraint)
+		if declaration.ValueConstraint != nil {
+			constraint := *declaration.ValueConstraint
+			constraint.ResolvedNames = slices.Clone(constraint.ResolvedNames)
+			before.elements[i].ValueConstraint = &constraint
+		}
 	}
 	for i, wildcard := range rt.Wildcards {
 		wildcard.Namespaces = slices.Clone(wildcard.Namespaces)

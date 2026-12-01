@@ -162,25 +162,28 @@ type pendingElementConstraint struct {
 }
 
 func (c *compiler) compileElementDecl(ctx *schemaSetDocument, n *schemaNode, id ElementID, q QName) (elementDecl, *valueConstraint, error) {
+	source, err := requiredSemanticSource[*schemaElementSource](n)
+	if err != nil {
+		return elementDecl{}, nil, err
+	}
 	identities, err := c.declaredIdentityConstraints(ctx, n)
 	if err != nil {
 		return elementDecl{}, nil, err
 	}
-	properties, err := c.compileElementProperties(ctx, n, q)
+	typ, err := c.compileElementDeclType(ctx, n, source, q)
 	if err != nil {
 		return elementDecl{}, nil, err
 	}
 	decl := elementDecl{
 		Name:                         q,
-		Type:                         properties.typ,
-		Nillable:                     properties.nillable,
-		Abstract:                     properties.abstract,
+		Type:                         typ,
+		Nillable:                     source.Nillable.Value,
+		Abstract:                     source.Abstract.Value,
 		SubstitutionGroupAffiliation: NoElement,
+		Block:                        source.Block.or(ctx.doc.defaults.BlockDefault, elementBlockDerivation().Allowed),
+		Final:                        source.Final.or(ctx.doc.defaults.FinalDefault, elementFinalDerivation().Allowed),
 	}
-	if maskErr := applyElementDerivationMasks(ctx, n, &decl); maskErr != nil {
-		return elementDecl{}, nil, maskErr
-	}
-	constraint, err := compileElementConstraintSource(n)
+	constraint, err := sourceValueConstraint(n, source.Default, source.Fixed)
 	if err != nil {
 		return elementDecl{}, nil, err
 	}
@@ -191,34 +194,20 @@ func (c *compiler) compileElementDecl(ctx *schemaSetDocument, n *schemaNode, id 
 	return decl, constraint, nil
 }
 
-type compiledElementProperties struct {
-	typ      TypeID
-	nillable bool
-	abstract bool
-}
-
-func (c *compiler) compileElementProperties(ctx *schemaSetDocument, n *schemaNode, q QName) (compiledElementProperties, error) {
-	source, err := requiredSemanticSource[*schemaElementSource](n)
-	if err != nil {
-		return compiledElementProperties{}, err
-	}
-	typ, err := c.compileElementDeclType(ctx, n, q)
-	if err != nil {
-		return compiledElementProperties{}, err
-	}
-	if simple, ok := typ.simpleID(); ok {
-		if err := c.admitNotationTypeUse(n, simple); err != nil {
-			return compiledElementProperties{}, err
-		}
-	}
-	return compiledElementProperties{typ: typ, nillable: source.Nillable.Value, abstract: source.Abstract.Value}, nil
-}
-
-func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode, q QName) (TypeID, error) {
-	source, err := requiredSemanticSource[*schemaElementSource](n)
+func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode, source *schemaElementSource, q QName) (TypeID, error) {
+	typ, err := c.compileElementDeclTypeDefinition(ctx, n, source, q)
 	if err != nil {
 		return TypeID{}, err
 	}
+	if simple, ok := typ.simpleID(); ok {
+		if err := c.admitNotationTypeUse(n, simple); err != nil {
+			return TypeID{}, err
+		}
+	}
+	return typ, nil
+}
+
+func (c *compiler) compileElementDeclTypeDefinition(ctx *schemaSetDocument, n *schemaNode, source *schemaElementSource, q QName) (TypeID, error) {
 	if source.Type.Lexical.Present {
 		return c.compileElementTypeAttribute(ctx, n, source.Type.Name)
 	}
@@ -231,24 +220,6 @@ func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode,
 		return complexRef(id), err
 	}
 	return complexRef(c.rt.AnyType), nil
-}
-
-func applyElementDerivationMasks(ctx *schemaSetDocument, n *schemaNode, decl *elementDecl) error {
-	source, err := requiredSemanticSource[*schemaElementSource](n)
-	if err != nil {
-		return err
-	}
-	decl.Block = source.Block.or(ctx.doc.defaults.BlockDefault, elementBlockDerivation().Allowed)
-	decl.Final = source.Final.or(ctx.doc.defaults.FinalDefault, elementFinalDerivation().Allowed)
-	return nil
-}
-
-func compileElementConstraintSource(n *schemaNode) (*valueConstraint, error) {
-	source, err := requiredSemanticSource[*schemaElementSource](n)
-	if err != nil {
-		return nil, err
-	}
-	return sourceValueConstraint(n, source.Default, source.Fixed)
 }
 
 func (c *compiler) addPendingElementConstraint(id ElementID, n *schemaNode, constraint *valueConstraint) {
