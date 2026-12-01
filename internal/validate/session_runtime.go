@@ -15,7 +15,7 @@ import (
 )
 
 // Session high-water retention policy. Every reset, for explicit sessions and
-// the pool's idle session alike, drops any slice, buffer, or map larger than
+// the pool's idle sessions alike, drops any slice, buffer, or map larger than
 // these bounds instead of clearing it, so one large document cannot pin its
 // peak memory across later validations.
 const (

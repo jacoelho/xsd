@@ -79,7 +79,7 @@ structured errors rather than mutable internal state or log-dependent outcomes.
 | `SchemaSource` and `Resolver` | Exact schema bytes, repeatability, identity, and explicit resolution | Network discovery or instance-directed loading |
 | `CompileOptions` | Source, graph, name, dependency, content-model, substitution, and union work | Cancellation of caller-owned blocking I/O |
 | `ValidateOptions` | Errors, identity state, depth, attributes, text, tokens, input bytes, and per-value work | Schema mutation or dynamic schema loading |
-| `Engine` | Safe concurrent schema reuse and one bounded idle session | Shared active document state |
+| `Engine` | Safe concurrent schema reuse and at most two bounded idle sessions | Shared active document state |
 | Reusable `Session` | One owner's bounded scratch reuse | Overlapping calls or cross-session coordination |
 | `xsderrors` | Stable category, code, cause, and source/document location | Policy inferred from message strings or logs |
 | Browser worker generation | Cancellation, timeout, latest-request ownership, and stale-result suppression | Library-level asynchronous execution |
@@ -89,7 +89,7 @@ The principal state machines are deliberately linear or owner-local:
 | Owner | States and only legal progress | Failure/cleanup invariant |
 | --- | --- | --- |
 | Compiler | normalize -> load closed graph -> plan/index -> compile/finalize -> seal | No engine before publication; failed sealing does not consume the build |
-| Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most one idle session; concurrent calls never wait; a panic drops the checked-out session; a zero or nil `Engine` fails with `validation.session` after normalization |
+| Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most two idle sessions, each within the session retention policy; concurrent calls never wait; a panic drops the checked-out session; a zero or nil `Engine` fails with `validation.session` after normalization |
 | Validation session | idle -> guarded document -> semantic or syntax-only processing -> reset -> idle | Overlap, and a zero or nil `Session`, fail with `validation.session` before input; every exit clears document references before releasing the guard |
 | Element start | reader frame admitted -> parent content advanced, start assessed -> on the XML stack -> identity and attributes assessed | A failure ends the document and nothing is restored: the session is reset before it validates again. Semantic stop keeps the element on the XML stack to finish parsing |
 | Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure |
@@ -1307,6 +1307,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/borrowed_contract_test.go` | `ValidateBytes` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, a bound derived within an inherited one, and an enumeration derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale. `InputRequirements.BorrowedText` is false exactly for a type every value of which has such a reason |
 | `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value, equal diagnostics for a fixed value and an unavailable type, and, as a field of two identity constraints, the same identity diagnostics for distinct, equal, invalid and fixed-violating values and for a field that selects two nodes. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
 | `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |
+| `internal/validate/session_pool_test.go` | The engine session pool keeps at most `idleSessionLimit` idle sessions after overlapping validations of any width, each in one slot; an overlap within the limit reuses them and allocates nothing, and one beyond it allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session and the other idle sessions in place; a session from `NewSession` never becomes idle in the pool |
 | `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and `HasFixedValue` agrees with `FixedValue` by slot |
 | `internal/schema/xml_character_admission_external_test.go` | A character that XML 1.0 forbids, literal or by character reference, in a schema facet literal or value constraint, or in an instance XSI attribute, declared attribute or element text, is an XML diagnostic of the reader. `internal/value` checks no XML character and relies on it |
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |
@@ -2078,8 +2079,27 @@ graph preserves these ownership rules:
 ### Validation, Sessions And Identity
 
 - A global or unbounded session pool was rejected: schema ownership and
-  retained memory would become implicit. One idle slot per engine reuses the
-  sequential path without blocking concurrent calls.
+  retained memory would become implicit. The standard library's sync.Pool was
+  rejected on the same ground: the collector, not the engine, would decide
+  which sessions stay. Each engine keeps at most two idle sessions, each
+  within the session retention policy. The first slot alone serves sequential
+  calls, with the one swap and one compare-and-swap that a single slot needs,
+  and no call waits: a call that finds no idle session allocates one, and a
+  call that finds both slots full on return drops its own.
+- One idle slot per engine was rejected: a call that returns its session
+  while another call is between its own return and its next checkout drops
+  it, so the shorter a validation, the more sessions are dropped. Of 200,000
+  validations of `BenchmarkSessionOwnershipSteady` by 16 workers, a median of
+  2,204 allocated a session with one slot and 34 with two; of 200,000 of
+  `BenchmarkValidateConcurrent`, 39,603 and 13,450. More slots were rejected:
+  four and eight leave about 900 and 8 of the latter, the first session of
+  each of its workers, but each slot is one more session an engine can hold
+  at its retention bound after one burst (docs/RESOURCE_LIMITS.md: under
+  40 MiB at the default limits), and a caller with wider overlap can own its
+  sessions. A count taken from `GOMAXPROCS`
+  was rejected because the bound would depend on the host. Padding the slots
+  onto separate cache lines was rejected: at 16 workers it changed the time
+  of a validation by less than the variation between runs.
 - Reporting a zero or nil `Engine` or `Session` as `internal.invariant` was
   rejected: only a caller can produce one, and `internal.invariant` reports a
   defect of this module. Panicking on it was rejected too, because every

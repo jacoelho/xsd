@@ -8,15 +8,20 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// idleSessionLimit is the number of reset sessions one pool keeps for reuse.
+// Each is within the session retention policy of session_runtime.go, so a pool
+// pins at most this many times what one reused Session can.
+const idleSessionLimit = 2
+
 // SessionPool owns automatic validation scratch reuse for one immutable schema.
-// It retains at most one idle raw session; concurrent callers that miss the
-// slot allocate private scratch and never wait for another validation.
+// It retains at most idleSessionLimit idle raw sessions; a caller that finds
+// none allocates private scratch and never waits for another validation.
 //
 // Rejected: splitting out only the parser's inline buffer for reuse, because
 // the remaining reusable session state would still be allocated per call.
 type SessionPool struct {
 	rt   *schema.Schema
-	idle atomic.Pointer[session]
+	idle [idleSessionLimit]atomic.Pointer[session]
 }
 
 // NewSessionPool creates an automatic validation-session owner for the
@@ -26,11 +31,11 @@ func NewSessionPool(rt *schema.Schema) *SessionPool {
 }
 
 // Validate validates one document with options and returns ordinary-call
-// scratch to the single idle slot after reset. Options are normalized before
+// scratch to an empty idle slot after reset. Options are normalized before
 // the pool or idle-session state is inspected, so a nil pool, which only a
 // zero or nil public Engine produces, reports an option error first and
 // otherwise [xsderrors.CodeValidationSession]. A panic skips reset and
-// publication, so poisoned scratch is never reused; when the slot is already
+// publication, so poisoned scratch is never reused; when every slot is
 // full the reset scratch is dropped.
 func (p *SessionPool) Validate(r io.Reader, opts Options) error {
 	limits, err := NormalizeOptions(opts)
@@ -41,7 +46,10 @@ func (p *SessionPool) Validate(r io.Reader, opts Options) error {
 		return p.unusable()
 	}
 
-	scratch := p.idle.Swap(nil)
+	scratch := p.idle[0].Swap(nil)
+	if scratch == nil {
+		scratch = p.takeBeyondFirst()
+	}
 	if scratch == nil {
 		scratch = new(session)
 		initializeSession(scratch, p.rt, limits)
@@ -51,12 +59,37 @@ func (p *SessionPool) Validate(r io.Reader, opts Options) error {
 
 	err = scratch.validate(r)
 	scratch.reset()
-	p.idle.CompareAndSwap(nil, scratch)
+	if !p.idle[0].CompareAndSwap(nil, scratch) {
+		p.keepBeyondFirst(scratch)
+	}
 	return err
 }
 
+// takeBeyondFirst checks out an idle session from a slot after the first, or
+// returns nil when it finds none. Sequential callers are served by the first
+// slot alone; the others absorb overlapping calls.
+func (p *SessionPool) takeBeyondFirst() *session {
+	for i := 1; i < len(p.idle); i++ {
+		if scratch := p.idle[i].Swap(nil); scratch != nil {
+			return scratch
+		}
+	}
+	return nil
+}
+
+// keepBeyondFirst publishes reset scratch to an empty slot after the first and
+// drops it when there is none. One pass over the slots bounds the work, so a
+// caller never waits for a slot to empty.
+func (p *SessionPool) keepBeyondFirst(scratch *session) {
+	for i := 1; i < len(p.idle); i++ {
+		if p.idle[i].CompareAndSwap(nil, scratch) {
+			return
+		}
+	}
+}
+
 // NewSession creates an independently guarded reusable session for the pool's
-// immutable schema. It does not use or populate the automatic idle slot.
+// immutable schema. It does not use or populate the automatic idle slots.
 func (p *SessionPool) NewSession(opts Options) (*Session, error) {
 	limits, err := NormalizeOptions(opts)
 	if err != nil {
