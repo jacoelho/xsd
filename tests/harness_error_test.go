@@ -3,8 +3,10 @@ package tests_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/corpus"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -100,6 +102,9 @@ func TestExpectedFailureAcceptsALimitOnlyAsTheDeclaredErrorCode(t *testing.T) {
 		{"schema limit", xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema limit", nil), xsderrors.CodeSchemaLimit},
 		{"validation limit", xsderrors.Validation(xsderrors.CodeValidationLimit, "validation limit", nil), xsderrors.CodeValidationLimit},
 		{"wrapped limit", fmt.Errorf("compile: %w", xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema limit", nil)), xsderrors.CodeSchemaLimit},
+		{"read failure", xsderrors.Validation(xsderrors.CodeValidationRead, "read failed", errors.New("disk")), xsderrors.CodeValidationRead},
+		{"option error", xsderrors.Validation(xsderrors.CodeValidationOption, "bad option", nil), xsderrors.CodeValidationOption},
+		{"session misuse", xsderrors.Validation(xsderrors.CodeValidationSession, "session reused", nil), xsderrors.CodeValidationSession},
 	} {
 		t.Run(limit.name, func(t *testing.T) {
 			if err := checkExpectedFailure(limit.err, string(limit.code)); err != nil {
@@ -112,6 +117,48 @@ func TestExpectedFailureAcceptsALimitOnlyAsTheDeclaredErrorCode(t *testing.T) {
 				t.Errorf("checkExpectedFailure(%v, %q) accepted a limit as another code", limit.err, xsderrors.CodeSchemaContentModel)
 			}
 		})
+	}
+}
+
+func TestUpstreamInconclusivePinsNameEveryUncorrectedW3CPhase(t *testing.T) {
+	correction := map[string]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "resource limit"}}
+	m := corpus.Inventory{Cases: []corpus.Case{
+		{ID: "w3c/s/pinned", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeSchemaLimit)}},
+		{ID: "w3c/s/corrected", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeSchemaLimit), Oracle: correction}},
+		{ID: "w3c/s/conclusive", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeSchemaOccurrence)}},
+		{ID: "w3c/s/instances", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedValid}, Instances: []corpus.Instance{
+			{TestName: "limit", Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeValidationLimit)},
+			{TestName: "malformed", Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeValidationXML)},
+		}},
+		{ID: "project/limit", ExpectedSource: corpus.SourceProject, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeSchemaLimit)}},
+	}}
+	want := []string{
+		"case w3c/s/pinned phase schema declares errorCode schema.limit, which is inconclusive, and keeps its W3C expectation",
+		"case w3c/s/instances phase limit declares errorCode validation.limit, which is inconclusive, and keeps its W3C expectation",
+	}
+	if got := upstreamInconclusivePins(m); !slices.Equal(got, want) {
+		t.Errorf("upstreamInconclusivePins() = %q, want %q", got, want)
+	}
+}
+
+func TestInconclusiveCodesAreNoEvidenceOfInvalidity(t *testing.T) {
+	for code, want := range map[xsderrors.Code]bool{
+		xsderrors.CodeSchemaLimit:        true,
+		xsderrors.CodeValidationLimit:    true,
+		xsderrors.CodeValidationRead:     true,
+		xsderrors.CodeValidationOption:   true,
+		xsderrors.CodeValidationSession:  true,
+		xsderrors.CodeValidationXML:      false,
+		xsderrors.CodeValidationContent:  false,
+		xsderrors.CodeValidationIdentity: false,
+		xsderrors.CodeSchemaOccurrence:   false,
+		xsderrors.CodeSchemaXML:          false,
+		xsderrors.CodeUnsupportedDTD:     false,
+		xsderrors.CodeInternalInvariant:  false,
+	} {
+		if got := inconclusive(code); got != want {
+			t.Errorf("inconclusive(%s) = %t, want %t", code, got, want)
+		}
 	}
 }
 

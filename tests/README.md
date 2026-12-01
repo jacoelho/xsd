@@ -270,9 +270,14 @@ A schema's or instance's optional `errorCode` checks the first structured diagno
 returned by the Go runner. Use it for default-option diagnostic precedence,
 including malformed XML after an earlier schema error. It belongs to a phase
 expected invalid; the inventory does not load with one on a phase expected
-valid. A phase expected invalid that fails with `schema.limit` or
-`validation.limit` passes only when its `errorCode` declares that code: a limit
-is an implementation bound, not evidence of the invalidity the phase expects.
+valid. A phase expected invalid that fails with an inconclusive code passes only when
+its `errorCode` declares that code: a limit, a read failure, an option error or
+session misuse is not evidence of the invalidity the phase expects.
+The Go runner reads the set from the `xsderrors` catalog; malformed XML stays
+evidence of invalidity. A W3C phase whose upstream expectation stands declares
+no inconclusive `errorCode`, since the refusal would stand in for a rejection
+the upstream case already owns; a refusal that replaces the upstream result is
+an `oracle.w3c` correction.
 Custom readers, option
 budgets, error causes, and reuse of one session belong in the tests of the
 package that owns them: `internal/schema` for compilation and `internal/validate`
