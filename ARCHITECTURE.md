@@ -79,7 +79,7 @@ structured errors rather than mutable internal state or log-dependent outcomes.
 | `SchemaSource` and `Resolver` | Exact schema bytes, repeatability, identity, and explicit resolution | Network discovery or instance-directed loading |
 | `CompileOptions` | Source, graph, name, dependency, content-model, substitution, and union work | Cancellation of caller-owned blocking I/O |
 | `ValidateOptions` | Errors, identity state, depth, attributes, text, tokens, input bytes, and per-value work | Schema mutation or dynamic schema loading |
-| `Engine` | Safe concurrent schema reuse and at most two bounded idle sessions | Shared active document state |
+| `Engine` | Safe concurrent schema reuse and at most `idleSessionLimit` bounded idle sessions | Shared active document state |
 | Reusable `Session` | One owner's bounded scratch reuse | Overlapping calls or cross-session coordination |
 | `xsderrors` | Stable category, code, cause, and source/document location | Policy inferred from message strings or logs |
 | Browser worker generation | Cancellation, timeout, latest-request ownership, and stale-result suppression | Library-level asynchronous execution |
@@ -89,7 +89,7 @@ The principal state machines are deliberately linear or owner-local:
 | Owner | States and only legal progress | Failure/cleanup invariant |
 | --- | --- | --- |
 | Compiler | normalize -> load closed graph -> plan/index -> compile/finalize -> seal | No engine before publication; failed sealing does not consume the build |
-| Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most two idle sessions, each within the session retention policy; concurrent calls never wait; a panic drops the checked-out session; a zero or nil `Engine` fails with `validation.session` after normalization |
+| Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most `idleSessionLimit` idle sessions, each within the session retention policy; concurrent calls never wait; a panic drops the checked-out session; a zero or nil `Engine` fails with `validation.session` after normalization |
 | Validation session | idle -> guarded document -> semantic or syntax-only processing -> reset -> idle | Overlap, and a zero or nil `Session`, fail with `validation.session` before input; every exit clears document references before releasing the guard |
 | Element start | reader frame admitted -> parent content advanced, start assessed -> on the XML stack -> identity and attributes assessed | A failure ends the document and nothing is restored: the session is reset before it validates again. Semantic stop keeps the element on the XML stack to finish parsing |
 | Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure |
@@ -2085,11 +2085,15 @@ graph preserves these ownership rules:
 - A global or unbounded session pool was rejected: schema ownership and
   retained memory would become implicit. The standard library's sync.Pool was
   rejected on the same ground: the collector, not the engine, would decide
-  which sessions stay. Each engine keeps at most two idle sessions, each
-  within the session retention policy. The first slot alone serves sequential
-  calls, with the one swap and one compare-and-swap that a single slot needs,
-  and no call waits: a call that finds no idle session allocates one, and a
-  call that finds both slots full on return drops its own.
+  which sessions stay. Each engine keeps at most `idleSessionLimit`
+  (`internal/validate/session_pool.go`) idle sessions, each within the session
+  retention policy; [docs/RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md#session-retention)
+  states the count and the memory bound it gives callers, and
+  `tests/resource_limits_doc_test.go` ties both to the constant. The first
+  slot alone serves sequential calls, with the one swap and one
+  compare-and-swap that a single slot needs, and no call waits: a call that
+  finds no idle session allocates one, and a call that finds every slot full
+  on return drops its own.
 - One idle slot per engine was rejected: a call that returns its session
   while another call is between its own return and its next checkout drops
   it, so the shorter a validation, the more sessions are dropped. Of 200,000
@@ -2288,8 +2292,10 @@ graph preserves these ownership rules:
 - Default limit values are owned by the constants in
   `internal/validate/options.go` and `internal/schema/options.go`.
   `docs/RESOURCE_LIMITS.md` owns the public option reference (zero-value rules,
-  meaning, limit interaction); `tests/resource_limits_doc_test.go` checks its
-  tables against those constants through the public zero-value options. The
+  meaning, limit interaction) and the session retention bound;
+  `tests/resource_limits_doc_test.go` checks its tables against those constants
+  through the public zero-value options, and its idle-session count and memory
+  bound against `idleSessionLimit`, which no other document restates. The
   godoc of each public option carries only a one-line summary, the zero rule
   and a link to its section; the same test fails an option whose godoc lacks
   the link or whose table row is missing.

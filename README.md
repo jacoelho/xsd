@@ -261,8 +261,10 @@ do not supply missing attributes, so a required attribute must be present.
 ## Reuse an engine or session
 
 An engine is safe to share across goroutines. Each validation call has its own
-document state. The engine keeps at most two idle sessions for reuse, each
-with the bounded buffers and caches of a session. A call that finds one
+document state. The engine keeps a fixed number of idle sessions for reuse,
+each with the bounded buffers and caches of a session;
+[Resource limits](docs/RESOURCE_LIMITS.md#session-retention) gives the number
+and the memory they can hold. A call that finds one
 allocates no session state; further concurrent calls allocate their own
 without waiting. Copies of an engine share that cache.
 

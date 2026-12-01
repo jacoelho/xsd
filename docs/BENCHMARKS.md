@@ -42,10 +42,12 @@ to keep them in; remove that directory when finished.
 
 ## Session reuse
 
-For persistent workers with allocation-heavy bursts of more than two overlapping
-calls, measure one session per worker, reused sequentially. The engine keeps at
-most two idle sessions: a call that finds neither allocates its scratch, and a
-call that returns while both are idle discards its own. Each session retains its
+For persistent workers with allocation-heavy bursts of more overlapping calls
+than the engine keeps idle sessions
+([Resource limits](RESOURCE_LIMITS.md#session-retention) gives that number),
+measure one session per worker, reused sequentially. A call that finds no idle
+session allocates its scratch, and a call that returns while every slot is full
+discards its own. Each session retains its
 own bounded scratch; bound the worker count and compare retained heap, throughput,
 and allocations under both steady traffic and overlapping bursts.
 `BenchmarkSessionOwnershipSerial`, `BenchmarkSessionOwnershipSteady`,
@@ -59,7 +61,7 @@ go test -run '^$' -bench '^BenchmarkSessionOwnership' -benchmem .
 A session that has validated the 10 KB document of these benchmarks retains
 about 20 KB. On an Apple M2 Max, `BenchmarkSessionOwnershipRetained` reports
 about 54 KB of live heap for the engine after bursts of 16 overlapping calls
-(`engine-1`: its two idle sessions and the readers of the benchmark; 36 to
+(`engine-1`: its idle sessions and the readers of the benchmark; 36 to
 68 KB over ten runs), and 20, 81 and 324 KB for 1, 4 and 16 caller-owned
 sessions. [Resource limits](RESOURCE_LIMITS.md) gives the most a session can
 retain.

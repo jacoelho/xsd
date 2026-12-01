@@ -359,6 +359,19 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 Each diagnostic path is at most 4096 bytes and each name in it at most 128
 bytes before escaping, so retained diagnostic text is bounded by `MaxErrors`.
 
+Each value-evaluation visit charges its lexical byte length plus one. List items,
+union attempts, and a raw-byte attempt followed by typed fallback share the
+containing value's budget. Each new value starts a fresh budget. URI items in
+`xsi:schemaLocation` hints are separate typed evaluations. The work limit also
+applies to schema defaults or fixed values that require revalidation; already
+validated defaults keep their existing path. Zero selects the default; positive
+values set a finite work ceiling. Pattern matching is charged to its own budget,
+described below, not to this one.
+
+Enumeration membership is not charged against this budget.
+
+### Session retention
+
 A `Session` keeps its buffers between documents, and an `Engine` keeps at most
 two idle sessions that do the same. When a document ends, a session releases
 every buffer larger than 1 MiB, every slice longer than 4,096 elements and
@@ -371,17 +384,6 @@ least 4,096 identity constraints and documents nest each of them to
 sessions of one engine. These are sums of capacities, not measurements: a
 session that has validated the 10 KB document of
 `BenchmarkSessionOwnershipRetained` holds about 20 KB.
-
-Each value-evaluation visit charges its lexical byte length plus one. List items,
-union attempts, and a raw-byte attempt followed by typed fallback share the
-containing value's budget. Each new value starts a fresh budget. URI items in
-`xsi:schemaLocation` hints are separate typed evaluations. The work limit also
-applies to schema defaults or fixed values that require revalidation; already
-validated defaults keep their existing path. Zero selects the default; positive
-values set a finite work ceiling. Pattern matching is charged to its own budget,
-described below, not to this one.
-
-Enumeration membership is not charged against this budget.
 
 ### Pattern matching cost
 
