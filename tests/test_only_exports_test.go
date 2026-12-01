@@ -20,20 +20,23 @@ import (
 // testOnlyExportAllowlist lists exported identifiers and struct fields of
 // internal packages that only tests use on purpose, with the reason.
 var testOnlyExportAllowlist = map[string]string{
-	"github.com/jacoelho/xsd/internal/corpus.Inventory.ShardPaths": "the corpus inventory's consumer is the tests harness, which is test code",
-	"github.com/jacoelho/xsd/internal/corpus.Phase":                "the corpus inventory's consumer is the tests harness, which is test code",
-	"github.com/jacoelho/xsd/internal/corpus.Phase.Differences":    "the corpus inventory's consumer is the tests harness, which is test code",
-	"github.com/jacoelho/xsd/internal/corpus.Phase.Expected":       "the corpus inventory's consumer is the tests harness, which is test code",
-	"github.com/jacoelho/xsd/internal/corpus.Phase.Name":           "the corpus inventory's consumer is the tests harness, which is test code",
-	"github.com/jacoelho/xsd/internal/corpus.Verdict.Expectation":  "the corpus inventory's consumer is the tests harness, which is test code",
-	"github.com/jacoelho/xsd/internal/corpus.IndexPath":            "tests of the measure tool write an inventory tree and name its index file through the owner",
-	"github.com/jacoelho/xsd/internal/corpus.SourceProject":        "tests of the measure tool build cases and name their expected source through the owner",
-	"github.com/jacoelho/xsd/internal/corpus.SourceW3C":            "tests of the measure tool build cases and name their expected source through the owner",
-	"github.com/jacoelho/xsd/internal/schema.Limits":               "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
-	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":     "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
-	"github.com/jacoelho/xsd/internal/validate.Limits":             "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
-	"github.com/jacoelho/xsd/internal/validate.NormalizeOptions":   "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
-	"github.com/jacoelho/xsd/internal/value.ErrFacet":              "internal/valuebench asserts that a benchmarked rejection is a facet failure, not a lexical one",
+	"github.com/jacoelho/xsd/internal/corpus.IndexPath":          "tests of the measure tool write an inventory tree and name its index file through the owner",
+	"github.com/jacoelho/xsd/internal/corpus.SourceProject":      "tests of the measure tool build cases and name their expected source through the owner",
+	"github.com/jacoelho/xsd/internal/corpus.SourceW3C":          "tests of the measure tool build cases and name their expected source through the owner",
+	"github.com/jacoelho/xsd/internal/schema.Limits":             "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
+	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":   "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
+	"github.com/jacoelho/xsd/internal/validate.Limits":           "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
+	"github.com/jacoelho/xsd/internal/validate.NormalizeOptions": "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
+	"github.com/jacoelho/xsd/internal/value.ErrFacet":            "internal/valuebench asserts that a benchmarked rejection is a facet failure, not a lexical one",
+}
+
+// testPackageConsumers names, for an internal package that exists for a test
+// package, that package: its tests are production code of another package to
+// the exports of the internal one, and test code to every other export.
+// internal/corpus is the file layout and grammar of the conformance corpus,
+// which the harness in tests reads.
+var testPackageConsumers = map[string]string{
+	"github.com/jacoelho/xsd/internal/corpus": "github.com/jacoelho/xsd/tests",
 }
 
 // TestInternalExportsHaveProductionUses fails when an exported package-level
@@ -42,7 +45,8 @@ var testOnlyExportAllowlist = map[string]string{
 // tests use lets tests reach past the module's real surface, and one only its
 // own package uses is surface no consumer asked for.
 // The consumed surface is every identifier production code of another package
-// names, in the host build or the js/wasm build, and every type that the
+// names, in the host build or the js/wasm build, or that a test of the package
+// testPackageConsumers gives for its package names, and every type that the
 // signature or fields of a consumed identifier mention, with the constants of
 // such a type. A method needs a production use in any package, and is reported
 // only when tests use it, because an interface can reach a method with no
@@ -85,7 +89,7 @@ var testOnlyExportAllowlist = map[string]string{
 func TestInternalExportsHaveProductionUses(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	uses := newExportUses()
+	uses := newExportUses(testPackageConsumers)
 	fset := token.NewFileSet()
 	imp := importer.ForCompiler(fset, "source", nil)
 	wasm := build.Default
@@ -291,6 +295,28 @@ func store(f *p.Fields) {
 	}
 }
 `
+	const harnessed = `package c
+
+func HarnessOnly() Row { return Row{} }
+func OtherTestOnly() int { return 0 }
+
+type Row struct{ Read, OtherTestRead int }
+`
+	const harness = `package harness
+
+import (
+	"m/internal/c"
+	"m/internal/p"
+)
+
+var _ = c.HarnessOnly().Read + p.Fields{}.TestRead
+`
+	const otherTest = `package other
+
+import "m/internal/c"
+
+var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
+`
 	fset := token.NewFileSet()
 	parse := func(name, src string) *ast.File {
 		file, err := parser.ParseFile(fset, name, src, 0)
@@ -299,7 +325,7 @@ func store(f *p.Fields) {
 		}
 		return file
 	}
-	uses := newExportUses()
+	uses := newExportUses(map[string]string{"m/internal/c": "m/harness"})
 	imports := fixtureImporter{}
 	check := func(importPath string, files ...*ast.File) {
 		info := newExportUseInfo()
@@ -313,8 +339,13 @@ func store(f *p.Fields) {
 	check("encoding/json", parse("json.go", encoder))
 	check("m/internal/p", parse("p.go", prod), parse("p_test.go", test))
 	check("m/q", parse("q.go", consumer))
+	check("m/internal/c", parse("c.go", harnessed))
+	check("m/harness", parse("harness_test.go", harness))
+	check("m/other", parse("other_test.go", otherTest))
 	got := uses.report(map[string]string{"m/internal/p.Gone": "reason"})
 	want := []string{
+		"c.go:4:6: m/internal/c.OtherTestOnly is exported but used only by tests in m/other",
+		"c.go:6:24: m/internal/c.Row.OtherTestRead is exported but used only by tests in m/other",
 		"p.go:71:2: m/internal/p.Encoded.Omitted is exported but has no use",
 		"p.go:42:2: m/internal/p.Fields.Assigned is exported but no production code reads it",
 		"p.go:43:2: m/internal/p.Fields.Counted is exported but no production code reads it",
@@ -366,8 +397,10 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // of: the consumed types and those an exported method of a held type mentions.
 // fields maps each checked field to its struct type;
 // its uses are recorded under its declaration position, and read holds the
-// fields production code of any package reads.
+// fields production code of any package reads. consumers is
+// testPackageConsumers.
 type exportUses struct {
+	consumers  map[string]string
 	decls      map[string]string
 	fields     map[string]string
 	methods    map[string]bool
@@ -395,8 +428,9 @@ type typeWalk struct {
 	use typeUse
 }
 
-func newExportUses() *exportUses {
+func newExportUses(consumers map[string]string) *exportUses {
 	return &exportUses{
+		consumers:  consumers,
 		decls:      map[string]string{},
 		fields:     map[string]string{},
 		methods:    map[string]bool{},
@@ -510,7 +544,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 		if obj == nil || obj.Pkg() == nil || !internalPackage(obj.Pkg().Path()) {
 			continue
 		}
-		site := useSite{user: user, test: strings.HasSuffix(fset.Position(id.Pos()).Filename, "_test.go")}
+		site := u.siteFor(obj.Pkg().Path(), useSite{user: user, test: strings.HasSuffix(fset.Position(id.Pos()).Filename, "_test.go")})
 		if !site.test && user != obj.Pkg().Path() {
 			u.consume(obj.Type())
 		}
@@ -565,10 +599,20 @@ type siteCall struct {
 	site useSite
 }
 
+// siteFor returns site as an export of package pkg sees it: a test of the
+// package that consumers gives for pkg is production code.
+func (u *exportUses) siteFor(pkg string, site useSite) useSite {
+	if site.test && u.consumers[pkg] == site.user {
+		site.test = false
+	}
+	return site
+}
+
 // use records one use of the export key, declared in package pkg. A
 // production use from another package consumes it; with anyPackage, one from
 // its own package does too.
 func (u *exportUses) use(key, pkg string, anyPackage bool, site useSite) {
+	site = u.siteFor(pkg, site)
 	switch {
 	case site.test:
 		if u.testUsers[key] == nil {
@@ -655,7 +699,7 @@ func (u *exportUses) useFields(fset *token.FileSet, st *types.Struct, site useSi
 
 // readField records that production code reads field.
 func (u *exportUses) readField(fset *token.FileSet, field *types.Var, site useSite) {
-	if !site.test {
+	if field.Pkg() != nil && !u.siteFor(field.Pkg().Path(), site).test {
 		u.read[fieldUseKey(fset, field)] = true
 	}
 }
