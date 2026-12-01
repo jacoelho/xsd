@@ -11,7 +11,7 @@ import (
 // idleSessionLimit is the number of reset sessions one pool keeps for reuse.
 // Each is within the session retention policy of session_runtime.go, so a pool
 // pins at most this many times what one reused Session can.
-const idleSessionLimit = 2
+const idleSessionLimit = 1
 
 // SessionPool owns automatic validation scratch reuse for one immutable schema.
 // It retains at most idleSessionLimit idle raw sessions; a caller that finds

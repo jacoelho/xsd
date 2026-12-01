@@ -246,8 +246,8 @@ func TestOptionDocCommentsLinkResourceLimits(t *testing.T) {
 const sessionRetentionLink = "RESOURCE_LIMITS.md#session-retention"
 
 var (
-	idleSessionCountClaim = regexp.MustCompile("an `Engine` keeps at most (\\w+) idle sessions")
-	idleSessionBoundClaim = regexp.MustCompile(`under (\d+) MiB for one session and under (\d+) MiB for the idle sessions of one engine`)
+	idleSessionCountClaim = regexp.MustCompile("an `Engine` keeps at most (\\w+) idle sessions?")
+	idleSessionBoundClaim = regexp.MustCompile(`under (\d+) MiB for one session and under (\d+) MiB for the idle sessions? of one engine`)
 	idleSessionCount      = regexp.MustCompile(`(?i)\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+) (bounded )?idle sessions?\b`)
 	countWords            = map[string]int64{"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 )

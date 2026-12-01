@@ -377,15 +377,15 @@ Enumeration membership is not charged against this budget.
 ### Session retention
 
 A `Session` keeps its buffers between documents, and an `Engine` keeps at most
-two idle sessions that do the same. When a document ends, a session releases
+one idle session that does the same. When a document ends, a session releases
 every buffer larger than 1 MiB, every slice longer than 4,096 elements and
 every map of more than 4,096 entries. Summed over the fields of a session at
 the default limits, what can stay is about 11 MiB of buffers, slices and maps;
 about 16 MiB of active-scope lists, reached only when a schema declares at
 least 4,096 identity constraints and documents nest each of them to
 `MaxInstanceDepth`; and the pattern storage described below, at most about
-11 MB. That is under 40 MiB for one session and under 80 MiB for the idle
-sessions of one engine. These are sums of capacities.
+11 MB. That is under 40 MiB for one session and under 40 MiB for the idle
+session of one engine. These are sums of capacities.
 `TestIdleSessionRetainsAtMostThePublishedBytes` in `internal/validate` holds
 one session to the per-session figure after documents that grow every capped
 structure past its cap and up to it; that session retains about 7 MB, and
@@ -441,7 +441,7 @@ matches are charged.
 Matching an NFA pattern needs working storage sized by the pattern, not by the
 value: 4 bytes per tracked state, 8 bytes per state of a machine with counters,
 and three thread lists of up to 8 bytes per tracked state. A session keeps that
-storage between documents, and an `Engine` keeps it in each of its idle sessions, so
+storage between documents, and an `Engine` keeps it in its idle session, so
 later documents do not allocate it again. The fixed state bound caps it at
 about 11 MB for one session, whatever the number of patterns: the storage is
 shared and sized by the largest pattern matched. Measured,

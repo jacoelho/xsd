@@ -60,9 +60,9 @@ go test -run '^$' -bench '^BenchmarkSessionOwnership' -benchmem .
 
 A session that has validated the 10 KB document of these benchmarks retains
 about 20 KB. On an Apple M2 Max, `BenchmarkSessionOwnershipRetained` reports
-about 54 KB of live heap for the engine after bursts of 16 overlapping calls
-(`engine-1`: its idle sessions and the readers of the benchmark; 36 to
-68 KB over ten runs), and 20, 81 and 324 KB for 1, 4 and 16 caller-owned
+about 20 KB of live heap for the engine after bursts of 16 overlapping calls
+(`engine-1`: its idle session and the readers of the benchmark; 15 to
+23 KB over ten runs), and 20, 79 and 322 KB for 1, 4 and 16 caller-owned
 sessions. [Resource limits](RESOURCE_LIMITS.md) gives the most a session can
 retain.
 

@@ -2127,13 +2127,24 @@ graph preserves these ownership rules:
   compare-and-swap that a single slot needs, and no call waits: a call that
   finds no idle session allocates one, and a call that finds every slot full
   on return drops its own.
-- One idle slot per engine was rejected: a call that returns its session
-  while another call is between its own return and its next checkout drops
-  it, so the shorter a validation, the more sessions are dropped. Of 200,000
-  validations of `BenchmarkSessionOwnershipSteady` by 16 workers, a median of
-  2,204 allocated a session with one slot and 34 with two; of 200,000 of
-  `BenchmarkValidateConcurrent`, 39,603 and 13,450. More slots were rejected:
-  four and eight leave about 900 and 8 of the latter, the first session of
+- Two idle slots per engine were rejected. With one slot, a call that
+  returns its session while another call is between its own return and its
+  next checkout drops it: of 200,000 validations of
+  `BenchmarkSessionOwnershipSteady` by 16 workers, a median of 2,204
+  allocated a session with one slot and 34 with two; of 200,000 of
+  `BenchmarkValidateConcurrent`, 39,603 and 13,450. A second slot cuts those
+  allocations but keeps a second session after every burst:
+  `BenchmarkSessionOwnershipRetained/engine-1` retained about 60% more live
+  heap with two slots than with one. One slot reaches the
+  allocation figures instead by making each dropped session cheaper: a reader
+  that states its length is read into one input window of that length
+  (`internal/xmlstream`), so a session allocated for the 7.5 KB document of
+  `BenchmarkValidateConcurrent` costs about 12.4 KB rather than 16.5 KB, and
+  that benchmark allocates about 3,100 B/op and
+  `BenchmarkSessionOwnershipSteady/engine/workers-16` about 200 B/op, against
+  about 4,200 and 430 with one slot and a window grown from 4 KiB. More slots
+  were rejected on the retention ground: four and eight leave about 900 and 8
+  allocating sessions of `BenchmarkValidateConcurrent`, the first session of
   each of its workers, but each slot is one more session an engine can hold
   at its retention bound after one burst (docs/RESOURCE_LIMITS.md: under
   40 MiB at the default limits), and a caller with wider overlap can own its
