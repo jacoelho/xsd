@@ -225,10 +225,13 @@ func checkExpectedFailure(err error, code string) error {
 	if internal := internalHarnessError(err); internal != nil {
 		return fmt.Errorf("unexpected internal error: %w", internal)
 	}
+	xerr, ok := errors.AsType[*xsderrors.Error](err)
 	if code == "" {
+		if ok && (xerr.Code() == xsderrors.CodeSchemaLimit || xerr.Code() == xsderrors.CodeValidationLimit) {
+			return fmt.Errorf("failed with %s, which an expected-invalid phase accepts only as its declared errorCode: %w", xerr.Code(), err)
+		}
 		return nil
 	}
-	xerr, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok {
 		return fmt.Errorf("error is not *xsderrors.Error: %w", err)
 	}

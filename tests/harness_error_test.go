@@ -73,8 +73,6 @@ func TestExpectedFailurePreservesCorpusOutcomes(t *testing.T) {
 		{"invalid instance", xsderrors.Validation(xsderrors.CodeValidationContent, "invalid content", nil), xsderrors.CodeValidationContent},
 		{"malformed schema", xsderrors.Schema(xsderrors.CodeSchemaXML, "malformed schema", errors.New("unexpected end")), xsderrors.CodeSchemaXML},
 		{"malformed XML", xsderrors.Validation(xsderrors.CodeValidationXML, "malformed XML", errors.New("unexpected end")), xsderrors.CodeValidationXML},
-		{"schema limit", xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema limit", nil), xsderrors.CodeSchemaLimit},
-		{"validation limit", xsderrors.Validation(xsderrors.CodeValidationLimit, "validation limit", nil), xsderrors.CodeValidationLimit},
 		{"unsupported", xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil), xsderrors.CodeUnsupportedEntity},
 	} {
 		t.Run(outcome.name, func(t *testing.T) {
@@ -90,6 +88,30 @@ func TestExpectedFailurePreservesCorpusOutcomes(t *testing.T) {
 	}
 	if err := checkExpectedFailure(nil, ""); err == nil {
 		t.Error("checkExpectedFailure() accepted successful assessment")
+	}
+}
+
+func TestExpectedFailureAcceptsALimitOnlyAsTheDeclaredErrorCode(t *testing.T) {
+	for _, limit := range []struct {
+		name string
+		err  error
+		code xsderrors.Code
+	}{
+		{"schema limit", xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema limit", nil), xsderrors.CodeSchemaLimit},
+		{"validation limit", xsderrors.Validation(xsderrors.CodeValidationLimit, "validation limit", nil), xsderrors.CodeValidationLimit},
+		{"wrapped limit", fmt.Errorf("compile: %w", xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema limit", nil)), xsderrors.CodeSchemaLimit},
+	} {
+		t.Run(limit.name, func(t *testing.T) {
+			if err := checkExpectedFailure(limit.err, string(limit.code)); err != nil {
+				t.Errorf("checkExpectedFailure(%v, %q) = %v, want nil", limit.err, limit.code, err)
+			}
+			if err := checkExpectedFailure(limit.err, ""); err == nil {
+				t.Errorf("checkExpectedFailure(%v, \"\") accepted a limit no errorCode declares", limit.err)
+			}
+			if err := checkExpectedFailure(limit.err, string(xsderrors.CodeSchemaContentModel)); err == nil {
+				t.Errorf("checkExpectedFailure(%v, %q) accepted a limit as another code", limit.err, xsderrors.CodeSchemaContentModel)
+			}
+		})
 	}
 }
 
