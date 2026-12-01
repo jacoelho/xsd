@@ -79,8 +79,10 @@ web: wasm
 	go run ./cmd/xsdweb
 
 .PHONY: site
-site: wasm
-	go run ./cmd/xsdweb -publish $(BIN)/site
+site: wasm | $(BIN)
+	tmp=$$(mktemp -d "$(BIN)/site.XXXXXX") && trap 'rm -rf "$$tmp"' EXIT && \
+	go run ./cmd/xsdweb -publish "$$tmp/site" && \
+	rm -rf "$(BIN)/site" && mv "$$tmp/site" "$(BIN)/site"
 
 .PHONY: web-test
 web-test:

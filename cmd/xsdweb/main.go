@@ -114,7 +114,8 @@ func run(ctx context.Context, addr, dir string) (runErr error) {
 }
 
 // publish writes the site from dir to the directory out, which it creates, so
-// out holds exactly the site.
+// out holds exactly the site. It refuses an existing out and leaves it
+// untouched; a publish that fails after creating out removes it.
 func publish(dir, out string) (publishErr error) {
 	assets, err := os.OpenRoot(dir)
 	if err != nil {
@@ -128,6 +129,11 @@ func publish(dir, out string) (publishErr error) {
 	if mkdirErr := os.Mkdir(out, 0o755); mkdirErr != nil {
 		return fmt.Errorf("publish needs a new site directory: %w", mkdirErr)
 	}
+	defer func() {
+		if publishErr != nil {
+			publishErr = errors.Join(publishErr, os.RemoveAll(out))
+		}
+	}()
 	site, err := os.OpenRoot(out)
 	if err != nil {
 		return fmt.Errorf("open site directory %s: %w", out, err)

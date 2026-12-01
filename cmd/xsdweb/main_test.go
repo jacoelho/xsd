@@ -235,6 +235,27 @@ func TestPublishRequiresCompleteBuild(t *testing.T) {
 	}
 }
 
+func TestPublishRemovesItsDirectoryWhenACopyFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads files whatever their mode")
+	}
+	dir := t.TempDir()
+	writeRequiredAssets(t, dir)
+	unreadable := filepath.Join(dir, "js", "xsd-runtime.js")
+	if err := os.Chmod(unreadable, 0); err != nil {
+		t.Fatalf("Chmod() error = %v", err)
+	}
+	out := filepath.Join(t.TempDir(), "site")
+
+	err := publish(dir, out)
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("publish() error = %v, want the copy's permission error", err)
+	}
+	if _, statErr := os.Stat(out); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("Stat(site) error = %v, want no directory after a failed publish", statErr)
+	}
+}
+
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for name, content := range files {

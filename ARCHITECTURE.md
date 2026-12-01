@@ -1399,8 +1399,12 @@ graph preserves these ownership rules:
 - Deterministic worker tests remain separate from the browser-level built-WASM
   integration target.
 - The web target builds assets before starting the bounded loopback server;
-  the site target builds them and writes the site catalog to `bin/site` for
-  the Pages workflow.
+  the site target builds them and replaces `bin/site`, which it owns, with
+  the site catalog for the Pages workflow. It publishes into a fresh directory
+  beside `bin/site` and renames it into place only after a complete publish,
+  so it can run again and a failed run leaves the previous site. The publish
+  command itself refuses an existing directory, since it does not own the
+  caller's path, and removes the directory it created when a publish fails.
 - The CLI target builds `cmd/xmllint` directly; the Go build cache, not copied
   source prerequisites, decides when internal changes require rebuilding.
 - The benchmark smoke target is separate from the timed exhaustive benchmark
