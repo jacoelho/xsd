@@ -151,14 +151,39 @@ func (b *byteStream) hasRoom() bool {
 	return b.end < len(b.buf) || b.growWindow()
 }
 
+// growWindow sizes a first window to the whole input when the reader states
+// its length, so an input that fits in the largest window is read without
+// allocating and discarding smaller ones.
 func (b *byteStream) growWindow() bool {
 	if len(b.buf) >= xmlInputBufferSize {
 		return false
 	}
-	buf := make([]byte, min(max(xmlInitialInputBufferSize, 2*len(b.buf)), xmlInputBufferSize))
+	size := max(xmlInitialInputBufferSize, 2*len(b.buf))
+	if remaining, ok := statedLength(b.r); ok && len(b.buf) == 0 {
+		size = max(size, remaining)
+	}
+	buf := make([]byte, min(size, xmlInputBufferSize))
 	copy(buf, b.buf[:b.end])
 	b.buf = buf
 	return true
+}
+
+// holdsRest reports whether the consumed window can take the rest of an
+// input whose reader states its length, so refilling it needs no larger one.
+func (b *byteStream) holdsRest() bool {
+	remaining, ok := statedLength(b.r)
+	return ok && len(b.buf) > 0 && remaining <= len(b.buf)
+}
+
+// statedLength reports the unread length a reader such as *bytes.Reader or
+// *strings.Reader states. A negative length states nothing.
+func statedLength(r io.Reader) (int, bool) {
+	sized, ok := r.(interface{ Len() int })
+	if !ok {
+		return 0, false
+	}
+	n := sized.Len()
+	return n, n >= 0
 }
 
 func (b *byteStream) discardUTF8BOM() {
@@ -213,7 +238,7 @@ func (b *byteStream) fill() error {
 	if b.r == nil {
 		return errNilReader()
 	}
-	if b.end == len(b.buf) {
+	if b.end == len(b.buf) && !b.holdsRest() {
 		b.growWindow()
 	}
 	n, err := b.read(b.buf)

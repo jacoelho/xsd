@@ -474,3 +474,65 @@ func textTokenLengths(tokens []recordedToken) []int {
 	}
 	return lengths
 }
+
+type statedLengthReader struct {
+	*strings.Reader
+
+	stated func(unread int) int
+}
+
+func (r statedLengthReader) Len() int {
+	return r.stated(r.Reader.Len())
+}
+
+func TestByteStreamDeliversInputWhateverLengthTheReaderStates(t *testing.T) {
+	stated := map[string]func(int) int{
+		"true":        func(n int) int { return n },
+		"zero":        func(int) int { return 0 },
+		"one":         func(int) int { return 1 },
+		"negative":    func(int) int { return -1 },
+		"overstated":  func(n int) int { return n + 3*xmlInputBufferSize },
+		"understated": func(n int) int { return n / 2 },
+	}
+	for _, size := range []int{1, xmlInitialInputBufferSize - 1, xmlInitialInputBufferSize, xmlInitialInputBufferSize + 1, 10000, xmlInputBufferSize, xmlInputBufferSize + 1, 3*xmlInputBufferSize + 7} {
+		input := strings.Repeat("abcdefghijklmnopq", size/17+1)[:size]
+		for name, stated := range stated {
+			t.Run(fmt.Sprintf("%d/%s", size, name), func(t *testing.T) {
+				var stream byteStream
+				stream.reset(statedLengthReader{Reader: strings.NewReader(input), stated: stated}, 0)
+				got := make([]byte, 0, size)
+				for {
+					c, err := stream.readByte()
+					if errors.Is(err, io.EOF) {
+						break
+					}
+					if err != nil {
+						t.Fatalf("readByte() after %d bytes error = %v", len(got), err)
+					}
+					got = append(got, c)
+				}
+				if string(got) != input {
+					t.Fatalf("read %d bytes, want the %d input bytes unchanged", len(got), size)
+				}
+			})
+		}
+	}
+}
+
+func TestByteStreamReadsStatedLengthInputIntoOneWindow(t *testing.T) {
+	input := strings.Repeat("x", 10000)
+	source := strings.NewReader(input)
+	allocs := testing.AllocsPerRun(10, func() {
+		source.Reset(input)
+		var stream byteStream
+		stream.reset(source, 0)
+		for {
+			if _, err := stream.readByte(); err != nil {
+				break
+			}
+		}
+	})
+	if allocs != 1 {
+		t.Fatalf("allocations reading a %d-byte strings.Reader = %v, want 1 window", len(input), allocs)
+	}
+}
