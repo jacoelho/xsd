@@ -10,6 +10,7 @@ import (
 	"go/token"
 	"go/types"
 	"io/fs"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -134,9 +135,16 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 		// imports still see the plain variant, so their types do not match
 		// and errors are ignored; a use left unresolved can only hide a
 		// test-only export, never report one, because production uses come
-		// from the strict checks.
+		// from the strict checks. A test package testPackageConsumers names
+		// gives production uses, where an unresolved one would report a
+		// false finding, so it is checked strictly.
 		xtestImp := testVariantImporter{base: imp, path: importPath, pkg: underTest}
-		uses.checkLenient(t, fset, xtestImp, packageVariant{importPath: importPath + "_test", dir: dir, files: host.XTestGoFiles})
+		xtest := packageVariant{importPath: importPath + "_test", dir: dir, files: host.XTestGoFiles}
+		if slices.Contains(slices.Collect(maps.Values(testPackageConsumers)), importPath) {
+			uses.checkStrict(t, fset, xtestImp, xtest)
+		} else {
+			uses.checkLenient(t, fset, xtestImp, xtest)
+		}
 		imported = append(imported, host.Imports...)
 		if js, err := wasm.ImportDir(dir, 0); err == nil {
 			// The source importer resolves imports for the host build, so a

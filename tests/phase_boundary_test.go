@@ -213,8 +213,9 @@ func TestOnlyCompileImportsSchemaInTheFacade(t *testing.T) {
 	}
 }
 
-// rootPublicAPI is the root package surface README.md documents: its
-// package-level names and the methods of its types. Diagnostics belong to
+// rootPublicAPI is the documented root package surface, which this list owns:
+// its package-level names and the methods, promoted ones included, of its
+// types. Diagnostics belong to
 // xsderrors and formatting to internal/format (ARCHITECTURE.md, Public
 // Packages).
 var rootPublicAPI = []string{
