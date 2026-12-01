@@ -387,7 +387,7 @@ least 4,096 identity constraints and documents nest each of them to
 11 MB. That is under 40 MiB for one session and under 80 MiB for the idle
 sessions of one engine. These are sums of capacities.
 `TestIdleSessionRetainsAtMostThePublishedBytes` in `internal/validate` holds
-one session to the 40 MiB figure after documents that grow every capped
+one session to the per-session figure after documents that grow every capped
 structure past its cap and up to it; that session retains about 7 MB, and
 about 21 MB with every active-scope list filled to the default depth. A
 session that has validated the 10 KB document of

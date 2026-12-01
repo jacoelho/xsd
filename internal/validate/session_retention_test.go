@@ -11,7 +11,8 @@ import (
 )
 
 // publishedSessionRetentionBytes is the per-session retention ceiling that
-// docs/RESOURCE_LIMITS.md publishes.
+// docs/RESOURCE_LIMITS.md publishes; tests/resource_limits_doc_test.go fails
+// when the two differ.
 const publishedSessionRetentionBytes = 40 << 20
 
 // pastCap exceeds every slice and map cap of the retention policy, and

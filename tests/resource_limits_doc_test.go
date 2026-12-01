@@ -254,7 +254,9 @@ var (
 
 func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 	root := repoRoot(t)
-	limit := idleSessionLimit(t, filepath.Join(root, "internal", "validate", "session_pool.go"))
+	limit := intConstant(t, filepath.Join(root, "internal", "validate", "session_pool.go"), "idleSessionLimit")
+	retentionTest := filepath.Join(root, "internal", "validate", "session_retention_test.go")
+	asserted := intConstant(t, retentionTest, "publishedSessionRetentionBytes")
 
 	resourceLimits := readWords(t, filepath.Join(root, "docs", "RESOURCE_LIMITS.md"))
 	_, section, ok := strings.Cut(resourceLimits, "### Session retention ")
@@ -284,6 +286,9 @@ func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 	if perSessionErr != nil || perEngineErr != nil || perEngine != limit*perSession {
 		t.Errorf("docs/RESOURCE_LIMITS.md#session-retention bounds the idle sessions of one engine at %s MiB, want idleSessionLimit (%d) times the %s MiB of one session", bound[2], limit, bound[1])
 	}
+	if perSessionErr != nil || perSession<<20 != asserted {
+		t.Errorf("docs/RESOURCE_LIMITS.md#session-retention bounds one session at %s MiB, %s asserts publishedSessionRetentionBytes = %d bytes", bound[1], retentionTest, asserted)
+	}
 	if counts := idleSessionCount.FindAllString(resourceLimits, -1); len(counts) != 1 {
 		t.Errorf("docs/RESOURCE_LIMITS.md states the idle-session count %d times (%q), want once, in #session-retention", len(counts), counts)
 	}
@@ -299,7 +304,7 @@ func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 	}
 }
 
-func idleSessionLimit(t *testing.T, path string) int64 {
+func intConstant(t *testing.T, path, name string) int64 {
 	t.Helper()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
@@ -313,21 +318,21 @@ func idleSessionLimit(t *testing.T, path string) int64 {
 		}
 		for _, spec := range gen.Specs {
 			value, ok := spec.(*ast.ValueSpec)
-			if !ok || len(value.Names) != 1 || value.Names[0].Name != "idleSessionLimit" || len(value.Values) != 1 {
+			if !ok || len(value.Names) != 1 || value.Names[0].Name != name || len(value.Values) != 1 {
 				continue
 			}
 			typed, err := types.Eval(fset, nil, token.NoPos, types.ExprString(value.Values[0]))
 			if err != nil {
-				t.Fatalf("%s: evaluate idleSessionLimit: %v", path, err)
+				t.Fatalf("%s: evaluate %s: %v", path, name, err)
 			}
 			limit, exact := constant.Int64Val(constant.ToInt(typed.Value))
 			if !exact {
-				t.Fatalf("%s: idleSessionLimit %s is not an integer", path, typed.Value)
+				t.Fatalf("%s: %s %s is not an integer", path, name, typed.Value)
 			}
 			return limit
 		}
 	}
-	t.Fatalf("%s declares no idleSessionLimit constant with one value", path)
+	t.Fatalf("%s declares no %s constant with one value", path, name)
 	return 0
 }
 
