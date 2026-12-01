@@ -469,7 +469,7 @@ func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget 
 }
 
 func evalListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) (bool, error) {
-	if t.facets.raw.kind != rawPlanNMTokens {
+	if t.facets.raw != rawPlanNMTokens {
 		return false, nil
 	}
 	return true, scanNMTokensListBytes(t, lexical, budget)
@@ -633,11 +633,11 @@ func lexicalLength(length int) uint64 {
 func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	f := &t.facets
 	text := trimCollapsedBytes(t.whitespace, lexical)
-	if f.raw.kind.scansWhitespaceFreeText() && hasXMLWhitespaceBytes(text) {
+	if f.raw.scansWhitespaceFreeText() && hasXMLWhitespaceBytes(text) {
 		return false, nil
 	}
 	var err error
-	switch f.raw.kind {
+	switch f.raw {
 	case rawPlanString:
 		if t.whitespace != WhitespacePreserve && hasXMLWhitespaceBytes(text) {
 			return false, nil
@@ -753,7 +753,7 @@ func (k rawEvaluationKind) scansWhitespaceFreeText() bool {
 // space of a type whose raw plan is rawPlanName or rawPlanAnyURI and applies
 // its length facets.
 func validateNameOrAnyURIText(t *typeDef, text []byte) error {
-	if t.facets.raw.kind == rawPlanAnyURI {
+	if t.facets.raw == rawPlanAnyURI {
 		return validateAnyURIText(&t.facets, text)
 	}
 	if err := validateNameLexicalBytes(t.builtin, text); err != nil {
@@ -856,15 +856,15 @@ func prepareRawValuePlan(t, item *typeDef) {
 	if t == nil {
 		return
 	}
-	t.facets.raw = rawEvaluationPlan{}
+	t.facets.raw = rawPlanNone
 	switch t.variety { //nolint:exhaustive // unions select a member; they have no plan of their own.
 	case List:
 		if rawNMTokensPlan(t, item) {
-			t.facets.raw.kind = rawPlanNMTokens
+			t.facets.raw = rawPlanNMTokens
 		}
 	case Atomic:
 		if kind := rawLexicalKind(t); t.facets.present&^rawTextFacets(t, kind) == 0 {
-			t.facets.raw.kind = kind
+			t.facets.raw = kind
 		}
 	}
 }

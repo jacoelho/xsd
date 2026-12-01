@@ -272,8 +272,9 @@ func orderedFacetRelationFromInt(n int) orderedFacetRelation {
 
 func (r orderedFacetRelation) valid() bool { return r <= orderedFacetIncomparable }
 
-// compareFraction is the single fraction order for decimal, temporal and
-// duration digits. Fractions are normalized without trailing zeroes, and empty
+// compareFraction orders the fraction digits of decimal, temporal and duration
+// values; compareDecimalFractionText applies the same order to borrowed
+// decimal text. Fractions are normalized without trailing zeroes, and empty
 // means zero, so lexical order agrees with order after padding the shorter
 // fraction with zeroes.
 func compareFraction(a, b string) int {

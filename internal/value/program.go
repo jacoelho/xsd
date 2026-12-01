@@ -791,7 +791,7 @@ type facetProgram struct {
 	lower          []boundValue
 	patterns       [][]*Pattern
 	upper          []boundValue
-	raw            rawEvaluationPlan
+	raw            rawEvaluationKind
 	minLength      CardinalityFacet
 	fractionDigits CardinalityFacet
 	totalDigits    CardinalityFacet

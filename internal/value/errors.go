@@ -209,7 +209,7 @@ func failedListItem(t *typeDef, parsed *parsedValue, cause error) bool {
 	if t.variety != List || parsed != nil && parsed.isList {
 		return false
 	}
-	return parsed != nil || t.facets.raw.kind != rawPlanNMTokens || !errors.Is(cause, errLengthFacet)
+	return parsed != nil || t.facets.raw != rawPlanNMTokens || !errors.Is(cause, errLengthFacet)
 }
 
 func lexicalValueDiagnostic[T byteText](program *Program, id TypeID, lexical T, cause error) string {

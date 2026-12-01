@@ -82,7 +82,7 @@ func inputRequirements(t *typeDef, borrowedText bool) InputRequirements {
 // scansBorrowedText reports whether evalBytes decides a value of t, an atomic
 // or list type, without the typed evaluator.
 func scansBorrowedText(t *typeDef) bool {
-	return t.facets.raw.kind != rawPlanNone
+	return t.facets.raw != rawPlanNone
 }
 
 // probesBorrowedText reports whether evalUnionBytes tries the members of

@@ -21,10 +21,6 @@ const (
 	rawPlanNMTokens
 )
 
-type rawEvaluationPlan struct {
-	kind rawEvaluationKind
-}
-
 const (
 	lowerBoundFacets = FacetMinInclusive | FacetMinExclusive
 	upperBoundFacets = FacetMaxInclusive | FacetMaxExclusive
