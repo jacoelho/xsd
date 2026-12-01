@@ -88,15 +88,19 @@ func occurrenceRelation(name string, attrs ...string) violation {
 }
 
 // xmlnsName is an attribute declaration named xmlns whose use is not
-// prohibited, decided after the occurrence relation.
+// prohibited, decided after the occurrence limits.
 func xmlnsName(name string, attrs ...string) violation {
 	return parseViolation(stageXmlnsName, name, invalidAttribute, "attribute cannot be named xmlns").setting(attrs...)
 }
 
-// occurrenceLimit is an occurrence count above uint32, decided with the
-// value of its attribute.
+// occurrenceLimit is an occurrence count above uint32 that minOccurs not
+// above maxOccurs admits, decided after the occurrence relation.
 func occurrenceLimit(key, attr string) violation {
-	return attributeViolation(attr+" of "+key+" is above uint32", xsderrors.CodeSchemaLimit, attr+" exceeds uint32 limit").at(key).setting(attr + `="4294967296"`)
+	attrs := []string{attr + `="4294967296"`}
+	if attr == "minOccurs" {
+		attrs = append(attrs, `maxOccurs="unbounded"`)
+	}
+	return parseViolation(stageOccurrenceLimit, attr+" of "+key+" is above uint32", xsderrors.CodeSchemaLimit, attr+" exceeds uint32 limit").at(key).setting(attrs...)
 }
 
 const (
@@ -264,8 +268,9 @@ func localElementFixture() fixture {
 			textInside(key, "element"),
 			excludedAttributes("default with fixed", "element cannot have both default and fixed").at(key).setting(`default="a"`, `fixed="b"`),
 			occurrenceRelation("maxOccurs below minOccurs", `minOccurs="2"`, `maxOccurs="1"`).at(key),
-			occurrenceRelation("maxOccurs zero below the default minOccurs", `maxOccurs="0"`).at(key),
-			occurrenceRelation("minOccurs two above the default maxOccurs", `minOccurs="2"`).at(key),
+			occurrenceRelation("maxOccurs zero below the default minOccurs", `maxOccurs="0"`).at(key).dropping("minOccurs"),
+			occurrenceRelation("minOccurs two above the default maxOccurs", `minOccurs="2"`).at(key).dropping("maxOccurs"),
+			occurrenceRelation("minOccurs above uint32 above the default maxOccurs", `minOccurs="4294967296"`).at(key).dropping("maxOccurs"),
 			occurrenceLimit(key, "maxOccurs"),
 			occurrenceLimit(key, "minOccurs"),
 
@@ -277,6 +282,7 @@ func localElementFixture() fixture {
 			textInside(group, "sequence"),
 			childViolation("second model group", contentModel, "complexType model group is out of order").at(group).after(func() *node { return xs("choice") }),
 			occurrenceRelation("maxOccurs of group below minOccurs", `minOccurs="3"`, `maxOccurs="2"`).at(group),
+			occurrenceLimit(group, "maxOccurs"),
 		},
 	}
 }
@@ -302,7 +308,7 @@ func elementReferenceFixture() fixture {
 			invalidOccurrence(key, "minOccurs"),
 			invalidOccurrence(key, "maxOccurs"),
 			textInside(key, "element"),
-			occurrenceRelation("minOccurs two above the default maxOccurs", `minOccurs="2"`).at(key),
+			occurrenceRelation("minOccurs two above the default maxOccurs", `minOccurs="2"`).at(key).dropping("maxOccurs"),
 			compileViolation("unresolved ref", reference, "unknown element").at(key).setting(`ref="missing"`),
 		},
 	}
@@ -421,7 +427,7 @@ func groupReferenceFixture() fixture {
 			invalidOccurrence(key, "maxOccurs"),
 			requiredAttribute("no ref", reference, "group use missing ref").at(key).dropping("ref"),
 			textInside(key, "group"),
-			occurrenceRelation("maxOccurs zero below the default minOccurs", `maxOccurs="0"`).at(key),
+			occurrenceRelation("maxOccurs zero below the default minOccurs", `maxOccurs="0"`).at(key).dropping("minOccurs"),
 			compileViolation("unresolved ref", reference, "unknown model group").at(key).setting(`ref="missing"`),
 		},
 	}
@@ -808,13 +814,17 @@ func allGroupFixture() fixture {
 			attributeViolation("maxOccurs of all above one", occurrence, allOccurrenceMessage).at(model).setting(`maxOccurs="2"`),
 			attributeViolation("minOccurs of all above one", occurrence, allOccurrenceMessage).at(model).setting(`minOccurs="2"`),
 			attributeViolation("maxOccurs of all zero", occurrence, allOccurrenceMessage).at(model).setting(`minOccurs="0"`, `maxOccurs="0"`),
-			occurrenceLimit(model, "minOccurs"),
+			attributeViolation("minOccurs of all above uint32", occurrence, allOccurrenceMessage).at(model).setting(`minOccurs="4294967296"`),
+			attributeViolation("maxOccurs of all above uint32", occurrence, allOccurrenceMessage).at(model).setting(`maxOccurs="4294967296"`),
 			textInside(model, "all"),
 			childViolation("sequence in all", contentModel, "xs:all can contain only element particles").at(member).renamed("xs:sequence"),
 
 			attributeViolation("maxOccurs of member above one", occurrence, allMemberMessage).at(member).setting(`maxOccurs="2"`),
 			attributeViolation("maxOccurs of member unbounded", occurrence, allMemberMessage).at(member).setting(`maxOccurs="unbounded"`),
-			occurrenceRelation("minOccurs of member above the default maxOccurs", `minOccurs="2"`).at(member),
+			attributeViolation("minOccurs of member above one", occurrence, allMemberMessage).at(member).setting(`minOccurs="2"`),
+			attributeViolation("minOccurs of member above uint32", occurrence, allMemberMessage).at(member).setting(`minOccurs="4294967296"`),
+			attributeViolation("maxOccurs of member above uint32", occurrence, allMemberMessage).at(member).setting(`maxOccurs="4294967296"`),
+			occurrenceRelation("maxOccurs of member below minOccurs", `minOccurs="1"`, `maxOccurs="0"`).at(member),
 			invalidBoolean(member, "nillable"),
 		},
 	}

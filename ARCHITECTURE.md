@@ -346,8 +346,8 @@ At a start tag:
    `misplacedSchemaAttributeError`), then its value: the name syntax of `name`
    and `id`, an `id` the document already declares, the lexical form
    (`admitLexicalAttributeValue`); for `minOccurs` and `maxOccurs` the
-   lexical form, the count against uint32 and `MaxFiniteOccurs` and then the
-   range the schema for schemas gives `xs:all` and an element directly in it
+   lexical form and then the range the schema for schemas gives `xs:all` and
+   an element directly in it, whatever the count's magnitude
    (`occurrenceAdmission`); for the `value` of a size facet, `xs:whiteSpace`
    and `xs:pattern` its integer and uint32 cap, its mode, and its regular
    expression with the `MaxSchemaPatternAnalysisSteps` and
@@ -361,7 +361,9 @@ At a start tag:
    then the attributes that exclude each other
    (`checkValueConstraintAttributes`): `default` with `fixed`, and `default`
    with a `use` other than optional; then `minOccurs` not greater than
-   `maxOccurs`, each written or by default (`occurrenceAdmission`); then an
+   `maxOccurs`, each written or by default, compared exactly whatever their
+   magnitude, and then each count against uint32 and `MaxFiniteOccurs`
+   (`occurrenceAdmission`); then an
    attribute declaration named `xmlns` whose `use` is not prohibited
    (`checkAttributeDeclarationName`).
 

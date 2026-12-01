@@ -112,6 +112,7 @@ type schemaQNameListAttribute struct {
 // attributes of one start tag, for buildSemanticSource to store in the typed
 // source record.
 type admittedValues struct {
+	occurrence        occurrenceAdmission
 	xpath             identityXPathSyntax
 	facet             facetValue
 	memberTypes       schemaQNameListAttribute
@@ -124,7 +125,6 @@ type admittedValues struct {
 	wildcardNamespace wildcardNamespaceSyntax
 	schemaLocation    optionalURI
 	xmlBase           optionalURI
-	occurrence        occurrenceAdmission
 	occurs            occurrence
 	nillable          optionalBool
 	abstract          optionalBool

@@ -802,7 +802,6 @@
       "schema": {
         "testName": "mgAa006",
         "expected": "invalid",
-        "errorCode": "schema.limit",
         "status": "accepted",
         "documents": [
           {
@@ -1064,7 +1063,6 @@
       "schema": {
         "testName": "mgAb006",
         "expected": "invalid",
-        "errorCode": "schema.limit",
         "status": "accepted",
         "documents": [
           {

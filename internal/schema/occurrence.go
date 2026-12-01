@@ -2,6 +2,7 @@ package schema
 
 import (
 	"encoding/xml"
+	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
@@ -34,15 +35,17 @@ const (
 
 // occurrenceAdmission is the only owner of the minOccurs and maxOccurs of one
 // particle start tag. admitAttribute decides what one attribute decides alone,
-// where it is written: its lexical form, the uint32 and MaxFiniteOccurs caps,
-// and the xs:all range of its scope. complete decides what needs both
-// attributes once every attribute is admitted: the defaults and minOccurs not
-// above maxOccurs. The zero value admits a particle outside xs:all under the
+// where it is written: its lexical form and the xs:all range of its scope.
+// complete decides the rest once every attribute is admitted: the defaults,
+// minOccurs not above maxOccurs, and then the uint32 and MaxFiniteOccurs caps.
+// A cap is decided last because it refuses a count the schema may still be
+// valid with, so it never stands in for a rule that rejects the count whatever
+// its magnitude. The zero value admits a particle outside xs:all under the
 // uint32 cap alone.
 type occurrenceAdmission struct {
-	limit  uint64
+	min    occurrenceCount
 	max    maxOccursValue
-	min    uint32
+	limit  uint64
 	scope  occurrenceScope
 	hasMin bool
 	hasMax bool
@@ -74,16 +77,15 @@ func (a *occurrenceAdmission) admitAttribute(attr, value string) error {
 }
 
 func (a *occurrenceAdmission) admitMin(value string) error {
-	number, err := parseMinOccursLexical(value)
+	minimum, err := parseMinOccursLexical(value)
 	if err != nil {
 		return err
 	}
-	if number > maxUint32Value {
-		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "minOccurs exceeds uint32 limit", nil)
-	}
-	minimum := uint32(number) // #nosec G115 -- checked against the uint32 cap above.
-	if a.scope == occurrenceScopeAllGroup && !allGroupMinAdmitted(minimum) {
+	switch {
+	case a.scope == occurrenceScopeAllGroup && !allGroupMinAdmitted(minimum.value):
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
+	case a.scope == occurrenceScopeAllMember && minimum.value > 1:
+		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
 	}
 	a.min, a.hasMin = minimum, true
 	return nil
@@ -93,9 +95,6 @@ func (a *occurrenceAdmission) admitMax(value string) error {
 	lexical, err := parseMaxOccursLexical(value)
 	if err != nil {
 		return err
-	}
-	if !lexical.unbounded && maxOccursLimitExceeded(lexical.count, a.limit) {
-		return xsderrors.Schema(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
 	}
 	switch {
 	case a.scope == occurrenceScopeAllGroup && !allGroupMaxAdmitted(lexical):
@@ -110,39 +109,69 @@ func (a *occurrenceAdmission) admitMax(value string) error {
 // complete returns the admitted occurrence, with minOccurs and maxOccurs
 // defaulting to one.
 func (a *occurrenceAdmission) complete() (occurrence, error) {
-	minimum := uint32(1)
+	minimum := occurrenceCount{value: 1}
 	if a.hasMin {
 		minimum = a.min
 	}
-	maximum := maxOccursValue{count: 1}
+	maximum := maxOccursValue{count: occurrenceCount{value: 1}}
 	if a.hasMax {
 		maximum = a.max
 	}
-	if maximum.unbounded {
-		return occurrence{Min: minimum, Unbounded: true}, nil
-	}
-	if maximum.count < uint64(minimum) {
+	if !maximum.unbounded && maximum.count.less(minimum) {
 		return occurrence{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "maxOccurs is less than minOccurs", nil)
 	}
-	return occurrence{Min: minimum, Max: uint32(maximum.count)}, nil // #nosec G115 -- admitMax enforces the uint32 cap.
-}
-
-// parseMinOccursLexical parses the lexical form of minOccurs. The result is
-// exact through uint32; see parseSchemaNonNegativeInteger.
-func parseMinOccursLexical(value string) (uint64, error) {
-	number, err := parseSchemaNonNegativeInteger(lex.TrimXMLWhitespaceString(value))
-	if err != nil {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "invalid minOccurs "+diagnostictext.Quote(value), nil)
+	if minimum.value > maxUint32Value {
+		return occurrence{}, xsderrors.Schema(xsderrors.CodeSchemaLimit, "minOccurs exceeds uint32 limit", nil)
 	}
-	return number, nil
+	if maximum.unbounded {
+		return occurrence{Min: uint32(minimum.value), Unbounded: true}, nil // #nosec G115 -- checked against the uint32 cap above.
+	}
+	if maxOccursLimitExceeded(maximum.count.value, a.limit) {
+		return occurrence{}, xsderrors.Schema(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
+	}
+	return occurrence{Min: uint32(minimum.value), Max: uint32(maximum.count.value)}, nil // #nosec G115 -- checked against the uint32 caps above.
 }
 
-// maxOccursValue is a maximum occurrence: unbounded, or a count. A count
-// parsed from a maxOccurs attribute is exact through uint32
-// (parseSchemaNonNegativeInteger), and occurrenceAdmission holds one only
-// within the uint32 cap (admitMax).
+// parseMinOccursLexical parses the lexical form of minOccurs.
+func parseMinOccursLexical(value string) (occurrenceCount, error) {
+	count, err := parseOccurrenceCount(lex.TrimXMLWhitespaceString(value))
+	if err != nil {
+		return occurrenceCount{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "invalid minOccurs "+diagnostictext.Quote(value), nil)
+	}
+	return count, nil
+}
+
+// occurrenceCount is a finite occurrence count as written. value is exact
+// through uint32; above it value only signals the overflow
+// (parseSchemaNonNegativeInteger) and digits holds the count's decimal digits
+// without sign or leading zeros, so counts of any magnitude compare exactly.
+type occurrenceCount struct {
+	digits string
+	value  uint64
+}
+
+func parseOccurrenceCount(trimmed string) (occurrenceCount, error) {
+	value, err := parseSchemaNonNegativeInteger(trimmed)
+	if err != nil || value <= maxUint32Value {
+		return occurrenceCount{value: value}, err
+	}
+	return occurrenceCount{value: value, digits: strings.TrimLeft(strings.TrimPrefix(trimmed, "+"), "0")}, nil
+}
+
+// less reports whether c is a smaller count than d.
+func (c occurrenceCount) less(d occurrenceCount) bool {
+	if c.value <= maxUint32Value || d.value <= maxUint32Value {
+		return c.value < d.value
+	}
+	if len(c.digits) != len(d.digits) {
+		return len(c.digits) < len(d.digits)
+	}
+	return c.digits < d.digits
+}
+
+// maxOccursValue is a maximum occurrence: unbounded, or a count.
 type maxOccursValue struct {
-	count     uint64
+	count     occurrenceCount
 	unbounded bool
 }
 
@@ -152,7 +181,7 @@ func parseMaxOccursLexical(value string) (maxOccursValue, error) {
 	if trimmed == occurrenceUnboundedLexical {
 		return maxOccursValue{unbounded: true}, nil
 	}
-	count, err := parseSchemaNonNegativeInteger(trimmed)
+	count, err := parseOccurrenceCount(trimmed)
 	if err != nil {
 		return maxOccursValue{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
 	}
@@ -160,22 +189,22 @@ func parseMaxOccursLexical(value string) (maxOccursValue, error) {
 }
 
 func (m maxOccursValue) repeats() bool {
-	return m.unbounded || m.count > 1
+	return m.unbounded || m.count.value > 1
 }
 
-func allGroupMinAdmitted(minimum uint32) bool {
+func allGroupMinAdmitted(minimum uint64) bool {
 	return minimum <= 1
 }
 
 func allGroupMaxAdmitted(maximum maxOccursValue) bool {
-	return !maximum.unbounded && maximum.count == 1
+	return !maximum.unbounded && maximum.count.value == 1
 }
 
 // validateAllModelOccurrence checks occurs, the occurrence a model group
 // reference gives an xs:all group, against the range of an xs:all.
 func validateAllModelOccurrence(occurs occurrence) error {
-	maximum := maxOccursValue{count: uint64(occurs.Max), unbounded: occurs.Unbounded}
-	if !allGroupMinAdmitted(occurs.Min) || !allGroupMaxAdmitted(maximum) {
+	maximum := maxOccursValue{count: occurrenceCount{value: uint64(occurs.Max)}, unbounded: occurs.Unbounded}
+	if !allGroupMinAdmitted(uint64(occurs.Min)) || !allGroupMaxAdmitted(maximum) {
 		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
 	}
 	return nil

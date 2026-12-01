@@ -12160,6 +12160,42 @@
       ]
     },
     {
+      "id": "project/schema-syntax/occurrence-values/min-above-max-above-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/occurrence-values/min-above-max-above-uint32",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#p-props-correct"
+        ],
+        "conditions": [
+          "A local element has minOccurs=\"4294967297\" and maxOccurs=\"4294967296\", both above the project's uint32 occurrence limit, so {min occurs} is greater than {max occurs} and the limit does not decide it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/occurrence-values/min-above-max-above-uint32/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.occurrence",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#p-props-correct",
+          "clause": "Particle Correct and the schema for schemas, under which minOccurs and maxOccurs are xs:nonNegativeInteger values (maxOccurs also unbounded), compared by value after whitespace collapse, and minOccurs must not exceed maxOccurs, either written or by default; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/occurrence-values/min-above-max-above-uint32/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
       "id": "project/schema-syntax/occurrence-values/max-zero-default-min",
       "expectedSource": "project",
       "source": {
@@ -12232,6 +12268,42 @@
       "files": [
         {
           "file": "corpus/project/schema-syntax/occurrence-values/min-two-default-max/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/occurrence-values/min-above-uint32-default-max",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/occurrence-values/min-above-uint32-default-max",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#p-props-correct"
+        ],
+        "conditions": [
+          "A local element has minOccurs=\"4294967296\" and no maxOccurs, whose default is 1, so {min occurs} is greater than {max occurs} whatever the magnitude, and the project's uint32 occurrence limit does not decide it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/occurrence-values/min-above-uint32-default-max/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.occurrence",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#p-props-correct",
+          "clause": "Particle Correct and the schema for schemas, under which minOccurs and maxOccurs are xs:nonNegativeInteger values (maxOccurs also unbounded), compared by value after whitespace collapse, and minOccurs must not exceed maxOccurs, either written or by default; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/occurrence-values/min-above-uint32-default-max/schema.xsd",
           "role": "principal"
         }
       ]
@@ -12610,6 +12682,50 @@
       ]
     },
     {
+      "id": "project/schema-syntax/occurrence-values/min-below-max-above-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/occurrence-values/min-below-max-above-uint32",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#p-props-correct"
+        ],
+        "conditions": [
+          "A local element has minOccurs=\"4294967296\" and maxOccurs=\"4294967297\": the relation holds and both are valid nonNegativeInteger values above the project's uint32 occurrence limit, which refuses the schema."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/occurrence-values/min-below-max-above-uint32/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.limit",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#p-props-correct",
+          "clause": "Particle Correct and the schema for schemas, under which minOccurs and maxOccurs are xs:nonNegativeInteger values (maxOccurs also unbounded), compared by value after whitespace collapse, and minOccurs must not exceed maxOccurs, either written or by default; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "observation-product-modality"
+          },
+          "xmlschema": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/occurrence-values/min-below-max-above-uint32/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
       "id": "project/schema-syntax/all-occurrence/own-optional",
       "expectedSource": "project",
       "source": {
@@ -12799,7 +12915,7 @@
           "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all"
         ],
         "conditions": [
-          "xs:all has maxOccurs=\"4294967296\", above the project's uint32 occurrence limit; the limit is reported before the xs:all range."
+          "xs:all has maxOccurs=\"4294967296\"; the schema for schemas admits only 1, so the value is invalid whatever its magnitude and the project's uint32 occurrence limit does not decide it."
         ]
       },
       "schema": {
@@ -12810,7 +12926,7 @@
             "role": "principal"
           }
         ],
-        "errorCode": "schema.limit",
+        "errorCode": "schema.occurrence",
         "rule": {
           "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all",
           "clause": "the schema for schemas, under which xs:all takes minOccurs 0 or 1 and maxOccurs 1 and an element directly in xs:all takes maxOccurs 0 or 1; this observation is not a majority-vote oracle"
@@ -12820,6 +12936,42 @@
       "files": [
         {
           "file": "corpus/project/schema-syntax/all-occurrence/own-max-above-uint32/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/all-occurrence/own-min-above-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/all-occurrence/own-min-above-uint32",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all"
+        ],
+        "conditions": [
+          "xs:all has minOccurs=\"4294967296\"; the schema for schemas admits only 0 and 1, so the value is invalid whatever its magnitude and the project's uint32 occurrence limit does not decide it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/all-occurrence/own-min-above-uint32/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.occurrence",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all",
+          "clause": "the schema for schemas, under which xs:all takes minOccurs 0 or 1 and maxOccurs 1 and an element directly in xs:all takes maxOccurs 0 or 1; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/all-occurrence/own-min-above-uint32/schema.xsd",
           "role": "principal"
         }
       ]
@@ -12891,6 +13043,78 @@
       "files": [
         {
           "file": "corpus/project/schema-syntax/all-occurrence/member-max-unbounded/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/all-occurrence/member-min-above-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/all-occurrence/member-min-above-uint32",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all"
+        ],
+        "conditions": [
+          "An element in xs:all has minOccurs=\"4294967296\"; the schema for schemas admits only 0 and 1 there, so the value is invalid whatever its magnitude and the project's uint32 occurrence limit does not decide it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/all-occurrence/member-min-above-uint32/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.occurrence",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all",
+          "clause": "the schema for schemas, under which xs:all takes minOccurs 0 or 1 and maxOccurs 1 and an element directly in xs:all takes maxOccurs 0 or 1; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/all-occurrence/member-min-above-uint32/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/all-occurrence/member-max-above-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/all-occurrence/member-max-above-uint32",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all"
+        ],
+        "conditions": [
+          "An element in xs:all has maxOccurs=\"4294967296\"; the schema for schemas admits only 0 and 1 there, so the value is invalid whatever its magnitude and the project's uint32 occurrence limit does not decide it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/all-occurrence/member-max-above-uint32/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.occurrence",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-all",
+          "clause": "the schema for schemas, under which xs:all takes minOccurs 0 or 1 and maxOccurs 1 and an element directly in xs:all takes maxOccurs 0 or 1; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/all-occurrence/member-max-above-uint32/schema.xsd",
           "role": "principal"
         }
       ]

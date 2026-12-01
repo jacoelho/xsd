@@ -23,8 +23,8 @@ const (
 // The stages of one decision point. Stages up to stageXmlnsName are decided
 // at a start tag, the others at an end tag. Contract stage 6 decides, in this
 // order, the attributes a tag requires, the ones that exclude each other, the
-// occurrence bounds against each other, and an attribute declaration's name
-// against its use.
+// occurrence bounds against each other and then against their caps, and an
+// attribute declaration's name against its use.
 const (
 	stageRoot = iota + 1
 	stageVocabulary
@@ -34,6 +34,7 @@ const (
 	stageRequiredAttribute
 	stageExcludedAttributes
 	stageOccurrenceRelation
+	stageOccurrenceLimit
 	stageXmlnsName
 	stageText
 	stageRequiredChild
@@ -48,6 +49,7 @@ var stageNames = map[int]string{
 	stageRequiredAttribute:  "6 required attribute",
 	stageExcludedAttributes: "6 excluded attributes",
 	stageOccurrenceRelation: "6 occurrence relation",
+	stageOccurrenceLimit:    "6 occurrence limit",
 	stageXmlnsName:          "6 xmlns name",
 	stageText:               "7 character data",
 	stageRequiredChild:      "8 required child",
