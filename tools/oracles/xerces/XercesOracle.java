@@ -7,6 +7,7 @@ import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.Validator;
 import org.apache.xerces.impl.Version;
+import org.apache.xerces.impl.XMLEntityManager;
 import org.apache.xerces.jaxp.validation.XMLSchemaFactory;
 import org.w3c.dom.ls.LSInput;
 import org.w3c.dom.ls.LSResourceResolver;
@@ -51,11 +52,12 @@ public final class XercesOracle {
         return null;
     };
 
-    // java.net.URL tolerates the unescaped spaces and non-ASCII that Xerces passes through;
-    // getPath excludes the query and fragment.
+    // XMLEntityManager.expandSystemId is the composition Xerces-J opens a reference by, so the
+    // check names the file Xerces-J reads; a reference that does not expand to a URL names
+    // none. getPath excludes the query and fragment.
     private static boolean insideRoot(String baseURI, String systemId) {
         try {
-            URL url = baseURI == null ? new URL(systemId) : new URL(new URL(baseURI), systemId);
+            URL url = new URL(XMLEntityManager.expandSystemId(systemId, baseURI, false));
             if (!"file".equals(url.getProtocol())) return false;
             String host = url.getHost();
             if (host != null && !host.isEmpty() && !host.equals("localhost")) return false;
