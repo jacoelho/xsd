@@ -254,7 +254,8 @@ var (
 
 func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 	root := repoRoot(t)
-	limit := intConstant(t, filepath.Join(root, "internal", "validate", "session_pool.go"), "idleSessionLimit")
+	poolFile := filepath.Join(root, "internal", "validate", "session_pool.go")
+	limit := idleSessionCapacity(t, poolFile)
 	retentionTest := filepath.Join(root, "internal", "validate", "session_retention_test.go")
 	asserted := intConstant(t, retentionTest, "publishedSessionRetentionBytes")
 
@@ -275,7 +276,7 @@ func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 		stated, err = word, nil
 	}
 	if err != nil || stated != limit {
-		t.Errorf("docs/RESOURCE_LIMITS.md#session-retention states %q idle sessions, idleSessionLimit is %d", count[1], limit)
+		t.Errorf("docs/RESOURCE_LIMITS.md#session-retention states %q idle sessions, the idle field of SessionPool in %s holds %d", count[1], poolFile, limit)
 	}
 	bound := idleSessionBoundClaim.FindStringSubmatch(section)
 	if bound == nil {
@@ -284,7 +285,7 @@ func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 	perSession, perSessionErr := strconv.ParseInt(bound[1], 10, 64)
 	perEngine, perEngineErr := strconv.ParseInt(bound[2], 10, 64)
 	if perSessionErr != nil || perEngineErr != nil || perEngine != limit*perSession {
-		t.Errorf("docs/RESOURCE_LIMITS.md#session-retention bounds the idle sessions of one engine at %s MiB, want idleSessionLimit (%d) times the %s MiB of one session", bound[2], limit, bound[1])
+		t.Errorf("docs/RESOURCE_LIMITS.md#session-retention bounds the idle sessions of one engine at %s MiB, want the idle-session capacity of SessionPool (%d) times the %s MiB of one session", bound[2], limit, bound[1])
 	}
 	if perSessionErr != nil || perSession<<20 != asserted {
 		t.Errorf("docs/RESOURCE_LIMITS.md#session-retention bounds one session at %s MiB, %s asserts publishedSessionRetentionBytes = %d bytes", bound[1], retentionTest, asserted)
@@ -302,6 +303,72 @@ func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 			t.Errorf("%s does not link docs/%s", doc, sessionRetentionLink)
 		}
 	}
+}
+
+// idleSessionCapacity reads how many sessions the idle field of SessionPool
+// can hold from its declared type: one atomic.Pointer holds one, and an array
+// [N]atomic.Pointer holds N.
+func idleSessionCapacity(t *testing.T, path string) int64 {
+	t.Helper()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			ts, ok := spec.(*ast.TypeSpec)
+			if !ok || ts.Name.Name != "SessionPool" {
+				continue
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok {
+				t.Fatalf("%s: SessionPool is not a struct", path)
+			}
+			for _, field := range st.Fields.List {
+				if len(field.Names) != 1 || field.Names[0].Name != "idle" {
+					continue
+				}
+				capacity := int64(1)
+				typ := field.Type
+				if array, ok := typ.(*ast.ArrayType); ok && array.Len != nil {
+					length, err := types.Eval(fset, nil, token.NoPos, types.ExprString(array.Len))
+					if err != nil {
+						t.Fatalf("%s: evaluate the length of SessionPool.idle: %v", path, err)
+					}
+					n, exact := constant.Int64Val(constant.ToInt(length.Value))
+					if !exact {
+						t.Fatalf("%s: SessionPool.idle length %s is not an integer", path, length.Value)
+					}
+					capacity, typ = n, array.Elt
+				}
+				if !isAtomicPointer(typ) {
+					t.Fatalf("%s: SessionPool.idle is %s, want atomic.Pointer or an array of them", path, types.ExprString(field.Type))
+				}
+				return capacity
+			}
+			t.Fatalf("%s: SessionPool has no idle field", path)
+		}
+	}
+	t.Fatalf("%s declares no SessionPool type", path)
+	return 0
+}
+
+func isAtomicPointer(typ ast.Expr) bool {
+	index, ok := typ.(*ast.IndexExpr)
+	if !ok {
+		return false
+	}
+	selector, ok := index.X.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	pkg, ok := selector.X.(*ast.Ident)
+	return ok && pkg.Name == "atomic" && selector.Sel.Name == "Pointer"
 }
 
 func intConstant(t *testing.T, path, name string) int64 {

@@ -46,8 +46,8 @@ For persistent workers with allocation-heavy bursts of more overlapping calls
 than the engine keeps idle sessions
 ([Resource limits](RESOURCE_LIMITS.md#session-retention) gives that number),
 measure one session per worker, reused sequentially. A call that finds no idle
-session allocates its scratch, and a call that returns while every slot is full
-discards its own. Each session retains its
+session allocates its scratch, and a call that returns while the engine already
+holds its idle sessions discards its own. Each session retains its
 own bounded scratch; bound the worker count and compare retained heap, throughput,
 and allocations under both steady traffic and overlapping bursts.
 `BenchmarkSessionOwnershipSerial`, `BenchmarkSessionOwnershipSteady`,

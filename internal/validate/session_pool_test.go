@@ -1,9 +1,9 @@
 package validate
 
 import (
+	"bytes"
 	"errors"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,15 +21,15 @@ func TestSessionPoolReusesOneSessionAndUpdatesLimits(t *testing.T) {
 	if err := p.Validate(strings.NewReader(`<root/>`), Options{}); err != nil {
 		t.Fatalf("first validation: %v", err)
 	}
-	retained := idleSessions(p)
-	if len(retained) != 1 {
-		t.Fatalf("idle sessions after one validation = %d, want 1", len(retained))
+	retained := p.idle.Load()
+	if retained == nil {
+		t.Fatal("pool retained no session after one validation")
 	}
 
 	if err := p.Validate(strings.NewReader(`<root/>`), Options{MaxInstanceBytes: 1}); err == nil {
 		t.Fatal("byte-limited validation succeeded")
 	}
-	if got := idleSessions(p); !slices.Equal(got, retained) {
+	if got := p.idle.Load(); got != retained {
 		t.Fatalf("pool replaced reusable session: got %p, want %p", got, retained)
 	}
 	if err := p.Validate(strings.NewReader(`<root/>`), Options{}); err != nil {
@@ -60,15 +60,18 @@ func TestSessionPoolDropsPanickingSession(t *testing.T) {
 	if err := p.Validate(strings.NewReader(`<root/>`), Options{}); err != nil {
 		t.Fatalf("warm validation: %v", err)
 	}
-	if got := len(idleSessions(p)); got != 1 {
-		t.Fatalf("idle sessions after warm validation = %d, want 1", got)
+	if p.idle.Load() == nil {
+		t.Fatal("pool retained no session after warm validation")
 	}
 	validatePanicking(t, p)
-	if got := idleSessions(p); len(got) != 0 {
+	if got := p.idle.Load(); got != nil {
 		t.Fatalf("pool retained panicking session %p", got)
 	}
 	if err := p.Validate(strings.NewReader(`<root/>`), Options{}); err != nil {
 		t.Fatalf("validation after panic: %v", err)
+	}
+	if p.idle.Load() == nil {
+		t.Fatal("pool retained no session after the validation that followed a panic")
 	}
 }
 
@@ -112,48 +115,30 @@ func TestSessionPoolConcurrentMissesDoNotBlock(t *testing.T) {
 	if secondErr != nil {
 		t.Fatal(secondErr)
 	}
-	if len(idleSessions(p)) == 0 {
+	if p.idle.Load() == nil {
 		t.Fatal("pool retained no session after concurrent validation")
 	}
 }
 
-func TestSessionPoolRetainsAtMostItsLimitAcrossOverlappingBursts(t *testing.T) {
-	for _, width := range []int{1, idleSessionLimit, idleSessionLimit + 1, 4 * idleSessionLimit} {
+func TestSessionPoolRetainsOneSessionAfterOverlappingBursts(t *testing.T) {
+	for _, width := range []int{1, 2, 4, 16} {
 		t.Run(strconv.Itoa(width), func(t *testing.T) {
 			p := NewSessionPool(compileRuntimeForTest(t, anyRootSchema))
-			want := min(width, idleSessionLimit)
 			for burst := range 4 {
 				validateOverlapping(t, p, width)
-				idle := idleSessions(p)
-				if len(idle) != want {
-					t.Fatalf("burst %d: idle sessions = %d, want %d", burst, len(idle), want)
-				}
-				if distinctSessions(idle) != want {
-					t.Fatalf("burst %d: one session is idle in two slots", burst)
+				if p.idle.Load() == nil {
+					t.Fatalf("burst %d: pool retained no session", burst)
 				}
 			}
 		})
 	}
 }
 
-func TestSessionPoolReusesItsIdleSessionsForAnOverlappingBurst(t *testing.T) {
-	p := NewSessionPool(compileRuntimeForTest(t, anyRootSchema))
-	validateOverlapping(t, p, idleSessionLimit)
-	retained := idleSessions(p)
-	for burst := range 4 {
-		validateOverlapping(t, p, idleSessionLimit)
-		idle := idleSessions(p)
-		if len(idle) != len(retained) || slices.ContainsFunc(idle, func(s *session) bool { return !slices.Contains(retained, s) }) {
-			t.Fatalf("burst %d: idle sessions = %p, want the retained %p", burst, idle, retained)
-		}
-	}
-}
-
 func TestSessionPoolSequentialValidationAfterABurstAllocatesNothing(t *testing.T) {
 	p := NewSessionPool(compileRuntimeForTest(t, anyRootSchema))
-	validateOverlapping(t, p, 4*idleSessionLimit)
+	validateOverlapping(t, p, 4)
 	reader := strings.NewReader(anyRootDocument)
-	allocs := testing.AllocsPerRun(4*idleSessionLimit, func() {
+	allocs := testing.AllocsPerRun(4, func() {
 		reader.Reset(anyRootDocument)
 		if err := p.Validate(reader, Options{}); err != nil {
 			t.Fatalf("validation after burst: %v", err)
@@ -164,9 +149,9 @@ func TestSessionPoolSequentialValidationAfterABurstAllocatesNothing(t *testing.T
 	}
 }
 
-func TestSessionPoolNestedOverlapAllocatesOnlyBeyondItsLimit(t *testing.T) {
+func TestSessionPoolNestedOverlapAllocatesOnlyBeyondOneSession(t *testing.T) {
 	p := NewSessionPool(compileRuntimeForTest(t, anyRootSchema))
-	readers := make([]nestedReader, idleSessionLimit+1)
+	readers := make([]nestedReader, 2)
 	allocsAtDepth := func(depth int) float64 {
 		return testing.AllocsPerRun(20, func() {
 			if err := validateNested(p, readers[:depth]); err != nil {
@@ -174,15 +159,15 @@ func TestSessionPoolNestedOverlapAllocatesOnlyBeyondItsLimit(t *testing.T) {
 			}
 		})
 	}
-	if allocs := allocsAtDepth(idleSessionLimit); allocs != 0 {
-		t.Fatalf("allocations per overlap of %d validations = %.0f, want 0", idleSessionLimit, allocs)
+	if allocs := allocsAtDepth(1); allocs != 0 {
+		t.Fatalf("allocations per validation without overlap = %.0f, want 0", allocs)
 	}
-	if allocs := allocsAtDepth(idleSessionLimit + 1); allocs == 0 {
-		t.Fatalf("overlap of %d validations allocated nothing: the pool retained more than %d sessions", idleSessionLimit+1, idleSessionLimit)
+	if allocs := allocsAtDepth(2); allocs == 0 {
+		t.Fatal("overlap of two validations allocated nothing: the pool retained more than one session")
 	}
 }
 
-func TestSessionPoolExplicitSessionStaysOutOfTheIdleSet(t *testing.T) {
+func TestSessionPoolExplicitSessionNeverBecomesIdle(t *testing.T) {
 	p := NewSessionPool(compileRuntimeForTest(t, anyRootSchema))
 	explicit, err := p.NewSession(Options{})
 	if err != nil {
@@ -191,36 +176,35 @@ func TestSessionPoolExplicitSessionStaysOutOfTheIdleSet(t *testing.T) {
 	if err := explicit.Validate(strings.NewReader(anyRootDocument)); err != nil {
 		t.Fatal(err)
 	}
-	if idle := idleSessions(p); len(idle) != 0 {
-		t.Fatalf("idle sessions after an explicit session validated = %d, want 0", len(idle))
+	if idle := p.idle.Load(); idle != nil {
+		t.Fatalf("pool holds %p after only an explicit session validated, want none", idle)
 	}
 	if err := p.Validate(strings.NewReader(anyRootDocument), Options{}); err != nil {
 		t.Fatal(err)
 	}
-	if idle := idleSessions(p); len(idle) != 1 || idle[0] == &explicit.session {
-		t.Fatalf("idle sessions = %p, want one that is not the explicit session %p", idle, &explicit.session)
+	if idle := p.idle.Load(); idle == nil || idle == &explicit.session {
+		t.Fatalf("idle session = %p, want one that is not the explicit session %p", idle, &explicit.session)
 	}
 }
 
-func TestSessionPoolPanicDuringOverlapDropsOnlyThePanickingSession(t *testing.T) {
-	p := NewSessionPool(compileRuntimeForTest(t, anyRootSchema))
-	validateOverlapping(t, p, idleSessionLimit)
-	retained := idleSessions(p)
-
-	validatePanicking(t, p)
-
-	idle := idleSessions(p)
-	if len(idle) != idleSessionLimit-1 {
-		t.Fatalf("idle sessions after a panic = %d, want %d", len(idle), idleSessionLimit-1)
-	}
-	for _, s := range idle {
-		if !slices.Contains(retained, s) {
-			t.Fatalf("idle session %p was not idle before the panic", s)
-		}
-	}
-	validateOverlapping(t, p, idleSessionLimit)
-	if got := len(idleSessions(p)); got != idleSessionLimit {
-		t.Fatalf("idle sessions after the burst that followed a panic = %d, want %d", got, idleSessionLimit)
+func TestSessionPoolReadsADocumentThatStatesItsLengthInOneRead(t *testing.T) {
+	document := "<root>" + strings.Repeat("x", 16*1024) + "</root>"
+	for _, test := range []struct {
+		name   string
+		source lengthStatingReader
+	}{
+		{"strings.Reader", strings.NewReader(document)},
+		{"bytes.Reader", bytes.NewReader([]byte(document))},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			reader := &readCountingReader{source: test.source}
+			if err := NewSessionPool(compileRuntimeForTest(t, anyRootSchema)).Validate(reader, Options{}); err != nil {
+				t.Fatal(err)
+			}
+			if reader.readsWithBytes != 1 {
+				t.Fatalf("a %d-byte document stating its length arrived in %d reads, want 1", len(document), reader.readsWithBytes)
+			}
+		})
 	}
 }
 
@@ -231,22 +215,26 @@ const (
 	anyRootDocument = `<root/>`
 )
 
-func idleSessions(p *SessionPool) []*session {
-	var idle []*session
-	for i := range p.idle {
-		if s := p.idle[i].Load(); s != nil {
-			idle = append(idle, s)
-		}
-	}
-	return idle
+type lengthStatingReader interface {
+	io.Reader
+	Len() int
 }
 
-func distinctSessions(sessions []*session) int {
-	distinct := make(map[*session]struct{}, len(sessions))
-	for _, s := range sessions {
-		distinct[s] = struct{}{}
+type readCountingReader struct {
+	source         lengthStatingReader
+	readsWithBytes int
+}
+
+func (r *readCountingReader) Len() int {
+	return r.source.Len()
+}
+
+func (r *readCountingReader) Read(dst []byte) (int, error) {
+	n, err := r.source.Read(dst)
+	if n > 0 {
+		r.readsWithBytes++
 	}
-	return len(distinct)
+	return n, err
 }
 
 func validatePanicking(t *testing.T, p *SessionPool) {
