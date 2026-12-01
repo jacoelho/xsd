@@ -81,7 +81,7 @@ func (a *nameArena) store(name string) string {
 	return a.chunk.String()[start:]
 }
 
-// nameReadView is a validation view over frozen runtime names.
+// nameReadView is a validation view over published names.
 type nameReadView struct {
 	nsIndex    map[string]namespaceID
 	localIndex map[string]localNameID

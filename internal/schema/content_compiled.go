@@ -615,7 +615,8 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 	return match.kind, match.element
 }
 
-// CompleteContent reports whether a freeze-validated content state may end.
+// CompleteContent reports whether a content state of the published schema may
+// end.
 func (rt *Schema) CompleteContent(st ContentState, scratch *ContentScratch) ContentCompletionStatus {
 	if !st.HasModel() {
 		return ContentCompletionInvalid

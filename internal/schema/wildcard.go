@@ -51,7 +51,7 @@ func wildcardByID(wildcards []wildcardComponent, id WildcardID) (wildcardCompone
 	return wildcards[id], true
 }
 
-// WildcardView is a read-only validation view over a frozen wildcard. Its
+// WildcardView is a read-only validation view over a published wildcard. Its
 // namespaces are in text order, the order diagnostics list them in and
 // AllowsURI binary-searches.
 type WildcardView struct {
@@ -142,8 +142,8 @@ func (v WildcardView) AllowsURI(uri string) bool {
 	}
 }
 
-// wildcardViewByID returns a validation wildcard view from the frozen wildcard
-// read projection table.
+// wildcardViewByID returns a validation wildcard view from the published
+// wildcard read projection table.
 func wildcardViewByID(views []WildcardView, id WildcardID) (WildcardView, bool) {
 	if !validWildcardID(id, len(views)) {
 		return WildcardView{}, false
@@ -151,7 +151,8 @@ func wildcardViewByID(views []WildcardView, id WildcardID) (WildcardView, bool) 
 	return views[id], true
 }
 
-// validateWildcard validates frozen wildcard metadata.
+// validateWildcard validates wildcard metadata when a schema build is
+// published.
 func validateWildcard(names *nameTable, w wildcardComponent) error {
 	if !validProcessContents(w.Process) {
 		return newBuildDefect("wildcard has invalid process contents")

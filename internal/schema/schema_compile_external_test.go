@@ -3526,7 +3526,7 @@ func TestCompileOptionsRejectNegativeLimits(t *testing.T) {
 	}
 }
 
-func TestFreezeReplaysResolvedQNameValueConstraint(t *testing.T) {
+func TestPublishReplaysResolvedQNameValueConstraint(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:element name="root" type="xs:QName" default="t:item"/>
@@ -3564,8 +3564,8 @@ func TestRuntimeKeyRefAmbiguousSiblingKeysWithSameDisplayPathDoesNotResolve(t *t
 	mustNotValidate(t, engine, `<root rid="1"><group id="1"/><group id="1"/></root>`, xsderrors.CodeValidationIdentity)
 }
 
-func TestFreezeRuntimeConsumesCompilerRuntime(t *testing.T) {
-	c, rt := frozenCompilerRuntime(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+func TestPublishConsumesCompilerRuntime(t *testing.T) {
+	c, rt := publishedCompilerRuntime(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Code">
     <xs:restriction base="xs:string">
       <xs:pattern value="[A-Z]+"/>
@@ -3588,12 +3588,12 @@ func TestFreezeRuntimeConsumesCompilerRuntime(t *testing.T) {
 	mustValidate(t, engine, `<r code="US"><child>x</child></r>`)
 
 	if !reflect.ValueOf(*c.RuntimeForTest()).IsZero() {
-		t.Fatal("freezeRuntime did not clear compile.Compiler runtime")
+		t.Fatal("publishSchema did not clear compile.Compiler runtime")
 	}
 	mustValidate(t, engine, `<r code="US"><child>x</child></r>`)
 }
 
-func TestFreezeRuntimeClearsCompilerMutationAliases(t *testing.T) {
+func TestPublishClearsCompilerMutationAliases(t *testing.T) {
 	c := compiledCompilerRuntime(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Code">
     <xs:restriction base="xs:string">
@@ -3609,18 +3609,18 @@ func TestFreezeRuntimeClearsCompilerMutationAliases(t *testing.T) {
     </xs:complexType>
   </xs:element>
 </xs:schema>`)
-	frozen, err := schema.FreezeCompilerRuntimeForTest(c)
+	published, err := schema.PublishCompilerRuntimeForTest(c)
 	if err != nil {
-		t.Fatalf("compile.FreezeCompilerRuntimeForTest() error = %v", err)
+		t.Fatalf("compile.PublishCompilerRuntimeForTest() error = %v", err)
 	}
-	rt := validationRuntimeForTest(t, frozen)
+	rt := validationRuntimeForTest(t, published)
 	engine := rt
 
 	if !reflect.ValueOf(*c.RuntimeForTest()).IsZero() {
-		t.Fatal("freezeRuntime did not clear compile.Compiler runtime")
+		t.Fatal("publishSchema did not clear compile.Compiler runtime")
 	}
 	if !c.NameInternerIsZeroForTest() {
-		t.Fatal("freezeRuntime did not clear compile.Compiler name interner")
+		t.Fatal("publishSchema did not clear compile.Compiler name interner")
 	}
 	mustValidate(t, engine, `<r code="US"><child>x</child></r>`)
 }
@@ -3744,7 +3744,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	mustNotValidate(t, engine, `<root><item id="same" code="US"/><item id="same" code="US"/></root>`, xsderrors.CodeValidationIdentity)
 }
 
-func TestFreezeRuntimeKeepsCompilerStateOnValidationFailure(t *testing.T) {
+func TestPublishKeepsCompilerStateOnValidationFailure(t *testing.T) {
 	c := compiledCompilerRuntime(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 	<xs:element name="r" type="xs:string"/>
 </xs:schema>`)
@@ -3752,27 +3752,27 @@ func TestFreezeRuntimeKeepsCompilerStateOnValidationFailure(t *testing.T) {
 	rootName := mustQName(t, &build.Names, "r")
 	build.GlobalElements[rootName] = schema.NoElement
 
-	_, err := schema.FreezeCompilerRuntimeForTest(c)
+	_, err := schema.PublishCompilerRuntimeForTest(c)
 	if err == nil {
-		t.Fatal("compile.FreezeCompilerRuntimeForTest() error = nil, want validation error")
+		t.Fatal("compile.PublishCompilerRuntimeForTest() error = nil, want validation error")
 	}
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	if reflect.ValueOf(*c.RuntimeForTest()).IsZero() {
-		t.Fatal("FreezeCompilerRuntimeForTest cleared compile.Compiler runtime after validation failure")
+		t.Fatal("PublishCompilerRuntimeForTest cleared compile.Compiler runtime after validation failure")
 	}
 	if c.NameInternerIsZeroForTest() {
-		t.Fatal("FreezeCompilerRuntimeForTest cleared compile.Compiler name interner after validation failure")
+		t.Fatal("PublishCompilerRuntimeForTest cleared compile.Compiler name interner after validation failure")
 	}
 }
 
-func frozenCompilerRuntime(t *testing.T, xsdText string) (*schema.Compiler, *schema.Schema) {
+func publishedCompilerRuntime(t *testing.T, xsdText string) (*schema.Compiler, *schema.Schema) {
 	t.Helper()
 	c := compiledCompilerRuntime(t, xsdText)
-	frozen, err := schema.FreezeCompilerRuntimeForTest(c)
+	published, err := schema.PublishCompilerRuntimeForTest(c)
 	if err != nil {
-		t.Fatalf("compile.FreezeCompilerRuntimeForTest() error = %v", err)
+		t.Fatalf("compile.PublishCompilerRuntimeForTest() error = %v", err)
 	}
-	return c, validationRuntimeForTest(t, frozen)
+	return c, validationRuntimeForTest(t, published)
 }
 
 func validationRuntimeForTest(tb testing.TB, rt *schema.Schema) *schema.Schema {
@@ -3780,7 +3780,7 @@ func validationRuntimeForTest(tb testing.TB, rt *schema.Schema) *schema.Schema {
 	if rt != nil {
 		return rt
 	}
-	tb.Fatal("frozen runtime view is nil")
+	tb.Fatal("published runtime view is nil")
 	return nil
 }
 
@@ -3870,7 +3870,7 @@ func mustQName(t *testing.T, rt qnameLookup, local string) schema.QName {
 	return q
 }
 
-func TestFixedWhitespaceFacetFreezes(t *testing.T) {
+func TestFixedWhitespaceFacetPublishes(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Collapsed">
     <xs:restriction base="xs:string">

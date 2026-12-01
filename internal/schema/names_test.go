@@ -70,8 +70,8 @@ func TestNameTableOwnsEmptyNamespaceIdentity(t *testing.T) {
 			t.Fatalf("empty namespace ID = %d, want %d", name.namespace, emptyNamespaceID)
 		}
 		view := newNameReadView(&names)
-		frozen, ok := view.LookupQName("", "item")
-		if !ok || view.Namespace(frozen.namespace) != "" {
+		published, ok := view.LookupQName("", "item")
+		if !ok || view.Namespace(published.namespace) != "" {
 			t.Fatal("published name view changed the unqualified name's namespace")
 		}
 		if err := names.Validate(namespaces, []ExpandedName{{Local: "item"}}); err != nil {

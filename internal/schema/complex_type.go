@@ -95,7 +95,7 @@ func complexTypeByID(types []complexTypeMetadata, id complexTypeID) (*complexTyp
 }
 
 // complexTypeRefLimits are table sizes used to validate complex-type
-// references in a frozen runtime schema.
+// references when a schema build is published.
 type complexTypeRefLimits struct {
 	SimpleTypeCount      int
 	ComplexTypeCount     int

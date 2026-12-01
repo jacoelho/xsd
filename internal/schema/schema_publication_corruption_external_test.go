@@ -535,7 +535,7 @@ func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.Sim
 	return &schema.ValueConstraint{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated}
 }
 
-func TestFreezeRejectsInvalidWildcards(t *testing.T) {
+func TestPublishRejectsInvalidWildcards(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
@@ -617,7 +617,7 @@ func TestFreezeRejectsInvalidWildcards(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsInconsistentValueConstraints(t *testing.T) {
+func TestPublishRejectsInconsistentValueConstraints(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string" default="abc"/></xs:schema>`
 	for _, mismatch := range []string{"canonical", "owner type"} {
 		t.Run(mismatch, func(t *testing.T) {
@@ -638,7 +638,7 @@ func TestFreezeRejectsInconsistentValueConstraints(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
+func TestPublishRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Code">
     <xs:restriction base="xs:string">
@@ -659,7 +659,7 @@ func TestFreezeRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsInvalidResolvedQNameReplay(t *testing.T) {
+func TestPublishRejectsInvalidResolvedQNameReplay(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:element name="root" type="xs:QName" default="t:item"/>
@@ -677,7 +677,7 @@ func TestFreezeRejectsInvalidResolvedQNameReplay(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsUnusedResolvedNameProof(t *testing.T) {
+func TestPublishRejectsUnusedResolvedNameProof(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:element name="root" type="xs:QName" default="t:item"/>
@@ -697,7 +697,7 @@ func TestFreezeRejectsUnusedResolvedNameProof(t *testing.T) {
 // then fails its enumeration, and the second member resolves it again. The
 // structural proof rule checks membership, not counts, so this valid build must
 // pass; if the compiler records no duplicate, the test is a positive control.
-func TestFreezeAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
+func TestPublishAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">
   <xs:simpleType name="Other">
@@ -717,7 +717,7 @@ func TestFreezeAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
 	t.Logf("recorded proof entries = %d", len(rt.Elements[rootID].ValueConstraint.ResolvedNames))
 }
 
-func TestFreezeRejectsNondeterministicResolvedNameProof(t *testing.T) {
+func TestPublishRejectsNondeterministicResolvedNameProof(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:p="urn:a">
   <xs:simpleType name="QNames">
@@ -741,7 +741,7 @@ func TestFreezeRejectsNondeterministicResolvedNameProof(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
+func TestPublishRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" default="text">
     <xs:complexType mixed="true"/>
@@ -757,7 +757,7 @@ func TestFreezeRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsMixedValueConstraintResolvedNameProof(t *testing.T) {
+func TestPublishRejectsMixedValueConstraintResolvedNameProof(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" default="text">
     <xs:complexType mixed="true"/>
@@ -773,7 +773,7 @@ func TestFreezeRejectsMixedValueConstraintResolvedNameProof(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsInconsistentNameTable(t *testing.T) {
+func TestPublishRejectsInconsistentNameTable(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:string"/>
 </xs:schema>`
@@ -786,7 +786,7 @@ func TestFreezeRejectsInconsistentNameTable(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsGlobalNameMismatch(t *testing.T) {
+func TestPublishRejectsGlobalNameMismatch(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="a" type="xs:string"/>
   <xs:element name="b" type="xs:string"/>
@@ -865,7 +865,7 @@ func TestFreezeRejectsGlobalNameMismatch(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
+func TestPublishRejectsIdentityKindReferMismatch(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
@@ -1001,7 +1001,7 @@ func TestFreezeRejectsIdentityKindReferMismatch(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsAttributeUseSetIndexDrift(t *testing.T) {
+func TestPublishRejectsAttributeUseSetIndexDrift(t *testing.T) {
 	t.Run("stale index on empty uses", func(t *testing.T) {
 		const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
@@ -1113,7 +1113,7 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	mustValidate(t, engine, `<root required="r" inherited="fixed"/>`)
 }
 
-func TestFreezeRejectsIDAttributeSchemaInvariantDrift(t *testing.T) {
+func TestPublishRejectsIDAttributeSchemaInvariantDrift(t *testing.T) {
 	t.Run("attribute declaration value constraint", func(t *testing.T) {
 		rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:attribute name="a" type="xs:string"/>
@@ -1174,7 +1174,7 @@ func TestFreezeRejectsIDAttributeSchemaInvariantDrift(t *testing.T) {
 	})
 }
 
-func TestFreezeRejectsBareNotationElementValueConstraint(t *testing.T) {
+func TestPublishRejectsBareNotationElementValueConstraint(t *testing.T) {
 	rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:notation name="gif" public="image/gif"/>
   <xs:simpleType name="N"><xs:restriction base="xs:NOTATION"><xs:enumeration value="gif"/></xs:restriction></xs:simpleType>
@@ -1198,7 +1198,7 @@ func TestFreezeRejectsBareNotationElementValueConstraint(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsZeroTypeID(t *testing.T) {
+func TestPublishRejectsZeroTypeID(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="CT"><xs:sequence/></xs:complexType>
   <xs:element name="root" type="CT"/>
@@ -1247,7 +1247,7 @@ func TestFreezeRejectsZeroTypeID(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsInvalidSimpleFinalMask(t *testing.T) {
+func TestPublishRejectsInvalidSimpleFinalMask(t *testing.T) {
 	build := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Plain"><xs:restriction base="xs:string"/></xs:simpleType>
 </xs:schema>`)
@@ -1256,7 +1256,7 @@ func TestFreezeRejectsInvalidSimpleFinalMask(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestFreezeRejectsBuiltinHandleDrift(t *testing.T) {
+func TestPublishRejectsBuiltinHandleDrift(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
 	mutations := []struct {
 		name   string
@@ -1316,7 +1316,7 @@ func TestFreezeRejectsBuiltinHandleDrift(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsInvalidContentModelShape(t *testing.T) {
+func TestPublishRejectsInvalidContentModelShape(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="r">
     <xs:complexType>
@@ -1368,7 +1368,7 @@ func TestFreezeRejectsInvalidContentModelShape(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsInvalidComplexTypeShape(t *testing.T) {
+func TestPublishRejectsInvalidComplexTypeShape(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
@@ -1441,7 +1441,7 @@ func TestFreezeRejectsInvalidComplexTypeShape(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsWildcardAndModelIDsOutsideTheirTables(t *testing.T) {
+func TestPublishRejectsWildcardAndModelIDsOutsideTheirTables(t *testing.T) {
 	t.Run("invalid base wildcard", func(t *testing.T) {
 		rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Base"><xs:anyAttribute namespace="##other" processContents="skip"/></xs:complexType>
@@ -1475,7 +1475,7 @@ func TestFreezeRejectsWildcardAndModelIDsOutsideTheirTables(t *testing.T) {
 	})
 }
 
-func TestFreezeRejectsInvalidElementMasks(t *testing.T) {
+func TestPublishRejectsInvalidElementMasks(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:string"/>
 </xs:schema>`
@@ -1510,7 +1510,7 @@ func TestFreezeRejectsInvalidElementMasks(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsParticleWithStaleInactiveFields(t *testing.T) {
+func TestPublishRejectsParticleWithStaleInactiveFields(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType>
@@ -1552,7 +1552,7 @@ func TestFreezeRejectsParticleWithStaleInactiveFields(t *testing.T) {
 	}
 }
 
-func TestFreezeRejectsInconsistentComplexContent(t *testing.T) {
+func TestPublishRejectsInconsistentComplexContent(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="S">
     <xs:simpleContent><xs:extension base="xs:string"/></xs:simpleContent>

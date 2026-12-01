@@ -58,7 +58,7 @@ func newComplexTypeDerivationForComplexType(ct complexTypeMetadata) complexTypeD
 	}
 }
 
-// typeDerivationRead is the freeze-published type-derivation index used by
+// typeDerivationRead is the published type-derivation index used by
 // validation-time derivation traversal. It retains only graph facts; value
 // programs remain the authority for simple-type semantics and facets.
 type typeDerivationRead struct {

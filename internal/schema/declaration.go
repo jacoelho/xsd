@@ -6,8 +6,8 @@ import (
 	"github.com/jacoelho/xsd/internal/vocab"
 )
 
-// declRefLimits are table sizes used to validate declaration references in a
-// frozen runtime schema.
+// declRefLimits are table sizes used to validate declaration references when
+// a schema build is published.
 type declRefLimits struct {
 	SimpleTypeCount  int
 	ComplexTypeCount int

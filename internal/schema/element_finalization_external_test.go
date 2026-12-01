@@ -128,10 +128,10 @@ func TestElementConstraintFinalizationIsAtomic(t *testing.T) {
 			t.Fatalf("element %s committed a constraint after batch failure", local)
 		}
 	}
-	_, err = schema.FreezeCompilerRuntimeForTest(c)
+	_, err = schema.PublishCompilerRuntimeForTest(c)
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeInternalInvariant {
-		t.Fatalf("FreezeCompilerRuntimeForTest() error = %v, want internal invariant", err)
+		t.Fatalf("PublishCompilerRuntimeForTest() error = %v, want internal invariant", err)
 	}
 }
 

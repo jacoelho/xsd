@@ -342,7 +342,7 @@ func newAttributeDeclRead(decl attributeDecl) AttributeDeclRead {
 }
 
 // newAttributeDeclReadsForDecls returns immutable validation read projections
-// for frozen global attribute declarations.
+// for published global attribute declarations.
 func newAttributeDeclReadsForDecls(decls []attributeDecl) []AttributeDeclRead {
 	out := make([]AttributeDeclRead, len(decls))
 	for i := range decls {

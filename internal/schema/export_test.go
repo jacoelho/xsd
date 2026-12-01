@@ -136,8 +136,8 @@ func (n *schemaNode) NamespaceLookupForTest(prefix string) (string, bool) {
 	return n.lookupValuePrefix(prefix)
 }
 
-// FreezeCompilerRuntimeForTest freezes a compiler runtime for white-box tests.
-func FreezeCompilerRuntimeForTest(c *Compiler) (*Schema, error) {
+// PublishCompilerRuntimeForTest publishes a compiler runtime for white-box tests.
+func PublishCompilerRuntimeForTest(c *Compiler) (*Schema, error) {
 	return c.publishSchema()
 }
 
