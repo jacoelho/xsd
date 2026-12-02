@@ -170,12 +170,12 @@ func readNameReference(text string) (number uint32, rest string) {
 	return number, text[i+1:]
 }
 
-// literalTextBytes is how much of a literal's canonical text a diagnostic
+// literalTextBytes is how much of a literal's diagnostic text a diagnostic
 // builds, more than diagnostictext.Quote reads of a value.
 const literalTextBytes = diagnostictext.MaxEscapedValueBytes
 
-// quoteLiteral quotes for a diagnostic the canonical text of a literal that
-// retains text, every name written "{namespace}local". It reads and builds at
+// quoteLiteral quotes the diagnostic text of a literal that retains text,
+// every name written "{namespace}local". It reads and builds at
 // most literalTextBytes, whatever the length of the literal and of its
 // namespace names.
 func (t *namespaceTable) quoteLiteral(text string) string {

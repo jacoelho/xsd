@@ -198,9 +198,11 @@ func (c ElementValueConstraints) DefaultValueConstraint() (ValueConstraintRead, 
 	return c.constraint.value, true
 }
 
-// fixedValueComparisonBytesPerStep is the canonical text of the shorter of two
-// fixed values that one step of the caller's budget pays for when
-// fixedValueConstraintEqual compares them.
+// fixedValueComparisonBytesPerStep is how much of the shorter of two fixed
+// values one step of the caller's budget pays for when
+// fixedValueConstraintEqual compares them: bytes of its identity text
+// (value.Value.IdentityTextBytes), or of its canonical text when it has no
+// simple type.
 const fixedValueComparisonBytesPerStep = 4 << 10
 
 // fixedValueConstraintEqual reports whether two fixed value constraints, nil
