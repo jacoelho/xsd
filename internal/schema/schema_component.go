@@ -61,9 +61,9 @@ func (k schemaComponentKind) missingLabel() string {
 }
 
 // addSchemaComponent inserts one named schema component and rejects duplicates.
-func addSchemaComponent[T any](components map[QName]T, name QName, component T, label string) error {
+func addSchemaComponent[T any](names *nameTable, components map[QName]T, name QName, component T) error {
 	if _, exists := components[name]; exists {
-		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate schema component "+label, nil)
+		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate schema component "+names.Format(name), nil)
 	}
 	components[name] = component
 	return nil
@@ -98,9 +98,9 @@ func schemaTypeNameConflictError(label string) error {
 
 // addNotation inserts one top-level notation declaration and rejects
 // duplicate notation names.
-func addNotation(notations map[QName]struct{}, name QName, label string) error {
+func addNotation(names *nameTable, notations map[QName]struct{}, name QName) error {
 	if _, declared := notations[name]; declared {
-		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate notation "+label, nil)
+		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate notation "+names.Format(name), nil)
 	}
 	notations[name] = struct{}{}
 	return nil

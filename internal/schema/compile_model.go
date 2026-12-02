@@ -210,10 +210,9 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	if err != nil {
 		return modelGroupRefSource{}, err
 	}
-	label := c.rt.formatName(q)
 	raw, ok := c.groupComponents[q]
 	if !ok {
-		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, label))
+		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, c.rt.formatName(q)))
 	}
 	modelNode, err := topLevelGroupModel(raw.sourceNode())
 	if err != nil {

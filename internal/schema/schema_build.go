@@ -457,11 +457,11 @@ func (c *compiler) installFinalizedElements(elements []elementDecl, substitution
 	c.rt.Substitutions = substitutions
 }
 
-func (c *compiler) indexGlobalAttribute(q QName, component schemaComponent, label string) error {
+func (c *compiler) indexGlobalAttribute(q QName, component schemaComponent) error {
 	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
 		return invalidAttributeError(err)
 	}
-	return addSchemaComponent(c.attributeComponents, q, component, label)
+	return addSchemaComponent(&c.rt.Names, c.attributeComponents, q, component)
 }
 
 func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (complexTypeID, error) {

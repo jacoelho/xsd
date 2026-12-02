@@ -19,9 +19,8 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 		}
 		return id, nil
 	}
-	label := c.rt.formatName(q)
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentAttribute, label)
+		return 0, schemaComponentMissingError(schemaComponentAttribute, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -654,10 +653,9 @@ type compiledAttributeGroup struct {
 }
 
 func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseSetID, err error) {
-	label := c.rt.formatName(q)
 	raw, exists := c.attributeGroupComponents[q]
 	if c.compilingAttrGrp[q] {
-		err = schemaComponentRecursionError(schemaComponentAttributeGroup, label)
+		err = schemaComponentRecursionError(schemaComponentAttributeGroup, c.rt.formatName(q))
 		return noAttributeUseSet, withSchemaCompileLocation(raw.sourceNode(), err)
 	}
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
@@ -670,7 +668,7 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 		return done.uses, nil
 	}
 	if !exists {
-		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, label)
+		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {

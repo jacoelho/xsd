@@ -566,8 +566,7 @@ func (c *compiler) validateAttributeUseSet(set attributeUseSet) error {
 }
 
 func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error) {
-	label := c.rt.formatName(q)
-	if err = c.rejectSimpleTypeCycle(q, label); err != nil {
+	if err = c.rejectSimpleTypeCycle(q); err != nil {
 		return NoSimpleType, err
 	}
 	raw, exists := c.simpleComponents[q]
@@ -581,7 +580,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 		return id, nil
 	}
 	if !exists {
-		return NoSimpleType, schemaComponentMissingError(schemaComponentSimpleType, label)
+		return NoSimpleType, schemaComponentMissingError(schemaComponentSimpleType, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -605,11 +604,11 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	return id, nil
 }
 
-func (c *compiler) rejectSimpleTypeCycle(q QName, label string) error {
+func (c *compiler) rejectSimpleTypeCycle(q QName) error {
 	if !c.compilingSimple[q] {
 		return nil
 	}
-	err := schemaComponentCycleError(schemaComponentSimpleTypeLabel + " " + label)
+	err := schemaComponentCycleError(schemaComponentSimpleTypeLabel + " " + c.rt.formatName(q))
 	if raw, ok := c.simpleComponents[q]; ok {
 		return withSchemaCompileLocation(raw.sourceNode(), err)
 	}

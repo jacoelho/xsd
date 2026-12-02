@@ -45,35 +45,33 @@ func (c *compiler) indexTopLevelSchemaDeclaration(ctx *schemaSetDocument, name l
 	if err != nil {
 		return err
 	}
-	label := c.rt.formatName(q)
-	component := schemaComponent{ctx: ctx, node: child}
-	return c.indexNamedTopLevelSchemaChild(child, q, label, component)
+	return c.indexNamedTopLevelSchemaChild(child, q, schemaComponent{ctx: ctx, node: child})
 }
 
-func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, label string, component schemaComponent) error {
+func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, component schemaComponent) error {
 	switch child.local {
 	case vocab.XSDElemSimpleType:
-		return c.indexType(child, q, label, component, c.simpleComponents)
+		return c.indexType(child, q, component, c.simpleComponents)
 	case vocab.XSDElemComplexType:
-		return c.indexType(child, q, label, component, c.complexComponents)
+		return c.indexType(child, q, component, c.complexComponents)
 	case vocab.XSDElemElement:
-		return withSchemaCompileLocation(child, addSchemaComponent(c.elementComponents, q, component, label))
+		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.elementComponents, q, component))
 	case vocab.XSDElemAttribute:
-		return withSchemaCompileLocation(child, c.indexGlobalAttribute(q, component, label))
+		return withSchemaCompileLocation(child, c.indexGlobalAttribute(q, component))
 	case vocab.XSDElemGroup:
-		return c.indexModelGroup(child, q, label, component)
+		return c.indexModelGroup(child, q, component)
 	case vocab.XSDElemAttributeGroup:
-		return withSchemaCompileLocation(child, addSchemaComponent(c.attributeGroupComponents, q, component, label))
+		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.attributeGroupComponents, q, component))
 	}
 	return nil
 }
 
 // indexType runs before any declaration is compiled, so a name GlobalTypes
 // already holds is a built-in's.
-func (c *compiler) indexType(child *schemaNode, q QName, label string, component schemaComponent, dst map[QName]schemaComponent) error {
+func (c *compiler) indexType(child *schemaNode, q QName, component schemaComponent, dst map[QName]schemaComponent) error {
 	if _, builtin := c.rt.GlobalTypes[q]; builtin {
 		if _, exists := c.builtinRedeclarations[q]; exists {
-			return withSchemaCompileLocation(child, schemaTypeNameConflictError(label))
+			return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.formatName(q)))
 		}
 		if c.builtinRedeclarations == nil {
 			c.builtinRedeclarations = make(map[QName]schemaComponent)
@@ -82,19 +80,19 @@ func (c *compiler) indexType(child *schemaNode, q QName, label string, component
 		return nil
 	}
 	if _, exists := dst[q]; exists {
-		return withSchemaCompileLocation(child, addSchemaComponent(dst, q, component, label))
+		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, dst, q, component))
 	}
 	if c.typeQNameKnown(q) {
-		return withSchemaCompileLocation(child, schemaTypeNameConflictError(label))
+		return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.formatName(q)))
 	}
-	return withSchemaCompileLocation(child, addSchemaComponent(dst, q, component, label))
+	return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, dst, q, component))
 }
 
-func (c *compiler) indexModelGroup(child *schemaNode, q QName, label string, component schemaComponent) error {
+func (c *compiler) indexModelGroup(child *schemaNode, q QName, component schemaComponent) error {
 	if _, err := topLevelGroupModel(child); err != nil {
 		return err
 	}
-	return withSchemaCompileLocation(child, addSchemaComponent(c.groupComponents, q, component, label))
+	return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.groupComponents, q, component))
 }
 
 func (c *compiler) indexNotation(ctx *schemaSetDocument, n *schemaNode, name string) error {
@@ -102,5 +100,5 @@ func (c *compiler) indexNotation(ctx *schemaSetDocument, n *schemaNode, name str
 	if err != nil {
 		return err
 	}
-	return withSchemaCompileLocation(n, addNotation(c.rt.Notations, q, c.rt.formatName(q)))
+	return withSchemaCompileLocation(n, addNotation(&c.rt.Names, c.rt.Notations, q))
 }

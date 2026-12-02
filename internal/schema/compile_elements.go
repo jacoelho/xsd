@@ -86,9 +86,8 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		}
 		return id, nil
 	}
-	label := c.rt.formatName(q)
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentElement, label)
+		return 0, schemaComponentMissingError(schemaComponentElement, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
