@@ -3,6 +3,7 @@ package tests_test
 import (
 	"go/ast"
 	"go/build"
+	"go/constant"
 	"go/importer"
 	"go/token"
 	"go/types"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // TestEveryDiagnosticCodeIsProducedBehindTheFacade fails when a constant of
@@ -35,12 +38,7 @@ func TestEveryDiagnosticCodeIsProducedBehindTheFacade(t *testing.T) {
 	if err != nil {
 		t.Fatalf("import %s: %v", catalog, err)
 	}
-	codes := map[string]string{}
-	for _, name := range catalogPackage.Scope().Names() {
-		if code, ok := diagnosticCodeConstant(catalogPackage.Scope().Lookup(name), catalog); ok {
-			codes[name] = code.Val().ExactString()
-		}
-	}
+	codes := diagnosticCodes(catalogPackage)
 	if len(codes) == 0 {
 		t.Fatalf("%s declares no Code constant", catalog)
 	}
@@ -74,11 +72,23 @@ func TestEveryDiagnosticCodeIsProducedBehindTheFacade(t *testing.T) {
 	}
 }
 
+// diagnosticCodes returns every constant of type xsderrors.Code that catalog,
+// the type-checked xsderrors package, declares, by name.
+func diagnosticCodes(catalog *types.Package) map[string]xsderrors.Code {
+	codes := map[string]xsderrors.Code{}
+	for _, name := range catalog.Scope().Names() {
+		if code, ok := diagnosticCodeConstant(catalog.Scope().Lookup(name), catalog.Path()); ok {
+			codes[name] = xsderrors.Code(constant.StringVal(code.Val()))
+		}
+	}
+	return codes
+}
+
 func diagnosticCodeConstant(obj types.Object, catalog string) (*types.Const, bool) {
-	constant, ok := obj.(*types.Const)
-	if !ok || constant.Pkg() == nil || constant.Pkg().Path() != catalog {
+	declared, ok := obj.(*types.Const)
+	if !ok || declared.Pkg() == nil || declared.Pkg().Path() != catalog {
 		return nil, false
 	}
-	named, ok := constant.Type().(*types.Named)
-	return constant, ok && named.Obj().Name() == "Code" && named.Obj().Pkg() == constant.Pkg()
+	named, ok := declared.Type().(*types.Named)
+	return declared, ok && named.Obj().Name() == "Code" && named.Obj().Pkg() == declared.Pkg()
 }

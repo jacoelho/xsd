@@ -3,6 +3,9 @@ package tests_test
 import (
 	"errors"
 	"fmt"
+	"go/importer"
+	"go/token"
+	"maps"
 	"slices"
 	"testing"
 
@@ -93,8 +96,8 @@ func TestExpectedFailurePreservesCorpusOutcomes(t *testing.T) {
 	}
 }
 
-func TestExpectedFailureAcceptsALimitOnlyAsTheDeclaredErrorCode(t *testing.T) {
-	for _, limit := range []struct {
+func TestExpectedFailureAcceptsAnInconclusiveCodeOnlyAsItsDeclaredErrorCode(t *testing.T) {
+	for _, failure := range []struct {
 		name string
 		err  error
 		code xsderrors.Code
@@ -105,16 +108,18 @@ func TestExpectedFailureAcceptsALimitOnlyAsTheDeclaredErrorCode(t *testing.T) {
 		{"read failure", xsderrors.Validation(xsderrors.CodeValidationRead, "read failed", errors.New("disk")), xsderrors.CodeValidationRead},
 		{"option error", xsderrors.Validation(xsderrors.CodeValidationOption, "bad option", nil), xsderrors.CodeValidationOption},
 		{"session misuse", xsderrors.Validation(xsderrors.CodeValidationSession, "session reused", nil), xsderrors.CodeValidationSession},
+		{"schema read failure at a reference", xsderrors.WithLocation("a.xsd", 1, 56, xsderrors.Schema(xsderrors.CodeSchemaRead, "read schema", errors.New("is a directory"))), xsderrors.CodeSchemaRead},
+		{"no schema source", xsderrors.Schema(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil), xsderrors.CodeSchemaNoSources},
 	} {
-		t.Run(limit.name, func(t *testing.T) {
-			if err := checkExpectedFailure(limit.err, string(limit.code)); err != nil {
-				t.Errorf("checkExpectedFailure(%v, %q) = %v, want nil", limit.err, limit.code, err)
+		t.Run(failure.name, func(t *testing.T) {
+			if err := checkExpectedFailure(failure.err, string(failure.code)); err != nil {
+				t.Errorf("checkExpectedFailure(%v, %q) = %v, want nil", failure.err, failure.code, err)
 			}
-			if err := checkExpectedFailure(limit.err, ""); err == nil {
-				t.Errorf("checkExpectedFailure(%v, \"\") accepted a limit no errorCode declares", limit.err)
+			if err := checkExpectedFailure(failure.err, ""); err == nil {
+				t.Errorf("checkExpectedFailure(%v, \"\") accepted a code no errorCode declares", failure.err)
 			}
-			if err := checkExpectedFailure(limit.err, string(xsderrors.CodeSchemaContentModel)); err == nil {
-				t.Errorf("checkExpectedFailure(%v, %q) accepted a limit as another code", limit.err, xsderrors.CodeSchemaContentModel)
+			if err := checkExpectedFailure(failure.err, string(xsderrors.CodeSchemaContentModel)); err == nil {
+				t.Errorf("checkExpectedFailure(%v, %q) accepted the failure as another code", failure.err, xsderrors.CodeSchemaContentModel)
 			}
 		})
 	}
@@ -142,22 +147,61 @@ func TestUpstreamInconclusivePinsNameEveryUncorrectedW3CPhase(t *testing.T) {
 }
 
 func TestInconclusiveCodesAreNoEvidenceOfInvalidity(t *testing.T) {
-	for code, want := range map[xsderrors.Code]bool{
-		xsderrors.CodeSchemaLimit:        true,
-		xsderrors.CodeValidationLimit:    true,
-		xsderrors.CodeValidationRead:     true,
-		xsderrors.CodeValidationOption:   true,
-		xsderrors.CodeValidationSession:  true,
-		xsderrors.CodeValidationXML:      false,
-		xsderrors.CodeValidationContent:  false,
-		xsderrors.CodeValidationIdentity: false,
-		xsderrors.CodeSchemaOccurrence:   false,
-		xsderrors.CodeSchemaXML:          false,
-		xsderrors.CodeUnsupportedDTD:     false,
-		xsderrors.CodeInternalInvariant:  false,
-	} {
+	t.Parallel()
+	want := map[xsderrors.Code]bool{
+		xsderrors.CodeSchemaLimit:       true,
+		xsderrors.CodeSchemaRead:        true,
+		xsderrors.CodeSchemaNoSources:   true,
+		xsderrors.CodeValidationLimit:   true,
+		xsderrors.CodeValidationRead:    true,
+		xsderrors.CodeValidationOption:  true,
+		xsderrors.CodeValidationSession: true,
+
+		xsderrors.CodeSchemaXML:              false,
+		xsderrors.CodeSchemaRoot:             false,
+		xsderrors.CodeSchemaDuplicate:        false,
+		xsderrors.CodeSchemaReference:        false,
+		xsderrors.CodeSchemaFacet:            false,
+		xsderrors.CodeSchemaOccurrence:       false,
+		xsderrors.CodeSchemaContentModel:     false,
+		xsderrors.CodeSchemaInvalidAttribute: false,
+		xsderrors.CodeSchemaIdentity:         false,
+		xsderrors.CodeUnsupportedDTD:         false,
+		xsderrors.CodeUnsupportedExternal:    false,
+		xsderrors.CodeUnsupportedEntity:      false,
+		xsderrors.CodeUnsupportedNonUTF8:     false,
+		xsderrors.CodeUnsupportedRedefine:    false,
+		xsderrors.CodeUnsupportedXMLVersion:  false,
+		xsderrors.CodeUnsupportedXSD11:       false,
+		xsderrors.CodeValidationXML:          false,
+		xsderrors.CodeValidationRoot:         false,
+		xsderrors.CodeValidationElement:      false,
+		xsderrors.CodeValidationAttribute:    false,
+		xsderrors.CodeValidationText:         false,
+		xsderrors.CodeValidationType:         false,
+		xsderrors.CodeValidationFacet:        false,
+		xsderrors.CodeValidationContent:      false,
+		xsderrors.CodeValidationNil:          false,
+		xsderrors.CodeValidationIdentity:     false,
+		xsderrors.CodeInternalInvariant:      false,
+	}
+	for code, want := range want {
 		if got := inconclusive(code); got != want {
 			t.Errorf("inconclusive(%s) = %t, want %t", code, got, want)
+		}
+	}
+
+	catalog, err := importer.ForCompiler(token.NewFileSet(), "source", nil).Import(module + "/xsderrors")
+	if err != nil {
+		t.Fatalf("import xsderrors: %v", err)
+	}
+	declared := diagnosticCodes(catalog)
+	if len(declared) == 0 {
+		t.Fatal("xsderrors declares no Code constant")
+	}
+	for _, name := range slices.Sorted(maps.Keys(declared)) {
+		if _, ok := want[declared[name]]; !ok {
+			t.Errorf("xsderrors.%s (%s) has no row stating whether it is evidence of invalidity", name, declared[name])
 		}
 	}
 }

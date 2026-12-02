@@ -271,10 +271,12 @@ returned by the Go runner. Use it for default-option diagnostic precedence,
 including malformed XML after an earlier schema error. It belongs to a phase
 expected invalid; the inventory does not load with one on a phase expected
 valid. A phase expected invalid that fails with an inconclusive code passes only when
-its `errorCode` declares that code: a limit, a read failure, an option error or
-session misuse is not evidence of the invalidity the phase expects.
-The Go runner reads the set from the `xsderrors` catalog; malformed XML stays
-evidence of invalidity. A W3C phase whose upstream expectation stands declares
+its `errorCode` declares that code: a limit, a read failure, a missing schema
+source, an option error or session misuse is not evidence of the invalidity the
+phase expects. For validation codes the Go runner reads the set from the
+`xsderrors` catalog, and malformed XML stays evidence of invalidity. The catalog
+gives schema codes no disposition, so the runner lists the schema refusals:
+`schema.limit`, `schema.read` and `schema.no_sources`. A W3C phase whose upstream expectation stands declares
 no inconclusive `errorCode`, since the refusal would stand in for a rejection
 the upstream case already owns; a refusal that replaces the upstream result is
 an `oracle.w3c` correction.
