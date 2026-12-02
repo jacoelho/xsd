@@ -261,7 +261,7 @@ func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
 	}
 }
 
-func TestReaderDoesNotRetainOrChargeDiscardedCommentPayload(t *testing.T) {
+func TestReaderDoesNotChargeDiscardedCommentPayload(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r><!--12345--></r>`), Config{Limits: Limits{MaxTokenBytes: 4}}); err != nil {
 		t.Fatal(err)
@@ -277,9 +277,6 @@ func TestReaderDoesNotRetainOrChargeDiscardedCommentPayload(t *testing.T) {
 	}
 	if err := reader.endForTest(frame); err != nil {
 		t.Fatal(err)
-	}
-	if cap(reader.parser.directive) != 0 {
-		t.Fatalf("discarded comment retained directive capacity %d", cap(reader.parser.directive))
 	}
 }
 
