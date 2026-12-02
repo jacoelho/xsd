@@ -7,7 +7,17 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// SchemaSource identifies a schema document passed to Compile.
+// SchemaSource identifies a schema document passed to Compile. Its name is the
+// document's identity. Names are compared after normalization (I-019 in
+// docs/spec/INTERPRETATIONS.md), so "dir/../s.xsd" and "s.xsd" name one
+// document. A document is compiled once however many sources and references
+// name it, and sources that serve different content under one name fail
+// compilation with [xsderrors.CodeSchemaReference]. An include or import
+// whose schemaLocation, resolved against the name of the document that holds
+// it, is the name of a source passed to Compile is satisfied by that source.
+//
+// The zero SchemaSource has no name. Compile rejects it, and any source whose
+// name is empty, with [xsderrors.CodeSchemaRead].
 type SchemaSource struct {
 	src source.Source
 }
@@ -51,18 +61,22 @@ func (f ResolverFunc) ResolveSchema(base, location string) (SchemaSource, error)
 
 // File returns a file schema source and resolves local schemaLocation refs. A
 // relative path is made absolute when File is called so its identity and
-// include base remain stable if the process working directory changes.
+// include base remain stable if the process working directory changes. The
+// source is named by that cleaned absolute path.
 func File(path string) SchemaSource {
 	return SchemaSource{src: source.File(path)}
 }
 
-// Bytes returns an in-memory schema source from data.
+// Bytes returns an in-memory schema source named name. It copies and hashes
+// data, so later changes to data do not reach the source, and a caller that
+// needs the same document more than once should keep the returned value
+// instead of calling Bytes again.
 func Bytes(name string, data []byte) SchemaSource {
 	return SchemaSource{src: source.Bytes(name, data)}
 }
 
-// Open returns a reusable schema source backed by open. The function must
-// return a new independent reader on every call. If open returns a non-nil
+// Open returns a reusable schema source named name and backed by open. The
+// function must return a new independent reader on every call. If open returns a non-nil
 // error, compilation ignores the reader without closing it; open must release
 // any resource it acquired before returning an error. Compilation reports the
 // error, except that for an include/import target an error matching only
