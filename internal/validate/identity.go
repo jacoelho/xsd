@@ -1,6 +1,8 @@
 package validate
 
 import (
+	"encoding/binary"
+	"math/bits"
 	"slices"
 	"sort"
 	"strings"
@@ -729,16 +731,23 @@ func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLi
 	return nil
 }
 
+// identityTupleKey returns the key of a row from the keys of its fields. Every
+// field key but the last is framed with its length. The rows of a table, and
+// the keyref rows resolved against it, have one field count, so two of them
+// share a key only when each field key is equal, whatever bytes it holds.
 func identityTupleKey(ctx startContext, fields []identityFieldValue, limits identityLimits) (string, error) {
 	textBytes := int64(0)
-	encodedBytes := int64(0)
+	encodedBytes := 0
+	last := len(fields) - 1
 	for i, field := range fields {
 		if i > 0 {
 			textBytes++
-			encodedBytes++
+		}
+		if i < last {
+			encodedBytes += uvarintLen(len(field.value))
 		}
 		textBytes += int64(field.textBytes)
-		encodedBytes += int64(len(field.value))
+		encodedBytes += len(field.value)
 	}
 	if err := checkIdentityTextBytes(ctx, textBytes, limits); err != nil {
 		return "", err
@@ -747,14 +756,20 @@ func identityTupleKey(ctx startContext, fields []identityFieldValue, limits iden
 		return fields[0].value, nil
 	}
 	var b strings.Builder
-	b.Grow(int(encodedBytes))
+	b.Grow(encodedBytes)
+	var frame [binary.MaxVarintLen64]byte
 	for i, field := range fields {
-		if i > 0 {
-			b.WriteByte('\x1f')
+		if i < last {
+			b.Write(frame[:binary.PutUvarint(frame[:], uint64(len(field.value)))])
 		}
 		b.WriteString(field.value)
 	}
 	return b.String(), nil
+}
+
+// uvarintLen returns the bytes binary.PutUvarint writes for n.
+func uvarintLen(n int) int {
+	return (bits.Len(uint(n)|1) + 6) / 7
 }
 
 func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pathSource, report func(error) error) error {
