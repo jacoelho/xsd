@@ -201,7 +201,7 @@ const (
 // At most 256 edges, all terms, and raw substitution entries are inspected.
 // valid distinguishes invalid metadata from a valid state with no alternatives.
 func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (result ContentExpectations, valid bool) {
-	if !state.HasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
+	if !state.hasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
 		return result, false
 	}
 	if purpose != ExpectedNextChild && purpose != MissingRequiredContent {

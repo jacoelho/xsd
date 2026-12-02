@@ -15,8 +15,8 @@ type ContentState struct {
 	present bool
 }
 
-// HasModel reports whether state references a compiled content model.
-func (st ContentState) HasModel() bool {
+// hasModel reports whether state references a compiled content model.
+func (st ContentState) hasModel() bool {
 	return st.present
 }
 
@@ -591,7 +591,7 @@ func (rt *Schema) contentFrameForModel(modelID contentModelID) (contentFrame, bo
 // marks its all-group term in scratch; any other outcome leaves both as they
 // were.
 func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *ContentScratch) (ContentMatchKind, ElementID) {
-	if !st.HasModel() || !validContentModelID(st.model, len(rt.program.CompiledModels)) {
+	if !st.hasModel() || !validContentModelID(st.model, len(rt.program.CompiledModels)) {
 		return ContentMatchInvalid, NoElement
 	}
 	model := &rt.program.CompiledModels[st.model]
@@ -618,7 +618,7 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 // CompleteContent reports whether a content state of the published schema may
 // end.
 func (rt *Schema) CompleteContent(st ContentState, scratch *ContentScratch) ContentCompletionStatus {
-	if !st.HasModel() {
+	if !st.hasModel() {
 		return ContentCompletionInvalid
 	}
 	if !validContentModelID(st.model, len(rt.program.CompiledModels)) {

@@ -16,7 +16,7 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 	if parent.Nilled {
 		return s.recoverableChildIssue(rn, line, col, nilledContentIssue(), start)
 	}
-	if issue := childContentPolicy(parent.Type, parent.SimpleContent, parent.Content, rn); issue.present() {
+	if issue := childContentPolicy(parent.Type, parent.SimpleContent); issue.present() {
 		return s.recoverableChildIssue(rn, line, col, issue, start)
 	}
 	scratch := s.contentScratch(parent)
@@ -131,7 +131,7 @@ func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
 }
 
 func (s *session) completeFrame(f *frame, line, col int) error {
-	if !contentCompletionRequired(f.Nilled, f.Type, f.Content) {
+	if !contentCompletionRequired(f.Nilled, f.Type) {
 		return nil
 	}
 	scratch := s.contentScratch(f)

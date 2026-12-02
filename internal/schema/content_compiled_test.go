@@ -36,7 +36,7 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 	if !ok {
 		t.Fatal("ElementFrame() failed for valid complex type without content model")
 	}
-	if read.Content.ContentState().HasModel() {
+	if read.Content.ContentState().hasModel() {
 		t.Fatalf("ElementFrame(no model) = %+v, want no model", read.Content)
 	}
 }
