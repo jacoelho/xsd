@@ -11,9 +11,6 @@ import "github.com/jacoelho/xsd/xsderrors"
 // published element IDs, without copying them, and copies the substitution
 // table over published element IDs while sharing its name index with build.
 func publishSchema(build *schemaBuild, work contentModelWork) (*Schema, error) {
-	if err := requireContentModelWork(work); err != nil {
-		return nil, untypedFailure(err)
-	}
 	published, err := sealSchemaProgram(build, work)
 	if err != nil {
 		return nil, untypedFailure(err)

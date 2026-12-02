@@ -52,7 +52,7 @@ func TestContentRestrictionSubstitutionNormalizationPreservesBuild(t *testing.T)
 						}
 						return nil
 					}
-					analysis := mustContentModelAnalysis(t, rt, work)
+					analysis := newContentModelAnalysis(rt, work)
 					if warm {
 						_ = restrictionModelSemantics(t, rt, analysis)
 					}
@@ -243,7 +243,7 @@ func assertRestrictionWorkFailureAllowsRetry(t *testing.T, rt *schemaBuild, base
 			}
 			return nil
 		}
-		analysis := mustContentModelAnalysis(t, rt, work)
+		analysis := newContentModelAnalysis(rt, work)
 		err := validateContentRestriction(rt, base, derived, work, analysis)
 		assertRestrictionBuildUnchanged(t, rt, before)
 		if err == nil {

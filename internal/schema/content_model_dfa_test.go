@@ -12,19 +12,6 @@ import (
 
 func unlimitedCompileContentModelWork(int) error { return nil }
 
-func mustContentModelAnalysis(
-	tb testing.TB,
-	rt *schemaBuild,
-	work contentModelWork,
-) *contentModelAnalysis {
-	tb.Helper()
-	analysis, err := newContentModelAnalysis(rt, work)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return analysis
-}
-
 func checkElementDeclarationsConsistent(rt *schemaBuild, model contentModelNode) error {
 	work := newWorkBudget(contentModelWorkBudget, 10_000)
 	checker := newElementDeclarationConsistencyChecker(rt, work.spend)
@@ -37,7 +24,7 @@ func TestCompileContentModelsBuildsWideDFA(t *testing.T) {
 
 	rt := compiledModelRuntimeFixture(t, modelChoice)
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+	analysis := newContentModelAnalysis(rt.build(), work.spend)
 	cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
 	model, err := cc.compileRootContentModel(0)
 	if err != nil {
@@ -73,7 +60,7 @@ func TestCompileContentModelExecutesNestedGroupsAsTheirFlatForm(t *testing.T) {
 
 		compile := func(id contentModelID) compiledModel {
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-			analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
 			model, err := cc.compileRootContentModel(id)
 			if err != nil {
@@ -131,7 +118,7 @@ func TestCompileContentModelExecutesReducedLaxAnyContentWithoutDFA(t *testing.T)
 				},
 			}
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-			analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
 			model, err := cc.compileRootContentModel(0)
 			if err != nil {
@@ -173,8 +160,8 @@ func TestCheckContentModelsUPARejectsChoiceOverlap(t *testing.T) {
 		},
 	}
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
-	err = newContentModelUPACheck(rt.build(), 1, &work, testDependencyWork(), analysis).checkModel(0, namedComplexTypeLabel(name))
+	analysis := newContentModelAnalysis(rt.build(), work.spend)
+	err = newContentModelUPACheck(rt.build(), 1, &work, analysis).checkModel(0, namedComplexTypeLabel(name))
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 }
 
@@ -206,8 +193,8 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 			t.Parallel()
 			rt := compiledModelFixture{models: tt.models}
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-			analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
-			err := newContentModelUPACheck(rt.build(), tt.visited, &work, testDependencyWork(), analysis).checkModel(0, namedComplexTypeLabel(QName{}))
+			analysis := newContentModelAnalysis(rt.build(), work.spend)
+			err := newContentModelUPACheck(rt.build(), tt.visited, &work, analysis).checkModel(0, namedComplexTypeLabel(QName{}))
 			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
@@ -301,7 +288,7 @@ func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T)
 			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Nillable: true},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isContentRestrictionMismatch(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want mismatch", err)
 	}
@@ -330,7 +317,7 @@ func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 			1: {memberName: 2},
 		},
 	}
-	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork)); err != nil {
+	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
 		t.Fatalf("runtime.ValidateContentRestriction() error = %v", err)
 	}
 }
@@ -354,7 +341,7 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "derived")},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isContentRestrictionMismatch(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want mismatch", err)
 	}
@@ -379,7 +366,7 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1   2   3")},
 		},
 	}
-	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork)); err != nil {
+	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
 		t.Fatalf("runtime.ValidateContentRestriction() error = %v", err)
 	}
 }
@@ -404,7 +391,7 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
-	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork)); err != nil {
+	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
 		t.Fatalf("runtime.ValidateContentRestriction() error = %v", err)
 	}
 }
@@ -437,7 +424,7 @@ func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 			1: {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isContentRestrictionMismatch(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want mismatch", err)
 	}
@@ -456,7 +443,7 @@ func TestValidateContentRestrictionMissingModelIsInternalInvariant(t *testing.T)
 			},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isBuildDefect(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want invariant", err)
 	}

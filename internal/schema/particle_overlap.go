@@ -51,10 +51,7 @@ type particleAcceptedNames struct {
 }
 
 // newContentModelAnalysis creates a reusable bounded analysis context.
-func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) (*contentModelAnalysis, error) {
-	if err := requireContentModelWork(work); err != nil {
-		return nil, err
-	}
+func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) *contentModelAnalysis {
 	return &contentModelAnalysis{
 		rt:        rt,
 		work:      work,
@@ -67,7 +64,7 @@ func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) (*contentMo
 		continuations:     make(map[contentModelID][]contentParticle),
 		continuationPath:  make(map[contentModelID]bool),
 		continuationIndex: make(map[contentParticle]struct{}),
-	}, nil
+	}
 }
 
 // ModelEmptiable reports whether a model accepts an empty sequence, charging

@@ -345,8 +345,6 @@ func validateModelGroupChildAtNode(n *schemaNode, parent modelKind, child modelC
 	return withSchemaCompileLocation(n, validateModelGroupChildAdmission(parent, child))
 }
 
-// particleOccurrence returns the occurrence the start tag of the particle n
-// admitted.
 // modelGroupRefOccurrence returns the occurrence admission of the model group
 // reference n.
 func modelGroupRefOccurrence(n *schemaNode) (*occurrenceAdmission, error) {
@@ -368,6 +366,8 @@ func modelGroupRefReferencesNothing(n *schemaNode) (bool, error) {
 	return nothing, withSchemaCompileLocation(n, err)
 }
 
+// particleOccurrence returns the occurrence the start tag of the particle n
+// admitted.
 func particleOccurrence(n *schemaNode) (occurrence, error) {
 	source := n.semantic.particle()
 	if source == nil {
@@ -507,7 +507,7 @@ func (c *compiler) compileContentModel(cc *contentModelCompiler, projection root
 }
 
 func (c *compiler) checkCompiledModelsUPA(reached []reachedModel) error {
-	upa := newContentModelUPACheck(&c.rt, len(c.rt.Models), &c.contentWork, &c.dependencyWork, c.contentAnalysis)
+	upa := newContentModelUPACheck(&c.rt, len(c.rt.Models), &c.contentWork, c.contentAnalysis)
 	for _, r := range reached {
 		if err := c.checkModelUPA(upa, r); err != nil {
 			return err

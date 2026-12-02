@@ -422,11 +422,8 @@ func TestContentRestrictionHonorsWorkBudget(t *testing.T) {
 		}
 		return nil
 	}
-	analysis, err := newContentModelAnalysis(rt.build(), work)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = validateContentRestriction(rt.build(), 0, 1, work, analysis)
+	analysis := newContentModelAnalysis(rt.build(), work)
+	err := validateContentRestriction(rt.build(), 0, 1, work, analysis)
 	if !errors.Is(err, budgetExceeded) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want budget error", err)
 	}
@@ -458,13 +455,10 @@ func TestContentRestrictionChargesTypeDerivation(t *testing.T) {
 		remaining -= steps
 		return nil
 	}
-	analysis, err := newContentModelAnalysis(rt.build(), work)
-	if err != nil {
-		t.Fatal(err)
-	}
+	analysis := newContentModelAnalysis(rt.build(), work)
 	validator := newContentRestrictionValidator(rt.build(), work, analysis)
 	one := occurrence{Min: 1, Max: 1}
-	err = validator.validateParticleRestrictsElement(elementParticle(0, one), elementParticle(1, one))
+	err := validator.validateParticleRestrictsElement(elementParticle(0, one), elementParticle(1, one))
 	if !errors.Is(err, budgetExceeded) {
 		t.Fatalf("validateParticleRestrictsElement() error = %v, want budget error", err)
 	}

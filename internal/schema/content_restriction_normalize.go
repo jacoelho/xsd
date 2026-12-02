@@ -24,10 +24,7 @@ func (v contentRestrictionValidator) compareNormalizedRestriction(base, derived 
 	}
 	comparison := v
 	if len(n.models.added) != 0 {
-		analysis, err := newContentModelAnalysis(v.rt, v.spend)
-		if err != nil {
-			return err
-		}
+		analysis := newContentModelAnalysis(v.rt, v.spend)
 		analysis.models = &restrictionModelView{original: n.models.original, added: n.models.added}
 		comparison.analysis = analysis
 		comparison.wildcards = make(map[contentModelID]bool)

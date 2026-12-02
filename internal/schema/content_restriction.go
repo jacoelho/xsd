@@ -54,9 +54,6 @@ func validateContentRestriction(
 	work contentModelWork,
 	analysis *contentModelAnalysis,
 ) error {
-	if err := requireContentModelWork(work); err != nil {
-		return err
-	}
 	validator := newContentRestrictionValidator(rt, work, analysis)
 	err := validator.validateContentRestriction(baseID, derivedID)
 	return validator.finish(err)

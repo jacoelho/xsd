@@ -308,10 +308,7 @@ func newCompiler(limits Limits) (*compiler, error) {
 		return nil, err
 	}
 	c.dependencyWork = newWorkBudget(dependencyWorkBudget, limits.MaxSchemaDependencySteps)
-	c.contentAnalysis, err = newContentModelAnalysis(&c.rt, c.contentWork.spend)
-	if err != nil {
-		return nil, err
-	}
+	c.contentAnalysis = newContentModelAnalysis(&c.rt, c.contentWork.spend)
 	return c, nil
 }
 

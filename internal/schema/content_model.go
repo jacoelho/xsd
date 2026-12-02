@@ -226,9 +226,6 @@ type contentModelGraphFrame struct {
 // models form an acyclic graph. It enters every model once and reads its
 // particles through chargedParticles.
 func validateContentModelTable(models []contentModelNode, limits contentModelRefLimits, work contentModelWork) error {
-	if err := requireContentModelWork(work); err != nil {
-		return auditError("", err)
-	}
 	audit := contentModelTableAudit{
 		models: models,
 		work:   work,
@@ -310,13 +307,6 @@ func (a *contentModelTableAudit) advance() error {
 	case contentModelGraphChecking:
 		return xsderrors.InternalInvariant("content model graph contains cycle", nil)
 	case contentModelGraphChecked:
-	}
-	return nil
-}
-
-func requireContentModelWork(work contentModelWork) error {
-	if work == nil {
-		return newBuildDefect("content-model work budget is required")
 	}
 	return nil
 }

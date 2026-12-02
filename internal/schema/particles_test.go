@@ -21,10 +21,7 @@ func TestContentModelAnalysisBoundsAndMemoizesFacts(t *testing.T) {
 		spent += steps
 		return nil
 	}
-	analysis, err := newContentModelAnalysis(rt.build(), work)
-	if err != nil {
-		t.Fatal(err)
-	}
+	analysis := newContentModelAnalysis(rt.build(), work)
 	if emptiable, err := analysis.ModelEmptiable(0); err != nil || !emptiable {
 		t.Fatalf("ModelEmptiable() = %v, %v; want true, nil", emptiable, err)
 	}
@@ -60,9 +57,6 @@ func TestContentModelAnalysisBoundsAndMemoizesFacts(t *testing.T) {
 	}
 	if _, err := analysis.ModelEmptiable(99); err == nil {
 		t.Fatal("ModelEmptiable() accepted a missing model")
-	}
-	if _, err := newContentModelAnalysis(rt.build(), nil); err == nil {
-		t.Fatal("NewContentModelAnalysis() accepted nil work budget")
 	}
 }
 

@@ -147,19 +147,13 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 			return err
 		}(),
 		"emptiability of an optional particle": func() error {
-			analysis, err := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
-			if err != nil {
-				return err
-			}
-			_, err = analysis.ParticleEmptiable(contentParticle{Kind: particleKind(200)})
+			analysis := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
+			_, err := analysis.ParticleEmptiable(contentParticle{Kind: particleKind(200)})
 			return err
 		}(),
 		"emptiability of an optional model": func() error {
-			analysis, err := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
-			if err != nil {
-				return err
-			}
-			_, err = analysis.modelEmptiableValue(contentModelNode{Kind: modelKind(200)})
+			analysis := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
+			_, err := analysis.modelEmptiableValue(contentModelNode{Kind: modelKind(200)})
 			return err
 		}(),
 	} {

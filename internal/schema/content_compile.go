@@ -163,7 +163,8 @@ func (c *contentModelCompiler) compileRootContentModel(id contentModelID) (compi
 // root's verdict and the work of its own traversal are never shared across
 // roots. The analysis facts it reads, such as emptiability and continuation
 // sets, are computed once per model and charged to the root that first reads
-// them.
+// them. Its compiler builds no table, so it holds neither a retained budget
+// nor a state limit.
 type contentModelUPACheck struct {
 	seen     []uint64
 	compiler contentModelCompiler
@@ -173,11 +174,10 @@ func newContentModelUPACheck(
 	rt *schemaBuild,
 	count int,
 	work *workBudget,
-	retained *workBudget,
 	analysis *contentModelAnalysis,
 ) *contentModelUPACheck {
 	return &contentModelUPACheck{
-		compiler: newContentModelCompiler(rt, 0, work, retained, analysis),
+		compiler: contentModelCompiler{rt: rt, work: work, analysis: analysis},
 		seen:     make([]uint64, count),
 	}
 }

@@ -25,7 +25,7 @@ func TestCompileRootContentModelChargesItsRecordRowsEdgesAndTerms(t *testing.T) 
 			compiles := func(limit int) bool {
 				work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 				retained := newWorkBudget(dependencyWorkBudget, limit)
-				analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
 				_, err := cc.compileRootContentModel(0)
 				if err == nil {
@@ -63,7 +63,7 @@ func TestCompileRootContentModelChargesOnlyAutomatonTablesWhenDirectCompilationD
 			compile := func(limit int) (compiledModel, error) {
 				work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 				retained := newWorkBudget(dependencyWorkBudget, limit)
-				analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
 				return cc.compileRootContentModel(0)
 			}
@@ -102,7 +102,7 @@ func TestCompileDirectModelDeclinesWithinThreeStepsPerParticleAndNoRetainedSteps
 	work := newWorkBudget(contentModelWorkBudget, 3*len(particles))
 	retained := newWorkBudget(dependencyWorkBudget, 0)
 	analysisWork := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	analysis := mustContentModelAnalysis(t, build, analysisWork.spend)
+	analysis := newContentModelAnalysis(build, analysisWork.spend)
 	cc := newContentModelCompiler(build, 32, &work, &retained, analysis)
 	_, ok, err := cc.compileDirectModel(build.Models[0])
 	if err != nil || ok {
@@ -130,7 +130,7 @@ func TestDirectBuildRejectsWhatItsAdmissionDidNotCount(t *testing.T) {
 			build := rt.build()
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			retained := newWorkBudget(dependencyWorkBudget, 1_000_000)
-			analysis := mustContentModelAnalysis(t, build, work.spend)
+			analysis := newContentModelAnalysis(build, work.spend)
 			cc := newContentModelCompiler(build, 32, &work, &retained, analysis)
 			walk := cc
 			walkBudget := newWorkBudget(contentModelWorkBudget, test.walkSteps)
@@ -173,8 +173,8 @@ func TestCheckContentModelsUPAChargesSharedModelForEachRoot(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			work := newWorkBudget(contentModelWorkBudget, tt.limit)
-			analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
-			upa := newContentModelUPACheck(rt.build(), 4, &work, testDependencyWork(), analysis)
+			analysis := newContentModelAnalysis(rt.build(), work.spend)
+			upa := newContentModelUPACheck(rt.build(), 4, &work, analysis)
 			var err error
 			for id := range contentModelID(4) {
 				if err = upa.checkModel(id, namedComplexTypeLabel(QName{})); err != nil {
@@ -196,8 +196,8 @@ func checkUPAWithin(t *testing.T, models map[contentModelID]contentModelNode, ro
 	t.Helper()
 	rt := compiledModelFixture{models: models}
 	work := newWorkBudget(contentModelWorkBudget, limit)
-	analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
-	upa := newContentModelUPACheck(rt.build(), len(models), &work, testDependencyWork(), analysis)
+	analysis := newContentModelAnalysis(rt.build(), work.spend)
+	upa := newContentModelUPACheck(rt.build(), len(models), &work, analysis)
 	for _, id := range roots {
 		if err := upa.checkModel(id, namedComplexTypeLabel(QName{})); err != nil {
 			return work.limit - work.remaining, err
@@ -277,7 +277,7 @@ func wildcardOverlapPassWithin(t *testing.T, models map[contentModelID]contentMo
 	t.Helper()
 	rt := compiledModelFixture{models: models}
 	work := newWorkBudget(contentModelWorkBudget, limit)
-	analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+	analysis := newContentModelAnalysis(rt.build(), work.spend)
 	c := newContentModelCompiler(rt.build(), 0, &work, testDependencyWork(), analysis)
 	overlap, err := c.sequenceHasWildcardEquivalentOverlap(models[0])
 	if overlap {
