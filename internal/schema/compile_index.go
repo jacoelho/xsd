@@ -88,6 +88,30 @@ func (c *compiler) indexType(child *schemaNode, q QName, component schemaCompone
 	return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, dst, q, component))
 }
 
+func (c *compiler) typeQNameKnown(q QName) bool {
+	return c.simpleTypeQNameKnown(q) || c.complexTypeQNameKnown(q)
+}
+
+func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
+	return c.rt.Names.Namespace(q.namespace) != vocab.XSDNamespaceURI
+}
+
+func (c *compiler) simpleTypeQNameKnown(q QName) bool {
+	if c.rt.GlobalTypes[q].isSimple() {
+		return true
+	}
+	_, ok := c.simpleComponents[q]
+	return ok
+}
+
+func (c *compiler) complexTypeQNameKnown(q QName) bool {
+	if c.rt.GlobalTypes[q].IsComplex() {
+		return true
+	}
+	_, ok := c.complexComponents[q]
+	return ok
+}
+
 func (c *compiler) indexModelGroup(child *schemaNode, q QName, component schemaComponent) error {
 	if _, err := topLevelGroupModel(child); err != nil {
 		return err
