@@ -2243,6 +2243,12 @@ graph preserves these ownership rules:
 - Rejecting relative namespace names, and keeping lexical `xmlns` sentinels
   after expansion, were rejected; expanded declarations use the reserved XMLNS
   URI, which ordinary bindings cannot claim.
+- Storing the expanded element name in the start token at admission, so that
+  `Reader.StartLocation` reads it instead of resolving the lexical name
+  again, was rejected: `Reader.StartLocation`, which locates a failure, would
+  be its only reader, and every element start would pay the store. The timed
+  loops of the namespace admission benchmarks, which admit the same start
+  element again, would also have to restore its name.
 - Charging the text of a comment or a processing instruction to the token
   limit was rejected: the reader holds none of it, so a limit defined by held
   bytes refused a schema or a formatter input for a long comment, while
