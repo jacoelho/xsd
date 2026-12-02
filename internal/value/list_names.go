@@ -14,9 +14,9 @@ import (
 // namespaces alike, so the numbers keep two lists equal exactly when their
 // items are. The empty namespace name has no number.
 //
-// A lookup reads the bytes of the name, work of the order parseNameAtomic
-// spends revalidating it for every item. first serves a list of one namespace
-// without the map.
+// first serves a list of one namespace without the map. A lookup compares or
+// hashes the name, so it reads the name's bytes unless the resolver returned
+// the string first holds.
 type listNamespaces struct {
 	rest  map[string]uint32
 	first string

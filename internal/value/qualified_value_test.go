@@ -160,7 +160,6 @@ func TestProgramQualifiedResolverAdmission(t *testing.T) {
 		want     string
 	}{
 		{"unresolved", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) { return validName, false }}, "unresolved QName"},
-		{"invalid namespace UTF-8", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "\xff", Local: "item"}, true }}, "unresolved QName"},
 		{"invalid local UTF-8", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "\xff"}, true }}, "unresolved QName"},
 		{"invalid local NCName", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "a:b"}, true }}, "unresolved QName"},
 		{"missing declaration resolver", BuiltinNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }}, "undeclared notation"},
@@ -180,5 +179,22 @@ func TestProgramQualifiedResolverAdmission(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestProgramDoesNotValidateTheNamespaceNameAResolverReturns(t *testing.T) {
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := Resolver{QName: func(string) (ExpandedName, bool) {
+		return ExpandedName{Namespace: "urn:\xff", Local: "item"}, true
+	}}
+	for _, api := range qualifiedValueAPIs(p) {
+		for _, needs := range []Needs{0, NeedCanonical | NeedIdentity} {
+			if _, err := api.validate(BuiltinQName, "p:item", resolver, needs, 16<<20); err != nil {
+				t.Fatalf("%s needs %d = %v, want the name accepted", api.name, needs, err)
+			}
+		}
 	}
 }

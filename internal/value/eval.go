@@ -1557,7 +1557,7 @@ func parseNameAtomic(out *ExpandedName, kind primitiveKind, normalized string, r
 		name = ExpandedName{Local: normalized}
 	} else {
 		resolved, ok := resolver.QName(normalized)
-		if !ok || !utf8.ValidString(resolved.Namespace) || !lex.IsNCName(resolved.Local) {
+		if !ok || !lex.IsNCName(resolved.Local) {
 			return qnameFailure(normalized)
 		}
 		name = resolved

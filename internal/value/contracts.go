@@ -191,7 +191,8 @@ func appendExpandedNameEnumerationKey(b []byte, n ExpandedName) []byte {
 
 // QNameResolver resolves one lexical QName into an expanded name. The boolean
 // reports whether the lexical value was resolved in the active namespace
-// context.
+// context. The namespace name is the resolver's to vouch for: it is one an XML
+// reader decoded, and value does not validate it.
 type QNameResolver func(string) (ExpandedName, bool)
 
 // Resolver supplies the context-sensitive QName and NOTATION decisions that
