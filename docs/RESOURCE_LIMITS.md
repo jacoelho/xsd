@@ -300,7 +300,11 @@ is charged 96 bytes, the longer of its lexical and canonical text, and its
 equality key; the key of a string, anyURI or base64Binary literal is its
 canonical text, charged once more, and any other key is an encoding of the
 value of about the size of its canonical text. A bound is charged its
-compiled record, 464 bytes on 64-bit platforms, and twice its text. A
+compiled record, 464 bytes on 64-bit platforms, and twice its text. A pattern
+facet is charged the references its type holds, 24 bytes for each group of
+alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
+pattern's own bytes are charged to `MaxSchemaPatternRetainedBytes`, once for
+each distinct pattern text. A
 compiled schema keeps the key and the canonical text of an enumeration
 literal and an index entry when its type declares eight or more. While a list
 literal is admitted it allocates its canonical text, a canonical string for

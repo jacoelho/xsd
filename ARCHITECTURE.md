@@ -596,7 +596,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   the enumerations that apply builds none
   ([RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md), Validation). The charge for a literal is
   96 bytes, its text and its key; the charge for a bound is its compiled
-  record and twice its text.
+  record and twice its text; the charge for a pattern facet is the references
+  the type holds, a group header and a pointer for each pattern, and never the
+  pattern's own bytes, which `internal/schema` charges to
+  `MaxSchemaPatternRetainedBytes`.
   One order and one equality relate two values of a primitive wherever they
   are related: an instance value against a bound, enumeration, fixed values
   and identity constraints, and a literal in restriction derivation. The order

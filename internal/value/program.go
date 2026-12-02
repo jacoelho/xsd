@@ -663,9 +663,9 @@ func userTypeIndex(id TypeID, n int) (int, bool) {
 // union members, its own or those a restriction copies from its base.
 func typeSpecStorage(spec TypeSpec, members int) (uint64, bool) {
 	// This is a conservative admission estimate for copied source metadata and
-	// the immutable facet records produced by SealKeeping. It charges pattern
-	// and bound text twice because both source and sealed records may retain
-	// them during construction.
+	// the immutable facet records produced by SealKeeping. It charges bound
+	// text twice because both source and sealed records may retain it during
+	// construction.
 	estimate := storageEstimate{total: typeStorageBase}
 	//nolint:gosec // members is a slice length and never negative
 	if !estimate.addCount(uint64(members), 4) {
@@ -744,21 +744,12 @@ func (e *storageEstimate) addLiterals(literals []EnumerationLiteral) bool {
 	return true
 }
 
+// addPatterns charges what a type keeps of its pattern groups: the group
+// headers and one reference a pattern (clonePatterns). A compiled pattern's
+// own bytes belong to whoever compiled it and are not charged here.
 func (e *storageEstimate) addPatterns(groups [][]*Pattern) bool {
 	for _, group := range groups {
-		if !e.addPatternGroup(group) {
-			return false
-		}
-	}
-	return true
-}
-
-func (e *storageEstimate) addPatternGroup(group []*Pattern) bool {
-	if !e.add(16) || !e.addCount(uint64(len(group)), 8) {
-		return false
-	}
-	for _, pattern := range group {
-		if !e.add(32) || !e.addCount(uint64(len(pattern.Source())), 2) {
+		if !e.add(patternGroupHeaderBytes) || !e.addCount(uint64(len(group)), patternReferenceBytes) {
 			return false
 		}
 	}
@@ -1029,6 +1020,7 @@ func concatExact[T any](base, own []T) []T {
 const (
 	boundValueBytes         = uint64(unsafe.Sizeof(boundValue{}))
 	patternGroupHeaderBytes = uint64(unsafe.Sizeof([]*Pattern(nil)))
+	patternReferenceBytes   = uint64(unsafe.Sizeof((*Pattern)(nil)))
 )
 
 // inheritedFacetStorage returns the storage that mergeFacetPrograms retains
