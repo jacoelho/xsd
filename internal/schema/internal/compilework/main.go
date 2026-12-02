@@ -4,8 +4,9 @@
 // TestAttributeDerivationDoesWorkInProportionToChargedSteps,
 // TestTypesSharingAnAttributeGroupReadItsSetOnce,
 // TestInheritingTypesDoNotReadTheInheritedDefault,
-// TestRestrictionsOfAUnionDoNotReadItsMembers and
-// TestAUnionReadsTheMembersItsMembersShareOnce, which read the statements
+// TestRestrictionsOfAUnionDoNotReadItsMembers,
+// TestAUnionReadsTheMembersItsMembersShareOnce and
+// TestUnionMemberSetWorkGrowsWithTheUnions, which read the statements
 // one default-options compilation executes.
 //
 // Usage:

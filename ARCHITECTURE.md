@@ -54,7 +54,7 @@ The package graph follows capability ownership:
 | `internal/lex`, `internal/vocab`, `internal/uriref`, `xsderrors` | Shared lexical facts, vocabulary, URI-reference semantics, and structured errors |
 | `internal/valuebench` | Value-program benchmarks over the `internal/value` and `internal/xsdregex` interfaces, in a package of their own so that they compile only against the interface other packages consume; test files only |
 | `internal/corpus` | Conformance corpus file layout and grammar for tests and tools: inventory shards, observation rows and profile; read through `fs.FS` by `LoadInventory` and `LoadObservations` and formatted by `FormatRows` and `FormatProfile`; imported by no library package |
-| `internal/schema/internal/compilework` | Test-only command that compiles one schema with `schema.Compile` and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `internal/schema/content_model_compile_work_external_test.go`, `internal/schema/attribute_derivation_work_external_test.go`, `internal/schema/shared_attribute_group_work_external_test.go`, `internal/schema/inherited_value_constraint_work_external_test.go` and `internal/schema/union_restriction_work_external_test.go`. No package imports it, and the module-wide guards read it as test code: it is no library file, and its use of an internal export is a test use |
+| `internal/schema/internal/compilework` | Test-only command that compiles one schema with `schema.Compile` and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `internal/schema/content_model_compile_work_external_test.go`, `internal/schema/attribute_derivation_work_external_test.go`, `internal/schema/shared_attribute_group_work_external_test.go`, `internal/schema/inherited_value_constraint_work_external_test.go`, `internal/schema/union_restriction_work_external_test.go` and `internal/schema/union_member_set_work_external_test.go`. No package imports it, and the module-wide guards read it as test code: it is no library file, and its use of an internal export is a test use |
 | Root `xsd` | Sources, options, engines, and sessions delegated to their owners |
 | CLI, WASM, browser, and local web adapters | Wire translation, product composition, and process lifecycle |
 
@@ -1638,6 +1638,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/facet_storage_test.go` | The storage a builder charges covers the facet entries its types retain, and the bounds and the pattern groups of a restriction chain cost storage linear in its depth: 200 steps that each declare a bound or a pattern group, over a builtin or over a union of 1,000 members, complete under 1,500 bytes a step |
 | `internal/value/union_restriction_work_test.go` | Completing and sealing a restriction of a union reads none of the union's members: 20,000 restrictions of a union of 200,000 members complete and seal within one second, where reading the members takes over thirty |
 | `internal/schema/union_restriction_work_external_test.go` with `internal/schema/internal/compilework` | A restriction of a union executes no statement of `internal/schema` for the union's members: the statements two added restrictions execute, with a facet and without one, may grow by at most 1.5 when the union grows from 64 to 4096 members. `TestAUnionReadsTheMembersItsMembersShareOnce` holds the same bound where one other union names every restriction, each without a facet and restricting the union or the restriction before it: that union reads the shared members once. Both have the measurement limits of the content-model row above |
+| `internal/schema/union_member_set_work_external_test.go` with `internal/schema/internal/compilework` | Publication finds the member set of a union without reading the sets of the other unions: the statements 8,000 added unions of distinct four-member sets execute are at most 2.3 times those of 4,000 added unions, where a search that compares every pair of sets gives 3.4. It has the measurement limits of the content-model row above |
 | `internal/schema/union_restriction_external_test.go`, `internal/schema/value_storage_limit_external_test.go` and `internal/schema/schema_compile_external_test.go` | A restriction of a union costs no storage, allocation or member entry that grows with the union: a chain of 1,000 restrictions of a union of 20,000 members compiles under a value storage budget of 53 MB, where a copy of the members for each step takes 80 MB; 512 restrictions of a union of 12,000 members allocate at most 16 KiB each, where a copy takes 47 KiB more; `MaxSimpleUnionMemberEntries` admits a union of two members and two restrictions of it at 2 and refuses it at 1; a union that names restrictions of a union, the union itself and an anonymous restriction of it holds and counts the shared members once (`TestUnionHoldsTheMembersOfARestrictedUnionOnce`); and a union spends one step of `MaxSchemaDependencySteps` for each restriction between a member type without facets and the union whose members it shares, and none for a restriction with a facet (`TestUnionSpendsADependencyStepForEachRestrictionBetweenAMemberAndItsUnion`) |
 | `internal/value/restriction_chain_contract_test.go` | A type that keeps only the nearest bounds of its restriction chain decides as the whole chain does: on generated chains of every ordered builtin, with inclusive, exclusive and fixed bounds, a step is accepted exactly when it restricts the builtin and, alone, each bound an earlier step declared, and a value is accepted exactly when each declared bound alone accepts it |
 | `internal/schema/derivation_reference_test.go` | On generated simple and complex type graphs (restriction and list chains, unions with and without facets, complex extension and restriction, simple-content extension, block masks), the compile-time walk `deriveTypeMask`, the published derivation index and `substitutionTypeBlocks` agree for every pair with a reference walk of Type Derivation OK and Substitution Group OK (Transitive) clause 2.3; cyclic graphs are outside it |
@@ -2968,6 +2969,23 @@ condition on a job or step and no path filter on a trigger.
   of positions (`unionMemberPositions`). Rejected: lending each compiling
   union a set from a free list, because a chain of unions that each name the
   next holds every set at once and reuses none.
+- Publication finds the unions of one member set in a map keyed by the
+  set's member IDs in ascending order (`shareEqualUnionMemberSets`), so no
+  code of the schema compares two sets and the work for a union does not
+  depend on the sets of the others. The map and one key for each distinct
+  set live until the lists are placed; a schema with one union allocates
+  neither. Rejected: sorting the unions by a hash of their members and
+  comparing those of one hash, because the hash was a sum without a key: a
+  schema author chooses type IDs by naming types, a generalized-birthday
+  search gave 66,890 sets of 16 members with one hash, and K such unions
+  cost K(K-1)/2 comparisons that no limit charged. Rejected: keying that
+  hash with a random seed, because the comparison of every pair stays and
+  publication would draw randomness. Rejected: ordering every union's list
+  and sorting the lists, because the lists of equal sets would all exist at
+  once, four bytes for each member of every union, where 200 unions that
+  name one union of 1,000 members need one list. Rejected: a trie of member
+  IDs, because its edges need a map entry for each member of each distinct
+  set, which is more than one key for each set.
 - A session-held check that reuses the previous name's namespace lookup was
   rejected: the namespace lookup is about 2% of streaming CPU, the check gave
   no significant change on `BenchmarkLargeStreamingValidation/memory`

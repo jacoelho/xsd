@@ -2,6 +2,7 @@ package schema
 
 import (
 	"cmp"
+	"encoding/binary"
 	"fmt"
 	"math"
 	"slices"
@@ -197,30 +198,25 @@ func (l unionMemberLists) of(typ SimpleTypeID) []uint32 {
 }
 
 // newUnionMemberLists returns nil when no type of the graph has a member a
-// derivation can pass through, and otherwise one allocation that holds each
-// distinct member set once and room to order the longest. It works in
-// storage the forest no longer needs: keys, a word for each type, and
-// forest.order, which holds the pre-order again when it returns a list.
-func newUnionMemberLists(forest derivationForest, keys []int, simpleType simpleDerivationOf) (unionMemberLists, error) {
+// derivation can pass through, and otherwise one allocation that holds the
+// list of each distinct member set once and room to order the longest. It
+// works in storage the forest no longer needs: sameAs, a word for each type,
+// and forest.order, which holds the pre-order again when it returns a list.
+func newUnionMemberLists(forest derivationForest, sameAs []int, simpleType simpleDerivationOf) (unionMemberLists, error) {
 	count := len(forest.in)
-	owned, err := collectUnionMemberOwners(forest.order[:0], keys, count, simpleType)
+	owned, err := collectUnionMemberOwners(forest.order[:0], count, simpleType)
 	if err != nil || len(owned.ids) == 0 {
 		return nil, err
 	}
-	if int64(count)*2+int64(owned.members)+int64(owned.longest) > math.MaxUint32 {
-		return nil, errSimpleDerivationTypeInvalid
-	}
-	owners := owned.ids
-	// Equal keys are adjacent, so only the lists of one key are compared.
-	slices.SortFunc(owners, func(a, b int) int {
-		return cmp.Or(cmp.Compare(keys[a], keys[b]), cmp.Compare(a, b))
-	})
-	distinct, err := distinctUnionMemberCount(owners, keys, simpleType)
+	distinct, err := shareEqualUnionMemberSets(owned, sameAs, simpleType)
 	if err != nil {
 		return nil, err
 	}
+	if int64(count)*2+int64(distinct)+int64(owned.longest) > math.MaxUint32 {
+		return nil, errSimpleDerivationTypeInvalid
+	}
 	lists := make(unionMemberLists, 2*count, 2*count+distinct+owned.longest)
-	if lists, err = placeUnionMembers(lists, owners, keys, forest, simpleType); err != nil {
+	if lists, err = placeUnionMembers(lists, owned.ids, sameAs, forest, simpleType); err != nil {
 		return nil, err
 	}
 	for id, in := range forest.in {
@@ -248,18 +244,35 @@ func shareRestrictedUnionMembers(lists unionMemberLists, preorder []int, simpleT
 	return nil
 }
 
-// unionMemberOwners names the types that have a member list of their own,
-// which excludes a restriction that shares the list of its base.
-type unionMemberOwners struct {
-	ids []int
-	// members counts the members of every list, and longest those of the
-	// longest.
-	members, longest int
+// placeUnionMembers orders at the end of lists the members of each owner that
+// sameAs gives no earlier owner, and gives every other owner the bounds of
+// that earlier one. owners is in ID order.
+func placeUnionMembers(lists unionMemberLists, owners, sameAs []int, forest derivationForest, simpleType simpleDerivationOf) (unionMemberLists, error) {
+	for _, id := range owners {
+		if first := sameAs[id]; first != id {
+			lists[2*id], lists[2*id+1] = lists[2*first], lists[2*first+1]
+			continue
+		}
+		start := len(lists)
+		var err error
+		if lists, err = appendOrderedUnionMembers(lists, SimpleTypeID(id), forest, simpleType); err != nil { //nolint:gosec // owners holds the indexes of simple types.
+			return nil, err
+		}
+		lists[2*id], lists[2*id+1] = uint32(start), uint32(len(lists)) //nolint:gosec // The bounds and members of every list fit uint32, as checked before the allocation.
+	}
+	return lists, nil
 }
 
-// collectUnionMemberOwners appends the owners to ids and stores the key of
-// each in keys.
-func collectUnionMemberOwners(ids, keys []int, count int, simpleType simpleDerivationOf) (unionMemberOwners, error) {
+// unionMemberOwners names, in ID order, the types that have a member list of
+// their own, which excludes a restriction that shares the list of its base.
+type unionMemberOwners struct {
+	ids []int
+	// longest counts the members of the longest list.
+	longest int
+}
+
+// collectUnionMemberOwners appends the owners to ids.
+func collectUnionMemberOwners(ids []int, count int, simpleType simpleDerivationOf) (unionMemberOwners, error) {
 	owned := unionMemberOwners{ids: ids}
 	for id := range count {
 		members, sharedWith, err := derivationUnionMembers(simpleType, SimpleTypeID(id))
@@ -269,79 +282,46 @@ func collectUnionMemberOwners(ids, keys []int, count int, simpleType simpleDeriv
 		if len(members) == 0 || sharedWith != NoSimpleType {
 			continue
 		}
-		keys[id] = unionMemberSetKey(members)
 		owned.ids = append(owned.ids, id)
-		owned.members += len(members)
 		owned.longest = max(owned.longest, len(members))
 	}
 	return owned, nil
 }
 
-// unionMemberSetKey returns the same key for one set of members in any
-// order: the sum of the splitmix64 mix of each.
-func unionMemberSetKey(members []SimpleTypeID) int {
-	sum := uint64(len(members))
-	for _, member := range members {
-		z := uint64(member) + 0x9e3779b97f4a7c15
-		z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
-		z = (z ^ (z >> 27)) * 0x94d049bb133111eb
-		sum += z ^ (z >> 31)
+// shareEqualUnionMemberSets stores in sameAs, for each owner, the first owner
+// that has its set of members, the owner itself when no earlier one has, and
+// returns how many members those first owners hold. It finds a set in a map
+// by its member IDs in ascending order, so two sets are compared only by the
+// map and the work for an owner does not depend on the sets of the others.
+func shareEqualUnionMemberSets(owned unionMemberOwners, sameAs []int, simpleType simpleDerivationOf) (int, error) {
+	if len(owned.ids) == 1 {
+		sameAs[owned.ids[0]] = owned.ids[0]
+		return owned.longest, nil
 	}
-	return int(sum % math.MaxInt)
-}
-
-// distinctUnionMemberCount returns how many members the lists hold when the
-// owners of one key share a list. Sets that differ under one key need more,
-// which placeUnionMembers appends.
-func distinctUnionMemberCount(owners, keys []int, simpleType simpleDerivationOf) (int, error) {
+	sorted := make([]SimpleTypeID, 0, owned.longest)
+	key := make([]byte, 0, 4*owned.longest)
+	first := make(map[string]int)
 	distinct := 0
-	for i, id := range owners {
-		if i != 0 && keys[id] == keys[owners[i-1]] {
-			continue
-		}
-		members, _, err := derivationUnionMembers(simpleType, SimpleTypeID(id)) //nolint:gosec // owners holds the indexes of simple types.
+	for _, id := range owned.ids {
+		members, _, err := derivationUnionMembers(simpleType, SimpleTypeID(id)) //nolint:gosec // owned.ids holds the indexes of simple types.
 		if err != nil {
 			return 0, err
 		}
+		sorted = append(sorted[:0], members...)
+		slices.Sort(sorted)
+		key = key[:0]
+		for _, member := range sorted {
+			key = binary.BigEndian.AppendUint32(key, uint32(member))
+		}
+		if earlier, found := first[string(key)]; found {
+			sameAs[id] = earlier
+			continue
+		}
+		first[string(key)] = id
+		sameAs[id] = id
 		distinct += len(members)
 	}
 	return distinct, nil
-}
-
-// placeUnionMembers orders the members of each owner at the end of lists and
-// keeps them unless an earlier owner of the same key has the same list, whose
-// bounds the owner then takes. It moves the owners that kept a list to the
-// front of their key, so an owner is compared with those alone.
-func placeUnionMembers(lists unionMemberLists, owners, keys []int, forest derivationForest, simpleType simpleDerivationOf) (unionMemberLists, error) {
-	first, kept := 0, 0
-	for i, id := range owners {
-		if i != 0 && keys[id] != keys[owners[i-1]] {
-			first, kept = i, 0
-		}
-		start := len(lists)
-		var err error
-		if lists, err = appendOrderedUnionMembers(lists, SimpleTypeID(id), forest, simpleType); err != nil { //nolint:gosec // owners holds the indexes of simple types.
-			return nil, err
-		}
-		if same, found := equalUnionMembers(lists, owners[first:first+kept], lists[start:]); found {
-			lists = lists[:start]
-			lists[2*id], lists[2*id+1] = lists[2*same], lists[2*same+1]
-			continue
-		}
-		lists[2*id], lists[2*id+1] = uint32(start), uint32(len(lists)) //nolint:gosec // The bounds and members of every list fit uint32, as checked before the allocation.
-		owners[i], owners[first+kept] = owners[first+kept], owners[i]
-		kept++
-	}
-	return lists, nil
-}
-
-func equalUnionMembers(lists unionMemberLists, owners []int, members []uint32) (int, bool) {
-	for _, owner := range owners {
-		if slices.Equal(lists[lists[2*owner]:lists[2*owner+1]], members) {
-			return owner, true
-		}
-	}
-	return 0, false
 }
 
 // appendOrderedUnionMembers appends the members a derivation can pass through
