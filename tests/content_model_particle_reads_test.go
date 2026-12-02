@@ -1,6 +1,7 @@
 package tests_test
 
 import (
+	"errors"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -108,38 +109,177 @@ var particleListReaders = map[string]string{
 func TestContentModelParticleListsAreReadThroughChargedParticles(t *testing.T) {
 	t.Parallel()
 	schema := loadSchemaPackage(t)
-	fset, files, pkg, info := schema.fset, schema.files, schema.pkg, schema.info
-	model, ok := pkg.Scope().Lookup("contentModelNode").Type().Underlying().(*types.Struct)
+	unlisted, stale, err := particleListReaderProblems(schema, slices.Collect(maps.Keys(particleListReaders)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, read := range unlisted {
+		t.Errorf("%s: %s %s without chargedParticles", schema.fset.Position(read.at), read.reader, read.how)
+	}
+	for _, name := range stale {
+		t.Errorf("allowed particle-list reader %s does not exist or reads no particle list", name)
+	}
+}
+
+func TestParticleListGuardReportsUnlistedReadersAndStaleEntries(t *testing.T) {
+	t.Parallel()
+	const header = `package schema
+
+type particleNode struct{ id int }
+
+type contentModelNode struct{ Particles []particleNode }
+
+type walk struct{ pending []particleNode }
+
+type sink interface{ take([]particleNode) }
+
+func chargedParticles(steps *int, model *contentModelNode) []particleNode {
+	*steps += len(model.Particles)
+	return model.Particles
+}
+
+func store(w *walk, model *contentModelNode) { w.pending = model.Particles }
+
+`
+	tests := []struct {
+		name     string
+		body     string
+		allowed  []string
+		unlisted []string
+		stale    []string
+	}{
+		{
+			name:     "the field ranged over",
+			body:     `func f(model *contentModelNode) (n int) { for _, p := range model.Particles { n += p.id }; return n }`,
+			unlisted: []string{"f reads a content model's particle list"},
+		},
+		{
+			name:     "the field indexed by a variable",
+			body:     `func f(model *contentModelNode, i int) int { return model.Particles[i].id }`,
+			unlisted: []string{"f reads a content model's particle list"},
+		},
+		{
+			name:     "the field read by a package-level initializer",
+			body:     `var first = func(model *contentModelNode) (n int) { for _, p := range model.Particles { n += p.id }; return n }`,
+			unlisted: []string{"first reads a content model's particle list"},
+		},
+		{
+			name:     "a list held by a struct field",
+			body:     `func f(w *walk) (n int) { for _, p := range w.pending { n += p.id }; return n }`,
+			unlisted: []string{"f reads a particle list held by pending"},
+		},
+		{
+			name: "a list passed to a callee",
+			body: `func sum(ps []particleNode) (n int) { for _, p := range ps { n += p.id }; return n }
+func f(w *walk) int { return sum(w.pending) }`,
+			unlisted: []string{"sum reads a particle list held by ps"},
+		},
+		{
+			name: "a list returned by a callee",
+			body: `func held(w *walk) []particleNode { return w.pending }
+func f(w *walk) (n int) { for _, p := range held(w) { n += p.id }; return n }`,
+			unlisted: []string{"f reads a particle list returned by held"},
+		},
+		{
+			name:     "a list passed to an interface method",
+			body:     `func f(w *walk, s sink) { s.take(w.pending) }`,
+			unlisted: []string{"f reads a particle list held by pending"},
+		},
+		{
+			name: "the charged accessor ranged over",
+			body: `func f(steps *int, model *contentModelNode) (n int) { for _, p := range chargedParticles(steps, model) { n += p.id }; return n }`,
+		},
+		{
+			name: "the field measured and indexed by a constant",
+			body: `func f(model *contentModelNode) int { return len(model.Particles) + model.Particles[0].id }`,
+		},
+		{
+			name: "a list handed to another holder",
+			body: `func f(w, v *walk) { v.pending = w.pending }`,
+		},
+		{
+			name:    "a listed reader",
+			body:    `func f(model *contentModelNode) (n int) { for _, p := range model.Particles { n += p.id }; return n }`,
+			allowed: []string{"f"},
+		},
+		{
+			name:    "a listed function that reads no list",
+			body:    `func f(model *contentModelNode) int { return len(model.Particles) }`,
+			allowed: []string{"f"},
+			stale:   []string{"f"},
+		},
+		{
+			name:    "a listed function that does not exist",
+			allowed: []string{"gone"},
+			stale:   []string{"gone"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			fixture := checkFixture(t, module+"/internal/schema", header+tt.body)
+			reads, stale, err := particleListReaderProblems(fixture, append([]string{"chargedParticles", "store"}, tt.allowed...))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var unlisted []string
+			for _, read := range reads {
+				unlisted = append(unlisted, read.reader+" "+read.how)
+			}
+			if !slices.Equal(unlisted, tt.unlisted) {
+				t.Errorf("unlisted reads = %q, want %q", unlisted, tt.unlisted)
+			}
+			if !slices.Equal(stale, tt.stale) {
+				t.Errorf("stale entries = %q, want %q", stale, tt.stale)
+			}
+		})
+	}
+}
+
+// unlistedParticleListRead is a read of a particle list by reader, a function
+// the allowlist does not name.
+type unlistedParticleListRead struct {
+	particleListRead
+
+	reader string
+}
+
+// particleListReaderProblems returns, for the package schema, every read of a
+// content model's particle list by a function allowed does not name, and the
+// sorted names of allowed that match no function reading one.
+func particleListReaderProblems(schema modulePackage, allowed []string) (unlisted []unlistedParticleListRead, stale []string, err error) {
+	model, ok := schema.pkg.Scope().Lookup("contentModelNode").Type().Underlying().(*types.Struct)
 	if !ok {
-		t.Fatal("contentModelNode is not a struct")
+		return nil, nil, errors.New("contentModelNode is not a struct")
 	}
 	particles := fieldByName(model, "Particles")
 	if particles == nil {
-		t.Fatal("contentModelNode has no Particles field")
+		return nil, nil, errors.New("contentModelNode has no Particles field")
 	}
-	charged, ok := pkg.Scope().Lookup("chargedParticles").(*types.Func)
+	charged, ok := schema.pkg.Scope().Lookup("chargedParticles").(*types.Func)
 	if !ok {
-		t.Fatal("internal/schema has no function chargedParticles")
+		return nil, nil, errors.New("the package has no function chargedParticles")
 	}
 
-	functions := packageFunctions(files)
-	lists := newParticleListFlow(info, particles, charged)
-	lists.findEscapingFuncs(files)
+	functions := packageFunctions(schema.files)
+	lists := newParticleListFlow(schema.info, particles, charged)
+	lists.findEscapingFuncs(schema.files)
 	lists.propagate(functions)
 	readers := map[string]bool{}
 	for _, fn := range functions {
 		for _, read := range lists.reads(fn.node) {
 			readers[fn.key] = true
-			if _, ok := particleListReaders[fn.key]; !ok {
-				t.Errorf("%s: %s %s without chargedParticles", fset.Position(read.at), fn.key, read.how)
+			if !slices.Contains(allowed, fn.key) {
+				unlisted = append(unlisted, unlistedParticleListRead{particleListRead: read, reader: fn.key})
 			}
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(particleListReaders)) {
+	for _, name := range slices.Sorted(slices.Values(allowed)) {
 		if !readers[name] {
-			t.Errorf("allowed particle-list reader %s does not exist or reads no particle list", name)
+			stale = append(stale, name)
 		}
 	}
+	return unlisted, stale, nil
 }
 
 // packageFunction is a function declaration, or a package-level variable
