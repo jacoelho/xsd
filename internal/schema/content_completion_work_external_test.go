@@ -3,6 +3,7 @@ package schema_test
 import (
 	"go/ast"
 	"go/types"
+	"slices"
 	"testing"
 )
 
@@ -10,16 +11,21 @@ import (
 const contentCompletion = "Schema.CompleteContent"
 
 // TestContentCompletionWorkIsConstant requires an element end to cost the same
-// for every content model, whatever its width. It follows each call from
-// CompleteContent that statically names a function of internal/schema and
-// reports a for or range statement, a call back into a function being
-// followed, and any other call than a conversion or len, whose work it does
-// not see.
+// for every content model, whatever its width.
 func TestContentCompletionWorkIsConstant(t *testing.T) {
 	t.Parallel()
+	requireLoopFreeWork(t, contentCompletion)
+}
+
+// requireLoopFreeWork follows each call from entry that statically names a
+// function of internal/schema and reports a for or range statement, a call
+// back into a function being followed, and any other call than a conversion,
+// len or one of boundedCalls, whose work it does not see.
+func requireLoopFreeWork(t *testing.T, entry string, boundedCalls ...string) {
+	t.Helper()
 	schema := loadSchemaPackage(t)
 	bodies := map[*types.Func]*ast.FuncDecl{}
-	var entry *types.Func
+	var entryFunc *types.Func
 	for _, file := range schema.files {
 		for _, fn := range functionBodies(file) {
 			declared, ok := schema.info.Defs[fn.Name].(*types.Func)
@@ -27,13 +33,13 @@ func TestContentCompletionWorkIsConstant(t *testing.T) {
 				continue
 			}
 			bodies[declared] = fn
-			if funcKey(fn) == contentCompletion {
-				entry = declared
+			if funcKey(fn) == entry {
+				entryFunc = declared
 			}
 		}
 	}
-	if entry == nil {
-		t.Fatalf("internal/schema declares no %s", contentCompletion)
+	if entryFunc == nil {
+		t.Fatalf("internal/schema declares no %s", entry)
 	}
 	following := map[*types.Func]bool{}
 	var follow func(fn *types.Func)
@@ -43,7 +49,7 @@ func TestContentCompletionWorkIsConstant(t *testing.T) {
 		ast.Inspect(bodies[fn].Body, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.ForStmt, *ast.RangeStmt:
-				t.Errorf("%s: %s loops on the way from %s", schema.fset.Position(n.Pos()), funcKey(bodies[fn]), contentCompletion)
+				t.Errorf("%s: %s loops on the way from %s", schema.fset.Position(n.Pos()), funcKey(bodies[fn]), entry)
 			case *ast.CallExpr:
 				if schema.info.Types[n.Fun].IsType() {
 					return true
@@ -63,6 +69,7 @@ func TestContentCompletionWorkIsConstant(t *testing.T) {
 					called = called.Origin()
 				}
 				switch {
+				case isFunc && called.Pkg() != nil && slices.Contains(boundedCalls, called.Pkg().Path()+"."+called.Name()):
 				case !isFunc || bodies[called] == nil:
 					t.Errorf("%s: %s makes a call whose work the guard does not see", schema.fset.Position(n.Pos()), funcKey(bodies[fn]))
 				case following[called]:
@@ -74,5 +81,5 @@ func TestContentCompletionWorkIsConstant(t *testing.T) {
 			return true
 		})
 	}
-	follow(entry)
+	follow(entryFunc)
 }

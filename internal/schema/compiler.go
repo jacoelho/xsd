@@ -147,6 +147,7 @@ type compilerBuildState struct {
 	identityNames             map[ExpandedName]IdentityConstraintID
 	complexDefinitions        []complexTypeDefinition
 	pendingElementConstraints []pendingElementConstraint
+	unionMembers              unionMemberScratch
 	unionMemberEntries        int
 	attributeUseCount         uint32
 }
@@ -813,30 +814,28 @@ func (c *compiler) unresolvedTypeReference(n *schemaNode, q QName, kind schemaCo
 }
 
 func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QName) (simpleTypeDraft, error) {
-	compilation := simpleUnionCompilation{
-		compiler: c,
-		ctx:      ctx,
-		typeDef: simpleTypeDraft{
-			decl: simpleType{Name: name},
-			spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType},
-		},
-		seen: make(map[SimpleTypeID]struct{}),
-	}
-	simpleTypeChildren := schemaSimpleTypeChildren(n)
 	union, err := requiredSemanticSource[*schemaUnionDerivationSource](n)
 	if err != nil {
 		return simpleTypeDraft{}, err
 	}
-	memberTypes := union.MemberTypes.Names
-	for _, member := range memberTypes {
-		if err := compilation.addNamedQName(n, member); err != nil {
-			return simpleTypeDraft{}, err
-		}
+	compilation := simpleUnionCompilation{
+		compiler: c,
+		ctx:      ctx,
+		node:     n,
+		children: schemaSimpleTypeChildren(n),
+		first:    len(c.unionMembers.resolved),
+		typeDef: simpleTypeDraft{
+			decl: simpleType{Name: name},
+			spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType},
+		},
 	}
-	for _, child := range simpleTypeChildren {
-		if err := compilation.addAnonymous(child); err != nil {
-			return simpleTypeDraft{}, err
-		}
+	err = compilation.resolveMembers(union.MemberTypes.Names)
+	if err == nil {
+		err = compilation.flattenMembers()
+	}
+	c.unionMembers.resolved = c.unionMembers.resolved[:compilation.first]
+	if err != nil {
+		return simpleTypeDraft{}, err
 	}
 	if len(compilation.typeDef.spec.Union) == 0 {
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("union source validator admitted missing member types", nil)
@@ -844,41 +843,128 @@ func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QNam
 	return compilation.typeDef, nil
 }
 
+// unionMemberScratch is the storage the union compilations of one compiler
+// share, so a union allocates nothing to find a member it already has.
+type unionMemberScratch struct {
+	// resolved stacks the member types of each union that is compiling. A
+	// union resolves every member it names before it flattens one, and
+	// resolving a member can compile another union, which pushes and pops
+	// above the members of the first.
+	resolved  []SimpleTypeID
+	positions unionMemberPositions
+}
+
+// unionMemberPositions finds a simple type in a list of member types without
+// searching the list: the word of a type is one more than the index at which
+// a list holds it. A word counts only when the list holds the type there, so
+// a word no list wrote, or one another list wrote, reads as absent. While
+// one list alone writes words, every type it holds is found.
+type unionMemberPositions []uint32
+
+// covering returns positions with a word for each of count simple types. It
+// carries no word over when it grows, which no list in use may depend on.
+func (p unionMemberPositions) covering(count int) unionMemberPositions {
+	if count <= len(p) {
+		return p
+	}
+	return make(unionMemberPositions, max(count, 2*len(p)))
+}
+
+// add appends id to list unless p finds it at index from or later, and
+// reports whether it appended.
+func (p unionMemberPositions) add(list *[]SimpleTypeID, from int, id SimpleTypeID) bool {
+	known := int(id) < len(p)
+	if known {
+		at := int(p[id])
+		if at > from && at <= len(*list) && (*list)[at-1] == id {
+			return false
+		}
+	}
+	*list = append(*list, id)
+	if known {
+		p[id] = uint32(len(*list)) //nolint:gosec // A list holds each simple type once, and their IDs fit uint32.
+	}
+	return true
+}
+
 type simpleUnionCompilation struct {
 	compiler *compiler
 	ctx      *schemaSetDocument
-	seen     map[SimpleTypeID]struct{}
+	node     *schemaNode
+	children []*schemaNode
 	typeDef  simpleTypeDraft
+	// first is the index of this union's first member in the resolved stack
+	// of the compiler, and named counts the members there that memberTypes
+	// names; a member that follows them is the child at the same offset.
+	first, named int
 }
 
-func (c *simpleUnionCompilation) addNamedQName(node *schemaNode, name xml.Name) error {
-	q, err := c.compiler.referenceQName(c.ctx, node, name)
+// resolveMembers pushes the member types in declared order, compiling each
+// that is not compiled yet. It drops a type the union names again where the
+// positions still find it; flattenMembers drops the rest.
+func (c *simpleUnionCompilation) resolveMembers(memberTypes []xml.Name) error {
+	for _, member := range memberTypes {
+		if err := c.resolveNamed(member); err != nil {
+			return err
+		}
+	}
+	c.named = len(c.compiler.unionMembers.resolved) - c.first
+	for _, child := range c.children {
+		id, err := c.compiler.compileAnonymousSimple(c.ctx, child)
+		if err != nil {
+			return err
+		}
+		if err = c.resolve(child, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *simpleUnionCompilation) resolveNamed(member xml.Name) error {
+	q, err := c.compiler.referenceQName(c.ctx, c.node, member)
 	if err != nil {
 		return err
 	}
-	id, err := c.compiler.compileSimpleTypeReference(node, q)
+	id, err := c.compiler.compileSimpleTypeReference(c.node, q)
 	if err != nil {
 		return err
 	}
-	return c.add(node, id)
+	return c.resolve(c.node, id)
 }
 
-func (c *simpleUnionCompilation) addAnonymous(node *schemaNode) error {
-	id, err := c.compiler.compileAnonymousSimple(c.ctx, node)
-	if err != nil {
-		return err
-	}
-	return c.add(node, id)
-}
-
-func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
+func (c *simpleUnionCompilation) resolve(node *schemaNode, id SimpleTypeID) error {
 	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), DerivationUnion); err != nil {
 		return withSchemaCompileLocation(node, err)
 	}
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {
 		return err
 	}
-	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.seen)
+	scratch := &c.compiler.unionMembers
+	scratch.positions = scratch.positions.covering(len(c.compiler.rt.SimpleTypes))
+	scratch.positions.add(&scratch.resolved, c.first, id)
+	return nil
+}
+
+// flattenMembers compiles no type, so it alone writes positions until it
+// returns and the union holds each member once.
+func (c *simpleUnionCompilation) flattenMembers() error {
+	scratch := &c.compiler.unionMembers
+	scratch.positions = scratch.positions.covering(len(c.compiler.rt.SimpleTypes))
+	for i, id := range scratch.resolved[c.first:] {
+		node := c.node
+		if i >= c.named {
+			node = c.children[i-c.named]
+		}
+		if err := c.flatten(node, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *simpleUnionCompilation) flatten(node *schemaNode, id SimpleTypeID) error {
+	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.compiler.unionMembers.positions)
 	if err != nil {
 		return withSchemaCompileLocation(node, xsderrors.InternalInvariant("union member type has no derivation", err))
 	}

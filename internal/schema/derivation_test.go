@@ -38,6 +38,12 @@ func substitutionDerivationAllowedForTest(rt *schemaBuild, derived, base TypeID,
 	return err == nil && mask&typeBlocks == 0
 }
 
+func simpleDerivationTable(types []simpleTypeDerivation) simpleDerivationOf {
+	return func(id SimpleTypeID) (simpleTypeDerivation, error) {
+		return types[id], nil
+	}
+}
+
 func newTypeDerivationReadForTest(
 	t *testing.T,
 	simpleTypes []simpleTypeDerivation,
@@ -47,7 +53,7 @@ func newTypeDerivationReadForTest(
 	if len(complexTypes) == 0 {
 		complexTypes = []complexTypeMetadata{{Derivation: derivationKindNone}}
 	}
-	read, err := newTypeDerivationRead(0, simpleTypes, complexTypes)
+	read, err := newTypeDerivationRead(0, len(simpleTypes), simpleDerivationTable(simpleTypes), complexTypes)
 	if err != nil {
 		t.Fatalf("newTypeDerivationRead() error = %v", err)
 	}
@@ -117,11 +123,10 @@ func TestTypeDerivationRead(t *testing.T) {
 		validTypeID(TypeID{}, read.SimpleTypeCount(), read.ComplexTypeCount()) {
 		t.Fatal("type ID validation did not match published graph bounds")
 	}
-	var scratch TypeDerivationScratch
-	if mask, valid := read.derivation(simpleRef(0), simpleRef(0), &scratch); !valid || mask != 0 {
+	if mask, valid := read.derivation(simpleRef(0), simpleRef(0)); !valid || mask != 0 {
 		t.Fatalf("published self derivation = %v, %v; want 0, true", mask, valid)
 	}
-	if mask, valid := read.derivation(simpleRef(1), simpleRef(0), &scratch); valid || mask != 0 {
+	if mask, valid := read.derivation(simpleRef(1), simpleRef(0)); valid || mask != 0 {
 		t.Fatalf("missing published derivation = %v, %v; want 0, false", mask, valid)
 	}
 }
@@ -301,6 +306,12 @@ func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T)
 		{"simple base is the first ID past the simple type table", func(tb *tables) { tb.simple[1].Base = 2 }, errSimpleDerivationBaseInvalid},
 		{"simple type is its own base", func(tb *tables) { tb.simple[1].Base = 1 }, errSimpleDerivationCycle},
 		{"simple derivation cycle", func(tb *tables) { tb.simple[0].Base = 1 }, errSimpleDerivationCycle},
+		{"union member is the first ID past the simple type table", func(tb *tables) {
+			tb.simple = append(tb.simple, testSimpleType(value.Union, NoSimpleType, 3))
+		}, errSimpleDerivationTypeInvalid},
+		{"union member is a union without facets", func(tb *tables) {
+			tb.simple = append(tb.simple, testSimpleType(value.Union, NoSimpleType, 1), testSimpleType(value.Union, NoSimpleType, 2))
+		}, errSimpleDerivationUnionNested},
 		{"complex base is the first ID past the complex type table", func(tb *tables) { tb.complex[1].Base = complexRef(3) }, errComplexDerivationBaseInvalid},
 		{"complex type is its own base", func(tb *tables) { tb.complex[1].Base = complexRef(1) }, errComplexDerivationCycle},
 		{"complex derivation cycle", func(tb *tables) { tb.complex[0].Base = complexRef(1) }, errComplexDerivationCycle},
@@ -308,7 +319,7 @@ func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T)
 		{"complex derivation kind out of range", func(tb *tables) { tb.complex[1].Derivation = derivationKind(200) }, errDerivationKindInvalid},
 	}
 	base := intact()
-	if _, err := newTypeDerivationRead(base.anyType, base.simple, base.complex); err != nil {
+	if _, err := newTypeDerivationRead(base.anyType, len(base.simple), simpleDerivationTable(base.simple), base.complex); err != nil {
 		t.Fatalf("intact tables: newTypeDerivationRead() error = %v", err)
 	}
 	for _, tt := range tests {
@@ -316,85 +327,10 @@ func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T)
 			t.Parallel()
 			tb := intact()
 			tt.corrupt(&tb)
-			if _, err := newTypeDerivationRead(tb.anyType, tb.simple, tb.complex); !errors.Is(err, tt.want) {
+			if _, err := newTypeDerivationRead(tb.anyType, len(tb.simple), simpleDerivationTable(tb.simple), tb.complex); !errors.Is(err, tt.want) {
 				t.Fatalf("newTypeDerivationRead() error = %v, want %v", err, tt.want)
 			}
 		})
-	}
-}
-
-func TestIndexedTypeDerivationReusesBoundedScratch(t *testing.T) {
-	simple := []simpleTypeDerivation{
-		testSimpleType(value.Atomic, NoSimpleType),
-		testSimpleType(value.Atomic, 0),
-		testSimpleType(value.Union, NoSimpleType, 0),
-	}
-	read := newTypeDerivationReadForTest(t, simple, nil)
-	var scratch TypeDerivationScratch
-	if mask, ok := read.derivation(simpleRef(1), simpleRef(2), &scratch); !ok || mask != DerivationRestriction {
-		t.Fatalf("union derivation = %08b, %v", mask, ok)
-	}
-	allocs := testing.AllocsPerRun(100, func() {
-		if _, ok := read.derivation(simpleRef(1), simpleRef(2), &scratch); !ok {
-			t.Fatal("memoized union derivation failed")
-		}
-	})
-	if allocs != 0 {
-		t.Fatalf("memoized union derivation allocations = %v, want 0", allocs)
-	}
-
-	scratch.unionStack = make([]SimpleTypeID, 0, 5_000)
-	scratch.unionSeen = make([]uint32, 5_000)
-	scratch.Reset(4_096)
-	if scratch.unionStack != nil || scratch.unionSeen != nil || scratch.unionGeneration != 0 {
-		t.Fatalf("Reset() retained oversized scratch: %+v", scratch)
-	}
-}
-
-func TestTypeDerivationScratchIsBoundToPublishedGraph(t *testing.T) {
-	derived := simpleRef(1)
-	base := simpleRef(0)
-	withDerivation := newTypeDerivationReadForTest(t, []simpleTypeDerivation{
-		testSimpleType(value.Atomic, NoSimpleType),
-		testSimpleType(value.Atomic, 0),
-	}, nil)
-	withoutDerivation := newTypeDerivationReadForTest(t, []simpleTypeDerivation{
-		testSimpleType(value.Atomic, NoSimpleType),
-		testSimpleType(value.Atomic, NoSimpleType),
-	}, nil)
-
-	var scratch TypeDerivationScratch
-	if mask, ok := withDerivation.derivation(derived, base, &scratch); !ok || mask != DerivationRestriction {
-		t.Fatalf("first graph derivation = %08b, %v; want restriction", mask, ok)
-	}
-	if mask, ok := withoutDerivation.derivation(derived, base, &scratch); ok || mask != 0 {
-		t.Fatalf("second graph reused first graph memo: %08b, %v", mask, ok)
-	}
-}
-
-func TestTypeDerivationScratchIsBoundToCompleteIndex(t *testing.T) {
-	simpleTypes := []simpleTypeDerivation{testSimpleType(value.Atomic, NoSimpleType)}
-	extension, err := newTypeDerivationRead(0, simpleTypes, []complexTypeMetadata{
-		{Derivation: derivationKindNone},
-		{Base: complexRef(0), Derivation: derivationKindExtension},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	restriction, err := newTypeDerivationRead(0, simpleTypes, []complexTypeMetadata{
-		{Derivation: derivationKindNone},
-		{Base: complexRef(0), Derivation: derivationKindRestriction},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var scratch TypeDerivationScratch
-	if mask, ok := extension.derivation(complexRef(1), complexRef(0), &scratch); !ok || mask != DerivationExtension {
-		t.Fatalf("extension graph derivation = %08b, %v; want extension", mask, ok)
-	}
-	if mask, ok := restriction.derivation(complexRef(1), complexRef(0), &scratch); !ok || mask != DerivationRestriction {
-		t.Fatalf("restriction graph reused extension memo = %08b, %v", mask, ok)
 	}
 }
 
@@ -659,7 +595,7 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsABuildDefect(t
 		},
 		"union flattening of a member without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
 			var members []SimpleTypeID
-			_, err := rt.appendFlattenedUnionMember(&members, uncompleted, map[SimpleTypeID]struct{}{})
+			_, err := rt.appendFlattenedUnionMember(&members, uncompleted, make(unionMemberPositions, len(rt.SimpleTypes)))
 			return err
 		},
 		"attribute restriction to a type without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {

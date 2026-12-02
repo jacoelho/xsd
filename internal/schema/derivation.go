@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -64,7 +65,7 @@ type typeDerivationRead struct {
 }
 
 type typeDerivationIndex struct {
-	simpleTypes       []simpleTypeDerivation
+	unionMembers      unionMemberLists
 	simpleIn          []uint32
 	simpleOut         []uint32
 	complexIn         []uint32
@@ -79,6 +80,7 @@ type typeDerivationIndex struct {
 var (
 	errSimpleDerivationNoValueType    = newBuildDefect("simple type has no value definition")
 	errSimpleDerivationTypeInvalid    = newBuildDefect("simple type derivation references invalid type")
+	errSimpleDerivationUnionNested    = newBuildDefect("simple type union holds a union without facets as a member")
 	errDerivationAnyTypeInvalid       = newBuildDefect("type derivation projection stores invalid anyType")
 	errSimpleDerivationCycle          = newBuildDefect("simple type derivation graph contains a cycle")
 	errComplexDerivationCycle         = newBuildDefect("complex type derivation graph contains a cycle")
@@ -88,6 +90,10 @@ var (
 	errDerivationKindInvalid          = newBuildDefect("complex type derivation graph stores invalid derivation kind")
 )
 
+// simpleDerivationOf reads the derivation projection of one simple type of
+// the graph an index is built from.
+type simpleDerivationOf func(SimpleTypeID) (simpleTypeDerivation, error)
+
 // newTypeDerivationReadForTypes builds the derivation index, reading the
 // structure of every simple type from the builder that completed it.
 func newTypeDerivationReadForTypes(
@@ -96,41 +102,37 @@ func newTypeDerivationReadForTypes(
 	simpleTypes []simpleType,
 	complexTypes []complexTypeMetadata,
 ) (typeDerivationRead, error) {
-	derivations := make([]simpleTypeDerivation, len(simpleTypes))
-	for i := range simpleTypes {
-		if simpleTypes[i].Missing {
-			derivations[i] = simpleTypeDerivation{Base: NoSimpleType}
-			continue
+	return newTypeDerivationRead(anyType, len(simpleTypes), func(id SimpleTypeID) (simpleTypeDerivation, error) {
+		if simpleTypes[id].Missing {
+			return simpleTypeDerivation{Base: NoSimpleType}, nil
 		}
-		derivation, err := valueSimpleTypeDerivation(builder, SimpleTypeID(i))
-		if err != nil {
-			return typeDerivationRead{}, err
-		}
-		derivations[i] = derivation
-	}
-	return newTypeDerivationRead(anyType, derivations, complexTypes)
+		return valueSimpleTypeDerivation(builder, id)
+	}, complexTypes)
 }
 
 func newTypeDerivationRead(
 	anyType complexTypeID,
-	simpleTypes []simpleTypeDerivation,
+	simpleCount int,
+	simpleType simpleDerivationOf,
 	complexTypes []complexTypeMetadata,
 ) (typeDerivationRead, error) {
 	if !validComplexTypeID(anyType, len(complexTypes)) {
 		return typeDerivationRead{}, errDerivationAnyTypeInvalid
 	}
-	index := &typeDerivationIndex{
-		simpleTypes: simpleTypes,
-		anyType:     anyType,
-	}
-	if err := buildTypeDerivationIndex(index, complexTypes); err != nil {
+	index := &typeDerivationIndex{anyType: anyType}
+	if err := buildTypeDerivationIndex(index, simpleCount, simpleType, complexTypes); err != nil {
 		return typeDerivationRead{}, err
 	}
 	return typeDerivationRead{index: index}, nil
 }
 
-func buildTypeDerivationIndex(r *typeDerivationIndex, complexTypes []complexTypeMetadata) error {
-	simpleParents, err := simpleDerivationParents(r.simpleTypes)
+func buildTypeDerivationIndex(
+	r *typeDerivationIndex,
+	simpleCount int,
+	simpleType simpleDerivationOf,
+	complexTypes []complexTypeMetadata,
+) error {
+	simpleParents, err := simpleDerivationParents(simpleCount, simpleType)
 	if err != nil {
 		return err
 	}
@@ -140,7 +142,11 @@ func buildTypeDerivationIndex(r *typeDerivationIndex, complexTypes []complexType
 	}
 	r.simpleIn = simpleForest.in
 	r.simpleOut = simpleForest.out
-	complexParents, err := complexDerivationParents(len(r.simpleTypes), complexTypes)
+	r.unionMembers, err = newUnionMemberLists(simpleForest, simpleParents, simpleType)
+	if err != nil {
+		return err
+	}
+	complexParents, err := complexDerivationParents(simpleCount, complexTypes)
 	if err != nil {
 		return err
 	}
@@ -154,20 +160,253 @@ func buildTypeDerivationIndex(r *typeDerivationIndex, complexTypes []complexType
 	return populateComplexDerivationIndex(r, complexTypes, complexParents, complexForest.order)
 }
 
-func simpleDerivationParents(types []simpleTypeDerivation) ([]int, error) {
-	parents := make([]int, len(types))
+func simpleDerivationParents(count int, simpleType simpleDerivationOf) ([]int, error) {
+	parents := make([]int, count)
 	for i := range parents {
 		parents[i] = -1
-		base := types[i].Base
-		if base == NoSimpleType {
+		typ, err := simpleType(SimpleTypeID(i))
+		if err != nil {
+			return nil, err
+		}
+		if typ.Base == NoSimpleType {
 			continue
 		}
-		if !validSimpleTypeID(base, len(types)) {
+		if !validSimpleTypeID(typ.Base, count) {
 			return nil, errSimpleDerivationBaseInvalid
 		}
-		parents[i] = int(base)
+		parents[i] = int(typ.Base)
 	}
 	return parents, nil
+}
+
+// unionMemberLists holds, for each simple type of an index, the members a
+// derivation can pass through from it, which unionMembers defines. Words 2i
+// and 2i+1 bound the members of type i among the words that follow the bounds
+// of every type. A list is ordered by pre-order number and holds no member
+// that is another one or restricts it, so the intervals of its members are
+// disjoint and at most one of them holds a derived type. Unions of one member
+// set have the bounds of one list, and a restriction without facets has the
+// bounds of the union it restricts.
+type unionMemberLists []uint32
+
+func (l unionMemberLists) of(typ SimpleTypeID) []uint32 {
+	if len(l) == 0 {
+		return nil
+	}
+	return l[l[2*typ]:l[2*typ+1]]
+}
+
+// newUnionMemberLists returns nil when no type of the graph has a member a
+// derivation can pass through, and otherwise one allocation that holds each
+// distinct member set once and room to order the longest. It works in
+// storage the forest no longer needs: keys, a word for each type, and
+// forest.order, which holds the pre-order again when it returns a list.
+func newUnionMemberLists(forest derivationForest, keys []int, simpleType simpleDerivationOf) (unionMemberLists, error) {
+	count := len(forest.in)
+	owned, err := collectUnionMemberOwners(forest.order[:0], keys, count, simpleType)
+	if err != nil || len(owned.ids) == 0 {
+		return nil, err
+	}
+	if int64(count)*2+int64(owned.members)+int64(owned.longest) > math.MaxUint32 {
+		return nil, errSimpleDerivationTypeInvalid
+	}
+	owners := owned.ids
+	// Equal keys are adjacent, so only the lists of one key are compared.
+	slices.SortFunc(owners, func(a, b int) int {
+		return cmp.Or(cmp.Compare(keys[a], keys[b]), cmp.Compare(a, b))
+	})
+	distinct, err := distinctUnionMemberCount(owners, keys, simpleType)
+	if err != nil {
+		return nil, err
+	}
+	lists := make(unionMemberLists, 2*count, 2*count+distinct+owned.longest)
+	if lists, err = placeUnionMembers(lists, owners, keys, forest, simpleType); err != nil {
+		return nil, err
+	}
+	for id, in := range forest.in {
+		forest.order[in] = id
+	}
+	if err = shareRestrictedUnionMembers(lists, forest.order, simpleType); err != nil {
+		return nil, err
+	}
+	return lists, nil
+}
+
+// shareRestrictedUnionMembers gives each restriction that shares the member
+// list of its base the bounds of that base. preorder names a base before its
+// restrictions.
+func shareRestrictedUnionMembers(lists unionMemberLists, preorder []int, simpleType simpleDerivationOf) error {
+	for _, id := range preorder {
+		_, sharedWith, err := derivationUnionMembers(simpleType, SimpleTypeID(id)) //nolint:gosec // preorder holds the indexes of the simple types.
+		if err != nil {
+			return err
+		}
+		if sharedWith != NoSimpleType {
+			lists[2*id], lists[2*id+1] = lists[2*sharedWith], lists[2*sharedWith+1]
+		}
+	}
+	return nil
+}
+
+// unionMemberOwners names the types that have a member list of their own,
+// which excludes a restriction that shares the list of its base.
+type unionMemberOwners struct {
+	ids []int
+	// members counts the members of every list, and longest those of the
+	// longest.
+	members, longest int
+}
+
+// collectUnionMemberOwners appends the owners to ids and stores the key of
+// each in keys.
+func collectUnionMemberOwners(ids, keys []int, count int, simpleType simpleDerivationOf) (unionMemberOwners, error) {
+	owned := unionMemberOwners{ids: ids}
+	for id := range count {
+		members, sharedWith, err := derivationUnionMembers(simpleType, SimpleTypeID(id))
+		if err != nil {
+			return unionMemberOwners{}, err
+		}
+		if len(members) == 0 || sharedWith != NoSimpleType {
+			continue
+		}
+		keys[id] = unionMemberSetKey(members)
+		owned.ids = append(owned.ids, id)
+		owned.members += len(members)
+		owned.longest = max(owned.longest, len(members))
+	}
+	return owned, nil
+}
+
+// unionMemberSetKey returns the same key for one set of members in any
+// order: the sum of the splitmix64 mix of each.
+func unionMemberSetKey(members []SimpleTypeID) int {
+	sum := uint64(len(members))
+	for _, member := range members {
+		z := uint64(member) + 0x9e3779b97f4a7c15
+		z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+		z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+		sum += z ^ (z >> 31)
+	}
+	return int(sum % math.MaxInt)
+}
+
+// distinctUnionMemberCount returns how many members the lists hold when the
+// owners of one key share a list. Sets that differ under one key need more,
+// which placeUnionMembers appends.
+func distinctUnionMemberCount(owners, keys []int, simpleType simpleDerivationOf) (int, error) {
+	distinct := 0
+	for i, id := range owners {
+		if i != 0 && keys[id] == keys[owners[i-1]] {
+			continue
+		}
+		members, _, err := derivationUnionMembers(simpleType, SimpleTypeID(id)) //nolint:gosec // owners holds the indexes of simple types.
+		if err != nil {
+			return 0, err
+		}
+		distinct += len(members)
+	}
+	return distinct, nil
+}
+
+// placeUnionMembers orders the members of each owner at the end of lists and
+// keeps them unless an earlier owner of the same key has the same list, whose
+// bounds the owner then takes. It moves the owners that kept a list to the
+// front of their key, so an owner is compared with those alone.
+func placeUnionMembers(lists unionMemberLists, owners, keys []int, forest derivationForest, simpleType simpleDerivationOf) (unionMemberLists, error) {
+	first, kept := 0, 0
+	for i, id := range owners {
+		if i != 0 && keys[id] != keys[owners[i-1]] {
+			first, kept = i, 0
+		}
+		start := len(lists)
+		var err error
+		if lists, err = appendOrderedUnionMembers(lists, SimpleTypeID(id), forest, simpleType); err != nil { //nolint:gosec // owners holds the indexes of simple types.
+			return nil, err
+		}
+		if same, found := equalUnionMembers(lists, owners[first:first+kept], lists[start:]); found {
+			lists = lists[:start]
+			lists[2*id], lists[2*id+1] = lists[2*same], lists[2*same+1]
+			continue
+		}
+		lists[2*id], lists[2*id+1] = uint32(start), uint32(len(lists)) //nolint:gosec // The bounds and members of every list fit uint32, as checked before the allocation.
+		owners[i], owners[first+kept] = owners[first+kept], owners[i]
+		kept++
+	}
+	return lists, nil
+}
+
+func equalUnionMembers(lists unionMemberLists, owners []int, members []uint32) (int, bool) {
+	for _, owner := range owners {
+		if slices.Equal(lists[lists[2*owner]:lists[2*owner+1]], members) {
+			return owner, true
+		}
+	}
+	return 0, false
+}
+
+// appendOrderedUnionMembers appends the members a derivation can pass through
+// from id, ordered by pre-order number and without one that is an earlier one
+// or restricts it.
+func appendOrderedUnionMembers(lists unionMemberLists, id SimpleTypeID, forest derivationForest, simpleType simpleDerivationOf) (unionMemberLists, error) {
+	start := len(lists)
+	lists, err := appendUnionMembers(lists, id, len(forest.in), simpleType)
+	if err != nil {
+		return nil, err
+	}
+	own := lists[start:]
+	slices.SortFunc(own, func(a, b uint32) int {
+		return cmp.Compare(forest.in[a], forest.in[b])
+	})
+	kept := own[:0]
+	for _, member := range own {
+		if len(kept) == 0 || forest.in[member] >= forest.out[kept[len(kept)-1]] {
+			kept = append(kept, member)
+		}
+	}
+	return lists[:start+len(kept)], nil
+}
+
+func appendUnionMembers(lists unionMemberLists, id SimpleTypeID, count int, simpleType simpleDerivationOf) (unionMemberLists, error) {
+	members, _, err := derivationUnionMembers(simpleType, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, member := range members {
+		if !validSimpleTypeID(member, count) {
+			return nil, errSimpleDerivationTypeInvalid
+		}
+		nested, err := simpleType(member)
+		if err != nil {
+			return nil, err
+		}
+		if len(unionMembers(nested)) != 0 {
+			return nil, errSimpleDerivationUnionNested
+		}
+		lists = append(lists, uint32(member))
+	}
+	return lists, nil
+}
+
+// derivationUnionMembers returns the members a derivation can pass through
+// from id, and the base id shares that list with, or NoSimpleType: the value
+// program gives a restriction of a union the member list of that union.
+func derivationUnionMembers(simpleType simpleDerivationOf, id SimpleTypeID) (members []SimpleTypeID, sharedWith SimpleTypeID, err error) {
+	typ, err := simpleType(id)
+	if err != nil {
+		return nil, NoSimpleType, err
+	}
+	members = unionMembers(typ)
+	if len(members) == 0 || typ.Base == NoSimpleType {
+		return members, NoSimpleType, nil
+	}
+	base, err := simpleType(typ.Base)
+	if err != nil {
+		return nil, NoSimpleType, err
+	}
+	if inherited := unionMembers(base); len(inherited) == len(members) && &inherited[0] == &members[0] {
+		return members, typ.Base, nil
+	}
+	return members, NoSimpleType, nil
 }
 
 func complexDerivationParents(simpleCount int, complexTypes []complexTypeMetadata) ([]int, error) {
@@ -470,73 +709,13 @@ func deriveSubstitution(
 	return derivation, true, nil
 }
 
-type typeDerivationPair struct {
-	derived TypeID
-	base    TypeID
-}
-
-type typeDerivationResult struct {
-	mask  DerivationMask
-	found bool
-}
-
-// TypeDerivationScratch owns reusable state for union derivation queries.
-// It is document-local and must not be shared concurrently.
-type TypeDerivationScratch struct {
-	owner           *typeDerivationIndex
-	memo            map[typeDerivationPair]typeDerivationResult
-	unionSeen       []uint32
-	unionStack      []SimpleTypeID
-	unionGeneration uint32
-}
-
-// Reset clears document-local derivation state while retaining bounded storage.
-func (s *TypeDerivationScratch) Reset(maxRetainedEntries int) {
-	if cap(s.unionStack) > maxRetainedEntries {
-		s.unionStack = nil
-	} else {
-		s.unionStack = s.unionStack[:0]
-	}
-	if len(s.unionSeen) > maxRetainedEntries {
-		s.unionSeen = nil
-		s.unionGeneration = 0
-	}
-	if len(s.memo) > maxRetainedEntries {
-		s.memo = nil
-	} else {
-		clear(s.memo)
-	}
-}
-
-func (s *TypeDerivationScratch) bind(owner *typeDerivationIndex) {
-	if s.owner == owner {
-		return
-	}
-	s.owner = owner
-	s.memo = nil
-	s.unionSeen = nil
-	s.unionStack = nil
-	s.unionGeneration = 0
-}
-
-func (r typeDerivationRead) derivation(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
-	scratch.bind(r.index)
+// derivation reports how derived derives from base. It reads no list whose
+// length a schema sets: a complex or restriction step is an interval
+// comparison, and a union base one binary search over its members.
+func (r typeDerivationRead) derivation(derived, base TypeID) (DerivationMask, bool) {
 	if derived == base {
 		return 0, true
 	}
-	pair := typeDerivationPair{derived: derived, base: base}
-	if result, ok := scratch.memo[pair]; ok {
-		return result.mask, result.found
-	}
-	mask, found := r.deriveUncached(derived, base, scratch)
-	storeTypeDerivationMemo(scratch, pair, typeDerivationResult{mask: mask, found: found})
-	return mask, found
-}
-
-func (r typeDerivationRead) deriveUncached(
-	derived, base TypeID,
-	scratch *TypeDerivationScratch,
-) (DerivationMask, bool) {
 	index := r.index
 	var mask DerivationMask
 	var found bool
@@ -554,18 +733,14 @@ func (r typeDerivationRead) deriveUncached(
 	case derivedIsComplex && baseIsComplex:
 		mask, found = r.complexDerivation(derivedComplex, baseComplex)
 	case derivedIsComplex && baseIsSimple:
-		mask, found = r.complexSimpleDerivation(derivedComplex, baseSimple, scratch)
+		mask, found = r.complexSimpleDerivation(derivedComplex, baseSimple)
 	case derivedIsSimple && baseIsSimple:
-		mask, found = r.simpleDerivation(derivedSimple, baseSimple, scratch)
+		mask, found = r.simpleDerivation(derivedSimple, baseSimple)
 	}
 	return mask, found
 }
 
-func (r typeDerivationRead) complexSimpleDerivation(
-	derived complexTypeID,
-	base SimpleTypeID,
-	scratch *TypeDerivationScratch,
-) (DerivationMask, bool) {
+func (r typeDerivationRead) complexSimpleDerivation(derived complexTypeID, base SimpleTypeID) (DerivationMask, bool) {
 	index := r.index
 	if !validComplexTypeID(derived, len(index.complexSimpleBase)) {
 		return 0, false
@@ -574,28 +749,14 @@ func (r typeDerivationRead) complexSimpleDerivation(
 	if anchor == NoSimpleType {
 		return 0, false
 	}
-	simpleMask, found := r.simpleDerivation(anchor, base, scratch)
+	simpleMask, found := r.simpleDerivation(anchor, base)
 	if !found {
 		return 0, false
 	}
 	return index.complexSimpleMask[derived] | simpleMask, true
 }
 
-func storeTypeDerivationMemo(
-	scratch *TypeDerivationScratch,
-	pair typeDerivationPair,
-	result typeDerivationResult,
-) {
-	if scratch.memo == nil {
-		scratch.memo = make(map[typeDerivationPair]typeDerivationResult)
-	}
-	const maxMemoEntries = 256
-	if len(scratch.memo) < maxMemoEntries {
-		scratch.memo[pair] = result
-	}
-}
-
-func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
+func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID) (DerivationMask, bool) {
 	index := r.index
 	if derived == base {
 		return 0, true
@@ -603,78 +764,20 @@ func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID, scratch
 	if !validSimpleTypeID(derived, len(index.simpleIn)) || !validSimpleTypeID(base, len(index.simpleIn)) {
 		return 0, false
 	}
-	if index.simpleIn[base] <= index.simpleIn[derived] && index.simpleIn[derived] < index.simpleOut[base] {
+	in := index.simpleIn[derived]
+	if index.simpleIn[base] <= in && in < index.simpleOut[base] {
 		return DerivationRestriction, true
 	}
-	if !validSimpleTypeID(base, len(index.simpleTypes)) {
-		return 0, false
-	}
-	if len(unionMembers(index.simpleTypes[base])) == 0 {
-		return 0, false
-	}
-	return r.simpleUnionDerivation(derived, base, scratch)
-}
-
-func (r typeDerivationRead) simpleUnionDerivation(derived, base SimpleTypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
-	index := r.index
-	generation, stack := prepareSimpleUnionDerivationScratch(scratch, len(index.simpleIn), base)
-	defer func() { scratch.unionStack = stack[:0] }()
-	for len(stack) != 0 {
-		last := len(stack) - 1
-		candidate := stack[last]
-		stack = stack[:last]
-		members, found, ok := r.simpleUnionCandidate(derived, candidate, generation, scratch)
-		if !ok {
-			return 0, false
-		}
-		if found {
-			return DerivationRestriction, true
-		}
-		stack = append(stack, members...)
+	// The intervals of the members are disjoint and in order, so only the last
+	// one that starts at or before derived can hold it.
+	members := index.unionMembers.of(base)
+	after, found := slices.BinarySearchFunc(members, in, func(member, in uint32) int {
+		return cmp.Compare(index.simpleIn[member], in)
+	})
+	if found || after != 0 && in < index.simpleOut[members[after-1]] {
+		return DerivationRestriction, true
 	}
 	return 0, false
-}
-
-func prepareSimpleUnionDerivationScratch(
-	scratch *TypeDerivationScratch,
-	count int,
-	base SimpleTypeID,
-) (uint32, []SimpleTypeID) {
-	if len(scratch.unionSeen) != count {
-		scratch.unionSeen = make([]uint32, count)
-		scratch.unionGeneration = 0
-	}
-	scratch.unionGeneration++
-	if scratch.unionGeneration == 0 {
-		clear(scratch.unionSeen)
-		scratch.unionGeneration = 1
-	}
-	generation := scratch.unionGeneration
-	stack := scratch.unionStack[:0]
-	stack = append(stack, base)
-	return generation, stack
-}
-
-func (r typeDerivationRead) simpleUnionCandidate(
-	derived, candidate SimpleTypeID,
-	generation uint32,
-	scratch *TypeDerivationScratch,
-) (stack []SimpleTypeID, found, valid bool) {
-	index := r.index
-	if !validSimpleTypeID(candidate, len(index.simpleIn)) {
-		return nil, false, false
-	}
-	if scratch.unionSeen[candidate] == generation {
-		return nil, false, true
-	}
-	scratch.unionSeen[candidate] = generation
-	if index.simpleIn[candidate] <= index.simpleIn[derived] && index.simpleIn[derived] < index.simpleOut[candidate] {
-		return nil, true, true
-	}
-	if !validSimpleTypeID(candidate, len(index.simpleTypes)) {
-		return nil, false, false
-	}
-	return unionMembers(index.simpleTypes[candidate]), false, true
 }
 
 func (r typeDerivationRead) complexDerivation(derived, base complexTypeID) (DerivationMask, bool) {

@@ -65,17 +65,16 @@ func (s *Session) Validate(r io.Reader) error {
 // Per-document state lives in doc; everything else is retained across
 // documents: options, the reader buffer and parser.
 //
-// Validation work buffers (derivation and value scratch) live here, never in the
+// Validation work buffers (the value scratch) live here, never in the
 // immutable schema, so one sealed schema serves concurrent sessions.
 type session struct {
-	rt                *schema.Schema
-	valueResolver     value.Resolver
-	doc               documentState
-	derivationScratch schema.TypeDerivationScratch
-	valueScratch      value.Scratch
-	attributeSeen     []bool
-	reader            xmlstream.Reader
-	limits            Limits
+	rt            *schema.Schema
+	valueResolver value.Resolver
+	doc           documentState
+	valueScratch  value.Scratch
+	attributeSeen []bool
+	reader        xmlstream.Reader
+	limits        Limits
 	// patternTotal is the pattern-work account of the document in progress; it
 	// is reset at every validate entry and passed by pointer at each call.
 	patternTotal value.PatternAccount
@@ -206,7 +205,6 @@ func (s *session) finishValidation() error {
 // field is zeroed by the literal itself, so omitting a field can never leak
 // state across documents.
 func (s *session) reset() {
-	s.derivationScratch.Reset(maxRetainedMapLen)
 	// Matcher storage sized by the schema's patterns stays; the bound applies
 	// to storage sized by a value.
 	s.valueScratch.Reset(maxRetainedSliceCap)
@@ -551,7 +549,7 @@ func (s *session) assessXSIType(start *schemaStart, assessment xsiTypeAssessment
 		err := xsderrors.New(xsderrors.CodeValidationElement, unavailableElementTypeMessage(s.rt, override.Type), nil)
 		return s.recoverXSITypeError(start, assessment.typeInfo, err)
 	}
-	if err := validateXSITypeOverride(s.rt, &s.derivationScratch, xsiTypeOverrideInput{
+	if err := validateXSITypeOverride(s.rt, xsiTypeOverrideInput{
 		declaration:   assessment.declaration,
 		declared:      start.selected.Type,
 		declaredBlock: assessment.typeInfo.Block,

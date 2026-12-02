@@ -115,10 +115,9 @@ func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) 
 	return rt.program.SimpleTypeUnavailable[id], true
 }
 
-// TypeDerivation reports how derived derives from base while reusing
-// document-local union traversal storage.
-func (rt *Schema) TypeDerivation(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
-	return rt.program.TypeDerivations.derivation(derived, base, scratch)
+// TypeDerivation reports how derived derives from base.
+func (rt *Schema) TypeDerivation(derived, base TypeID) (DerivationMask, bool) {
+	return rt.program.TypeDerivations.derivation(derived, base)
 }
 
 // GlobalAttribute returns the global attribute declaration for name.

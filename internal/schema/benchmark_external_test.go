@@ -342,6 +342,65 @@ func BenchmarkCompileRepeatedNestedUnionMembers(b *testing.B) {
 	}
 }
 
+// BenchmarkCompileUnionMemberSets compiles 200 unions whose member sets are
+// one set, one nested union and a builtin, 200 sets of members no other union
+// names, 200 sets that overlap without being equal, one member that a union
+// names 10,000 times, and a chain in which each union names the next, so
+// every union is compiling when the last one starts.
+func BenchmarkCompileUnionMemberSets(b *testing.B) {
+	const unions, members = 200, 50
+	memberTypes := func(first, count int) string {
+		names := make([]string, count)
+		for i := range names {
+			names[i] = fmt.Sprintf("m%d", first+i)
+		}
+		return strings.Join(names, " ")
+	}
+	for _, shape := range []struct {
+		name    string
+		types   int
+		prelude string
+		union   func(i int) string
+	}{
+		{name: "identical", types: members, union: func(int) string { return memberTypes(0, members) }},
+		{name: "nested", types: 1_000, prelude: `<xs:simpleType name="a"><xs:union memberTypes="` + memberTypes(0, 1_000) + `"/></xs:simpleType>`, union: func(int) string { return "a xs:int" }},
+		{name: "disjoint", types: unions * members, union: func(i int) string { return memberTypes(i*members, members) }},
+		{name: "overlapping", types: unions + members, union: func(i int) string { return memberTypes(i, members) }},
+		{name: "repeated", types: 1, union: func(i int) string {
+			if i != 0 {
+				return "m0"
+			}
+			return strings.TrimSuffix(strings.Repeat("m0 ", 10_000), " ")
+		}},
+		{name: "chained", types: unions, union: func(i int) string {
+			if i == unions-1 {
+				return memberTypes(i, 1)
+			}
+			return fmt.Sprintf("m%d u%d", i, i+1)
+		}},
+	} {
+		b.Run(shape.name, func(b *testing.B) {
+			var sb strings.Builder
+			sb.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
+			for i := range shape.types {
+				fmt.Fprintf(&sb, `<xs:simpleType name="m%d"><xs:restriction base="xs:string"/></xs:simpleType>`, i)
+			}
+			sb.WriteString(shape.prelude)
+			for i := range unions {
+				fmt.Fprintf(&sb, `<xs:simpleType name="u%d"><xs:union memberTypes="%s"/></xs:simpleType>`, i, shape.union(i))
+			}
+			sb.WriteString(`<xs:element name="root" type="u0"/></xs:schema>`)
+			xsdText := []byte(sb.String())
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("union-member-sets.xsd", xsdText)}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkCompileOpaqueAnnotationPayload(b *testing.B) {
 	var sb strings.Builder
 	sb.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:appinfo>`)

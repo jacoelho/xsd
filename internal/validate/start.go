@@ -130,12 +130,8 @@ type xsiTypeOverrideInput struct {
 	declaredBlock schema.DerivationMask
 }
 
-func validateXSITypeOverride(
-	rt *schema.Schema,
-	scratch *schema.TypeDerivationScratch,
-	input xsiTypeOverrideInput,
-) error {
-	derivation, derived := rt.TypeDerivation(input.override, input.declared, scratch)
+func validateXSITypeOverride(rt *schema.Schema, input xsiTypeOverrideInput) error {
+	derivation, derived := rt.TypeDerivation(input.override, input.declared)
 	if !derived {
 		return xsderrors.New(xsderrors.CodeValidationType, xsiTypeDerivationMessage(rt, input.override, input.declared), nil)
 	}

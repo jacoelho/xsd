@@ -68,11 +68,12 @@ func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {
 
 // appendFlattenedUnionMember keeps a nested union with effective facets as one
 // member so evaluation cannot discard its constraints, and returns how many
-// members it appended. See I-010 in docs/spec/INTERPRETATIONS.md.
+// members it appended: those positions does not find in dst. See I-010 in
+// docs/spec/INTERPRETATIONS.md.
 func (rt *schemaBuild) appendFlattenedUnionMember(
 	dst *[]SimpleTypeID,
 	id SimpleTypeID,
-	seen map[SimpleTypeID]struct{},
+	positions unionMemberPositions,
 ) (int, error) {
 	derivation, found, err := rt.SimpleTypeDerivation(id)
 	if err != nil {
@@ -84,12 +85,9 @@ func (rt *schemaBuild) appendFlattenedUnionMember(
 	}
 	added := 0
 	for _, member := range members {
-		if _, ok := seen[member]; ok {
-			continue
+		if positions.add(dst, 0, member) {
+			added++
 		}
-		seen[member] = struct{}{}
-		*dst = append(*dst, member)
-		added++
 	}
 	return added, nil
 }

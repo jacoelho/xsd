@@ -52,9 +52,16 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 		j := SimpleTypeID(rng.Uint32N(i))
 		switch rng.IntN(4) {
 		case 0:
-			members := make([]SimpleTypeID, 1+rng.IntN(3))
-			for k := range members {
-				members[k] = SimpleTypeID(rng.Uint32N(i))
+			var members []SimpleTypeID
+			for range 1 + rng.IntN(3) {
+				member := SimpleTypeID(rng.Uint32N(i))
+				// {member type definitions} holds the members of a member union
+				// in its place, and a union with facets whole (I-010).
+				if nested := g.simple[member]; nested.variety == value.Union && !nested.hasFacets {
+					members = append(members, nested.members...)
+					continue
+				}
+				members = append(members, member)
 			}
 			g.simple = append(g.simple, referenceSimpleType{variety: value.Union, base: 0, members: members, hasFacets: rng.IntN(4) == 0, declares: false})
 		case 1:
@@ -284,7 +291,6 @@ func TestTypeDerivationAgreesWithReferenceWalkOnGeneratedGraphs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("seed %#x, graph %v: newTypeDerivationReadForTypes() error = %v", seed, g, err)
 		}
-		var scratch TypeDerivationScratch
 		for _, refDerived := range g.types {
 			for _, refBase := range g.types {
 				derived, base := realType(refDerived), realType(refBase)
@@ -293,7 +299,7 @@ func TestTypeDerivationAgreesWithReferenceWalkOnGeneratedGraphs(t *testing.T) {
 				if err != nil || walkMask != wantMask || walkOK != wantOK {
 					t.Fatalf("seed %#x, graph %v: deriveTypeMask(%v, %v) = %02b, %v, %v; want %02b, %v", seed, g, derived, base, walkMask, walkOK, err, wantMask, wantOK)
 				}
-				indexMask, indexOK := read.derivation(derived, base, &scratch)
+				indexMask, indexOK := read.derivation(derived, base)
 				if indexMask != wantMask || indexOK != wantOK {
 					t.Fatalf("seed %#x, graph %v: index derivation(%v, %v) = %02b, %v; want %02b, %v", seed, g, derived, base, indexMask, indexOK, wantMask, wantOK)
 				}
@@ -327,14 +333,13 @@ func TestMissingSimpleTypeDerivesFromNothingButAnyType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var scratch TypeDerivationScratch
 	missing := simpleRef(id)
 	for _, base := range []TypeID{simpleRef(value.BuiltinString), simpleRef(value.AnySimpleTypeID)} {
-		if mask, ok := read.derivation(missing, base, &scratch); ok {
+		if mask, ok := read.derivation(missing, base); ok {
 			t.Errorf("missing type derives from %v with mask %02b", base, mask)
 		}
 	}
-	if _, ok := read.derivation(missing, complexRef(referenceAnyType), &scratch); !ok {
+	if _, ok := read.derivation(missing, complexRef(referenceAnyType)); !ok {
 		t.Error("missing type does not derive from anyType")
 	}
 }
