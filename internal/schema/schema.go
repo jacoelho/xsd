@@ -10,7 +10,7 @@ import (
 type schemaBuild struct {
 	GlobalAttributes map[QName]AttributeID
 	GlobalElements   map[QName]ElementID
-	Notations        map[QName]bool
+	Notations        map[QName]struct{}
 	GlobalIdentities map[QName]IdentityConstraintID
 	GlobalTypes      map[QName]TypeID
 	// typeWork charges derivation traversals to the compiler's dependency

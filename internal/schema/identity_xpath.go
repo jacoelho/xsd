@@ -231,7 +231,7 @@ func startIdentityBranch(items []identityNameSyntax, start int, descendant, attr
 }
 
 // parseIdentityPaths parses the branches of a selector XPath and their name
-// tests. Like the field parse, it reserves at most maxIdentityNameHint items
+// tests. Like the field parse, it reserves at most maxIdentityItemHint items
 // from the separator count before accepting any branch and grows only with
 // accepted branches and name tests. The items are collected on the stack when
 // they can be few and copied out at exactly their length, because the source

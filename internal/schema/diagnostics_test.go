@@ -117,7 +117,7 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 	}
 }
 
-func TestContentExpectationsCopyOnlyTheDisplayedWildcardNamespaces(t *testing.T) {
+func TestContentExpectationsShowTheFirstWildcardNamespacesWithoutAllocating(t *testing.T) {
 	const count = 5000
 	var namespaces strings.Builder
 	for i := count - 1; i >= 0; i-- {
@@ -142,8 +142,8 @@ func TestContentExpectationsCopyOnlyTheDisplayedWildcardNamespaces(t *testing.T)
 	if !slices.Equal(wildcard.namespaces, want) || cap(wildcard.namespaces) != len(want) {
 		t.Fatalf("wildcard namespaces = %q (cap %d), want %q with no spare capacity", wildcard.namespaces, cap(wildcard.namespaces), want)
 	}
-	if allocs := testing.AllocsPerRun(10, func() { rt.ExpectedContent(state, &scratch, ExpectedNextChild) }); allocs != 1 {
-		t.Fatalf("ExpectedContent() over %d namespaces allocated %v times, want 1 copy of the displayed namespaces", count, allocs)
+	if allocs := testing.AllocsPerRun(10, func() { rt.ExpectedContent(state, &scratch, ExpectedNextChild) }); allocs != 0 {
+		t.Fatalf("ExpectedContent() over %d namespaces allocated %v times, want none", count, allocs)
 	}
 }
 

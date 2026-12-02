@@ -525,7 +525,11 @@ func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.Sim
 		},
 		Notation: func(namespace, local string) bool {
 			q, ok := build.Names.LookupQName(namespace, local)
-			return ok && build.Notations[q]
+			if !ok {
+				return false
+			}
+			_, declared := build.Notations[q]
+			return declared
 		},
 	}
 	validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(id, lexical, resolver, value.NeedCanonical|value.NeedIdentity)

@@ -115,11 +115,11 @@ func TestAddNotationRejectsDuplicate(t *testing.T) {
 	t.Parallel()
 
 	name := QName{namespace: 2, local: 3}
-	notations := map[QName]bool{}
+	notations := map[QName]struct{}{}
 	if err := addNotation(notations, name, "p:notation"); err != nil {
 		t.Fatalf("AddNotation(first) error = %v", err)
 	}
-	if !notations[name] {
+	if _, stored := notations[name]; !stored {
 		t.Fatal("AddNotation(first) did not store notation")
 	}
 

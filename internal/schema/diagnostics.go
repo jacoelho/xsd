@@ -86,10 +86,12 @@ func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
 type ContentExpectation struct {
 	Name              ExpandedName
 	excludedNamespace string
-	namespaces        []string
-	wildcardMode      wildcardMode
-	IsWildcard        bool
-	moreNamespaces    bool
+	// namespaces is shared with the published schema: nothing writes it
+	// after wildcardExpectation builds it.
+	namespaces     []string
+	wildcardMode   wildcardMode
+	IsWildcard     bool
+	moreNamespaces bool
 }
 
 // ContentExpectations is a bounded error-only projection of the authoritative
@@ -125,8 +127,7 @@ type contentExpectationProjection struct {
 }
 
 // contentExpectationRanking keeps the first distinct alternatives of one kind
-// in diagnostic order, enough to fill every displayed slot. Their namespace
-// slices borrow published wildcard state until result copies them.
+// in diagnostic order, enough to fill every displayed slot.
 type contentExpectationRanking struct {
 	values  [diagnostictext.MaxAlternatives]ContentExpectation
 	count   int
@@ -174,7 +175,6 @@ func (p *contentExpectationProjection) result() ContentExpectations {
 		More: p.more || p.wildcards.dropped || p.elements.dropped || wildcards < p.wildcards.count || elements < p.elements.count,
 	}
 	for _, item := range p.wildcards.values[:wildcards] {
-		item.namespaces = slices.Clone(item.namespaces)
 		out.values[out.count] = item
 		out.count++
 	}
@@ -285,8 +285,7 @@ func (p *contentExpectationProjection) spend() bool {
 	return true
 }
 
-// add ranks item among the alternatives of its kind. item.Namespaces may
-// borrow published wildcard state: only displayed alternatives are copied.
+// add ranks item among the alternatives of its kind.
 func (p *contentExpectationProjection) add(item ContentExpectation) {
 	if item.IsWildcard {
 		p.wildcards.insert(item)

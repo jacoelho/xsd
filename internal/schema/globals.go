@@ -39,29 +39,15 @@ func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRea
 
 // newNotationReadMap returns the expanded-name read projection for notation
 // declarations.
-func newNotationReadMap(names *nameTable, notations map[QName]bool) map[ExpandedName]bool {
-	count := notationReadCount(notations)
-	if count == 0 {
+func newNotationReadMap(names *nameTable, notations map[QName]struct{}) map[ExpandedName]bool {
+	if len(notations) == 0 {
 		return nil
 	}
-	out := make(map[ExpandedName]bool, count)
-	for q, present := range notations {
-		if !present {
-			continue
-		}
+	out := make(map[ExpandedName]bool, len(notations))
+	for q := range notations {
 		out[notationReadName(names, q)] = true
 	}
 	return out
-}
-
-func notationReadCount(notations map[QName]bool) int {
-	count := 0
-	for _, present := range notations {
-		if present {
-			count++
-		}
-	}
-	return count
 }
 
 func notationReadName(names *nameTable, q QName) ExpandedName {

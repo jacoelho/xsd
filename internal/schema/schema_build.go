@@ -18,7 +18,7 @@ func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder
 		GlobalAttributes: make(map[QName]AttributeID, len(builtinXSIAttributes)),
 		GlobalTypes:      make(map[QName]TypeID, builtinGlobalTypeCount()),
 		GlobalIdentities: make(map[QName]IdentityConstraintID),
-		Notations:        make(map[QName]bool),
+		Notations:        make(map[QName]struct{}),
 		SimpleTypes:      make([]simpleType, 0, int(builtinSchemaSimpleTypeCount)),
 		Attributes:       make([]attributeDecl, 0, len(builtinXSIAttributes)),
 		ComplexTypes:     make([]complexTypeMetadata, 0, builtinComplexTypeDeclarationCount),
@@ -50,7 +50,8 @@ func (rt *schemaBuild) ValueConstraintComplexType(id complexTypeID) (valueConstr
 }
 
 func (rt *schemaBuild) notationDeclared(q QName) bool {
-	return rt.Notations[q]
+	_, declared := rt.Notations[q]
+	return declared
 }
 
 func sortedBuildQNames[T any](rt *schemaBuild, values map[QName]T) []QName {

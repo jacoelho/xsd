@@ -45,14 +45,13 @@ func TestNotationReadMap(t *testing.T) {
 	t.Parallel()
 
 	names, qnames := runtimeGlobalsFixture(t)
-	notations := map[QName]bool{qnames["notation"]: true, qnames["other"]: false}
-	read := newNotationReadMap(&names, notations)
+	read := newNotationReadMap(&names, map[QName]struct{}{qnames["notation"]: {}})
 	want := ExpandedName{Namespace: EmptyNamespaceURI, Local: "notation"}
 	if len(read) != 1 || !read[want] {
 		t.Fatalf("NewNotationReadMap() = %#v, want only %v", read, want)
 	}
-	if got := newNotationReadMap(&names, map[QName]bool{qnames["other"]: false}); got != nil {
-		t.Fatalf("NewNotationReadMap(false-only) = %#v, want nil", got)
+	if got := newNotationReadMap(&names, map[QName]struct{}{}); got != nil {
+		t.Fatalf("NewNotationReadMap(no notations) = %#v, want nil", got)
 	}
 }
 
