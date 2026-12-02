@@ -307,7 +307,9 @@ storage, type-count and work limits as a reached type's do.
 Simple-type facets are charged to a value storage budget of twice
 `MaxSchemaTotalBytes` plus 1,024 bytes for each node
 `MaxSchemaInstantiatedNodes` allows; exceeding it reports `schema.limit`
-naming both options. A type slot is charged 512 bytes. An enumeration literal
+naming both options. A type slot is charged 512 bytes. A union is charged 4
+bytes for each member; a restriction of a union shares the union's members and
+is charged for none. An enumeration literal
 is charged 96 bytes, the longer of its lexical and canonical text, and its
 equality key; the key of a string, anyURI or base64Binary literal is its
 canonical text, charged once more, and any other key is an encoding of the

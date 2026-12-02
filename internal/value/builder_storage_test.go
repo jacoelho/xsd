@@ -32,7 +32,7 @@ func metadataTypeStorage(t *testing.T) uint64 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storage, ok := typeSpecStorage(admitted, len(admitted.Union))
+	storage, ok := typeSpecStorage(admitted)
 	if !ok {
 		t.Fatal("metadata type storage overflowed")
 	}

@@ -524,11 +524,7 @@ func (b *Builder) coreReferenceDepth(ref TypeID) (uint16, error) {
 }
 
 func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {
-	members := len(spec.Union)
-	if base, ok := b.program.typeDef(spec.Base); ok {
-		members = len(base.union)
-	}
-	storage, ok := typeSpecStorage(spec, members)
+	storage, ok := typeSpecStorage(spec)
 	if !ok || storage > b.maxStorage {
 		return 0, ErrStorageLimit
 	}
@@ -656,16 +652,16 @@ func userTypeIndex(id TypeID, n int) (int, bool) {
 	return int(i), i < uint64(n)
 }
 
-// typeSpecStorage estimates the storage of a type with the given number of
-// union members, its own or those a restriction copies from its base.
-func typeSpecStorage(spec TypeSpec, members int) (uint64, bool) {
+// typeSpecStorage estimates the storage of the type spec defines: its slot
+// and what it declares. What it inherits it shares with its base, the union
+// members of a restricted union included.
+func typeSpecStorage(spec TypeSpec) (uint64, bool) {
 	// This is a conservative admission estimate for copied source metadata and
 	// the immutable facet records produced by SealKeeping. It charges bound
 	// text twice because both source and sealed records may retain it during
 	// construction.
 	estimate := storageEstimate{total: typeStorageBase}
-	//nolint:gosec // members is a slice length and never negative
-	if !estimate.addCount(uint64(members), 4) {
+	if !estimate.addCount(uint64(len(spec.Union)), 4) {
 		return 0, false
 	}
 	if !estimate.addLiterals(spec.Facets.Enumeration) {
@@ -883,7 +879,8 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 
 // normalize returns the definition spec describes. A list or union is a
 // restriction of anySimpleType that chooses its variety; any other
-// restriction keeps the value structure of its base.
+// restriction keeps the value structure of its base and shares its base's
+// union members, which no type writes once it is committed.
 func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
 	var d typeDef
 	switch {
@@ -901,7 +898,7 @@ func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
 		}
 		d = typeDef{
 			variety: base.variety, primitive: base.primitive, whitespace: base.whitespace, builtin: base.builtin,
-			base: spec.Base, listItem: base.listItem, union: slices.Clone(base.union),
+			base: spec.Base, listItem: base.listItem, union: base.union,
 		}
 	}
 	if spec.Facets.Whitespace.Present {
