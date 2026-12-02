@@ -273,14 +273,15 @@ func TestSchemaSetAggregateByteLimitBoundsCurrentRead(t *testing.T) {
 	}
 }
 
-func TestSchemaSetAggregateByteLimitChargesInMemoryRepeatsOnce(t *testing.T) {
+func TestSchemaSetAggregateByteLimitChargesOneInMemoryValueOnceAcrossResolvers(t *testing.T) {
 	t.Parallel()
 
 	rootData := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="shared.xsd"/></xs:schema>`)
 	childData := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	shared := source.Bytes("shared.xsd", childData)
 	resolverFor := func() source.Resolver {
 		return func(_, _ string) (source.Source, error) {
-			return source.Bytes("shared.xsd", childData), nil
+			return shared, nil
 		}
 	}
 	sources := []source.Source{
@@ -309,7 +310,7 @@ func TestSchemaSetAggregateByteLimitSameIdentityDescriptors(t *testing.T) {
 		sources []source.Source
 		want    int64
 	}{
-		{"bytes", []source.Source{source.Bytes("dir/../schema.xsd", data), source.Bytes("schema.xsd", data)}, int64(len(data))},
+		{"bytes", []source.Source{source.Bytes("dir/../schema.xsd", data), source.Bytes("schema.xsd", data)}, int64(2 * len(data))},
 		{"opener", []source.Source{opener("dir/../schema.xsd"), opener("schema.xsd")}, int64(2 * len(data))},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

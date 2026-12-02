@@ -414,14 +414,15 @@ type ReadResult struct {
 	OpenNotFound bool
 }
 
-// StaticContent returns the complete content identity of an immutable
-// in-memory source, available without opening it. ok is false for file, opener and
-// invalid sources. No byte limit is applied.
-func (s Source) StaticContent() (size int64, digest [sha256.Size]byte, ok bool) {
-	if s.kind != sourceBytes {
-		return 0, [sha256.Size]byte{}, false
+// SharesContent reports whether s and other are in-memory sources over the
+// same bytes, as a source and a copy of it are. It proves equal content
+// without reading it. Non-empty sources built by separate Bytes calls share
+// nothing, even when built from equal data.
+func (s Source) SharesContent(other Source) bool {
+	if s.kind != sourceBytes || other.kind != sourceBytes || len(s.data) != len(other.data) {
+		return false
 	}
-	return int64(len(s.data)), s.digest, true
+	return len(s.data) == 0 || &s.data[0] == &other.data[0]
 }
 
 // ContentFixedByName reports whether the source's content is determined by its
@@ -429,7 +430,7 @@ func (s Source) StaticContent() (size int64, digest [sha256.Size]byte, ok bool) 
 // File sources: two of them with the same name open the same file, and File
 // names each by its Key, so content read through one need not be reread
 // through another with that key. It is false for Bytes
-// sources (their identity is StaticContent) and for Opener sources, whose
+// sources (SharesContent is their proof) and for Opener sources, whose
 // content is whatever the opener returns. The resolution context is
 // irrelevant: WithResolver does not change what a File source opens.
 func (s Source) ContentFixedByName() bool { return s.kind == sourceFile }

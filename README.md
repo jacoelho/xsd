@@ -199,23 +199,30 @@ func compileIncludes() (*xsd.Engine, error) {
   <xs:include schemaLocation="types.xsd"/>
   <xs:element name="root" type="Root"/>
 </xs:schema>`)
-	sources := map[string]string{
-		"types.xsd": `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	sources := map[string]xsd.SchemaSource{
+		"types.xsd": xsd.Bytes("types.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Root"><xs:sequence/></xs:complexType>
-</xs:schema>`,
+</xs:schema>`)),
 	}
 	resolver := xsd.ResolverFunc(func(base, location string) (xsd.SchemaSource, error) {
-		data, ok := sources[location]
+		source, ok := sources[location]
 		if !ok {
 			return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
 		}
-		return xsd.Bytes(location, []byte(data)), nil
+		return source, nil
 	})
 	return xsd.Compile(xsd.Bytes("schema.xsd", schema).WithResolver(resolver))
 }
 ```
 
-The resulting engine accepts `<root/>`. The map uses only `location`. A resolver
+The resulting engine accepts `<root/>`. The map holds sources built once, and
+the resolver returns the same value for every reference to a document.
+`xsd.Bytes` copies and hashes its data on every call, and a source built again
+for a document that is already loaded is charged against `MaxSchemaTotalBytes`
+again, so a resolver that calls `xsd.Bytes` per reference pays for each copy
+and can exceed that limit.
+
+The map uses only `location`. A resolver
 for nested paths should also use `base`: the referring schema's source name with
 any `xml:base` in scope applied. An `xml:base` that is only a query keeps the
 path it is applied to: `xml:base="?v=2"` in a schema named

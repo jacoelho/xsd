@@ -176,8 +176,10 @@ owns no XSD vocabulary or graph policy.
   must not bypass or duplicate either.
 - Content identity is `ReadResult` byte count plus SHA-256, compared by
   `internal/schema` across reopenings: a collision-resistance assumption, not
-  exact equality. `Source.StaticContent` exposes the same identity of an
-  in-memory source without opening it; it applies no byte limit.
+  exact equality. `Source.SharesContent` is the one proof of equal content
+  that reads nothing: two in-memory sources over the same bytes, which a
+  source and a copy of it are and non-empty sources built by separate
+  `Bytes` calls never are.
 - Resolver spelling and built-in fallback capability are tracked separately
   (`ReferenceBase`); a valid reference a backend cannot represent is an
   unavailable optional hint, not an error. A custom resolver is consulted for
@@ -1203,11 +1205,15 @@ Compilation flow:
    [Compilation](docs/RESOURCE_LIMITS.md#compilation), so no composed text
    exists that the budget has not admitted. The loader accounts every source byte and read or close
    failure through `internal/source`, and parses through `internal/xmlstream`
-   under XML namespace and resource limits. An opener source reached
-   again is reopened and charged again; a File source whose file was already
-   read for the document is not reread (`Source.ContentFixedByName`); an
-   in-memory source is compared by its static digest (`Source.StaticContent`)
-   without charge. Differing content is
+   under XML namespace and resource limits. Content presented under a loaded
+   identity is acquired through the same path as a first load, so it is
+   charged to `MaxSchemaTotalBytes` and compared, unless it is proven to be
+   the content already charged. There are two proofs: a File source whose
+   file was already read for the document (`Source.ContentFixedByName`), and
+   an in-memory source that shares its bytes with a source of the document
+   (`Source.SharesContent`). An opener source is therefore reopened and
+   charged on every reach, and so is an in-memory source that a resolver
+   builds per call. Differing content is
    an error. Every explicit source is read before a reference is followed.
 
    Planning is the one decision point for src-include and src-import: each
@@ -1790,11 +1796,23 @@ condition on a job or step and no path filter on a trigger.
 
 - Skipping the reopen for a repeated opener identity was rejected: the reopen
   is the only detection of an opener or resolver serving different content
-  under one identity. In-memory sources (digest known) and built-in File
-  sources (same key, which `source.File` makes the name of a File source; a
-  reread only detects an on-disk change, which the first read is not protected
-  against) skip it. Rereading File sources per edge was
-  rejected: it made `MaxSchemaTotalBytes` scale with edges times size.
+  under one identity. Built-in File sources (same key, which `source.File`
+  makes the name of a File source; a reread only detects an on-disk change,
+  which the first read is not protected against) and in-memory sources that
+  share the bytes of a source of the document skip it. Rereading File sources
+  per edge was rejected: it made `MaxSchemaTotalBytes` scale with edges times
+  size.
+- Comparing every repeated in-memory source by its digest without charge was
+  rejected. The digest is known only because `source.Bytes` copied and hashed
+  the data when the source was built, and a resolver that builds its source
+  per call does that once per reference: work of `MaxSchemaReferences` times
+  `MaxSchemaSourceBytes` that no limit charged. Hashing lazily was rejected
+  because a separately built copy must still be hashed to be compared, so the
+  work only moves. Memoising a resolver's answer by base and location was
+  rejected because the resolver is documented as consulted for every
+  reference, and distinct referrers would still each build a copy. What stays
+  uncharged is the copy and digest `Bytes` makes before the loader sees the
+  source: at most the budget plus one source.
 - Deduplicating schema documents by content fingerprint, and ignoring later
   documents for an already-loaded namespace (the XSD 1.0 note on `<import>`
   hints), were rejected (I-019): both hide real sch-props-correct.2 conflicts

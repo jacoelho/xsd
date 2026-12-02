@@ -50,11 +50,11 @@ type schemaSetDocument struct {
 // content identity per canonical source key; each further resolver context
 // that reaches the key is kept as an alias in its sources so descendant
 // references resolve in that context too. byKey is the only source-count
-// ledger: a document counts once, when it is parsed and registered. A repeated
-// identity reached through an opener source is reopened and its bytes charged
-// again; a File source whose name was already read for the document is not
-// reread; an in-memory source is compared by its static digest without
-// charge. Only the content identity is compared with the loaded document.
+// ledger: a document counts once, when it is parsed and registered. A source
+// that presents a loaded identity again is acquired, charged and compared
+// like a first load unless presentsChargedContent proves it is the content
+// already charged. Only the content identity is compared with the loaded
+// document.
 // pendingReferences holds edges whose resolver returned an
 // identity without a source; they bind when a document with that key loads.
 // referenceText is what remains of the reference text budget of
@@ -510,21 +510,12 @@ func loadedSchemaContainsSource(loaded loadedSchemaDocument, src source.Source) 
 	return false
 }
 
-// validateLoadedSourceBytes checks that src serves the content already loaded
-// under key. compared is true only when src was opened, read in full and found
-// equal to loaded.content.
+// validateLoadedSourceBytes checks that the source of request serves the
+// content already loaded under key. A source that is not proven to present
+// the content already charged is acquired, and so charged, again. compared is
+// true only when the source was acquired and found equal to loaded.content.
 func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest, key string, loaded loadedSchemaDocument) (compared bool, err error) {
-	src := request.source
-	if bytes, digest, ok := src.StaticContent(); ok {
-		if (schemaContent{bytes: bytes, digest: digest}) != loaded.content {
-			return false, sourceIdentityError(request, key)
-		}
-		return false, nil
-	}
-	// A File source already read for this document opens the same file
-	// again; rereading could only observe an on-disk change, which the
-	// first read is not protected against either.
-	if src.ContentFixedByName() && loaded.fileRead {
+	if presentsChargedContent(loaded, request.source) {
 		return false, nil
 	}
 	// A missing optional representation can use the already compiled document.
@@ -540,6 +531,24 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 		return false, sourceIdentityError(request, key)
 	}
 	return true, nil
+}
+
+// presentsChargedContent reports whether src is proven, without reading it,
+// to present the content charged for loaded. A File source already read for
+// the document opens the same file again; rereading could only observe an
+// on-disk change, which the first read is not protected against either. An
+// in-memory source is proven by sharing its bytes with a source of the
+// document, each of which was charged and found equal when it joined.
+func presentsChargedContent(loaded loadedSchemaDocument, src source.Source) bool {
+	if src.ContentFixedByName() {
+		return loaded.fileRead
+	}
+	for _, registered := range loaded.sources {
+		if registered.SharesContent(src) {
+			return true
+		}
+	}
+	return false
 }
 
 func sourceIdentityError(request schemaSourceRequest, key string) error {

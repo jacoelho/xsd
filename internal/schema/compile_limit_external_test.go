@@ -159,15 +159,14 @@ func TestCompileOptionsAggregateSchemaSetLimits(t *testing.T) {
 
 	rootData := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="child.xsd"/><xs:include schemaLocation="child.xsd"/></xs:schema>`)
 	childData := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	child := source.Bytes("child.xsd", childData)
 	resolver := source.Resolver(func(_, location string) (source.Source, error) {
 		if location == "child.xsd" {
-			return source.Bytes("child.xsd", childData), nil
+			return child, nil
 		}
 		return source.Source{}, xsderrors.ErrSchemaNotFound
 	})
 	root := source.Bytes("root.xsd", rootData).WithResolver(resolver)
-	// The duplicate reference is resolved again, but an in-memory source is
-	// compared by digest and charged once.
 	totalBytes := int64(len(rootData) + len(childData))
 
 	referenceFree := []source.Source{

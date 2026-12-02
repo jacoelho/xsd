@@ -451,6 +451,34 @@ func TestBytesCopiesInput(t *testing.T) {
 	}
 }
 
+func TestSharesContentHoldsOnlyForCopiesOfOneInMemorySource(t *testing.T) {
+	t.Parallel()
+
+	data := []byte("<schema/>")
+	built := Bytes("schema.xsd", data)
+	miss := Resolver(func(_, _ string) (Source, error) { return Source{}, xsderrors.ErrSchemaNotFound })
+	opener := Opener("schema.xsd", func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(string(data))), nil })
+	for _, test := range []struct {
+		name  string
+		other Source
+		want  bool
+	}{
+		{"the same value", built, true},
+		{"a copy with a resolver", built.WithResolver(miss), true},
+		{"a separate Bytes call over equal data", Bytes("schema.xsd", data), false},
+		{"an opener over equal data", opener, false},
+		{"a file", File("schema.xsd"), false},
+		{"the zero source", Source{}, false},
+	} {
+		if got := built.SharesContent(test.other); got != test.want {
+			t.Errorf("%s: SharesContent = %v, want %v", test.name, got, test.want)
+		}
+		if got := test.other.SharesContent(built); got != test.want {
+			t.Errorf("%s, reversed: SharesContent = %v, want %v", test.name, got, test.want)
+		}
+	}
+}
+
 func TestBytesInputFinishCompletesIdentityAfterPartialRead(t *testing.T) {
 	t.Parallel()
 

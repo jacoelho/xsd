@@ -29,6 +29,11 @@ type SchemaSource struct {
 // the returned error as its cause, whatever that error is or wraps.
 // A successful result must have a non-empty source name; one without a name
 // is reported the same way.
+//
+// A resolver should build each source once and return that value for every
+// reference to the document. [Bytes] copies and hashes its data on every
+// call, and compilation charges an in-memory source built for a document it
+// has already loaded against MaxSchemaTotalBytes again.
 type Resolver interface {
 	ResolveSchema(base, location string) (SchemaSource, error)
 }
@@ -84,7 +89,8 @@ func Open(name string, open func() (io.ReadCloser, error)) SchemaSource {
 // references through its own resolver. A document reached again through an
 // opener source is reopened and its bytes are charged against the compile
 // limits again; a File source is read once per compilation; an in-memory
-// source is compared by its digest without charge.
+// source is charged again unless it is the SchemaSource value already loaded
+// for the document, or a copy of that value.
 // Different content under the same identity is a schema reference error.
 func (s SchemaSource) WithResolver(r Resolver) SchemaSource {
 	s.src = s.src.WithResolver(adaptPublicResolver(r))
