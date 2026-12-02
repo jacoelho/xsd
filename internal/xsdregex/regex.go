@@ -611,11 +611,7 @@ func (p *parser) parseClassAtom() (*node, error) {
 
 func (p *parser) parseDotAtom() (*node, error) {
 	p.pos++
-	set, err := p.charged(subtractSets(xmlCharacters, setFromRanges([]runeRange{{lo: '\n', hi: '\n'}, {lo: '\r', hi: '\r'}}), &p.sets))
-	if err != nil {
-		return nil, err
-	}
-	return p.setNode(set)
+	return p.setNode(dotCharacters)
 }
 
 func (p *parser) parseEscapeAtom() (*node, error) {

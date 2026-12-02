@@ -40,7 +40,7 @@ func TestClassConstructionIsChargedAndBounded(t *testing.T) {
 
 func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
 	t.Parallel()
-	for _, source := range []string{`\d`, `\P{L}`, `.`, `[abc]`, `[^a-z]`, `[\w\W]`, `[\p{L}-[a-z]]`, `[\d\d\s\d]`} {
+	for _, source := range []string{`\d`, `\P{L}`, `[abc]`, `[^a-z]`, `[\w\W]`, `[\p{L}-[a-z]]`, `[\d\d\s\d]`} {
 		limits := withoutDFA()
 		spent := mustCompileWithoutDFA(t, source).AnalysisSteps()
 		if spent == 0 {
@@ -55,6 +55,18 @@ func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
 		if failure, ok := errors.AsType[*patternError](err); !ok || failure.Kind != errorLimit || failure.What != setStepLimitError {
 			t.Errorf("%q under %d set steps, one fewer than it spends: error = %v, want the set-step limit", source, spent-1, err)
 		}
+	}
+}
+
+func TestEveryDotOfAPatternIsOneSet(t *testing.T) {
+	t.Parallel()
+	const dots = 1_000
+	if pattern := mustCompile(t, strings.Repeat(".a", dots)); pattern.mode != modeDFA {
+		t.Errorf("%d dots, each before an a, run on the %s runner, want a table: the alphabet holds one set for every dot", dots, modeName(pattern))
+	}
+	one, many := mustCompileWithoutDFA(t, "."), mustCompileWithoutDFA(t, strings.Repeat(".", dots))
+	if one.AnalysisSteps() != many.AnalysisSteps() || one.retainedRanges != many.retainedRanges {
+		t.Errorf("%d dots spend %d set steps and retain %d ranges, one dot %d and %d; want the same", dots, many.AnalysisSteps(), many.retainedRanges, one.AnalysisSteps(), one.retainedRanges)
 	}
 }
 

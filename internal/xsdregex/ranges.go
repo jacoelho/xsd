@@ -271,6 +271,10 @@ var xmlCharacters = setFromRanges([]runeRange{
 	{lo: 0x10000, hi: 0x10FFFF},
 })
 
+// dotCharacters is the dot: every XML character but the line feed and the
+// carriage return.
+var dotCharacters = withoutRunes(xmlCharacters, '\n', '\r')
+
 // decimalDigits is \d: the Nd characters of Unicode 3.1, not of
 // categoryUnicodeVersion (docs/spec/INTERPRETATIONS.md, I-054).
 var decimalDigits = rangeSet{ranges: []runeRange{
