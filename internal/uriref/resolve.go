@@ -220,10 +220,10 @@ func appendMergedPath(dst []byte, dir, ref string, hasAuthority bool) []byte {
 	}
 	kept.addEach(ref)
 	dst = kept.joined
-	path := dst[start:]
-	if kept.endsInDotSegment && len(path) > 0 && path[len(path)-1] != '/' {
+	if kept.endsInDotSegment && kept.count > 0 {
 		dst = append(dst, '/')
 	}
+	path := dst[start:]
 	switch {
 	case absolute && !hasAuthority && bytes.HasPrefix(path, []byte("//")):
 		// RFC 3986 section 3.3: a path cannot begin with "//" when there is

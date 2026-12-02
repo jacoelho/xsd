@@ -245,6 +245,23 @@ func TestReferenceFragments(t *testing.T) {
 	}
 }
 
+func TestResolveKeepsAnEmptySegmentBeforeAFinalDotSegment(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ ref, want string }{
+		{ref: "g//.", want: "http://a/b/c/g//"},
+		{ref: "g///.", want: "http://a/b/c/g///"},
+		{ref: ".//.", want: "http://a/b/c//"},
+		{ref: "g//./", want: "http://a/b/c/g//"},
+		{ref: "g//..", want: "http://a/b/c/g/"},
+		{ref: "g/.", want: "http://a/b/c/g/"},
+	} {
+		got, err := Resolve(mustParse(t, "http://a/b/c/d;p?q"), mustParse(t, tc.ref))
+		if err != nil || got.Raw() != tc.want {
+			t.Errorf("Resolve(\"http://a/b/c/d;p?q\", %q) = %q, %v; want %q", tc.ref, got.Raw(), err, tc.want)
+		}
+	}
+}
+
 func TestResolveKeepsEmptyLeadingSegmentsOutOfTheAuthority(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ base, ref, want string }{
@@ -574,8 +591,8 @@ func TestHasSchemeDoesNotAllocate(t *testing.T) {
 // of segments.
 func segmentListDotSegmentRemoval(path string) string {
 	absolute := strings.HasPrefix(path, "/")
-	trailing := strings.HasSuffix(path, "/") || strings.HasSuffix(path, "/.") || strings.HasSuffix(path, "/..") || path == "." || path == ".."
 	segments := strings.Split(path, "/")
+	last := segments[len(segments)-1]
 	if absolute {
 		segments = segments[1:]
 	}
@@ -590,13 +607,13 @@ func segmentListDotSegmentRemoval(path string) string {
 		}
 	}
 	result := strings.Join(kept, "/")
+	if (last == "." || last == "..") && len(kept) > 0 {
+		result += "/"
+	}
 	if absolute {
 		result = "/" + result
 	} else if first, _, _ := strings.Cut(result, "/"); strings.HasPrefix(result, "/") || strings.Contains(first, ":") {
 		result = "./" + result
-	}
-	if trailing && result != "" && !strings.HasSuffix(result, "/") {
-		result += "/"
 	}
 	return result
 }
