@@ -80,7 +80,7 @@ func compareUPAParticles(rt *schemaBuild, a contentParticle, aText string, b con
 func upaParticleText(rt *schemaBuild, particle contentParticle) string {
 	if particle.Kind == particleWildcard {
 		wildcard, _ := wildcardByID(rt.Wildcards, particle.Wildcard)
-		return fmt.Sprintf("wildcard for %s", wildcardExpectation(&rt.Names, wildcard).WildcardDescription())
+		return fmt.Sprintf("wildcard for %s", describeWildcard(&rt.Names, newWildcardExpectation(&rt.Names, wildcard)))
 	}
 	name, _ := rt.ElementName(particle.Element)
 	return fmt.Sprintf("element %s", rt.Names.Format(name))

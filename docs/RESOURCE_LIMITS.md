@@ -676,6 +676,10 @@ expanded name compares local names and tells their namespaces apart by the
 declarations that bind their prefixes, reading a namespace name once for a
 declaration and not for each attribute; the same test holds start tags of
 two attributes of one local name in two namespaces and of 17 attributes.
+A diagnostic that lists the children an element admits orders them by the
+rank of their namespaces, which the schema holds, and reads a namespace name
+only to write it
+(`TestExpectedContentWorkDoesNotGrowWithNamespaceLength`).
 Keeping the path of an ID, an IDREF or an identity tuple for a later
 diagnostic reads no namespace name either: a path segment written with its
 namespace finds it by the number of its declaration

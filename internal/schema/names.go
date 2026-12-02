@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -85,18 +86,53 @@ func (a *nameArena) store(name string) string {
 type nameReadView struct {
 	nsIndex    map[string]namespaceID
 	localIndex map[string]localNameID
-	namespaces []string
+	namespaces []publishedNamespace
+}
+
+// publishedNamespace is a namespace name of a published schema and its rank,
+// the position of the name among the names of the schema in the order of
+// compareNamespaceURI. A diagnostic orders namespaces by rank and so reads
+// no name.
+type publishedNamespace struct {
+	name string
+	rank uint32
+	// id is the ID of the namespace, the index of its entry.
+	// newNameReadView finds the entry by it after ordering the entries by
+	// name.
+	id namespaceID
 }
 
 // newNameReadView returns the read view of names. It shares the indexes of
 // names, which must not intern another name afterwards, and copies the
 // namespace list to drop the capacity interning grew it with.
 func newNameReadView(names *nameTable) nameReadView {
+	namespaces := make([]publishedNamespace, len(names.namespaces))
+	for id, name := range names.namespaces {
+		//nolint:gosec // nextNamespaceID bounds the namespaces of a table to the IDs of namespaceID.
+		namespaces[id] = publishedNamespace{name: name, id: namespaceID(id)}
+	}
+	slices.SortFunc(namespaces, func(a, b publishedNamespace) int {
+		return compareNamespaceURI(a.name, b.name)
+	})
+	for rank := range namespaces {
+		namespaces[rank].rank = uint32(rank) //nolint:gosec // rank is below the number of namespaces, which namespaceID bounds.
+	}
+	for at := range namespaces {
+		for id := namespaces[at].id; int(id) != at; id = namespaces[at].id {
+			namespaces[at], namespaces[id] = namespaces[id], namespaces[at]
+		}
+	}
 	return nameReadView{
 		nsIndex:    names.nsIndex,
 		localIndex: names.localIndex,
-		namespaces: slices.Clone(names.namespaces),
+		namespaces: namespaces,
 	}
+}
+
+// compareNamespaces orders namespaces a and b as compareNamespaceURI orders
+// their names, by rank.
+func (v nameReadView) compareNamespaces(a, b namespaceID) int {
+	return cmp.Compare(v.namespaces[a].rank, v.namespaces[b].rank)
 }
 
 // namespaceID returns the ID of a namespace name; the empty string names no
@@ -114,7 +150,7 @@ func (v nameReadView) Namespace(id namespaceID) string {
 	if !validRuntimeID(uint32(id), len(v.namespaces)) {
 		return ""
 	}
-	return v.namespaces[id]
+	return v.namespaces[id].name
 }
 
 var requiredRuntimeNamespaces = []string{

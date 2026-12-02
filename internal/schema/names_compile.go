@@ -31,6 +31,13 @@ func compareNamespaceURI(a, b string) int {
 	return cmp.Compare(a, b)
 }
 
+// compareNamespaces orders namespaces a and b by compareNamespaceURI. It
+// reads both names, where the read view of a published schema orders them
+// by rank (nameReadView.compareNamespaces).
+func (n *nameTable) compareNamespaces(a, b namespaceID) int {
+	return compareNamespaceURI(n.Namespace(a), n.Namespace(b))
+}
+
 // compareQNameText orders interned names a and b by compareExpandedName.
 func compareQNameText(names *nameTable, a, b QName) int {
 	return compareExpandedName(

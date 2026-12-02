@@ -1,11 +1,14 @@
 package validate_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -359,4 +362,56 @@ func TestWildcardWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 			t.Logf("%d-byte names: %v, %d-byte names: %v", short, withShort, long, withLong)
 		})
 	}
+}
+
+func TestExpectedContentWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
+	const (
+		short, long = 16, 1 << 20
+		diagnostics = 400
+		// Each diagnostic lists what a choice of 255 elements in two
+		// namespaces admits. Ordering those by the text of two 1 MiB
+		// namespace names for each of 400 diagnostics takes seconds.
+		factor, allowance = 3, 300 * time.Millisecond
+	)
+	elapsed := func(t *testing.T, length int) time.Duration {
+		t.Helper()
+		const xs = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified"`
+		target, other := namespaceOfLength('t', length), namespaceOfLength('o', length)
+		var imported, main strings.Builder
+		imported.WriteString(xs + ` targetNamespace="` + other + `">`)
+		main.WriteString(xs + ` xmlns:o="` + other + `" targetNamespace="` + target + `"><xs:import namespace="` + other + `" schemaLocation="other.xsd"/>` +
+			`<xs:element name="root"><xs:complexType><xs:sequence><xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:choice>`)
+		for i := range 4 {
+			fmt.Fprintf(&imported, `<xs:element name="o%d" type="xs:string"/>`, i)
+			fmt.Fprintf(&main, `<xs:element ref="o:o%d"/>`, i)
+		}
+		imported.WriteString("</xs:schema>")
+		for i := 250; i >= 0; i-- {
+			fmt.Fprintf(&main, `<xs:element name="e%03d" type="xs:string"/>`, i)
+		}
+		main.WriteString(`</xs:choice></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element></xs:schema>`)
+		pool := validate.NewSessionPool(compileSources(t, schema.Options{},
+			source.Bytes("other.xsd", []byte(imported.String())), source.Bytes("main.xsd", []byte(main.String()))))
+		document := `<root xmlns="` + target + `">` + strings.Repeat("<row><unexpected/></row>", diagnostics) + "</root>"
+		best := time.Duration(-1)
+		for range 3 {
+			start := time.Now()
+			err := pool.Validate(strings.NewReader(document), validate.Options{MaxErrors: diagnostics})
+			took := time.Since(start)
+			if reported, ok := errors.AsType[*xsderrors.Errors](err); !ok || reported.Len() != diagnostics {
+				t.Fatalf("Validate: %v, want %d diagnostics", err, diagnostics)
+			}
+			if best < 0 || took < best {
+				best = took
+			}
+		}
+		return best
+	}
+	withShort := elapsed(t, short)
+	withLong := elapsed(t, long)
+	if withLong > factor*withShort+allowance {
+		t.Fatalf("%d diagnostics took %v with %d-byte namespace names and %v with %d-byte ones, want at most %d times as long plus %v",
+			diagnostics, withLong, long, withShort, short, factor, allowance)
+	}
+	t.Logf("%d-byte names: %v, %d-byte names: %v", short, withShort, long, withLong)
 }

@@ -159,7 +159,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	}
 	names := newNameReadView(&build.Names)
 	reads := schemaProgram{
-		DiagnosticNames:       newDiagnosticNames(build),
+		DiagnosticNames:       newDiagnosticNames(build, names),
 		GlobalAttributes:      build.GlobalAttributes,
 		GlobalElements:        elementReads.globals,
 		GlobalTypes:           build.GlobalTypes,

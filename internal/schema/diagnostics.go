@@ -14,13 +14,13 @@ type diagnosticNames struct {
 	identities   []QName
 	simpleTypes  []QName
 	complexTypes []QName
-	wildcards    []ContentExpectation
+	wildcards    []wildcardExpectation
 }
 
-func newDiagnosticNames(build *schemaBuild) diagnosticNames {
-	names := diagnosticNames{locals: slices.Clone(build.Names.locals), identities: make([]QName, len(build.Identities)), simpleTypes: make([]QName, len(build.SimpleTypes)), complexTypes: make([]QName, len(build.ComplexTypes)), wildcards: make([]ContentExpectation, len(build.Wildcards))}
+func newDiagnosticNames(build *schemaBuild, published nameReadView) diagnosticNames {
+	names := diagnosticNames{locals: slices.Clone(build.Names.locals), identities: make([]QName, len(build.Identities)), simpleTypes: make([]QName, len(build.SimpleTypes)), complexTypes: make([]QName, len(build.ComplexTypes)), wildcards: make([]wildcardExpectation, len(build.Wildcards))}
 	for i, wildcard := range build.Wildcards {
-		names.wildcards[i] = wildcardExpectation(&build.Names, wildcard)
+		names.wildcards[i] = newWildcardExpectation(published, wildcard)
 	}
 	for i, identity := range build.Identities {
 		names.identities[i] = identity.Name
@@ -90,13 +90,23 @@ func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
 
 // ContentExpectation is one currently admissible particle's diagnostic facts.
 type ContentExpectation struct {
-	Name              ExpandedName
-	excludedNamespace string
-	// namespaces is shared with the published schema: nothing writes it
-	// after wildcardExpectation builds it.
-	namespaces     []string
-	wildcardMode   wildcardMode
-	IsWildcard     bool
+	Name     ExpandedName
+	wildcard wildcardExpectation
+	// namespace is the namespace of Name.
+	namespace  namespaceID
+	IsWildcard bool
+}
+
+// wildcardExpectation is what a diagnostic says of the elements a wildcard
+// admits.
+type wildcardExpectation struct {
+	// namespaces holds the first namespaces of a list wildcard in the order
+	// of their names. It is shared with the published schema: nothing
+	// writes it after newWildcardExpectation builds it.
+	namespaces []namespaceID
+	// excluded is the namespace a wildcard of mode other does not admit.
+	excluded       namespaceID
+	mode           wildcardMode
 	moreNamespaces bool
 }
 
@@ -133,7 +143,8 @@ type contentExpectationProjection struct {
 }
 
 // contentExpectationRanking keeps the first distinct alternatives of one kind
-// in diagnostic order, enough to fill every displayed slot.
+// in diagnostic order, enough to fill every displayed slot. Its methods take
+// the names of the schema, which order the namespaces of the alternatives.
 type contentExpectationRanking struct {
 	values  [diagnostictext.MaxAlternatives]ContentExpectation
 	count   int
@@ -143,10 +154,10 @@ type contentExpectationRanking struct {
 // insert keeps item unless an alternative that renders the same is kept or
 // the ranking is full of alternatives that precede it. The ranking therefore
 // does not depend on traversal order once every alternative is inspected.
-func (r *contentExpectationRanking) insert(item ContentExpectation) {
+func (r *contentExpectationRanking) insert(names nameReadView, item ContentExpectation) {
 	at := r.count
 	for ; at > 0; at-- {
-		order := compareContentExpectation(item, r.values[at-1])
+		order := compareContentExpectation(names, item, r.values[at-1])
 		if order == 0 {
 			return
 		}
@@ -168,8 +179,8 @@ func (r *contentExpectationRanking) insert(item ContentExpectation) {
 
 // sortsAfterFull reports whether the ranking is full and item sorts after
 // every alternative it keeps, so insert would drop it.
-func (r *contentExpectationRanking) sortsAfterFull(item ContentExpectation) bool {
-	return r.count == len(r.values) && compareContentExpectation(item, r.values[r.count-1]) > 0
+func (r *contentExpectationRanking) sortsAfterFull(names nameReadView, item ContentExpectation) bool {
+	return r.count == len(r.values) && compareContentExpectation(names, item, r.values[r.count-1]) > 0
 }
 
 // result applies the display rule of ContentExpectations to the rankings.
@@ -219,7 +230,7 @@ func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, p
 	case compiledModelEmpty:
 		return result, true
 	case compiledModelAny:
-		projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardAny})
+		projection.add(ContentExpectation{IsWildcard: true, wildcard: wildcardExpectation{mode: wildcardAny}})
 		return projection.result(), true
 	case compiledModelAll:
 		valid = projection.allContent(model, scratch, purpose)
@@ -294,21 +305,24 @@ func (p *contentExpectationProjection) spend() bool {
 // add ranks item among the alternatives of its kind.
 func (p *contentExpectationProjection) add(item ContentExpectation) {
 	if item.IsWildcard {
-		p.wildcards.insert(item)
+		p.wildcards.insert(p.schema.program.Names, item)
 		return
 	}
-	p.elements.insert(item)
+	p.elements.insert(p.schema.program.Names, item)
 }
 
 // compareContentExpectation orders alternatives of one kind, the kind each
-// contentExpectationRanking holds; result lists wildcards before element names.
-func compareContentExpectation(a, b ContentExpectation) int {
+// contentExpectationRanking holds; result lists wildcards before element
+// names. It orders element names as compareExpandedName does and a
+// namespace by its rank among names, so it reads no namespace name.
+func compareContentExpectation(names nameReadView, a, b ContentExpectation) int {
 	return cmp.Or(
-		compareExpandedName(a.Name, b.Name),
-		cmp.Compare(a.wildcardMode, b.wildcardMode),
-		compareNamespaceURI(a.excludedNamespace, b.excludedNamespace),
-		slices.CompareFunc(a.namespaces, b.namespaces, compareNamespaceURI),
-		compareFalseFirst(a.moreNamespaces, b.moreNamespaces),
+		names.compareNamespaces(a.namespace, b.namespace),
+		cmp.Compare(a.Name.Local, b.Name.Local),
+		cmp.Compare(a.wildcard.mode, b.wildcard.mode),
+		names.compareNamespaces(a.wildcard.excluded, b.wildcard.excluded),
+		slices.CompareFunc(a.wildcard.namespaces, b.wildcard.namespaces, names.compareNamespaces),
+		compareFalseFirst(a.wildcard.moreNamespaces, b.wildcard.moreNamespaces),
 	)
 }
 
@@ -334,7 +348,7 @@ func (p *contentExpectationProjection) particle(particle compiledParticleRead) b
 		if !p.schema.program.Wildcards[particle.Wildcard].valid {
 			return false
 		}
-		p.add(p.schema.program.DiagnosticNames.wildcards[particle.Wildcard])
+		p.add(ContentExpectation{IsWildcard: true, wildcard: p.schema.program.DiagnosticNames.wildcards[particle.Wildcard]})
 		return true
 	case particleModel:
 		return false
@@ -361,7 +375,7 @@ func (p *contentExpectationProjection) namedElement(name QName) bool {
 	if !valid {
 		return false
 	}
-	p.add(ContentExpectation{Name: expanded})
+	p.add(ContentExpectation{Name: expanded, namespace: name.namespace})
 	return true
 }
 
@@ -383,8 +397,8 @@ func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
 			valid = false
 			return false
 		}
-		item := ContentExpectation{Name: name}
-		if p.elements.sortsAfterFull(item) {
+		item := ContentExpectation{Name: name, namespace: entry.name.namespace}
+		if p.elements.sortsAfterFull(p.schema.program.Names, item) {
 			p.elements.dropped = true
 			return false
 		}

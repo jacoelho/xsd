@@ -129,11 +129,11 @@ func nilledContentIssue() validationIssue {
 	return validationIssue{code: xsderrors.CodeValidationNil, message: msgNilledContent}
 }
 
-func contentExpectationMessage(expected schema.ContentExpectations) string {
+func contentExpectationMessage(rt *schema.Schema, expected schema.ContentExpectations) string {
 	alternative := func(index int) string {
 		item, _ := expected.At(index)
 		if item.IsWildcard {
-			return item.WildcardDescription()
+			return rt.WildcardDescription(item)
 		}
 		return diagnostictext.ExpandedName(item.Name.Namespace, item.Name.Local)
 	}
@@ -231,7 +231,7 @@ func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName)
 	if expected.Len() == 0 && !expected.More {
 		return unexpectedChildIssue(name), nil
 	}
-	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(expected)}, nil
+	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(s.rt, expected)}, nil
 }
 
 func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
@@ -240,7 +240,7 @@ func (s *session) incompleteContentError(ctx startContext, parent *frame) error 
 	if !valid {
 		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
 	}
-	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(expected))
+	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
 }
 
 func attributeValidation(ctx startContext, msg string) error {

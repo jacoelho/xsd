@@ -295,3 +295,29 @@ func TestTheRuntimeNameSeedFitsTheFirstArenaChunk(t *testing.T) {
 func newNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName) (nameTable, error) {
 	return newBoundedNameTable(maxNames, requiredNamespaces, requiredNames, len(requiredNamespaces), len(requiredNames))
 }
+
+func TestPublishedNamespacesKeepTheirIDsAndRankInTextOrder(t *testing.T) {
+	seeds := []string{"urn:m", "urn:z", "urn:a", "urn:mm", "http://b", "urn:c", "urn:y", "urn:b"}
+	names, err := newNameTable(0, seeds, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := newNameReadView(&names)
+	ids := make([]namespaceID, 0, len(names.namespaces))
+	for id, name := range names.namespaces {
+		if got := view.Namespace(namespaceID(id)); got != name {
+			t.Fatalf("published namespace %d = %q, want %q", id, got, name)
+		}
+		ids = append(ids, namespaceID(id))
+	}
+	if len(ids) != len(seeds)+1 {
+		t.Fatalf("the table holds %d namespaces, want the %d seeds and no namespace", len(ids), len(seeds))
+	}
+	for _, a := range ids {
+		for _, b := range ids {
+			if got, want := view.compareNamespaces(a, b), strings.Compare(names.Namespace(a), names.Namespace(b)); got != want {
+				t.Fatalf("compareNamespaces(%q, %q) = %d, want %d, the order of their text", names.Namespace(a), names.Namespace(b), got, want)
+			}
+		}
+	}
+}
