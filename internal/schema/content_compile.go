@@ -250,16 +250,29 @@ type namedElementDeclaration struct {
 // elementDeclarationSet collects the first declaration EDC saw for each name
 // in one content model: ordered lists them in particle order and first indexes
 // them by name.
+//
+// ordered has room only for counts already charged. collectParticles charges,
+// before it makes ordered, the model's particles and one merge of each nested
+// list collected before the model: pending counts the element particles not
+// yet collected and prepaid the merge steps not yet spent. A nested list
+// collected later gets its room after its merge is charged, and any other
+// declaration is appended after its own step. A model that references one
+// group many times is therefore charged every merge and holds the group's
+// declarations once.
 type elementDeclarationSet struct {
 	first   map[QName]ElementID
 	ordered []namedElementDeclaration
+	pending int
+	prepaid int
 }
 
 // collectedContentModel is the EDC collection state of one content model and,
-// once visited, its declarations.
+// once visited, its declarations. counted is set only while countParticles
+// scans one particle list.
 type collectedContentModel struct {
 	declarations []namedElementDeclaration
 	state        contentModelVisitState
+	counted      bool
 }
 
 type contentModelVisitState uint8
@@ -314,13 +327,21 @@ func (c *elementDeclarationConsistencyChecker) collectModel(
 func (c *elementDeclarationConsistencyChecker) collectParticles(
 	particles []contentParticle,
 ) ([]namedElementDeclaration, error) {
-	hint := c.particleDeclarationsHint(particles)
+	if err := c.work(len(particles)); err != nil {
+		return nil, err
+	}
+	elements, collected := c.countParticles(particles)
+	if err := c.work(collected); err != nil {
+		return nil, err
+	}
 	if c.depth == len(c.scratch) {
-		c.scratch = append(c.scratch, make(map[QName]ElementID, hint))
+		c.scratch = append(c.scratch, make(map[QName]ElementID, elements+collected))
 	}
 	declarations := elementDeclarationSet{
 		first:   c.scratch[c.depth],
-		ordered: make([]namedElementDeclaration, 0, hint),
+		ordered: make([]namedElementDeclaration, 0, elements+collected),
+		pending: elements,
+		prepaid: collected,
 	}
 	c.depth++
 	defer func() {
@@ -330,9 +351,6 @@ func (c *elementDeclarationConsistencyChecker) collectParticles(
 		}
 	}()
 	for _, p := range particles {
-		if err := c.work(1); err != nil {
-			return nil, err
-		}
 		if err := c.collectParticle(&declarations, p); err != nil {
 			return nil, err
 		}
@@ -340,20 +358,35 @@ func (c *elementDeclarationConsistencyChecker) collectParticles(
 	return declarations.ordered, nil
 }
 
-// particleDeclarationsHint sizes a model's declaration set from its element
-// particles and the cached declarations of nested models already visited. It
-// reads only the cache, so work charging and error order are those of the
-// collection itself.
-func (c *elementDeclarationConsistencyChecker) particleDeclarationsHint(particles []contentParticle) int {
-	n := 0
+// countParticles returns the number of element particles and the summed
+// lengths of the distinct nested lists already collected.
+func (c *elementDeclarationConsistencyChecker) countParticles(particles []contentParticle) (elements, collected int) {
 	for _, p := range particles {
 		if p.Kind == particleElement {
-			n++
-		} else if p.Kind == particleModel && validContentModelID(p.Model, len(c.models)) {
-			n += len(c.models[p.Model].declarations)
+			elements++
+		} else if model := c.nestedModel(p); model != nil && !model.counted && len(model.declarations) != 0 {
+			model.counted = true
+			collected += len(model.declarations)
 		}
 	}
-	return n
+	if collected == 0 {
+		return elements, 0
+	}
+	for _, p := range particles {
+		if model := c.nestedModel(p); model != nil {
+			model.counted = false
+		}
+	}
+	return elements, collected
+}
+
+// nestedModel returns the collection state of the model a model particle
+// names, and nil for any other particle and for a name collectModel rejects.
+func (c *elementDeclarationConsistencyChecker) nestedModel(p contentParticle) *collectedContentModel {
+	if p.Kind != particleModel || !validContentModelID(p.Model, len(c.models)) {
+		return nil
+	}
+	return &c.models[p.Model]
 }
 
 func (c *elementDeclarationConsistencyChecker) collectParticle(declarations *elementDeclarationSet, particle contentParticle) error {
@@ -374,6 +407,7 @@ func (c *elementDeclarationConsistencyChecker) collectParticle(declarations *ele
 // so the first conflict found, and the work spent before it, do not depend on
 // the order names were interned.
 func (c *elementDeclarationConsistencyChecker) collectElementParticle(declarations *elementDeclarationSet, element ElementID) error {
+	declarations.pending--
 	if err := c.collectElementDeclaration(declarations, element); err != nil {
 		return err
 	}
@@ -410,10 +444,19 @@ func (c *elementDeclarationConsistencyChecker) collectModelParticle(declarations
 	if err != nil {
 		return err
 	}
-	for _, declaration := range nested {
-		if err := c.work(1); err != nil {
-			return err
+	paid := min(declarations.prepaid, len(nested))
+	declarations.prepaid -= paid
+	if err := c.work(len(nested) - paid); err != nil {
+		return err
+	}
+	if paid < len(nested) {
+		// A list whose first declaration the set holds is most often one
+		// merged before, which adds nothing.
+		if _, held := declarations.first[nested[0].name]; !held {
+			declarations.ordered = slices.Grow(declarations.ordered, len(nested)+declarations.pending+declarations.prepaid)
 		}
+	}
+	for _, declaration := range nested {
 		if err := c.addElementDeclaration(declarations, declaration); err != nil {
 			return err
 		}

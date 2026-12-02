@@ -117,6 +117,29 @@ group that holds no element, wildcard or choice without branches gets no
 position however many paths reach it; a choice without branches gets one
 position per path, so shared groups nested around one grow with the paths.
 
+The limit also bounds the heap of the Element Declarations Consistent check,
+which collects the element declarations of each content model once, as a list
+in particle order and a name index. Every list entry and index entry follows
+the step that pays for it: a model's particles, and one merge of each distinct
+nested list collected before the model, are charged before its list and a new
+index are sized from them; the merge of any other nested list is charged the
+length of that list before the model's list grows for it; and a substitution
+member is charged before it is added. A model that references one group many
+times is charged every merge and holds the group's declarations once. A list
+entry is 12 bytes; a list has room for at most two entries per step charged
+to its model and the Go allocator rounds a list up by at most about 1.25, so
+a list takes at most 30 bytes per step. An index entry is a map entry with an 8-byte key and a
+4-byte value. These figures are derived from the code, not measured. The
+lists are kept until the check ends, and one index per nesting depth of the
+models. A 188 KB schema in which one type references a group of 4,200 elements
+once and another references it 4,200 times stops at
+`MaxContentModelAnalysisSteps` having allocated about 8 MiB in all, as it does
+without the first type; `TestCompileAllocationFollowsAnalysisStepsAndSourceBytes`
+in `internal/schema` holds a schema's allocation to its steps and source
+bytes, and `TestCompileHoldsACollectedDeclarationListOncePerReferencingModel`
+holds a model that references two collected groups in turn to its source
+bytes.
+
 In the shapes measured, the dominant term of that heap is the edges of the
 determinized automaton's rows. An edge is 32 bytes on every supported platform,
 and determinization charges at least three steps for each edge before it

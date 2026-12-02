@@ -341,6 +341,26 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.3,
 	},
 	{
+		name: "references to one group holding a substitution head",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen + `<xs:element name="h" type="xs:string"/>`)
+			for i := range size {
+				fmt.Fprintf(&b, `<xs:element name="m%d" type="xs:string" substitutionGroup="t:h"/>`, i)
+			}
+			b.WriteString(`<xs:group name="G"><xs:sequence><xs:element ref="t:h"/></xs:sequence></xs:group>`)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence>`, c)
+				b.WriteString(strings.Repeat(`<xs:group ref="t:G"/>`, size))
+				b.WriteString(`</xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 64, large: 1024,
+		// Measured growth 0.38, and 4.76 when the merge of a collected group's declarations into a referencing model is not charged.
+		growthLimit: 1.3,
+	},
+	{
 		name: "references to one repeated choice group",
 		schema: func(components, size int) string {
 			var b strings.Builder
