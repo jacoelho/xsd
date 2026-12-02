@@ -66,6 +66,31 @@ func TestErrorsOwnChildrenAndFilterNil(t *testing.T) {
 	}
 }
 
+func TestAggregateErrorComparesByIdentity(t *testing.T) {
+	t.Parallel()
+
+	left := New(CodeValidationFacet, "x is not an int", nil)
+	right := New(CodeValidationFacet, "y is not an int", nil)
+	first := NewErrors(left, right)
+	if aggregate, ok := errors.AsType[*Errors](first); !ok || aggregate.Len() != 2 {
+		t.Fatalf("NewErrors() = %T %v, want an aggregate of 2 diagnostics", first, first)
+	}
+	same := first
+	if first != same { //nolint:errorlint // Identity is the contract.
+		t.Error("an aggregate is not == to itself")
+	}
+	if _, found := map[error]struct{}{first: {}}[same]; !found {
+		t.Error("an aggregate used as a map key is not found again")
+	}
+	if !errors.Is(first, same) {
+		t.Error("errors.Is(aggregate, aggregate) = false")
+	}
+	second := NewErrors(left, right)
+	if first == second { //nolint:errorlint // Identity is the contract.
+		t.Error("two aggregates of the same diagnostics are ==")
+	}
+}
+
 func TestNewErrorsCollapsesEmptyAndSingletonInputs(t *testing.T) {
 	t.Parallel()
 
