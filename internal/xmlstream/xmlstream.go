@@ -886,7 +886,8 @@ func (p *parser) readStartAttribute(first byte) error {
 		if skipErr := p.readAttributeValue(quote, nil); skipErr != nil {
 			return skipErr
 		}
-		p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol, skipped: true})
+		rawStart, rawEnd := skippedAttrValue()
+		p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol, rawStart: rawStart, rawEnd: rawEnd})
 		return nil
 	}
 	start := len(p.attrValueBuf)

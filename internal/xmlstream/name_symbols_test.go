@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 // spellingSymbols gives each namespace name an even symbol and each local
@@ -57,8 +59,8 @@ func (r readSymbol) String() string {
 // wantAttributeSymbols returns the symbols a reader with symbols attached
 // holds for an attribute whose local name its cache owns.
 func wantAttributeSymbols(symbols *spellingSymbols, name xml.Name) (namespace, local uint32) {
-	if name.Space == "" {
-		namespace = symbols.NamespaceSymbol("")
+	if name.Space != vocab.XMLNamespaceURI && !IsExpandedNamespaceName(name) {
+		namespace = symbols.NamespaceSymbol(name.Space)
 	}
 	return namespace, symbols.LocalSymbol(name.Local)
 }
@@ -115,7 +117,7 @@ func readSymbols(t *testing.T, reader *Reader, document string) []readSymbol {
 			read = append(read, readSymbol{name: name, namespace: namespace, local: local})
 			for i := range tok.Start.Attr {
 				attr := &tok.Start.Attr[i]
-				namespace, local := reader.AttrSymbols(attr)
+				namespace, local := attr.Symbols()
 				read = append(read, readSymbol{name: attr.Name, namespace: namespace, local: local, attribute: true})
 			}
 		case KindEnd:
@@ -174,7 +176,7 @@ func TestReaderAttributeSymbols(t *testing.T) {
 		{Local: "a"}:                     {none, symbols.LocalSymbol("a")},
 		{Local: "r"}:                     {none, symbols.LocalSymbol("r")},
 		{Local: "c"}:                     {none, symbols.LocalSymbol("c")},
-		{Space: "urn:b", Local: "a"}:     {0, symbols.LocalSymbol("a")},
+		{Space: "urn:b", Local: "a"}:     {symbols.NamespaceSymbol("urn:b"), symbols.LocalSymbol("a")},
 		{Space: xmlNS, Local: "lang"}:    {0, symbols.LocalSymbol("lang")},
 		{Space: xmlnsNS, Local: "xmlns"}: {0, symbols.LocalSymbol("xmlns")},
 		{Space: xmlnsNS, Local: "p"}:     {0, symbols.LocalSymbol("p")},

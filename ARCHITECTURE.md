@@ -1097,8 +1097,9 @@ Cross-module contracts:
   each element start, and of each attribute it matches against a complex
   type's attribute uses and wildcard, through `Schema.ResolveSymbols` with
   the symbols the reader returns (`session.start`,
-  `session.validateAttribute`). A session validates against one schema for
-  life, so the reader's symbols never outlive it. Every other name (an
+  `session.validateAttribute`), so resolving a name reads neither its
+  namespace name nor its local name. A session validates against one schema
+  for life, so the reader's symbols never outlive it. Every other name (an
   attribute of a simple-type element, XSI attributes, diagnostics) is looked
   up in the name table (`Schema.ResolveName`). The QName value of
   `xsi:type` and a NOTATION value are looked up by the namespace ID their
@@ -1334,16 +1335,21 @@ instance validation, and formatting share one `Reader` contract:
   owns and once for each namespace binding, keeps it beside the spelling or
   the binding, and returns the symbols of the admitted element
   (`Reader.StartSymbols`) and of each of its attributes
-  (`Reader.AttrSymbols`), so the consumer resolves a repeated name without
+  (`Attr.Symbols`), so the consumer resolves a repeated name without
   looking it up. Symbols are opaque to the reader, which knows no schema. A
   zero symbol means the reader holds none: nothing is attached, its cache
-  does not own the local spelling, the element is in the xml namespace, the
-  attribute is in a namespace, or no start is admitted
-  (`Reader.StartSymbols` answers while `Reader.StartLocation` does). An
-  attribute carries its local symbol from the read of its name, and an
-  admitted attribute with an empty namespace name is in no namespace
-  whatever is in scope, so `Reader.AttrSymbols` looks nothing up and is
-  meaningful only for an attribute of the admitted element. The
+  does not own the local spelling, the element or attribute is in the xml
+  namespace, the attribute is a namespace declaration, or no start is
+  admitted (`Reader.StartSymbols` answers while `Reader.StartLocation`
+  does). An attribute carries its local symbol from the read of its name and
+  its namespace symbol from admission, which resolves its prefix: the symbol
+  of the binding, or that of no namespace for an unprefixed name, whatever
+  default namespace is in scope. So `Attr.Symbols` looks nothing up
+  and is meaningful only for an attribute of the admitted element, and the
+  consumer resolves an attribute in a namespace without reading the
+  namespace name. The attribute record stays 64 bytes with both symbols: a
+  value the tokenizer skipped is marked by its bounds in the value buffer
+  (`skippedAttrValue`) and not by a flag. The
   consumer resolves a name without symbols itself. Attaching stops an
   active input and drops the cached spellings, so no cached spelling or
   live binding predates the symbols. Only validation sessions attach
@@ -1709,7 +1715,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/enumeration_namespaces_test.go` | 100 enumeration literals in one 60 KB namespace, QNames and lists of them, compile under a storage limit that charges the namespace name once and allocate about one copy of it; a name in a namespace no literal has is rejected; the diagnostic lists each literal's diagnostic text |
 | `internal/value/list_names_test.go` | A list of QName items allocates at most the bytes for each byte of its text and of its distinct namespace names that `docs/RESOURCE_LIMITS.md` publishes, when admitted as a literal and when validated under an enumeration, with canonical text and with an identity, in one long namespace and in a namespace for each item; its diagnostic text writes every name in full and its identity text bytes count a namespace once; over every list of up to three names drawn from four namespaces, two lists are equal, share an identity key, share diagnostic text and satisfy each other's enumeration exactly when their items are equal in order, whichever prefix spells a namespace |
 | `internal/value/value_names_test.go`, `internal/schema/value_constraint_names_test.go` | A QName, a list in one 64 KiB namespace and a list in two allocate in proportion to their text alone with canonical text and an identity, and compare equal without allocating; values that differ in a namespace name, in the order of two, or in being a list differ in identity key and are unequal; a QName in a namespace and a list with one have no canonical text and show every name `{namespace}local` in diagnostic text; each of 100 default or fixed values of names in 60 KB namespaces, on attributes, elements and lists, adds at most 8 KiB to what compiling the schema allocates |
-| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name takes at most three times as long, plus 300 ms, with 512 KiB namespace names as with 16-byte ones |
+| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name takes at most three times as long, plus 300 ms, with 512 KiB namespace names as with 16-byte ones; so does validating 100,000 elements with two attributes in the namespace, declared or admitted by a wildcard of any namespace, with and without a selected element awaiting a field of nine `p:*` tests on other namespaces |
 | `internal/schema/literal_namespace_names_external_test.go`, `internal/schema/value_namespace_identity_test.go`, `internal/schema/value_declaration_scope_test.go` | A QName enumeration, default or fixed value in a namespace the schema names nowhere else needs one more name under `MaxSchemaNames` and fails with `schema.limit` at the line of the value without it; in an enumeration of 2,000 QNames alternating two 4 KiB namespaces, one in a single namespace, a default list in two and an enumeration literal list in three, the compiler's resolver identifies the namespace of every name by its name-table symbol, leaving value no namespace name to read; under a prefix or a default namespace that every second of 400 values declares again or undeclares, on the value's tag or an ancestor, the resolver gives each value the namespace its own tag has in scope |
 | `internal/validate/name_namespace_external_test.go`, `internal/value/namespace_id_test.go`, `internal/xmlstream/namespace_scoped_test.go` | Enumerated QNames, NOTATION values, `xsi:type` names, fixed lists and unique lists of QNames are accepted, rejected and found equal by namespace name, whichever prefix spells them, in namespaces the schema names, in ones it does not, in the xml namespace and under prefixes declared again; a resolver that identifies namespaces yields the values, diagnostic text and identity keys of one that does not, and admitting an enumeration literal fails when its resolver leaves a namespace unidentified; the reader gives bindings in scope one number exactly when their namespace names are equal and none to a prefix no binding supplies |
 | `internal/validate/fixed_names_diagnostic_external_test.go` | A fixed-value mismatch on a QName or a list of QNames, element or attribute, quotes every name as `{namespace}local`; one on a list of 2,000 items in a 60 KB namespace allocates at most eight times the document |
@@ -2846,6 +2852,17 @@ condition on a job or step and no path filter on a trigger.
   the interface. A slice of binding symbols parallel to the binding chain
   was rejected for a field on the binding: pop and reset each
   truncate the chain, and the wider binding left compile bytes unchanged.
+- Holding a namespace symbol only for an attribute in no namespace was
+  replaced by a symbol on every attribute record. The session looked the
+  name of each prefixed attribute up in the schema's name table, which
+  hashes and compares the namespace name: 100,000 elements with two
+  attributes in a 512 KiB namespace validated in 2.4 s against 45 ms in a
+  16-byte one, and no limit charged that product. Rejected: a ninth word on
+  the record, because 72 bytes widen the attribute storage of every reader,
+  schema parsing included, where the bounds of a skipped value free the
+  flag's word; and a slice of symbols parallel to the attributes of the
+  start tag, because reading a symbol would need the position of the
+  attribute and every start tag would write a second slice.
 - Two ways of reading an element's symbols were rejected for the calls they
   add to every element start. Looking the namespace symbol up by prefix
   when `Reader.StartSymbols` is called, instead of returning it from prefix

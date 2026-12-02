@@ -278,7 +278,7 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 		return s.resolveWideAttributes(attrs)
 	}
 	for i := range attrs {
-		name, err := s.resolveAttribute(attrs[i].Name)
+		name, symbol, err := s.resolveAttribute(attrs[i].Name)
 		if err != nil {
 			return err
 		}
@@ -287,7 +287,7 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 				return duplicateAttributeError(name)
 			}
 		}
-		attrs[i].Name = name
+		attrs[i].Name, attrs[i].namespaceSymbol = name, symbol
 	}
 	return nil
 }
@@ -321,7 +321,8 @@ func (s *stack) resolveWideAttributes(attrs []Attr) (err error) {
 	s.widePeak = max(s.widePeak, len(attrs))
 	for i := range attrs {
 		var name xml.Name
-		if name, err = s.resolveAttribute(attrs[i].Name); err != nil {
+		var symbol uint32
+		if name, symbol, err = s.resolveAttribute(attrs[i].Name); err != nil {
 			break
 		}
 		if _, duplicate := s.wideNames[name]; duplicate {
@@ -329,7 +330,7 @@ func (s *stack) resolveWideAttributes(attrs []Attr) (err error) {
 			break
 		}
 		s.wideNames[name] = struct{}{}
-		attrs[i].Name = name
+		attrs[i].Name, attrs[i].namespaceSymbol = name, symbol
 	}
 	clear(s.wideNames)
 	return err
@@ -344,7 +345,7 @@ func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
 	if end == current.lexical {
 		return nil
 	}
-	if _, ok := s.resolveName(xml.Name{Space: end.Prefix, Local: end.Local}, elementName); !ok {
+	if _, _, ok := s.resolvePrefix(end.Prefix); !ok {
 		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.Prefix))
 	}
 	return errors.New("end element " + quoteLexical(end) + " does not match start element " + quoteLexical(current.lexical))
@@ -427,15 +428,25 @@ func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
 	return xml.Name{Space: uri, Local: lexical.Local}, nil
 }
 
-func (s *stack) resolveAttribute(name xml.Name) (xml.Name, error) {
-	if isLexicalNamespaceName(name) {
-		return expandedNamespaceName(name), nil
+// resolveAttribute expands the lexical name of an attribute and returns the
+// symbol of its namespace: that of no namespace for an unprefixed name,
+// whatever default namespace is in scope, and zero for a namespace
+// declaration.
+func (s *stack) resolveAttribute(name xml.Name) (xml.Name, uint32, error) {
+	if name.Space == "" {
+		if name.Local == vocab.XMLNSPrefix {
+			return expandedNamespaceName(name), 0, nil
+		}
+		return name, s.noNamespace, nil
 	}
-	resolved, ok := s.resolveName(name, attributeName)
+	if name.Space == vocab.XMLNSPrefix {
+		return expandedNamespaceName(name), 0, nil
+	}
+	uri, symbol, ok := s.resolvePrefix(name.Space)
 	if !ok {
-		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
+		return xml.Name{}, 0, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
 	}
-	return resolved, nil
+	return xml.Name{Space: uri, Local: name.Local}, symbol, nil
 }
 
 // quoteLexical quotes prefix:local without allocating the full name first.
@@ -520,28 +531,6 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 		s.activePeak = max(s.activePeak, len(s.active))
 	}
 	return nil
-}
-
-type nameKind uint8
-
-const (
-	elementName nameKind = iota
-	attributeName
-)
-
-func (s *stack) resolveName(name xml.Name, kind nameKind) (xml.Name, bool) {
-	if name.Space != "" {
-		uri, _, ok := s.resolvePrefix(name.Space)
-		if !ok {
-			return xml.Name{}, false
-		}
-		return xml.Name{Space: uri, Local: name.Local}, true
-	}
-	if kind == elementName {
-		uri, _, _ := s.resolvePrefix("")
-		return xml.Name{Space: uri, Local: name.Local}, true
-	}
-	return name, true
 }
 
 // Lookup resolves a namespace prefix in the active stack.

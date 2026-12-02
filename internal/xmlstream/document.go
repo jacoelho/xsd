@@ -167,16 +167,6 @@ func (r *Reader) StartSymbols() (namespace, local uint32) {
 	return r.ns.elementNamespace, r.parser.startSymbol
 }
 
-// AttrSymbols returns the namespace and local symbols of an attribute of the
-// admitted element, zero where the reader holds no symbol. It holds a
-// namespace symbol only for an attribute in no namespace.
-func (r *Reader) AttrSymbols(attr *Attr) (namespace, local uint32) {
-	if attr.Name.Space == "" {
-		namespace = r.ns.noNamespace
-	}
-	return namespace, attr.localSymbol
-}
-
 // Detach stops the current input and invalidates all borrowed tokens and
 // frames while retaining bounded parser and namespace storage.
 func (r *Reader) Detach() {
@@ -499,7 +489,7 @@ func (r *Reader) AttrValue(attr *Attr) (string, error) {
 // (TestXMLStreamBorrowedValuesStayEphemeral) guards that boundary. Callers
 // that need the value beyond the token use AttrValue. attr must be non-nil.
 func (r *Reader) AttrRawValue(attr *Attr) ([]byte, bool) {
-	if attr.rawStart == attr.rawEnd {
+	if attr.rawStart >= attr.rawEnd {
 		return nil, false
 	}
 	return r.parser.attrValueBuf[attr.rawStart:attr.rawEnd], true

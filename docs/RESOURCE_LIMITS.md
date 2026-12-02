@@ -656,6 +656,15 @@ names a namespace the schema does not, and an entry for each such namespace
 in scope. Comparing a value with a default or fixed value of names still
 reads the namespace names of that constraint, which the schema sets.
 
+The time to resolve the name of an element or of an attribute does not grow
+with the length of its namespace name either. The reader finds the schema's
+number for a namespace when it is declared, and every name under that
+declaration carries the number; the `xml` namespace, which nothing declares,
+is looked up by name. A field path that ends in `p:*` finds its candidates
+by that number. `TestAttributeNameWorkDoesNotGrowWithNamespaceLength` in
+`internal/validate` holds 100,000 elements with two attributes in a 512 KiB
+namespace to the time they take in a 16-byte one.
+
 The time to compile a default, fixed or enumeration value of QName or
 NOTATION items does not grow with the length of its namespace names for each
 item. The schema parser reads a namespace name when it is declared, and the

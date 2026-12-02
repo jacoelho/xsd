@@ -216,7 +216,7 @@ func checkStartSymbols(reader *Reader, symbols *spellingSymbols, element xml.Nam
 		return err
 	}
 	for i := range attrs {
-		namespace, local := reader.AttrSymbols(&attrs[i])
+		namespace, local := attrs[i].Symbols()
 		if err := checkNameSymbols(symbols, attrs[i].Name, namespace, local); err != nil {
 			return err
 		}
