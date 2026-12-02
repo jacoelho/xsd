@@ -733,14 +733,10 @@ func (e *identityEvaluation) captureXSIAttribute(target identityValueTarget, eva
 	if err != nil {
 		return err
 	}
-	switch identity.state {
-	case xsiKeyPresent:
-		return e.captureFields(evaluation.ctx, e.rt, e.matches, identityFieldValue{value: identity.key, textBytes: identity.textBytes, state: identityFieldPresent})
-	case xsiKeyInvalid:
+	if identity.invalid {
 		return e.invalidateFields(e.matches)
-	case xsiKeyUndeclared:
 	}
-	return nil
+	return e.captureFields(evaluation.ctx, e.rt, e.matches, identityFieldValue{value: identity.key, textBytes: identity.textBytes, state: identityFieldPresent})
 }
 
 func (e *identityEvaluation) validateTarget(target identityValueTarget) error {

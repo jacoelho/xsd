@@ -14,16 +14,9 @@ import (
 // in component selection and no hint state is retained. The attribute must be
 // one of the two hints.
 func (e *xsiEvaluation) checkSchemaLocationHint(lexical string) error {
-	q, known := e.rt.ResolveName(e.name.Space, e.name.Local).QName()
-	if !known {
-		return xsderrors.InternalInvariant("XSI schema-location hint name is missing", nil)
-	}
-	typ, declared, err := xsiAttributeType(e.rt, q)
+	typ, err := e.declaredType()
 	if err != nil {
 		return err
-	}
-	if !declared {
-		return xsderrors.InternalInvariant("XSI schema-location hint is not declared", nil)
 	}
 	v, err := e.value(typ, lexical, 0)
 	if err != nil || !v.invalid {

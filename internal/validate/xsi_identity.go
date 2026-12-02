@@ -9,62 +9,40 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-type xsiIdentityKey struct {
-	key       string
-	textBytes int
-	state     xsiKeyState
-}
-
-type xsiKeyState uint8
-
-const (
-	// xsiKeyUndeclared is the state of a name the schema does not declare.
-	xsiKeyUndeclared xsiKeyState = iota
-	// xsiKeyInvalid is the state of a value that is not valid in the declared
-	// type.
-	xsiKeyInvalid
-	xsiKeyPresent
-)
-
-// identityKey returns the identity-field key of the attribute's value lexical:
-// its key in the simple type the schema declares for the attribute. For
-// xsi:type that type is QName, so a bound QName naming an unknown or
-// non-derived type is still an identity value. A value that is not valid has
-// no diagnostic here: XSI validity diagnostics belong to start assessment.
-func (e *xsiEvaluation) identityKey(lexical string) (xsiIdentityKey, error) {
-	q, known := e.rt.ResolveName(e.name.Space, e.name.Local).QName()
-	if !known {
-		return xsiIdentityKey{}, nil
-	}
-	typ, declared, err := xsiAttributeType(e.rt, q)
-	if err != nil || !declared {
-		return xsiIdentityKey{}, err
-	}
-	v, err := e.value(typ, lexical, value.NeedIdentity)
+// identityKey returns the verdict on the attribute's value lexical with its
+// identity-field key: its key in the simple type the schema declares for the
+// attribute. For xsi:type that type is QName, so a bound QName naming an
+// unknown or non-derived type is still an identity value. A value that is not
+// valid has no diagnostic here: XSI validity diagnostics belong to start
+// assessment.
+func (e *xsiEvaluation) identityKey(lexical string) (xsiValue, error) {
+	typ, err := e.declaredType()
 	if err != nil {
-		return xsiIdentityKey{}, err
+		return xsiValue{}, err
 	}
-	if v.invalid {
-		return xsiIdentityKey{state: xsiKeyInvalid}, nil
-	}
-	return xsiIdentityKey{key: v.key, textBytes: v.textBytes, state: xsiKeyPresent}, nil
+	return e.value(typ, lexical, value.NeedIdentity)
 }
 
-// xsiAttributeType returns the simple type of the global attribute
-// declaration the schema holds for an XSI attribute name.
-func xsiAttributeType(rt *schema.Schema, name schema.QName) (typ schema.SimpleTypeID, declared bool, err error) {
-	id, present, valid := rt.GlobalAttribute(name)
+// declaredType returns the simple type of the global attribute declaration
+// the schema holds for the attribute. Every published schema declares the XSI
+// attributes, so a missing declaration is reported as an internal invariant.
+func (e *xsiEvaluation) declaredType() (schema.SimpleTypeID, error) {
+	name, known := e.rt.ResolveName(e.name.Space, e.name.Local).QName()
+	if !known {
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute name is missing", nil)
+	}
+	id, present, valid := e.rt.GlobalAttribute(name)
 	if !valid {
-		return schema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is invalid", nil)
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute declaration is invalid", nil)
 	}
 	if !present {
-		return schema.NoSimpleType, false, nil
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute is not declared", nil)
 	}
-	decl, ok := rt.AttributeDecl(id)
+	decl, ok := e.rt.AttributeDecl(id)
 	if !ok {
-		return schema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is missing", nil)
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute declaration is missing", nil)
 	}
-	return decl.TypeID(), true, nil
+	return decl.TypeID(), nil
 }
 
 // xsiEvaluation evaluates the value of the XSI attribute name, at ctx, against

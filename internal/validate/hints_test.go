@@ -90,12 +90,8 @@ func TestSchemaLocationHintIsReportedExactlyWhenTheAttributeHasNoIdentityKey(t *
 		for _, value := range values {
 			hintErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).checkSchemaLocationHint(value)
 			identity, identityErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).identityKey(value)
-			want := xsiKeyPresent
-			if hintErr != nil {
-				want = xsiKeyInvalid
-			}
-			if identityErr != nil || identity.state != want {
-				t.Errorf("%s=%q: hint error = %v, identity key state = %d, identity error = %v; want state %d and no identity error", local, value, hintErr, identity.state, identityErr, want)
+			if identityErr != nil || identity.invalid != (hintErr != nil) {
+				t.Errorf("%s=%q: hint error = %v, identity value invalid = %v, identity error = %v; want the value invalid exactly when the hint is reported, and no identity error", local, value, hintErr, identity.invalid, identityErr)
 			}
 		}
 	}
