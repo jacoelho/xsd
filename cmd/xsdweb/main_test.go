@@ -55,6 +55,25 @@ func TestParseCommandOptions(t *testing.T) {
 	}
 }
 
+func TestParseCommandOptionsRefusesAListenAddressWithPublish(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{
+		{"-addr", "127.0.0.1:9000", "-publish", "out"},
+		{"-publish", "out", "-addr", "127.0.0.1:9000"},
+		{"-publish", "out", "-addr", defaultAddress},
+	} {
+		var output bytes.Buffer
+		got, err := parseCommandOptions(args, &output)
+		if err == nil || errors.Is(err, flag.ErrHelp) {
+			t.Fatalf("parseCommandOptions(%q) = %+v, %v; want a refusal", args, got, err)
+		}
+		if report := output.String(); !strings.Contains(report, "-addr") || !strings.Contains(report, "-publish") {
+			t.Fatalf("parseCommandOptions(%q) reported %q, want both flags named", args, report)
+		}
+	}
+}
+
 func TestNewServerServesIndexAtHostedPath(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("ok"), 0o600); err != nil {

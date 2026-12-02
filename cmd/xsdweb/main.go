@@ -21,6 +21,7 @@ import (
 
 const (
 	defaultAddress = "127.0.0.1:8765"
+	addressFlag    = "addr"
 	// sitePath is the URL path of the hosted page. The local server serves the
 	// site there, so a page module that names a root-absolute URL fails locally
 	// as it would when hosted.
@@ -70,13 +71,24 @@ func parseCommandOptions(args []string, output io.Writer) (commandOptions, error
 	flags := flag.NewFlagSet("xsdweb", flag.ContinueOnError)
 	flags.SetOutput(output)
 	options := commandOptions{}
-	flags.StringVar(&options.address, "addr", defaultAddress, "listen address")
+	flags.StringVar(&options.address, addressFlag, defaultAddress, "listen address; refused with -publish, which does not listen")
 	flags.StringVar(&options.dir, "dir", "web", "directory holding the built site")
 	flags.StringVar(&options.publish, "publish", "", "write the site to this new directory instead of serving it")
 	if err := flags.Parse(args); err != nil {
 		return commandOptions{}, err
 	}
+	if options.publish != "" && flagIsSet(flags, addressFlag) {
+		conflict := fmt.Errorf("-%s does not apply with -publish, which does not listen", addressFlag)
+		_, printErr := fmt.Fprintln(output, conflict)
+		return commandOptions{}, errors.Join(conflict, printErr)
+	}
 	return options, nil
+}
+
+func flagIsSet(flags *flag.FlagSet, name string) bool {
+	set := false
+	flags.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	return set
 }
 
 func command(options commandOptions) error {
