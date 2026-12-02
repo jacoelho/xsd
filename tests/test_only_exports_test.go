@@ -112,18 +112,22 @@ var testPackageConsumers = map[string]string{
 // so a field that another package sets and nothing reads fails.
 //
 // The constants of one type in one parenthesised declaration, in any package
-// of the module, are all exported or all unexported, apart from those
-// constantBlockAllowlist names: a consumer that can name only part of a set
-// handles the rest by elimination or reaches it another way. A set without a
-// type of its own and a member moved to its own declaration are not seen.
+// of the module that declares the type, are all exported or all unexported,
+// apart from those constantBlockAllowlist names: a consumer that can name
+// only part of a set handles the rest by elimination or reaches it another
+// way. A set without a type of its own, constants of another package's type
+// and a member moved to its own declaration are not seen.
 //
 // A field that another package declares with an enumeration type of an
-// internal package, a type with at least two constants, must be read for
-// itself by production code: compared, switched on, stored elsewhere or used
-// as a receiver. A field whose every read is an argument to a function or
-// method of the type's package carries a value only to hand it back, and that
-// package can answer from what it already holds. A value copied to a variable
-// first is not followed, which can only hide a field.
+// internal package must be read for itself by production code: compared,
+// switched on, stored elsewhere or used as a receiver. A field whose every
+// read is an argument to a function or method of the type's package carries a
+// value only to hand it back, and that package can answer from what it
+// already holds. An enumeration type has at least two constants and no value
+// that production code converts from a value that is not a constant, which
+// keeps out an ID type with a few well-known IDs: its values are handles, and
+// handing one back is their purpose. A value copied to a variable first is not
+// followed, which can only hide a field.
 //
 // The fields of a struct type written inside another type are not checked. A
 // type that is used as an interface only as a type argument, a map key, a
@@ -426,6 +430,17 @@ const TokenNone Token = 0
 
 func Accept(Token) {}
 
+type Handle int
+
+const (
+	HandleFirst Handle = iota
+	HandleSecond
+)
+
+func Open(n int) Handle { return Handle(n) }
+
+func Close(Handle) {}
+
 type Shade int
 
 const (
@@ -524,6 +539,18 @@ func relay(h holder, to func(p.Mode)) bool {
 }
 
 var _ = p.ShadeLight + p.Shade(p.ToneA) + p.Shade(p.GrainCoarse)
+
+type mode = p.Mode
+
+type aliased struct {
+	relayed mode
+	opened  p.Handle
+}
+
+func relayAliased(a aliased) bool {
+	p.Close(a.opened)
+	return p.Allowed(a.relayed) && p.Open(0) == p.HandleFirst
+}
 
 func store(f *p.Fields) {
 	f.Assigned = 1
@@ -641,6 +668,7 @@ func main() { _ = c.CommandOnly() }
 	got = uses.reportHandedBackFields()
 	want = []string{
 		"q.go:48:2: m/q.holder.relayed holds a m/internal/p.Mode that production code only passes back to m/internal/p",
+		"q.go:70:2: m/q.aliased.relayed holds a m/internal/p.Mode that production code only passes back to m/internal/p",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("handed-back fields =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -652,8 +680,8 @@ func main() { _ = c.CommandOnly() }
 		"m/internal/p.gone":       "reason",
 	})
 	want = []string{
-		"p.go:214:1: the constants of m/internal/p.Shade in one declaration are exported (ShadeLight) and unexported (shadeDark)",
-		"p.go:230:1: the constants of m/internal/p.grain in one declaration are exported (GrainCoarse) and unexported (grainFine)",
+		"p.go:225:1: the constants of m/internal/p.Shade in one declaration are exported (ShadeLight) and unexported (shadeDark)",
+		"p.go:241:1: the constants of m/internal/p.grain in one declaration are exported (GrainCoarse) and unexported (grainFine)",
 		"allowlist entry m/internal/p.ModeB names no constant whose visibility differs from its block's; remove it",
 		"allowlist entry m/internal/p.gone names no constant whose visibility differs from its block's; remove it",
 	}
@@ -694,7 +722,8 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // converts to an interface, and asserted the interfaces that code asserts
 // interface values to. enumConstants holds the constants of each type that
 // its own package declares constants of, and constantBlocks those of one type
-// in one parenthesised declaration. foreignFields maps the position of a
+// in one parenthesised declaration; converted holds the types production code
+// converts a value that is not a constant to. foreignFields maps the position of a
 // field whose type another, internal package declares to the field; handedBack
 // and inspected hold the positions of those production code reads as an
 // argument to that package, and in any other way.
@@ -717,6 +746,7 @@ type exportUses struct {
 
 	enumConstants  map[string]map[string]bool
 	constantBlocks map[string]constantBlock
+	converted      map[string]bool
 	foreignFields  map[string]foreignField
 	handedBack     map[string]bool
 	inspected      map[string]bool
@@ -790,6 +820,7 @@ func newExportUses(consumers map[string]string, commands []string) *exportUses {
 
 		enumConstants:  map[string]map[string]bool{},
 		constantBlocks: map[string]constantBlock{},
+		converted:      map[string]bool{},
 		foreignFields:  map[string]foreignField{},
 		handedBack:     map[string]bool{},
 		inspected:      map[string]bool{},
@@ -927,6 +958,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 				u.useUnkeyedLiteral(fset, info, n, site)
 			case *ast.CallExpr:
 				u.useStructConversion(fset, info, n, site)
+				u.useValueConversion(info, n, site)
 				calls = append(calls, siteCall{call: n, site: site})
 			case *ast.BinaryExpr:
 				if n.Op == token.EQL || n.Op == token.NEQ {
@@ -1446,10 +1478,21 @@ func (u *exportUses) declareForeignFields(fset *token.FileSet, file *ast.File, i
 	}
 }
 
+// useValueConversion records the type that production code converts a value
+// that is not a constant to.
+func (u *exportUses) useValueConversion(info *types.Info, call *ast.CallExpr, site useSite) {
+	if site.test || len(call.Args) != 1 || !info.Types[call.Fun].IsType() || info.Types[call.Args[0]].Value != nil {
+		return
+	}
+	if key, ok := internalTypeKey(types.Unalias(info.Types[call.Fun].Type)); ok {
+		u.converted[key] = true
+	}
+}
+
 // foreignFieldType returns the key and the package of the type of field when
 // an internal package other than the field's declares it.
 func foreignFieldType(field *types.Var) (typeKey, owner string, ok bool) {
-	typeKey, ok = internalTypeKey(field.Type())
+	typeKey, ok = internalTypeKey(types.Unalias(field.Type()))
 	if !ok || field.Pkg() == nil {
 		return "", "", false
 	}
@@ -1507,7 +1550,7 @@ func argumentTo(info *types.Info, expr ast.Expr, stack []ast.Node, pkg string) b
 func (u *exportUses) reportHandedBackFields() []string {
 	var lines []string
 	for pos, field := range u.foreignFields {
-		if len(u.enumConstants[field.typeKey]) < 2 || !u.handedBack[pos] || u.inspected[pos] {
+		if len(u.enumConstants[field.typeKey]) < 2 || u.converted[field.typeKey] || !u.handedBack[pos] || u.inspected[pos] {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("%s: %s holds a %s that production code only passes back to %s", pos, field.name, field.typeKey, field.owner))
