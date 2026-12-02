@@ -416,19 +416,12 @@ func (r *Reader) ContentPos() (line, column int) {
 	return r.parser.contentPos(&r.token)
 }
 
-func (r *Reader) position() (line, column int) {
-	if r.phase == readerDetached {
-		return r.lastLine, r.lastColumn
-	}
-	return r.parser.pos()
-}
-
 // DiagnosticPos reports the tokenizer's current line and byte column for a
 // diagnostic. The tokenizer is at column 0 before the first byte of a line and
 // line 0 before Reset succeeds, while a diagnostic reads 0 as unknown, so both
 // start at 1.
 func (r *Reader) DiagnosticPos() (line, column int) {
-	line, column = r.position()
+	line, column = r.parser.pos()
 	return max(line, 1), max(column, 1)
 }
 
@@ -451,7 +444,7 @@ func (r *Reader) Complete() error {
 	if r.phase != readerEnded {
 		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errNotEnded}
 	}
-	line, column := r.position()
+	line, column := r.parser.pos()
 	switch r.root {
 	case rootNotSeen:
 		return &boundaryError{line: line, column: column, cause: errNoRoot}
