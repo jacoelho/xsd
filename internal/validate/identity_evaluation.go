@@ -734,10 +734,11 @@ func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, i
 	defer staging.reset()
 
 	pendingIDCount, err := e.stageIdentityIDs(ctx, ids)
-	if err != nil {
-		return err
+	if err == nil {
+		err = e.stageIdentityRefs(ctx, idrefs)
 	}
-	if err := e.stageIdentityRefs(ctx, idrefs); err != nil {
+	if err != nil {
+		e.releaseEntries(len(staging.values))
 		return err
 	}
 	pendingIDs := staging.values[:pendingIDCount]
@@ -778,12 +779,13 @@ func (e *identityEvaluation) stageIdentityRefs(ctx startContext, idrefs string) 
 	return nil
 }
 
+// stageIdentityField reserves an entry for each value it stages, so a caller
+// that drops the staged values releases as many entries.
 func (e *identityEvaluation) stageIdentityField(ctx startContext, lexical string) error {
-	staged := len(e.fieldStaging.values)
-	if e.entries >= e.limits.Entries || staged >= e.limits.Entries-e.entries {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", optionMaxIdentityEntries, int64(e.entries)+int64(staged)+1, int64(e.limits.Entries)))
-	}
 	if err := checkIdentityTextBytes(ctx, int64(len(lexical)), e.limits); err != nil {
+		return err
+	}
+	if err := e.reserveEntry(ctx, e.limits); err != nil {
 		return err
 	}
 	e.fieldStaging.values = append(e.fieldStaging.values, lexical)
@@ -791,7 +793,6 @@ func (e *identityEvaluation) stageIdentityField(ctx startContext, lexical string
 }
 
 func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, pendingRefs []string, path retainedPath) {
-	entryCount := len(pendingIDs) + len(pendingRefs)
 	if len(pendingIDs) != 0 && e.ids == nil {
 		e.ids = make(map[string]retainedPath, len(pendingIDs))
 	}
@@ -806,7 +807,6 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 			Col:   ctx.Column,
 		})
 	}
-	e.entries += entryCount
 }
 
 // endElement finishes identity in a fixed order: selections owned by this

@@ -24,12 +24,60 @@ var pendingScans = map[string]string{
 // a loop over an alias of them passes.
 func TestIdentityCodeDoesNotScanPendingSelections(t *testing.T) {
 	t.Parallel()
+	scanned := map[string]bool{}
+	inspectPackageFuncs(t, func(fset *token.FileSet, key string, n ast.Node) {
+		if !scansPendingIdentityState(n) {
+			return
+		}
+		scanned[key] = true
+		if _, listed := pendingScans[key]; !listed {
+			t.Errorf("%s: %s loops over the pending selections or field slots", fset.Position(n.Pos()), key)
+		}
+	})
+	for key := range pendingScans {
+		if !scanned[key] {
+			t.Errorf("pendingScans lists %s, which has no such loop", key)
+		}
+	}
+}
+
+// TestIdentityEntriesAreCountedByIdentityState requires every statement that
+// writes the stored-entry count to be in a method of identityState, whose
+// reserveEntry is the one admission against MaxIdentityEntries.
+func TestIdentityEntriesAreCountedByIdentityState(t *testing.T) {
+	t.Parallel()
+	inspectPackageFuncs(t, func(fset *token.FileSet, key string, n ast.Node) {
+		if writesEntryCount(n) && !strings.HasPrefix(key, "identityState.") {
+			t.Errorf("%s: %s writes the identity entry count", fset.Position(n.Pos()), key)
+		}
+	})
+}
+
+func writesEntryCount(n ast.Node) bool {
+	var written []ast.Expr
+	switch n := n.(type) {
+	case *ast.AssignStmt:
+		written = n.Lhs
+	case *ast.IncDecStmt:
+		written = []ast.Expr{n.X}
+	}
+	for _, expr := range written {
+		if selector, ok := ast.Unparen(expr).(*ast.SelectorExpr); ok && selector.Sel.Name == "entries" {
+			return true
+		}
+	}
+	return false
+}
+
+// inspectPackageFuncs calls visit for every node in the body of every function
+// of the package's non-test files, with the function's funcKey.
+func inspectPackageFuncs(t *testing.T, visit func(fset *token.FileSet, key string, n ast.Node)) {
+	t.Helper()
 	fset := token.NewFileSet()
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	scanned := map[string]bool{}
 	for _, entry := range entries {
 		name := entry.Name()
 		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
@@ -46,20 +94,11 @@ func TestIdentityCodeDoesNotScanPendingSelections(t *testing.T) {
 			}
 			key := funcKey(fn)
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if !scansPendingIdentityState(n) {
-					return true
-				}
-				scanned[key] = true
-				if _, listed := pendingScans[key]; !listed {
-					t.Errorf("%s: %s loops over the pending selections or field slots", fset.Position(n.Pos()), key)
+				if n != nil {
+					visit(fset, key, n)
 				}
 				return true
 			})
-		}
-	}
-	for key := range pendingScans {
-		if !scanned[key] {
-			t.Errorf("pendingScans lists %s, which has no such loop", key)
 		}
 	}
 }

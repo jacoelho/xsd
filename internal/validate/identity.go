@@ -234,6 +234,11 @@ func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) er
 	return nil
 }
 
+// releaseEntries returns count reserved entries that are not stored.
+func (s *identityState) releaseEntries(count int) {
+	s.entries -= count
+}
+
 // checkIDRefs reports unresolved IDREFs through report.
 func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) error {
 	if len(s.idrefs) == 0 {
