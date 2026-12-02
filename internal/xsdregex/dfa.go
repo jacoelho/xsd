@@ -83,17 +83,14 @@ const maxDFAEntries = 1 << 16
 // newClasses or alphabet.index refuses the pattern's sets, or when two rows
 // hash alike.
 //
-// The error is the NFA compiler's, for a tree it rejects for a reason other
-// than its state limit.
+// A non-nil error is internal: the NFA compiler refuses root, or unrolled
+// undercounts its states.
 func compileDFA(root *node, unrolled uint64, limits compileLimits) (*dfa, uint64, error) {
 	if unrolled > limits.dfaStates || limits.dfaEntries > maxDFAEntries {
 		return nil, 0, nil
 	}
 	c := nfaCompiler{limit: limits.dfaStates, states: make([]instruction, 0, unrolled)}
 	start, err := c.compileRoot(root)
-	if IsLimit(err) {
-		return nil, 0, nil
-	}
 	if err != nil {
 		return nil, 0, err
 	}
