@@ -169,8 +169,9 @@ const (
 
 type identityFieldValue struct {
 	value string
-	// textBytes is the canonical text length of the value, the measure of
-	// MaxIdentityTupleBytes; value is its identity key, not that text.
+	// textBytes is the identity text length of the value
+	// (value.Value.IdentityTextBytes), the measure of MaxIdentityTupleBytes;
+	// value is its identity key, not that text.
 	textBytes int
 	state     identityFieldState
 	nillable  bool
@@ -699,7 +700,7 @@ func (s *identityState) truncateFieldValues() {
 }
 
 // checkIdentityTextBytes enforces MaxIdentityTupleBytes, the one rule that
-// measures an identity entry by the text of its values
+// measures an identity entry by the identity text of its values
 // (value.Value.IdentityTextBytes).
 func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLimits) error {
 	if textBytes > limits.TupleBytes {
