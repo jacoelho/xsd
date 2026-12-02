@@ -26,7 +26,7 @@ func BenchmarkSimplePatternVariableNoMatchGroupScratch(b *testing.B) {
 	err = completeText(builder, id, typeText{
 		Base:     value.BuiltinType(value.PrimitiveString),
 		ListItem: value.NoType,
-		Facets:   facetText{Patterns: [][]*value.Pattern{patterns}},
+		Facets:   facetText{Patterns: patterns},
 	})
 	if err != nil {
 		b.Fatal(err)

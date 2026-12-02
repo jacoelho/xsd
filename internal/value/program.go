@@ -73,12 +73,14 @@ type literalAdmission struct {
 	truncations uint32
 }
 
-// FacetSpec is the temporary source form of a type's facets. Patterns in one
-// group are ORed; groups inherited from a base type are ANDed. Bounds and
-// enumeration values are literals the builder admitted against the
-// restriction base, so only a restriction can hold them.
+// FacetSpec is the temporary source form of a type's facets. Patterns are the
+// alternatives of the one pattern group a type declares: a value must match
+// one of them, and one of each group its base chain declares. Complete does
+// not retain the slice. Bounds and enumeration values are literals the
+// builder admitted against the restriction base, so only a restriction can
+// hold them.
 type FacetSpec struct {
-	Patterns       [][]*Pattern
+	Patterns       []*Pattern
 	Enumeration    []EnumerationLiteral
 	MinInclusive   BoundLiteral
 	MaxExclusive   BoundLiteral
@@ -737,17 +739,12 @@ func (e *storageEstimate) addLiterals(literals []EnumerationLiteral) bool {
 	return true
 }
 
-// addPatterns charges what a type keeps of the pattern groups it declares:
-// one patternGroup a group and one reference a pattern
-// (patternGroup.restrictedBy). A compiled pattern's own bytes belong to
-// whoever compiled it and are not charged here.
-func (e *storageEstimate) addPatterns(groups [][]*Pattern) bool {
-	for _, group := range groups {
-		if !e.add(patternGroupBytes) || !e.addCount(uint64(len(group)), patternReferenceBytes) {
-			return false
-		}
-	}
-	return true
+// addPatterns charges what a type keeps of the pattern group it declares: one
+// patternGroup and one reference a pattern (patternGroup.restrictedBy). A
+// compiled pattern's own bytes belong to whoever compiled it and are not
+// charged here.
+func (e *storageEstimate) addPatterns(alternatives []*Pattern) bool {
+	return len(alternatives) == 0 || e.add(patternGroupBytes) && e.addCount(uint64(len(alternatives)), patternReferenceBytes)
 }
 
 type typeDef struct {
@@ -1035,24 +1032,26 @@ const (
 )
 
 // patternGroup is one group of alternative patterns that a value must match
-// and the group before it: a restriction adds its groups to its base's by
+// and the group before it: a restriction adds its group to its base's by
 // naming them, so every type derived from a base shares the base's groups. A
-// group is not written once a type holds it.
+// type declares at most one group (FacetSpec.Patterns), so a type's groups
+// number at most the user types on its base chain. A group is not written
+// once a type holds it.
 type patternGroup struct {
 	inherited    *patternGroup
 	alternatives []*Pattern
 }
 
-// restrictedBy returns the groups ending at g followed by groups, the groups
-// a restriction declares. It copies each, so the result shares no slice with
-// groups and holds no spare capacity.
-func (g *patternGroup) restrictedBy(groups [][]*Pattern) *patternGroup {
-	for _, group := range groups {
-		alternatives := make([]*Pattern, len(group))
-		copy(alternatives, group)
-		g = &patternGroup{inherited: g, alternatives: alternatives}
+// restrictedBy returns the groups ending at g followed by the group of
+// alternatives a restriction declares, or g when it declares none. The group
+// holds a copy of alternatives without spare capacity.
+func (g *patternGroup) restrictedBy(alternatives []*Pattern) *patternGroup {
+	if len(alternatives) == 0 {
+		return g
 	}
-	return g
+	group := &patternGroup{inherited: g, alternatives: make([]*Pattern, len(alternatives))}
+	copy(group.alternatives, alternatives)
+	return group
 }
 
 // baseFirst yields the alternatives of each group ending at g in the order a
@@ -1101,21 +1100,7 @@ func declaredFacets(f FacetSpec) FacetMask {
 }
 
 func validFacetSpec(f FacetSpec) bool {
-	return f.Fixed&^declaredFacets(f) == 0 && validPatternGroups(f.Patterns) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
-}
-
-func validPatternGroups(groups [][]*Pattern) bool {
-	for _, group := range groups {
-		if len(group) == 0 {
-			return false
-		}
-		for _, pattern := range group {
-			if pattern == nil {
-				return false
-			}
-		}
-	}
-	return true
+	return f.Fixed&^declaredFacets(f) == 0 && !slices.Contains(f.Patterns, nil) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
 }
 
 func validateFacetShape(spec typeDef, f facetProgram) error {

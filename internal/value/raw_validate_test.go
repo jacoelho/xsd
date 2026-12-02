@@ -24,7 +24,7 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 	}
 	err = CompleteText(b, patternID, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -638,7 +638,7 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 			Base: BuiltinType(PrimitiveString), ListItem: NoType,
 			Facets: FacetText{Whitespace: WhitespaceFacet{Mode: whitespace, Present: true},
 				Length:   CardinalityFacet{Value: 2, Present: true},
-				Patterns: [][]*Pattern{{pattern}},
+				Patterns: []*Pattern{pattern},
 			},
 		})
 		if err != nil {

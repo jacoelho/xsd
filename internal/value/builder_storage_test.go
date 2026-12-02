@@ -375,7 +375,7 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if replacementErr != nil {
 		t.Fatal(replacementErr)
 	}
-	spec := TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinBoolean, builtinDecimal}, Facets: FacetText{Patterns: [][]*Pattern{{pattern}}, Enumeration: []LiteralText{{Lexical: "true"}}}}
+	spec := TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinBoolean, builtinDecimal}, Facets: FacetText{Patterns: []*Pattern{pattern}, Enumeration: []LiteralText{{Lexical: "true"}}}}
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, reserveErr := builder.Reserve()
 	if reserveErr != nil {
@@ -385,7 +385,7 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec.Union[0] = builtinDecimal
-	spec.Facets.Patterns[0][0] = replacement
+	spec.Facets.Patterns[0] = replacement
 	spec.Facets.Enumeration[0].Lexical = "false"
 	if got, err := builder.Validate(id, "true", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("builder original value = canonical %q error %v, want true", got.CanonicalText(), err)

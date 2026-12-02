@@ -315,7 +315,7 @@ equality key; the key of a string, anyURI or base64Binary literal is its
 canonical text, charged once more, and any other key is an encoding of the
 value of about the size of its canonical text. A bound is charged its
 compiled record, 464 bytes on 64-bit platforms, and twice its text. A pattern
-facet is charged what the type that declares it holds, 32 bytes for each group
+facet is charged what the type that declares it holds, 32 bytes for its group
 of alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
 pattern's own bytes are charged to `MaxSchemaPatternRetainedBytes`, once for
 each distinct pattern text. A
@@ -328,10 +328,10 @@ well, as [Validation](#validation) states.
 `TestListEnumerationValueAllocatesInProportionToItsText` in `internal/value`
 holds a list literal and a list value under an enumeration to these figures.
 
-A restriction that declares a pattern retains only the groups it declares.
-Each group names the group before it, so every type derived from a base shares
-the base's groups, and the patterns of a restriction chain cost storage linear
-in its depth. A value is still matched against every group of its type, a
+A restriction that declares a pattern retains only the group it declares, the
+alternatives of that step. Each group names the group before it, so every type
+derived from a base shares the base's groups, and the patterns of a
+restriction chain cost storage linear in its depth. A value is still matched against every group of its type, a
 base's before those a restriction adds. A
 restriction that declares an enumeration retains only its own literals, each
 of which is a value of its base. A restriction that declares a bound retains

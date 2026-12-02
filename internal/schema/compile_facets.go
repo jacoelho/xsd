@@ -1,8 +1,6 @@
 package schema
 
 import (
-	"slices"
-
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -59,9 +57,7 @@ func (s *compiledFacetState) apply(st *simpleTypeDraft) {
 		st.spec.Facets.Enumeration = s.valueEnumeration
 	}
 	if len(s.valuePatterns) != 0 {
-		// Patterns declared by one restriction step form one OR group. The
-		// value builder intersects groups inherited through the base chain.
-		st.spec.Facets.Patterns = append(st.spec.Facets.Patterns, slices.Clone(s.valuePatterns))
+		st.spec.Facets.Patterns = s.valuePatterns
 	}
 }
 

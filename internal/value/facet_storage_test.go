@@ -136,18 +136,18 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 200 {
-		base = check(completeNext(t, b, decimalRestriction(base, FacetText{Patterns: [][]*Pattern{{pattern}, {pattern, pattern}}})))
+		base = check(completeNext(t, b, decimalRestriction(base, FacetText{Patterns: []*Pattern{pattern, pattern}})))
 	}
 	end = base
 	for range tips {
-		tip := check(completeNext(t, b, decimalRestriction(end, FacetText{Patterns: [][]*Pattern{{pattern}}})))
+		tip := check(completeNext(t, b, decimalRestriction(end, FacetText{Patterns: []*Pattern{pattern}})))
 		if b.program.types[tip-BuiltinTypeCount].facets.patterns.inherited != b.program.types[end-BuiltinTypeCount].facets.patterns {
 			t.Fatalf("tip %d does not share its base's pattern groups", tip)
 		}
 	}
 	base = check(completeNext(t, b, unionOf(1000)))
 	for range 200 {
-		base = check(completeNext(t, b, decimalRestriction(base, FacetText{Patterns: [][]*Pattern{{pattern}}})))
+		base = check(completeNext(t, b, decimalRestriction(base, FacetText{Patterns: []*Pattern{pattern}})))
 	}
 }
 
@@ -206,7 +206,7 @@ func TestBuilderLeavesASlotOverStorageBudgetUnchargedAndReusable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	group := FacetText{Patterns: [][]*Pattern{{pattern}}}
+	group := FacetText{Patterns: []*Pattern{pattern}}
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 1 << 30})
 	base := BuiltinType(PrimitiveDecimal)
 	for range 40 {
@@ -270,10 +270,10 @@ func TestRestrictionChainStorageIsLinearInDepth(t *testing.T) {
 			return FacetText{MinInclusive: decimalBound(fmt.Sprintf("00:%02d:%02dZ", step/60, step%60))}
 		}},
 		{"string pattern", builtin(PrimitiveString), func(int) FacetText {
-			return FacetText{Patterns: [][]*Pattern{{pattern}}}
+			return FacetText{Patterns: []*Pattern{pattern}}
 		}},
 		{"pattern over a union of 1000 members", wideUnion, func(int) FacetText {
-			return FacetText{Patterns: [][]*Pattern{{pattern}}}
+			return FacetText{Patterns: []*Pattern{pattern}}
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

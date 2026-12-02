@@ -1787,8 +1787,8 @@ func digitFacetViolation(f *facetProgram, total, fraction uint32) bool {
 // applyPatternFacets matches normalized against every group ending at last, a
 // base's groups before those a restriction adds (patternGroup.baseFirst), and
 // stops at the first group that fails or exhausts budget. It nests one call a
-// group, and a restriction compiled from a schema declares one group, so
-// BuilderOptions.MaxDepth bounds the nesting for such a type.
+// group, and a type declares at most one, so BuilderOptions.MaxDepth bounds
+// the nesting.
 func applyPatternFacets(last *patternGroup, normalized string, scratch *Scratch, budget *evaluationBudget) error {
 	if last == nil {
 		return nil

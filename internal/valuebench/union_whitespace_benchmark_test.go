@@ -49,7 +49,7 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				facets.Patterns = [][]*value.Pattern{{pattern}}
+				facets.Patterns = []*value.Pattern{pattern}
 			}
 			id, err := builder.Reserve()
 			if err != nil {

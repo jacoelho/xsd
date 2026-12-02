@@ -146,7 +146,7 @@ func TestBuilderCompleteRejectsANilPatternBeforeChargingStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := value.BuiltinType(value.PrimitiveString)
-	spec := value.TypeSpec{Base: text, ListItem: value.NoType, Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{nil}}}}
+	spec := value.TypeSpec{Base: text, ListItem: value.NoType, Facets: value.FacetSpec{Patterns: []*value.Pattern{nil}}}
 	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrMetadata) || errors.Is(err, value.ErrLimit) {
 		t.Fatalf("Complete() with a nil pattern = %v, want ErrMetadata and no limit failure", err)
 	}

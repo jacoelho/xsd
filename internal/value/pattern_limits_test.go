@@ -42,8 +42,10 @@ func applyPatterns(t *testing.T, groups [][]*Pattern, input string, limit uint64
 	t.Helper()
 	var scratch Scratch
 	stringBudget, bytesBudget := patternBudget(t, limit), patternBudget(t, limit)
-	var base *patternGroup
-	last := base.restrictedBy(groups)
+	var last *patternGroup
+	for _, group := range groups {
+		last = last.restrictedBy(group)
+	}
 	return [2]error{
 		applyPatternFacets(last, input, &scratch, stringBudget),
 		applyPatternFacetsBytes(last, []byte(input), &scratch, bytesBudget),
@@ -111,7 +113,7 @@ func TestRestrictionMatchesItsBasePatternGroupsFirst(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := CompleteText(builder, step, TypeText{Base: id, ListItem: NoType, Facets: FacetText{Patterns: [][]*Pattern{{pattern}}}}); err != nil {
+		if err := CompleteText(builder, step, TypeText{Base: id, ListItem: NoType, Facets: FacetText{Patterns: []*Pattern{pattern}}}); err != nil {
 			t.Fatal(err)
 		}
 		id = step
@@ -161,7 +163,7 @@ func TestProgramValidatePatternWorkIsPerValue(t *testing.T) {
 	}
 	if completeErr := CompleteText(builder, id, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Patterns: [][]*Pattern{{compilePattern(t, `[a-z]+`)}}},
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Patterns: []*Pattern{compilePattern(t, `[a-z]+`)}},
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}

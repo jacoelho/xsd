@@ -34,7 +34,7 @@ func TestProgramUnionEnumerationEnforcesQNameMemberFacets(t *testing.T) {
 	}
 	err = CompleteText(b, qname, TypeText{
 		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 	}
 	err = CompleteText(b, item, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestProgramNestedUnionEnumerationEnforcesNestedMemberFacets(t *testing.T) {
 	}
 	err = CompleteText(b, qname, TypeText{
 		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)

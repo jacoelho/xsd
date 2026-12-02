@@ -34,7 +34,7 @@ func newKeepingFixture(t *testing.T) keepingFixture {
 	}
 	f := keepingFixture{builder: b}
 	f.pattern = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{
-		Patterns:    [][]*Pattern{{pattern}},
+		Patterns:    []*Pattern{pattern},
 		Enumeration: []LiteralText{{Lexical: "ab"}, {Lexical: "cd"}},
 	}})
 	f.base = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{

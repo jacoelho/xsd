@@ -80,7 +80,7 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 		}},
 		{name: "Pattern", input: "other", first: typeText{
 			Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-			Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: [][]*value.Pattern{{pattern}}},
+			Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: []*value.Pattern{pattern}},
 		}},
 		{name: "IntegerBound", input: "9", first: typeText{
 			Base: integerID, ListItem: value.NoType,

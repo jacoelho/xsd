@@ -77,7 +77,7 @@ func TestIdentityPayloadsSurviveLaterEvaluation(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	item := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-		Facets: value.FacetText{Patterns: [][]*value.Pattern{{pattern}}},
+		Facets: value.FacetText{Patterns: []*value.Pattern{pattern}},
 	})
 	list := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: item,

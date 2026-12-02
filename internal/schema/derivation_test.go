@@ -568,7 +568,7 @@ func fixtureFacetStep() value.FacetSpec {
 	if err != nil {
 		panic(err)
 	}
-	return value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}}
+	return value.FacetSpec{Patterns: []*value.Pattern{pattern}}
 }
 
 func fixtureComplexTypes(in []complexTypeDerivation) []complexTypeMetadata {

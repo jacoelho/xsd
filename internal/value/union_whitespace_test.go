@@ -65,7 +65,7 @@ func TestUnionPatternUsesSelectedMemberWhitespaceWithoutProjection(t *testing.T)
 		Union:    []TypeID{builtinToken, builtinString},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 				Union:    test.members,
 				Base:     NoType,
 				ListItem: NoType,
-				Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+				Facets:   FacetText{Patterns: []*Pattern{pattern}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -273,7 +273,7 @@ func TestNestedUnionPatternUsesTerminalMemberWhitespace(t *testing.T) {
 		Union:    []TypeID{inner, builtinString},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)

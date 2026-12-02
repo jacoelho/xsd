@@ -15,7 +15,7 @@ type typeText struct {
 
 // facetText is a value.FacetSpec with its literals as text.
 type facetText struct {
-	Patterns       [][]*value.Pattern
+	Patterns       []*value.Pattern
 	Enumeration    []literalText
 	MinInclusive   boundText
 	MaxExclusive   boundText

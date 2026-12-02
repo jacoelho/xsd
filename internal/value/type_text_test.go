@@ -13,7 +13,7 @@ type TypeText struct {
 
 // FacetText is a FacetSpec with its literals as text.
 type FacetText struct {
-	Patterns       [][]*Pattern
+	Patterns       []*Pattern
 	Enumeration    []LiteralText
 	MinInclusive   BoundText
 	MaxExclusive   BoundText

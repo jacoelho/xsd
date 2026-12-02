@@ -144,7 +144,7 @@ func TestListLongerThanEveryEnumerationLiteralStillValidatesItsItems(t *testing.
 	err = CompleteText(builder, itemID, TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
-		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -299,7 +299,7 @@ func listWithPatternSpec(t *testing.T, patternSource string, literal *LiteralTex
 	err = CompleteText(builder, itemID, TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
-		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)

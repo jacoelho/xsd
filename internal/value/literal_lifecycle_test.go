@@ -200,12 +200,12 @@ func TestBuilderMatchesAPatternThatNeedsMatcherStorage(t *testing.T) {
 	// matching it reads the matcher storage.
 	builder := literalBuilder()
 	letters := completeNew(t, builder, restriction(value.BuiltinType(value.PrimitiveString), value.FacetSpec{
-		Patterns: [][]*value.Pattern{{compile("(a|b)*a(a|b){12}")}},
+		Patterns: []*value.Pattern{compile("(a|b)*a(a|b){12}")},
 	}))
 	list := completeNew(t, builder, value.TypeSpec{Base: value.NoType, ListItem: letters})
 	union := completeNew(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{letters}})
 	digits := completeNew(t, builder, restriction(value.BuiltinType(value.PrimitiveDecimal), value.FacetSpec{
-		Patterns: [][]*value.Pattern{{compile("(1|2)*1(1|2){12}")}},
+		Patterns: []*value.Pattern{compile("(1|2)*1(1|2){12}")},
 	}))
 
 	matching, other := "a"+strings.Repeat("b", 12), strings.Repeat("b", 13)

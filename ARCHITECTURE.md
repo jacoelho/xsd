@@ -596,8 +596,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `MaxStorageBytes` (`ErrStorageLimit`); `internal/schema` derives that budget
   from `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A type holds
   the last pattern group a value must match, and each group names the group
-  before it (`patternGroup`). A restriction therefore retains only the groups
-  it declares, every type derived from a base shares the base's groups, and
+  before it (`patternGroup`). A restriction declares at most one group
+  (`FacetSpec.Patterns`) and retains only that one, every type derived from a
+  base shares the base's groups, and
   the patterns of a restriction chain cost storage linear in its depth. A
   value is matched against every group, a base's before those a restriction
   adds, so the group that first fails or exhausts the pattern budget does not
@@ -2189,8 +2190,11 @@ graph preserves these ownership rules:
   names, was rejected in favour of one nested call a group. The nearest-first
   order changes which group spends the pattern budget first, so a value that
   fails one group and exhausts the budget on another would report the other
-  error. The nesting is bounded: a restriction compiled from a schema declares
-  one group, so it is at most the value dependency depth.
+  error. The nesting is bounded: a type declares at most one group, so it is
+  at most the value dependency depth.
+- A `FacetSpec` that holds several pattern groups for one type was rejected:
+  a restriction step of a schema declares one group, and a spec with more
+  made the match nesting depend on its caller, not on the dependency depth.
 - Keeping only the nearest bound of a side, of either kind, was rejected: a
   fixed `minInclusive` that a later `minExclusive` supersedes still forbids
   a later `minInclusive` of another value, so the bound of each kind stays.

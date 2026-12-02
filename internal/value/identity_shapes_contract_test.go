@@ -47,7 +47,7 @@ func TestDocumentIdentityProjectionAcrossShapes(t *testing.T) {
 	}
 	restrictedID := restrictAtomic(id, value.FacetText{})
 	restrictedIDREF := restrictAtomic(idref, value.FacetText{})
-	patternID := restrictAtomic(id, value.FacetText{Patterns: [][]*value.Pattern{{pattern}}})
+	patternID := restrictAtomic(id, value.FacetText{Patterns: []*value.Pattern{pattern}})
 	pairOfIDREFS := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: idrefs, ListItem: value.NoType,
 		Facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}},
@@ -62,7 +62,7 @@ func TestDocumentIdentityProjectionAcrossShapes(t *testing.T) {
 	shapes := map[string]value.TypeID{
 		"union(patternID,IDREF)": idUnion,
 		"restriction of union(patternID,IDREF)": completeCanonicalProjectionType(t, builder, value.TypeText{
-			Base: idUnion, ListItem: value.NoType, Facets: value.FacetText{Patterns: [][]*value.Pattern{{unionPattern}}},
+			Base: idUnion, ListItem: value.NoType, Facets: value.FacetText{Patterns: []*value.Pattern{unionPattern}},
 		}),
 		// A member rejected after collecting item projections must not leak them.
 		"union(IDREFS length 2,string)":           unionOf(pairOfIDREFS, str),

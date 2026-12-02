@@ -32,7 +32,7 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 		{name: "list length", list: true, input: "1 2 3", want: `value "1 2 3" has length 3 items; expected exactly 2`, facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}}},
 		{name: "total digits", primitive: value.PrimitiveDecimal, input: "004.2500", want: `value "004.2500" has 3 total digits; totalDigits permits at most 2`, facets: value.FacetText{TotalDigits: value.CardinalityFacet{Value: 2, Present: true}}},
 		{name: "fraction digits", primitive: value.PrimitiveDecimal, input: "004.2500", want: `value "004.2500" has 2 fractional digits; fractionDigits permits at most 1`, facets: value.FacetText{FractionDigits: value.CardinalityFacet{Value: 1, Present: true}}},
-		{name: "pattern", input: "other", want: `value "other" does not satisfy pattern groups ["[0-9]+"]`, facets: value.FacetText{Patterns: [][]*value.Pattern{{pattern}}}},
+		{name: "pattern", input: "other", want: `value "other" does not satisfy pattern groups ["[0-9]+"]`, facets: value.FacetText{Patterns: []*value.Pattern{pattern}}},
 		{name: "inclusive minimum", primitive: value.PrimitiveDecimal, input: "1", want: `value "1" does not satisfy minInclusive "2.0"`, facets: value.FacetText{MinInclusive: bound("2")}},
 		{name: "exclusive minimum", primitive: value.PrimitiveDecimal, input: "2", want: `value "2" does not satisfy minExclusive "2.0"`, facets: value.FacetText{MinExclusive: bound("2")}},
 		{name: "inclusive maximum", primitive: value.PrimitiveDecimal, input: "3", want: `value "3" does not satisfy maxInclusive "2.0"`, facets: value.FacetText{MaxInclusive: bound("2")}},
@@ -87,39 +87,54 @@ func TestPatternGroupsDiagnosticShowsAtMostEightPatternsAcrossGroups(t *testing.
 		return group
 	}
 	for _, test := range []struct {
-		name   string
-		groups [][]*value.Pattern
-		want   string
+		name  string
+		steps [][]*value.Pattern
+		want  string
 	}{
 		{
-			name:   "eight patterns in two groups",
-			groups: [][]*value.Pattern{patterns(1, 3), patterns(4, 5)},
-			want:   `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8"]`,
+			name:  "eight patterns in two groups",
+			steps: [][]*value.Pattern{patterns(1, 3), patterns(4, 5)},
+			want:  `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8"]`,
 		},
 		{
-			name:   "a group cut at the eighth pattern",
-			groups: [][]*value.Pattern{patterns(1, 3), patterns(4, 6)},
-			want:   `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8", ...]`,
+			name:  "a group cut at the eighth pattern",
+			steps: [][]*value.Pattern{patterns(1, 3), patterns(4, 6)},
+			want:  `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8", ...]`,
 		},
 		{
-			name:   "one group of nine patterns",
-			groups: [][]*value.Pattern{patterns(1, 9)},
-			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...]`,
+			name:  "one group of nine patterns",
+			steps: [][]*value.Pattern{patterns(1, 9)},
+			want:  `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...]`,
 		},
 		{
-			name:   "a group after the eighth pattern",
-			groups: [][]*value.Pattern{patterns(1, 8), patterns(9, 1), patterns(10, 1)},
-			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8"] and ...`,
+			name:  "a group after the eighth pattern",
+			steps: [][]*value.Pattern{patterns(1, 8), patterns(9, 1), patterns(10, 1)},
+			want:  `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8"] and ...`,
 		},
 		{
-			name:   "a cut group and a group after it",
-			groups: [][]*value.Pattern{patterns(1, 9), patterns(10, 1)},
-			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...] and ...`,
+			name:  "a cut group and a group after it",
+			steps: [][]*value.Pattern{patterns(1, 9), patterns(10, 1)},
+			want:  `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...] and ...`,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			program, id := enumerationDiagnosticProgram(t, atomicFacetType(value.PrimitiveString, value.FacetText{Patterns: test.groups}))
-			_, err := diagnosticValidate(program, id, "other", "string", 0)
+			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			id := value.BuiltinType(value.PrimitiveString)
+			for _, group := range test.steps {
+				step, err := builder.Reserve()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := value.CompleteText(builder, step, value.TypeText{Base: id, ListItem: value.NoType, Facets: value.FacetText{Patterns: group}}); err != nil {
+					t.Fatal(err)
+				}
+				id = step
+			}
+			program, err := value.SealAll(builder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = diagnosticValidate(program, id, "other", "string", 0)
 			want := `value "other" does not satisfy pattern groups ` + test.want
 			if !errors.Is(err, value.ErrFacet) || err.Error() != want {
 				t.Fatalf("Validate() = %v, want ErrFacet %q", err, want)
@@ -144,7 +159,7 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 		first                      value.TypeText
 	}{
 		{name: "enumeration", input: "waiting", firstAccepted: "ready", first: atomicFacetType(value.PrimitiveString, value.FacetText{Enumeration: []value.LiteralText{{Lexical: "ready"}}})},
-		{name: "pattern", input: "other", firstAccepted: "123", first: atomicFacetType(value.PrimitiveString, value.FacetText{Patterns: [][]*value.Pattern{{pattern}}})},
+		{name: "pattern", input: "other", firstAccepted: "123", first: atomicFacetType(value.PrimitiveString, value.FacetText{Patterns: []*value.Pattern{pattern}})},
 		{name: "bound", input: "9", firstAccepted: "10", first: boundedInteger},
 		{name: "list item", input: "1 other", firstAccepted: "1 2", first: value.TypeText{Base: value.NoType, ListItem: integer}},
 		{name: "list length", input: "1 2 3", firstAccepted: "1 2", first: value.TypeText{Base: value.NoType, ListItem: integer, Facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}}}},
@@ -285,7 +300,7 @@ func TestBoundLiteralMeetsBaseNonBoundFacetsBeforeBaseBounds(t *testing.T) {
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	base := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveDecimal, value.FacetText{
-		Patterns:     [][]*value.Pattern{{pattern}},
+		Patterns:     []*value.Pattern{pattern},
 		MaxInclusive: value.BoundText{Lexical: "5", Present: true},
 	}))
 	const want = `value "9" does not satisfy pattern groups ["[0-5]"]`

@@ -80,7 +80,7 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 		Union:    []TypeID{item, BuiltinType(PrimitiveString)},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -513,7 +513,7 @@ func TestProgramAcceptsCompiledXSDRegexPattern(t *testing.T) {
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
 		Facets: FacetText{
-			Patterns: [][]*Pattern{{pattern}},
+			Patterns: []*Pattern{pattern},
 		},
 	})
 	if err != nil {
