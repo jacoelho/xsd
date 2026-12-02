@@ -548,10 +548,14 @@ reach from an element that an identity constraint selected and that awaits
 its fields: the selected element itself for a path such as `@a`, its
 children for `c/@a`, every element below it for `.//@a`. Reach is by depth
 and joins the attribute field paths of every constraint, whichever
-constraint selected the waiting element. An element so reached costs the
-field-selectable defaults of its type, each a node a field may select; no
-limit charges that product. A default or fixed value nothing can observe
-costs an element nothing, however many its type declares.
+constraint selected the waiting element. A field path that ends in `@*` or
+`@p:*` reads two values of an element and no more: a field that selects a
+second attribute is in error, so a third changes nothing, and a type with
+5,000 defaults costs an element two of them. An element so reached costs
+the defaults of its type that a field path names, and two more for `*` and
+for each namespace a `p:*` test names; no limit charges that product. A
+default or fixed value nothing can observe costs an element nothing, however
+many its type declares.
 
 Identity constraints add work to the nodes they concern, and no node costs a
 pass over the pending selector matches. An element start costs the selector

@@ -12,12 +12,16 @@ import (
 // TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach counts
 // the default values an element start reads for a type with fifty defaulted
 // attributes, at each element of root/group/item/leaf while the selection of
-// group awaits its fields. The schema names every attribute in a field (@*),
-// so the count is fifty where an attribute field path of the schema can match
-// an attribute of the element from a pending selection, and none elsewhere.
+// group awaits its fields. A field of the schema selects every attribute
+// (@*) and is in error at the second, so the count is two where an attribute
+// field path of the schema can match an attribute of the element from a
+// pending selection, and none elsewhere.
 func TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach(t *testing.T) {
 	t.Parallel()
-	const defaults = 50
+	const (
+		declared = 50
+		defaults = 2
+	)
 	tests := []struct {
 		name string
 		// groupField is the field of the constraint that selects group.
@@ -38,7 +42,7 @@ func TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach(t *test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var attributes strings.Builder
-			for i := range defaults {
+			for i := range declared {
 				fmt.Fprintf(&attributes, `<xs:attribute name="d%d" type="xs:string" default="x"/>`, i)
 			}
 			xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">

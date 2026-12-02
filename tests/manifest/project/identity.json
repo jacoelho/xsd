@@ -31708,6 +31708,144 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/identity/absent-attribute-value-field/several-values",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/absent-attribute-value-field/several-values/schema.xsd",
+        "description": "A field @* over an element whose type gives three attributes a default selects three nodes whether the instance writes none, some or all of them, and a field @p:* selects the one qualified attribute declared after three unqualified defaults, written or absent.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/absent-attribute-value-field/several-values/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+          "clause": "sic-attrDefault, which adds an absent attribute with its use's value constraint to the post-schema-validation infoset, and cvc-identity-constraint clause 3, which lets a field evaluate to at most one node of that infoset"
+        }
+      },
+      "instances": [
+        {
+          "testName": "v-namespace-test-after-other-defaults",
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/v-namespace-test-after-other-defaults.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+            "clause": "sic-attrDefault, which adds an absent attribute with its use's value constraint to the post-schema-validation infoset, and cvc-identity-constraint clause 3, which lets a field evaluate to at most one node of that infoset"
+          }
+        },
+        {
+          "testName": "i-namespace-default-duplicate",
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-namespace-default-duplicate.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+            "clause": "sic-attrDefault, which adds an absent attribute with its use's value constraint to the post-schema-validation infoset, and cvc-identity-constraint clause 3, which lets a field evaluate to at most one node of that infoset"
+          }
+        },
+        {
+          "testName": "i-three-defaults",
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-three-defaults.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+            "clause": "sic-attrDefault, which adds an absent attribute with its use's value constraint to the post-schema-validation infoset, and cvc-identity-constraint clause 3, which lets a field evaluate to at most one node of that infoset"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        },
+        {
+          "testName": "i-two-written-one-default",
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-two-written-one-default.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+            "clause": "sic-attrDefault, which adds an absent attribute with its use's value constraint to the post-schema-validation infoset, and cvc-identity-constraint clause 3, which lets a field evaluate to at most one node of that infoset"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        },
+        {
+          "testName": "i-one-written-two-defaults",
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-one-written-two-defaults.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+            "clause": "sic-attrDefault, which adds an absent attribute with its use's value constraint to the post-schema-validation infoset, and cvc-identity-constraint clause 3, which lets a field evaluate to at most one node of that infoset"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        },
+        {
+          "testName": "i-three-written",
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-three-written.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault",
+            "clause": "sic-attrDefault, which adds an absent attribute with its use's value constraint to the post-schema-validation infoset, and cvc-identity-constraint clause 3, which lets a field evaluate to at most one node of that infoset"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/v-namespace-test-after-other-defaults.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-namespace-default-duplicate.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-three-defaults.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-two-written-one-default.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-one-written-two-defaults.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/absent-attribute-value-field/several-values/i-three-written.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

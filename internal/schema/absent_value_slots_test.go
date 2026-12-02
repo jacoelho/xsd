@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -90,7 +91,7 @@ func TestAbsentValueSlotsAreTheOnesValidationObserves(t *testing.T) {
 			schema: keyed + `<xs:complexType name="row">
 <xs:attribute name="a" default="x"/><xs:attribute name="ref" type="xs:IDREF" default="target"/><xs:attribute name="c" fixed="z"/>
 </xs:complexType>`,
-			field:       "@*",
+			field:       "@a | @ref | @c",
 			always:      []string{"ref"},
 			whileFields: []string{"a", "ref", "c"},
 		},
@@ -114,6 +115,122 @@ func TestAbsentValueSlotsAreTheOnesValidationObserves(t *testing.T) {
 			}
 			if start.EmptyAttributesComplete != test.wantComplete {
 				t.Errorf("EmptyAttributesComplete = %v, want %v", start.EmptyAttributesComplete, test.wantComplete)
+			}
+		})
+	}
+}
+
+func TestAbsentValueSlotsHoldTwoValuesForEachWildcardFieldTest(t *testing.T) {
+	t.Parallel()
+
+	const header = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" xmlns:o="urn:o" targetNamespace="urn:t">
+<xs:import namespace="urn:o"/>
+<xs:element name="row" type="t:row"/>
+<xs:element name="root"><xs:complexType><xs:sequence><xs:element ref="t:row" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
+<xs:unique name="u"><xs:selector xpath="t:row"/>FIELDS</xs:unique></xs:element>
+<xs:complexType name="row">`
+	defaults := func(form string, names ...string) string {
+		var uses strings.Builder
+		for _, name := range names {
+			uses.WriteString(`<xs:attribute name="` + name + `" form="` + form + `" default="x"/>`)
+		}
+		return uses.String()
+	}
+	many := make([]string, 50)
+	for i := range many {
+		many[i] = fmt.Sprintf("d%d", i)
+	}
+	for _, test := range []struct {
+		name   string
+		fields []string
+		uses   string
+		want   []string
+	}{
+		{
+			name:   "any name",
+			fields: []string{"@*"},
+			uses:   defaults("unqualified", many...),
+			want:   []string{"d0", "d1"},
+		},
+		{
+			name:   "any name on a child",
+			fields: []string{"cell/@*"},
+			uses:   defaults("unqualified", many...),
+			want:   []string{"d0", "d1"},
+		},
+		{
+			name:   "names beside any name",
+			fields: []string{"@*", "@d7 | cell/@d9"},
+			uses:   defaults("unqualified", many[:12]...),
+			want:   []string{"d0", "d1", "d7", "d9"},
+		},
+		{
+			name:   "a named use counts for any name",
+			fields: []string{"@*", "@d0"},
+			uses:   defaults("unqualified", many[:4]...),
+			want:   []string{"d0", "d1"},
+		},
+		{
+			name:   "a value with document identity counts",
+			fields: []string{"@*"},
+			uses:   defaults("unqualified", "a") + `<xs:attribute name="ref" type="xs:IDREF" default="target"/>` + defaults("unqualified", "c", "d"),
+			want:   []string{"a", "ref"},
+		},
+		{
+			name:   "uses without a value on every element do not count",
+			fields: []string{"@*"},
+			uses:   `<xs:attribute name="must" use="required" fixed="m"/><xs:attribute name="plain"/>` + defaults("unqualified", "a", "b", "c"),
+			want:   []string{"a", "b"},
+		},
+		{
+			name:   "namespace",
+			fields: []string{"@t:*"},
+			uses:   defaults("unqualified", "u0", "u1", "u2") + defaults("qualified", "q0", "q1", "q2"),
+			want:   []string{"q0", "q1"},
+		},
+		{
+			name:   "namespace beside any name, namespace first",
+			fields: []string{"@t:*", "@*"},
+			uses:   defaults("qualified", "q0", "q1", "q2") + defaults("unqualified", "u0", "u1", "u2"),
+			want:   []string{"q0", "q1"},
+		},
+		{
+			name:   "namespace beside any name, namespace last",
+			fields: []string{"@t:*", "@*"},
+			uses:   defaults("unqualified", "u0", "u1", "u2") + defaults("qualified", "q0", "q1", "q2"),
+			want:   []string{"u0", "u1", "q0", "q1"},
+		},
+		{
+			name:   "two namespaces",
+			fields: []string{"@t:*", "@o:*"},
+			uses:   defaults("qualified", "q0", "q1", "q2") + defaults("unqualified", "u0"),
+			want:   []string{"q0", "q1"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var fields strings.Builder
+			for _, field := range test.fields {
+				fields.WriteString(`<xs:field xpath="` + field + `"/>`)
+			}
+			rt, err := Compile(Options{}, []source.Source{source.Bytes("wildcard.xsd", []byte(strings.ReplaceAll(header, "FIELDS", fields.String())+test.uses+"</xs:complexType></xs:schema>"))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			name, ok := rt.ResolveName("urn:t", "row").QName()
+			if !ok {
+				t.Fatal("the schema does not know the name row")
+			}
+			typ, ok := rt.GlobalType(name)
+			if !ok {
+				t.Fatal("GlobalType(row) is missing")
+			}
+			set, present, valid := rt.AttributeUseSetForType(typ)
+			if !present || !valid {
+				t.Fatalf("AttributeUseSetForType(row) = present %v, valid %v", present, valid)
+			}
+			if got := absentValueSlotNames(t, rt, &set, set.AbsentValueSlots(true)); !slices.Equal(got, test.want) {
+				t.Errorf("slots observed while a selection awaits fields = %v, want %v", got, test.want)
 			}
 		})
 	}
