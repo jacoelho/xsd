@@ -70,34 +70,6 @@ func XMLWithOptions(w io.Writer, input string, opts Options) error {
 	return f.format()
 }
 
-func newReader(input string, limits Options) (*xmlstream.Reader, error) {
-	reader := new(xmlstream.Reader)
-	if err := resetReader(reader, input, limits); err != nil {
-		reader.Detach()
-		return nil, err
-	}
-	return reader, nil
-}
-
-func resetReader(reader *xmlstream.Reader, input string, limits Options) error {
-	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
-		Limits: xmlstream.Limits{
-			MaxInputBytes: limits.maxInputBytes,
-			MaxTokenBytes: limits.maxTokenBytes,
-			MaxDepth:      limits.maxDepth,
-		},
-		EmitCommentPI: true,
-		// Ordinary attribute values are decoded from their source spans only
-		// during rendering. Namespace declarations and xml:space remain retained
-		// for namespace admission and layout decisions.
-		SkipOrdinaryAttrValues: true,
-	})
-	if err != nil {
-		return readerError(err, limits)
-	}
-	return nil
-}
-
 // readerError is the one mapping of xmlstream reader failures, on both the
 // Reset and token paths.
 func readerError(err error, limits Options) error {
@@ -243,16 +215,27 @@ type formatFrame struct {
 }
 
 func analyze(input string, limits Options) ([]formatEvent, error) {
-	reader, err := newReader(input, limits)
+	reader := new(xmlstream.Reader)
+	defer reader.Detach()
+	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
+		Limits: xmlstream.Limits{
+			MaxInputBytes: limits.maxInputBytes,
+			MaxTokenBytes: limits.maxTokenBytes,
+			MaxDepth:      limits.maxDepth,
+		},
+		EmitCommentPI: true,
+		// Ordinary attribute values are decoded from their source spans only
+		// during rendering. Namespace declarations and xml:space remain retained
+		// for namespace admission and layout decisions.
+		SkipOrdinaryAttrValues: true,
+	})
 	if err != nil {
-		return nil, err
+		return nil, readerError(err, limits)
 	}
 	a := formatAnalysis{reader: reader, limits: limits}
 	if err := a.format(); err != nil {
-		reader.Detach()
 		return nil, err
 	}
-	reader.Detach()
 	return a.tape, nil
 }
 
