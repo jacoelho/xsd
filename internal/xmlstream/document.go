@@ -454,6 +454,19 @@ func (r *Reader) LookupNamespace(prefix string) (uri string, symbol uint32, ok b
 // later calls do not.
 func (r *Reader) ScopedNamespace(prefix string) uint32 { return r.ns.scopedNamespace(prefix) }
 
+// NamespaceDeclaration resolves a namespace prefix as Lookup does and returns
+// the number of the namespace declaration that binds it. A declaration has
+// one number for as long as it is in scope and no other declaration of the
+// document has it, so equal numbers name one namespace; two declarations of
+// one name have two. The xml prefix, which no declaration binds, has number
+// 1, and no namespace has number 0. The declarations of the root element
+// count up from 2 in document order, and those below it follow in the order
+// they are first asked for, so no number exceeds one plus the declarations of
+// the root element and the others asked for. No call reads a namespace name.
+func (r *Reader) NamespaceDeclaration(prefix string) (uri string, declaration uint64, ok bool) {
+	return r.ns.declaration(prefix)
+}
+
 // Complete validates document topology after Next has returned io.EOF. A call
 // at any other time is misuse.
 func (r *Reader) Complete() error {

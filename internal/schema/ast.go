@@ -22,9 +22,9 @@ type schemaDocument struct {
 	defaults        schemaDefaults
 	references      []schemaReference
 	nodes           int
-	// valueDeclarations counts the namespace declarations that
-	// valueNamespaces numbers (valueBinding).
-	valueDeclarations int
+	// valueDeclarations is the highest number of a namespace declaration in
+	// valueNamespaces (valueBinding).
+	valueDeclarations uint64
 }
 
 // schemaNodeKey identifies a source node in one target-context view. Views

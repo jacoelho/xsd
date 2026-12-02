@@ -500,11 +500,11 @@ or field, after every syntax diagnostic. A `default`, `fixed` or enumeration
 compiles and the tag's namespace scope is gone; the tag copies the default
 namespace and the binding of each prefix those values spell
 (`valueNamespaces`), and compilation resolves the values from that copy.
-The copy numbers the namespace declarations a document's deferred values can
-name (`valueBinding`): a tag under a declaration already copied finds its
-number without reading the namespace name, so the parser reads a name once
-for each declaration and once more when the declaration goes out of scope,
-whatever the number of tags and values under it.
+The copy holds, with each binding, the number the document's reader gives the
+namespace declaration (`valueBinding`, `Reader.NamespaceDeclaration`), so
+the parser tells declarations apart without reading a namespace name,
+whatever the number of tags and values under one and however often a nested
+declaration shadows it.
 
 `internal/schema`, `internal/value` and `internal/validate` export only
 identifiers consumed outside their package: for schema the published read
@@ -850,7 +850,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   resolver (`literalNames`) returns the symbol too: it interns the namespace
   the first time a default, fixed or enumeration value names a namespace
   declaration of its document, once for each declaration, and the name counts
-  toward `MaxSchemaNames`. Compiling a value of names therefore reads no
+  toward `MaxSchemaNames`. The reader of the document says which declaration
+  binds a prefix (`Reader.NamespaceDeclaration`), so a declaration that a
+  nested one shadows is interned once, however often it comes back into scope. Compiling a value of names therefore reads no
   namespace name for an item, and the IDs of a schema's literals are those a
   session returns. A resolver identifies no namespace for the `xml` prefix in
   an instance, which no reader binding supplies; value then finds that
@@ -1255,6 +1257,19 @@ instance validation, and formatting share one `Reader` contract:
   stack allocates on the first request (`scopedNamespaces`), bounded by the
   bindings in scope; a reader nobody asks, as when a schema is parsed, holds
   none.
+- `Reader.NamespaceDeclaration` numbers, on request, the namespace
+  declarations of a document: a declaration keeps one number while it is in
+  scope and no other declaration of the document gets it. The `xml` prefix
+  has number 1 and no namespace has number 0. The declarations of the root
+  element count up from 2 in document order and hold nothing: none goes out
+  of scope, so its position is its number. Those below the root element
+  follow in the order they are first asked for. Numbering reads no namespace
+  name. The numbers of the declarations below the root element live in one
+  record the stack allocates on the first request for one
+  (`declarationNumbers`), eight bytes for each such binding in scope; a
+  reader nobody asks, as when a document is validated, holds none. The
+  numbers of a closed element are dropped at the next request and not at its
+  end tag, which therefore does no work for them.
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
   owns and once for each namespace binding, keeps it beside the spelling or
@@ -2606,7 +2621,19 @@ condition on a job or step and no path filter on a trigger.
   Telling declarations apart while the schema compiles, by the name last
   resolved for a prefix, was rejected: compilation follows references, so
   literals under two declarations of one prefix can alternate and each
-  change reads the name. Holding the declared names in a table of the
+  change reads the name. Telling them apart while the schema is parsed, by
+  comparing the name the reader returns for a prefix with the name last
+  copied for it, was rejected: a declaration that a nested one shadows, or
+  that `xmlns=""` undeclares, got a number each time it came back into scope
+  and the compiler read its whole name for every number, so 100,000 shadowing
+  literals under a 4 MiB name compiled in 11 s to 20 s instead of 0.2 s; the
+  reader owns which declaration binds a prefix and numbers it. Dropping a
+  declaration's number when its element is popped, as the scoped numbers
+  are, was rejected for the branch it adds to every end tag of a validated
+  document, whose reader holds no such number. Numbering the declarations of
+  the root element in the order asked, as those below it are, was rejected
+  for the two allocations it adds to every document with a default namespace
+  and a deferred value. Holding the declared names in a table of the
   document, with scopes that hold numbers alone, was rejected for the
   allocation it adds to every document with a default namespace and a
   deferred value. Holding the reader's numbers in the stack by

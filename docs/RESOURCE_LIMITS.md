@@ -633,15 +633,19 @@ reads the namespace names of that constraint, which the schema sets.
 
 The time to compile a default, fixed or enumeration value of QName or
 NOTATION items does not grow with the length of its namespace names for each
-item. The schema parser reads a namespace name when it is declared and again
-when the declaration goes out of scope, and the compiler once more, to intern
-it, when a value first names that declaration; every item then names its
-namespace by the interned number.
+item. The schema parser reads a namespace name when it is declared, and the
+compiler once more, to intern it, when a value first names that declaration;
+every item then names its namespace by the interned number. A declaration
+that a nested declaration of its prefix shadows, or that `xmlns=""`
+undeclares, is read no more for coming back into scope.
 `TestCompilerIdentifiesTheNamespaceOfEveryNameInASchemaLiteral` in
 `internal/schema` holds enumerations and lists of 2,000 names to no
-namespace name left for the value to read, and to one numbered declaration
-for each namespace. While it is parsed, a schema document allocates an entry
-for each distinct prefix its default, fixed and enumeration values spell.
+namespace name left for the value to read, and to one name interned for each
+declaration; `TestCompilerInternsAShadowedNamespaceDeclarationOnce` holds a
+declaration shadowed 200 times to the same. While it is parsed, a schema
+document holds eight bytes for each namespace binding in scope below its root
+element once a default, fixed or enumeration value names one, and nothing for
+the declarations of the root element.
 
 ### Session retention
 

@@ -42,7 +42,10 @@ type stack struct {
 	wideNames map[xml.Name]struct{}
 	// scoped is nil until a caller asks for a scoped number, which no
 	// reader of a schema or of a document without QName values does.
-	scoped      *scopedNamespaces
+	scoped *scopedNamespaces
+	// declared is nil until a caller asks for the number of a declaration
+	// below the root element, which only a reader of a schema does.
+	declared    *declarationNumbers
 	bindings    []binding
 	frames      []stackFrame
 	widePeak    int
@@ -140,6 +143,57 @@ func (n *scopedNamespaces) reset() {
 	n.identities = resetRetainedSlice(n.identities)
 	n.released = resetRetainedSlice(n.released)
 	n.peak, n.last = 0, 0
+}
+
+// declarationNumbers counts the bindings below the root element of a
+// document that a caller asked to tell apart (stack.declaration): a binding
+// keeps its count while it is in scope, and no later binding of the document
+// gets it. Counting reads no namespace name. The bindings of the root element
+// need no count: none goes out of scope, so its position tells each apart.
+//
+// counts is parallel to stack.bindings past those of the root element and
+// holds the count of each binding, zero until asked. An entry outlives its
+// binding until the next request, which drops the entries of every frame
+// admitted since the request before: releasing them when a frame is popped
+// would add a branch to every end tag of a reader nobody asks. current is
+// the serial of the frame admitted last when a count was last asked for.
+type declarationNumbers struct {
+	counts  []uint64
+	current uint64
+	// asked is the last count given, which no document shorter than 2^64
+	// bytes wraps.
+	asked uint64
+}
+
+// xmlPrefixDeclaration is the declaration number of the xml prefix, which no
+// binding supplies.
+const xmlPrefixDeclaration = 1
+
+// count returns the count of the binding at index among those below the root
+// element, counting it first when no caller asked before. nested are the
+// open frames below the root element, whose bindings start at root, and
+// current is the serial of the frame admitted last.
+func (n *declarationNumbers) count(nested []stackFrame, root int, current uint64, index int) uint64 {
+	if n.current != current {
+		kept := len(n.counts)
+		for i := len(nested) - 1; i >= 0 && nested[i].serial > n.current; i-- {
+			kept = min(kept, nested[i].bindingMark-root)
+		}
+		n.counts = n.counts[:kept]
+		n.current = current
+	}
+	if len(n.counts) <= index {
+		n.counts = append(n.counts, make([]uint64, index+1-len(n.counts))...)
+	}
+	if n.counts[index] == 0 {
+		n.asked++
+		n.counts[index] = n.asked
+	}
+	return n.counts[index]
+}
+
+func (n *declarationNumbers) reset() {
+	*n = declarationNumbers{counts: resetRetainedSlice(n.counts)}
 }
 
 // setSymbols attaches symbols to bindings appended from here on. The caller
@@ -419,6 +473,9 @@ func (s *stack) Reset() {
 	if s.scoped != nil {
 		s.scoped.reset()
 	}
+	if s.declared != nil {
+		s.declared.reset()
+	}
 }
 
 // appendBinding admits relative namespace names, prefixed or default, as an
@@ -532,6 +589,41 @@ func (s *stack) scopedNamespace(prefix string) uint32 {
 		s.scoped = new(scopedNamespaces)
 	}
 	return s.scoped.number(s.bindings, int(head-1))
+}
+
+// declaration resolves prefix as resolvePrefix does and returns the number of
+// the declaration that binds it: xmlPrefixDeclaration for the xml prefix, and
+// zero for no namespace, which is the empty prefix without a default
+// namespace. The bindings of the root element follow xmlPrefixDeclaration in
+// document order, and those below it follow them in the order first asked
+// for.
+func (s *stack) declaration(prefix string) (uri string, number uint64, ok bool) {
+	if prefix == vocab.XMLPrefix {
+		return vocab.XMLNamespaceURI, xmlPrefixDeclaration, true
+	}
+	head := s.defaultHead
+	if prefix != "" {
+		if head = s.active[prefix]; head == 0 {
+			return "", 0, false
+		}
+	}
+	if head == 0 {
+		return "", 0, true
+	}
+	index := int(head - 1)
+	uri = s.bindings[index].URI
+	if uri == "" {
+		return "", 0, true
+	}
+	root := s.frames[0].bindingEnd
+	if index < root {
+		return uri, xmlPrefixDeclaration + uint64(head), true
+	}
+	if s.declared == nil {
+		s.declared = new(declarationNumbers)
+	}
+	//nolint:gosec // root is the length of a slice.
+	return uri, xmlPrefixDeclaration + uint64(root) + s.declared.count(s.frames[1:], root, s.serial, index-root), true
 }
 
 // isLexicalNamespaceName reports whether name uses the parser's lexical

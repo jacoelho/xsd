@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/source"
 )
 
 func deferredValueNodes(n *schemaNode, nodes []*schemaNode) []*schemaNode {
@@ -81,24 +80,9 @@ func TestCompilerIdentifiesTheNamespaceOfEveryNameInASchemaLiteral(t *testing.T)
   <xs:simpleType name="names"><xs:list itemType="xs:QName"/></xs:simpleType>
   ` + shape.body + `
 </xs:schema>`
-			limits, err := NormalizeOptions(Options{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			c, err := newCompiler(limits)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err = c.loadOwned([]source.Source{source.Bytes("schema.xsd", []byte(text))}); err != nil {
-				t.Fatal(err)
-			}
-			if err = c.index(); err != nil {
-				t.Fatal(err)
-			}
-			if err = c.compileGlobals(); err != nil {
-				t.Fatal(err)
-			}
-			nodes := deferredValueNodes(c.plan.documents[0].doc.root, nil)
+			c := compileGlobalsOf(t, text)
+			doc := c.plan.documents[0].doc
+			nodes := deferredValueNodes(doc.root, nil)
 			if len(nodes) != len(shape.literals) {
 				t.Fatalf("the schema has %d nodes with a deferred value, want %d", len(nodes), len(shape.literals))
 			}
@@ -125,8 +109,9 @@ func TestCompilerIdentifiesTheNamespaceOfEveryNameInASchemaLiteral(t *testing.T)
 				t.Fatalf("the compiler leaves value to find %d of %d names by namespace name, %d bytes to read; want every namespace identified",
 					unidentified, names, comparedBytes)
 			}
-			if got := c.plan.documents[0].doc.valueDeclarations; got != shape.namespaces {
-				t.Fatalf("the document numbers %d namespace declarations for %d names, want the %d its values name", got, names, shape.namespaces)
+			if got, want := internedDeclarationBytes(c, doc), shape.namespaces*namespaceSize; got != want {
+				t.Fatalf("the compiler interned %d bytes of namespace names for %d names, want the %d bytes of the %d declarations its values name",
+					got, names, want, shape.namespaces)
 			}
 		})
 	}
