@@ -1016,6 +1016,30 @@ func TestMeasuringACaseAgainReplacesItsCachedErrorVerdict(t *testing.T) {
 	}
 }
 
+func TestProfileNamesTheImageInputsOfThisTree(t *testing.T) {
+	t.Chdir(filepath.Join("..", "..", ".."))
+	if _, err := os.Stat(".git"); err != nil {
+		t.Skipf("the image inputs are the files git tracks, and this tree is no checkout: %v", err)
+	}
+	tree := os.DirFS("tests")
+	inv, err := corpus.LoadInventory(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obs, err := corpus.LoadObservations(tree, &inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, err := readImageInputs(context.Background(), imageDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := imageDigest(inputs); obs.Profile.Image != got {
+		t.Fatalf("tests/%s names image inputs %s, but the tracked files under %s are %s: the rows were measured with another image, so measure every case (make oracle-measure)", corpus.ProfilePath, obs.Profile.Image, imageDir, got)
+	}
+}
+
 // adapterRow returns what row.awk prints for output, the output of the xerces
 // adapter of a run on root.
 func adapterRow(t *testing.T, root, output string) (string, error) {
