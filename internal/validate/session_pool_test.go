@@ -75,6 +75,44 @@ func TestSessionPoolDropsPanickingSession(t *testing.T) {
 	}
 }
 
+func TestSessionIsResetAndReleasedWhenItsReaderPanics(t *testing.T) {
+	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="row" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attribute name="id" type="xs:ID"/>
+            <xs:attribute name="k" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:key name="rows"><xs:selector xpath="row"/><xs:field xpath="@k"/></xs:key>
+  </xs:element>
+</xs:schema>`)
+	session, err := NewSessionPool(rt).NewSession(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const interrupted = "reader panic after a recorded row"
+	func() {
+		defer func() {
+			if got := recover(); got != interrupted {
+				t.Fatalf("recovered %v, want the reader's panic %q", got, interrupted)
+			}
+		}()
+		err := session.Validate(&panicAfterReader{
+			source: strings.NewReader(`<root><row id="a" k="1"/><row `),
+			panic:  interrupted,
+		})
+		t.Fatalf("validation of a panicking reader returned %v", err)
+	}()
+	if err := session.Validate(strings.NewReader(`<root><row id="a" k="1"/></root>`)); err != nil {
+		t.Fatalf("document repeating the interrupted document's ID and key: %v", err)
+	}
+}
+
 func TestSessionPoolConcurrentMissesDoNotBlock(t *testing.T) {
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" type="xs:anyType"/>
@@ -329,6 +367,19 @@ func validateNested(p *SessionPool, readers []nestedReader) error {
 		err = errors.Join(err, readers[i].err)
 	}
 	return err
+}
+
+// panicAfterReader panics once source is exhausted.
+type panicAfterReader struct {
+	source *strings.Reader
+	panic  string
+}
+
+func (r *panicAfterReader) Read(dst []byte) (int, error) {
+	if r.source.Len() == 0 {
+		panic(r.panic)
+	}
+	return r.source.Read(dst)
 }
 
 type panicReader struct{}

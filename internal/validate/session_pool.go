@@ -29,9 +29,10 @@ func NewSessionPool(rt *schema.Schema) *SessionPool {
 // scratch to the single idle slot after reset. Options are normalized before
 // the pool or idle-session state is inspected, so a nil pool, which only a
 // zero or nil public Engine produces, reports an option error first and
-// otherwise [xsderrors.CodeValidationSession]. A panic skips reset and
-// publication, so poisoned scratch is never reused; when the slot is already
-// full the reset scratch is dropped.
+// otherwise [xsderrors.CodeValidationSession]. A panic drops the checked-out
+// scratch: resetting and publishing it would put a defer on every pooled
+// call, and the next call allocates a session instead. When the slot is
+// already full the reset scratch is dropped.
 func (p *SessionPool) Validate(r io.Reader, opts Options) error {
 	limits, err := NormalizeOptions(opts)
 	if err != nil {
