@@ -208,12 +208,9 @@ func (in *Input) bound(p []byte) []byte {
 	if in.max == math.MaxInt64 {
 		return p
 	}
-	remaining := in.max - in.bytes
-	if remaining < 0 {
-		return p[:0]
-	}
-	// Permit one byte beyond the configured bound as the overflow probe.
-	allowed := remaining + 1
+	// Permit one byte beyond the configured bound as the overflow probe. A
+	// reading Input holds bytes <= max: the read that crosses max fails it.
+	allowed := in.max - in.bytes + 1
 	if allowed < int64(len(p)) {
 		p = p[:allowed]
 	}

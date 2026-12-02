@@ -27,7 +27,8 @@ type byteStream struct {
 	crEnd     int
 	maxBytes  int64
 	// admittedBytes excludes the single overflow probe so offsets refer only
-	// to bytes exposed to tokenization.
+	// to bytes exposed to tokenization. It never exceeds a positive maxBytes
+	// and always covers the unread window buf[off:end].
 	admittedBytes int64
 }
 
@@ -68,11 +69,7 @@ func (b *byteStream) detach() {
 // an error.
 func (b *byteStream) read(p []byte) (int, error) {
 	if b.maxBytes > 0 {
-		remaining := b.maxBytes - b.admittedBytes
-		if remaining < 0 {
-			return 0, errXMLInputLimit
-		}
-		if int64(len(p)) > remaining {
+		if remaining := b.maxBytes - b.admittedBytes; int64(len(p)) > remaining {
 			p = p[:remaining+1]
 		}
 	}
@@ -301,11 +298,7 @@ func (b *byteStream) nextBytePos() (line, column int) {
 
 // offset reports the logical source position of the next byte.
 func (b *byteStream) offset() int {
-	offset := b.admittedBytes - int64(b.end-b.off)
-	if offset < 0 {
-		return 0
-	}
-	return int(offset)
+	return int(b.admittedBytes - int64(b.end-b.off))
 }
 
 // Cache interns short parser strings per validation session. Each cache keeps
