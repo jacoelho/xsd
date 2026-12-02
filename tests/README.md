@@ -22,9 +22,8 @@ facade, and otherwise lives in the package it measures.
 `TestRootTestFilesTargetTheFacade` rejects a test, example, fuzz target or
 benchmark in a root file that is not a listed facade file.
 
-This directory holds four classes of test file: the corpus harness, guards
-that read more than one package, facade-level tests the root package cannot
-hold, and the large-document benchmarks. It is the third home of a benchmark,
+This directory holds the three classes of test file that ARCHITECTURE.md
+(Tests And Enforcement) defines. It is the third home of a benchmark,
 for the large-document workloads of the cross-validator comparison and the
 commit comparisons, in `large_benchmark_test.go` and
 `payments_benchmark_test.go` only. A guard or test of one package lives in

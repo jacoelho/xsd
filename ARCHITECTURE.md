@@ -1369,7 +1369,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/architecture_names_test.go` | Every code span of this file shaped like a Go name (a mixed-case identifier or a selector ending in one) is declared at package level by some Go file of the module (a function, method, type, constant, variable, or field or method of a declared type), unless the test lists it as a name the module does not declare, and a listed name that is declared or no longer named fails as stale. It checks only that a name exists, in any package and under any build constraint, not that the sentence about it is true or that it is the declaration meant. In every other Markdown file of the module it checks only the code spans that can be nothing but a Go name, so that no list of exceptions is needed there: a test, benchmark, fuzz target or example name, and a selector of an exported identifier on a package of the module, each element of which must be declared. An unqualified name in those files is not checked |
 | `tests/resource_limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option with its code-owned default; its session retention section states the idle-session count once, equal to the number of sessions the `idle` field of `SessionPool` can hold by its declared type, and bounds one engine's idle sessions at that count times the per-session figure, which equals `publishedSessionRetentionBytes`, the bound `internal/validate/session_retention_test.go` asserts |
 | `tests/root_public_shape_test.go` and `tests/external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
-| `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard, large-document benchmark or facade-level test. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
+| `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
 | `tests/diagnostic_code_producers_test.go` | Every `xsderrors.Code` constant is named by production code of a package the root facade depends on, other than `xsderrors`, type-checked for the host platform, so the public catalog holds no code that is dead or that belongs to a package the facade does not reach. It checks that a code is named, not that the naming site builds a diagnostic: a code that is only compared passes |
@@ -1412,15 +1412,15 @@ options, explicit file roots, independent instances), and otherwise lives in the
 package whose behavior it tests: `internal/schema` with `internal/source` for
 compilation, `internal/validate` for instance validation.
 
-A test file in `tests/` belongs to one of four classes. The corpus harness
+A test file in `tests/` belongs to one of three classes. The corpus harness
 runs the corpus and checks its manifest, allowlist and observations. A
 module-wide guard reads the source, import graph or documents of more than one
 package, so no package owns it; a guard that reads one package lives in that
-package, as the source guards of `internal/schema` do. A facade-level test is
-one the root package cannot hold: a module outside this one that imports the
-public packages, and the check of facade diagnostics against the API allowlist
-that `tests/phase_boundary_test.go` owns. The fourth class is the
-large-document benchmarks of the next paragraph.
+package, as the source guards of `internal/schema` do. The check of facade
+diagnostic names against `internal/validate` message text is such a guard. A
+test of the facade, including the external-module smoke test, lives in the
+root package. The third class is the large-document benchmarks of the next
+paragraph.
 
 A benchmark follows the same rule. A root benchmark MUST measure what the
 facade adds or what it exposes as a caller's choice: the compile entry point

@@ -18,6 +18,7 @@ import (
 var rootFacadeTestFiles = []string{
 	"compile_test.go",
 	"engine_benchmark_test.go",
+	"external_api_smoke_test.go",
 	"public_api_test.go",
 	"session_ownership_benchmark_test.go",
 	"session_test.go",
@@ -90,7 +91,6 @@ const (
 	corpusHarness          testsFileClass = "corpus harness"
 	moduleWideGuard        testsFileClass = "module-wide guard"
 	largeDocumentBenchmark testsFileClass = "large-document benchmark"
-	facadeLevelTest        testsFileClass = "facade-level test"
 )
 
 // testsTestFiles lists every file of tests that declares a test, example,
@@ -99,8 +99,7 @@ const (
 var testsTestFiles = map[string]testsFileClass{
 	"architecture_names_test.go":        moduleWideGuard,
 	"diagnostic_code_producers_test.go": moduleWideGuard,
-	"external_api_smoke_test.go":        facadeLevelTest,
-	"facade_diagnostic_names_test.go":   facadeLevelTest,
+	"facade_diagnostic_names_test.go":   moduleWideGuard,
 	"harness_allowlist_test.go":         corpusHarness,
 	"harness_error_test.go":             corpusHarness,
 	"harness_manifest_test.go":          corpusHarness,
@@ -132,7 +131,7 @@ func TestTestsFileClassProblems(t *testing.T) {
 		"guard_test.go":     moduleWideGuard,
 		"workload_test.go":  largeDocumentBenchmark,
 		"gone_test.go":      corpusHarness,
-		"helpers_test.go":   facadeLevelTest,
+		"helpers_test.go":   moduleWideGuard,
 		"mislabel_test.go":  testsFileClass("package test"),
 		"benchmark_test.go": moduleWideGuard,
 	}
@@ -186,7 +185,7 @@ func testsFileClassProblems(listed map[string]testsFileClass, declared map[strin
 			problems = append(problems, fmt.Sprintf("testsTestFiles lists %s, which is not a test file of tests", name))
 		}
 		switch class {
-		case corpusHarness, moduleWideGuard, largeDocumentBenchmark, facadeLevelTest:
+		case corpusHarness, moduleWideGuard, largeDocumentBenchmark:
 		default:
 			problems = append(problems, fmt.Sprintf("testsTestFiles lists %s as %s, which is not a class", name, class))
 		}

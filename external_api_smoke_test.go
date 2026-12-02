@@ -1,7 +1,6 @@
-package tests_test
+package xsd_test
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,7 +17,7 @@ go 1.27.0
 
 require github.com/jacoelho/xsd v0.0.0
 
-replace github.com/jacoelho/xsd => `+strconv.Quote(repoRoot(t))+`
+replace github.com/jacoelho/xsd => `+strconv.Quote(moduleRoot(t))+`
 `)
 	writeExternalSmokeFile(t, filepath.Join(dir, "api_test.go"), `package external_api_smoke
 
@@ -83,22 +82,11 @@ func writeExternalSmokeFile(t *testing.T, path, data string) {
 	}
 }
 
-func repoRoot(t *testing.T) string {
+func moduleRoot(t *testing.T) string {
 	t.Helper()
-	dir, err := os.Getwd()
+	dir, err := filepath.Abs(".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return filepath.ToSlash(dir)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			t.Fatal(err)
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			t.Fatalf("go.mod not found from %s", dir)
-		}
-		dir = parent
-	}
+	return filepath.ToSlash(dir)
 }
