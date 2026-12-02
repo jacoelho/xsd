@@ -1110,6 +1110,12 @@ Cross-module contracts:
   `identityState` alone writes that count, and `reserveEntry` is the one
   admission against the limit: an ID or IDREF value reserves its entry when
   it is staged, and a list that fails releases what it staged.
+  No option charges the work of field evaluation, which is the selected
+  elements times the fields of their constraints: `startSelection` reserves
+  a slot for every field of the constraint, and each field takes its value
+  from the attribute or element its path selects, a default or fixed value
+  included. `docs/RESOURCE_LIMITS.md` states the product and the option that
+  bounds each factor.
   `MaxIdentityTupleBytes` is checked once, by `checkIdentityTextBytes`, on
   the identity text length each field takes from `Value.IdentityTextBytes`:
   the length of the canonical text, or, for a value that holds a namespace

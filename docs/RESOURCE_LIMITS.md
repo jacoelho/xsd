@@ -557,6 +557,25 @@ for each namespace a `p:*` test names; no limit charges that product. A
 default or fixed value nothing can observe costs an element nothing, however
 many its type declares.
 
+That product is inherent in identity constraints. Every field of a
+constraint is evaluated for each element the constraint selects: the element
+holds a slot for each field until it ends, and each field takes the node
+its path selects, which for an attribute is there whether the document
+writes it or the type supplies its default or fixed value. Identity work is
+therefore the number of
+selected elements times the number of fields of their constraints, and no
+option charges it. Each factor has its own bound. A field is an `xs:field`
+of the schema, so `MaxSchemaSourceBytes` and `MaxSchemaTotalBytes` bound
+the fields, and the slots of one selected element count against
+`MaxIdentityEntries`, which a constraint with more fields than the limit
+exceeds at the first element it selects. A selected element is an element of
+the document, so `MaxInstanceBytes` bounds the elements. A unique
+constraint with 4,000 fields `@d0` to `@d3999`, a 326 KB schema whose type
+gives each of those attributes a default, takes 160 million values from the
+40,000 elements it selects in a 589 KB document, which is tens of seconds;
+over a type that declares none of the attributes the same constraint costs
+the slots alone, well under a second.
+
 Identity constraints add work to the nodes they concern, and no node costs a
 pass over the pending selector matches. An element start costs the selector
 branches that end in its name, each matched once against the element path,
