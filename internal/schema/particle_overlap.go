@@ -47,13 +47,19 @@ func (a *contentModelAnalysis) contentModel(id contentModelID) (contentModelNode
 
 // particleAcceptedNames holds the names an element particle accepts: its own
 // and those of its effective substitution members. An element without
-// substitution members accepts head alone and holds no set. ordered is sorted
-// by expanded name, so the name a Unique Particle Attribution diagnostic
-// reports is the first overlapping name in that order.
+// substitution members has the head-only form: it accepts head and holds no
+// set. Otherwise ordered is sorted by expanded name, so the name a Unique
+// Particle Attribution diagnostic reports is the first overlapping name in
+// that order.
 type particleAcceptedNames struct {
-	byName  map[QName]struct{}
-	ordered []QName
-	head    QName
+	byName   map[QName]struct{}
+	ordered  []QName
+	head     QName
+	headOnly bool
+}
+
+func headOnlyAcceptedNames(name QName) particleAcceptedNames {
+	return particleAcceptedNames{head: name, headOnly: true}
 }
 
 type acceptedHead struct {
@@ -62,7 +68,7 @@ type acceptedHead struct {
 }
 
 func (n *particleAcceptedNames) accepts(name QName) bool {
-	if n.byName == nil {
+	if n.headOnly {
 		return name == n.head
 	}
 	_, ok := n.byName[name]
@@ -72,7 +78,7 @@ func (n *particleAcceptedNames) accepts(name QName) bool {
 // list returns the accepted names in order, using one for an element that
 // accepts head alone.
 func (n *particleAcceptedNames) list(one *[1]QName) []QName {
-	if n.byName == nil {
+	if n.headOnly {
 		one[0] = n.head
 		return one[:]
 	}
@@ -457,14 +463,14 @@ func (a *contentModelAnalysis) headAcceptedNames(id ElementID, name QName) (part
 		return particleAcceptedNames{}, err
 	}
 	a.heads[id] = acceptedHead{name: name, charged: true}
-	return particleAcceptedNames{head: name}, nil
+	return headOnlyAcceptedNames(name), nil
 }
 
 // cachedAcceptedNames returns the accepted names of an element that
 // acceptedNames has already resolved, without charging work.
 func (a *contentModelAnalysis) cachedAcceptedNames(id ElementID) (particleAcceptedNames, bool) {
 	if int(id) < len(a.heads) && a.heads[id].charged {
-		return particleAcceptedNames{head: a.heads[id].name}, true
+		return headOnlyAcceptedNames(a.heads[id].name), true
 	}
 	accepted, ok := a.names[id]
 	return accepted, ok
