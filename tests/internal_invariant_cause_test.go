@@ -237,11 +237,7 @@ func parsePackage(t *testing.T, fset *token.FileSet, root, dir string) (string, 
 		}
 		files = append(files, file)
 	}
-	rel, err := filepath.Rel(root, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return path.Join(module, filepath.ToSlash(rel)), files
+	return moduleImportPath(t, root, dir), files
 }
 
 // invariantCodeArguments returns the call arguments, outside xsderrors, whose

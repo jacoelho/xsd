@@ -152,8 +152,6 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 	uses := newExportUses(testPackageConsumers, commands)
 	fset := token.NewFileSet()
 	imp := importer.ForCompiler(fset, "source", nil)
-	wasm := build.Default
-	wasm.GOOS, wasm.GOARCH = "js", "wasm"
 	var imported []string
 	for _, dir := range moduleGoPackageDirs(t, root) {
 		rel, err := filepath.Rel(root, dir)
@@ -183,12 +181,18 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 			uses.checkLenient(t, fset, xtestImp, xtest)
 		}
 		imported = append(imported, host.Imports...)
-		if js, err := wasm.ImportDir(dir, 0); err == nil {
-			// The source importer resolves imports for the host build, so a
-			// js/wasm-only import such as syscall/js does not type-check; the
-			// uses it leaves resolvable still count.
-			uses.checkLenient(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: js.GoFiles})
-			imported = append(imported, js.Imports...)
+		for _, cross := range crossBuilds {
+			context := build.Default
+			context.GOOS, context.GOARCH = cross.goos, cross.goarch
+			built, err := context.ImportDir(dir, 0)
+			if err != nil || slices.Equal(built.GoFiles, host.GoFiles) {
+				continue
+			}
+			// The source importer resolves imports for the host build, so an
+			// import only another build has, such as syscall/js, does not
+			// type-check; the uses it leaves resolvable still count.
+			uses.checkLenient(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: built.GoFiles})
+			imported = append(imported, built.Imports...)
 		}
 	}
 	slices.Sort(imported)

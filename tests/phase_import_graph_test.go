@@ -21,11 +21,16 @@ import (
 type listedPackage struct {
 	ImportPath   string   `json:"ImportPath"`   //nolint:tagliatelle // go list -json uses exported field names.
 	Name         string   `json:"Name"`         //nolint:tagliatelle // go list -json uses exported field names.
+	Dir          string   `json:"Dir"`          //nolint:tagliatelle // go list -json uses exported field names.
 	GoFiles      []string `json:"GoFiles"`      //nolint:tagliatelle // go list -json uses exported field names.
+	CgoFiles     []string `json:"CgoFiles"`     //nolint:tagliatelle // go list -json uses exported field names.
 	Imports      []string `json:"Imports"`      //nolint:tagliatelle // go list -json uses exported field names.
 	TestImports  []string `json:"TestImports"`  //nolint:tagliatelle // go list -json uses exported field names.
 	XTestImports []string `json:"XTestImports"` //nolint:tagliatelle // go list -json uses exported field names.
 	Deps         []string `json:"Deps"`         //nolint:tagliatelle // go list -json uses exported field names.
+	// ImportMap maps an import path a file spells to the package it names,
+	// where the two differ: a package the standard library vendors.
+	ImportMap map[string]string `json:"ImportMap"` //nolint:tagliatelle // go list -json uses exported field names.
 }
 
 const module = "github.com/jacoelho/xsd"
@@ -77,8 +82,8 @@ func TestModuleImportAllowlist(t *testing.T) {
 	}
 
 	var builds []listedPackage
-	for _, env := range [][]string{nil, {"GOOS=js", "GOARCH=wasm"}} {
-		for _, pkg := range listPackagesEnv(t, env, "./...") {
+	for _, build := range moduleBuilds() {
+		for _, pkg := range listPackagesEnv(t, build.environment(), "./...") {
 			builds = append(builds, pkg)
 		}
 	}
@@ -324,17 +329,20 @@ func TestSchemaSourceIOOwnership(t *testing.T) {
 		}
 	}
 
-	imp := importer.ForCompiler(fset, "source", nil)
+	sources := loadModuleBuilds(t, fset, "./...")
 	checked := make(map[string]bool, len(consumers))
 	for _, dir := range consumers {
-		importPath, files := parsePackage(t, fset, root, dir)
+		importPath := moduleImportPath(t, root, dir)
 		checked[importPath] = true
-		problems, err := sourceUseProblems(fset, imp, importPath, files, sourceUses[importPath])
+		problems, err := sourceUseProblems(fset, importPath, parsePackageBuilds(t, fset, sources, importPath, dir), sourceUses[importPath])
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, problem := range problems {
 			t.Errorf("%s: %s", importPath, problem)
+		}
+		for _, name := range unbuiltFiles(t, sources, importPath, dir) {
+			t.Errorf("%s: no build of the module compiles %s, so the names it uses are not read", importPath, name)
 		}
 	}
 	for importPath := range sourceUses {
@@ -390,6 +398,28 @@ func rebind(r request) request {
 	}
 }
 
+func TestSourceOwnershipReadsAFileOnlyOneBuildCompiles(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	dir := filepath.Join(root, "tests", "testdata", "sourcebuilds")
+	fset := token.NewFileSet()
+	importPath := moduleImportPath(t, root, dir)
+	sources := loadModuleBuilds(t, fset, "./tests/testdata/sourcebuilds")
+	got, err := sourceUseProblems(fset, importPath, parsePackageBuilds(t, fset, sources, importPath, dir), []string{"File", "Key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		filepath.Join(dir, "bytes_386.go") + ":5:20: names internal/source Bytes, which its row of sourceUses does not list",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("sourceUseProblems() =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got, want := unbuiltFiles(t, sources, importPath, dir), []string{"opener_plan9.go"}; !slices.Equal(got, want) {
+		t.Fatalf("unbuiltFiles() = %q, want %q", got, want)
+	}
+}
+
 func TestSourceUseProblemsReportsEachMismatch(t *testing.T) {
 	t.Parallel()
 	got, err := sourceUseFixtureProblems(t, []string{"File", "Source.OpenInput"}, map[string]string{
@@ -442,7 +472,8 @@ func sourceUseFixtureProblems(t *testing.T, allowed []string, sources map[string
 		}
 		files = append(files, file)
 	}
-	return sourceUseProblems(fset, importer.ForCompiler(fset, "source", nil), "fixture", files, allowed)
+	host := packageBuild{name: "host", config: types.Config{Importer: importer.ForCompiler(fset, "source", nil)}, files: files}
+	return sourceUseProblems(fset, "fixture", []packageBuild{host}, allowed)
 }
 
 const sourceImport = module + "/internal/source"
@@ -462,30 +493,32 @@ var sourceUses = map[string][]string{
 	},
 }
 
-// sourceUseProblems type-checks files as the one package importPath and
-// returns each function or method of internal/source the package names that
-// allowed does not list, and each name allowed lists that the package does
-// not name. A type error fails the check: an expression without a type would
-// hide the methods called on it.
-func sourceUseProblems(fset *token.FileSet, imp types.Importer, importPath string, files []*ast.File, allowed []string) ([]string, error) {
-	info := &types.Info{Uses: make(map[*ast.Ident]types.Object)}
-	if _, err := (&types.Config{Importer: imp}).Check(importPath, fset, files, info); err != nil {
-		return nil, fmt.Errorf("type-check %s: %w", importPath, err)
-	}
+// sourceUseProblems type-checks each build of the one package importPath and
+// returns each function or method of internal/source a build names that
+// allowed does not list, and each name allowed lists that no build names. A
+// type error fails the check: an expression without a type would hide the
+// methods called on it.
+func sourceUseProblems(fset *token.FileSet, importPath string, builds []packageBuild, allowed []string) ([]string, error) {
 	var problems []string
 	named := make(map[string]bool)
-	for ident, obj := range info.Uses {
-		fn, ok := obj.(*types.Func)
-		if !ok || fn.Pkg() == nil || fn.Pkg().Path() != sourceImport {
-			continue
+	for _, b := range builds {
+		info := &types.Info{Uses: make(map[*ast.Ident]types.Object)}
+		if _, err := b.config.Check(importPath, fset, b.files, info); err != nil {
+			return nil, fmt.Errorf("type-check %s for %s: %w", importPath, b.name, err)
 		}
-		name := fn.Name()
-		if receiver := methodReceiverName(fn); receiver != "" {
-			name = receiver + "." + name
-		}
-		named[name] = true
-		if !slices.Contains(allowed, name) {
-			problems = append(problems, fmt.Sprintf("%s: names internal/source %s, which its row of sourceUses does not list", fset.Position(ident.Pos()), name))
+		for ident, obj := range info.Uses {
+			fn, ok := obj.(*types.Func)
+			if !ok || fn.Pkg() == nil || fn.Pkg().Path() != sourceImport {
+				continue
+			}
+			name := fn.Name()
+			if receiver := methodReceiverName(fn); receiver != "" {
+				name = receiver + "." + name
+			}
+			named[name] = true
+			if !slices.Contains(allowed, name) {
+				problems = append(problems, fmt.Sprintf("%s: names internal/source %s, which its row of sourceUses does not list", fset.Position(ident.Pos()), name))
+			}
 		}
 	}
 	for _, name := range allowed {
@@ -494,7 +527,7 @@ func sourceUseProblems(fset *token.FileSet, imp types.Importer, importPath strin
 		}
 	}
 	slices.Sort(problems)
-	return problems, nil
+	return slices.Compact(problems), nil
 }
 
 func methodReceiverName(fn *types.Func) string {
@@ -684,9 +717,11 @@ func listPackages(t *testing.T, patterns ...string) map[string]listedPackage {
 	return listPackagesEnv(t, nil, patterns...)
 }
 
-func listPackagesEnv(t *testing.T, env []string, patterns ...string) map[string]listedPackage {
+// listPackagesEnv runs go list with env added to the environment and returns
+// the packages it reports by import path; args are its flags and patterns.
+func listPackagesEnv(t *testing.T, env []string, args ...string) map[string]listedPackage {
 	t.Helper()
-	args := append([]string{"list", "-json"}, patterns...)
+	args = append([]string{"list", "-json"}, args...)
 	//nolint:gosec // test-controlled go list patterns only.
 	cmd := exec.CommandContext(t.Context(), "go", args...)
 	cmd.Dir = repoRoot(t)
