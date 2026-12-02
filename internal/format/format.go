@@ -510,7 +510,7 @@ func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr, inherited bool
 		}
 		value, err := a.reader.AttrValue(attr)
 		if err != nil {
-			return false, fmt.Errorf("format reader skipped xml:space value: %w", err)
+			return false, a.readerError(err)
 		}
 		switch value {
 		case vocab.XMLValuePreserve:

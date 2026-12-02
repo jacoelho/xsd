@@ -1010,8 +1010,9 @@ instance validation, and formatting share one `Reader` contract:
   all kinds as character data.
 - Attribute values are read only through `Reader.AttrValue`, which returns an
   owned string while the attribute's token is current. A value skipped by
-  `Config.SkipOrdinaryAttrValues` fails instead of
-  reading as empty.
+  `Config.SkipOrdinaryAttrValues` fails as misuse (`IsMisuse`) instead of
+  reading as empty, so each consumer reports it through its one reader-error
+  mapping.
   `Reader.AttrRawValue` is a borrowed, current-token-only view guarded by
   `tests/stream_boundary_test.go`. An `Attr` holds its raw value as two
   32-bit offsets into the tokenizer's value buffer, so the decoded attribute

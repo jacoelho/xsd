@@ -7,8 +7,9 @@ import (
 )
 
 // IsMisuse reports whether err is a reader lifecycle or configuration misuse:
-// a call out of sequence, on an inactive Reader, or with an invalid
-// configuration. It is a defect of the calling code, never of the document.
+// a call out of sequence, on an inactive Reader, with an invalid
+// configuration, or for an attribute value the configuration skips. It is a
+// defect of the calling code, never of the document.
 // An error returned by the caller's reader is never classified, whatever its
 // chain contains.
 func IsMisuse(err error) bool {
@@ -463,7 +464,7 @@ func (r *Reader) Complete() error {
 }
 
 // AttrValue returns the decoded, owned value of attr. It must be called while
-// attr's token is current. It fails for an ordinary attribute when
+// attr's token is current. It fails as misuse for an ordinary attribute when
 // Config.SkipOrdinaryAttrValues is set. attr must be non-nil.
 func (r *Reader) AttrValue(attr *Attr) (string, error) {
 	return attr.attrValue(&r.values, r.parser.attrValueBuf)

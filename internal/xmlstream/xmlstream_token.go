@@ -18,9 +18,10 @@ type endElement struct {
 	name xml.Name
 }
 
-// errAttrValueSkipped reports that an attribute value was validated but not
-// retained because Config.SkipOrdinaryAttrValues was set.
-var errAttrValueSkipped = errors.New("xmlstream: attribute value skipped by reader configuration")
+// errAttrValueSkipped reports a read of an attribute value the reader did not
+// retain because Config.SkipOrdinaryAttrValues was set. The consumer chose the
+// configuration, so the read is misuse.
+var errAttrValueSkipped error = &boundaryError{misuse: true, cause: errors.New("attribute value skipped by reader configuration")}
 
 // Attr is a parsed attribute. Its value is backed by raw parser storage that
 // is valid only through the current token; read it with Reader.AttrValue,

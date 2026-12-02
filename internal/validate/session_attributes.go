@@ -21,12 +21,12 @@ func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, 
 }
 
 // attributeValue reads attr through the instance reader. The session never
-// configures the reader to skip values, so a skipped value is an invariant
-// violation.
+// configures the reader to skip values, so the read fails only as reader
+// misuse.
 func (s *session) attributeValue(attr *xmlstream.Attr) (string, error) {
 	lexical, err := s.reader.AttrValue(attr)
 	if err != nil {
-		return "", xsderrors.InternalInvariant("instance reader skipped attribute value", err)
+		return "", s.parseError(err)
 	}
 	return lexical, nil
 }

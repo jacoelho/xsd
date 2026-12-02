@@ -244,7 +244,7 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame) e
 func (s *typedSchemaParseState) startSyntax(element xml.Name, streamAttrs []xmlstream.Attr, line, col int) (schemaSyntaxNode, error) {
 	attrs, err := schemaAttributesStream(s.parser, element, streamAttrs)
 	if err != nil {
-		return schemaSyntaxNode{}, err
+		return schemaSyntaxNode{}, schemaStreamError(s.parser, err, s.limits)
 	}
 	return schemaSyntaxNode{
 		doc:    s.doc,

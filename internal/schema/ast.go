@@ -68,16 +68,9 @@ type schemaAttribute struct {
 	Value string
 }
 
-// schemaAttrValue reads attr through reader. The schema reader never skips
-// values, so a failure is an invariant violation.
-func schemaAttrValue(reader *xmlstream.Reader, attr *xmlstream.Attr) (string, error) {
-	value, err := reader.AttrValue(attr)
-	if err != nil {
-		return "", xsderrors.InternalInvariant("schema reader skipped attribute value", err)
-	}
-	return value, nil
-}
-
+// schemaAttributesStream returns the attributes of element that schema
+// admission reads. Its only failure is a reader error from Reader.AttrValue,
+// which the caller maps with schemaStreamError.
 func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []xmlstream.Attr) ([]schemaAttribute, error) {
 	if len(attrs) == 0 {
 		return nil, nil
@@ -85,7 +78,7 @@ func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []
 	out := make([]schemaAttribute, 0, len(attrs))
 	for i := range attrs {
 		attr := &attrs[i]
-		value, err := schemaAttrValue(reader, attr)
+		value, err := reader.AttrValue(attr)
 		if err != nil {
 			return nil, err
 		}

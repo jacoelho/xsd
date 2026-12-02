@@ -2,7 +2,6 @@ package xmlstream
 
 import (
 	"encoding/xml"
-	"errors"
 	"strings"
 	"testing"
 )
@@ -75,7 +74,7 @@ func TestReaderAttrValueMatrix(t *testing.T) {
 					value, err := reader.AttrValue(&attrs[i])
 					if skip && w.ordinary {
 						raw, retained := reader.AttrRawValue(&attrs[i])
-						if !errors.Is(err, errAttrValueSkipped) || value != "" || retained || raw != nil {
+						if !IsMisuse(err) || value != "" || retained || raw != nil {
 							t.Fatalf("%v skipped AttrValue() = %q, %v; AttrRawValue() = %q, %v", w.name, value, err, raw, retained)
 						}
 						continue
