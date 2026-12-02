@@ -57,7 +57,7 @@ type listName struct {
 // namespace name or else the number of a repeated namespace, then the local
 // name. The key of a list determines its items, because the numbers follow
 // from the names written before them.
-func (n listName) appendEnumerationKey(b []byte, kind PrimitiveKind) []byte {
+func (n listName) appendEnumerationKey(b []byte, kind primitiveKind) []byte {
 	b = append(b, byte(kind))
 	if n.repeated {
 		b = binary.AppendUvarint(b, uint64(n.number))

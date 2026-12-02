@@ -13,11 +13,11 @@ type gValue struct {
 	tz      xsdTimezone
 	month   int
 	day     int
-	kind    PrimitiveKind
+	kind    primitiveKind
 }
 
 // parseGValue parses s as one of the XML Schema g* primitive values.
-func parseGValue(kind PrimitiveKind, s string) (gValue, error) {
+func parseGValue(kind primitiveKind, s string) (gValue, error) {
 	//nolint:exhaustive // Only the five g* primitives are valid; all others share one error.
 	switch kind {
 	case primitiveGYearMonth:
@@ -48,9 +48,9 @@ func (v gValue) canonicalText() string {
 		return fmt.Sprintf("---%02d%s", v.day, formatTimezoneSuffix(v.tz))
 	case primitiveGMonth:
 		return fmt.Sprintf("--%02d%s", v.month, formatTimezoneSuffix(v.tz))
-	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, PrimitiveFloat, PrimitiveDouble,
-		PrimitiveDuration, PrimitiveDateTime, primitiveTime, primitiveDate,
-		PrimitiveHexBinary, PrimitiveBase64Binary, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble,
+		primitiveDuration, primitiveDateTime, primitiveTime, primitiveDate,
+		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return ""
 	default:
 	}
@@ -159,7 +159,7 @@ func parseGMonthValue(s string) (gValue, error) {
 	return newGValue(primitiveGMonth, xsdYear{digits: "2000"}, month, 1, tz), nil
 }
 
-func newGValue(kind PrimitiveKind, year xsdYear, month, day int, tz xsdTimezone) gValue {
+func newGValue(kind primitiveKind, year xsdYear, month, day int, tz xsdTimezone) gValue {
 	instant := xsdDateTimePoint{year: year, month: month, day: day}
 	if tz.present {
 		instant = addMinutes(instant, -tz.minutes)

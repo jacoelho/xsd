@@ -168,14 +168,14 @@ func TestBase64CanonicalReadiness(t *testing.T) {
 		{name: "no padding", raw: "YWJj", canonical: "YWJj", length: 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := parseBinaryValue(PrimitiveBase64Binary, tc.raw, primitiveNeedCanonical)
+			got, err := parseBinaryValue(primitiveBase64Binary, tc.raw, primitiveNeedCanonical)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got.canonical != tc.canonical || got.length != tc.length || !got.canonicalReady {
 				t.Fatalf("ParseBinaryValue() = %#v, want canonical=%q length=%d ready", got, tc.canonical, tc.length)
 			}
-			unprojected, err := parseBinaryValue(PrimitiveBase64Binary, tc.raw, 0)
+			unprojected, err := parseBinaryValue(primitiveBase64Binary, tc.raw, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -184,7 +184,7 @@ func TestBase64CanonicalReadiness(t *testing.T) {
 			}
 		})
 	}
-	if _, err := parseBinaryValue(PrimitiveBase64Binary, "YR==", primitiveNeedCanonical); err == nil {
+	if _, err := parseBinaryValue(primitiveBase64Binary, "YR==", primitiveNeedCanonical); err == nil {
 		t.Fatal("ParseBinaryValue accepted nonzero base64 pad bits")
 	}
 }
@@ -215,7 +215,7 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if canonical.CanonicalText() != "YQ==" || canonical.IdentityKey() != PrimitiveIdentityKey(PrimitiveBase64Binary, "YQ==") {
+	if canonical.CanonicalText() != "YQ==" || canonical.IdentityKey() != PrimitiveIdentityKey(primitiveBase64Binary, "YQ==") {
 		t.Fatalf("projections = (%q, %q), want compact base64 projections", canonical.CanonicalText(), canonical.IdentityKey())
 	}
 	plain, err := program.Validate(id, "YQ==", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
@@ -235,11 +235,11 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 
 func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 	left := parsedValue{atom: atomicValue{
-		kind:    PrimitiveBase64Binary,
+		kind:    primitiveBase64Binary,
 		lexical: lexicalValue{canonical: " YQ=="},
 	}}
 	right := parsedValue{atom: atomicValue{
-		kind:    PrimitiveBase64Binary,
+		kind:    primitiveBase64Binary,
 		lexical: lexicalValue{canonical: "YQ=="},
 	}}
 	if !equalAtomic(&left.atom, &right.atom) {
@@ -252,10 +252,10 @@ func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 
 func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	value := parsedValue{atom: atomicValue{
-		kind:    PrimitiveBase64Binary,
+		kind:    primitiveBase64Binary,
 		lexical: lexicalValue{canonical: " YQ=="},
 	}}
-	literal := EnumerationLiteral{canonical: "YQ==", textKind: PrimitiveBase64Binary, text: true, containsBase64: true}
+	literal := EnumerationLiteral{canonical: "YQ==", textKind: primitiveBase64Binary, text: true, containsBase64: true}
 	facets := facetProgram{
 		enumeration: newEnumerationGroup([]EnumerationLiteral{literal}),
 		enumBase64:  true,
@@ -580,7 +580,7 @@ func TestBase64PaddingAdmissionContract(t *testing.T) {
 		{name: "whitespace between pads", lexical: "YQ= \t=", canonical: "YQ==", length: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, parseErr := parseBinaryValue(PrimitiveBase64Binary, tc.lexical, primitiveNeedCanonical)
+			parsed, parseErr := parseBinaryValue(primitiveBase64Binary, tc.lexical, primitiveNeedCanonical)
 			if tc.message != "" {
 				if parseErr == nil || parseErr.Error() != tc.message {
 					t.Fatalf("ParseBinaryValue error = %v, want %q", parseErr, tc.message)
@@ -618,7 +618,7 @@ func TestBase64PaddingAdmissionContract(t *testing.T) {
 func TestBinaryParserRejectsMisplacedPaddingAndInvalidAlphabet(t *testing.T) {
 	for _, input := range []string{"Y=Q=", "A@=="} {
 		for _, needs := range []primitiveValueNeed{0, primitiveNeedCanonical} {
-			got, err := parseBinaryValue(PrimitiveBase64Binary, input, needs)
+			got, err := parseBinaryValue(primitiveBase64Binary, input, needs)
 			if err == nil || err.Error() != "invalid base64Binary" {
 				t.Fatalf("input=%q needs=%d error = %v, want invalid base64Binary", input, needs, err)
 			}

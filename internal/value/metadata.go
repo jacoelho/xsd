@@ -7,7 +7,6 @@ import "slices"
 type TypeView struct {
 	Base           TypeID
 	Variety        Variety
-	Primitive      PrimitiveKind
 	Whitespace     WhitespaceMode
 	HasEnumeration bool
 }
@@ -65,7 +64,7 @@ func (b *Builder) InputRequirements(id TypeID) (InputRequirements, bool) {
 // evalBytes decides a value of t without the typed evaluator.
 func inputRequirements(t *typeDef, borrowedText bool) InputRequirements {
 	lexicalCanonical := t.variety == Atomic &&
-		t.primitive == PrimitiveString &&
+		t.primitive == primitiveString &&
 		t.whitespace == WhitespacePreserve &&
 		t.carriers == 0
 	return InputRequirements{
@@ -112,7 +111,6 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 	}
 	view := TypeView{
 		Variety:        t.variety,
-		Primitive:      t.primitive,
 		Whitespace:     t.whitespace,
 		Base:           t.base,
 		HasEnumeration: t.facets.enumeration != nil,
@@ -128,7 +126,7 @@ func (b *Builder) NotationWithoutEnumeration(id TypeID) (bare, ok bool) {
 	if !ok {
 		return false, false
 	}
-	return t.variety == Atomic && t.primitive == PrimitiveNotation && t.facets.enumeration == nil, true
+	return t.variety == Atomic && t.primitive == primitiveNotation && t.facets.enumeration == nil, true
 }
 
 // UnionHasFacets reports whether a completed union has effective constraints.

@@ -17,12 +17,18 @@ func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own
 	return nil
 }
 
-// FacetAllowed reports whether one facet is permitted for a simple-type variety and primitive.
-func FacetAllowed(variety Variety, primitive PrimitiveKind, bit FacetMask) bool {
-	return bit != 0 && bit&(bit-1) == 0 && bit&allowedFacetMask(variety, primitive) != 0
+// FacetAllowed reports whether a restriction of the completed type base may
+// declare facet, which is allowed only when it is exactly one facet. ok is
+// false when base is not a completed type.
+func (b *Builder) FacetAllowed(base TypeID, facet FacetMask) (allowed, ok bool) {
+	t, ok := b.completedTypeDef(base)
+	if !ok {
+		return false, false
+	}
+	return facet != 0 && facet&(facet-1) == 0 && facet&allowedFacetMask(t.variety, t.primitive) != 0, true
 }
 
-func allowedFacetMask(variety Variety, primitive PrimitiveKind) FacetMask {
+func allowedFacetMask(variety Variety, primitive primitiveKind) FacetMask {
 	const common = FacetPattern | FacetEnumeration
 	switch variety { //nolint:exhaustive // default rejects varietyDiscarded.
 	case List:
@@ -32,15 +38,15 @@ func allowedFacetMask(variety Variety, primitive PrimitiveKind) FacetMask {
 	case Atomic:
 		mask := common | FacetWhiteSpace
 		switch primitive {
-		case PrimitiveBoolean:
+		case primitiveBoolean:
 			return FacetPattern | FacetWhiteSpace
-		case PrimitiveString, PrimitiveAnyURI, PrimitiveHexBinary, PrimitiveBase64Binary,
-			PrimitiveQName, PrimitiveNotation:
+		case primitiveString, primitiveAnyURI, primitiveHexBinary, primitiveBase64Binary,
+			primitiveQName, primitiveNotation:
 			return mask | lengthFacetMask
-		case PrimitiveDecimal:
+		case primitiveDecimal:
 			return mask | orderedFacetMask | FacetTotalDigits | FacetFractionDigits
-		case PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
-			PrimitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth,
+		case primitiveFloat, primitiveDouble, primitiveDuration,
+			primitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth,
 			primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 			return mask | orderedFacetMask
 		default:

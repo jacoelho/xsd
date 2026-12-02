@@ -72,7 +72,7 @@ func TestProgramUnionEnumerationEnforcesQNameMemberFacets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("QName member facet forced wrong enum value: %v", err)
 	}
-	if want := PrimitiveIdentityKey(PrimitiveString, "p:item"); v.IdentityKey() != want {
+	if want := PrimitiveIdentityKey(primitiveString, "p:item"); v.IdentityKey() != want {
 		t.Fatalf("identity = %q, want the string member's %q", v.IdentityKey(), want)
 	}
 }
@@ -132,7 +132,7 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list item facet forced wrong enum value: %v", err)
 	}
-	if want := PrimitiveIdentityKey(PrimitiveString, "x"); v.IdentityKey() != want {
+	if want := PrimitiveIdentityKey(primitiveString, "x"); v.IdentityKey() != want {
 		t.Fatalf("identity = %q, want the string member's %q", v.IdentityKey(), want)
 	}
 }

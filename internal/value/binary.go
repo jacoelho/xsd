@@ -54,16 +54,16 @@ func appendBase64BinaryEnumerationKey(b []byte, v *lexicalValue) []byte {
 }
 
 // parseBinaryValue parses normalized as an XML Schema binary primitive value.
-func parseBinaryValue(kind PrimitiveKind, normalized string, needs primitiveValueNeed) (binaryValue, error) {
+func parseBinaryValue(kind primitiveKind, normalized string, needs primitiveValueNeed) (binaryValue, error) {
 	switch kind {
-	case PrimitiveHexBinary:
+	case primitiveHexBinary:
 		return parseHexBinaryValue(normalized, needs)
-	case PrimitiveBase64Binary:
+	case primitiveBase64Binary:
 		return parseBase64BinaryValue(normalized, needs)
-	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, PrimitiveFloat, PrimitiveDouble,
-		PrimitiveDuration, PrimitiveDateTime, primitiveTime, primitiveDate,
+	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble,
+		primitiveDuration, primitiveDateTime, primitiveTime, primitiveDate,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
-		PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+		primitiveAnyURI, primitiveQName, primitiveNotation:
 		return binaryValue{}, errInvalidBinaryPrimitive
 	default:
 	}

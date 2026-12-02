@@ -21,7 +21,7 @@ const enumerationIndexMinLiterals = 8
 const enumerationKeyBuffer = 128
 
 // enumerationListKeyTag starts a list key. Atomic keys start with their
-// PrimitiveKind, which never takes this value.
+// primitiveKind, which never takes this value.
 const enumerationListKeyTag = 0xff
 
 // enumerationLiteral is what a sealed program keeps of an enumeration literal:
@@ -57,7 +57,7 @@ type enumerationLiteral struct {
 type enumerationGroup struct {
 	index    map[string]struct{}
 	literals []enumerationLiteral
-	textKind PrimitiveKind
+	textKind primitiveKind
 	text     bool
 }
 
@@ -156,11 +156,11 @@ func shortKeyBytes(literals []EnumerationLiteral) int {
 
 // textEnumerationKind reports whether the canonical text of a non-list value
 // of kind is its equality key.
-func textEnumerationKind(kind PrimitiveKind) bool {
-	return kind == PrimitiveString || kind == PrimitiveAnyURI || kind == PrimitiveBase64Binary
+func textEnumerationKind(kind primitiveKind) bool {
+	return kind == primitiveString || kind == primitiveAnyURI || kind == primitiveBase64Binary
 }
 
-func enumerationTextKind(literals []EnumerationLiteral) (PrimitiveKind, bool) {
+func enumerationTextKind(literals []EnumerationLiteral) (primitiveKind, bool) {
 	kind := literals[0].textKind
 	for i := range literals {
 		if !literals[i].text || literals[i].textKind != kind {
@@ -172,7 +172,7 @@ func enumerationTextKind(literals []EnumerationLiteral) (PrimitiveKind, bool) {
 
 // textLiteralValueKey returns the value key of a text literal that shares a
 // group with literals of another kind.
-func textLiteralValueKey(kind PrimitiveKind, canonical string) string {
+func textLiteralValueKey(kind primitiveKind, canonical string) string {
 	var buf [enumerationKeyBuffer]byte
 	atom := atomicValue{kind: kind, lexical: lexicalValue{canonical: canonical, canonicalReady: true}}
 	return string(appendAtomicEnumerationKey(buf[:0], &atom))
@@ -242,27 +242,27 @@ func enumerationKey(buf []byte, v *parsedValue) []byte {
 func appendAtomicEnumerationKey(b []byte, a *atomicValue) []byte {
 	b = append(b, byte(a.kind))
 	switch a.kind {
-	case PrimitiveString, PrimitiveAnyURI:
+	case primitiveString, primitiveAnyURI:
 		return appendTextEnumerationKey(b, &a.lexical)
-	case PrimitiveBoolean:
+	case primitiveBoolean:
 		return appendKeyBool(b, a.boolean)
-	case PrimitiveDecimal:
+	case primitiveDecimal:
 		return appendDecimalEnumerationKey(b, &a.decimal)
-	case PrimitiveFloat, PrimitiveDouble:
+	case primitiveFloat, primitiveDouble:
 		return appendFloatEnumerationKey(b, a.float)
-	case PrimitiveDuration:
+	case primitiveDuration:
 		return appendDurationEnumerationKey(b, &a.duration)
-	case primitiveDate, PrimitiveDateTime:
+	case primitiveDate, primitiveDateTime:
 		return appendTemporalEnumerationKey(b, a.temporal)
 	case primitiveTime:
 		return appendTimeEnumerationKey(b, a.time)
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return appendTemporalEnumerationKey(b, a.g.temporal())
-	case PrimitiveHexBinary:
+	case primitiveHexBinary:
 		return appendHexBinaryEnumerationKey(b, &a.lexical)
-	case PrimitiveBase64Binary:
+	case primitiveBase64Binary:
 		return appendBase64BinaryEnumerationKey(b, &a.lexical)
-	case PrimitiveQName, PrimitiveNotation:
+	case primitiveQName, primitiveNotation:
 		return appendExpandedNameEnumerationKey(b, a.expandedName)
 	default:
 		return nil

@@ -551,10 +551,10 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 		identity string
 		ids      string
 	}{
-		{lexical: "true", identity: PrimitiveIdentityKey(PrimitiveBoolean, "true")},
-		{lexical: "item", identity: PrimitiveIdentityKey(PrimitiveString, "item"), ids: "item"},
-		{lexical: "two words", identity: PrimitiveIdentityKey(PrimitiveString, "two words")},
-		{lexical: "\t item  ", identity: PrimitiveIdentityKey(PrimitiveString, "item"), ids: "item"},
+		{lexical: "true", identity: PrimitiveIdentityKey(primitiveBoolean, "true")},
+		{lexical: "item", identity: PrimitiveIdentityKey(primitiveString, "item"), ids: "item"},
+		{lexical: "two words", identity: PrimitiveIdentityKey(primitiveString, "two words")},
+		{lexical: "\t item  ", identity: PrimitiveIdentityKey(primitiveString, "item"), ids: "item"},
 	} {
 		t.Run(tc.lexical, func(t *testing.T) {
 			for _, needs := range []Needs{0, NeedIdentity} {

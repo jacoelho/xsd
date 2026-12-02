@@ -24,7 +24,7 @@ type Value struct {
 	identityTextBytes int
 	typeID            TypeID
 	idsLength         uint32
-	identityKind      PrimitiveKind
+	identityKind      primitiveKind
 	flags             valueFlags
 }
 
@@ -95,7 +95,7 @@ type atomicValue struct {
 	decimal      decimalValue
 	g            gValue
 	float        float64
-	kind         PrimitiveKind
+	kind         primitiveKind
 	boolean      bool
 }
 
@@ -236,7 +236,7 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 		canonical:      v.canonical,
 		admission:      b.admission(base),
 		lexicalBytes:   len(lexical),
-		containsBase64: !v.isList && v.atom.kind == PrimitiveBase64Binary,
+		containsBase64: !v.isList && v.atom.kind == primitiveBase64Binary,
 	}
 	if v.isList {
 		literal.listItems = v.count
@@ -791,21 +791,21 @@ func validateAnyURIText(f *facetProgram, text []byte) error {
 
 // validatePrimitiveLexicalBytes checks text against the lexical space of a
 // primitive that rawLexicalKind gives rawPlanPrimitive.
-func validatePrimitiveLexicalBytes(primitive PrimitiveKind, text []byte) error {
+func validatePrimitiveLexicalBytes(primitive primitiveKind, text []byte) error {
 	switch primitive {
-	case PrimitiveBoolean:
+	case primitiveBoolean:
 		return validateBooleanLexical(text)
-	case PrimitiveFloat, PrimitiveDouble:
+	case primitiveFloat, primitiveDouble:
 		return validateFloatLexical(text)
-	case PrimitiveDuration:
+	case primitiveDuration:
 		return validateDurationLexical(text)
-	case PrimitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
+	case primitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return validateTemporalLexical(primitive, text)
-	case PrimitiveHexBinary:
+	case primitiveHexBinary:
 		return validateHexBinaryLexical(text)
-	case PrimitiveBase64Binary:
+	case primitiveBase64Binary:
 		return validateBase64BinaryLexical(text)
-	case PrimitiveString, PrimitiveDecimal, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+	case primitiveString, primitiveDecimal, primitiveAnyURI, primitiveQName, primitiveNotation:
 	}
 	return ErrMetadata
 }
@@ -863,28 +863,28 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 		return rawPlanNone
 	}
 	switch t.primitive {
-	case PrimitiveString:
+	case primitiveString:
 		switch t.builtin { //nolint:exhaustive // every other built-in rule keeps the typed evaluator.
 		case builtinNoLexical:
 			return rawPlanString
 		case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
 			return rawPlanName
 		}
-	case PrimitiveAnyURI:
+	case primitiveAnyURI:
 		return rawPlanAnyURI
-	case PrimitiveDecimal:
+	case primitiveDecimal:
 		switch t.builtin { //nolint:exhaustive // every other built-in rule belongs to a string type.
 		case builtinNoLexical:
 			return rawPlanDecimal
 		case builtinIntegerLexical:
 			return rawPlanInteger
 		}
-	case PrimitiveBoolean, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
-		primitiveDate, PrimitiveDateTime, primitiveTime,
+	case primitiveBoolean, primitiveFloat, primitiveDouble, primitiveDuration,
+		primitiveDate, primitiveDateTime, primitiveTime,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay,
-		primitiveGDay, primitiveGMonth, PrimitiveHexBinary, PrimitiveBase64Binary:
+		primitiveGDay, primitiveGMonth, primitiveHexBinary, primitiveBase64Binary:
 		return rawPlanPrimitive
-	case PrimitiveQName, PrimitiveNotation:
+	case primitiveQName, primitiveNotation:
 	}
 	return rawPlanNone
 }
@@ -916,7 +916,7 @@ func rawNMTokensPlan(t, item *typeDef) bool {
 		t.facets.present&^FacetMinLength != 0 || item == nil {
 		return false
 	}
-	if item.variety != Atomic || item.primitive != PrimitiveString || item.builtin != builtinNMTOKENLexical ||
+	if item.variety != Atomic || item.primitive != primitiveString || item.builtin != builtinNMTOKENLexical ||
 		item.carriers != 0 || item.whitespace != WhitespaceCollapse || item.facets.present != 0 {
 		return false
 	}
@@ -926,7 +926,7 @@ func rawNMTokensPlan(t, item *typeDef) bool {
 // textEnumerationBytesSupported reports whether group, when a type has one,
 // is text-keyed by kind, string or anyURI, so the normal form of a value is
 // its key.
-func textEnumerationBytesSupported(group *enumerationGroup, kind PrimitiveKind) bool {
+func textEnumerationBytesSupported(group *enumerationGroup, kind primitiveKind) bool {
 	return group == nil || group.text && group.textKind == kind
 }
 
@@ -1033,7 +1033,7 @@ func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluat
 	}
 	if request.needs.Has(NeedIdentity) {
 		out.identity = lexical
-		out.identityKind = PrimitiveString
+		out.identityKind = primitiveString
 		out.identityTextBytes = len(lexical)
 		out.flags |= valueHasIdentity
 	}
@@ -1043,7 +1043,7 @@ func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluat
 func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
 	return needs == 0 && t.variety == Atomic && t.builtin == builtinNoLexical &&
 		t.carriers == 0 && t.facets.present == 0 &&
-		(t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation)
+		(t.primitive == primitiveQName || t.primitive == primitiveNotation)
 }
 
 func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, error) {
@@ -1087,7 +1087,7 @@ func (v *parsedValue) textBytes() int {
 }
 
 func (v *parsedValue) hasQualifiedNames() bool {
-	return v.listQualifiedNames || v.atom.kind == PrimitiveQName || v.atom.kind == PrimitiveNotation
+	return v.listQualifiedNames || v.atom.kind == primitiveQName || v.atom.kind == primitiveNotation
 }
 
 type evalOptions struct {
@@ -1292,7 +1292,7 @@ func (b *listValueBuilder) append(item *parsedValue) {
 // appendName appends a QName or NOTATION item, whose text evalAtomic leaves
 // to the list (evalOptions.listItem): the list writes the item's namespace
 // name only for the first item that has it.
-func (b *listValueBuilder) appendName(kind PrimitiveKind, name *ExpandedName) {
+func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
 	keyed, canonical, identity := b.value.listKey != nil, b.needs.Has(NeedCanonical), b.needs.Has(NeedIdentity)
 	if !keyed && !canonical && !identity {
 		return
@@ -1456,31 +1456,31 @@ func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resol
 	}
 	out.atom.kind = t.primitive
 	switch t.primitive {
-	case PrimitiveString, PrimitiveAnyURI, PrimitiveBoolean, PrimitiveDecimal, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration:
+	case primitiveString, primitiveAnyURI, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble, primitiveDuration:
 		return parseScalarAtomic(out, t.primitive, normalized, needs)
-	case primitiveDate, PrimitiveDateTime, primitiveTime, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
+	case primitiveDate, primitiveDateTime, primitiveTime, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return parseTemporalAtomic(out, t.primitive, normalized, needs)
-	case PrimitiveHexBinary, PrimitiveBase64Binary:
+	case primitiveHexBinary, primitiveBase64Binary:
 		return parseBinaryAtomic(&out.atom, t.primitive, normalized, needs)
-	case PrimitiveQName, PrimitiveNotation:
+	case primitiveQName, primitiveNotation:
 		return parseNameAtomic(&out.atom.expandedName, t.primitive, normalized, resolver)
 	default:
 		return ErrMetadata
 	}
 }
 
-func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, needs primitiveValueNeed) error {
+func parseScalarAtomic(out *parsedValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
 	//nolint:exhaustive // parseAtomic routes only scalar primitive kinds here.
 	switch kind {
-	case PrimitiveString, PrimitiveAnyURI:
+	case primitiveString, primitiveAnyURI:
 		v, err := parseTextValue(kind, normalized, needs)
 		out.atom.lexical = lexicalValue{canonical: v.canonical, length: v.length}
 		return err
-	case PrimitiveBoolean:
+	case primitiveBoolean:
 		v, err := ParseBooleanValue(normalized)
 		out.atom.boolean = v
 		return err
-	case PrimitiveDecimal:
+	case primitiveDecimal:
 		v, err := parseDecimalValue(normalized)
 		if needs.has(primitiveNeedCanonical) && err == nil {
 			v.canonical = v.canonicalText()
@@ -1488,12 +1488,12 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 		}
 		out.atom.decimal = v
 		return err
-	case PrimitiveFloat, PrimitiveDouble:
+	case primitiveFloat, primitiveDouble:
 		v, err := parseFloatValue(kind, normalized, needs)
 		out.atom.float = v.value
 		out.canonical = v.canonical
 		return err
-	case PrimitiveDuration:
+	case primitiveDuration:
 		v, err := parseDurationValue(normalized)
 		out.atom.duration = v
 		return err
@@ -1502,7 +1502,7 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 	}
 }
 
-func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string, needs primitiveValueNeed) error {
+func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
 	//nolint:exhaustive // parseAtomic routes only temporal primitive kinds here.
 	switch kind {
 	case primitiveDate:
@@ -1515,7 +1515,7 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 			out.canonical = v.canonicalText()
 		}
 		return nil
-	case PrimitiveDateTime:
+	case primitiveDateTime:
 		v, err := parseDateTimeValue(normalized)
 		if err != nil {
 			return err
@@ -1538,7 +1538,7 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 	}
 }
 
-func parseBinaryAtomic(out *atomicValue, kind PrimitiveKind, normalized string, needs primitiveValueNeed) error {
+func parseBinaryAtomic(out *atomicValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
 	v, err := parseBinaryValue(kind, normalized, needs)
 	out.lexical = lexicalValue(v)
 	return err
@@ -1548,7 +1548,7 @@ func parseBinaryAtomic(out *atomicValue, kind PrimitiveKind, normalized string, 
 // check. The resolver result is revalidated here. Without namespace context
 // only an unprefixed NCName resolves, and a nil Notation callback declares no
 // notation, so absent context cannot bypass the declaration check.
-func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, resolver Resolver) error {
+func parseNameAtomic(out *ExpandedName, kind primitiveKind, normalized string, resolver Resolver) error {
 	var name ExpandedName
 	if resolver.QName == nil {
 		if !lex.IsNCName(normalized) {
@@ -1562,7 +1562,7 @@ func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, r
 		}
 		name = resolved
 	}
-	if kind == PrimitiveNotation && (resolver.Notation == nil || !resolver.Notation(name.Namespace, name.Local)) {
+	if kind == primitiveNotation && (resolver.Notation == nil || !resolver.Notation(name.Namespace, name.Local)) {
 		return errUndeclaredNotation
 	}
 	*out = name
@@ -1583,16 +1583,16 @@ func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) stri
 		return atom.decimal.integerCanonicalText()
 	}
 	switch atom.kind {
-	case PrimitiveString, PrimitiveAnyURI, PrimitiveHexBinary, PrimitiveBase64Binary:
+	case primitiveString, primitiveAnyURI, primitiveHexBinary, primitiveBase64Binary:
 		return atom.lexical.canonical
-	case PrimitiveBoolean:
+	case primitiveBoolean:
 		if atom.boolean {
 			return booleanCanonicalTrue
 		}
 		return booleanCanonicalFalse
-	case PrimitiveDecimal:
+	case primitiveDecimal:
 		return atom.decimal.canonicalText()
-	case PrimitiveDuration:
+	case primitiveDuration:
 		// XSD 1.0 has no canonical duration lexical form. Keep the
 		// whitespace-normalized source as the lexical projection while the
 		// duration coordinates remain the value-space identity.
@@ -1601,9 +1601,9 @@ func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) stri
 		return atom.time.canonicalText()
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return atom.g.canonicalText()
-	case PrimitiveQName, PrimitiveNotation:
+	case primitiveQName, primitiveNotation:
 		return formatExpandedName(atom.expandedName.Namespace, atom.expandedName.Local)
-	case primitiveDate, PrimitiveDateTime, PrimitiveFloat, PrimitiveDouble:
+	case primitiveDate, primitiveDateTime, primitiveFloat, primitiveDouble:
 		// Float and date parsers write requested text directly to parsedValue.
 	}
 	return ""
@@ -1620,10 +1620,10 @@ func normalize(s string, mode WhitespaceMode) string {
 }
 
 func valueIdentityCanonical(v *parsedValue) string {
-	if v.atom.kind == PrimitiveDuration {
+	if v.atom.kind == primitiveDuration {
 		return durationIdentityCanonical(v.atom.duration)
 	}
-	if v.atom.kind == PrimitiveDecimal {
+	if v.atom.kind == primitiveDecimal {
 		// Integer-derived builtins share the decimal value space; their
 		// integer presentation must not change equality with xs:decimal.
 		return v.atom.decimal.canonicalText()
@@ -1648,27 +1648,27 @@ func equalAtomic(a, b *atomicValue) bool {
 		return false
 	}
 	switch a.kind {
-	case PrimitiveString, PrimitiveAnyURI:
+	case primitiveString, primitiveAnyURI:
 		return equalTextValues(&a.lexical, &b.lexical)
-	case PrimitiveBoolean:
+	case primitiveBoolean:
 		return a.boolean == b.boolean
-	case PrimitiveDecimal:
+	case primitiveDecimal:
 		return equalDecimalValues(a.decimal, b.decimal)
-	case PrimitiveFloat, PrimitiveDouble:
+	case primitiveFloat, primitiveDouble:
 		return equalFloatValues(a.float, b.float)
-	case PrimitiveDuration:
+	case primitiveDuration:
 		return equalDurationValues(a.duration, b.duration)
-	case primitiveDate, PrimitiveDateTime:
+	case primitiveDate, primitiveDateTime:
 		return equalTemporalValues(a.temporal, b.temporal)
 	case primitiveTime:
 		return equalTimeValues(a.time, b.time)
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return equalTemporalValues(a.g.temporal(), b.g.temporal())
-	case PrimitiveHexBinary:
+	case primitiveHexBinary:
 		return equalHexBinaryValues(&a.lexical, &b.lexical)
-	case PrimitiveBase64Binary:
+	case primitiveBase64Binary:
 		return equalBase64BinaryValues(&a.lexical, &b.lexical)
-	case PrimitiveQName, PrimitiveNotation:
+	case primitiveQName, primitiveNotation:
 		return equalExpandedNames(a.expandedName, b.expandedName)
 	default:
 		return false
@@ -1680,19 +1680,19 @@ func compareAtomic(a, b *atomicValue) (orderedFacetRelation, bool) {
 		return orderedFacetIncomparable, false
 	}
 	switch a.kind {
-	case PrimitiveDecimal:
+	case primitiveDecimal:
 		return orderedFacetRelationFromInt(compareDecimalValues(a.decimal, b.decimal)), true
-	case PrimitiveFloat, PrimitiveDouble:
+	case primitiveFloat, primitiveDouble:
 		return floatRelation(a.float, b.float), true
-	case PrimitiveDuration:
+	case primitiveDuration:
 		return compareDurationValues(a.duration, b.duration), true
-	case primitiveDate, PrimitiveDateTime:
+	case primitiveDate, primitiveDateTime:
 		return compareTemporalValues(a.temporal, b.temporal), true
 	case primitiveTime:
 		return compareTimePartial(a.time, b.time), true
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return compareTemporalValues(a.g.temporal(), b.g.temporal()), true
-	case PrimitiveString, PrimitiveBoolean, PrimitiveHexBinary, PrimitiveBase64Binary, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+	case primitiveString, primitiveBoolean, primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return orderedFacetIncomparable, false
 	}
 	return orderedFacetIncomparable, false
@@ -1747,7 +1747,7 @@ func applyLengthFacet(f *facetProgram, value *parsedValue) error {
 	}
 	// XSD 1.0 treats QName and NOTATION length facets as always satisfied;
 	// their lexical namespace spelling is schema-owned.
-	if !value.isList && (value.atom.kind == PrimitiveQName || value.atom.kind == PrimitiveNotation) {
+	if !value.isList && (value.atom.kind == primitiveQName || value.atom.kind == primitiveNotation) {
 		return nil
 	}
 	length := value.count
@@ -1770,7 +1770,7 @@ func applyDigitFacets(f *facetProgram, value *parsedValue) error {
 	if !f.totalDigits.Present && !f.fractionDigits.Present {
 		return nil
 	}
-	if value.atom.kind != PrimitiveDecimal {
+	if value.atom.kind != primitiveDecimal {
 		return ErrMetadata
 	}
 	if digitFacetViolation(f, value.atom.decimal.totalDigits, value.atom.decimal.fractionDigits) {
@@ -1837,7 +1837,7 @@ func applyEnumerationFacets(f *facetProgram, value *parsedValue) error {
 // prepareBase64EnumerationValue compacts a base64Binary value. A list needs
 // none: an item's text holds no whitespace.
 func prepareBase64EnumerationValue(value *parsedValue) {
-	if !value.isList && value.atom.kind == PrimitiveBase64Binary {
+	if !value.isList && value.atom.kind == primitiveBase64Binary {
 		prepareBase64Canonical(&value.atom.lexical)
 	}
 }

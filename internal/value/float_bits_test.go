@@ -29,7 +29,7 @@ func TestParseFloatValueRoundsToTheNearestValueOfItsWidth(t *testing.T) {
 		{"INF", 0x7f800000},
 		{"-INF", 0xff800000},
 	} {
-		checkParsedFloatBits(t, PrimitiveFloat, tt.input, float64(math.Float32frombits(tt.bits)))
+		checkParsedFloatBits(t, primitiveFloat, tt.input, float64(math.Float32frombits(tt.bits)))
 	}
 	for _, tt := range []struct {
 		input string
@@ -50,9 +50,9 @@ func TestParseFloatValueRoundsToTheNearestValueOfItsWidth(t *testing.T) {
 		{"INF", 0x7ff0000000000000},
 		{"-INF", 0xfff0000000000000},
 	} {
-		checkParsedFloatBits(t, PrimitiveDouble, tt.input, math.Float64frombits(tt.bits))
+		checkParsedFloatBits(t, primitiveDouble, tt.input, math.Float64frombits(tt.bits))
 	}
-	for _, kind := range []PrimitiveKind{PrimitiveFloat, PrimitiveDouble} {
+	for _, kind := range []primitiveKind{primitiveFloat, primitiveDouble} {
 		parsed, err := parseFloatValue(kind, "NaN", 0)
 		if err != nil || !math.IsNaN(parsed.value) {
 			t.Errorf("parseFloatValue(%v, NaN) = %v, %v, want NaN", kind, parsed.value, err)
@@ -60,7 +60,7 @@ func TestParseFloatValueRoundsToTheNearestValueOfItsWidth(t *testing.T) {
 	}
 }
 
-func checkParsedFloatBits(t *testing.T, kind PrimitiveKind, input string, want float64) {
+func checkParsedFloatBits(t *testing.T, kind primitiveKind, input string, want float64) {
 	t.Helper()
 	parsed, err := parseFloatValue(kind, input, 0)
 	if err != nil {

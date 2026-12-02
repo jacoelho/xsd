@@ -13,24 +13,24 @@ type TypeID uint32
 // NoType is the absent simple-type sentinel.
 const NoType TypeID = ^TypeID(0)
 
-// PrimitiveKind identifies one of the XSD 1.0 primitive datatype families.
-type PrimitiveKind uint8
+// primitiveKind identifies one of the XSD 1.0 primitive datatype families.
+type primitiveKind uint8
 
 const (
-	// PrimitiveString is the xs:string primitive value space.
-	PrimitiveString PrimitiveKind = iota
-	// PrimitiveBoolean is the xs:boolean primitive value space.
-	PrimitiveBoolean
-	// PrimitiveDecimal is the xs:decimal primitive value space.
-	PrimitiveDecimal
-	// PrimitiveFloat is the xs:float primitive value space.
-	PrimitiveFloat
-	// PrimitiveDouble is the xs:double primitive value space.
-	PrimitiveDouble
-	// PrimitiveDuration is the xs:duration primitive value space.
-	PrimitiveDuration
-	// PrimitiveDateTime is the xs:dateTime primitive value space.
-	PrimitiveDateTime
+	// primitiveString is the xs:string primitive value space.
+	primitiveString primitiveKind = iota
+	// primitiveBoolean is the xs:boolean primitive value space.
+	primitiveBoolean
+	// primitiveDecimal is the xs:decimal primitive value space.
+	primitiveDecimal
+	// primitiveFloat is the xs:float primitive value space.
+	primitiveFloat
+	// primitiveDouble is the xs:double primitive value space.
+	primitiveDouble
+	// primitiveDuration is the xs:duration primitive value space.
+	primitiveDuration
+	// primitiveDateTime is the xs:dateTime primitive value space.
+	primitiveDateTime
 	// primitiveTime is the xs:time primitive value space.
 	primitiveTime
 	// primitiveDate is the xs:date primitive value space.
@@ -45,16 +45,16 @@ const (
 	primitiveGDay
 	// primitiveGMonth is the xs:gMonth primitive value space.
 	primitiveGMonth
-	// PrimitiveHexBinary is the xs:hexBinary primitive value space.
-	PrimitiveHexBinary
-	// PrimitiveBase64Binary is the xs:base64Binary primitive value space.
-	PrimitiveBase64Binary
-	// PrimitiveAnyURI is the xs:anyURI primitive value space.
-	PrimitiveAnyURI
-	// PrimitiveQName is the xs:QName primitive value space.
-	PrimitiveQName
-	// PrimitiveNotation is the xs:NOTATION primitive value space.
-	PrimitiveNotation
+	// primitiveHexBinary is the xs:hexBinary primitive value space.
+	primitiveHexBinary
+	// primitiveBase64Binary is the xs:base64Binary primitive value space.
+	primitiveBase64Binary
+	// primitiveAnyURI is the xs:anyURI primitive value space.
+	primitiveAnyURI
+	// primitiveQName is the xs:QName primitive value space.
+	primitiveQName
+	// primitiveNotation is the xs:NOTATION primitive value space.
+	primitiveNotation
 )
 
 // Variety identifies the shape of a simple type.

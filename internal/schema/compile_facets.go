@@ -62,7 +62,7 @@ func (s *compiledFacetState) apply(st *simpleTypeDraft) {
 }
 
 func (c *compiler) compileFacetChild(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, state *compiledFacetState) error {
-	flag, err := validateFacetChildSource(child, st)
+	flag, err := c.validateFacetChildSource(child, base)
 	if err != nil {
 		return err
 	}
@@ -75,15 +75,14 @@ func (c *compiler) compileFacetChild(child *schemaNode, st *simpleTypeDraft, bas
 }
 
 // validateFacetChildSource returns the facet child declares after checking
-// that the base type admits it. A facet the restriction repeats was rejected
-// at its start tag; see childOrderState.acceptFacet.
-func validateFacetChildSource(child *schemaNode, st *simpleTypeDraft) (value.FacetMask, error) {
+// that base, the type the restriction derives from, admits it. A facet the
+// restriction repeats was rejected at its start tag; see
+// childOrderState.acceptFacet.
+func (c *compiler) validateFacetChildSource(child *schemaNode, base SimpleTypeID) (value.FacetMask, error) {
 	if _, err := requiredSemanticSource[*schemaFacetSource](child); err != nil {
 		return 0, err
 	}
-	mask, err := validateFacetSource(facetSource{
-		Local: child.local, Variety: st.restricted.Variety, Primitive: st.restricted.Primitive,
-	})
+	mask, err := validateFacetSource(c.rt.valueBuilder, base, child.local)
 	if err != nil {
 		return 0, withSchemaCompileLocation(child, err)
 	}

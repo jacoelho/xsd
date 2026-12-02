@@ -5,17 +5,19 @@ package value
 const (
 	OrderedFacetEqual   = orderedFacetEqual
 	OrderedFacetLess    = orderedFacetLess
-	PrimitiveDate       = primitiveDate
+	PrimitiveAnyURI     = primitiveAnyURI
+	PrimitiveFloat      = primitiveFloat
 	PrimitiveGDay       = primitiveGDay
 	PrimitiveGMonth     = primitiveGMonth
 	PrimitiveGMonthDay  = primitiveGMonthDay
 	PrimitiveGYear      = primitiveGYear
 	PrimitiveGYearMonth = primitiveGYearMonth
-	PrimitiveTime       = primitiveTime
+	PrimitiveString     = primitiveString
 )
 
 type (
 	OrderedFacetRelation = orderedFacetRelation
+	PrimitiveKind        = primitiveKind
 )
 
 var (

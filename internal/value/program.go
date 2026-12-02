@@ -33,7 +33,7 @@ type EnumerationLiteral struct {
 	// newEnumerationGroup copies the short keys of a group into one string.
 	shortKey       [enumerationInlineKeyBytes]byte
 	shortKeyBytes  uint8
-	textKind       PrimitiveKind
+	textKind       primitiveKind
 	text           bool
 	containsBase64 bool
 }
@@ -763,7 +763,7 @@ type typeDef struct {
 	base            TypeID
 	listItem        TypeID
 	variety         Variety
-	primitive       PrimitiveKind
+	primitive       primitiveKind
 	whitespace      WhitespaceMode
 	builtin         builtinKind
 	carriers        identityCarriers
@@ -893,11 +893,11 @@ func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
 	var d typeDef
 	switch {
 	case spec.ListItem != NoType:
-		d = typeDef{variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
+		d = typeDef{variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
 		d.carriers, d.needsQName = p.constituentFacts(spec.ListItem)
 	case len(spec.Union) != 0:
 		d = typeDef{
-			variety: Union, primitive: PrimitiveString, whitespace: WhitespaceCollapse,
+			variety: Union, primitive: primitiveString, whitespace: WhitespaceCollapse,
 			base: AnySimpleTypeID, listItem: NoType, union: slices.Clone(spec.Union),
 		}
 		d.carriers, d.needsQName = p.constituentFacts(spec.Union...)

@@ -372,7 +372,7 @@ func diagnosticLength(t *typeDef, normal []byte, parsed *parsedValue) (uint64, s
 	}
 	if parsed != nil {
 		unit := diagnosticLengthCharacters
-		if t.primitive == PrimitiveHexBinary || t.primitive == PrimitiveBase64Binary {
+		if t.primitive == primitiveHexBinary || t.primitive == primitiveBase64Binary {
 			unit = "bytes"
 		}
 		return uint64(parsed.atom.lexical.length), unit
@@ -517,19 +517,19 @@ func boundDiagnostic[T byteText](t *typeDef, lexical T, name string, bound *boun
 // restricted type, so integer-family bounds carry no fractional part.
 func diagnosticBoundValue(builtin builtinKind, atom *atomicValue) string {
 	switch atom.kind {
-	case PrimitiveFloat, PrimitiveDouble:
+	case primitiveFloat, primitiveDouble:
 		bits, _ := floatBits(atom.kind)
 		return diagnostictext.Quote(formatFloatCanonical(atom.float, bits))
 	case primitiveDate:
 		return diagnostictext.Quote((dateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).canonicalText())
-	case PrimitiveDateTime:
+	case primitiveDateTime:
 		return diagnostictext.Quote(dateTimeValue(atom.temporal).canonicalText())
-	case PrimitiveDuration:
+	case primitiveDuration:
 		return diagnosticDuration(atom.duration)
-	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, primitiveTime,
+	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveTime,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay,
-		primitiveGMonth, PrimitiveHexBinary, PrimitiveBase64Binary,
-		PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+		primitiveGMonth, primitiveHexBinary, primitiveBase64Binary,
+		primitiveAnyURI, primitiveQName, primitiveNotation:
 		return diagnostictext.Quote(atomicCanonical(builtin, atom, ""))
 	}
 	return "the declared bound"

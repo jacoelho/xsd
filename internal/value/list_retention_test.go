@@ -241,7 +241,7 @@ func TestUnionFallsBackAfterListEnumerationFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Validate(\"02\"): %v", err)
 	}
-	if value.CanonicalText() != "2" || value.IdentityKey() != PrimitiveIdentityKey(PrimitiveDecimal, "2.0") {
+	if value.CanonicalText() != "2" || value.IdentityKey() != PrimitiveIdentityKey(primitiveDecimal, "2.0") {
 		t.Fatalf("Validate(\"02\") = canonical %q, identity %q; want the int member's 2", value.CanonicalText(), value.IdentityKey())
 	}
 }
@@ -269,7 +269,7 @@ func TestUnionScalarEnumerationAcceptsFallbackAfterListEnumerationFailure(t *tes
 	if err != nil {
 		t.Fatalf("Validate(\"02\"): %v", err)
 	}
-	if value.CanonicalText() != "2" || value.IdentityKey() != PrimitiveIdentityKey(PrimitiveDecimal, "2.0") {
+	if value.CanonicalText() != "2" || value.IdentityKey() != PrimitiveIdentityKey(primitiveDecimal, "2.0") {
 		t.Fatalf("Validate(\"02\") = canonical %q, identity %q; want the int member's 2", value.CanonicalText(), value.IdentityKey())
 	}
 }

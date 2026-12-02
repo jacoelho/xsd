@@ -6,194 +6,106 @@ import (
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-func TestFacetAllowed(t *testing.T) {
+func facetAllowedTypes(t *testing.T) (builder *value.Builder, booleanList, booleanUnion value.TypeID) {
+	t.Helper()
+	builder = value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	booleanList = completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.BuiltinBoolean})
+	booleanUnion = completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinBoolean}})
+	return builder, booleanList, booleanUnion
+}
+
+func TestBuilderFacetAllowed(t *testing.T) {
 	t.Parallel()
 
+	builder, booleanList, booleanUnion := facetAllowedTypes(t)
 	tests := []struct {
-		name      string
-		variety   value.Variety
-		primitive value.PrimitiveKind
-		facet     value.FacetMask
-		want      bool
+		name  string
+		base  value.TypeID
+		facet value.FacetMask
+		want  bool
 	}{
-		{
-			name:      "atomic string length",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetLength,
-			want:      true,
-		},
-		{
-			name:      "atomic string order disallowed",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetMinInclusive,
-		},
-		{
-			name:      "atomic decimal digits",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveDecimal,
-			facet:     value.FacetTotalDigits,
-			want:      true,
-		},
-		{
-			name:      "atomic decimal length disallowed",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveDecimal,
-			facet:     value.FacetLength,
-		},
-		{
-			name:      "atomic date order",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveDate,
-			facet:     value.FacetMaxExclusive,
-			want:      true,
-		},
-		{
-			name:      "atomic boolean common facet",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveBoolean,
-			facet:     value.FacetPattern,
-			want:      true,
-		},
-		{
-			name:      "atomic boolean enumeration disallowed",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveBoolean,
-			facet:     value.FacetEnumeration,
-		},
-		{
-			name:      "atomic boolean whitespace",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveBoolean,
-			facet:     value.FacetWhiteSpace,
-			want:      true,
-		},
-		{
-			name:      "list boolean enumeration",
-			variety:   value.List,
-			primitive: value.PrimitiveBoolean,
-			facet:     value.FacetEnumeration,
-			want:      true,
-		},
-		{
-			name:      "union boolean enumeration",
-			variety:   value.Union,
-			primitive: value.PrimitiveBoolean,
-			facet:     value.FacetEnumeration,
-			want:      true,
-		},
-		{
-			name:      "list length",
-			variety:   value.List,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetMinLength,
-			want:      true,
-		},
-		{
-			name:      "list order disallowed",
-			variety:   value.List,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetMinInclusive,
-		},
-		{
-			name:      "list whitespace",
-			variety:   value.List,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetWhiteSpace,
-			want:      true,
-		},
-		{
-			name:      "union enumeration",
-			variety:   value.Union,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetEnumeration,
-			want:      true,
-		},
-		{
-			name:      "union whitespace disallowed",
-			variety:   value.Union,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetWhiteSpace,
-		},
-		{
-			name:      "zero facet mask",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveString,
-		},
-		{
-			name:      "unknown facet bit",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetMask(1 << 15),
-		},
-		{
-			name:      "invalid facet mask",
-			variety:   value.Atomic,
-			primitive: value.PrimitiveString,
-			facet:     value.FacetLength | value.FacetPattern,
-		},
-		{
-			name:      "invalid variety",
-			variety:   value.Variety(99),
-			primitive: value.PrimitiveString,
-			facet:     value.FacetPattern,
-		},
+		{name: "atomic string length", base: value.BuiltinString, facet: value.FacetLength, want: true},
+		{name: "atomic string order disallowed", base: value.BuiltinString, facet: value.FacetMinInclusive},
+		{name: "atomic decimal digits", base: value.BuiltinDecimal, facet: value.FacetTotalDigits, want: true},
+		{name: "atomic decimal length disallowed", base: value.BuiltinDecimal, facet: value.FacetLength},
+		{name: "derived decimal digits", base: value.BuiltinInt, facet: value.FacetFractionDigits, want: true},
+		{name: "atomic date order", base: value.BuiltinDate, facet: value.FacetMaxExclusive, want: true},
+		{name: "atomic boolean pattern", base: value.BuiltinBoolean, facet: value.FacetPattern, want: true},
+		{name: "atomic boolean enumeration disallowed", base: value.BuiltinBoolean, facet: value.FacetEnumeration},
+		{name: "atomic boolean whitespace", base: value.BuiltinBoolean, facet: value.FacetWhiteSpace, want: true},
+		{name: "list of boolean enumeration", base: booleanList, facet: value.FacetEnumeration, want: true},
+		{name: "union of boolean enumeration", base: booleanUnion, facet: value.FacetEnumeration, want: true},
+		{name: "list length", base: value.BuiltinNMTOKENS, facet: value.FacetMinLength, want: true},
+		{name: "list order disallowed", base: value.BuiltinNMTOKENS, facet: value.FacetMinInclusive},
+		{name: "list whitespace", base: value.BuiltinNMTOKENS, facet: value.FacetWhiteSpace, want: true},
+		{name: "union pattern", base: booleanUnion, facet: value.FacetPattern, want: true},
+		{name: "union whitespace disallowed", base: booleanUnion, facet: value.FacetWhiteSpace},
+		{name: "zero facet mask", base: value.BuiltinString},
+		{name: "unknown facet bit", base: value.BuiltinString, facet: value.FacetMask(1 << 15)},
+		{name: "two facet bits", base: value.BuiltinString, facet: value.FacetLength | value.FacetPattern},
 	}
-
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
+		got, ok := builder.FacetAllowed(test.base, test.facet)
+		if !ok || got != test.want {
+			t.Errorf("%s: FacetAllowed(%d, %d) = %v, %v; want %v, true", test.name, test.base, test.facet, got, ok, test.want)
+		}
+	}
+}
 
-			got := value.FacetAllowed(test.variety, test.primitive, test.facet)
-			if got != test.want {
-				t.Fatalf("FacetAllowed(%d, %d, %d) = %v, want %v", test.variety, test.primitive, test.facet, got, test.want)
-			}
-		})
+func TestBuilderFacetAllowedNeedsCompletedType(t *testing.T) {
+	t.Parallel()
+
+	builder := value.NewBuilder(value.BuilderOptions{})
+	reserved, err := builder.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []value.TypeID{reserved, reserved + 1, value.NoType} {
+		if allowed, ok := builder.FacetAllowed(base, value.FacetPattern); allowed || ok {
+			t.Errorf("FacetAllowed(%d, pattern) = %v, %v; want false, false", base, allowed, ok)
+		}
 	}
 }
 
 func TestOrderedFacetApplicabilityContract(t *testing.T) {
 	t.Parallel()
+
+	builder, booleanList, booleanUnion := facetAllowedTypes(t)
+	decimalList := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.BuiltinDecimal})
+	decimalUnion := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinDecimal}})
 	for _, tc := range []struct {
 		name string
-		kind value.PrimitiveKind
+		base value.TypeID
 		want bool
 	}{
-		{"string", value.PrimitiveString, false},
-		{"boolean", value.PrimitiveBoolean, false},
-		{"decimal", value.PrimitiveDecimal, true},
-		{"float", value.PrimitiveFloat, true},
-		{"double", value.PrimitiveDouble, true},
-		{"duration", value.PrimitiveDuration, true},
-		{"dateTime", value.PrimitiveDateTime, true},
-		{"time", value.PrimitiveTime, true},
-		{"date", value.PrimitiveDate, true},
-		{"gYearMonth", value.PrimitiveGYearMonth, true},
-		{"gYear", value.PrimitiveGYear, true},
-		{"gMonthDay", value.PrimitiveGMonthDay, true},
-		{"gDay", value.PrimitiveGDay, true},
-		{"gMonth", value.PrimitiveGMonth, true},
-		{"hexBinary", value.PrimitiveHexBinary, false},
-		{"base64Binary", value.PrimitiveBase64Binary, false},
-		{"anyURI", value.PrimitiveAnyURI, false},
-		{"QName", value.PrimitiveQName, false},
-		{"NOTATION", value.PrimitiveNotation, false},
-		{"invalid next", value.PrimitiveKind(19), false},
-		{"invalid maximum", value.PrimitiveKind(255), false},
+		{"string", value.BuiltinString, false},
+		{"boolean", value.BuiltinBoolean, false},
+		{"decimal", value.BuiltinDecimal, true},
+		{"float", value.BuiltinFloat, true},
+		{"double", value.BuiltinDouble, true},
+		{"duration", value.BuiltinDuration, true},
+		{"dateTime", value.BuiltinDateTime, true},
+		{"time", value.BuiltinTime, true},
+		{"date", value.BuiltinDate, true},
+		{"gYearMonth", value.BuiltinGYearMonth, true},
+		{"gYear", value.BuiltinGYear, true},
+		{"gMonthDay", value.BuiltinGMonthDay, true},
+		{"gDay", value.BuiltinGDay, true},
+		{"gMonth", value.BuiltinGMonth, true},
+		{"hexBinary", value.BuiltinHexBinary, false},
+		{"base64Binary", value.BuiltinBase64Binary, false},
+		{"anyURI", value.BuiltinAnyURI, false},
+		{"QName", value.BuiltinQName, false},
+		{"NOTATION", value.BuiltinNotation, false},
+		{"list of boolean", booleanList, false},
+		{"union of boolean", booleanUnion, false},
+		{"list of decimal", decimalList, false},
+		{"union of decimal", decimalUnion, false},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			for _, facet := range []value.FacetMask{value.FacetMinInclusive, value.FacetMinExclusive, value.FacetMaxInclusive, value.FacetMaxExclusive} {
-				if got := value.FacetAllowed(value.Atomic, tc.kind, facet); got != tc.want {
-					t.Fatalf("FacetAllowed(atomic, %d, %d) = %t, want %t", tc.kind, facet, got, tc.want)
-				}
-				for _, variety := range []value.Variety{value.List, value.Union, value.Variety(255)} {
-					if value.FacetAllowed(variety, tc.kind, facet) {
-						t.Fatalf("FacetAllowed(%d, %d, %d) accepted a non-atomic ordered facet", variety, tc.kind, facet)
-					}
-				}
+		for _, facet := range []value.FacetMask{value.FacetMinInclusive, value.FacetMinExclusive, value.FacetMaxInclusive, value.FacetMaxExclusive} {
+			if got, ok := builder.FacetAllowed(tc.base, facet); !ok || got != tc.want {
+				t.Errorf("%s: FacetAllowed(%d, %d) = %t, %t; want %t, true", tc.name, tc.base, facet, got, ok, tc.want)
 			}
-		})
+		}
 	}
 }

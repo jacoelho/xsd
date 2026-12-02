@@ -105,7 +105,7 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 		t.Fatalf("builder InputRequirements() = %#v, %v; want unconstrained string, true", requirements, requirementsValid)
 	}
 	view, viewValid := builder.TypeView(id)
-	if !viewValid || view.Variety != Atomic || view.Primitive != PrimitiveString || view.Whitespace != WhitespacePreserve {
+	if !viewValid || view.Variety != Atomic || view.Base != BuiltinString || view.Whitespace != WhitespacePreserve {
 		t.Fatalf("completed TypeView() = %#v, %v; want atomic string with preserved whitespace", view, viewValid)
 	}
 	if _, validateErr := builder.Validate(id, "value", Resolver{}, 0); validateErr != nil {

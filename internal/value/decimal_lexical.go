@@ -42,7 +42,7 @@ func rawBoundFacets(f *facetProgram, kind rawEvaluationKind) FacetMask {
 }
 
 func rawNumericBoundAllowed(bound *boundValue, kind rawEvaluationKind) bool {
-	if bound == nil || bound.exclusive || bound.value.kind != PrimitiveDecimal {
+	if bound == nil || bound.exclusive || bound.value.kind != primitiveDecimal {
 		return false
 	}
 	decimal := &bound.value.decimal

@@ -368,7 +368,7 @@ func TestValueIdentityKey(t *testing.T) {
 			typeName:  "string",
 			lexical:   "precomputed",
 			needs:     value.NeedIdentity,
-			want:      primitiveKeyForTest(value.PrimitiveString, "precomputed"),
+			want:      "\x00\x1eprecomputed",
 			wantValid: true,
 		},
 		{
@@ -376,7 +376,7 @@ func TestValueIdentityKey(t *testing.T) {
 			typeName:  "boolean",
 			lexical:   "1",
 			needs:     value.NeedIdentity,
-			want:      primitiveKeyForTest(value.PrimitiveBoolean, "true"),
+			want:      "\x01\x1etrue",
 			wantValid: true,
 		},
 		{

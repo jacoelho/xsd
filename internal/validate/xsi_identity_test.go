@@ -23,7 +23,7 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("identityKey(nil) error = %v", err)
 	}
-	if identity.invalid || identity.key != primitiveKeyForTest(value.PrimitiveBoolean, "true") {
+	if identity.invalid || identity.key != "\x01\x1etrue" {
 		t.Fatalf("identityKey(nil) = %+v, want nil boolean true", identity)
 	}
 
@@ -38,7 +38,7 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("identityKey(type) error = %v", err)
 	}
-	if identity.invalid || identity.key != primitiveKeyForTest(value.PrimitiveQName, typeCanonical) {
+	if identity.invalid || identity.key != "\x11\x1e"+typeCanonical {
 		t.Fatalf("identityKey(type) = %+v, want type key", identity)
 	}
 
@@ -233,10 +233,4 @@ func TestCaptureXSIAttributeReportsOnlyFailuresThatEndTheDocument(t *testing.T) 
 			expectXSDCode(t, err, test.wantCode)
 		})
 	}
-}
-
-// primitiveKeyForTest spells the identity key of a primitive value: its kind,
-// a record separator and its canonical text.
-func primitiveKeyForTest(kind value.PrimitiveKind, canonical string) string {
-	return string([]byte{byte(kind), 0x1e}) + canonical
 }
