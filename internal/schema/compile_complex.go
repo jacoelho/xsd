@@ -361,9 +361,9 @@ func (c *compiler) compileComplexContent(ctx *schemaSetDocument, owner complexTy
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	mixedSource, ok := n.semantic.kind.(*schemaComplexContentSource)
-	if !ok || mixedSource == nil {
-		return complexTypeMetadata{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("complexContent node has no typed complexContent source", nil))
+	mixedSource, err := requiredSemanticSource[*schemaComplexContentSource](n)
+	if err != nil {
+		return complexTypeMetadata{}, err
 	}
 	mixedKind, err := schemaComplexContentKind(mixedSource.Mixed, ct.ContentKind)
 	if err != nil {

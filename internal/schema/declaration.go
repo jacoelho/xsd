@@ -123,9 +123,6 @@ func validateValueConstraintIdentity(rt *schemaBuild, typ SimpleTypeID, vc *valu
 	if vc == nil || typ == NoSimpleType {
 		return nil
 	}
-	if rt == nil {
-		return newBuildDefect("declaration value constraint references invalid type")
-	}
 	carriesID, ok := rt.SimpleTypeCarriesID(typ)
 	if !ok {
 		return newBuildDefect("declaration value constraint references invalid type")

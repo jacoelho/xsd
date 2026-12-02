@@ -261,9 +261,6 @@ func fixedValueEqual(base, derived constraintIdentity) bool {
 // newValueConstraintValidation returns the runtime validation projection for a
 // prevalidated value constraint.
 func newValueConstraintValidation(vc *valueConstraint) valueConstraintValidation {
-	if vc == nil {
-		return valueConstraintValidation{}
-	}
 	return valueConstraintValidation{
 		Lexical:          vc.Lexical,
 		Canonical:        vc.Canonical,
@@ -302,9 +299,6 @@ func elementValueConstraintType(
 	if err != nil || !mixed.present {
 		return owner, err
 	}
-	if analysis == nil {
-		return NoSimpleType, newBuildDefect("content model analysis is nil")
-	}
 	emptiable, err := analysis.ModelEmptiable(mixed.content)
 	if err != nil {
 		return NoSimpleType, err
@@ -330,7 +324,7 @@ func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mix
 		return id, mixedValueConstraintContent{}, nil
 	}
 	id, ok := typ.complexID()
-	if !ok || rt == nil {
+	if !ok {
 		return NoSimpleType, mixedValueConstraintContent{}, newBuildDefect("element value constraint references invalid type")
 	}
 	ct, ok := rt.ValueConstraintComplexType(id)
@@ -363,9 +357,6 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 			return newBuildDefect("mixed value constraint is not untyped lexical text")
 		}
 		return nil
-	}
-	if rt == nil {
-		return newBuildDefect("value type does not match owner type")
 	}
 	_, ok := rt.valueBuilder.InputRequirements(vc.Value.Type())
 	if !ok {

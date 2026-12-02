@@ -3471,9 +3471,12 @@ func TestSchemaParserDoesNotRetainOpaqueAnnotationPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	appinfo := root.ChildForTest(0).ChildForTest(0)
-	if appinfo.HasNonWhitespaceText() || len(appinfo.ChildrenForTest()) != 0 {
-		t.Fatalf("retained opaque payload: text=%t children=%d", appinfo.HasNonWhitespaceText(), len(appinfo.ChildrenForTest()))
+	annotation := root.ChildForTest(0)
+	if annotation == nil {
+		t.Fatal("xs:annotation is not retained")
+	}
+	if children := annotation.ChildrenForTest(); len(children) != 0 || annotation.HasNonWhitespaceText() {
+		t.Fatalf("retained opaque payload: text=%t children=%d", annotation.HasNonWhitespaceText(), len(children))
 	}
 }
 

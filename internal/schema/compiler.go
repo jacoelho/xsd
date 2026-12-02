@@ -473,9 +473,9 @@ func contentRestrictionCompileError(err error) error {
 }
 
 func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (DerivationMask, error) {
-	typedSource, ok := n.semantic.kind.(*schemaSimpleTypeSource)
-	if !ok || typedSource == nil {
-		return 0, withSchemaCompileLocation(n, xsderrors.InternalInvariant("simpleType node has no typed simpleType source", nil))
+	typedSource, err := requiredSemanticSource[*schemaSimpleTypeSource](n)
+	if err != nil {
+		return 0, err
 	}
 	return typedSource.Final.or(def, simpleTypeFinalDerivation().Allowed), nil
 }

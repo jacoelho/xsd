@@ -42,7 +42,7 @@ func (n *schemaNode) schemaLocation() (path string, line int, column int) {
 }
 
 func (n *schemaNode) HasNonWhitespaceText() bool {
-	return n != nil && n.text.line != 0
+	return n.text.line != 0
 }
 
 // textLocation locates n's first character that is not XML whitespace.
@@ -55,9 +55,6 @@ func (n *schemaNode) textLocation() (path string, line int, column int) {
 
 func (n *schemaNode) xsdChildren() iter.Seq[*schemaNode] {
 	return func(yield func(*schemaNode) bool) {
-		if n == nil {
-			return
-		}
 		n.yieldXSDChildren(yield)
 	}
 }
@@ -318,10 +315,6 @@ func (*schemaGroupSource) semanticKind()           {}
 // semanticSource returns the typed source of s. buildSemanticKind stores only
 // non-nil sources, so a source returned with true is never nil.
 func semanticSource[T schemaSemanticKind](s *schemaSemanticSource) (T, bool) {
-	if s == nil {
-		var zero T
-		return zero, false
-	}
 	source, ok := s.kind.(T)
 	return source, ok
 }
@@ -337,9 +330,6 @@ func requiredSemanticSource[T schemaSemanticKind](n *schemaNode) (T, error) {
 }
 
 func (s *schemaSemanticSource) particle() *schemaParticleSource {
-	if s == nil {
-		return nil
-	}
 	switch v := s.kind.(type) {
 	case *schemaElementSource:
 		return &v.schemaParticleSource
@@ -353,9 +343,6 @@ func (s *schemaSemanticSource) particle() *schemaParticleSource {
 }
 
 func schemaModelKind(n *schemaNode) (modelKind, bool) {
-	if n == nil {
-		return 0, false
-	}
 	model, ok := semanticSource[*schemaModelSource](&n.semantic)
 	if !ok {
 		return 0, false
@@ -364,7 +351,7 @@ func schemaModelKind(n *schemaNode) (modelKind, bool) {
 }
 
 func schemaSimpleTypeChildren(n *schemaNode) []*schemaNode {
-	if n == nil || len(n.children) == 0 {
+	if len(n.children) == 0 {
 		return nil
 	}
 	children := make([]*schemaNode, 0, len(n.children))
@@ -563,7 +550,7 @@ func mustModelKindForLocal(local string) modelKind {
 }
 
 func schemaNodeHasQNameAttr(n *schemaSyntaxNode, local string) bool {
-	if n == nil || n.Name.Space != vocab.XSDNamespaceURI {
+	if n.Name.Space != vocab.XSDNamespaceURI {
 		return false
 	}
 	switch local {

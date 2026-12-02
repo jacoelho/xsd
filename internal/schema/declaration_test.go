@@ -181,7 +181,6 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 		name       string
 		typ        SimpleTypeID
 		constraint *valueConstraint
-		nilRuntime bool
 		wantErr    string
 	}{
 		{name: "absent constraint", typ: id},
@@ -191,16 +190,11 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 		{name: "ID fixed", typ: id, constraint: &valueConstraint{Fixed: true}, wantErr: "ID-typed element declaration stores value constraint"},
 		{name: "enumerated notation default", typ: fixture.enumerated, constraint: &valueConstraint{}},
 		{name: "invalid value type", typ: 999, constraint: &valueConstraint{}, wantErr: "declaration value constraint references invalid type"},
-		{name: "missing runtime", typ: stringID, constraint: &valueConstraint{}, nilRuntime: true, wantErr: "declaration value constraint references invalid type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			runtime := rt
-			if tt.nilRuntime {
-				runtime = nil
-			}
-			err := validateValueConstraintIdentity(runtime, tt.typ, tt.constraint, valueConstraintOwnerElementDeclaration)
+			err := validateValueConstraintIdentity(rt, tt.typ, tt.constraint, valueConstraintOwnerElementDeclaration)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("validateValueConstraintIdentity() error = %v", err)
@@ -223,7 +217,6 @@ func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 		name       string
 		typ        SimpleTypeID
 		constraint *valueConstraint
-		nilRuntime bool
 		wantErr    string
 	}{
 		{name: "absent constraint", typ: id},
@@ -233,16 +226,11 @@ func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 		{name: "list of ID default", typ: list, constraint: &valueConstraint{}, wantErr: "ID-typed attribute declaration stores value constraint"},
 		{name: "union with ID fixed", typ: union, constraint: &valueConstraint{Fixed: true}, wantErr: "ID-typed attribute declaration stores value constraint"},
 		{name: "invalid value type", typ: 999, constraint: &valueConstraint{}, wantErr: "declaration value constraint references invalid type"},
-		{name: "missing runtime", typ: stringID, constraint: &valueConstraint{}, nilRuntime: true, wantErr: "declaration value constraint references invalid type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			runtime := rt
-			if tt.nilRuntime {
-				runtime = nil
-			}
-			err := validateValueConstraintIdentity(runtime, tt.typ, tt.constraint, valueConstraintOwnerAttributeDeclaration)
+			err := validateValueConstraintIdentity(rt, tt.typ, tt.constraint, valueConstraintOwnerAttributeDeclaration)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("validateValueConstraintIdentity() error = %v", err)

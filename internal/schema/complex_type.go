@@ -436,9 +436,6 @@ func simpleContentDerivationBaseAllowed(analysis *contentModelAnalysis, base com
 	if derivation != derivationKindRestriction || !base.Mixed() {
 		return false, nil
 	}
-	if analysis == nil {
-		return false, newBuildDefect("content model analysis is nil")
-	}
 	return analysis.ModelEmptiable(base.Content)
 }
 

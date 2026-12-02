@@ -32,9 +32,6 @@ type schemaNodeKey struct {
 }
 
 func nodeKey(ctx *schemaSetDocument, n *schemaNode) schemaNodeKey {
-	if n == nil {
-		return schemaNodeKey{}
-	}
 	view := ""
 	if ctx != nil {
 		view = ctx.viewKey
@@ -144,7 +141,7 @@ type schemaSyntaxNode struct {
 }
 
 func (n *schemaSyntaxNode) schemaLocation() (path string, line int, column int) {
-	if n == nil || n.doc == nil {
+	if n.doc == nil {
 		return "", 0, 0
 	}
 	return n.doc.name, n.Line, n.Column

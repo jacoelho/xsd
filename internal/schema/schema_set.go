@@ -726,11 +726,7 @@ func schemaReferenceBase(referrer source.Source, ref *schemaReference) (source.R
 }
 
 func withSchemaNodeLocation(path string, node *schemaNode, err error) error {
-	line, column := 0, 0
-	if node != nil {
-		line, column = node.line, node.column
-	}
-	return xsderrors.WithLocation(path, line, column, err)
+	return xsderrors.WithLocation(path, node.line, node.column, err)
 }
 
 // validateReferenceTargets is the authoritative src-import and src-include

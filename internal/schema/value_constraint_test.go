@@ -123,9 +123,6 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 	if validation.Lexical != "p:item" || validation.Canonical != "p:item" || !validation.Value.Equal(v) || !validation.HasResolvedNames {
 		t.Fatalf("NewValueConstraintValidation() = %+v; want projected value", validation)
 	}
-	if validation := newValueConstraintValidation(nil); validation != (valueConstraintValidation{}) {
-		t.Fatalf("NewValueConstraintValidation(nil) = %+v; want zero", validation)
-	}
 }
 
 func TestValueConstraintRead(t *testing.T) {
@@ -270,7 +267,6 @@ func TestValidateValueConstraintShape(t *testing.T) {
 		{"union owner rejects member actual type", rt, valid, unionID, "value type does not match owner type"},
 		{"shared union rejects member actual type", rt, valid, shared, "value type does not match owner type"},
 		{"union owner stores owner type", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: unionValue}, unionID, ""},
-		{"nil runtime rejected", nil, valid, stringID, "value type does not match owner type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -310,7 +306,6 @@ func TestElementValueConstraintType(t *testing.T) {
 		},
 	}
 	tests := []struct {
-		rt      *schemaBuild
 		name    string
 		wantErr string
 		typ     TypeID
@@ -318,54 +313,40 @@ func TestElementValueConstraintType(t *testing.T) {
 	}{
 		{
 			name: "simple owner",
-			rt:   rt,
 			typ:  simpleRef(1),
 			want: 1,
 		},
 		{
 			name: "complex simple-content owner",
-			rt:   rt,
 			typ:  complexRef(0),
 			want: 1,
 		},
 		{
 			name: "mixed emptiable owner is lexical text",
-			rt:   rt,
 			typ:  complexRef(1),
 			want: NoSimpleType,
 		},
 		{
 			name:    "mixed non-emptiable owner rejected",
-			rt:      rt,
 			typ:     complexRef(2),
 			want:    NoSimpleType,
 			wantErr: "element value constraint requires simple content",
 		},
 		{
 			name:    "element-only owner rejected",
-			rt:      rt,
 			typ:     complexRef(3),
 			want:    NoSimpleType,
 			wantErr: "element value constraint requires simple content",
 		},
 		{
 			name:    "invalid complex owner",
-			rt:      rt,
 			typ:     complexRef(99),
 			want:    NoSimpleType,
 			wantErr: "element value constraint references invalid type",
 		},
 		{
 			name:    "invalid type",
-			rt:      rt,
 			typ:     TypeID{},
-			want:    NoSimpleType,
-			wantErr: "element value constraint references invalid type",
-		},
-		{
-			name:    "nil runtime",
-			rt:      nil,
-			typ:     complexRef(0),
 			want:    NoSimpleType,
 			wantErr: "element value constraint references invalid type",
 		},
@@ -375,7 +356,7 @@ func TestElementValueConstraintType(t *testing.T) {
 			t.Parallel()
 
 			analysis := unlimitedContentModelAnalysis(rt)
-			got, err := elementValueConstraintType(tt.rt, analysis, tt.typ)
+			got, err := elementValueConstraintType(rt, analysis, tt.typ)
 			if got != tt.want {
 				t.Fatalf("ElementValueConstraintType() type = %d, want %d", got, tt.want)
 			}

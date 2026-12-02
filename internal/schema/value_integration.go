@@ -116,11 +116,7 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 
 func (c *compiler) validateValue(id SimpleTypeID, lexical string, resolve value.QNameResolver, needs value.Needs) (value.Value, []resolvedValueName, error) {
 	recorder := valueConstraintResolver{resolve: resolve}
-	var recorded value.QNameResolver
-	if resolve != nil {
-		recorded = recorder.resolveQName
-	}
-	validated, err := c.rt.valueBuilder.Validate(id, lexical, c.valueResolver(recorded), needs)
+	validated, err := c.rt.valueBuilder.Validate(id, lexical, c.valueResolver(recorder.resolveQName), needs)
 	return validated, recorder.names, err
 }
 
