@@ -174,6 +174,9 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
   row is `case-id<TAB>phase<TAB>provider<TAB>verdict<TAB>message`, using the
   provider keys above: exactly the verdict and first diagnostic that
   `tools/oracles/run.sh` printed, with paths relative to the mounted root.
+  A row depends only on the image inputs and the files under the mounted root,
+  so measuring a case again with the same image yields the same rows; the
+  message of an `error` verdict is its first line, without a stack trace.
   `schema-valid`, `schema-invalid`, `valid` and `invalid` are validities;
   `unassessed` means the provider ran but produced no validity outcome, such
   as .NET assessing an undeclared root laxly; `blocked` is an execution

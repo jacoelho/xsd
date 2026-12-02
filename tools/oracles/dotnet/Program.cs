@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Schema;
 
@@ -86,6 +85,8 @@ static class Program
         return $"{where}:{e.LineNumber}:{e.LinePosition}: {e.Message}";
     }
 
+    static string Failure(Exception e) => $"{e.GetType().FullName}: {e.Message}";
+
     static void Emit(string verdict, string message) =>
         Console.WriteLine($".NET {Environment.Version}\t{verdict}\t{message}");
 
@@ -121,7 +122,7 @@ static class Program
         }
         catch (Exception e)
         {
-            if (!ReportBlocked(resolver)) Emit("error", e.ToString());
+            if (!ReportBlocked(resolver)) Emit("error", Failure(e));
             return 0;
         }
         if (ReportBlocked(resolver)) return 0;
@@ -173,7 +174,7 @@ static class Program
         }
         catch (Exception e)
         {
-            if (!ReportBlocked(resolver)) Emit("error", e.ToString());
+            if (!ReportBlocked(resolver)) Emit("error", Failure(e));
             return 0;
         }
         if (ReportBlocked(resolver)) return 0;

@@ -8,7 +8,9 @@
 # percent-encode the root (RFC 3986 section 2.1), so its encoded form is removed first.
 #
 # The white space around the message is dropped, then CR, LF and TAB become visible
-# symbols: they are the discriminator in end-of-line and whitespace cases.
+# symbols: they are the discriminator in end-of-line and whitespace cases. The message of
+# an error verdict keeps only its first line, so no stack trace, which names source lines
+# and can end at a depth that varies, enters a row.
 #
 # Run under LC_ALL=C so every rule works on bytes.
 function replace(s, from, to,    out, i) {
@@ -61,6 +63,7 @@ END {
     message = strip(strip(rest, encodedRoot), root)
     sub(/^[ \t\r\n]+/, "", message)
     sub(/[ \t\r\n]+$/, "", message)
+    if (verdict == "error") sub(/[ \t]*[\r\n].*/, "", message)
     gsub(/\r/, "␍", message)
     gsub(/\n/, "␊", message)
     gsub(/\t/, "␉", message)

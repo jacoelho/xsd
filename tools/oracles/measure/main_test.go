@@ -1042,6 +1042,11 @@ func TestAdapterOutputBecomesOneRowLine(t *testing.T) {
 		},
 		{name: "white space around the message", output: "V\tinvalid\t \n\tnot valid \r\n\n", want: "xerces\tV\tinvalid\tnot valid\n"},
 		{
+			name:   "stack trace after an error message",
+			output: "V\terror\t\njava.lang.StackOverflowError\r\n\tat CMBuilder.multiNodes(Unknown Source)\n\tat XercesOracle.main(XercesOracle.java:113)\n",
+			want:   "xerces\tV\terror\tjava.lang.StackOverflowError\n",
+		},
+		{
 			name:   "paths under the root",
 			output: "V\tinvalid\tfile:///mnt/case%20root/a.xsd names /mnt/case root/b.xml in /mnt/case root\n",
 			want:   "xerces\tV\tinvalid\ta.xsd names b.xml in .\n",
