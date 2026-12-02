@@ -322,8 +322,8 @@ subtest; it does not invent roots from instance hints.
 `unsupported.txt` is part of the test oracle. Each line is tab-separated:
 
 ```text
-schema<TAB>source<TAB>caseID<TAB>code
-instance<TAB>source<TAB>caseID<TAB>instanceName<TAB>code
+schema<TAB>caseID<TAB>code
+instance<TAB>caseID<TAB>instanceName<TAB>code
 ```
 
 The file MUST stay sorted and unique. New unsupported skips fail until added deliberately; stale entries fail after the full harness passes.

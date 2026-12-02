@@ -311,16 +311,15 @@ const (
 
 type unsupportedKey struct {
 	kind     string
-	source   corpus.Source
 	caseID   string
 	instance string
 }
 
 func (k unsupportedKey) String() string {
 	if k.kind == unsupportedInstance {
-		return strings.Join([]string{k.kind, string(k.source), k.caseID, k.instance}, "\t")
+		return strings.Join([]string{k.kind, k.caseID, k.instance}, "\t")
 	}
-	return strings.Join([]string{k.kind, string(k.source), k.caseID}, "\t")
+	return k.kind + "\t" + k.caseID
 }
 
 type unsupportedEntry struct {
@@ -373,21 +372,21 @@ func parseUnsupportedLine(fields []string) (unsupportedKey, string, error) {
 	}
 	switch fields[0] {
 	case unsupportedSchema:
-		if len(fields) != 4 {
-			return unsupportedKey{}, "", fmt.Errorf("schema entry has %d fields, want 4", len(fields))
+		if len(fields) != 3 {
+			return unsupportedKey{}, "", fmt.Errorf("schema entry has %d fields, want 3", len(fields))
 		}
-		if fields[1] == "" || fields[2] == "" || fields[3] == "" {
+		if fields[1] == "" || fields[2] == "" {
 			return unsupportedKey{}, "", errors.New("schema entry has empty field")
 		}
-		return unsupportedKey{kind: unsupportedSchema, source: corpus.Source(fields[1]), caseID: fields[2]}, fields[3], nil
+		return unsupportedKey{kind: unsupportedSchema, caseID: fields[1]}, fields[2], nil
 	case unsupportedInstance:
-		if len(fields) != 5 {
-			return unsupportedKey{}, "", fmt.Errorf("instance entry has %d fields, want 5", len(fields))
+		if len(fields) != 4 {
+			return unsupportedKey{}, "", fmt.Errorf("instance entry has %d fields, want 4", len(fields))
 		}
-		if fields[1] == "" || fields[2] == "" || fields[3] == "" || fields[4] == "" {
+		if fields[1] == "" || fields[2] == "" || fields[3] == "" {
 			return unsupportedKey{}, "", errors.New("instance entry has empty field")
 		}
-		return unsupportedKey{kind: unsupportedInstance, source: corpus.Source(fields[1]), caseID: fields[2], instance: fields[3]}, fields[4], nil
+		return unsupportedKey{kind: unsupportedInstance, caseID: fields[1], instance: fields[2]}, fields[3], nil
 	default:
 		return unsupportedKey{}, "", fmt.Errorf("unknown kind %q", fields[0])
 	}
@@ -423,11 +422,11 @@ func (unsupported unsupportedAllowlist) requireAllUsed(t *testing.T) {
 }
 
 func unsupportedSchemaKey(tc corpus.Case) unsupportedKey {
-	return unsupportedKey{kind: unsupportedSchema, source: tc.ExpectedSource, caseID: tc.ID}
+	return unsupportedKey{kind: unsupportedSchema, caseID: tc.ID}
 }
 
 func unsupportedInstanceKey(tc corpus.Case, inst corpus.Instance) unsupportedKey {
-	return unsupportedKey{kind: unsupportedInstance, source: tc.ExpectedSource, caseID: tc.ID, instance: inst.TestName}
+	return unsupportedKey{kind: unsupportedInstance, caseID: tc.ID, instance: inst.TestName}
 }
 
 func unsupportedErrorCode(err error) string {
