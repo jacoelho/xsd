@@ -595,7 +595,8 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsABuildDefect(t
 		},
 		"union flattening of a member without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
 			var members []SimpleTypeID
-			_, err := rt.appendFlattenedUnionMember(&members, uncompleted, make(unionMemberPositions, len(rt.SimpleTypes)))
+			scratch := unionMemberScratch{positions: make(unionMemberPositions, len(rt.SimpleTypes))}
+			_, err := rt.appendFlattenedUnionMember(&members, uncompleted, &scratch, 0)
 			return err
 		},
 		"attribute restriction to a type without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {

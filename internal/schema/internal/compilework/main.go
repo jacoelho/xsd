@@ -3,8 +3,9 @@
 // counters by TestContentModelCompileWorkGrowsWithChargedSteps,
 // TestAttributeDerivationDoesWorkInProportionToChargedSteps,
 // TestTypesSharingAnAttributeGroupReadItsSetOnce,
-// TestInheritingTypesDoNotReadTheInheritedDefault and
-// TestRestrictionsOfAUnionDoNotReadItsMembers, which read the statements
+// TestInheritingTypesDoNotReadTheInheritedDefault,
+// TestRestrictionsOfAUnionDoNotReadItsMembers and
+// TestAUnionReadsTheMembersItsMembersShareOnce, which read the statements
 // one default-options compilation executes.
 //
 // Usage:

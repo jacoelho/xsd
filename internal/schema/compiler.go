@@ -849,7 +849,9 @@ type unionMemberScratch struct {
 	// resolved stacks the member types of each union that is compiling. A
 	// union resolves every member it names before it flattens one, and
 	// resolving a member can compile another union, which pushes and pops
-	// above the members of the first.
+	// above the members of the first. A union that flattens stacks above its
+	// members the owners of the member lists it has read
+	// (appendFlattenedUnionMember).
 	resolved  []SimpleTypeID
 	positions unionMemberPositions
 }
@@ -951,22 +953,28 @@ func (c *simpleUnionCompilation) resolve(node *schemaNode, id SimpleTypeID) erro
 func (c *simpleUnionCompilation) flattenMembers() error {
 	scratch := &c.compiler.unionMembers
 	scratch.positions = scratch.positions.covering(len(c.compiler.rt.SimpleTypes))
-	for i, id := range scratch.resolved[c.first:] {
+	read := len(scratch.resolved)
+	for i, id := range scratch.resolved[c.first:read] {
 		node := c.node
 		if i >= c.named {
 			node = c.children[i-c.named]
 		}
-		if err := c.flatten(node, id); err != nil {
+		if err := c.flatten(node, id, read); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (c *simpleUnionCompilation) flatten(node *schemaNode, id SimpleTypeID) error {
-	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.compiler.unionMembers.positions)
+// flatten adds the members of the member type id to the union. read is the
+// index in the resolved stack above the union's member types.
+func (c *simpleUnionCompilation) flatten(node *schemaNode, id SimpleTypeID, read int) error {
+	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, &c.compiler.unionMembers, read)
 	if err != nil {
-		return withSchemaCompileLocation(node, xsderrors.InternalInvariant("union member type has no derivation", err))
+		if isBuildDefect(err) {
+			err = xsderrors.InternalInvariant("union member type has no derivation", err)
+		}
+		return withSchemaCompileLocation(node, err)
 	}
 	if err = c.compiler.chargeSimpleUnionMemberEntries(node, added); err != nil {
 		return err

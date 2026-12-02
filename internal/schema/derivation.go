@@ -388,8 +388,8 @@ func appendUnionMembers(lists unionMemberLists, id SimpleTypeID, count int, simp
 }
 
 // derivationUnionMembers returns the members a derivation can pass through
-// from id, and the base id shares that list with, or NoSimpleType: the value
-// program gives a restriction of a union the member list of that union.
+// from id, and the base id shares that list with (sharesUnionMembersOf), or
+// NoSimpleType.
 func derivationUnionMembers(simpleType simpleDerivationOf, id SimpleTypeID) (members []SimpleTypeID, sharedWith SimpleTypeID, err error) {
 	typ, err := simpleType(id)
 	if err != nil {
@@ -403,10 +403,19 @@ func derivationUnionMembers(simpleType simpleDerivationOf, id SimpleTypeID) (mem
 	if err != nil {
 		return nil, NoSimpleType, err
 	}
-	if inherited := unionMembers(base); len(inherited) == len(members) && &inherited[0] == &members[0] {
+	if sharesUnionMembersOf(base) {
 		return members, typ.Base, nil
 	}
 	return members, NoSimpleType, nil
+}
+
+// sharesUnionMembersOf reports whether a union without facets has the member
+// list of its base type base. A restriction of a union has the {member type
+// definitions} of the union it restricts, which the value program holds once
+// for both (value.ConstructorUses.Members); with no facet of its own, it
+// restricts a union without facets.
+func sharesUnionMembersOf(base simpleTypeDerivation) bool {
+	return base.Variety == value.Union
 }
 
 func complexDerivationParents(simpleCount int, complexTypes []complexTypeMetadata) ([]int, error) {

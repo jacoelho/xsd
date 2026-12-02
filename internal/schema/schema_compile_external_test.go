@@ -2881,6 +2881,34 @@ func TestSimpleUnionMemberEntryLimitCountsNoRestrictionOfAUnion(t *testing.T) {
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
+func TestUnionHoldsTheMembersOfARestrictedUnionOnce(t *testing.T) {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="u"><xs:union memberTypes="xs:int xs:date"/></xs:simpleType>
+  <xs:simpleType name="r1"><xs:restriction base="u"/></xs:simpleType>
+  <xs:simpleType name="r2"><xs:restriction base="r1"/></xs:simpleType>
+  <xs:simpleType name="other"><xs:restriction><xs:simpleType><xs:union memberTypes="xs:time xs:int"/></xs:simpleType></xs:restriction></xs:simpleType>
+  <xs:simpleType name="v">
+    <xs:union memberTypes="r2 xs:boolean r1 u other">
+      <xs:simpleType><xs:restriction base="r2"/></xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
+  <xs:element name="root" type="v"/>
+</xs:schema>`
+	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(xsdText))} }
+	const entries = 2 + 2 + 4
+	if _, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: entries}, sourceFor()); err != nil {
+		t.Fatalf("Compile(exact union member entries) error = %v", err)
+	}
+	_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: entries - 1}, sourceFor())
+	expectCode(t, err, xsderrors.CodeSchemaLimit)
+
+	engine := mustCompile(t, xsdText)
+	for _, text := range []string{"1", "2001-02-03", "true", "04:05:06"} {
+		mustValidate(t, engine, `<root>`+text+`</root>`)
+	}
+	mustNotValidate(t, engine, `<root>x</root>`, xsderrors.CodeValidationFacet)
+}
+
 func TestRestrictionsOfUnavailableTypesDeferFacetValues(t *testing.T) {
 	engine := mustCompile(t, `
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
