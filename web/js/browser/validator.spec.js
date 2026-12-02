@@ -256,6 +256,22 @@ test("oversized pasted input skips syntax and line rendering", async ({ page }) 
   expect(pageErrors).toEqual([]);
 });
 
+test("highlights a document at the byte limit that holds one long literal", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
+
+  await page.evaluate(() => {
+    const editor = document.querySelector("#xml-editor");
+    const prefix = '<!DOCTYPE a [<!ENTITY e "';
+    const suffix = '">]><a/>';
+    editor.value = prefix + "v".repeat((2 * 1024 * 1024) - prefix.length - suffix.length) + suffix;
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  await expect(page.locator("#xml-syntax .tok-tag")).toHaveText(["!ENTITY", "a"]);
+  await expect(page.locator("#xml-editor")).not.toHaveClass(/plain-text/);
+});
+
 test("exact-size newline input has bounded line rendering", async ({ page }) => {
   await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });

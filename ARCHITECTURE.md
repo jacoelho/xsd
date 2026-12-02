@@ -1370,10 +1370,12 @@ Browser flow:
    input. The page ignores results whose input epoch is no longer current. The page owns editor/file
    generations so an older asynchronous file read cannot replace newer text,
    and applies UTF-8 byte and rendered-line bounds before syntax highlighting or
-   gutter construction.
+   gutter construction. `web/js/xml-highlight.js` owns highlighting: one
+   forward scan in time linear in the text, so the byte bound also bounds the
+   time the page's thread spends in it.
 4. `cmd/xsdweb` owns the site: its catalog names the built files that are the
    page, `index.html`, the Go runtime support file, the WASM module and the
-   four runtime modules of `web/js`. It serves exactly that catalog from the
+   five runtime modules of `web/js`. It serves exactly that catalog from the
    asset directory (`web/` by default), confined to that directory, on
    loopback by default and under `/xsd/`, the path of the hosted page. The
    browser suite therefore loads the page as it is hosted, and a page module
@@ -1523,7 +1525,8 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and `cmd/xsdweb/main_test.go` | Go adapter response/build contracts, input bounds, the site catalog as served and as published, and server shutdown lifecycle |
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
-| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, and main-thread bounds |
+| `web/js/xml-highlight.test.js` | Token markup of each XML construct, and highlighting in time linear in the text: four texts of 2 MiB whose openers, names or literals never end each finish within ten seconds, in a worker the test terminates, where a scan that rereads text needs minutes. It sees only those shapes |
+| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, main-thread bounds, and highlighting of a document at the byte limit |
 
 The files own their exact test inventory. This contract records why each
 enforcement family exists; it does not cache function names.

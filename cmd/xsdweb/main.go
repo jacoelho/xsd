@@ -49,6 +49,7 @@ var webAssets = [...]webAsset{
 	{name: "xsd.wasm", contentType: "application/wasm"},
 	{name: "js/validation-flow.js", contentType: javascriptContentType},
 	{name: "js/validation-worker.js", contentType: javascriptContentType},
+	{name: "js/xml-highlight.js", contentType: javascriptContentType},
 	{name: "js/xsd-worker.js", contentType: javascriptContentType},
 	{name: "js/xsd-runtime.js", contentType: javascriptContentType},
 }
