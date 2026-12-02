@@ -63,7 +63,7 @@ test("rejects contradictory and malformed validation result states", () => {
     null,
   ]) {
     const flow = runValidationFlow("<root/>", "schema", {
-      validateXML: () => response,
+      validateXML: () => JSON.stringify(response),
       formatXML: () => {
         throw new Error("must not format");
       },
@@ -75,10 +75,24 @@ test("rejects contradictory and malformed validation result states", () => {
   }
 });
 
+test("rejects an answer that is not a JSON string", () => {
+  for (const answer of [{ status: "valid" }, null, undefined, 7, "", "{"]) {
+    const flow = runValidationFlow("<root/>", "schema", {
+      validateXML: () => answer,
+      formatXML: () => {
+        throw new Error("must not format");
+      },
+    });
+    assert.equal(flow.result.status, "error");
+    assert.match(flow.result.error, /^Invalid WASM response: /);
+    assert.equal(flow.xml, "<root/>");
+  }
+});
+
 test("accepts operational errors with structured diagnostics", () => {
   const diagnostics = [{ source: "xml", code: "validation.xml", message: "malformed XML" }];
   const flow = runValidationFlow("<root>", "schema", {
-    validateXML: () => ({ status: "error", error: "validation.xml: malformed XML", errors: diagnostics }),
+    validateXML: () => JSON.stringify({ status: "error", error: "validation.xml: malformed XML", errors: diagnostics }),
     formatXML: () => {
       throw new Error("must not format");
     },
@@ -92,8 +106,8 @@ test("accepts operational errors with structured diagnostics", () => {
 
 test("uses successful formatted output", () => {
   const flow = runValidationFlow("<root/>", "schema", {
-    validateXML: () => ({ status: "valid" }),
-    formatXML: () => ({ status: "ok", xml: "<root />" }),
+    validateXML: () => JSON.stringify({ status: "valid" }),
+    formatXML: () => JSON.stringify({ status: "ok", xml: "<root />" }),
   });
 
   assert.deepEqual(flow, { result: { status: "valid" }, xml: "<root />" });
@@ -119,16 +133,17 @@ test("reports a format call that throws or answers outside the response contract
     [() => {
       throw new Error("format failed");
     }, "Invalid WASM response: Error: format failed"],
-    [() => ({ status: "ok" }), "Invalid WASM format response"],
-    [() => ({ status: "ok", xml: "<root />", error: "contradiction" }), "Invalid WASM format response"],
-    [() => ({ status: "error" }), "Invalid WASM format response"],
-    [() => ({ status: "error", error: "" }), "Invalid WASM format response"],
-    [() => ({ status: "error", error: "failed", xml: "<root />" }), "Invalid WASM format response"],
-    [() => ({ status: "valid" }), "Invalid WASM format response"],
-    [() => null, "Invalid WASM format response"],
+    [() => ({ status: "ok", xml: "<root />" }), "Invalid WASM response: TypeError: response is not a string"],
+    [() => JSON.stringify({ status: "ok" }), "Invalid WASM format response"],
+    [() => JSON.stringify({ status: "ok", xml: "<root />", error: "contradiction" }), "Invalid WASM format response"],
+    [() => JSON.stringify({ status: "error" }), "Invalid WASM format response"],
+    [() => JSON.stringify({ status: "error", error: "" }), "Invalid WASM format response"],
+    [() => JSON.stringify({ status: "error", error: "failed", xml: "<root />" }), "Invalid WASM format response"],
+    [() => JSON.stringify({ status: "valid" }), "Invalid WASM format response"],
+    [() => JSON.stringify(null), "Invalid WASM format response"],
   ]) {
     const flow = runValidationFlow(xml, "schema", {
-      validateXML: () => ({ status: "valid" }),
+      validateXML: () => JSON.stringify({ status: "valid" }),
       formatXML,
     });
     assert.deepEqual(flow, { result: { status: "valid" }, xml, formatError });

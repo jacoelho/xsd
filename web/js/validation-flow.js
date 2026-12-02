@@ -70,7 +70,7 @@ function isFormatResponse(result) {
 
 function parseResponse(value) {
   if (typeof value !== "string") {
-    return value && typeof value === "object" ? value : {};
+    throw new TypeError("response is not a string");
   }
-  return JSON.parse(value || "{}");
+  return JSON.parse(value);
 }

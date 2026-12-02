@@ -37,7 +37,21 @@ test("validates in a worker and renders valid and invalid outcomes", async ({ pa
   await expect(page.locator("#result-title")).toHaveText("1 validation error");
   await expect(page.locator("#result-body tbody tr")).toHaveCount(1);
   await expect(page.locator("#result-body")).toContainText("validation.facet");
+  await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveText(["1"]);
+  await expect(page.locator("#xsd-gutter .gutter-line.error")).toHaveCount(0);
   expect(pageErrors).toEqual([]);
+});
+
+test("a schema diagnostic marks its line in the schema editor only", async ({ page }) => {
+  await page.goto("./");
+  const validate = page.locator("#validate-button");
+  await expect(validate).toBeEnabled({ timeout: 30_000 });
+  await page.locator("#xsd-editor").fill(schema.replace("xs:int", "xs:missing"));
+  await page.locator("#xml-editor").fill("<root><v>1</v></root>");
+  await validate.click();
+  await expect(page.locator("#result-title")).toHaveText("Validation failed");
+  await expect(page.locator("#xsd-gutter .gutter-line.error")).toHaveText(["5"]);
+  await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveCount(0);
 });
 
 test("changed XSD replaces the worker's previously compiled schema", async ({ page }) => {
