@@ -134,8 +134,7 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 	if !f.Type.IsComplex() {
 		return nil
 	}
-	scratch := s.contentScratch(f)
-	switch s.rt.CompleteContent(f.Content, &scratch) {
+	switch s.rt.CompleteContent(f.Content) {
 	case schema.ContentCompletionComplete:
 		return nil
 	case schema.ContentCompletionIncomplete:

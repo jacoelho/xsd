@@ -45,7 +45,7 @@ func BenchmarkContentDispatch(b *testing.B) {
 				if next.state != 1 || next.model != initial.model {
 					b.Fatalf("state = %+v, want destination1", next)
 				}
-				if got := rt.CompleteContent(next, &scratch); got != ContentCompletionComplete {
+				if got := rt.CompleteContent(next); got != ContentCompletionComplete {
 					b.Fatalf("completion = %v, want complete", got)
 				}
 			}
@@ -202,7 +202,7 @@ func BenchmarkContentDispatchPolicy(b *testing.B) {
 			for i, input := range inputs {
 				next = setup.initial
 				kind, element = setup.rt.NextContent(&next, input, &scratch)
-				checkContentDispatchBenchmark(b, setup, &scratch, next, contentDispatchBenchmarkWant{kind, element}, wants[i])
+				checkContentDispatchBenchmark(b, setup, next, contentDispatchBenchmarkWant{kind, element}, wants[i])
 			}
 			index, last := 0, 0
 			b.ReportAllocs()
@@ -215,11 +215,11 @@ func BenchmarkContentDispatchPolicy(b *testing.B) {
 					index = 0
 				}
 			}
-			checkContentDispatchBenchmark(b, setup, &scratch, next, contentDispatchBenchmarkWant{kind, element}, wants[last])
+			checkContentDispatchBenchmark(b, setup, next, contentDispatchBenchmarkWant{kind, element}, wants[last])
 			for i, input := range inputs {
 				next = setup.initial
 				kind, element = setup.rt.NextContent(&next, input, &scratch)
-				checkContentDispatchBenchmark(b, setup, &scratch, next, contentDispatchBenchmarkWant{kind, element}, wants[i])
+				checkContentDispatchBenchmark(b, setup, next, contentDispatchBenchmarkWant{kind, element}, wants[i])
 			}
 			edges, expanded := test.width, test.width
 			switch test.shape {
@@ -254,7 +254,7 @@ func contentDispatchBenchmarkMixed(width uint32) ([]ContentInput, []contentDispa
 	return inputs, wants
 }
 
-func checkContentDispatchBenchmark(b *testing.B, setup contentDispatchBenchmarkSetup, scratch *ContentScratch, next ContentState, got, want contentDispatchBenchmarkWant) {
+func checkContentDispatchBenchmark(b *testing.B, setup contentDispatchBenchmarkSetup, next ContentState, got, want contentDispatchBenchmarkWant) {
 	b.Helper()
 	if got != want {
 		b.Fatalf("match = %v/%v, want %v/%v", got.kind, got.element, want.kind, want.element)
@@ -268,7 +268,7 @@ func checkContentDispatchBenchmark(b *testing.B, setup contentDispatchBenchmarkS
 	if next.model != setup.initial.model || next.state != 1 || next.count != 0 {
 		b.Fatalf("state = %+v, want model0/state1/count0", next)
 	}
-	if setup.rt.CompleteContent(next, scratch) != ContentCompletionComplete {
+	if setup.rt.CompleteContent(next) != ContentCompletionComplete {
 		b.Fatal("destination is incomplete")
 	}
 }

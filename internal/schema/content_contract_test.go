@@ -168,7 +168,7 @@ func TestNextContentWarmNamedDispatchAllocatesNothing(t *testing.T) {
 				if kind != ContentMatchDeclared || element != ElementID(width) {
 					t.Fatalf("named dispatch = %v/%v, want declaration %d", kind, element, width)
 				}
-				if next.state != 1 || rt.CompleteContent(next, &scratch) != ContentCompletionComplete {
+				if next.state != 1 || rt.CompleteContent(next) != ContentCompletionComplete {
 					t.Fatalf("named dispatch did not advance and complete: %+v", next)
 				}
 			}

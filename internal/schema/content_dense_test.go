@@ -108,7 +108,7 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	if kind != ContentMatchNone || st != before {
 		t.Fatalf("exhausted count = %+v/%v, want no match and the state before it", st, kind)
 	}
-	if rt.CompleteContent(st, &ContentScratch{}) != ContentCompletionComplete {
+	if rt.CompleteContent(st) != ContentCompletionComplete {
 		t.Fatal("satisfied counted row did not complete")
 	}
 }
@@ -236,7 +236,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 			t.Fatalf("public child n%d did not select its declaration", i)
 		}
 	}
-	if published.CompleteContent(st, &scratch) != ContentCompletionComplete {
+	if published.CompleteContent(st) != ContentCompletionComplete {
 		t.Fatal("public width16 content did not complete")
 	}
 	t.Log("exact public16 fixture: initial and repeated child states use dense dispatch")
