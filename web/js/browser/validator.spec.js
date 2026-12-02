@@ -54,6 +54,25 @@ test("a schema diagnostic marks its line in the schema editor only", async ({ pa
   await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveCount(0);
 });
 
+test("an error mark covers its line when the editor's line height and padding change", async ({ page }) => {
+  await page.goto("./");
+  await page.addStyleTag({ content: ":root { --line: 30px; --pad: 20px; }" });
+  const validate = page.locator("#validate-button");
+  await expect(validate).toBeEnabled({ timeout: 30_000 });
+
+  await page.locator("#xsd-editor").fill(schema);
+  await page.locator("#xml-editor").fill("<root>\n\n  <v>x</v>\n</root>");
+  await validate.click();
+
+  const mark = page.locator("#xml-highlights .line-mark");
+  const line = page.locator("#xml-gutter .gutter-line.error");
+  await expect(mark).toHaveCount(1);
+  await expect(line).toHaveText("3");
+  const markBox = await mark.boundingBox();
+  const lineBox = await line.boundingBox();
+  expect({ y: markBox.y, height: markBox.height }).toEqual({ y: lineBox.y, height: lineBox.height });
+});
+
 test("changed XSD replaces the worker's previously compiled schema", async ({ page }) => {
   await page.goto("./");
   const validate = page.locator("#validate-button");

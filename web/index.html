@@ -291,6 +291,7 @@
 
     .line-mark {
       position: absolute;
+      top: calc(var(--pad) + var(--line-index) * var(--line));
       left: 0;
       right: 0;
       height: var(--line);
@@ -841,7 +842,7 @@
       for (const [line, errs] of byLine) {
         const mark = document.createElement("div");
         mark.className = "line-mark";
-        mark.style.top = `${(line - 1) * 22 + 12}px`;
+        mark.style.setProperty("--line-index", line - 1);
         mark.title = errs.map(errorSummary).join("\n");
         markFrag.append(mark);
       }

@@ -1527,7 +1527,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
 | `web/js/xml-highlight.test.js` | Token markup of each XML construct, and highlighting in time linear in the text: four texts of 2 MiB whose openers, names or literals never end each finish within ten seconds, in a worker the test terminates, where a scan that rereads text needs minutes. It sees only those shapes |
-| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, main-thread bounds, and highlighting of a document at the byte limit |
+| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, main-thread bounds, highlighting of a document at the byte limit, and error marks placed from the editor's line height and padding |
 
 The files own their exact test inventory. This contract records why each
 enforcement family exists; it does not cache function names.
