@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -84,6 +86,28 @@ func TestResponsesMarshalAsDiscriminatedStates(t *testing.T) {
 				t.Fatalf("Marshal() = %s, want %s", data, tt.want)
 			}
 		})
+	}
+}
+
+func TestDiagnosticMarshalsOnlyTheFieldsThePageReads(t *testing.T) {
+	invalid := (&validationAdapter{}).validateXMLData("<root>\n  <v>x</v>\n</root>", testSchema)
+	data, err := json.Marshal(invalid)
+	if err != nil {
+		t.Fatalf("Marshal() error = %v", err)
+	}
+	var wire struct {
+		Errors []map[string]json.RawMessage `json:"errors"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		t.Fatalf("Unmarshal(%s) error = %v", data, err)
+	}
+	if len(wire.Errors) != 1 {
+		t.Fatalf("len(errors) = %d, want 1: %s", len(wire.Errors), data)
+	}
+	got := slices.Sorted(maps.Keys(wire.Errors[0]))
+	want := []string{"code", "column", "line", "message", "path", "source"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("diagnostic fields = %v, want %v: %s", got, want, data)
 	}
 }
 

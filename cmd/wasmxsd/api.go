@@ -50,13 +50,12 @@ const (
 )
 
 type errorOutput struct {
-	Category string           `json:"category,omitempty"`
-	Code     string           `json:"code,omitempty"`
-	Source   diagnosticSource `json:"source,omitempty"`
-	Path     string           `json:"path,omitempty"`
-	Message  string           `json:"message"`
-	Line     int              `json:"line,omitempty"`
-	Column   int              `json:"column,omitempty"`
+	Code    string           `json:"code,omitempty"`
+	Source  diagnosticSource `json:"source,omitempty"`
+	Path    string           `json:"path,omitempty"`
+	Message string           `json:"message"`
+	Line    int              `json:"line,omitempty"`
+	Column  int              `json:"column,omitempty"`
 }
 
 // validationAdapter owns the worker-local schema cache. A cached engine is
@@ -173,13 +172,12 @@ func collectErrors(err error, source diagnosticSource) []errorOutput {
 func errorToOutput(err error, source diagnosticSource) errorOutput {
 	if xerr, ok := errors.AsType[*xsderrors.Error](err); ok {
 		return errorOutput{
-			Category: string(xerr.Category()),
-			Code:     string(xerr.Code()),
-			Source:   source,
-			Path:     xerr.Path(),
-			Message:  xsdErrorMessage(xerr),
-			Line:     xerr.Line(),
-			Column:   xerr.Column(),
+			Code:    string(xerr.Code()),
+			Source:  source,
+			Path:    xerr.Path(),
+			Message: xsdErrorMessage(xerr),
+			Line:    xerr.Line(),
+			Column:  xerr.Column(),
 		}
 	}
 	return errorOutput{Source: source, Message: err.Error()}
