@@ -157,6 +157,66 @@ func TestAttributeNameWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 	}
 }
 
+func TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength(t *testing.T) {
+	const (
+		short, long = 16, 512 << 10
+		rows        = 50_000
+		// The reader holds no symbol for a local name of more than 256 bytes.
+		// Reading a 512 KiB namespace name once for each of 50,000 names
+		// takes more than half a second. The allowance covers what a long
+		// name does cost: reading its declarations.
+		factor, allowance = 3, 300 * time.Millisecond
+	)
+	local := strings.Repeat("e", 257)
+	const (
+		rowElement   = `<xs:element name="row" type="t:row" minOccurs="0" maxOccurs="unbounded"/>`
+		laxAttribute = `<xs:complexType name="row"><xs:anyAttribute namespace="##any" processContents="lax"/></xs:complexType>`
+	)
+	tests := []struct {
+		name    string
+		content string
+		rowType string
+		row     string
+	}{
+		{name: "elements the schema declares", content: `<xs:element name="` + local + `" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>`, row: "<t:" + local + "/>"},
+		{name: "elements a lax wildcard admits", content: `<xs:any namespace="##any" processContents="lax" minOccurs="0" maxOccurs="unbounded"/>`, row: "<t:" + local + "/>"},
+		{name: "attributes the schema declares", content: rowElement, rowType: `<xs:complexType name="row"><xs:attribute name="` + local + `" type="xs:string"/></xs:complexType>`, row: "<t:row t:" + local + `="1"/>`},
+		{name: "attributes a lax wildcard admits", content: rowElement, rowType: laxAttribute, row: "<t:row t:" + local + `="1"/>`},
+	}
+	elapsed := func(t *testing.T, length int, content, rowType, row string) time.Duration {
+		t.Helper()
+		target := namespaceOfLength('t', length)
+		pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="`+target+`" targetNamespace="`+target+
+			`" elementFormDefault="qualified" attributeFormDefault="qualified"><xs:element name="root"><xs:complexType><xs:sequence>`+content+
+			`</xs:sequence></xs:complexType></xs:element>`+rowType+`</xs:schema>`))
+		document := `<root xmlns="` + target + `" xmlns:t="` + target + `">` + strings.Repeat(row, rows) + "</root>"
+		best := time.Duration(-1)
+		for range 3 {
+			start := time.Now()
+			err := pool.Validate(strings.NewReader(document), validate.Options{})
+			took := time.Since(start)
+			if err != nil {
+				t.Fatalf("Validate: %v", err)
+			}
+			if best < 0 || took < best {
+				best = took
+			}
+		}
+		return best
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			withShort := elapsed(t, short, test.content, test.rowType, test.row)
+			withLong := elapsed(t, long, test.content, test.rowType, test.row)
+			if withLong > factor*withShort+allowance {
+				t.Fatalf("%d rows took %v with a %d-byte namespace name and %v with a %d-byte one, want at most %d times as long plus %v",
+					rows, withLong, long, withShort, short, factor, allowance)
+			}
+			t.Logf("%d-byte name: %v, %d-byte name: %v", short, withShort, long, withLong)
+		})
+	}
+}
+
 func TestWildcardWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 	const (
 		short, long = 16, 512 << 10

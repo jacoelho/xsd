@@ -74,7 +74,9 @@ func (s *session) locatePendingStart(err error, mode elementMode) error {
 	if locationErr != nil {
 		return xsderrors.InternalInvariant("element-start diagnostic requires an admitted XML start", locationErr)
 	}
-	return xsderrors.WithLocation(s.doc.pathStringWithChild(location.Name, expandedInstancePath(mode, s.runtimeName(location.Name))), location.Line, location.Column, err)
+	namespace, local := s.reader.StartSymbols()
+	rn := s.rt.ResolveSymbols(namespace, local, location.Name.Space, location.Name.Local)
+	return xsderrors.WithLocation(s.doc.pathStringWithChild(location.Name, expandedInstancePath(mode, rn)), location.Line, location.Column, err)
 }
 
 // locateCurrent locates an unlocated diagnostic on the current document path

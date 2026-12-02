@@ -665,7 +665,10 @@ by that number, and a wildcard admits or refuses a name by it.
 `TestAttributeNameWorkDoesNotGrowWithNamespaceLength` and
 `TestWildcardWorkDoesNotGrowWithNamespaceLength` in `internal/validate`
 hold 100,000 elements, and 100,000 with two attributes, in 512 KiB
-namespaces to the time they take in 16-byte ones.
+namespaces to the time they take in 16-byte ones. A local name of more than
+256 bytes, which the reader keeps no number for, is looked up by its own
+text and its namespace still by number
+(`TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength`).
 
 The time to compile a default, fixed or enumeration value of QName or
 NOTATION items does not grow with the length of its namespace names for each

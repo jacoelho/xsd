@@ -1,15 +1,9 @@
 package validate
 
 import (
-	"encoding/xml"
-
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 )
-
-func (s *session) runtimeName(n xml.Name) schema.RuntimeName {
-	return s.rt.ResolveName(n.Space, n.Local)
-}
 
 func (s *session) simpleValueQNameResolver(input value.InputRequirements) value.Resolver {
 	if !input.NeedsQName {

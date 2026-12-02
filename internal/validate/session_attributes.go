@@ -1,8 +1,6 @@
 package validate
 
 import (
-	"encoding/xml"
-
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
@@ -63,7 +61,7 @@ func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSe
 		handled, err := s.validateReservedAttribute(attr, line, col)
 		if err != nil || handled {
 			if handled && set.RequiredSlots().Len() != 0 {
-				s.markIntrinsicAttributePresent(set, seen, attr.Name)
+				s.markIntrinsicAttributePresent(set, seen, attr)
 			}
 			return err
 		}
@@ -80,11 +78,12 @@ func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSe
 
 // Intrinsic XSI assessment bypasses declared value constraints, but physical
 // presence still satisfies required uses.
-func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, name xml.Name) {
-	if xsiAttributeOf(name) == notXSIAttribute {
+func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr) {
+	if xsiAttributeOf(attr.Name) == notXSIAttribute {
 		return
 	}
-	q, known := s.runtimeName(name).QName()
+	namespace, local := attr.Symbols()
+	q, known := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local).QName()
 	if !known {
 		return
 	}
@@ -136,7 +135,8 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 				continue
 			}
 		}
-		rn := s.runtimeName(a.Name)
+		namespace, local := a.Symbols()
+		rn := s.rt.ResolveSymbols(namespace, local, a.Name.Space, a.Name.Local)
 		if err := s.recoverAssessment(s.rejectUnassessedAttribute(rn, attributeValidation(ctx, simpleTypeAttributeMessage(rn)))); err != nil {
 			return err
 		}
@@ -422,7 +422,7 @@ func (s *session) applyDefaultAttributeValue(ctx startContext, use schema.Attrib
 }
 
 func (s *session) captureXSIAttributeIdentity(evaluation *xsiEvaluation, lexical string) error {
-	rn := s.runtimeName(evaluation.name)
+	rn := s.rt.ResolveName(evaluation.name.Space, evaluation.name.Local)
 	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
 	if err != nil {
 		return err
