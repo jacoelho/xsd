@@ -1,7 +1,7 @@
 #!/bin/sh
 # In-image entrypoint. Usage: run-all INSTANCE SCHEMA...; INSTANCE is "" for a schema-only run.
-# Runs each adapter in a fresh process and prints one tab-separated row per validator, with
-# paths relative to XSD_ORACLE_ROOT: the adapters print them as their provider reports them.
+# Runs each adapter in a fresh process and prints one tab-separated row per validator. An
+# adapter prints its message as its provider reports it; row.awk owns what a row holds of it.
 set -eu
 
 [ $# -ge 2 ] && [ -n "${XSD_ORACLE_ROOT:-}" ] && [ -n "${XSD_ORACLE_TIMEOUT:-}" ] || {
@@ -20,7 +20,7 @@ row() {
     elif [ "$rc" -ne 0 ] || [ -z "$out" ]; then
         out="?	error	exit $rc: $(tail -n 3 "$err" | tr '\n\t' '  ')"
     fi
-    printf '%s\t%s\n' "$key" "$out" | LC_ALL=C awk -f /opt/oracles/root-relative.awk
+    printf '%s\n' "$out" | LC_ALL=C awk -v key="$key" -f /opt/oracles/row.awk
 }
 
 printf 'oracle\tversion\tverdict\tmessage\n'
