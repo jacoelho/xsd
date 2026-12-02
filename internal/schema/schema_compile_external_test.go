@@ -1865,22 +1865,38 @@ func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
 	mustValidate(t, engine, `<local/>`)
 }
 
-func TestFileURIIncludeOpensTheLocalFileItsNormalFormNames(t *testing.T) {
+func TestIncludeOpensTheLocalFileItsNormalFormNames(t *testing.T) {
 	dir := t.TempDir()
-	rootPath := filepath.Join(dir, "root.xsd")
-	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="file://` + filepath.ToSlash(dir) + `/x%2Fy/../child.xsd"/><xs:element name="root" type="included"/></xs:schema>`
+	dirURI := "file://" + filepath.ToSlash(dir)
 	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="included"><xs:restriction base="xs:int"/></xs:simpleType></xs:schema>`
-	if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := schema.Compile(schema.Options{}, []source.Source{source.File(rootPath)})
-	if err != nil {
-		t.Fatalf("Compile() error = %v", err)
+	for _, tt := range []struct{ name, xmlBase, location string }{
+		{name: "file URI", location: dirURI + "/x%2Fy/../child.xsd"},
+		{name: "relative reference", location: "a%2Fb/../child.xsd"},
+		{name: "relative reference with an escaped NUL", location: "%00/../child.xsd"},
+		{name: "relative reference under a file URI base", xmlBase: dirURI + "/", location: "a%2Fb/../child.xsd"},
+		{name: "relative reference under a file URI base in another spelling", xmlBase: dirURI + "/x%2Fy/../", location: "a%2Fb/../child.xsd"},
+		{name: "relative reference under a relative base", xmlBase: "x%2Fy/../", location: "a%2Fb/../child.xsd"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rootPath := filepath.Join(dir, strings.ReplaceAll(tt.name, " ", "-")+".xsd")
+			base := ""
+			if tt.xmlBase != "" {
+				base = ` xml:base="` + tt.xmlBase + `"`
+			}
+			root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"` + base + `><xs:include schemaLocation="` + tt.location + `"/><xs:element name="root" type="included"/></xs:schema>`
+			if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := schema.Compile(schema.Options{}, []source.Source{source.File(rootPath)})
+			if err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+			mustValidate(t, engine, `<root>1</root>`)
+		})
 	}
-	mustValidate(t, engine, `<root>1</root>`)
 }
 
 func TestFileSourceResolvesFromRelativePathContainingColon(t *testing.T) {

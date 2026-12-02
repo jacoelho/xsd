@@ -3292,9 +3292,27 @@ acquisitions, as the oracle image has no network. .NET 10.0.14 rejects
 2.9.13 rejects `http://h:abc/x.xsd` as not a valid value of the `anyURI`
 type.
 
+A location beside a local file is such a reference when its path, once its
+dot segments are removed
+([I-058](#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
+keeps an escaped `/` or NUL: `a%2Fb.xsd` is one segment and not the path
+`a/b.xsd`. [RFC 2396 §3.3](https://www.rfc-editor.org/rfc/rfc2396#section-3.3)
+says "Within a path segment, the characters "/", ";", "=", and "?" are
+reserved", and [§2.2](https://www.rfc-editor.org/rfc/rfc2396#section-2.2)
+that "a character is reserved if the semantics of the URI changes if the
+character is replaced with its escaped US-ASCII encoding". Xerces-J 2.12.2,
+.NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13 decode the escape and load
+`a/b.xsd`. In `project/composition/include-location-escaped-separator-kept`
+that file declares the element of the including document again, so each of
+them rejects the schema. Loading a document for a hint is latitude the hint
+gives, as leaving it unavailable is, so their result is not a reading of the
+text and the [processor tie-break](#processor-tie-break) is not reached.
+
 Cases: `project/composition/import-location-invalid-port`,
-`project/composition/import-location-escaped-host` and
-`project/composition/import-xml-base-invalid-port` (schemas valid).
+`project/composition/import-location-escaped-host`,
+`project/composition/import-xml-base-invalid-port` and
+`project/composition/include-location-escaped-separator-kept` (schemas
+valid).
 
 ## I-054 — category escapes use Unicode 17.0.0, and `\d` and `\w` keep the characters the W3C suite pins
 
@@ -3552,6 +3570,16 @@ A network-path or absolute-path reference composes by steps 4, 5 and 7, which
 read no base path: `//example.test/a` against `urn:root` is
 `urn://example.test/a`.
 
+**Local files.** Beside a source named by a local path the built-in backend
+composes a reference as it does beside the file URI of that path, so a
+location names one file however the including document was named. Step 6
+reads the reference as it is spelled, in which a segment may be empty or hold
+an escape: step 6e removes every `<segment>/../` whose `<segment>` "is a
+complete path segment not equal to ".."". `a//../b.xsd` is therefore `a/b.xsd`, and `a%2Fb/../b.xsd` and `%00/../b.xsd` are `b.xsd`,
+a path that keeps no escaped `/` or NUL and names a file
+([I-053](#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)
+covers a path that keeps one).
+
 **Why these repairs.** Walking the
 [processor tie-break](#processor-tie-break):
 
@@ -3603,6 +3631,22 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   document. libxml2 applies it, keeps the base path under a query-only
   `xml:base` (with `xml:base="?v=2"` in scope an empty `schemaLocation`
   loads the file named `main.xsd?v=2`), and behaves as repair 5 says.
+
+- **Dot segments of a relative location.** For `a%2Fb/../b.xsd` Xerces-J
+  and .NET load `b.xsd`; libxml2 and xmlschema decode the escape before they
+  remove the dot segments and look for `a/b.xsd`, which their adapters
+  report blocked. For `%00/../b.xsd` Xerces-J, .NET and xmlschema load
+  `b.xsd`; libxml2 rejects the schema with "I/O error : Is a directory". For
+  `a//../b.xsd` Xerces-J and .NET load `a/b.xsd`; libxml2 and xmlschema
+  drop the empty segment first and load the sibling `b.xsd`, so they accept
+  a value only its type admits. Cases:
+  `project/composition/include-location-escaped-separator-removed`,
+  `project/composition/include-location-escaped-nul-removed` and
+  `project/composition/include-location-empty-segment-parent`.
+  `project/composition/include-xml-base-escaped-separator-removed` puts
+  such a location under an `xml:base` that holds an escaped `/` its own
+  parent segment removes; no processor measures it, as only libxml2 applies
+  the `xml:base` and it decodes the escape first.
 
 The corpus holds repair 5 where its harness can:
 `project/composition/xml-base-same-document/empty-base` and

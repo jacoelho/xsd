@@ -1,6 +1,7 @@
 package source
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -99,6 +100,81 @@ func TestAFileURINamesALocalFileByItsNormalForm(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAReferenceBesideALocalFileNamesAFileByItsNormalForm(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ name, base, reference, want string }{
+		{name: "escaped separator a parent segment removes", base: "/d/s/r.xsd", reference: "a%2Fb/../c.xsd", want: "/d/s/c.xsd"},
+		{name: "escaped NUL a parent segment removes", base: "/d/s/r.xsd", reference: "%00/../c.xsd", want: "/d/s/c.xsd"},
+		{name: "escaped separator the reference leaves through the base", base: "/d/s/r.xsd", reference: "%2Fx/../../c.xsd", want: "/d/c.xsd"},
+		{name: "escaped separator in a directory reference", base: "/d/s/r.xsd", reference: "a%2Fb/../sub/", want: "/d/s/sub"},
+		{name: "escaped separator that stays", base: "/d/s/r.xsd", reference: "a%2fb.xsd", want: ""},
+		{name: "escaped separator after the parent segment", base: "/d/s/r.xsd", reference: "a/../b%2Fc.xsd", want: ""},
+		{name: "parent segment after an empty segment", base: "/d/s/r.xsd", reference: "a//../c.xsd", want: "/d/s/a/c.xsd"},
+		{name: "empty segment a parent segment removes before another", base: "/d/s/r.xsd", reference: "a/..//../c.xsd", want: "/d/s/c.xsd"},
+		{name: "escaped parent segment", base: "/d/s/r.xsd", reference: "%2e%2E/c.xsd", want: "/d/c.xsd"},
+		{name: "escaped parent segment a parent segment removes", base: "/d/s/r.xsd", reference: "a/%2e%2e/../c.xsd", want: "/d/s/a/c.xsd"},
+		{name: "absolute path with an escaped separator a parent segment removes", base: "/d/s/r.xsd", reference: "/abs/a%2Fb/../c.xsd", want: "/abs/c.xsd"},
+		{name: "absolute path with a parent segment after an empty segment", base: "/d/s/r.xsd", reference: "/abs//../c.xsd", want: "/abs/c.xsd"},
+		{name: "local host", base: "/d/s/r.xsd", reference: "//LOCALHOST/abs/c.xsd", want: "/abs/c.xsd"},
+		{name: "no host", base: "/d/s/r.xsd", reference: "///abs/c.xsd", want: "/abs/c.xsd"},
+		{name: "another host", base: "/d/s/r.xsd", reference: "//remote/abs/c.xsd", want: ""},
+		{name: "query", base: "/d/s/r.xsd", reference: "c.xsd?q", want: ""},
+		{name: "relative base", base: "s/r.xsd", reference: "a%2Fb/../../../c.xsd", want: "../c.xsd"},
+		{name: "base without a directory", base: "r.xsd", reference: "a/..//c.xsd", want: "c.xsd"},
+		{name: "base without a directory under a directory reference", base: "r.xsd", reference: "a%2Fb/..", want: "."},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			source := Bytes(filepath.FromSlash(tt.base), nil)
+			resolution, err := source.ResolveFrom(source.ReferenceBase(), mustURIReference(t, tt.reference))
+			if want := filepath.FromSlash(tt.want); err != nil || resolution.Target() != want {
+				t.Errorf("ResolveFrom(%q) beside %q = target %q, %v; want %q", tt.reference, tt.base, resolution.Target(), err, want)
+			}
+		})
+	}
+}
+
+func TestAReferenceBesideALocalFileNamesWhatItNamesBesideTheFileURI(t *testing.T) {
+	t.Parallel()
+	for _, reference := range []string{
+		"", "c.xsd", "../c.xsd", "../../../c.xsd", "sub/", "sub/.", "..", ".", "a/..", "/abs/c.xsd", "///abs/c.xsd", "//localhost/abs/c.xsd",
+		"//remote/c.xsd", "//", "//h:abc/c.xsd", "?q", "c.xsd?q", "a b.xsd", "é.xsd", "%41.xsd", "a%25b.xsd", "./a:b", ".//c.xsd",
+		"a%2Fb", "a%2Fb/../c.xsd", "a%2Fb/..", "%00/../c.xsd", "%2Fx/../../c.xsd", "a//../c.xsd", "a/..//../c.xsd", "a/..//..//c",
+		"%2e%2e/c.xsd", "a/%2e%2e/../c.xsd", "../%2E%2e/c.xsd", "x/../%2e%2e/..", "/abs/a%2Fb/../c.xsd", "/abs//../c.xsd", "/..", "a/%2e/b",
+	} {
+		if err := localAndFileURITargetsDiffer(mustURIReference(t, reference)); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// localAndFileURITargetsDiffer returns an error when reference, unless it
+// has a scheme, names one document beside a local file and another beside
+// the file URI of that file: beside the URI its target is a local path or no
+// local file at all.
+func localAndFileURITargetsDiffer(reference uriref.Reference) error {
+	if reference.Parts().HasScheme {
+		return nil
+	}
+	rawReference := reference.Raw()
+	local, err := Bytes(filepath.FromSlash("/d/s/r.xsd"), nil).ResolveFrom(Bytes(filepath.FromSlash("/d/s/r.xsd"), nil).ReferenceBase(), reference)
+	if err != nil {
+		return fmt.Errorf("ResolveFrom(%q) beside a local file error = %w", rawReference, err)
+	}
+	uri, err := Bytes("file:///d/s/r.xsd", nil).ResolveFrom(Bytes("file:///d/s/r.xsd", nil).ReferenceBase(), reference)
+	if err != nil {
+		return fmt.Errorf("ResolveFrom(%q) beside a file URI error = %w", rawReference, err)
+	}
+	want := uri.Target()
+	if !isLocalName(want) {
+		want = ""
+	}
+	if local.Target() != want {
+		return fmt.Errorf("ResolveFrom(%q) = target %q beside /d/s/r.xsd and %q beside file:///d/s/r.xsd", rawReference, local.Target(), uri.Target())
+	}
+	return nil
 }
 
 func TestAReferenceInItsNormalFormIsItsIdentityWithoutAnAllocation(t *testing.T) {

@@ -216,7 +216,7 @@ func resolveFallbackBase(base ReferenceBase, reference uriref.Reference) (string
 	case builtinBase == "":
 		return "", nil
 	case isLocalName(builtinBase):
-		return resolveLocalReference(builtinBase, parts), nil
+		return resolveLocalReference(builtinBase, reference), nil
 	}
 	baseReference, err := uriref.Parse(builtinBase)
 	if err != nil {
@@ -586,17 +586,88 @@ func localResolverBase(path string, query resolverQuery) resolverBase {
 	}
 }
 
-// resolveLocalReference returns the local path that ref, the parts of a
-// reference without a scheme, names beside the local name base, or the empty
-// string when ref names no local path.
-func resolveLocalReference(base string, ref uriref.Parts) string {
-	if ref.HasQuery || ref.HasAuthority && (ref.Authority != "" || ref.Path == "") {
+// resolveLocalReference returns the local path that reference, which has no
+// scheme, names beside the local name base, or the empty string when it
+// names no local file. Beside a local file a reference is a file URI
+// reference and names what it names beside the file URI of base, so its
+// normal form decides and its spelling never does. With an authority or an
+// absolute path it is the file URI it spells (localFilePath). A relative
+// path is judged as the path uriref composes and uriIdentity normalizes: the
+// dot segments it spells are removed, then the ones its escapes spell. Only
+// the directory of base stays a local path, which a parent segment that
+// leaves the reference climbs.
+func resolveLocalReference(base string, reference uriref.Reference) string {
+	ref := reference.Parts()
+	var short [identityBufferBytes]byte
+	canonical := short[:0]
+	if size := reference.EscapedLen() + len("file:/"); size > len(short) {
+		canonical = make([]byte, 0, size)
+	}
+	if ref.HasAuthority || strings.HasPrefix(ref.Path, "/") {
+		canonical = append(canonical, "file:"...)
+		if ref.HasAuthority {
+			var representable bool
+			canonical = append(canonical, "//"...)
+			if canonical, representable = appendCanonicalAuthority(canonical, ref.Authority); !representable {
+				return ""
+			}
+		}
+		path := len(canonical)
+		canonical = appendCanonicalPath(canonical, ref.Path)
+		local, _ := localFilePath(canonical[:path], canonical[path:], ref)
+		return local
+	}
+	if ref.HasQuery {
 		return ""
 	}
-	if hasEncodedPathSeparator(ref.Path) {
+	canonical = append(canonical, '/')
+	composed, above := removeURLDotSegments(uriref.AppendEscaped(canonical, ref.Path))
+	normal, more := removeURLDotSegments(canonicalEscapes(composed))
+	local, ok := decodedLocalPath(normal)
+	if !ok {
 		return ""
 	}
-	return localEscapedReferenceUnder(localDirectory(base), ref.Path)
+	return localReferenceAbove(localDirectory(base), above+more, local[len("/"):], ref.Path)
+}
+
+// localReferenceAbove returns the canonical local path that path, a decoded
+// relative path in normal form, names under the directory above levels over
+// dir. It joins the start of spelled, the reference path, when that spells
+// the parent segments and path, and copies them otherwise.
+func localReferenceAbove(dir string, above int, path []byte, spelled string) string {
+	if above == 0 && len(path) == 0 {
+		return localReferenceUnder(dir, ".")
+	}
+	parents := above * len("../")
+	if len(path) == 0 && len(spelled) < parents {
+		// The last parent segment names its directory without a "/" too.
+		parents--
+	}
+	if normal := parents + len(path); len(spelled) >= normal && spellsParentSegments(spelled[:parents]) && spelled[parents:normal] == string(path) {
+		return localReferenceUnder(dir, spelled[:normal])
+	}
+	separator := separatorAfter(dir)
+	start := len(dir) + len(separator)
+	var joined strings.Builder
+	joined.Grow(start + parents + len(path))
+	joined.WriteString(dir)
+	joined.WriteString(separator)
+	for i := range parents {
+		joined.WriteByte("../"[i%len("../")])
+	}
+	joined.Write(path)
+	return canonicalJoinedReference(joined.String(), start)
+}
+
+// spellsParentSegments reports whether text is parent segments and nothing
+// else, the last with or without its "/".
+func spellsParentSegments(text string) bool {
+	for i := range len(text) {
+		if text[i] != "../"[i%len("../")] {
+			return false
+		}
+	}
+	return true
 }
 
 // localDirectory returns the text of name through its last separator, which
@@ -622,24 +693,6 @@ func localReferenceUnder(dir, ref string) string {
 	}
 	separator := separatorAfter(dir)
 	return canonicalJoinedReference(dir+separator+ref, len(dir)+len(separator))
-}
-
-// localEscapedReferenceUnder is localReferenceUnder for a ref whose escapes
-// spell the bytes of the path. It decodes ref into the string it joins.
-func localEscapedReferenceUnder(dir, ref string) string {
-	if strings.IndexByte(ref, '%') < 0 {
-		return localReferenceUnder(dir, ref)
-	}
-	if filepath.IsAbs(filepath.FromSlash(ref)) {
-		dir = ""
-	}
-	separator := separatorAfter(dir)
-	var joined strings.Builder
-	joined.Grow(len(dir) + len(separator) + len(ref))
-	joined.WriteString(dir)
-	joined.WriteString(separator)
-	writePercentDecoded(&joined, ref)
-	return canonicalJoinedReference(joined.String(), len(dir)+len(separator))
 }
 
 // separatorAfter returns the separator that joins a path to dir, which is
@@ -728,7 +781,8 @@ func appendCanonicalPath(dst []byte, path string) []byte {
 	if !strings.HasPrefix(path, "/") {
 		return dst
 	}
-	return dst[:start+len(removeURLDotSegments(dst[start:]))]
+	normal, _ := removeURLDotSegments(dst[start:])
+	return dst[:start+len(normal)]
 }
 
 // namesLocalHost reports whether prefix, the scheme and the authority of an
@@ -747,14 +801,31 @@ func namesLocalHost(prefix []byte) bool {
 // reference as spelled. A local file has the scheme file, no host but
 // localhost, no query or fragment, not even an empty one, and an absolute
 // path in which no escape spells a "/" or a NUL, which separate none of its
-// segments. It decodes path in place, without the empty segments a local
-// path does not have, and returns the path uri spells when that is the path.
+// segments (decodedLocalPath). It decodes path in place and returns the path
+// uri spells when that is the path.
 func localFilePath(prefix, path []byte, uri uriref.Parts) (string, bool) {
-	if !namesLocalHost(prefix) || uri.HasQuery || uri.HasFragment {
+	if !namesLocalHost(prefix) || uri.HasQuery || uri.HasFragment || !bytes.HasPrefix(path, []byte("/")) {
 		return "", false
 	}
-	if !bytes.HasPrefix(path, []byte("/")) || hasEncodedPathSeparator(path) {
+	local, ok := decodedLocalPath(path)
+	if !ok {
 		return "", false
+	}
+	name := uri.Path
+	if string(local) != name {
+		name = string(local)
+	}
+	return canonicalJoinedReference(name, 0), true
+}
+
+// decodedLocalPath decodes path, a path in normal form, in place into the
+// local path it spells, without the empty segments a local path does not
+// have. It reports false for a path that spells no local path: one in which
+// an escape spells a "/" or a NUL. It is the one place that refuses a path
+// for what an escape spells, so only what the normal form keeps is judged.
+func decodedLocalPath(path []byte) ([]byte, bool) {
+	if hasEncodedPathSeparator(path) {
+		return nil, false
 	}
 	local := path[:0]
 	for i := 0; i < len(path); i++ {
@@ -768,11 +839,7 @@ func localFilePath(prefix, path []byte, uri uriref.Parts) (string, bool) {
 		}
 		local = append(local, b)
 	}
-	name := uri.Path
-	if string(local) != name {
-		name = string(local)
-	}
-	return canonicalJoinedReference(name, 0), true
+	return local, true
 }
 
 // appendCanonicalAuthority appends authority with its user information
@@ -837,16 +904,18 @@ func canonicalizeHost(host []byte) bool {
 
 // removeURLDotSegments applies RFC 3986 path resolution to path in place
 // without collapsing empty segments, which remain identity-significant for
-// hierarchical URIs. It costs time in proportion to the bytes of path, not to
-// its segments, and no memory: it holds the segments that remain as the text
-// they spell at the start of path, joined by "/", so removing the last of
-// them truncates that text at its last "/".
-func removeURLDotSegments(path []byte) []byte {
+// hierarchical URIs. It also returns how many parent segments had no segment
+// to remove, which RFC 3986 drops. It costs time in proportion to the bytes
+// of path, not to its segments, and no memory: it holds the segments that
+// remain as the text they spell at the start of path, joined by "/", so
+// removing the last of them truncates that text at its last "/".
+func removeURLDotSegments(path []byte) (kept []byte, above int) {
 	first := uriref.IndexDotSegment(path)
 	if first < 0 {
-		return path
+		return path, 0
 	}
-	kept, segments := path[:0], 0
+	segments := 0
+	kept = path[:0]
 	if first > 0 {
 		// The segments before the first dot segment stay where they are.
 		kept = path[:first-1]
@@ -869,12 +938,14 @@ func removeURLDotSegments(path []byte) []byte {
 		case segments > 1 || len(kept) > 0:
 			kept = kept[:max(bytes.LastIndexByte(kept, '/'), 0)]
 			segments--
+		default:
+			above++
 		}
 	}
 	if endsInDotSegment {
 		kept = appendURLSegment(kept, segments, nil)
 	}
-	return kept
+	return kept, above
 }
 
 // appendURLSegment appends segment, which may be a later part of the array
@@ -893,9 +964,14 @@ func appendURLSegment(kept []byte, segments int, segment []byte) []byte {
 func appendCanonicalComponent(dst []byte, component string) []byte {
 	start := len(dst)
 	dst = uriref.AppendEscaped(dst, component)
-	escaped := dst[start:]
+	return dst[:start+len(canonicalEscapes(dst[start:]))]
+}
+
+// canonicalEscapes rewrites escaped, XLink-escaped text, in place with each
+// escape in upper case or, when it spells an unreserved character, decoded.
+func canonicalEscapes(escaped []byte) []byte {
 	if bytes.IndexByte(escaped, '%') < 0 {
-		return dst
+		return escaped
 	}
 	canonical := escaped[:0]
 	for i := 0; i < len(escaped); i++ {
@@ -911,7 +987,7 @@ func appendCanonicalComponent(dst []byte, component string) []byte {
 		}
 		canonical = append(canonical, '%', upperHex[value>>4], upperHex[value&0xf])
 	}
-	return dst[:start+len(canonical)]
+	return canonical
 }
 
 const upperHex = "0123456789ABCDEF"
@@ -951,7 +1027,7 @@ func appendLowerASCII(dst []byte, text string) []byte {
 // hasEncodedPathSeparator reports whether path, a part of a Reference, spells
 // a "/" or a NUL that separates none of its segments: as an escape or, for a
 // NUL, as itself.
-func hasEncodedPathSeparator[T string | []byte](path T) bool {
+func hasEncodedPathSeparator(path []byte) bool {
 	for i := 0; i < len(path); i++ {
 		switch path[i] {
 		case 0:
@@ -964,19 +1040,6 @@ func hasEncodedPathSeparator[T string | []byte](path T) bool {
 		}
 	}
 	return false
-}
-
-// writePercentDecoded writes text, a part of a Reference, with each escape
-// replaced by the byte it spells.
-func writePercentDecoded(dst *strings.Builder, text string) {
-	for i := 0; i < len(text); i++ {
-		if text[i] != '%' {
-			dst.WriteByte(text[i])
-			continue
-		}
-		dst.WriteByte(hexValue(text[i+1])<<4 | hexValue(text[i+2]))
-		i += 2
-	}
 }
 
 func canonicalLocalPath(name string) string {

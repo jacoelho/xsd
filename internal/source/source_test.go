@@ -1386,7 +1386,7 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 	}
 }
 
-func TestALocalReferenceNamesThePathFilepathJoinNames(t *testing.T) {
+func TestALocalReferenceNamesItsNormalFormUnderTheDirectoryOfItsBase(t *testing.T) {
 	t.Parallel()
 	segments := []string{"a", "b", ".", "..", ""}
 	paths := slices.Clone(segments)
@@ -1409,9 +1409,10 @@ func TestALocalReferenceNamesThePathFilepathJoinNames(t *testing.T) {
 			if reference == "" || strings.HasPrefix(reference, "//") {
 				continue
 			}
-			want := filepath.Clean(reference)
+			normal, above := segmentListURLDotSegmentRemoval("/" + strings.TrimPrefix(reference, "/"))
+			want := filepath.Clean(normal)
 			if !filepath.IsAbs(reference) {
-				want = filepath.Join(filepath.Dir(base), reference)
+				want = filepath.Join(filepath.Dir(base), strings.Repeat("../", above)+normal)
 			}
 			resolution, err := source.ResolveFrom(source.ReferenceBase(), mustURIReference(t, reference))
 			if err != nil || resolution.Target() != want {
@@ -1562,15 +1563,15 @@ func TestRemoveURLDotSegmentsPreservesEmptySegments(t *testing.T) {
 		"/a//b/..": "/a//",
 		"///..":    "//",
 	} {
-		if got := string(removeURLDotSegments([]byte(in))); got != want {
-			t.Errorf("removeURLDotSegments(%q) = %q, want %q", in, got, want)
+		if got, above := removeURLDotSegments([]byte(in)); string(got) != want || above != 0 {
+			t.Errorf("removeURLDotSegments(%q) = %q above %d parent segments, want %q above none", in, got, above, want)
 		}
 	}
 }
 
 // segmentListURLDotSegmentRemoval is the rule removeURLDotSegments implements,
 // stated over the list of segments.
-func segmentListURLDotSegmentRemoval(escaped string) string {
+func segmentListURLDotSegmentRemoval(escaped string) (path string, above int) {
 	segments := strings.Split(escaped, "/")
 	var kept []string
 	for _, segment := range segments {
@@ -1579,6 +1580,8 @@ func segmentListURLDotSegmentRemoval(escaped string) string {
 		case "..":
 			if len(kept) > 1 || len(kept) == 1 && kept[0] != "" {
 				kept = kept[:len(kept)-1]
+			} else {
+				above++
 			}
 		default:
 			kept = append(kept, segment)
@@ -1587,7 +1590,7 @@ func segmentListURLDotSegmentRemoval(escaped string) string {
 	if last := segments[len(segments)-1]; last == "." || last == ".." {
 		kept = append(kept, "")
 	}
-	return strings.Join(kept, "/")
+	return strings.Join(kept, "/"), above
 }
 
 // absoluteSegmentPaths returns every absolute path of one to maxSegments
@@ -1612,8 +1615,9 @@ func TestRemoveURLDotSegmentsAgreesWithTheSegmentListRule(t *testing.T) {
 	t.Parallel()
 	for _, absolute := range absoluteSegmentPaths([]string{"", ".", "..", "a", "..."}, 7) {
 		for _, path := range []string{absolute, absolute[1:]} {
-			if got, want := string(removeURLDotSegments([]byte(path))), segmentListURLDotSegmentRemoval(path); got != want {
-				t.Fatalf("removeURLDotSegments(%q) = %q, want %q", path, got, want)
+			got, above := removeURLDotSegments([]byte(path))
+			if want, wantAbove := segmentListURLDotSegmentRemoval(path); string(got) != want || above != wantAbove {
+				t.Fatalf("removeURLDotSegments(%q) = %q above %d parent segments, want %q above %d", path, got, above, want, wantAbove)
 			}
 		}
 	}
@@ -1896,7 +1900,8 @@ func TestResolveFromFileBaseProjectsAdmittedReferences(t *testing.T) {
 func FuzzResolveFromAdmittedReferences(f *testing.F) {
 	for _, reference := range []string{
 		"http://h:abc/x.xsd", "http://a%41b/x.xsd", "http://h:abc/", "b.xsd", "../c.xsd", "?q", "file:///x.xsd",
-		"file:///tmp/a%2Fb/../c.xsd", "file://localhost/tmp/%00/../c.xsd", "%2E%2E/c.xsd",
+		"file:///tmp/a%2Fb/../c.xsd", "file://localhost/tmp/%00/../c.xsd", "%2E%2E/c.xsd", "a%2Fb/../c.xsd", "a//../c.xsd",
+		"a/%2e%2e/../c.xsd", "//localhost/abs/c.xsd", "/abs/a%2Fb/../c.xsd",
 	} {
 		f.Add("a/b.xsd", reference)
 		f.Add("http://h/a/b.xsd", reference)
@@ -1921,6 +1926,9 @@ func FuzzResolveFromAdmittedReferences(f *testing.F) {
 		}
 		if target := resolution.Target(); target != "" && Key(target) != target {
 			t.Fatalf("ResolveFrom(%q, %q) = target %q, whose key is %q", rawBase, rawReference, target, Key(target))
+		}
+		if err := localAndFileURITargetsDiffer(reference); err != nil {
+			t.Fatal(err)
 		}
 		for _, name := range []string{rawBase, rawReference} {
 			if key := Key(name); Key(key) != key {

@@ -194,10 +194,13 @@ owns no XSD vocabulary or graph policy.
   reference, whatever path segments those bytes spell, so this module composes
   only on request and keeps no base, and neither it nor `uriref` lists the
   segments of a path: each writes its result once, into the buffer it removes
-  the dot segments in (`removeURLDotSegments`, `appendMergedPath`), and a
-  local path is joined and decoded into one string that the path cleaner of
-  the standard library copies only when it changes it
-  (`localReferenceUnder`).
+  the dot segments in (`removeURLDotSegments`, `appendMergedPath`). A
+  reference beside a local file is put in normal form in such a buffer, which
+  is on the stack up to 4 KiB of escaped text, and joined to its directory
+  as one string that the path cleaner of the standard library copies only
+  when it changes it (`resolveLocalReference`, `localReferenceUnder`); the
+  join reads the reference as spelled when that is its normal form, and
+  copies nothing then beside a file without a directory.
   `ReferenceBase.CompositionBytes` is the size of a base and a reference in
   the resolver spelling and again in the built-in one, as XLink escaping
   lengthens it, which the schema loader charges to its reference text budget
@@ -247,7 +250,21 @@ owns no XSD vocabulary or graph policy.
   normal form. The normal form decides it and the spelling never does, so
   `file:///d/x%2Fy/../b.xsd` is `/d/b.xsd`, the file an include of it opens
   (`TestAFileURINamesALocalFileByItsNormalForm`,
-  `TestFileURIIncludeOpensTheLocalFileItsNormalFormNames`).
+  `TestIncludeOpensTheLocalFileItsNormalFormNames`).
+- A reference without a scheme beside a local file is a file URI reference
+  and names what it names beside the file URI of that file
+  (`resolveLocalReference`): with an authority or an absolute path it is
+  the file URI it spells, and a relative path is the path `uriref` composes
+  in the normal form `uriIdentity` gives it, so the dot segments it spells
+  are removed before the ones its escapes spell, and a parent segment removes
+  an empty segment or one that holds an escaped `/`. Only the directory of
+  the file stays a local path, which a parent segment that leaves the
+  reference climbs as the path cleaner of the standard library does.
+  `decodedLocalPath` is the one place that refuses a path for an escaped
+  `/` or NUL, and it reads only a normal form
+  (`TestAReferenceBesideALocalFileNamesAFileByItsNormalForm`;
+  `FuzzResolveFromAdmittedReferences` compares each reference it generates
+  beside a path and beside the file URI of that path).
 
 ### `internal/uriref`
 
@@ -2041,6 +2058,17 @@ condition on a job or step and no path filter on a trigger.
   `file:///a//../b` is `/b`, was rejected for the same reason: it projects a
   file URI before its normal form, in which the empty segment is the segment
   removed and the file is `/a/b`.
+- A rule of its own for a reference beside a local file, which refused an
+  escaped `/` or NUL in the spelling of the reference and left the dot
+  segments to the path cleaner, was rejected: `a%2Fb/../b.xsd` and
+  `a//../b.xsd` named one file beside `file:///d/r.xsd` and another, or
+  none, beside `/d/r.xsd`, and a base that became a local path moved every
+  reference under it from one rule to the other. Composing with `uriref`
+  against the file URI of the local name was rejected: a relative name has
+  none, and every local include would allocate the composed reference.
+  Skipping the normal form for a spelling without an escape or an empty
+  segment was rejected: it is a second place that decides from the spelling,
+  for the 4 KiB of stack the normal form is written in.
 - Canonicalizing identities through `net/url` was rejected: it escapes and
   unescapes a URL on each of its passes, so a composition allocated up to 72
   bytes for each byte the reference text budget charged, 5.4 GiB for a 310 KB

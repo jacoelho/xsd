@@ -79,8 +79,10 @@ bytes more, the base or identity it returns included. It writes a spelling at
 most four times: a local path joined, in the buffer its dot segments are
 removed in, as the copy of that buffer, and as the copy that gains the
 separator of a directory; a URI composed in a buffer and copied, then
-canonicalized in a buffer and copied. The Go allocator rounds each of those
-requests up by at most a quarter.
+canonicalized in a buffer and copied. A reference beside a local path is
+first put in normal form, in a buffer that is allocated only above 4 KiB of
+escaped text, which the charge counts beside the reference as it is spelled.
+The Go allocator rounds each of those requests up by at most a quarter.
 `TestACompositionAllocatesInProportionToItsCharge` in `internal/source` holds
 that bound for bases and references that fill each URI component or a local
 path with 1,100 bytes to 256 KiB.

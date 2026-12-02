@@ -1,0 +1,1 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="a//../b.xsd"/><xs:element name="r" type="t"/></xs:schema>

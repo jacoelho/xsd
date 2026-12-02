@@ -2801,6 +2801,363 @@
       ]
     },
     {
+      "id": "project/composition/include-location-escaped-separator-removed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-escaped-separator-removed/schema.xsd",
+        "description": "A relative schemaLocation names a file by the path left once its dot segments are removed: a%2Fb/../b.xsd loads the sibling b.xsd, the escaped \"/\" being in the segment the parent segment removes.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-escaped-separator-removed/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-escaped-separator-removed/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-location-escaped-separator-removed/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-escaped-separator-removed/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-separator-removed/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-separator-removed/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-separator-removed/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/include-location-escaped-nul-removed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-escaped-nul-removed/schema.xsd",
+        "description": "A relative schemaLocation names a file by the path left once its dot segments are removed: %00/../b.xsd loads the sibling b.xsd, the escaped NUL being the segment the parent segment removes.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-escaped-nul-removed/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-058"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-escaped-nul-removed/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-location-escaped-nul-removed/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-escaped-nul-removed/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-nul-removed/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-nul-removed/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-nul-removed/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/include-xml-base-escaped-separator-removed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-xml-base-escaped-separator-removed/schema.xsd",
+        "description": "A relative xml:base and the schemaLocation composed with it name a file by the path left once their dot segments are removed: under x%2Fy/../sub/, a%2Fb/../b.xsd loads sub/b.xsd.",
+        "specification": [
+          "https://www.w3.org/TR/2001/REC-xmlbase-20010627/",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-xml-base-escaped-separator-removed/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-xml-base-escaped-separator-removed/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-xml-base-escaped-separator-removed/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-xml-base-escaped-separator-removed/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-xml-base-escaped-separator-removed/sub/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-xml-base-escaped-separator-removed/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-xml-base-escaped-separator-removed/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/include-location-empty-segment-parent",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-empty-segment-parent/schema.xsd",
+        "description": "A parent segment removes the segment before it, which may be empty: a//../b.xsd loads a/b.xsd, whose type rejects 9, and not the sibling b.xsd, whose type accepts it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-empty-segment-parent/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-empty-segment-parent/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-location-empty-segment-parent/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-058"
+            },
+            "xmlschema": {
+              "record": "I-058"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-empty-segment-parent/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-empty-segment-parent/a/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-empty-segment-parent/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-empty-segment-parent/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-location-empty-segment-parent/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/include-location-escaped-separator-kept",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-escaped-separator-kept/schema.xsd",
+        "description": "A schemaLocation whose normal form keeps an escaped \"/\" names no local file: a%2Fb.xsd is an unavailable hint and does not load a/b.xsd, which declares the element of the including document again.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-escaped-separator-kept/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint",
+          "clause": "I-053: a reference the built-in backend cannot represent is an unavailable hint"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-053"
+          },
+          "libxml2": {
+            "record": "I-053"
+          },
+          "xerces": {
+            "record": "I-053"
+          },
+          "xmlschema": {
+            "record": "I-053"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-escaped-separator-kept/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "cvc-elt in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-escaped-separator-kept/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-separator-kept/a/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-separator-kept/valid.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/composition/reference-violation-with-later-parse-violation-chameleon-explicit-root",
       "expectedSource": "project",
       "source": {
