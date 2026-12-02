@@ -375,7 +375,8 @@ func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Referenc
 
 // ReadResult reports a bounded source acquisition. Bytes and Digest describe
 // the raw source bytes consumed, including a first byte beyond maxBytes when
-// a streamed source exceeds the limit. An in-memory source longer than
+// a streamed source exceeds the limit, the only case in which Bytes exceeds
+// maxBytes. An in-memory source longer than
 // maxBytes is refused unread: LimitExceeded is set and Bytes is zero.
 // Together Bytes and Digest are the content identity callers
 // compare across reopenings; equality relies on SHA-256 collision resistance,

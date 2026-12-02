@@ -398,14 +398,20 @@ func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string
 
 // acquireSource is the loader's only opening of a source. It opens the source
 // of request under the bytes the load may still read, gives the input to read,
-// finishes it and admits the result, which reports whether a referenced source
-// is missing. An error of read abandons the source unread, joined with its
-// close error. The input is ended on every exit, a panic of the source's
-// reader included, so an opened source is closed once whatever ends the read.
+// finishes it and charges the result against MaxSchemaTotalBytes, reporting
+// whether a referenced source is missing. An error of read abandons the source
+// unread, joined with its close error. The input is ended on every exit, a
+// panic of the source's reader included, so an opened source is closed once
+// whatever ends the read.
+//
+// A source that crosses its bound names the limit the bound came from: the
+// total when the remaining total was the bound, the per-source limit
+// otherwise. The source's own open, read and close failures are joined to
+// either.
 func (l *schemaSetLoader) acquireSource(request schemaSourceRequest, read func(*source.Input) error) (result source.ReadResult, missing bool, err error) {
 	remaining := l.limits.MaxSchemaTotalBytes - l.totalBytes
-	readLimit := min(l.limits.MaxSchemaSourceBytes, remaining)
-	input, result := request.source.OpenInput(readLimit)
+	bound := min(l.limits.MaxSchemaSourceBytes, remaining)
+	input, result := request.source.OpenInput(bound)
 	if input != nil {
 		// Discard closes nothing after Finish, so it reports a close error
 		// only for a source that an error of read or a panic left unfinished.
@@ -415,25 +421,19 @@ func (l *schemaSetLoader) acquireSource(request schemaSourceRequest, read func(*
 		}
 		result = input.Finish()
 	}
-	missing, err = l.admitSourceResult(request, result, readLimit, remaining)
-	return result, missing, err
-}
-
-// admitSourceResult charges an acquisition against MaxSchemaTotalBytes and
-// names the byte limit it crossed: the total when the remaining total was the
-// bound the source was read under, the per-source limit otherwise. The
-// source's own open, read and close failures are joined to either.
-func (l *schemaSetLoader) admitSourceResult(request schemaSourceRequest, result source.ReadResult, readLimit, remaining int64) (bool, error) {
-	if result.Bytes > remaining || result.LimitExceeded && readLimit == remaining {
-		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema sources exceed MaxSchemaTotalBytes", nil))
-		return false, withAcquireCause(limitErr, result.Err)
+	if result.LimitExceeded {
+		var message string
+		if bound == remaining {
+			message = "schema sources exceed MaxSchemaTotalBytes"
+		} else {
+			message = "schema source " + diagnostictext.Quote(request.source.Name()) + " exceeds MaxSchemaSourceBytes"
+		}
+		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, message, nil))
+		return result, false, withAcquireCause(limitErr, result.Err)
 	}
 	l.totalBytes += result.Bytes
-	if result.LimitExceeded {
-		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema source "+diagnostictext.Quote(request.source.Name())+" exceeds MaxSchemaSourceBytes", nil))
-		return false, withAcquireCause(limitErr, result.Err)
-	}
-	return classifySchemaAcquireResult(request, result)
+	missing, err = classifySchemaAcquireResult(request, result)
+	return result, missing, err
 }
 
 func withAcquireCause(limitErr, cause error) error {
