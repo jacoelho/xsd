@@ -2548,6 +2548,13 @@ graph preserves these ownership rules:
   validator's reader accepted under tighter limits, so the one failure a user
   can cause there is the output limit, which has no position. A format action
   on text that was not validated first would need the position.
+- Resuming indentation at `xml:space="default"` inside a preserved element
+  was rejected: it needs a third layout state (inline by preservation, which a
+  descendant could reset, beside inline by content, which none can) for an
+  attribute value no consumer has asked the formatter to honour, and writing a
+  subtree as it was read is always correct. Analysis reads only whether a
+  start tag itself says `xml:space="preserve"`; the renderer alone passes
+  inline layout down to descendants.
 
 ### Public API, Browser And Tooling
 

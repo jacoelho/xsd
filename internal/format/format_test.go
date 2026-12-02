@@ -322,6 +322,50 @@ func TestFormatXMLPreservesXMLSpace(t *testing.T) {
 	}
 }
 
+func TestFormatXMLKeepsAPreservedSubtreeWhateverXMLSpaceItsDescendantsSay(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "default on a descendant",
+			input: `<r><x xml:space="preserve"><a xml:space="default"><b/><c/></a></x><y><b/></y></r>`,
+			want: "<r>\n" +
+				"  <x xml:space=\"preserve\"><a xml:space=\"default\"><b></b><c></c></a></x>\n" +
+				"  <y>\n" +
+				"    <b></b>\n" +
+				"  </y>\n" +
+				"</r>",
+		},
+		{
+			name:  "line breaks under default on a descendant",
+			input: "<r><x xml:space=\"preserve\"><a xml:space=\"default\">\n<b/>\n<c/>\n</a></x><y><b/></y></r>",
+			want: "<r>\n" +
+				"  <x xml:space=\"preserve\"><a xml:space=\"default\">&#xA;<b></b>&#xA;<c></c>&#xA;</a></x>\n" +
+				"  <y>\n" +
+				"    <b></b>\n" +
+				"  </y>\n" +
+				"</r>",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var out strings.Builder
+			if err := XMLWithOptions(&out, tt.input, Options{}); err != nil {
+				t.Fatalf("XMLWithOptions() error = %v", err)
+			}
+			if out.String() != tt.want {
+				t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), tt.want)
+			}
+		})
+	}
+}
+
 func TestFormatXMLUsesLexicalXMLSpaceBeforeNamespaceAdmission(t *testing.T) {
 	var out strings.Builder
 	err := XMLWithOptions(&out, "<root xml:space=\"preserve\">\n  <a/>\n</root>", Options{})

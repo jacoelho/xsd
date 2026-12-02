@@ -50,10 +50,12 @@ type Options struct {
 // layout frames. The tape retains offsets and layout directives, while payloads
 // remain in the caller-owned input string; no generic XML tree or decoded
 // document representation is retained. Malformed input therefore writes
-// nothing. A nil result means the complete document was written; on a writer
-// failure or output limit, w may hold partial output. A writer failure is
-// returned as the writer returned it, or as [io.ErrShortWrite] for an
-// incomplete write. The text of any other failure is the whole report: it
+// nothing. An element whose start tag says xml:space="preserve" is written
+// with no whitespace added to or removed from its content, whatever xml:space
+// its descendants say. A nil result means the complete document was written;
+// on a writer failure or output limit, w may hold partial output. A writer
+// failure is returned as the writer returned it, or as [io.ErrShortWrite] for
+// an incomplete write. The text of any other failure is the whole report: it
 // has no classification and no input position.
 func XMLWithOptions(w io.Writer, input string, opts Options) error {
 	limits, err := normalizeFormatOptions(opts)
@@ -317,11 +319,7 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 }
 
 func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
-	inherited := xmlSpaceDefault
-	if len(a.stack) != 0 {
-		inherited = a.stack[len(a.stack)-1].preserve
-	}
-	preserve, err := a.xmlSpacePreserve(tok.Start.Attr, inherited)
+	preserve, err := a.xmlSpacePreserve(tok.Start.Attr)
 	if err != nil {
 		return err
 	}
@@ -500,9 +498,10 @@ func (f analysisFrame) inline() bool {
 	return !f.hasElement && f.hasNonElementLayout
 }
 
-const xmlSpaceDefault = false
-
-func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr, inherited bool) (bool, error) {
+// xmlSpacePreserve reports whether the start tag itself says
+// xml:space="preserve". Descendants inherit the layout through renderStart,
+// which alone decides what a parent passes down.
+func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr) (bool, error) {
 	for i := range attrs {
 		attr := &attrs[i]
 		if !xmlstream.IsLexicalXMLSpaceName(attr.Name) {
@@ -512,14 +511,9 @@ func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr, inherited bool
 		if err != nil {
 			return false, a.readerError(err)
 		}
-		switch value {
-		case vocab.XMLValuePreserve:
-			return true, nil
-		case vocab.XMLValueDefault:
-			return false, nil
-		}
+		return value == vocab.XMLValuePreserve, nil
 	}
-	return inherited, nil
+	return false, nil
 }
 
 func hasXMLLineBreak(data []byte) bool {
