@@ -322,13 +322,34 @@ func (n *nameTable) Format(q QName) string {
 // substrings of attribute values and XPath expressions, and the table outlives
 // them, so storing the substring would retain the whole source string for the
 // life of the engine. A name the table already holds is found without copying.
+//
+// Finding a namespace reads its name. A schema can name one long namespace
+// any number of times, and only a charge bounds that work, so an interner
+// with a work budget first charges it one step for each
+// namespaceNameBytesPerStep bytes of the namespace name. An interner without
+// one interns a fixed set of names.
 type nameInterner struct {
 	table *nameTable
+	work  *workBudget
 }
 
-// newNameInterner returns an interner that writes to table.
+// namespaceNameBytesPerStep is how much of a namespace name one step of the
+// compiler's dependency work pays for each time the compiler looks the name
+// up.
+const namespaceNameBytesPerStep = 4 << 10
+
+// newNameInterner returns an interner that writes to table and charges
+// nothing.
 func newNameInterner(table *nameTable) nameInterner {
 	return nameInterner{table: table}
+}
+
+// chargeNamespaceLookup charges one lookup of the namespace name uri.
+func (n nameInterner) chargeNamespaceLookup(uri string) error {
+	if n.work == nil {
+		return nil
+	}
+	return n.work.spend(len(uri) / namespaceNameBytesPerStep)
 }
 
 // own returns the string the table stores for a name it does not hold yet.
@@ -341,6 +362,9 @@ func (n nameInterner) own(name string) string {
 
 // InternNamespace interns uri and returns its namespace ID.
 func (n nameInterner) InternNamespace(uri string) (namespaceID, error) {
+	if err := n.chargeNamespaceLookup(uri); err != nil {
+		return 0, err
+	}
 	table := n.table
 	if id, ok := table.nsIndex[uri]; ok {
 		return id, nil
@@ -360,6 +384,9 @@ func (n nameInterner) InternNamespace(uri string) (namespaceID, error) {
 
 // InternQName interns ns and local and returns the corresponding QName.
 func (n nameInterner) InternQName(ns, local string) (QName, error) {
+	if err := n.chargeNamespaceLookup(ns); err != nil {
+		return QName{}, err
+	}
 	table := n.table
 	nsID, nsOK := table.nsIndex[ns]
 	localID, localOK := table.localIndex[local]

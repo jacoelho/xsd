@@ -230,7 +230,7 @@ func (c *compiler) identityPaths(n *schemaNode, syntax identityConstraintSyntax)
 		return identityConstraintPaths{}, err
 	}
 	paths := identityConstraintPaths{fields: make([]identityField, len(syntax.fields))}
-	if paths.selector, err = selector.selectorPaths(&c.rt.Names); err != nil {
+	if paths.selector, err = selector.selectorPaths(c.rt.nameInterner()); err != nil {
 		return identityConstraintPaths{}, withSchemaCompileLocation(syntax.selector, err)
 	}
 	for i, node := range syntax.fields {
@@ -238,7 +238,7 @@ func (c *compiler) identityPaths(n *schemaNode, syntax identityConstraintSyntax)
 		if err != nil {
 			return identityConstraintPaths{}, err
 		}
-		if paths.fields[i].Paths, err = field.fieldPaths(&c.rt.Names); err != nil {
+		if paths.fields[i].Paths, err = field.fieldPaths(c.rt.nameInterner()); err != nil {
 			return identityConstraintPaths{}, withSchemaCompileLocation(node, err)
 		}
 	}

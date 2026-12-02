@@ -317,7 +317,7 @@ func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
 	if err != nil {
 		return nil, err
 	}
-	return syntax.selectorPaths(&f.names)
+	return syntax.selectorPaths(newNameInterner(&f.names))
 }
 
 func (f *identityXPathFixture) field(xpath string) ([]identityFieldPath, error) {
@@ -325,7 +325,7 @@ func (f *identityXPathFixture) field(xpath string) ([]identityFieldPath, error) 
 	if err != nil {
 		return nil, err
 	}
-	return syntax.fieldPaths(&f.names)
+	return syntax.fieldPaths(newNameInterner(&f.names))
 }
 
 func (f *identityXPathFixture) qname(t *testing.T, ns, local string) QName {
@@ -381,15 +381,15 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 				t.Fatal(err)
 			}
 		}
-		selectorPaths, err := selector.XPath.selectorPaths(&names)
+		selectorPaths, err := selector.XPath.selectorPaths(newNameInterner(&names))
 		if err != nil {
 			t.Fatalf("selectorPaths() error = %v", err)
 		}
-		codePaths, err := code.XPath.fieldPaths(&names)
+		codePaths, err := code.XPath.fieldPaths(newNameInterner(&names))
 		if err != nil {
 			t.Fatalf("fieldPaths() error = %v", err)
 		}
-		wildcardPaths, err := wildcard.XPath.fieldPaths(&names)
+		wildcardPaths, err := wildcard.XPath.fieldPaths(newNameInterner(&names))
 		if err != nil {
 			t.Fatalf("fieldPaths() error = %v", err)
 		}

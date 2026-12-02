@@ -168,7 +168,7 @@ func (l *literalNames) resolve(lexical string) (value.ExpandedName, bool) {
 	}
 	symbol := &l.declaredNamespaces(l.node.doc)[namespace.declaration-1]
 	if *symbol == 0 {
-		id, err := newNameInterner(&l.build.Names).InternNamespace(namespace.uri)
+		id, err := l.build.nameInterner().InternNamespace(namespace.uri)
 		if err != nil {
 			l.err = err
 			return value.ExpandedName{}, false

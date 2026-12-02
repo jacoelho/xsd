@@ -21,7 +21,8 @@ type workBudget struct {
 // sealing. Dependency work also covers
 // records appended to or retained by compiled components: content-model
 // particles and models, compiled content-model tables, attribute-use sets and
-// wildcard namespaces. fixedValueConstraintEqual charges the comparison of two
+// wildcard namespaces, and each lookup of a namespace name (nameInterner).
+// fixedValueConstraintEqual charges the comparison of two
 // fixed values to the budget of the rule that compares them: dependency work
 // for attribute uses, content-model work for element declarations.
 // Pattern-analysis work is the steps xsdregex spends

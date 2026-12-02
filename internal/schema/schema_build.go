@@ -54,8 +54,15 @@ func sortedBuildQNames[T any](rt *schemaBuild, values map[QName]T) []QName {
 	return sortedQNames(values, rt.Names)
 }
 
+// nameInterner returns the interner of the names of the schema's sources,
+// which charges each lookup of a namespace name to the compiler's dependency
+// work.
+func (rt *schemaBuild) nameInterner() nameInterner {
+	return nameInterner{table: &rt.Names, work: rt.typeWork}
+}
+
 func (rt *schemaBuild) internQName(ns, local string) (QName, error) {
-	return newNameInterner(&rt.Names).InternQName(ns, local)
+	return rt.nameInterner().InternQName(ns, local)
 }
 
 func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {

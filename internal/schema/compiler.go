@@ -522,12 +522,19 @@ func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (Deriv
 
 // referenceQName applies effective-context rules without changing the shared
 // admitted name when a chameleon source serves multiple target namespaces.
+//
+// The import check and the interning each look the namespace name up, and
+// each is charged for it (nameInterner).
 func (c *compiler) referenceQName(ctx *schemaSetDocument, n *schemaNode, name xml.Name) (QName, error) {
+	names := c.rt.nameInterner()
+	if err := names.chargeNamespaceLookup(effectiveReferenceNamespace(ctx, name)); err != nil {
+		return QName{}, withSchemaCompileLocation(n, err)
+	}
 	namespace, err := checkReferenceNamespace(ctx, n, name)
 	if err != nil {
 		return QName{}, err
 	}
-	return c.rt.internQName(namespace, name.Local)
+	return names.InternQName(namespace, name.Local)
 }
 
 func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {

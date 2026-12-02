@@ -323,8 +323,13 @@ schema owns facet admission, final constraints and schema-use policy.
 `MaxSchemaDependencySteps` bounds loading, planning, registration and
 resolution, and the records compiled components retain: content-model
 particles and models, compiled content-model tables, attribute-use sets and
-wildcard namespaces. `MaxContentModelAnalysisSteps` bounds the content-model
-work of the whole compilation, and through the work spent on one model the
+wildcard namespaces. It also bounds how often the compiler reads a long
+namespace name: `nameInterner` charges each lookup of a namespace name,
+for the name of a declaration, a reference, an identity XPath name test, a
+wildcard namespace or a namespace a literal names, one step for each 4 KiB
+of the name, and `compiler.referenceQName` charges its import check the
+same. `MaxContentModelAnalysisSteps` bounds the content-model work of the
+whole compilation, and through the work spent on one model the
 heap its automaton construction uses. `MaxSchemaPatternAnalysisSteps` bounds
 the steps `internal/xsdregex` spends building character sets and tables for
 the distinct pattern texts of the whole compilation. [RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)
@@ -1765,6 +1770,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/attribute_derivation_work_external_test.go` with `internal/schema/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension declaring one attribute, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
 | `internal/schema/shared_attribute_group_work_external_test.go` with `internal/schema/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
 | `internal/schema/diagnostic_label_external_test.go` | In the non-test files of `internal/schema`, no assignment or variable declaration binds the result of `schemaBuild.formatName` or `nameTable.Format`, so a name is formatted where its diagnostic is built and a reference or declaration that reports nothing allocates no label. It does not see a label formatted as the argument of a call that reports only on some path |
+| `internal/schema/namespace_name_charge_external_test.go` | Each lookup of a namespace name is charged to `MaxSchemaDependencySteps` before the name is read. For 2,000 type references, attribute references, member types of one union, declarations in the target namespace and steps of one selector, the least limit that compiles is the same with a 4,095-byte namespace name as with a 16-byte one and at least 2,000 steps higher with a 4,096-byte one; 20,000 of each naming a 1 MiB namespace fail with `schema.limit` at the defaults |
 | `internal/schema/fixed_value_comparison_external_test.go` with `internal/schema/value_constraint_test.go` | Comparing two fixed values is charged before it reads them: 64 restrictions that restate an attribute whose base use holds its own equal value of 64 KiB need exactly 16 more `MaxSchemaDependencySteps` steps each than with a 1-byte value, one for each 4 KiB; the same shape for element declarations needs 16 more `MaxContentModelAnalysisSteps` steps each; a value under 4 KiB, and a use restating the declaration its base references, cost nothing; and a limit one comparison exceeds is reported at the restating attribute. The unit test requires the charge to be the shorter canonical text and a spent budget to stop the comparison. No compile-work family covers this shape: the work is a string comparison in the runtime, which statement counts of `internal/schema` do not see |
 | `internal/schema/attribute_use_sharing_external_test.go` | A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged for no inherited use: 4,000 extensions, and 4,000 restrictions, of a base type with 300 attributes compile at the default `MaxSchemaDependencySteps`, which one step for each inherited use would exceed. A restriction of a base type with an attribute wildcard holds a set of its own without the wildcard, and an extension keeps the wildcard |
 | `internal/schema/attribute_use_retention_external_test.go`, `internal/schema/attribute_test.go` and `tests/resource_limits_doc_test.go` | An attribute use that a derived type inherits retains at most the bytes per `MaxSchemaDependencySteps` step that `docs/RESOURCE_LIMITS.md` derives: the live heap of 1,000 restrictions of a base type with 449 attributes, over that of one restriction, is at most that figure for each inherited use, whether the uses are optional, defaulted, or required and fixed; the use record is at most the 24 bytes the derivation starts from; and the document states the figure the test asserts. The heap test sees one shape, so a field that fits under the figure passes it and fails the size test |
@@ -2238,6 +2244,21 @@ condition on a job or step and no path filter on a trigger.
   does. Publication's per-row dense conversion skips run rows, which would
   need a dense table per row again; a run whose names allow it gets one dense
   table of run positions instead (`publishedDFARunDense`).
+- Reading a namespace name for each reference and each declaration without
+  a charge was replaced by a charge on every lookup of the name
+  (`nameInterner`): the import check compared the name and looked it up in
+  the imports, and interning hashed it, so 20,000 references into a 1 MiB
+  namespace compiled in 1.1 s against 0.1 s with a 16-byte name, and no
+  limit bounded the product of items and name length. One step pays for
+  4 KiB, as for the comparison of fixed values, so no namespace name under
+  4 KiB costs anything. Rejected: carrying the number of the namespace
+  declaration on every QName attribute of the schema source and resolving a
+  reference through a table of declarations for each target-namespace view,
+  as deferred values do. It reads no name for a reference, but it adds eight
+  bytes to each QName attribute of the source model and a table for each
+  view, where compilation may not allocate more, and it leaves the
+  declarations, XPath steps and wildcards that name the target namespace to
+  a second mechanism.
 - Giving each {content type} particle its own root record was rejected. It
   would stop copying a group's record when a type's whole content is a
   repeated reference to that group. A full implementation kept verdicts,

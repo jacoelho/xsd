@@ -17,7 +17,7 @@ func (c *compiler) compileWildcard(ctx *schemaSetDocument, n *schemaNode) (Wildc
 	if err != nil {
 		return NoWildcard, err
 	}
-	w, err := newWildcardRuntime(newNameInterner(&c.rt.Names), source.Namespace, source.ProcessContents, ctx.effectiveTargetNS)
+	w, err := newWildcardRuntime(c.rt.nameInterner(), source.Namespace, source.ProcessContents, ctx.effectiveTargetNS)
 	if err != nil {
 		return NoWildcard, withSchemaCompileLocation(n, err)
 	}

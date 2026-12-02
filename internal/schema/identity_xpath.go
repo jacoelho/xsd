@@ -79,9 +79,8 @@ const (
 	identityNameQName
 )
 
-// internIdentityName interns the names of syntax into names.
-func internIdentityName(names *nameTable, syntax identityNameSyntax) (identityStep, error) {
-	interner := newNameInterner(names)
+// internIdentityName interns the names of syntax.
+func internIdentityName(interner nameInterner, syntax identityNameSyntax) (identityStep, error) {
 	switch syntax.kind {
 	case identityNameNamespace:
 		ns, err := interner.InternNamespace(syntax.namespace)
@@ -154,9 +153,9 @@ func (s identityXPathSyntax) branchAt(at int) (identityBranchItems, error) {
 	return branch, nil
 }
 
-// selectorPaths interns the name tests of s, a selector, into table and
-// returns its paths.
-func (s identityXPathSyntax) selectorPaths(table *nameTable) ([]identityPath, error) {
+// selectorPaths interns the name tests of s, a selector, and returns its
+// paths.
+func (s identityXPathSyntax) selectorPaths(interner nameInterner) ([]identityPath, error) {
 	paths := make([]identityPath, s.branches())
 	next := 0
 	for i := range paths {
@@ -167,7 +166,7 @@ func (s identityXPathSyntax) selectorPaths(table *nameTable) ([]identityPath, er
 		if branch.attribute {
 			return nil, xsderrors.InternalInvariant("identity selector branch ends in an attribute", nil)
 		}
-		steps, err := internIdentitySteps(table, branch.names)
+		steps, err := internIdentitySteps(interner, branch.names)
 		if err != nil {
 			return nil, err
 		}
@@ -177,9 +176,8 @@ func (s identityXPathSyntax) selectorPaths(table *nameTable) ([]identityPath, er
 	return paths, nil
 }
 
-// fieldPaths interns the name tests of s, a field, into table and returns its
-// paths.
-func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, error) {
+// fieldPaths interns the name tests of s, a field, and returns its paths.
+func (s identityXPathSyntax) fieldPaths(interner nameInterner) ([]identityFieldPath, error) {
 	paths := make([]identityFieldPath, s.branches())
 	next := 0
 	for i := range paths {
@@ -190,12 +188,12 @@ func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, 
 		names := branch.names
 		path := identityFieldPath{Descendant: branch.descendant, Attr: branch.attribute, Attribute: noIdentityStep()}
 		if branch.attribute {
-			if path.Attribute, err = internIdentityName(table, names[0]); err != nil {
+			if path.Attribute, err = internIdentityName(interner, names[0]); err != nil {
 				return nil, err
 			}
 			names = names[1:]
 		}
-		if path.Steps, err = internIdentitySteps(table, names); err != nil {
+		if path.Steps, err = internIdentitySteps(interner, names); err != nil {
 			return nil, err
 		}
 		paths[i] = path
@@ -204,14 +202,14 @@ func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, 
 	return paths, nil
 }
 
-// internIdentitySteps interns the element step name tests names into table.
-func internIdentitySteps(table *nameTable, names []identityNameSyntax) ([]identityStep, error) {
+// internIdentitySteps interns the element step name tests names.
+func internIdentitySteps(interner nameInterner, names []identityNameSyntax) ([]identityStep, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
 	steps := make([]identityStep, len(names))
 	for i, name := range names {
-		step, err := internIdentityName(table, name)
+		step, err := internIdentityName(interner, name)
 		if err != nil {
 			return nil, err
 		}
