@@ -4,21 +4,19 @@
 # paths relative to XSD_ORACLE_ROOT: the adapters print them as their provider reports them.
 set -eu
 
-[ $# -ge 2 ] && [ -n "${XSD_ORACLE_ROOT:-}" ] || {
-    echo "usage: XSD_ORACLE_ROOT=DIR run-all INSTANCE SCHEMA..." >&2
+[ $# -ge 2 ] && [ -n "${XSD_ORACLE_ROOT:-}" ] && [ -n "${XSD_ORACLE_TIMEOUT:-}" ] || {
+    echo "usage: XSD_ORACLE_ROOT=DIR XSD_ORACLE_TIMEOUT=SECONDS run-all INSTANCE SCHEMA..." >&2
     exit 2
 }
-
-timeout_s=${XSD_ORACLE_TIMEOUT:-120}
 
 row() {
     key=$1
     shift
     err=/tmp/$key.stderr
     rc=0
-    out=$(timeout "$timeout_s" "$@" 2>"$err") || rc=$?
+    out=$(timeout "$XSD_ORACLE_TIMEOUT" "$@" 2>"$err") || rc=$?
     if [ "$rc" -eq 124 ]; then
-        out="?	error	timed out after ${timeout_s}s"
+        out="?	error	timed out after ${XSD_ORACLE_TIMEOUT}s"
     elif [ "$rc" -ne 0 ] || [ -z "$out" ]; then
         out="?	error	exit $rc: $(tail -n 3 "$err" | tr '\n\t' '  ')"
     fi

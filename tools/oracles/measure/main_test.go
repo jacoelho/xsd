@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -1012,6 +1013,20 @@ func TestMeasuringACaseAgainReplacesItsCachedErrorVerdict(t *testing.T) {
 	}
 	if got := runCalls(t); len(got) != 2 {
 		t.Fatalf("run.sh calls = %q, want two: the first measurement and the one measuring again", got)
+	}
+}
+
+func TestRunAllRefusesToRunWithoutATimeLimit(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "sh", filepath.Join("..", "run-all.sh"), "", "a.xsd") //nolint:gosec // The script is the repository's own.
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "XSD_ORACLE_ROOT=" + t.TempDir()}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+
+	out, err := cmd.Output()
+
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 || len(out) != 0 || !strings.Contains(stderr.String(), "XSD_ORACLE_TIMEOUT=SECONDS") {
+		t.Fatalf("run-all.sh without XSD_ORACLE_TIMEOUT: error = %v, output = %q, stderr = %q; want exit status 2, no row and the usage line", err, out, stderr.String())
 	}
 }
 
