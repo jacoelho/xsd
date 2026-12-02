@@ -181,7 +181,19 @@ its terms a third, and the Go allocator rounds each up by at most about 1.25
 (32,848 bytes round to 40,960), so the row bounds every unit: the tables take
 at most 80 × 1.25 = 100 bytes per step, under 96 MiB when they exhaust the
 default budget of 1,000,000 steps. Steps the schema spends on other records
-lower the figure. A schema whose content models all share one group of 16,000
+lower the figure. An attribute use is such a record. On 64-bit platforms each
+use of a compiled set holds a 24-byte record in a slice that the allocator
+rounds up by at most 1.25, an entry of the set's index, a map entry of at most
+(12 + 1) × 16/7, about 30 bytes, and a 4-byte slot in the list of required
+uses and in the list of uses with a default or fixed value, so
+an inherited attribute use retains at most 70 bytes per step. The 104-byte
+record of a default or fixed value is not part of that: a use, the declaration
+it references and every copy a derived type inherits share one, so source
+nodes bound those records and steps do not. A set's own 88-byte record and
+the first eight slots of its index belong to the complex type that holds the
+set. `TestInheritedAttributeUseRetention` in `internal/schema` holds 1,000
+restrictions of a base type with 449 attributes to the figure; they retain 55
+to 65 bytes for each inherited use. A schema whose content models all share one group of 16,000
 required wildcards, each of its own namespace, compiles at the defaults with
 29 complex types and retains about 44 MiB, about 46 bytes per step; 30 types
 exceed the limit. 800 complex types that each hold a sequence of 40 optional

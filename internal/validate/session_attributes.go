@@ -354,14 +354,14 @@ func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.Sim
 func (s *session) validateRequiredAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
 	required := set.RequiredSlots()
 	for slotIndex := range required.Len() {
-		if err := s.recoverAssessment(requiredAttributeError(ctx, set, seen, required, slotIndex)); err != nil {
+		if err := s.recoverAssessment(requiredAttributeError(s.rt, ctx, set, seen, required, slotIndex)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func requiredAttributeError(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
+func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
 	slot, ok := required.At(slotIndex)
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
@@ -373,7 +373,11 @@ func requiredAttributeError(ctx startContext, set *schema.AttributeUseSetRead, s
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
 	}
-	return attributeValidation(ctx, requiredAttributeMessage(use.QuotedName()))
+	name, ok := rt.DiagnosticAttributeName(use.Name())
+	if !ok {
+		return xsderrors.InternalInvariant("required attribute name is invalid", nil)
+	}
+	return attributeValidation(ctx, requiredAttributeMessage(name))
 }
 
 func (s *session) validateDefaultAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {

@@ -216,8 +216,8 @@ func simpleTypeAttributeMessage(name schema.RuntimeName) string {
 func unavailableAttributeTypeMessage(name schema.RuntimeName) string {
 	return "attribute " + name.Quoted() + " has a type whose schema declaration was not loaded"
 }
-func requiredAttributeMessage(quotedName string) string {
-	return "missing required attribute " + quotedName
+func requiredAttributeMessage(name schema.ExpandedName) string {
+	return "missing required attribute " + diagnostictext.ExpandedName(name.Namespace, name.Local)
 }
 func undeclaredRootMessage(name xml.Name) string {
 	return "root element " + diagnostictext.ExpandedName(name.Space, name.Local) + " has no global declaration in the compiled schema"

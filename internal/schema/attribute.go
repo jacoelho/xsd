@@ -2,7 +2,6 @@ package schema
 
 import (
 	"errors"
-	"maps"
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/value"
@@ -67,10 +66,48 @@ func attributeUseSetReadHasSingleUse(s *AttributeUseSetRead) bool {
 	return ok && slot == 0
 }
 
+// publishedValueConstraints holds the one read of each value constraint the
+// published attribute uses carry. A use shares its constraint with the
+// declaration it references and with every copy a derived type inherits, so
+// the uses of a schema retain one read for each distinct constraint, which
+// source nodes bound, and not one for each MaxSchemaDependencySteps step.
+type publishedValueConstraints map[*valueConstraint]*ValueConstraintRead
+
+// newPublishedValueConstraints sizes the map for the set that carries the
+// most constraints. The uses of one set have distinct names, so they share
+// no constraint and that count is a lower bound on the distinct constraints;
+// it is the exact count when every other set inherits from that one.
+func newPublishedValueConstraints(sets []attributeUseSet) publishedValueConstraints {
+	most := 0
+	for i := range sets {
+		constrained := 0
+		for _, use := range sets[i].Uses {
+			if use.ValueConstraint != nil {
+				constrained++
+			}
+		}
+		most = max(most, constrained)
+	}
+	if most == 0 {
+		return nil
+	}
+	return make(publishedValueConstraints, most)
+}
+
+func (p publishedValueConstraints) read(vc *valueConstraint) *ValueConstraintRead {
+	if read, ok := p[vc]; ok {
+		return read
+	}
+	read, _ := newValueConstraintReadFromConstraint(vc)
+	p[vc] = &read
+	return &read
+}
+
 func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *value.Builder, unavailable []bool) ([]AttributeUseSetRead, error) {
 	out := make([]AttributeUseSetRead, len(sets))
+	constraints := newPublishedValueConstraints(sets)
 	for i := range sets {
-		read, err := newAttributeUseSetRead(names, &sets[i], values, unavailable)
+		read, err := newAttributeUseSetRead(names, &sets[i], values, unavailable, constraints)
 		if err != nil {
 			return nil, err
 		}
@@ -83,13 +120,14 @@ func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *v
 // restriction. HasIDUse and the type facts of each use come only from
 // completed value-builder input requirements and unavailable, the build's
 // record of types that lost a subcomponent; missing metadata is an invariant
-// error, never a cue to scan raw type specifications or ancestry.
-func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *value.Builder, unavailable []bool) (AttributeUseSetRead, error) {
+// error, never a cue to scan raw type specifications or ancestry. The read
+// takes the index of set without copying it.
+func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *value.Builder, unavailable []bool, constraints publishedValueConstraints) (AttributeUseSetRead, error) {
 	uses := make([]AttributeUseRead, len(set.Uses))
 	var required, valueConstraints []uint32
 	var hasIDUse bool
 	for j := range set.Uses {
-		uses[j] = newAttributeUseRead(names, set.Uses[j])
+		uses[j] = newAttributeUseRead(names, set.Uses[j], constraints)
 		input, ok := values.InputRequirements(set.Uses[j].Type)
 		if !ok || !validSimpleTypeID(set.Uses[j].Type, len(unavailable)) {
 			return AttributeUseSetRead{}, xsderrors.InternalInvariant("attribute use input metadata is invalid", nil)
@@ -104,7 +142,7 @@ func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valu
 		}
 	}
 	read := AttributeUseSetRead{
-		index:            maps.Clone(set.Index),
+		index:            set.Index,
 		uses:             uses,
 		required:         slices.Clone(required),
 		valueConstraints: slices.Clone(valueConstraints),
@@ -157,7 +195,7 @@ func (s *AttributeUseSetRead) FixedValue(slot int) (ValueConstraintRead, bool) {
 	if slot < 0 || slot >= len(s.uses) || s.uses[slot].kind != valueConstraintFixed {
 		return ValueConstraintRead{}, false
 	}
-	return s.uses[slot].constraint, true
+	return *s.uses[slot].constraint, true
 }
 
 // Wildcard returns the attribute wildcard attached to the set.
@@ -182,10 +220,12 @@ func (s *AttributeUseSetRead) ValueConstraintSlots() AttributeUseSlots {
 }
 
 // AttributeUseRead exposes validation-facing facts for one declared attribute
-// use without exposing compiler-owned storage.
+// use without exposing compiler-owned storage. A derived type holds a record
+// for every use it inherits, one MaxSchemaDependencySteps step each, so the
+// record holds what an attribute occurrence reads and a pointer to the rest:
+// constraint is nil exactly when kind is valueConstraintNone.
 type AttributeUseRead struct {
-	quotedName string
-	constraint ValueConstraintRead
+	constraint *ValueConstraintRead
 	name       QName
 	typ        SimpleTypeID
 	required   bool
@@ -278,8 +318,8 @@ func (u DeclaredAttributeUse) HasFixedValue() bool {
 }
 
 // newAttributeUseRead returns an immutable validation read projection for one
-// attribute use.
-func newAttributeUseRead(names *nameTable, use attributeUse) AttributeUseRead {
+// attribute use, whose value constraint it reads from constraints.
+func newAttributeUseRead(names *nameTable, use attributeUse, constraints publishedValueConstraints) AttributeUseRead {
 	// Adopted WG correction 4363 (I-007 in docs/spec/INTERPRETATIONS.md)
 	// makes XSI constraints inapplicable during
 	// validation. Keep them on construction records for schema correctness and
@@ -287,25 +327,21 @@ func newAttributeUseRead(names *nameTable, use attributeUse) AttributeUseRead {
 	if names.Namespace(use.Name.namespace) == vocab.XSINamespaceURI {
 		use.ValueConstraint = nil
 	}
-	constraint, _ := newValueConstraintReadFromConstraint(use.ValueConstraint)
-	return AttributeUseRead{
-		name:       use.Name,
-		typ:        use.Type,
-		quotedName: names.Format(use.Name),
-		constraint: constraint,
-		kind:       use.ValueConstraint.kind(),
-		required:   use.Required,
+	read := AttributeUseRead{
+		name:     use.Name,
+		typ:      use.Type,
+		kind:     use.ValueConstraint.kind(),
+		required: use.Required,
 	}
+	if use.ValueConstraint != nil {
+		read.constraint = constraints.read(use.ValueConstraint)
+	}
+	return read
 }
 
 // Name returns the runtime QName for the use.
 func (u AttributeUseRead) Name() QName {
 	return u.name
-}
-
-// QuotedName returns the attribute's expanded name, quoted for diagnostics.
-func (u AttributeUseRead) QuotedName() string {
-	return u.quotedName
 }
 
 // Required reports whether the attribute must be present.
@@ -319,7 +355,7 @@ func (u AttributeUseRead) AbsentValueConstraint() (ValueConstraintRead, bool) {
 	if !u.kind.present() {
 		return ValueConstraintRead{}, false
 	}
-	return u.constraint, true
+	return *u.constraint, true
 }
 
 // AttributeDeclRead exposes validation-facing facts for one global attribute

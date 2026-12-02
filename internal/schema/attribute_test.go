@@ -3,6 +3,7 @@ package schema
 import (
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -28,15 +29,13 @@ func TestAttributeUseRead(t *testing.T) {
 	def := &valueConstraint{
 		Lexical: "p:item", Canonical: "{urn:default}item", Value: defaultValue,
 	}
+	constraints := publishedValueConstraints{}
 	use := newAttributeUseRead(&names, attributeUse{
 		Name: name, Type: 7, ValueConstraint: fixed, Required: true,
-	})
-	defaulted := newAttributeUseRead(&names, attributeUse{Name: name, Type: 7, ValueConstraint: def})
+	}, constraints)
+	defaulted := newAttributeUseRead(&names, attributeUse{Name: name, Type: 7, ValueConstraint: def}, constraints)
 	if use.Name() != name {
 		t.Fatalf("Name() = %v, want %v", use.Name(), name)
-	}
-	if use.QuotedName() != `"a"` {
-		t.Fatalf("QuotedName() = %q, want \"a\"", use.QuotedName())
 	}
 	if !use.Required() {
 		t.Fatal("Required() = false, want true")
@@ -51,11 +50,11 @@ func TestAttributeUseRead(t *testing.T) {
 			t.Fatalf("AbsentValueConstraint(defaulted) = %+v, %v; want p:item, {urn:default}item, typed QName, true", defaultRead, hasDefault)
 		}
 	}
-	absent := newAttributeUseRead(&names, attributeUse{Name: name, Type: 8})
+	absent := newAttributeUseRead(&names, attributeUse{Name: name, Type: 8}, constraints)
 	if got, ok := absent.AbsentValueConstraint(); ok || got != (ValueConstraintRead{}) {
 		t.Fatalf("absent AbsentValueConstraint() = %+v, %v; want zero, false", got, ok)
 	}
-	empty := newAttributeUseRead(&names, attributeUse{ValueConstraint: &valueConstraint{Fixed: true}})
+	empty := newAttributeUseRead(&names, attributeUse{ValueConstraint: &valueConstraint{Fixed: true}}, constraints)
 	if got, ok := empty.AbsentValueConstraint(); !ok || got != (ValueConstraintRead{}) {
 		t.Fatalf("present-empty AbsentValueConstraint() = %+v, %v; want zero, true", got, ok)
 	}
@@ -66,6 +65,14 @@ func TestAttributeUseRead(t *testing.T) {
 	}
 	if got, ok := zero.AbsentValueConstraint(); ok || got != (ValueConstraintRead{}) {
 		t.Fatalf("zero AbsentValueConstraint() = %+v, %v; want zero, false", got, ok)
+	}
+}
+
+func TestAttributeUseReadHasTheSizeTheStepBoundAssumes(t *testing.T) {
+	t.Parallel()
+
+	if size := unsafe.Sizeof(AttributeUseRead{}); size > 24 {
+		t.Fatalf("AttributeUseRead occupies %d bytes; docs/RESOURCE_LIMITS.md derives the bytes an inherited attribute use retains from 24", size)
 	}
 }
 
@@ -153,7 +160,6 @@ func TestAttributeUseSetRead(t *testing.T) {
 		Wildcard: 7,
 	}})[0]
 
-	index[firstName] = 99
 	uses[0] = attributeUse{}
 	uses[1].ValueConstraint = nil
 
@@ -163,11 +169,11 @@ func TestAttributeUseSetRead(t *testing.T) {
 	if set.Wildcard() != 7 {
 		t.Fatalf("Wildcard() = %d, want 7", set.Wildcard())
 	}
-	if first, ok := set.UseAt(0); !ok || first.QuotedName() != `"first"` {
-		t.Fatalf("UseAt(0).QuotedName() = %q, %v; want \"first\", true", first.QuotedName(), ok)
+	if first, ok := set.UseAt(0); !ok || first.Name() != firstName {
+		t.Fatalf("UseAt(0).Name() = %v, %v; want %v, true", first.Name(), ok, firstName)
 	}
-	if second, ok := set.UseAt(1); !ok || second.QuotedName() != `"second"` {
-		t.Fatalf("UseAt(1).QuotedName() = %q, %v; want \"second\", true", second.QuotedName(), ok)
+	if second, ok := set.UseAt(1); !ok || second.Name() != secondName {
+		t.Fatalf("UseAt(1).Name() = %v, %v; want %v, true", second.Name(), ok, secondName)
 	}
 	for _, slot := range []int{-1, 2} {
 		if got, ok := set.UseAt(slot); ok || got != (AttributeUseRead{}) {

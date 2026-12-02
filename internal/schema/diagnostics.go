@@ -56,6 +56,12 @@ func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, bool) {
 	return rt.diagnosticName(name)
 }
 
+// DiagnosticAttributeName returns the expanded name of a declared attribute
+// use on failure.
+func (rt *Schema) DiagnosticAttributeName(name QName) (ExpandedName, bool) {
+	return rt.diagnosticName(name)
+}
+
 // DiagnosticIdentityName returns the expanded declaration name on failure.
 func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName, bool) {
 	if !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
