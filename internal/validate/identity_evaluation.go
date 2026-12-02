@@ -106,7 +106,6 @@ type identityDocument struct {
 
 	activeByConstraint map[schema.IdentityConstraintID][]identityActiveScope
 	path               []schema.RuntimeName
-	attributeScratch   []identityFieldMatch
 	selectorHits       []identitySelectorHit
 	fieldDispatch      identityFieldDispatchScratch
 	targetKind         identityValueKind
@@ -454,7 +453,7 @@ func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldNa
 	// one contiguous run; selections outside it cannot match any attribute field.
 	from, to := e.dispatch.AttributeFieldBaseDepths(len(e.path))
 	start, _ := e.selectionStartAtDepth(from)
-	matches := e.attributeScratch[:0]
+	matches := e.matches[:0]
 	for index := start; index < len(e.selections) && e.selections[index].depth < to; index++ {
 		sel := e.selections[index]
 		program, ok := e.dispatch.Program(sel.constraint)
@@ -471,7 +470,7 @@ func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldNa
 	}
 	sortIdentityFieldMatches(matches)
 	e.clearIdentityFieldMatches(matches)
-	e.attributeScratch = matches
+	e.matches = matches
 	return matches, nil
 }
 
@@ -1040,7 +1039,6 @@ func (e *identityEvaluation) reset() {
 	e.identityDocument = identityDocument{
 		identityState:      e.recycled(),
 		path:               resetRetainedReferences(e.path, maxRetainedSliceCap),
-		attributeScratch:   resetRetainedValues(e.attributeScratch, maxRetainedSliceCap),
 		fieldDispatch:      e.fieldDispatch,
 		activeByConstraint: recycledActiveScopes(e.activeByConstraint),
 		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
