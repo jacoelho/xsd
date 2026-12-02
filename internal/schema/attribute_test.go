@@ -39,11 +39,11 @@ func TestAttributeUseRead(t *testing.T) {
 	}
 	for range 2 {
 		fixedRead, hasFixed := use.AbsentValueConstraint()
-		if !hasFixed || fixedRead.ApplicationText() != "p:item" || fixedRead.CanonicalText() != "{urn:fixed}item" || fixedRead.Value().CanonicalText() != "{urn:fixed}item" || !fixedRead.Value().Equal(fixedValue) {
+		if !hasFixed || fixedRead.ApplicationText() != "p:item" || fixedRead.DiagnosticText() != "{urn:fixed}item" || fixedRead.Value().DiagnosticText() != "{urn:fixed}item" || !fixedRead.Value().Equal(fixedValue) {
 			t.Fatalf("AbsentValueConstraint() = %+v, %v; want p:item, {urn:fixed}item, typed QName, true", fixedRead, hasFixed)
 		}
 		defaultRead, hasDefault := defaulted.AbsentValueConstraint()
-		if !hasDefault || defaultRead.ApplicationText() != "p:item" || defaultRead.CanonicalText() != "{urn:default}item" || defaultRead.Value().CanonicalText() != "{urn:default}item" || !defaultRead.Value().Equal(defaultValue) {
+		if !hasDefault || defaultRead.ApplicationText() != "p:item" || defaultRead.DiagnosticText() != "{urn:default}item" || defaultRead.Value().DiagnosticText() != "{urn:default}item" || !defaultRead.Value().Equal(defaultValue) {
 			t.Fatalf("AbsentValueConstraint(defaulted) = %+v, %v; want p:item, {urn:default}item, typed QName, true", defaultRead, hasDefault)
 		}
 	}
@@ -98,7 +98,7 @@ func TestAttributeDeclRead(t *testing.T) {
 	}
 	for range 2 {
 		got, present := decl.FixedValue()
-		if !present || got.ApplicationText() != "p:item" || got.CanonicalText() != "{urn:fixed}item" || got.Value().CanonicalText() != "{urn:fixed}item" || !got.Value().Equal(v) {
+		if !present || got.ApplicationText() != "p:item" || got.DiagnosticText() != "{urn:fixed}item" || got.Value().DiagnosticText() != "{urn:fixed}item" || !got.Value().Equal(v) {
 			t.Fatalf("FixedValue() = %+v, %v; want p:item, {urn:fixed}item, typed QName, true", got, present)
 		}
 	}

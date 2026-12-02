@@ -100,12 +100,13 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := len(canonical.CanonicalText())
-				if repeats := strings.Count(canonical.CanonicalText(), lawNamespaceText) - 1; repeats > 0 {
+				text := canonical.DiagnosticText()
+				want := len(text)
+				if repeats := strings.Count(text, lawNamespaceText) - 1; repeats > 0 {
 					want -= repeats * len(lawNamespaceText)
 				}
 				if got := identity.IdentityTextBytes(); got != want {
-					t.Errorf("IdentityTextBytes() with identity alone = %d, want %d (canonical %q)", got, want, canonical.CanonicalText())
+					t.Errorf("IdentityTextBytes() with identity alone = %d, want %d (text %q)", got, want, text)
 				}
 				if got := both.IdentityTextBytes(); got != want {
 					t.Errorf("IdentityTextBytes() with canonical = %d, want %d", got, want)

@@ -64,7 +64,7 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 	}
 
 	read, ok := newValueConstraintReadFromConstraint(vc)
-	if !ok || read.ApplicationText() != "p:item" || read.CanonicalText() != "{urn:test}item" || !read.Value().Equal(v) {
+	if !ok || read.ApplicationText() != "p:item" || read.DiagnosticText() != "{urn:test}item" || !read.Value().Equal(v) {
 		t.Fatalf("NewValueConstraintReadFromConstraint() = %+v, %v; want projected value", read, ok)
 	}
 	if read, ok := newValueConstraintReadFromConstraint(nil); ok || read != (ValueConstraintRead{}) {

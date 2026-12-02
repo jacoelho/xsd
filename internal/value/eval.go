@@ -134,16 +134,16 @@ type lexicalValue struct {
 // Type returns the type program ID that accepted the value.
 func (v Value) Type() TypeID { return v.typeID }
 
-// CanonicalText returns the canonical lexical projection when requested. A
-// QName or NOTATION value is written "{namespace}local", or "local" in no
-// namespace. A value that has a namespace builds the text on every call, and
-// the text of a list holds the namespace name of every item, so it can be
-// many times as long as the lexical value: a diagnostic reads DiagnosticText.
+// CanonicalText returns the canonical lexical projection when requested. It
+// is empty for a value that holds a namespace name, which is a QName or
+// NOTATION in a namespace or a list with one: no text free of a namespace
+// context stands for such a value. DiagnosticText shows it, and Equal and
+// IdentityKey compare it.
 func (v Value) CanonicalText() string {
-	if !v.hasNamespaces() {
-		return v.canonical
+	if v.hasNamespaces() {
+		return ""
 	}
-	return v.namedText(math.MaxInt)
+	return v.canonical
 }
 
 // hasNamespaces reports whether v holds a namespace name apart from its
@@ -152,14 +152,16 @@ func (v Value) hasNamespaces() bool {
 	return v.flags&(valueNamespacedAtom|valueListNamespaces) != 0
 }
 
-// DiagnosticText returns the canonical text for diagnostictext.Quote: all of
-// it, or a start longer than Quote reads when the value has namespace names,
-// so that building it costs no more than a diagnostic shows.
+// DiagnosticText returns the text of the value for diagnostictext.Quote: the
+// canonical text, or, when the value has namespace names, a start longer than
+// Quote reads of the text that writes every QName and NOTATION
+// "{namespace}local", so that building it costs no more than a diagnostic
+// shows.
 func (v Value) DiagnosticText() string {
 	if !v.hasNamespaces() {
 		return v.canonical
 	}
-	return v.namedText(literalTextBytes)
+	return v.namedText()
 }
 
 // HasQualifiedNames reports whether the accepted value contains QName or NOTATION values.

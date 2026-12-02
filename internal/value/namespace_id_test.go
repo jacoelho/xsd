@@ -58,29 +58,29 @@ func TestANamespaceIDChangesNoValue(t *testing.T) {
 	}
 	limits := EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
 	for _, test := range []struct {
-		id        TypeID
-		lexical   string
-		canonical string
-		valid     bool
+		id      TypeID
+		lexical string
+		text    string
+		valid   bool
 	}{
-		{id: names, lexical: "a:x", canonical: "{urn:a}x", valid: true},
-		{id: names, lexical: "a2:x", canonical: "{urn:a}x", valid: true},
-		{id: names, lexical: "b:x", canonical: "{urn:b}x", valid: true},
-		{id: names, lexical: "w", canonical: "w", valid: true},
+		{id: names, lexical: "a:x", text: "{urn:a}x", valid: true},
+		{id: names, lexical: "a2:x", text: "{urn:a}x", valid: true},
+		{id: names, lexical: "b:x", text: "{urn:b}x", valid: true},
+		{id: names, lexical: "w", text: "w", valid: true},
 		{id: names, lexical: "z:x"},
 		{id: names, lexical: "x"},
 		{id: names, lexical: "b:w"},
-		{id: single, lexical: "a2:x", canonical: "{urn:a}x", valid: true},
+		{id: single, lexical: "a2:x", text: "{urn:a}x", valid: true},
 		{id: single, lexical: "b:x"},
-		{id: lists, lexical: "a2:x b:y a:z w", canonical: "{urn:a}x {urn:b}y {urn:a}z w", valid: true},
-		{id: lists, lexical: "b:x", canonical: "{urn:b}x", valid: true},
+		{id: lists, lexical: "a2:x b:y a:z w", text: "{urn:a}x {urn:b}y {urn:a}z w", valid: true},
+		{id: lists, lexical: "b:x", text: "{urn:b}x", valid: true},
 		{id: lists, lexical: "a:x z:y a:z w"},
 		{id: lists, lexical: "b:x b:y a:z w"},
 		{id: lists, lexical: "a:x b:y a:z z:w"},
-		{id: notations, lexical: "a2:n", canonical: "{urn:a}n", valid: true},
+		{id: notations, lexical: "a2:n", text: "{urn:a}n", valid: true},
 		{id: notations, lexical: "b:n"},
-		{id: list, lexical: "z:p a:q y:r z:s a2:t u b:v", canonical: "{urn:z}p {urn:a}q {urn:y}r {urn:z}s {urn:a}t u {urn:b}v", valid: true},
-		{id: list, lexical: "u z:p", canonical: "u {urn:z}p", valid: true},
+		{id: list, lexical: "z:p a:q y:r z:s a2:t u b:v", text: "{urn:z}p {urn:a}q {urn:y}r {urn:z}s {urn:a}t u {urn:b}v", valid: true},
+		{id: list, lexical: "u z:p", text: "u {urn:z}p", valid: true},
 	} {
 		named, namedErr := program.Validate(test.id, test.lexical, byName, NeedCanonical|NeedIdentity, limits, new(Scratch))
 		identified, identifiedErr := program.Validate(test.id, test.lexical, byID, NeedCanonical|NeedIdentity, limits, new(Scratch))
@@ -91,8 +91,8 @@ func TestANamespaceIDChangesNoValue(t *testing.T) {
 		if !test.valid {
 			continue
 		}
-		if got := identified.CanonicalText(); got != test.canonical || named.CanonicalText() != test.canonical {
-			t.Errorf("Validate(%q) canonical text: without IDs %q, with IDs %q, want %q", test.lexical, named.CanonicalText(), got, test.canonical)
+		if got := identified.DiagnosticText(); got != test.text || named.DiagnosticText() != test.text {
+			t.Errorf("Validate(%q) diagnostic text: without IDs %q, with IDs %q, want %q", test.lexical, named.DiagnosticText(), got, test.text)
 		}
 		if !identified.Equal(named) || identified.IdentityKey() != named.IdentityKey() || identified.IdentityTextBytes() != named.IdentityTextBytes() {
 			t.Errorf("Validate(%q) with IDs is not the value without them", test.lexical)

@@ -80,8 +80,8 @@ func TestProgramQualifiedPrimitiveIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if qname.CanonicalText() != "{urn:test}item" || notation.CanonicalText() != "{urn:test}item" {
-		t.Fatalf("canonical names = %q, %q", qname.CanonicalText(), notation.CanonicalText())
+	if qname.DiagnosticText() != "{urn:test}item" || notation.DiagnosticText() != "{urn:test}item" {
+		t.Fatalf("diagnostic names = %q, %q", qname.DiagnosticText(), notation.DiagnosticText())
 	}
 	if qname.IdentityKey() != "\x11\x1e{urn:test}item" || notation.IdentityKey() != "\x12\x1e{urn:test}item" {
 		t.Fatalf("primitive identities = %q, %q", qname.IdentityKey(), notation.IdentityKey())
@@ -135,7 +135,7 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fallback.Type() != union || !fallback.HasQualifiedNames() || fallback.CanonicalText() != "{urn:test}item" || fallback.IdentityKey() != "\x11\x1e{urn:test}item" {
+	if fallback.Type() != union || !fallback.HasQualifiedNames() || fallback.DiagnosticText() != "{urn:test}item" || fallback.IdentityKey() != "\x11\x1e{urn:test}item" {
 		t.Fatalf("QName fallback = %#v", fallback)
 	}
 	_, err = p.Validate(restricted, "p:item", undeclared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
@@ -146,7 +146,7 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if accepted.Type() != restricted || !accepted.HasQualifiedNames() || accepted.CanonicalText() != "{urn:test}item" || accepted.IdentityKey() != "\x12\x1e{urn:test}item" {
+	if accepted.Type() != restricted || !accepted.HasQualifiedNames() || accepted.DiagnosticText() != "{urn:test}item" || accepted.IdentityKey() != "\x12\x1e{urn:test}item" {
 		t.Fatalf("declared NOTATION = %#v", accepted)
 	}
 }

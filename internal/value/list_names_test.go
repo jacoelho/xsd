@@ -149,9 +149,6 @@ func TestListOfNamesWritesEveryNameInFullAndCountsANamespaceOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	const want = "{urn:a}x {urn:a}y z {urn:b}w {urn:b}v {urn:a}u"
-	if got.CanonicalText() != want {
-		t.Fatalf("canonical text = %q, want %q", got.CanonicalText(), want)
-	}
 	if got.DiagnosticText() != want {
 		t.Fatalf("diagnostic text = %q, want %q", got.DiagnosticText(), want)
 	}
@@ -233,8 +230,8 @@ func TestListsOfNamesAreEqualExactlyWhenTheirItemsAre(t *testing.T) {
 			if got := other.IdentityKey() == values[j].IdentityKey(); got != want {
 				t.Fatalf("%v and %v share an identity key = %t, want %t", list, lists[j], got, want)
 			}
-			if got := other.CanonicalText() == values[j].CanonicalText(); got != want {
-				t.Fatalf("%v and %v share canonical text = %t, want %t", list, lists[j], got, want)
+			if got := other.DiagnosticText() == values[j].DiagnosticText(); got != want {
+				t.Fatalf("%v and %v share diagnostic text = %t, want %t", list, lists[j], got, want)
 			}
 			_, err = program.Validate(enumerated[j], spell(list, 1), resolver, 0, limits, scratch)
 			if got := err == nil; got != want {

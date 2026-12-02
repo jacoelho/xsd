@@ -10,8 +10,7 @@ import (
 // them. The list writes those items by reference (writeNameReference): the
 // number of a name is its position here, counted from 1. A name is the string
 // the resolver returned, so a value copies no namespace name, however many of
-// its items have it; only CanonicalText, DiagnosticText and IdentityKey write
-// one. The nodes are immutable once the value is published.
+// its items have it; only DiagnosticText and IdentityKey write one. The nodes are immutable once the value is published.
 type valueNamespace struct {
 	next *valueNamespace
 	name string
@@ -35,18 +34,18 @@ func (n *valueNamespace) equal(other *valueNamespace) bool {
 	return n == other
 }
 
-// namedText returns the canonical text of a value that hasNamespaces, or its
-// start once that holds limit bytes: every name is written
-// "{namespace}local".
-func (v Value) namedText(limit int) string {
+// namedText returns the text of a value that hasNamespaces with every name
+// written "{namespace}local", or its start once that holds literalTextBytes,
+// which bounds the names at looks up.
+func (v Value) namedText() string {
 	if v.flags&valueNamespacedAtom == 0 {
-		return string(appendNamedText(nil, v.canonical, v.namespaces.at, limit))
+		return string(appendNamedText(nil, v.canonical, v.namespaces.at, literalTextBytes))
 	}
 	if v.flags&valueAtomCanonical == 0 {
 		return ""
 	}
-	if len(v.canonical) >= limit {
-		return "{" + v.canonical[:limit]
+	if len(v.canonical) >= literalTextBytes {
+		return "{" + v.canonical[:literalTextBytes]
 	}
 	return "{" + v.canonical + "}" + v.identity
 }

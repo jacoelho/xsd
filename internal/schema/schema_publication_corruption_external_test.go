@@ -1478,8 +1478,8 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 					value = fixed
 				}
 				if test.fixed || test.def {
-					if value.ApplicationText() != test.lexical || value.CanonicalText() != test.canonical || value.Value().CanonicalText() != test.canonical || value.Value().Type() != test.valueType {
-						t.Fatalf("constraint = lexical %q, canonical %q, value %+v; want %q, %q, type %d", value.ApplicationText(), value.CanonicalText(), value.Value(), test.lexical, test.canonical, test.valueType)
+					if value.ApplicationText() != test.lexical || value.DiagnosticText() != test.canonical || value.Value().DiagnosticText() != test.canonical || value.Value().Type() != test.valueType {
+						t.Fatalf("constraint = lexical %q, text %q, value %+v; want %q, %q, type %d", value.ApplicationText(), value.DiagnosticText(), value.Value(), test.lexical, test.canonical, test.valueType)
 					}
 				}
 				if (!test.fixed && fixed != (schema.ValueConstraintRead{})) || (!test.def && def != (schema.ValueConstraintRead{})) {

@@ -563,12 +563,12 @@ func TestProgramQNameAndNotationResolver(t *testing.T) {
 		t.Fatal(err)
 	}
 	q, err := p.Validate(qname, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
-	if err != nil || q.CanonicalText() != "{urn:test}item" {
-		t.Fatalf("QName = %q, err=%v", q.CanonicalText(), err)
+	if err != nil || q.DiagnosticText() != "{urn:test}item" {
+		t.Fatalf("QName = %q, err=%v", q.DiagnosticText(), err)
 	}
 	n, err := p.Validate(notation, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
-	if err != nil || n.CanonicalText() != "{urn:test}item" {
-		t.Fatalf("NOTATION = %q, err=%v", n.CanonicalText(), err)
+	if err != nil || n.DiagnosticText() != "{urn:test}item" {
+		t.Fatalf("NOTATION = %q, err=%v", n.DiagnosticText(), err)
 	}
 }
 

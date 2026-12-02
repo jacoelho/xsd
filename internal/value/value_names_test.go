@@ -105,3 +105,42 @@ func TestValueOfNamesWritesItsNamespaceNamesInItsIdentityKey(t *testing.T) {
 		}
 	}
 }
+
+func TestValueWithANamespaceNameHasNoCanonicalText(t *testing.T) {
+	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	listID, err := builder.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: BuiltinQName}); err != nil {
+		t.Fatal(err)
+	}
+	program, err := SealAll(builder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
+	for _, test := range []struct {
+		name       string
+		id         TypeID
+		lexical    string
+		canonical  string
+		diagnostic string
+	}{
+		{name: "a QName in a namespace", id: BuiltinQName, lexical: "q:w", diagnostic: "{urn:b}w"},
+		{name: "a list with a name in a namespace", id: listID, lexical: "z q:w p1:x", diagnostic: "z {urn:b}w {urn:a}x"},
+		{name: "a QName in no namespace", id: BuiltinQName, lexical: "z", canonical: "z", diagnostic: "z"},
+		{name: "a list of names in no namespace", id: listID, lexical: "z  y", canonical: "z y", diagnostic: "z y"},
+	} {
+		got, err := program.Validate(test.id, test.lexical, nameListResolver(), NeedCanonical|NeedIdentity, limits, new(Scratch))
+		if err != nil {
+			t.Fatalf("%s: %v", test.name, err)
+		}
+		if got.CanonicalText() != test.canonical {
+			t.Errorf("%s: canonical text = %q, want %q", test.name, got.CanonicalText(), test.canonical)
+		}
+		if got.DiagnosticText() != test.diagnostic {
+			t.Errorf("%s: diagnostic text = %q, want %q", test.name, got.DiagnosticText(), test.diagnostic)
+		}
+	}
+}
