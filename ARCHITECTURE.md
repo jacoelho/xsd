@@ -1487,6 +1487,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
+| `tests/ci_workflow_test.go` | `.github/workflows/test.yml` has no `if` key and no `paths` or `paths-ignore` filter, so a change to any file, a Markdown file included, runs every check of the workflow. It reads the keys as text and does not evaluate the workflow |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
 | `tests/diagnostic_code_producers_test.go` | Every `xsderrors.Code` constant is named by production code of a package the root facade depends on, other than `xsderrors`, type-checked for the host platform, so the public catalog holds no code that is dead or that belongs to a package the facade does not reach. It checks that a code is named, not that the naming site builds a diagnostic: a code that is only compared passes |
@@ -1627,7 +1628,10 @@ graph preserves these ownership rules:
   `tools/oracles/run.sh` and the measurement command run that build before
   they run the image.
 
-`.github/workflows/test.yml` owns CI ordering and grouping.
+`.github/workflows/test.yml` owns CI ordering and grouping. Documents are test
+input: the document guards of `tests/` and `internal/xsdregex` read Markdown
+files. The workflow therefore runs every step for every change, with no
+condition on a job or step and no path filter on a trigger.
 
 ## Rejected Alternatives
 
@@ -2718,6 +2722,12 @@ graph preserves these ownership rules:
   test-only imports as file exclusions. The linter keeps the two import rules
   stated over every file or every internal package: no dependency outside the
   module, and no internal import of the facade.
+- Skipping CI steps for a change to Markdown files alone was rejected: the
+  document guards take Markdown as their checked input, so a skipped job
+  reported a wrong published default or a renamed identifier as a passing
+  required check. Running only the Go tests for such a change was rejected
+  too: it keeps a classification of changed files that every later guard has
+  to fall on the right side of.
 - Main-thread WASM execution was rejected because synchronous validation blocks
   rendering and cannot be interrupted. Worker termination is the cancellation
   boundary.
