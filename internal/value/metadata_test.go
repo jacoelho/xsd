@@ -205,30 +205,8 @@ func TestBuilderTypeViewReportsEffectiveEnumeration(t *testing.T) {
 	}
 }
 
-func BenchmarkProgramInputRequirementsUnconstrainedString(b *testing.B) {
-	program, types := unconstrainedStringQueryProgram(b)
-	for _, test := range []struct {
-		name string
-		id   TypeID
-	}{
-		{name: "builtin", id: builtinString},
-		{name: "union", id: types["union"]},
-		{name: "facet", id: types["facet"]},
-	} {
-		b.Run(test.name, func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				requirements, _ := program.InputRequirements(test.id)
-				benchmarkUnconstrainedStringResult = requirements.UnconstrainedString
-			}
-		})
-	}
-}
-
-var benchmarkUnconstrainedStringResult bool
-
-func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID) {
-	tb.Helper()
+func unconstrainedStringQueryProgram(t *testing.T) (*Program, map[string]TypeID) {
+	t.Helper()
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	types := make(map[string]TypeID)
 	for name, spec := range map[string]TypeText{
@@ -263,28 +241,28 @@ func unconstrainedStringQueryProgram(tb testing.TB) (*Program, map[string]TypeID
 	} {
 		id, err := builder.Reserve()
 		if err != nil {
-			tb.Fatalf("Reserve() error = %v", err)
+			t.Fatalf("Reserve() error = %v", err)
 		}
 		err = CompleteText(builder, id, spec)
 		if err != nil {
-			tb.Fatalf("Add(%s) error = %v", name, err)
+			t.Fatalf("Add(%s) error = %v", name, err)
 		}
 		types[name] = id
 	}
 	// Completed after the map loop because it derives from "facet".
 	inherited, err := builder.Reserve()
 	if err != nil {
-		tb.Fatalf("Reserve() error = %v", err)
+		t.Fatalf("Reserve() error = %v", err)
 	}
 	if err = CompleteText(builder, inherited, TypeText{
 		Base: types["facet"], ListItem: NoType,
 	}); err != nil {
-		tb.Fatalf("Add(inherited facet) error = %v", err)
+		t.Fatalf("Add(inherited facet) error = %v", err)
 	}
 	types["inherited facet"] = inherited
 	program, err := SealAll(builder)
 	if err != nil {
-		tb.Fatalf("SealKeeping() error = %v", err)
+		t.Fatalf("SealKeeping() error = %v", err)
 	}
 	return program, types
 }
