@@ -7,7 +7,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// CheckXMLWellFormed checks XML instance syntax without compiling or using a schema runtime.
+// CheckXMLWellFormed checks XML instance syntax without compiling or using a sealed validation schema.
 func CheckXMLWellFormed(r io.Reader, opts Options) error {
 	limits, err := NormalizeOptions(opts)
 	if err != nil {

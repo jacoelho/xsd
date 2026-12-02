@@ -26,7 +26,7 @@ const (
 
 var errSemanticStop = errors.New("semantic validation stopped after reaching " + optionMaxErrors)
 
-// Session validates XML instance documents against one compiled runtime.
+// Session validates XML instance documents against one sealed validation schema.
 //
 // Concurrent use of one Session is rejected. Use separate sessions for
 // concurrent validation.
@@ -61,7 +61,7 @@ func (s *Session) Validate(r io.Reader) error {
 	return s.session.validate(r)
 }
 
-// session holds the state for validating documents against one Engine.
+// session holds the state for validating documents against one sealed validation schema.
 // Per-document state lives in doc; everything else is retained across
 // documents: options, the reader buffer and parser.
 //
