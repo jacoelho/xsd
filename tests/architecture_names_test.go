@@ -273,10 +273,29 @@ func moduleDeclarations(t *testing.T, root string) moduleNames {
 	return moduleNames{packages: packages, declared: declared}
 }
 
-// skippedDirectory reports a directory that holds tool state or dependencies,
-// not files of the module.
+func TestSkippedDirectoryNamesEveryDirectoryThatHoldsNoModuleSource(t *testing.T) {
+	for name, want := range map[string]bool{
+		".git":         true,
+		"_examples":    true,
+		"testdata":     true,
+		"node_modules": true,
+		"bin":          true,
+		"internal":     false,
+		"binary":       false,
+		"tests":        false,
+	} {
+		if got := skippedDirectory(name); got != want {
+			t.Errorf("skippedDirectory(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+// skippedDirectory reports a directory that holds no source or document of the
+// module: one the go command ignores (a name starting with "." or "_", and
+// testdata), installed dependencies, and built tools.
 func skippedDirectory(name string) bool {
-	return strings.HasPrefix(name, ".") || name == "node_modules" || name == "bin"
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") ||
+		name == "testdata" || name == "node_modules" || name == "bin"
 }
 
 // addMemberNames adds the fields and methods of the struct and interface types

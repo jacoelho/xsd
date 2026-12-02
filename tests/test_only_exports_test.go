@@ -2110,7 +2110,7 @@ func methodOfUnexportedType(obj types.Object) bool {
 }
 
 // moduleGoPackageDirs returns every directory of the module holding a Go
-// package, skipping hidden directories, testdata and node_modules.
+// package, outside the directories skippedDirectory names.
 func moduleGoPackageDirs(t *testing.T, root string) []string {
 	t.Helper()
 	var dirs []string
@@ -2121,7 +2121,7 @@ func moduleGoPackageDirs(t *testing.T, root string) []string {
 		if !entry.IsDir() {
 			return nil
 		}
-		if p != root && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata" || entry.Name() == "node_modules") {
+		if p != root && skippedDirectory(entry.Name()) {
 			return filepath.SkipDir
 		}
 		if _, err := build.ImportDir(p, 0); err != nil {

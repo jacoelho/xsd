@@ -543,6 +543,9 @@ func productionLibraryGoFiles(t *testing.T) []string {
 				return err
 			}
 			if entry.IsDir() {
+				if skippedDirectory(entry.Name()) {
+					return filepath.SkipDir
+				}
 				rel, relErr := filepath.Rel(root, path)
 				if relErr != nil {
 					return relErr

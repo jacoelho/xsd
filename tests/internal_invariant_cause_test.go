@@ -167,7 +167,7 @@ func internalInvariantCallerDirs(t *testing.T, root string) []string {
 		if !entry.IsDir() {
 			return nil
 		}
-		if p != root && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata" || entry.Name() == "node_modules") {
+		if p != root && skippedDirectory(entry.Name()) {
 			return filepath.SkipDir
 		}
 		pkg, err := build.ImportDir(p, 0)
