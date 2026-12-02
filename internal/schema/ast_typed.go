@@ -258,7 +258,7 @@ func (s *typedSchemaParseState) startSyntax(element xml.Name, streamAttrs []xmls
 
 func (s *typedSchemaParseState) validateStartLimits(line, col int) error {
 	if s.nodes >= s.limits.MaxSchemaInstantiatedNodes {
-		return schemaParseAt(line, col, xsderrors.CodeSchemaLimit, "schema nodes exceed MaxSchemaInstantiatedNodes", nil)
+		return schemaParseAt(line, col, xsderrors.CodeSchemaLimit, "schema nodes exceed "+optionMaxSchemaInstantiatedNodes, nil)
 	}
 	return nil
 }

@@ -24,7 +24,7 @@ const (
 	maxRetainedMapLen    = 4096
 )
 
-var errSemanticStop = errors.New("semantic validation stopped after reaching MaxErrors")
+var errSemanticStop = errors.New("semantic validation stopped after reaching " + optionMaxErrors)
 
 // Session validates XML instance documents against one compiled runtime.
 //

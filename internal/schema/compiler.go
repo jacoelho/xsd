@@ -39,7 +39,7 @@ func Compile(opts Options, sources []source.Source) (*Schema, error) {
 	// Bounds the caller's explicit list; documents, explicit and
 	// resolver-loaded, are counted when the loader registers them.
 	if len(sources) > limits.MaxSchemaSources {
-		return nil, xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil)
+		return nil, xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds "+optionMaxSchemaSources, nil)
 	}
 	c, err := newCompiler(limits)
 	if err != nil {
@@ -895,7 +895,7 @@ func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
 
 func (c *compiler) chargeSimpleUnionMemberEntries(node *schemaNode, count int) error {
 	if count > c.limits.MaxSimpleUnionMemberEntries-c.unionMemberEntries {
-		return withSchemaCompileLocation(node, xsderrors.New(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
+		return withSchemaCompileLocation(node, xsderrors.New(xsderrors.CodeSchemaLimit, "simple union members exceed "+optionMaxSimpleUnionMemberEntries, nil))
 	}
 	c.unionMemberEntries += count
 	return nil

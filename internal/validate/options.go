@@ -36,6 +36,25 @@ const (
 	defaultMaxInstanceTotalPatternWork uint64 = defaultMaxInstancePatternWork * (defaultMaxInstanceBytes / defaultMaxInstanceTextBytes)
 )
 
+// Each option constant is the name of the Options field, and of the public
+// ValidateOptions field, that a diagnostic tells the caller to change. It is
+// the only spelling of that name in the package's strings, which
+// tests/facade_diagnostic_names_test.go enforces.
+const (
+	optionMaxInstanceBytes            = "MaxInstanceBytes"
+	optionMaxInstanceTokenBytes       = "MaxInstanceTokenBytes"
+	optionMaxInstanceAttributes       = "MaxInstanceAttributes"
+	optionMaxInstanceDepth            = "MaxInstanceDepth"
+	optionMaxInstancePatternWork      = "MaxInstancePatternWork"
+	optionMaxInstanceTotalPatternWork = "MaxInstanceTotalPatternWork"
+	optionMaxInstanceValueWork        = "MaxInstanceValueWork"
+	optionMaxInstanceTextBytes        = "MaxInstanceTextBytes"
+	optionMaxIdentityScopes           = "MaxIdentityScopes"
+	optionMaxIdentityEntries          = "MaxIdentityEntries"
+	optionMaxIdentityTupleBytes       = "MaxIdentityTupleBytes"
+	optionMaxErrors                   = "MaxErrors"
+)
+
 // Options controls instance validation limits.
 type Options struct {
 	MaxErrors                   int

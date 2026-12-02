@@ -195,11 +195,11 @@ func newSchemaTargetContexts(documents []schemaSetDocument, limit, nodeLimit int
 
 func (c *schemaTargetContexts) checkAddLimits(sourceIndex int) error {
 	if len(c.queue) >= c.limit {
-		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema target contexts exceed MaxSchemaTargetContexts", nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema target contexts exceed "+optionMaxSchemaTargetContexts, nil)
 	}
 	nodes := c.nodeCounts[sourceIndex]
 	if nodes > c.nodeLimit-c.nodes {
-		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema context nodes exceed MaxSchemaInstantiatedNodes", nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema context nodes exceed "+optionMaxSchemaInstantiatedNodes, nil)
 	}
 	return nil
 }
@@ -380,7 +380,7 @@ func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string
 		if len(l.byKey) >= l.limits.MaxSchemaSources {
 			// Not-found is known only after the open, so an unavailable target is
 			// never counted. The over-limit document is closed unread.
-			return request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil))
+			return request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds "+optionMaxSchemaSources, nil))
 		}
 		parseLimits := l.limits
 		parseLimits.MaxSchemaInstantiatedNodes -= l.parsedNodes
@@ -424,9 +424,9 @@ func (l *schemaSetLoader) acquireSource(request schemaSourceRequest, read func(*
 	if result.LimitExceeded {
 		var message string
 		if bound == remaining {
-			message = "schema sources exceed MaxSchemaTotalBytes"
+			message = "schema sources exceed " + optionMaxSchemaTotalBytes
 		} else {
-			message = "schema source " + diagnostictext.Quote(request.source.Name()) + " exceeds MaxSchemaSourceBytes"
+			message = "schema source " + diagnostictext.Quote(request.source.Name()) + " exceeds " + optionMaxSchemaSourceBytes
 		}
 		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, message, nil))
 		return result, false, withAcquireCause(limitErr, result.Err)
@@ -559,7 +559,7 @@ func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocume
 	refs := doc.references
 	referenceCount := len(refs)
 	if referenceCount > l.limits.MaxSchemaReferences-l.references {
-		return withSchemaCompileLocation(doc.root, xsderrors.New(xsderrors.CodeSchemaLimit, "schema references exceed MaxSchemaReferences", nil))
+		return withSchemaCompileLocation(doc.root, xsderrors.New(xsderrors.CodeSchemaLimit, "schema references exceed "+optionMaxSchemaReferences, nil))
 	}
 	l.references += referenceCount
 	var base source.ReferenceBase
@@ -628,7 +628,7 @@ func referenceTextBound(limits Limits) uint64 {
 func (l *schemaSetLoader) chargeReferenceText(base source.ReferenceBase, reference uriref.Reference) error {
 	text := base.CompositionBytes(reference)
 	if text > l.referenceText {
-		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema reference text budget from MaxSchemaTotalBytes="+strconv.FormatInt(l.limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaReferences="+strconv.Itoa(l.limits.MaxSchemaReferences)+" exceeded", nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema reference text budget from "+optionMaxSchemaTotalBytes+"="+strconv.FormatInt(l.limits.MaxSchemaTotalBytes, 10)+" and "+optionMaxSchemaReferences+"="+strconv.Itoa(l.limits.MaxSchemaReferences)+" exceeded", nil)
 	}
 	l.referenceText -= text
 	return nil

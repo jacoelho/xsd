@@ -61,12 +61,12 @@ func (b *workBudget) spendProduct(left, right int) error {
 }
 
 func (b *workBudget) exceeded() error {
-	option := "MaxSchemaDependencySteps"
+	option := optionMaxSchemaDependencySteps
 	switch b.kind {
 	case contentModelWorkBudget:
-		option = "MaxContentModelAnalysisSteps"
+		option = optionMaxContentModelAnalysisSteps
 	case patternAnalysisWorkBudget:
-		option = "MaxSchemaPatternAnalysisSteps"
+		option = optionMaxSchemaPatternAnalysisSteps
 	case dependencyWorkBudget:
 	}
 	return xsderrors.New(

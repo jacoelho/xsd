@@ -55,7 +55,7 @@ func (p *schemaPatterns) admit(text string) (*xsdregex.Pattern, error) {
 	remaining := uint64(p.limit - p.retained) //nolint:gosec // Normalization rejects negative limits and charges stay within them.
 	if n > remaining {
 		return nil, xsderrors.New(xsderrors.CodeSchemaLimit,
-			fmt.Sprintf("MaxSchemaPatternRetainedBytes=%d exceeded", p.limit),
+			fmt.Sprintf(optionMaxSchemaPatternRetainedBytes+"=%d exceeded", p.limit),
 			nil)
 	}
 	p.retained += int64(n) //nolint:gosec // n <= remaining <= MaxInt64.

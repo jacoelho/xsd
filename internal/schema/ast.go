@@ -197,11 +197,11 @@ func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, lim
 	var configured int64
 	switch limit {
 	case xmlstream.LimitTokenBytes:
-		option, configured = "MaxSchemaTokenBytes", limits.MaxSchemaTokenBytes
+		option, configured = optionMaxSchemaTokenBytes, limits.MaxSchemaTokenBytes
 	case xmlstream.LimitAttrs:
-		option, configured = "MaxSchemaAttributes", int64(limits.MaxSchemaAttributes)
+		option, configured = optionMaxSchemaAttributes, int64(limits.MaxSchemaAttributes)
 	case xmlstream.LimitDepth:
-		option, configured = "MaxSchemaDepth", int64(limits.MaxSchemaDepth)
+		option, configured = optionMaxSchemaDepth, int64(limits.MaxSchemaDepth)
 	case xmlstream.LimitInputBytes:
 		return xsderrors.InternalInvariant("schema reader has no input limit", err)
 	}
