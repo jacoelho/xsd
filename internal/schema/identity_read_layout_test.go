@@ -2,14 +2,9 @@ package schema
 
 import "unsafe"
 
-type identityFieldDispatchReadWithoutWidestRun struct {
-	_ IdentityPathProgramRead
-	_ int
-	_ IdentityConstraintID
-}
+const wordBytes = unsafe.Sizeof(uintptr(0))
 
-const widestRunBytes = unsafe.Sizeof(IdentityFieldDispatchRead{}) - unsafe.Sizeof(identityFieldDispatchReadWithoutWidestRun{})
-
-// The cost the comment on IdentityFieldDispatchRead.widestRun states: none
-// where a word is eight bytes, four bytes where it is four.
-var _ = [1]struct{}{}[widestRunBytes-(8-unsafe.Sizeof(uintptr(0)))]
+// The cost the comment on IdentityFieldDispatchRead.widestRun states: where a
+// word is eight bytes the field starts at the fifth byte of one, the half the
+// fields before it leave unused, and where a word is four it starts one.
+var _ = [1]struct{}{}[unsafe.Offsetof(IdentityFieldDispatchRead{}.widestRun)%wordBytes-4%wordBytes]
