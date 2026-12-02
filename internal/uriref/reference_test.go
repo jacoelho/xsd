@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestParseAndEscape(t *testing.T) {
@@ -124,6 +125,38 @@ func TestParseAndEscape(t *testing.T) {
 		}
 		if _, err := Parse(string(invalidUTF8)); !errors.Is(err, errInvalid) {
 			t.Errorf("Parse(% x) error = %v, want ErrInvalid", invalidUTF8, err)
+		}
+	}
+}
+
+func TestCheckAndParseAdmitExactlyWellFormedUTF8(t *testing.T) {
+	t.Parallel()
+	admits := func(sequence ...byte) {
+		for _, text := range []string{"a" + string(sequence), string(sequence) + "a"} {
+			want := utf8.ValidString(text)
+			characters, err := Check(text)
+			if (err == nil) != want || want && characters != utf8.RuneCountInString(text) {
+				t.Fatalf("Check(%q) = %d, %v; well-formed UTF-8 = %v of %d characters", text, characters, err, want, utf8.RuneCountInString(text))
+			}
+			if _, err := Check([]byte(text)); (err == nil) != want {
+				t.Fatalf("Check(bytes of %q) error = %v; well-formed UTF-8 = %v", text, err, want)
+			}
+			if _, err := Parse(text); (err == nil) != want {
+				t.Fatalf("Parse(%q) error = %v; well-formed UTF-8 = %v", text, err, want)
+			}
+		}
+	}
+	continuationEdges := []byte{0x7f, 0x80, 0xbf, 0xc0}
+	for lead := 0x80; lead <= 0xff; lead++ {
+		admits(byte(lead))
+		for second := 0x00; second <= 0xff; second++ {
+			admits(byte(lead), byte(second))
+			for _, third := range continuationEdges {
+				admits(byte(lead), byte(second), third)
+				for _, fourth := range continuationEdges {
+					admits(byte(lead), byte(second), third, fourth)
+				}
+			}
 		}
 	}
 }

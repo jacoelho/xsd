@@ -742,9 +742,10 @@ func matchPatternGroupBytes(group []*Pattern, lexical []byte, scratch *Scratch, 
 }
 
 // scansWhitespaceFreeText reports a plan whose scanner reads text with no
-// whitespace inside. base64Binary admits whitespace between its characters,
-// so such a value has no normal form within the borrowed bytes; a name or an
-// anyURI with whitespace inside is the typed evaluator's to reject.
+// whitespace inside, so text that has some is the typed evaluator's to
+// decide. base64Binary admits whitespace between its characters and anyURI
+// admits spaces, so the normal form of such a value need not lie within the
+// borrowed bytes; a name with whitespace inside is invalid.
 func (k rawEvaluationKind) scansWhitespaceFreeText() bool {
 	return k == rawPlanName || k == rawPlanAnyURI || k == rawPlanPrimitive
 }

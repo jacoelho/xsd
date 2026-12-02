@@ -38,10 +38,3 @@ func BenchmarkXMLWhitespaceNormalizeReplaceUnicode(b *testing.B) {
 		xmlWhitespaceSink = ReplaceXMLWhitespace(in)
 	}
 }
-
-func BenchmarkXMLWhitespaceAttributeUnicode(b *testing.B) {
-	in := "alpha\tβeta\ngamma\rδelta alpha\tβeta\ngamma\rδelta"
-	for b.Loop() {
-		xmlWhitespaceSink = ReplaceXMLWhitespace(in)
-	}
-}
