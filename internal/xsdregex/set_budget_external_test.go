@@ -13,12 +13,15 @@ import (
 // unmeteredSetBuilders names the functions that build a set
 // without charging a pattern, each with the only functions that may name it.
 // A use outside every function declaration initialises a fixed set of the
-// package.
+// package. The kernels of the charged union and subtraction take no budget
+// either: only the operation that charges for one may name it.
 var unmeteredSetBuilders = map[string][]string{
 	"setFromRanges":    {"setFromLexRanges", "unionSets"},
 	"setFromLexRanges": {},
 	"unionSets":        {},
 	"withoutRunes":     {},
+	"mergeRangeSets":   {"unionMany"},
+	"subtractRange":    {"subtractSets"},
 }
 
 const budgetType = "buildBudget"
@@ -75,6 +78,9 @@ func TestSetBudgetLintFixtures(t *testing.T) {
 		{"budget passed on", "func f(budget *buildBudget) { subtractSets(a, b, budget) }", false},
 		{"listed caller", "func unionSets(a, b rangeSet) rangeSet { return setFromRanges(nil) }", false},
 		{"listed owner", "func newParser() parser { return parser{sets: buildBudget{remaining: 1}} }", false},
+		{"kernel in the operation that charges for it", "func unionMany(sets []rangeSet, budget *buildBudget) rangeSet { return rangeSet{ranges: mergeRangeSets(sets, len(sets))} }", false},
+		{"merge kernel in a parser method", "func (p *parser) f(sets []rangeSet) rangeSet { return rangeSet{ranges: mergeRangeSets(sets, len(sets))} }", true},
+		{"subtraction kernel in a parser method", "func (p *parser) f(a, b rangeSet) (out []runeRange) { for _, ar := range a.ranges { out, _ = subtractRange(out, ar, b.ranges, 0) }; return out }", true},
 		{"constructor in a parser method", "func (p *parser) f() rangeSet { return setFromRanges(nil) }", true},
 		{"unmetered union in a function", "func f() rangeSet { return unionSets(a, b) }", true},
 		{"constructor in a closure of a function", "func f() func() rangeSet { return func() rangeSet { return setFromLexRanges(nil) } }", true},

@@ -893,7 +893,9 @@ Set algebra is metered where it runs: the union, intersection, subtraction and
 complement of `ranges.go` each take a step budget and spend the ranges they
 read before reading them, so a parse cannot call one uncharged. The
 constructors that take no budget, and the unlimited budget, build only the
-package's fixed sets; `TestSetWorkAlwaysHasABudget` fails a function
+package's fixed sets, and only the charged union and subtraction name the
+kernels that do their work (`mergeRangeSets`, `subtractRange`), which take
+none; `TestSetWorkAlwaysHasABudget` fails a function
 that uses one or creates a budget without being listed there. A character
 class holds each escape set it names once, however often the class names it. A pattern over the fixed set-step
 bound is a limit failure, because its sets, unlike a table, cannot be left
