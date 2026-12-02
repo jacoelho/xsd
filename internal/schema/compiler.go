@@ -546,12 +546,13 @@ func validateAttributeUseValueConstraintAtNode(n *schemaNode, hasDefault, refHas
 
 func validateAttributeUseFixedValueAtNode(
 	n *schemaNode,
-	fixed, refFixed constraintIdentity,
+	fixed, refFixed *valueConstraint,
+	spend func(steps int) error,
 ) error {
 	if err := validateAttributeUseFixedValueAdmission(attributeUseFixedValueAdmission{
 		Fixed:               fixed,
 		ReferencedDeclFixed: refFixed,
-	}); err != nil {
+	}, spend); err != nil {
 		return withSchemaCompileLocation(n, invalidAttributeError(err))
 	}
 	return nil

@@ -460,7 +460,7 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	if err := v.validateRestrictedElementType(baseDecl, derivedDecl); err != nil {
 		return err
 	}
-	return validateRestrictedElementProperties(baseDecl, derivedDecl)
+	return validateRestrictedElementProperties(baseDecl, derivedDecl, v.spend)
 }
 
 func (v contentRestrictionValidator) requireSameElementName(base, derived ElementID) error {
@@ -509,7 +509,7 @@ func (v contentRestrictionValidator) validateRestrictedElementType(
 	return nil
 }
 
-func validateRestrictedElementProperties(base, derived particleRestrictionElement) error {
+func validateRestrictedElementProperties(base, derived particleRestrictionElement, spend contentModelWork) error {
 	if derived.Nillable && !base.Nillable {
 		return contentRestrictionMismatch("element restriction nillable is not subset of base")
 	}
@@ -519,7 +519,14 @@ func validateRestrictedElementProperties(base, derived particleRestrictionElemen
 	if !derived.Identities.isSubsetOf(base.Identities) {
 		return contentRestrictionMismatch("element restriction identity constraints are not subset of base")
 	}
-	if base.Fixed.Present && !fixedValueConstraintEqual(base.Fixed, derived.Fixed) {
+	if base.Fixed == nil {
+		return nil
+	}
+	preserved, err := fixedValueConstraintEqual(base.Fixed, derived.Fixed, spend)
+	if err != nil {
+		return err
+	}
+	if !preserved {
 		return contentRestrictionMismatch("element restriction fixed value is not subset of base")
 	}
 	return nil

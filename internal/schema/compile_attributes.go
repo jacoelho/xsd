@@ -450,7 +450,7 @@ func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, ov
 	if err = c.validateAttributeUseOverrides(n, &use, base, overrides); err != nil {
 		return attributeUse{}, err
 	}
-	if err = validateAttributeUseFixedValueAtNode(n, newValueConstraintIdentity(use.ValueConstraint.fixedConstraint()), newValueConstraintIdentity(base.refFixed)); err != nil {
+	if err = validateAttributeUseFixedValueAtNode(n, use.ValueConstraint.fixedConstraint(), base.refFixed, c.dependencyWork.spend); err != nil {
 		return attributeUse{}, err
 	}
 	use.componentID, err = c.allocateAttributeUseID()

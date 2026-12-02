@@ -129,8 +129,8 @@ type contentModelRefLimits struct {
 // particleRestrictionElement is the element-declaration projection needed to
 // evaluate particle restriction.
 type particleRestrictionElement struct {
+	Fixed      *valueConstraint
 	Identities IdentityConstraintIDs
-	Fixed      constraintIdentity
 	Type       TypeID
 	Block      DerivationMask
 	Scope      declarationScope

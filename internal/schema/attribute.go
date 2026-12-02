@@ -465,8 +465,15 @@ func validateAttributeUseRestriction(
 	if !typeDerived {
 		return errors.New("restricted attribute type is not derived from base")
 	}
-	if baseFixed := base.ValueConstraint.fixedConstraint(); baseFixed != nil &&
-		!fixedValueConstraintEqual(newValueConstraintIdentity(baseFixed), newValueConstraintIdentity(derived.ValueConstraint.fixedConstraint())) {
+	baseFixed := base.ValueConstraint.fixedConstraint()
+	if baseFixed == nil {
+		return nil
+	}
+	preserved, err := fixedValueConstraintEqual(baseFixed, derived.ValueConstraint.fixedConstraint(), rt.spendTypeDerivationWork)
+	if err != nil {
+		return err
+	}
+	if !preserved {
 		return errors.New("fixed attribute constraint must be preserved by restriction")
 	}
 	return nil

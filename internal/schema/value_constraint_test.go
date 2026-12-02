@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,11 +54,11 @@ func testQNameValue(t *testing.T, namespace string) value.Value {
 	}, value.NeedCanonical|value.NeedIdentity)
 }
 
-func fixedValueConstraintIdentity(lexical, canonical string, typ SimpleTypeID, identity string) constraintIdentity {
-	return constraintIdentity{
+func fixedValueConstraint(lexical, canonical string, typ SimpleTypeID, identity string) *valueConstraint {
+	return &valueConstraint{
 		Canonical: canonical,
 		Value:     testConstraintValue(lexical, canonical, typ, identity),
-		Present:   true,
+		Fixed:     true,
 	}
 }
 
@@ -105,14 +107,6 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 		t.Fatalf("NewValueConstraintReadFromConstraint(nil) = %+v, %v; want zero, false", read, ok)
 	}
 
-	identity := newValueConstraintIdentity(vc)
-	if !identity.Present || identity.Canonical != "p:item" || !identity.Value.Equal(v) {
-		t.Fatalf("NewValueConstraintIdentity() = %+v; want projected value", identity)
-	}
-	if identity := newValueConstraintIdentity(nil); identity.Present {
-		t.Fatalf("NewValueConstraintIdentity(nil) = %+v; want zero", identity)
-	}
-
 	validation := newValueConstraintValidation(vc)
 	if validation.Lexical != "p:item" || validation.Canonical != "p:item" || !validation.Value.Equal(v) {
 		t.Fatalf("NewValueConstraintValidation() = %+v; want projected value", validation)
@@ -141,10 +135,11 @@ func TestFixedValueConstraintEqual(t *testing.T) {
 	decimalFive := valueIdentityKey(value.PrimitiveDecimal, "5")
 	stringTrue := valueIdentityKey(value.PrimitiveString, "true")
 	booleanTrue := valueIdentityKey(value.PrimitiveBoolean, "true")
+	shared := fixedValueConstraint("5", "5", 1, decimalFive)
 	tests := []struct {
 		name    string
-		base    constraintIdentity
-		derived constraintIdentity
+		base    *valueConstraint
+		derived *valueConstraint
 		want    bool
 	}{
 		{
@@ -153,42 +148,86 @@ func TestFixedValueConstraintEqual(t *testing.T) {
 		},
 		{
 			name: "derived missing",
-			base: fixedValueConstraintIdentity("5", "5", 1, decimalFive),
+			base: fixedValueConstraint("5", "5", 1, decimalFive),
+		},
+		{
+			name:    "base missing",
+			derived: fixedValueConstraint("5", "5", 1, decimalFive),
+		},
+		{
+			name:    "one constraint compared with itself",
+			base:    shared,
+			derived: shared,
+			want:    true,
 		},
 		{
 			name:    "typed identity match ignores lexical form",
-			base:    fixedValueConstraintIdentity("5.0", "5.0", 1, decimalFive),
-			derived: fixedValueConstraintIdentity("5", "5", 2, decimalFive),
+			base:    fixedValueConstraint("5.0", "5.0", 1, decimalFive),
+			derived: fixedValueConstraint("5", "5", 2, decimalFive),
 			want:    true,
 		},
 		{
 			name:    "same canonical text different identity",
-			base:    fixedValueConstraintIdentity("true", "true", 1, stringTrue),
-			derived: fixedValueConstraintIdentity("true", "true", 2, booleanTrue),
+			base:    fixedValueConstraint("true", "true", 1, stringTrue),
+			derived: fixedValueConstraint("true", "true", 2, booleanTrue),
 		},
 		{
-			name: "untyped compares canonical text",
-			base: constraintIdentity{
-				Canonical: "a b",
-				Value:     value.NewUntypedValue("a b"),
-				Present:   true,
-			},
-			derived: constraintIdentity{
-				Canonical: "a b",
-				Value:     value.NewUntypedValue("a b"),
-				Present:   true,
-			},
-			want: true,
+			name:    "untyped compares canonical text",
+			base:    &valueConstraint{Canonical: "a b", Value: value.NewUntypedValue("a b"), Fixed: true},
+			derived: &valueConstraint{Canonical: "a b", Value: value.NewUntypedValue("a b"), Fixed: true},
+			want:    true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := fixedValueConstraintEqual(tt.base, tt.derived); got != tt.want {
-				t.Fatalf("FixedValueConstraintEqual() = %v, want %v", got, tt.want)
+			got, err := fixedValueConstraintEqual(tt.base, tt.derived, func(int) error { return nil })
+			if err != nil || got != tt.want {
+				t.Fatalf("FixedValueConstraintEqual() = %v, %v; want %v", got, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestFixedValueConstraintEqualChargesTheShorterValue(t *testing.T) {
+	t.Parallel()
+
+	constraint := func(bytes int) *valueConstraint {
+		text := strings.Repeat("v", bytes)
+		return &valueConstraint{Canonical: text, Value: value.NewUntypedValue(text), Fixed: true}
+	}
+	long := constraint(3*fixedValueComparisonBytesPerStep + 1)
+	tests := []struct {
+		name          string
+		base, derived *valueConstraint
+		want          []int
+	}{
+		{name: "equal lengths", base: long, derived: constraint(3*fixedValueComparisonBytesPerStep + 1), want: []int{3}},
+		{name: "shorter derived", base: long, derived: constraint(fixedValueComparisonBytesPerStep), want: []int{1}},
+		{name: "shorter base", base: constraint(fixedValueComparisonBytesPerStep - 1), derived: long, want: []int{0}},
+		{name: "one constraint", base: long, derived: long},
+		{name: "derived absent", base: long},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var charged []int
+			if _, err := fixedValueConstraintEqual(tt.base, tt.derived, func(steps int) error {
+				charged = append(charged, steps)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(charged, tt.want) {
+				t.Fatalf("charged %v steps, want %v", charged, tt.want)
+			}
+		})
+	}
+	limit := errors.New("limit")
+	if equal, err := fixedValueConstraintEqual(long, constraint(len(long.Canonical)), func(int) error { return limit }); equal || !errors.Is(err, limit) {
+		t.Fatalf("FixedValueConstraintEqual() with a spent budget = %v, %v; want false and the budget's error", equal, err)
 	}
 }
 

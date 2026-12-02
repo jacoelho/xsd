@@ -337,8 +337,8 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "base")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "derived")},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "base")},
+			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "derived")},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
@@ -362,8 +362,8 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1 2 3")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1   2   3")},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1 2 3")},
+			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1   2   3")},
 		},
 	}
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
@@ -386,8 +386,8 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "decimal", "5.0")},
-			2: {Type: simpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "integer", "5")},
+			1: {Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "decimal", "5.0")},
+			2: {Type: simpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "integer", "5")},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}

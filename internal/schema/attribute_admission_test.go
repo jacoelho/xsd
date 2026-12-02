@@ -90,28 +90,28 @@ func TestValidateAttributeUseFixedValueAdmission(t *testing.T) {
 		{
 			name: "no referenced fixed",
 			admission: attributeUseFixedValueAdmission{
-				Fixed: valueConstraintIdentity(t, "string", "x"),
+				Fixed: fixedConstraintForTest(t, "string", "x"),
 			},
 		},
 		{
 			name: "matching referenced fixed",
 			admission: attributeUseFixedValueAdmission{
-				Fixed:               valueConstraintIdentity(t, "integer", "5"),
-				ReferencedDeclFixed: valueConstraintIdentity(t, "decimal", "5"),
+				Fixed:               fixedConstraintForTest(t, "integer", "5"),
+				ReferencedDeclFixed: fixedConstraintForTest(t, "decimal", "5"),
 			},
 		},
 		{
 			name: "conflicting referenced fixed",
 			admission: attributeUseFixedValueAdmission{
-				Fixed:               valueConstraintIdentity(t, "boolean", "true"),
-				ReferencedDeclFixed: valueConstraintIdentity(t, "string", "true"),
+				Fixed:               fixedConstraintForTest(t, "boolean", "true"),
+				ReferencedDeclFixed: fixedConstraintForTest(t, "string", "true"),
 			},
 			wantErr: "attribute use fixed value conflicts with fixed attribute declaration",
 		},
 		{
 			name: "inherits referenced fixed",
 			admission: attributeUseFixedValueAdmission{
-				ReferencedDeclFixed: valueConstraintIdentity(t, "string", "x"),
+				ReferencedDeclFixed: fixedConstraintForTest(t, "string", "x"),
 			},
 		},
 	}
@@ -119,7 +119,7 @@ func TestValidateAttributeUseFixedValueAdmission(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateAttributeUseFixedValueAdmission(tt.admission)
+			err := validateAttributeUseFixedValueAdmission(tt.admission, func(int) error { return nil })
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("ValidateAttributeUseFixedValueAdmission() error = %v", err)
@@ -165,8 +165,8 @@ func TestDefaultAndFixedTogetherRejectedAtTheirSource(t *testing.T) {
 	}
 }
 
-func valueConstraintIdentity(tb testing.TB, typeName, lexical string) constraintIdentity {
+func fixedConstraintForTest(tb testing.TB, typeName, lexical string) *valueConstraint {
 	tb.Helper()
 	validated := builtinValueForTest(tb, typeName, lexical)
-	return constraintIdentity{Canonical: validated.CanonicalText(), Value: validated, Present: true}
+	return &valueConstraint{Canonical: validated.CanonicalText(), Value: validated, Fixed: true}
 }

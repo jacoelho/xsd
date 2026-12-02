@@ -195,43 +195,36 @@ func (c ElementValueConstraints) DefaultValueConstraint() (ValueConstraintRead, 
 	return c.constraint.value, true
 }
 
-// constraintIdentity is the equality projection used when runtime rules
-// must prove that an inherited value constraint was preserved unchanged.
-type constraintIdentity struct {
-	Canonical string
-	Value     value.Value
-	Present   bool
-}
+// fixedValueComparisonBytesPerStep is the canonical text of the shorter of two
+// fixed values that one step of the caller's budget pays for when
+// fixedValueConstraintEqual compares them.
+const fixedValueComparisonBytesPerStep = 4 << 10
 
-// newValueConstraintIdentity returns the equality projection for a
-// prevalidated value constraint.
-func newValueConstraintIdentity(vc *valueConstraint) constraintIdentity {
-	if vc == nil {
-		return constraintIdentity{}
+// fixedValueConstraintEqual reports whether two fixed value constraints, nil
+// when absent, carry the same actual value, whatever their lexical forms. A
+// constraint compared with itself, as when a use restates the declaration its
+// base references, is equal without being read. Comparing two constraints
+// reads both values, so spend is first charged one step for each
+// fixedValueComparisonBytesPerStep bytes of the shorter one: derived types can
+// restate one long value any number of times, and only the charge bounds
+// that work.
+func fixedValueConstraintEqual(base, derived *valueConstraint, spend func(steps int) error) (bool, error) {
+	if base == derived {
+		return true, nil
 	}
-	return constraintIdentity{
-		Canonical: vc.Canonical,
-		Value:     vc.Value,
-		Present:   true,
+	if base == nil || derived == nil {
+		return false, nil
 	}
-}
-
-// fixedValueConstraintEqual reports whether two fixed value constraints carry
-// the same actual value, whatever their lexical forms.
-func fixedValueConstraintEqual(base, derived constraintIdentity) bool {
-	if base.Present != derived.Present {
-		return false
+	if err := spend(min(len(base.Canonical), len(derived.Canonical)) / fixedValueComparisonBytesPerStep); err != nil {
+		return false, err
 	}
-	if !base.Present {
-		return true
-	}
-	return fixedValueEqual(base, derived)
+	return fixedValueEqual(base, derived), nil
 }
 
 // fixedValueEqual compares untyped (mixed or anySimpleType-free) constraints
 // as strings and typed ones only in value space; internal/value owns typed
 // equality, so no lexical or canonical fallback applies.
-func fixedValueEqual(base, derived constraintIdentity) bool {
+func fixedValueEqual(base, derived *valueConstraint) bool {
 	if base.Value.Type() == value.NoType || derived.Value.Type() == value.NoType {
 		return base.Canonical == derived.Canonical
 	}

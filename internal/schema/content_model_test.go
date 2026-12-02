@@ -355,8 +355,8 @@ func TestContentRestrictionUsesFixedValueIdentity(t *testing.T) {
 		},
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(baseType), Fixed: valueConstraintIdentity(t, "decimal", "5.0"), Scope: declarationScopeNonGlobal},
-			{Type: simpleRef(derivedType), Fixed: valueConstraintIdentity(t, "integer", "5"), Scope: declarationScopeNonGlobal},
+			{Type: simpleRef(baseType), Fixed: fixedConstraintForTest(t, "decimal", "5.0"), Scope: declarationScopeNonGlobal},
+			{Type: simpleRef(derivedType), Fixed: fixedConstraintForTest(t, "integer", "5"), Scope: declarationScopeNonGlobal},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}

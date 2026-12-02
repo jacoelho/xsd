@@ -339,9 +339,7 @@ func fixtureElements(names []QName, restrictions []particleRestrictionElement) [
 		out[i].Nillable = r.Nillable
 		out[i].Block = r.Block
 		out[i].Identity = slices.Clone(r.Identities.values)
-		if r.Fixed.Present {
-			out[i].ValueConstraint = &valueConstraint{Canonical: r.Fixed.Canonical, Value: r.Fixed.Value, Fixed: true}
-		}
+		out[i].ValueConstraint = r.Fixed
 	}
 	return out
 }
