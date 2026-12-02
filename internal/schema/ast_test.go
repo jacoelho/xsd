@@ -58,7 +58,7 @@ func TestNormalizeSchemaAttributeKeepsOnlyAttributesSchemaAdmissionReads(t *test
 	}
 }
 
-func TestSchemaNodeResolveQNameReturnsXMLName(t *testing.T) {
+func TestSchemaNodeResolvesADeferredQNameInItsRetainedScope(t *testing.T) {
 	t.Parallel()
 
 	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:default" xmlns:p="urn:prefixed"><xs:element name="root" default="item p:item missing:item"/></xs:schema>`

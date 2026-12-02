@@ -157,8 +157,10 @@ func (v ValueConstraintRead) CanonicalText() string {
 	return v.value.CanonicalText()
 }
 
-// DiagnosticText returns the canonical text a diagnostic quotes
-// (value.Value.DiagnosticText).
+// DiagnosticText returns the text a diagnostic quotes
+// (value.Value.DiagnosticText): the canonical text, or, for a value that
+// holds a namespace name, the text that writes every name
+// "{namespace}local".
 func (v ValueConstraintRead) DiagnosticText() string {
 	return v.value.DiagnosticText()
 }

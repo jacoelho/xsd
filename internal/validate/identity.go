@@ -699,7 +699,8 @@ func (s *identityState) truncateFieldValues() {
 }
 
 // checkIdentityTextBytes enforces MaxIdentityTupleBytes, the one rule that
-// measures an identity entry by the canonical text of its values.
+// measures an identity entry by the text of its values
+// (value.Value.IdentityTextBytes).
 func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLimits) error {
 	if textBytes > limits.TupleBytes {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", optionMaxIdentityTupleBytes, textBytes, limits.TupleBytes))

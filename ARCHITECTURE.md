@@ -821,8 +821,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   when no identity constraint asked for a value. Static metadata cannot
   replace them.
 - **QName resolution.** `ExpandedName` is the `QNameResolver` result. A
-  QName or NOTATION atom keeps its two names (`atomName`) and not the
-  namespace ID. Compilation and document
+  QName or NOTATION atom keeps its two names (`atomName`) and, beside them,
+  the namespace ID its resolver returned (`atomicValue.namespaceID`), which
+  enumeration lookup and the list builder compare; a published `Value` keeps
+  no ID. Compilation and document
   assessment supply resolvers under that one contract. Value revalidates the
   local name and owns the NOTATION declaration check. The namespace name is
   the resolver's: every one a resolver returns was decoded by an
@@ -1101,7 +1103,7 @@ Cross-module contracts:
   admission against the limit: an ID or IDREF value reserves its entry when
   it is staged, and a list that fails releases what it staged.
   `MaxIdentityTupleBytes` is checked once, by `checkIdentityTextBytes`, on
-  the canonical text length each field takes from `Value.IdentityTextBytes`;
+  the text length each field takes from `Value.IdentityTextBytes`;
   the stored key encoding does not enter the measure.
 
 ### `internal/format`

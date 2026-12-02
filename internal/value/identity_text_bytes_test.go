@@ -7,11 +7,11 @@ import (
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-// lawNamespaceText is how canonical text writes the namespace lawResolver
+// lawNamespaceText is how diagnostic text writes the namespace lawResolver
 // binds to the prefix the samples use.
 const lawNamespaceText = "{urn:one}"
 
-func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
+func TestIdentityTextBytesCountsTheTextWithEachNamespaceNameOnce(t *testing.T) {
 	t.Parallel()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	builtin := func(name string) value.TypeID {

@@ -170,10 +170,12 @@ func (v Value) HasQualifiedNames() bool { return v.flags&valueQualifiedNames != 
 // HasIdentity reports whether the value-space identity projection was requested.
 func (v Value) HasIdentity() bool { return v.flags&valueHasIdentity != 0 }
 
-// IdentityTextBytes returns the byte length of v's canonical text when
-// HasIdentity is true, and 0 otherwise. It counts each distinct namespace
-// name of a list of QName or NOTATION items once, as IdentityKey holds it:
-// an item whose namespace an earlier item has counts its local name alone.
+// IdentityTextBytes returns the byte length of v's text when HasIdentity is
+// true, and 0 otherwise: of its canonical text, or, for a value that holds a
+// namespace name, of the text that writes a QName or NOTATION
+// "{namespace}local". It counts each distinct namespace name of a list of
+// QName or NOTATION items once, as IdentityKey holds it: an item whose
+// namespace an earlier item has counts its local name alone.
 func (v Value) IdentityTextBytes() int { return v.identityTextBytes }
 
 // IdentityKey serializes the value-space identity projection when requested.
@@ -1204,10 +1206,10 @@ func (v *parsedValue) projectNamespaces(out *Value, needs Needs) {
 	}
 }
 
-// textBytes is the byte length of the canonical text, with each distinct
-// namespace name of a list counted once: the list counts a QName or NOTATION
-// item as "{namespace}local" when no earlier item has its namespace, and as
-// "local" otherwise. A list's canonical text is built only on request, so the
+// textBytes is the byte length Value.IdentityTextBytes returns: a QName or
+// NOTATION in a namespace counts as "{namespace}local", and a list counts
+// such an item so when no earlier item has its namespace, and as "local"
+// otherwise. A list's canonical text is built only on request, so the
 // list builder keeps its length.
 func (v *parsedValue) textBytes() int {
 	if v.isList {

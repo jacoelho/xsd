@@ -86,8 +86,8 @@ func (v Value) namedIdentityKey() string {
 // starts none.
 const listIdentityNamespaces = '\x1f'
 
-// appendNamedText appends the canonical text that text stands for, text
-// writing its QName and NOTATION values by reference, and stops once dst
+// appendNamedText appends text with every name written "{namespace}local",
+// text writing its QName and NOTATION values by reference, and stops once dst
 // holds limit bytes. namespace returns the name a number refers to.
 func appendNamedText(dst []byte, text string, namespace func(number uint32) string, limit int) []byte {
 	for len(dst) < limit && text != "" {
