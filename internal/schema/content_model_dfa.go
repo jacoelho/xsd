@@ -679,19 +679,6 @@ func resetActions(counters []uint32, except uint32) []compiledAction {
 	return out
 }
 
-func mergeCounters(a, b []uint32) []uint32 {
-	if len(b) == 0 {
-		return a
-	}
-	if len(a) == 0 {
-		return b
-	}
-	out := slices.Clone(a)
-	out = append(out, b...)
-	slices.Sort(out)
-	return slices.Compact(out)
-}
-
 // normalizeDFAEntries sorts and deduplicates entries in place; callers pass
 // a slice they own.
 func normalizeDFAEntries(entries []dfaEntry) []dfaEntry {

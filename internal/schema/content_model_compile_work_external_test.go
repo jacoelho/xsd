@@ -341,6 +341,22 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.3,
 	},
 	{
+		name: "sequence of counted particles",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence><xs:choice><xs:element name="x"/><xs:element name="y"/></xs:choice>`, c)
+				elementList(&b, size, ` minOccurs="2" maxOccurs="2"`)
+				b.WriteString(`</xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 32, large: 512,
+		// Measured growth 0.15, and 1.98 with an uncharged loop cubic in the counter set dfaBuilder.sequenceNode accumulates. The charged steps are quadratic, since every state holds a counter vector as wide as the sequence, so an uncharged quadratic merge passes here and is caught by the allocation it makes (TestContentModelAutomatonConstructionAllocationIsBounded).
+		growthLimit: 0.5,
+	},
+	{
 		name: "references to one group holding a substitution head",
 		schema: func(components, size int) string {
 			var b strings.Builder

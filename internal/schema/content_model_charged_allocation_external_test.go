@@ -77,6 +77,7 @@ type chargedAllocationCase struct {
 func chargedAllocationCases() []chargedAllocationCase {
 	cases := []chargedAllocationCase{
 		{name: "references to one collected group", schema: repeatedGroupReferenceSchema(4200, 4200)},
+		{name: "counted required sequence", schema: countedRequiredSequenceSchema(40_000)},
 	}
 	for _, family := range contentModelWorkFamilies {
 		components := 3

@@ -110,7 +110,9 @@ model to its automaton uses, because each step admits a bounded amount of
 automaton state. A model group referenced many times is not copied: each
 position followed by the first positions of a referenced group shares that
 group's set, each distinct follow set is built when a state first reaches it,
-and a state waiting for its row keeps only a compact key. A sequence compiled
+and a state waiting for its row keeps only a compact key. A sequence or choice
+joins the counters of its members once, charging each member the counters it
+adds. A sequence compiled
 directly to a table shares one run of edges among the rows that take them.
 Overlap analysis compares each group's start particles once per group, and a
 group that holds no element, wildcard or choice without branches gets no

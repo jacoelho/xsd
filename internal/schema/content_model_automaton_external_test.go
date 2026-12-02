@@ -88,6 +88,19 @@ func optionalSequenceSchema(head string, width int, maxOccurs string) string {
 	return b.String()
 }
 
+// countedRequiredSequenceSchema is a sequence of a choice, which keeps the
+// model from direct compilation, and width elements that each occur exactly
+// twice, so every element owns a counter and the sequence holds them all.
+func countedRequiredSequenceSchema(width int) string {
+	var b strings.Builder
+	b.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:choice><xs:element name="x"/><xs:element name="y"/></xs:choice>`)
+	for i := range width {
+		fmt.Fprintf(&b, `<xs:element name="e%d" minOccurs="2" maxOccurs="2"/>`, i)
+	}
+	b.WriteString(`</xs:sequence></xs:complexType></xs:element></xs:schema>`)
+	return b.String()
+}
+
 func repeatedOptionalWildcardSequenceSchema(width int) string {
 	var b strings.Builder
 	b.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence maxOccurs="unbounded"><xs:element name="z"/>`)
@@ -114,7 +127,10 @@ type automatonConstructionCase struct {
 // schemas exhaust the default MaxContentModelAnalysisSteps. The bound of the
 // repeated optional sequence, the costliest optional-element shape measured,
 // is three bytes per step, and the others two; both are measured margins
-// under the derived row-edge bound in docs/RESOURCE_LIMITS.md.
+// under the derived row-edge bound in docs/RESOURCE_LIMITS.md. The counted
+// required sequence joins 40,000 counters in one sequence and stops at the
+// state limit; its bound is 1.3 times the 123 MiB it allocates, about half of
+// them reading its 2.2 MB of source.
 func automatonConstructionCases() []automatonConstructionCase {
 	return []automatonConstructionCase{
 		{name: "nested-counted-sequences", schema: nestedCountedSequenceSchema(17), limitErr: true, maxMiB: 12},
@@ -126,6 +142,7 @@ func automatonConstructionCases() []automatonConstructionCase {
 		{name: "counted-optional-sequence", schema: optionalSequenceSchema("", 1060, "2"), stepLimitErr: true, maxMiB: 32},
 		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2400, "1"), stepLimitErr: true, maxMiB: 32},
 		{name: "repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 1720, "unbounded"), stepLimitErr: true, maxMiB: 48},
+		{name: "counted-required-sequence", schema: countedRequiredSequenceSchema(40_000), limitErr: true, maxMiB: 160},
 	}
 }
 

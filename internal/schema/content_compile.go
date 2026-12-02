@@ -1927,31 +1927,36 @@ func (b *dfaBuilder) groupNode(id contentModelID, model contentModelNode) (dfaNo
 }
 
 // sequenceNode and choiceNode charge each child the lengths of the
-// accumulated and child entry sets. Leaves take positions in particle order,
-// so a child's entries follow every earlier sibling's and the union of
-// sibling sets is their concatenation.
+// accumulated and child entry sets and of the child's counter set. Leaves
+// take positions in particle order, so a child's entries follow every earlier
+// sibling's and the union of sibling sets is their concatenation. A repeat
+// takes its counter slot after its child is built (repeatMultiple), so a
+// child's counters follow every earlier sibling's too and counter sets
+// concatenate the same way.
 func (b *dfaBuilder) sequenceNode(particles []contentParticle) (dfaNode, error) {
 	node := dfaNode{Nullable: true}
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
+	var counters dfaSetUnion[uint32]
 	for _, particle := range particles {
 		child, err := b.particleNode(particle)
 		if err != nil {
 			return dfaNode{}, err
 		}
-		if spendErr := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last)); spendErr != nil {
+		if spendErr := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last) + len(child.Counters)); spendErr != nil {
 			return dfaNode{}, spendErr
 		}
 		if err := b.addFollows(node.Last, child.First); err != nil {
 			return dfaNode{}, err
 		}
 		node = concatNode(node, child, &first, &last)
+		node.Counters = counters.add(child.Counters)
 	}
 	return node, nil
 }
 
-// concatNode returns the summary of node followed by child; first and last
-// accumulate node's entry sets.
+// concatNode returns the entry sets and nullability of node followed by
+// child; first and last accumulate node's entry sets.
 func concatNode(node, child dfaNode, first *dfaSetUnion[int], last *dfaSetUnion[dfaEntry]) dfaNode {
 	if node.Nullable {
 		node.First = first.add(child.First)
@@ -1961,7 +1966,6 @@ func concatNode(node, child dfaNode, first *dfaSetUnion[int], last *dfaSetUnion[
 	} else {
 		node.Last = last.reset(child.Last)
 	}
-	node.Counters = mergeCounters(node.Counters, child.Counters)
 	node.Nullable = node.Nullable && child.Nullable
 	return node
 }
@@ -1970,17 +1974,18 @@ func (b *dfaBuilder) choiceNode(id contentModelID, particles []contentParticle) 
 	var node dfaNode
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
+	var counters dfaSetUnion[uint32]
 	for _, particle := range particles {
 		child, err := b.particleNode(particle)
 		if err != nil {
 			return dfaNode{}, err
 		}
-		if err := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last)); err != nil {
+		if err := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last) + len(child.Counters)); err != nil {
 			return dfaNode{}, err
 		}
 		node.First = first.add(child.First)
 		node.Last = last.add(child.Last)
-		node.Counters = mergeCounters(node.Counters, child.Counters)
+		node.Counters = counters.add(child.Counters)
 		node.Nullable = node.Nullable || child.Nullable
 	}
 	if node.Nullable || len(node.First) != 0 {
@@ -2001,11 +2006,12 @@ func (b *dfaBuilder) choiceWithoutBranchesNode(id contentModelID) (dfaNode, erro
 	return b.leaf(modelParticle(id, occurrence{Min: 1, Max: 1})), nil
 }
 
-// dfaSetUnion accumulates the union of normalized position or entry sets,
-// each holding only positions above those of the sets before it. It shares
-// the first set until a second joins it, then appends to a buffer it owns, so
-// a shared set is never modified. The sets it returns have no spare capacity,
-// so appending to one copies it instead of writing into the buffer.
+// dfaSetUnion accumulates the union of normalized position, entry or counter
+// sets, each holding only positions or slots above those of the sets before
+// it. It shares the first set until a second joins it, then appends to a
+// buffer it owns, so a shared set is never modified. The sets it returns have
+// no spare capacity, so appending to one copies it instead of writing into
+// the buffer.
 type dfaSetUnion[E any] struct {
 	elems []E
 	owned bool
@@ -2184,13 +2190,14 @@ func (b *dfaBuilder) repeatCounter(occurs occurrence) (dfaRepeatCounter, error) 
 	return dfaRepeatCounter{slot: self, active: true}, err
 }
 
+// repeatCounterSet returns child with the repeat's own counter, whose slot
+// is above every slot of child because the repeat takes it after child is
+// built.
 func repeatCounterSet(child []uint32, counter dfaRepeatCounter) []uint32 {
-	counters := slices.Clone(child)
-	if counter.active && !slices.Contains(counters, counter.slot) {
-		counters = append(counters, counter.slot)
-		slices.Sort(counters)
+	if !counter.active {
+		return child
 	}
-	return counters
+	return append(slices.Clip(child), counter.slot)
 }
 
 func (b *dfaBuilder) repeatLastEntries(child dfaNode, occurs occurrence, counter dfaRepeatCounter) ([]dfaEntry, error) {
