@@ -16,27 +16,54 @@ import (
 // that growth and the growth one degree above it.
 func TestSequenceAnalysisStepsGrowWithItsPairs(t *testing.T) {
 	t.Parallel()
-	const members = 200
+	const (
+		members         = 200
+		requiredElement = `<xs:element name="e%d"/>`
+		optionalElement = `<xs:element name="e%d" minOccurs="0"/>`
+	)
 	for _, test := range []struct {
 		name       string
+		globals    string
 		compositor string
-		occurs     string
+		member     string
+		last       string
 		maxGrowth  float64
 	}{
-		{name: "optional sequence", compositor: "sequence", occurs: ` minOccurs="0"`, maxGrowth: 5},
-		{name: "required sequence", compositor: "sequence", maxGrowth: 2.5},
-		{name: "choice", compositor: "choice", maxGrowth: 5},
-		{name: "all group", compositor: "all", occurs: ` minOccurs="0"`, maxGrowth: 5},
+		{name: "optional sequence", compositor: "sequence", member: optionalElement, maxGrowth: 5},
+		{name: "required sequence", compositor: "sequence", member: requiredElement, maxGrowth: 2.5},
+		{name: "choice", compositor: "choice", member: requiredElement, maxGrowth: 5},
+		{name: "all group", compositor: "all", member: optionalElement, maxGrowth: 5},
+		{
+			name:       "optional sequence ending in a wildcard",
+			compositor: "sequence",
+			member:     optionalElement,
+			last:       `<xs:any namespace="##other" processContents="skip" minOccurs="0"/>`,
+			maxGrowth:  5,
+		},
+		{
+			name:       "optional sequence ending in a substitution head",
+			globals:    `<xs:element name="head"/><xs:element name="substitute" substitutionGroup="head"/>`,
+			compositor: "sequence",
+			member:     optionalElement,
+			last:       `<xs:element ref="head" minOccurs="0"/>`,
+			maxGrowth:  5,
+		},
+		{
+			name:       "sequence of optional wildcards",
+			compositor: "sequence",
+			member:     `<xs:any namespace="urn:n%d" processContents="skip" minOccurs="0"/>`,
+			maxGrowth:  5,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			least := func(members int) int {
 				var b strings.Builder
-				fmt.Fprintf(&b, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"><xs:%s>`, test.compositor)
+				fmt.Fprintf(&b, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">%s<xs:complexType name="T"><xs:%s>`, test.globals, test.compositor)
 				for i := range members {
-					fmt.Fprintf(&b, `<xs:element name="e%d"%s/>`, i, test.occurs)
+					fmt.Fprintf(&b, test.member, i)
 				}
-				fmt.Fprintf(&b, `</xs:%s></xs:complexType></xs:schema>`, test.compositor)
+				fmt.Fprintf(&b, `%s</xs:%s></xs:complexType></xs:schema>`, test.last, test.compositor)
 				return minimumCompileLimit(t, b.String(), func(steps int) schema.Options {
 					return schema.Options{MaxContentModelAnalysisSteps: steps}
 				})

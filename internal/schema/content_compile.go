@@ -1180,7 +1180,7 @@ func (b *directSequenceCompilation) appendRow(row compiledModelRow) (uint32, err
 // capacity, so appending to it never writes into another row's edges.
 func (b *directSequenceCompilation) table() []compiledModelRow {
 	for state := range b.rows {
-		span := b.spans[state]
+		span := &b.spans[state]
 		if state >= int(b.active) {
 			span.end = len(b.edges)
 			b.rows[state].Accept = true
@@ -1192,9 +1192,18 @@ func (b *directSequenceCompilation) table() []compiledModelRow {
 	return b.rows
 }
 
-// checkRowsUPA runs the row checks of the table. Every row's edges are a
+// checkRowsUPA runs the row checks of rows, the table. Every row's edges are a
 // window of the edge run, so a run that needs no check leaves none to its
 // rows, and the run is read only when some row holds a pair.
+//
+// Each pair of edges is compared once, in the first row whose window holds
+// both. A window starts and ends no earlier than the window of the row before
+// it, so the pairs a row adds are those whose later edge lies past every
+// earlier window. A later row that holds the pair too would decide it the same
+// way: the overlap of two particles does not depend on the row, and the
+// counting exception holds only in the row a required repeated particle loops
+// on, which is the one row whose window holds that loop edge with a later
+// edge.
 func (b *directSequenceCompilation) checkRowsUPA(rows []compiledModelRow) error {
 	if !slices.ContainsFunc(rows, func(row compiledModelRow) bool { return len(row.Edges) > 1 }) {
 		return nil
@@ -1203,7 +1212,38 @@ func (b *directSequenceCompilation) checkRowsUPA(rows []compiledModelRow) error 
 	if err != nil || !needsCheck {
 		return err
 	}
-	return b.compiler.checkCompiledRowsUPA(rows)
+	compared := 0
+	for state, row := range rows {
+		end := b.spans[state].end
+		if end <= compared {
+			continue
+		}
+		if err := b.checkAddedPairsUPA(uint32(state), row, compared); err != nil {
+			return err
+		}
+		compared = end
+	}
+	return nil
+}
+
+// checkAddedPairsUPA compares the pairs of row's window whose later edge is at
+// compared or past it. The table's only model particles are choices without
+// branches (addBlockingEdge), which overlap no particle (I-052 of
+// docs/spec/INTERPRETATIONS.md).
+func (b *directSequenceCompilation) checkAddedPairsUPA(state uint32, row compiledModelRow, compared int) error {
+	span := b.spans[state]
+	for i := span.start; i < span.end; i++ {
+		for j := max(i+1, compared); j < span.end; j++ {
+			a, next := b.edges[i], b.edges[j]
+			if a.Particle.Kind == particleModel || next.Particle.Kind == particleModel {
+				continue
+			}
+			if err := b.compiler.checkCompiledEdgePairUPA(state, row, a, next); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (c *contentModelCompiler) compileDirectChoiceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
