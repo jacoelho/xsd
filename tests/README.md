@@ -1,6 +1,6 @@
 # Test And Conformance Harness
 
-Standalone XSD 1.0 validation corpus plus a Go test runner. This directory contains data, expected results, and `harness_test.go`.
+Standalone XSD 1.0 validation corpus with the Go harness that runs it. This directory also holds the module-wide guards and the large-document benchmarks.
 
 Use the smallest evidence surface that proves the changed contract:
 
@@ -14,26 +14,9 @@ Use the smallest evidence surface that proves the changed contract:
 | Large streaming time or peak memory | Focused package benchmark first, then the whole-document benchmarks of `large_benchmark_test.go` and `payments_benchmark_test.go` ([commit comparisons](../docs/BENCHMARKS.md#commit-comparisons)) | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
 | WASM, worker, page, or local-server lifecycle | Owning `cmd/wasmxsd`, `web/js`, or `cmd/xsdweb` tests | Browser integration for browser routes |
 
-Behavior tests belong at the owning module's interface. A test in the root
-package targets the facade itself; every other test is a corpus case when the
-harness can express it, or lives in the package whose behavior it tests.
-A benchmark follows the same rule: it stays at root only when it measures the
-facade, and otherwise lives in the package it measures.
-`TestRootTestFilesTargetTheFacade` rejects a test, example, fuzz target or
-benchmark in a root file that is not a listed facade file.
-
-This directory holds the three classes of test file that ARCHITECTURE.md
-(Tests And Enforcement) defines. It is the third home of a benchmark,
-for the large-document workloads of the cross-validator comparison and the
-commit comparisons, in `large_benchmark_test.go` and
-`payments_benchmark_test.go` only. A guard or test of one package lives in
-that package: the source guards and compile-work tests of `internal/schema`
-are `*_external_test.go` files there. `TestTestsFilesHaveAListedClass` fails
-a file here that declares a test, example, fuzz target or benchmark until
-`root_public_shape_test.go` lists it with its class, and fails a benchmark
-outside the two benchmark files. Add a white-box test
-only when a private corruption or lifetime state cannot be exercised through
-that interface. A regression fixture should isolate one semantic rule and name
+[ARCHITECTURE.md](../ARCHITECTURE.md#tests-and-enforcement) owns where a test or
+benchmark lives and the three classes of test file this directory holds.
+A regression fixture should isolate one semantic rule and name
 the violated contract, not preserve incidental control flow.
 
 ## Files
