@@ -182,7 +182,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	if err != nil {
 		return schemaProgram{}, err
 	}
-	reads.AttributeUseSets, err = newAttributeUseSetReads(&build.Names, sets, build.valueBuilder, build.simpleTypeUnavailable)
+	reads.AttributeUseSets, err = newAttributeUseSetReads(&build.Names, sets, build.valueBuilder, build.simpleTypeUnavailable, &reads.IdentityDispatch)
 	if err != nil {
 		return schemaProgram{}, err
 	}

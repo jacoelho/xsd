@@ -174,6 +174,9 @@ func TestTypeStartReportsWhetherAnElementWithoutAttributesIsComplete(t *testing.
 <xs:element name="required"><xs:complexType><xs:attribute name="a" use="required"/></xs:complexType></xs:element>
 <xs:element name="defaulted"><xs:complexType><xs:attribute name="a" default="1"/></xs:complexType></xs:element>
 <xs:element name="fixed"><xs:complexType><xs:attribute name="a" fixed="1"/></xs:complexType></xs:element>
+<xs:element name="defaultedReference"><xs:complexType><xs:attribute name="r" type="xs:IDREF" default="target"/></xs:complexType></xs:element>
+<xs:element name="defaultedField"><xs:complexType><xs:attribute name="k" default="1"/></xs:complexType>
+<xs:unique name="u"><xs:selector xpath="."/><xs:field xpath="@k"/></xs:unique></xs:element>
 <xs:element name="requiredAmongOptional"><xs:complexType><xs:attribute name="a"/><xs:attribute name="b" use="required"/></xs:complexType></xs:element>`)
 
 	for _, test := range []struct {
@@ -186,8 +189,10 @@ func TestTypeStartReportsWhetherAnElementWithoutAttributesIsComplete(t *testing.
 		{"prohibited", true},
 		{"wildcard", true},
 		{"required", false},
-		{"defaulted", false},
-		{"fixed", false},
+		{"defaulted", true},
+		{"fixed", true},
+		{"defaultedReference", false},
+		{"defaultedField", false},
 		{"requiredAmongOptional", false},
 	} {
 		if start := globalTypeStart(t, rt, test.local); start.EmptyAttributesComplete != test.complete {

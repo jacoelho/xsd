@@ -939,7 +939,7 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 			name string
 			got  schema.AttributeUseSlots
 			want []uint32
-		}{{"required", read.RequiredSlots(), []uint32{1, 3}}, {"constraints", read.ValueConstraintSlots(), []uint32{2, 3}}} {
+		}{{"required", read.RequiredSlots(), []uint32{1, 3}}, {"absent values", read.AbsentValueSlots(true), []uint32{2}}} {
 			if test.got.Len() != len(test.want) {
 				t.Fatalf("%s slots length = %d, want %d", test.name, test.got.Len(), len(test.want))
 			}

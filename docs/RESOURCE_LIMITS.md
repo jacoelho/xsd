@@ -211,12 +211,13 @@ default budget of 1,000,000 steps. Steps the schema spends on other records
 lower the figure. An attribute use is such a record. On 64-bit platforms each
 use of a compiled set holds a 24-byte record in a slice that the allocator
 rounds up by at most 1.25, an entry of the set's index, a map entry of at most
-(12 + 1) × 16/7, about 30 bytes, and a 4-byte slot in the list of required
-uses and in the list of uses with a default or fixed value, so
+(12 + 1) × 16/7, about 30 bytes, and at most two 4-byte slots: one in the
+list of required uses, or one in each of the two lists of uses whose default
+or fixed value validation can observe, so
 an inherited attribute use retains at most 70 bytes per step. The 96-byte
 record of a default or fixed value is not part of that: a use, the declaration
 it references and every copy a derived type inherits share one, so source
-nodes bound those records and steps do not. A set's own 88-byte record and
+nodes bound those records and steps do not. A set's own 72-byte record and
 the first eight slots of its index belong to the complex type that holds the
 set. `TestInheritedAttributeUseRetention` in `internal/schema` holds 1,000
 restrictions of a base type with 449 attributes to the figure; they retain 55
@@ -527,6 +528,16 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 
 Each diagnostic path is at most 4096 bytes and each name in it at most 128
 bytes before escaping, so retained diagnostic text is bounded by `MaxErrors`.
+
+An element start reads the attributes the element carries, the required uses
+of its type, and those default and fixed attribute values of its type that
+something can observe. A value that carries an ID or IDREF is always read. Any
+other value is read only while an element selected by an identity constraint
+awaits its fields, and only when some field path of the schema can select the
+attribute's name. Inside such a selection an element therefore costs the
+field-selectable defaults of its type, each a node a field may select; no
+limit charges that product. A default or fixed value nothing can observe
+costs an element nothing, however many its type declares.
 
 Identity constraints add work to the nodes they concern, and no node costs a
 pass over the pending selector matches. An element start costs the selector

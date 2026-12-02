@@ -1,3 +1,63 @@
+project/identity/absent-attribute-value-field/any-name	i-default-duplicate	dotnet	invalid	i-default-duplicate.xml:1:32: There is a duplicate key sequence 'one' for the 'urn:p:anyName' key or unique identity constraint.
+project/identity/absent-attribute-value-field/any-name	i-default-duplicate	libxml2	invalid	i-default-duplicate.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['one'] in unique identity-constraint '{urn:p}anyName'.
+project/identity/absent-attribute-value-field/any-name	i-default-duplicate	xerces	invalid	i-default-duplicate.xml:1:37: cvc-identity-constraint.4.1: Duplicate unique value [one] found for identity constraint "anyName" of element "root".
+project/identity/absent-attribute-value-field/any-name	i-default-duplicate	xmlschema	invalid	line None: duplicated value ('one',) for XsdUnique(name='p:anyName') (path /p:root/row[2])
+project/identity/absent-attribute-value-field/any-name	i-default-equals-written	dotnet	invalid	i-default-equals-written.xml:1:32: There is a duplicate key sequence 'one' for the 'urn:p:anyName' key or unique identity constraint.
+project/identity/absent-attribute-value-field/any-name	i-default-equals-written	libxml2	invalid	i-default-equals-written.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['one'] in unique identity-constraint '{urn:p}anyName'.
+project/identity/absent-attribute-value-field/any-name	i-default-equals-written	xerces	invalid	i-default-equals-written.xml:1:45: cvc-identity-constraint.4.1: Duplicate unique value [one] found for identity constraint "anyName" of element "root".
+project/identity/absent-attribute-value-field/any-name	i-default-equals-written	xmlschema	invalid	line None: duplicated value ('one',) for XsdUnique(name='p:anyName') (path /p:root/row[2])
+project/identity/absent-attribute-value-field/any-name	schema	dotnet	schema-valid	
+project/identity/absent-attribute-value-field/any-name	schema	libxml2	schema-valid	
+project/identity/absent-attribute-value-field/any-name	schema	xerces	schema-valid	
+project/identity/absent-attribute-value-field/any-name	schema	xmlschema	schema-valid	
+project/identity/absent-attribute-value-field/any-name	v-default-and-distinct	dotnet	valid	
+project/identity/absent-attribute-value-field/any-name	v-default-and-distinct	libxml2	valid	
+project/identity/absent-attribute-value-field/any-name	v-default-and-distinct	xerces	valid	
+project/identity/absent-attribute-value-field/any-name	v-default-and-distinct	xmlschema	valid	
+project/identity/absent-attribute-value-field/named	i-declared-type-key-field-absent	dotnet	invalid	i-declared-type-key-field-absent.xml:1:26: The identity constraint 'urn:p:typedKey' validation has failed. Either a key is missing or the existing key has an empty node.
+project/identity/absent-attribute-value-field/named	i-declared-type-key-field-absent	libxml2	invalid	i-declared-type-key-field-absent.xml:1: element typed: Schemas validity error : Element 'typed': Not all fields of key identity-constraint '{urn:p}typedKey' evaluate to a node.
+project/identity/absent-attribute-value-field/named	i-declared-type-key-field-absent	xerces	invalid	i-declared-type-key-field-absent.xml:1:33: cvc-identity-constraint.4.2.1.a: Element "root" has no value for the key "typedKey".
+project/identity/absent-attribute-value-field/named	i-declared-type-key-field-absent	xmlschema	invalid	line None: missing key field '@k' for <xmlschema.validators.identities.FieldValueSelector object> (path /p:root/typed)
+project/identity/absent-attribute-value-field/named	i-fixed-absent-duplicate	dotnet	invalid	i-fixed-absent-duplicate.xml:1:34: There is a duplicate key sequence 'one' for the 'urn:p:fixedUnique' key or unique identity constraint.
+project/identity/absent-attribute-value-field/named	i-fixed-absent-duplicate	libxml2	invalid	i-fixed-absent-duplicate.xml:1: element fixed: Schemas validity error : Element 'fixed': Duplicate key-sequence ['one'] in unique identity-constraint '{urn:p}fixedUnique'.
+project/identity/absent-attribute-value-field/named	i-fixed-absent-duplicate	xerces	invalid	i-fixed-absent-duplicate.xml:1:41: cvc-identity-constraint.4.1: Duplicate unique value [one] found for identity constraint "fixedUnique" of element "root".
+project/identity/absent-attribute-value-field/named	i-fixed-absent-duplicate	xmlschema	invalid	line None: duplicated value ('one',) for XsdUnique(name='p:fixedUnique') (path /p:root/fixed[2])
+project/identity/absent-attribute-value-field/named	i-fixed-absent-equals-written	dotnet	invalid	i-fixed-absent-equals-written.xml:1:34: There is a duplicate key sequence 'one' for the 'urn:p:fixedUnique' key or unique identity constraint.
+project/identity/absent-attribute-value-field/named	i-fixed-absent-equals-written	libxml2	invalid	i-fixed-absent-equals-written.xml:1: element fixed: Schemas validity error : Element 'fixed': Duplicate key-sequence ['one'] in unique identity-constraint '{urn:p}fixedUnique'.
+project/identity/absent-attribute-value-field/named	i-fixed-absent-equals-written	xerces	invalid	i-fixed-absent-equals-written.xml:1:49: cvc-identity-constraint.4.1: Duplicate unique value [one] found for identity constraint "fixedUnique" of element "root".
+project/identity/absent-attribute-value-field/named	i-fixed-absent-equals-written	xmlschema	invalid	line None: duplicated value ('one',) for XsdUnique(name='p:fixedUnique') (path /p:root/fixed[2])
+project/identity/absent-attribute-value-field/named	i-xsi-type-default-duplicate	dotnet	invalid	i-xsi-type-default-duplicate.xml:1:111: There is a duplicate key sequence 'one' for the 'urn:p:typedKey' key or unique identity constraint.
+project/identity/absent-attribute-value-field/named	i-xsi-type-default-duplicate	libxml2	invalid	i-xsi-type-default-duplicate.xml:1: element typed: Schemas validity error : Element 'typed': Duplicate key-sequence ['one'] in key identity-constraint '{urn:p}typedKey'.
+project/identity/absent-attribute-value-field/named	i-xsi-type-default-duplicate	xerces	invalid	i-xsi-type-default-duplicate.xml:1:141: cvc-identity-constraint.4.2.2: Duplicate key value [one] found for identity constraint "typedKey" of element "root".
+project/identity/absent-attribute-value-field/named	i-xsi-type-default-duplicate	xmlschema	invalid	line None: duplicated value ('one',) for XsdKey(name='p:typedKey') (path /p:root/typed[2])
+project/identity/absent-attribute-value-field/named	schema	dotnet	schema-valid	
+project/identity/absent-attribute-value-field/named	schema	libxml2	schema-valid	
+project/identity/absent-attribute-value-field/named	schema	xerces	schema-valid	
+project/identity/absent-attribute-value-field/named	schema	xmlschema	schema-valid	
+project/identity/absent-attribute-value-field/named	v-fixed-absent-single	dotnet	valid	
+project/identity/absent-attribute-value-field/named	v-fixed-absent-single	libxml2	valid	
+project/identity/absent-attribute-value-field/named	v-fixed-absent-single	xerces	valid	
+project/identity/absent-attribute-value-field/named	v-fixed-absent-single	xmlschema	valid	
+project/identity/absent-attribute-value-field/named	v-xsi-type-default-and-distinct	dotnet	valid	
+project/identity/absent-attribute-value-field/named	v-xsi-type-default-and-distinct	libxml2	valid	
+project/identity/absent-attribute-value-field/named	v-xsi-type-default-and-distinct	xerces	valid	
+project/identity/absent-attribute-value-field/named	v-xsi-type-default-and-distinct	xmlschema	valid	
+project/identity/absent-attribute-value-field/namespace	i-default-duplicate	dotnet	invalid	i-default-duplicate.xml:1:32: There is a duplicate key sequence 'one' for the 'urn:p:namespaceName' key or unique identity constraint.
+project/identity/absent-attribute-value-field/namespace	i-default-duplicate	libxml2	invalid	i-default-duplicate.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['one'] in unique identity-constraint '{urn:p}namespaceName'.
+project/identity/absent-attribute-value-field/namespace	i-default-duplicate	xerces	invalid	i-default-duplicate.xml:1:37: cvc-identity-constraint.4.1: Duplicate unique value [one] found for identity constraint "namespaceName" of element "root".
+project/identity/absent-attribute-value-field/namespace	i-default-duplicate	xmlschema	invalid	line None: duplicated value ('one',) for XsdUnique(name='p:namespaceName') (path /p:root/row[2])
+project/identity/absent-attribute-value-field/namespace	i-default-equals-written	dotnet	invalid	i-default-equals-written.xml:1:32: There is a duplicate key sequence 'one' for the 'urn:p:namespaceName' key or unique identity constraint.
+project/identity/absent-attribute-value-field/namespace	i-default-equals-written	libxml2	invalid	i-default-equals-written.xml:1: element row: Schemas validity error : Element 'row': Duplicate key-sequence ['one'] in unique identity-constraint '{urn:p}namespaceName'.
+project/identity/absent-attribute-value-field/namespace	i-default-equals-written	xerces	invalid	i-default-equals-written.xml:1:57: cvc-identity-constraint.4.1: Duplicate unique value [one] found for identity constraint "namespaceName" of element "root".
+project/identity/absent-attribute-value-field/namespace	i-default-equals-written	xmlschema	invalid	line None: duplicated value ('one',) for XsdUnique(name='p:namespaceName') (path /p:root/row[2])
+project/identity/absent-attribute-value-field/namespace	schema	dotnet	schema-valid	
+project/identity/absent-attribute-value-field/namespace	schema	libxml2	schema-valid	
+project/identity/absent-attribute-value-field/namespace	schema	xerces	schema-valid	
+project/identity/absent-attribute-value-field/namespace	schema	xmlschema	schema-valid	
+project/identity/absent-attribute-value-field/namespace	v-default-and-distinct	dotnet	valid	
+project/identity/absent-attribute-value-field/namespace	v-default-and-distinct	libxml2	valid	
+project/identity/absent-attribute-value-field/namespace	v-default-and-distinct	xerces	valid	
+project/identity/absent-attribute-value-field/namespace	v-default-and-distinct	xmlschema	valid	
 project/identity/attribute-field-child-step/descendant-selector	child-attribute-repeats	dotnet	invalid	child-attribute-repeats.xml:6:2: There is a duplicate key sequence '1' for the 'u4' key or unique identity constraint.
 project/identity/attribute-field-child-step/descendant-selector	child-attribute-repeats	libxml2	invalid	child-attribute-repeats.xml:6: element s: Schemas validity error : Element 's': Duplicate key-sequence ['1'] in unique identity-constraint 'u4'.
 project/identity/attribute-field-child-step/descendant-selector	child-attribute-repeats	xerces	invalid	child-attribute-repeats.xml:7:10: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "u4" of element "root".

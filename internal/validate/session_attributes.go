@@ -381,33 +381,32 @@ func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.Att
 }
 
 func (s *session) validateDefaultAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
-	valueConstraints := set.ValueConstraintSlots()
-	for slotIndex := range valueConstraints.Len() {
-		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, valueConstraints, slotIndex)); err != nil {
+	// The pending selections are read as a field: a call here would cost
+	// every element start that reaches its attributes.
+	absent := set.AbsentValueSlots(len(s.doc.identity.selections) != 0)
+	for slotIndex := range absent.Len() {
+		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, absent, slotIndex)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *session) validateDefaultAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, valueConstraints schema.AttributeUseSlots, slotIndex int) error {
-	slot, ok := valueConstraints.At(slotIndex)
+func (s *session) validateDefaultAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, absent schema.AttributeUseSlots, slotIndex int) error {
+	slot, ok := absent.At(slotIndex)
 	if !ok {
-		return xsderrors.InternalInvariant("value constraint attribute slot is invalid", nil)
+		return xsderrors.InternalInvariant("absent-value attribute slot is invalid", nil)
 	}
 	if seen.has(int(slot)) {
 		return nil
 	}
 	use, ok := set.UseAt(int(slot))
 	if !ok {
-		return xsderrors.InternalInvariant("value constraint attribute slot is invalid", nil)
-	}
-	if use.Required() {
-		return nil
+		return xsderrors.InternalInvariant("absent-value attribute slot is invalid", nil)
 	}
 	vc, ok := use.AbsentValueConstraint()
 	if !ok {
-		return nil
+		return xsderrors.InternalInvariant("absent-value attribute slot has no value", nil)
 	}
 	return s.applyDefaultAttributeValue(ctx, use, vc.Value())
 }

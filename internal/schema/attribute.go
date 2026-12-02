@@ -2,7 +2,6 @@ package schema
 
 import (
 	"errors"
-	"slices"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -30,13 +29,20 @@ type attributeUse struct {
 // AttributeUseSetRead exposes validation-facing attribute-use-set behavior
 // without exposing raw slot slices to the validator.
 type AttributeUseSetRead struct {
-	index            map[QName]uint32
-	uses             []AttributeUseRead
-	required         []uint32
-	valueConstraints []uint32
-	wildcard         WildcardID
-	singleUse        bool
-	hasIDUse         bool
+	index map[QName]uint32
+	uses  []AttributeUseRead
+	// slots holds the slot lists of the set in one array: requiredLen
+	// required slots, then absentLen absent-value slots, then those of the
+	// absent-value slots whose values carry document identity. The last list
+	// is left out when absentAllIdentity reports that it would repeat the
+	// one before it.
+	slots             []uint32
+	requiredLen       uint32
+	absentLen         uint32
+	wildcard          WildcardID
+	singleUse         bool
+	hasIDUse          bool
+	absentAllIdentity bool
 }
 
 // AttributeUseSlots is an immutable ordered view of attribute-use slots.
@@ -103,11 +109,14 @@ func (p publishedValueConstraints) read(vc *valueConstraint) *ValueConstraintRea
 	return &read
 }
 
-func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *value.Builder, unavailable []bool) ([]AttributeUseSetRead, error) {
+// newAttributeUseSetReads publishes sets. The absent values a set lets
+// validation observe depend on the attribute field paths of identities.
+func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *value.Builder, unavailable []bool, identities *IdentityDispatchRead) ([]AttributeUseSetRead, error) {
 	out := make([]AttributeUseSetRead, len(sets))
 	constraints := newPublishedValueConstraints(sets)
+	fields := attributeFieldNames{dispatch: identities, names: names}
 	for i := range sets {
-		read, err := newAttributeUseSetRead(names, &sets[i], values, unavailable, constraints)
+		read, err := newAttributeUseSetRead(names, &sets[i], values, unavailable, constraints, &fields)
 		if err != nil {
 			return nil, err
 		}
@@ -122,9 +131,9 @@ func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *v
 // record of types that lost a subcomponent; missing metadata is an invariant
 // error, never a cue to scan raw type specifications or ancestry. The read
 // takes the index of set without copying it.
-func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *value.Builder, unavailable []bool, constraints publishedValueConstraints) (AttributeUseSetRead, error) {
+func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *value.Builder, unavailable []bool, constraints publishedValueConstraints, fields *attributeFieldNames) (AttributeUseSetRead, error) {
 	uses := make([]AttributeUseRead, len(set.Uses))
-	var required, valueConstraints []uint32
+	var counts attributeUseSlotCounts
 	var hasIDUse bool
 	for j := range set.Uses {
 		uses[j] = newAttributeUseRead(names, set.Uses[j], constraints)
@@ -134,23 +143,95 @@ func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valu
 		}
 		uses[j].facts = newAttributeTypeFacts(input, unavailable[set.Uses[j].Type])
 		hasIDUse = hasIDUse || input.CarriesID
-		if set.Uses[j].Required {
-			required = append(required, uint32(j))
-		}
-		if _, applies := uses[j].AbsentValueConstraint(); applies {
-			valueConstraints = append(valueConstraints, uint32(j))
-		}
+		counts.add(uses[j].slotKind(fields))
 	}
 	read := AttributeUseSetRead{
-		index:            set.Index,
-		uses:             uses,
-		required:         slices.Clone(required),
-		valueConstraints: slices.Clone(valueConstraints),
-		wildcard:         set.Wildcard,
-		hasIDUse:         hasIDUse,
+		index:             set.Index,
+		uses:              uses,
+		slots:             newAttributeUseSlots(uses, fields, counts),
+		requiredLen:       counts.required,
+		absentLen:         counts.identity + counts.field,
+		wildcard:          set.Wildcard,
+		hasIDUse:          hasIDUse,
+		absentAllIdentity: counts.field == 0,
 	}
 	read.singleUse = attributeUseSetReadHasSingleUse(&read)
 	return read, nil
+}
+
+// attributeUseSlotKind is the slot list a use joins: the required uses, or
+// the uses whose default or fixed value validation can observe on an element
+// that omits the attribute. The ID and IDREF tables observe a value that
+// carries document identity; an identity-constraint field observes any other
+// value, and only a field whose path can select the attribute. A required use
+// supplies no absent value, and every other use joins no list.
+type attributeUseSlotKind uint8
+
+const (
+	attributeSlotUnlisted attributeUseSlotKind = iota
+	attributeSlotRequired
+	attributeSlotAbsentIdentity
+	attributeSlotAbsentField
+)
+
+func (u AttributeUseRead) slotKind(fields *attributeFieldNames) attributeUseSlotKind {
+	switch {
+	case u.required:
+		return attributeSlotRequired
+	case !u.kind.present():
+		return attributeSlotUnlisted
+	case u.constraint.value.CarriesDocumentIdentity():
+		return attributeSlotAbsentIdentity
+	case fields.selects(u.name):
+		return attributeSlotAbsentField
+	}
+	return attributeSlotUnlisted
+}
+
+type attributeUseSlotCounts struct {
+	required, identity, field uint32
+}
+
+func (c *attributeUseSlotCounts) add(kind attributeUseSlotKind) {
+	switch kind {
+	case attributeSlotRequired:
+		c.required++
+	case attributeSlotAbsentIdentity:
+		c.identity++
+	case attributeSlotAbsentField:
+		c.field++
+	case attributeSlotUnlisted:
+	}
+}
+
+// newAttributeUseSlots returns the slot lists of uses in the layout of
+// AttributeUseSetRead.slots, in one allocation of their exact length.
+func newAttributeUseSlots(uses []AttributeUseRead, fields *attributeFieldNames, counts attributeUseSlotCounts) []uint32 {
+	absentLen := counts.identity + counts.field
+	total := counts.required + absentLen
+	if counts.field != 0 {
+		total += counts.identity
+	}
+	if total == 0 {
+		return nil
+	}
+	slots := make([]uint32, total)
+	required, absent, identity := slots[:0], slots[counts.required:counts.required], slots[counts.required+absentLen:counts.required+absentLen]
+	for j := range uses {
+		switch uses[j].slotKind(fields) {
+		case attributeSlotRequired:
+			required = append(required, uint32(j))
+		case attributeSlotAbsentIdentity:
+			absent = append(absent, uint32(j))
+			if counts.field != 0 {
+				identity = append(identity, uint32(j))
+			}
+		case attributeSlotAbsentField:
+			absent = append(absent, uint32(j))
+		case attributeSlotUnlisted:
+		}
+	}
+	return slots
 }
 
 // HasIDUse reports whether an effective declared use has an ID-derived type.
@@ -205,18 +286,30 @@ func (s *AttributeUseSetRead) Wildcard() WildcardID {
 
 // RequiredSlots returns an immutable view of required-use slots.
 func (s *AttributeUseSetRead) RequiredSlots() AttributeUseSlots {
-	return AttributeUseSlots{values: s.required}
+	return AttributeUseSlots{values: s.slots[:s.requiredLen]}
 }
 
 // emptyAttributesComplete reports whether an element with no attributes
-// satisfies the set and takes no default or fixed value from it.
+// satisfies the set and takes no default or fixed value from it that
+// validation can observe.
 func (s *AttributeUseSetRead) emptyAttributesComplete() bool {
-	return len(s.required) == 0 && len(s.valueConstraints) == 0
+	return s.requiredLen == 0 && s.absentLen == 0
 }
 
-// ValueConstraintSlots returns slots whose constraints can supply absent values.
-func (s *AttributeUseSetRead) ValueConstraintSlots() AttributeUseSlots {
-	return AttributeUseSlots{values: s.valueConstraints}
+// AbsentValueSlots returns, in slot order, the slots whose default or fixed
+// value validation can observe on an element that omits the attribute. The ID
+// and IDREF tables observe a value that carries document identity wherever
+// the element is. An identity-constraint field observes any other value, so
+// the slot of one a field path of the schema can select is returned only
+// while fieldsPending: while a selected node of the document awaits its
+// fields. A slot is listed only for an observer: no required use is returned,
+// and no use whose absent value nothing reads.
+func (s *AttributeUseSetRead) AbsentValueSlots(fieldsPending bool) AttributeUseSlots { //nolint:revive // fieldsPending is a fact of the document that the rule reads, not a mode of the caller.
+	absentEnd := s.requiredLen + s.absentLen
+	if fieldsPending || s.absentAllIdentity {
+		return AttributeUseSlots{values: s.slots[s.requiredLen:absentEnd]}
+	}
+	return AttributeUseSlots{values: s.slots[absentEnd:]}
 }
 
 // AttributeUseRead exposes validation-facing facts for one declared attribute
@@ -342,11 +435,6 @@ func newAttributeUseRead(names *nameTable, use attributeUse, constraints publish
 // Name returns the runtime QName for the use.
 func (u AttributeUseRead) Name() QName {
 	return u.name
-}
-
-// Required reports whether the attribute must be present.
-func (u AttributeUseRead) Required() bool {
-	return u.required
 }
 
 // AbsentValueConstraint returns the fixed/default value applied when the
