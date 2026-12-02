@@ -333,6 +333,12 @@ func assessConclusiveValidation(err error) validationAssessment {
 	}
 }
 
+// assessConclusiveValidationAggregate is the one branch-by-branch rule for an
+// aggregate, at the root and as a cause.
+//
+// Rejected: a second fold for aggregate causes with a smaller frame, because
+// it restated the branch rule to save 16 bytes of stack per nested aggregate
+// cause on a failure path.
 func assessConclusiveValidationAggregate(children []error) validationAssessment {
 	result := validationAbsent
 	for _, child := range children {
@@ -367,9 +373,9 @@ func conclusiveDiagnosticCause(cause error) bool {
 	case *Error:
 		return assessConclusiveValidation(direct) == validationConclusive
 	case *Errors:
-		return conclusiveDiagnosticAggregateCause(direct.children)
+		return assessConclusiveValidationAggregate(direct.children) != validationInconclusive
 	case interface{ Unwrap() []error }:
-		return conclusiveDiagnosticAggregateCause(direct.Unwrap())
+		return assessConclusiveValidationAggregate(direct.Unwrap()) != validationInconclusive
 	case interface{ Unwrap() error }:
 		return conclusiveDiagnosticCause(direct.Unwrap())
 	default:
@@ -380,30 +386,6 @@ func conclusiveDiagnosticCause(cause error) bool {
 		}
 		return true
 	}
-}
-
-// conclusiveDiagnosticAggregateCause assesses an aggregate cause branch by
-// branch.
-//
-// Rejected: sharing one aggregate assessment with
-// assessConclusiveValidationAggregate, because its larger recursive frame
-// increased stack capacity retained after return on nested aggregate causes;
-// reopen only with a stack-capacity comparison, since heap allocation counters
-// cannot establish it.
-func conclusiveDiagnosticAggregateCause(children []error) bool {
-	for _, child := range children {
-		if isNilDiagnostic(child) {
-			continue
-		}
-		assessment := assessConclusiveValidation(child)
-		if assessment == validationAbsent {
-			continue
-		}
-		if assessment != validationConclusive {
-			return false
-		}
-	}
-	return true
 }
 
 // isConclusiveValidationDiagnostic reads the disposition from the catalog;
