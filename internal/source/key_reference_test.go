@@ -136,43 +136,108 @@ func TestAReferenceBesideALocalFileNamesAFileByItsNormalForm(t *testing.T) {
 	}
 }
 
+func TestAnXMLBaseThatIsNoLocalFileIsTheBaseOfAReferenceWithAPath(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ name, base, xmlBase, reference, want string }{
+		{name: "query", base: "/d/s/r.xsd", xmlBase: "?q", reference: "c.xsd", want: "/d/s/c.xsd"},
+		{name: "query is no document", base: "/d/s/r.xsd", xmlBase: "?q", reference: "", want: ""},
+		{name: "query after a directory", base: "/d/s/r.xsd", xmlBase: "sub/?q", reference: "c.xsd", want: "/d/s/sub/c.xsd"},
+		{name: "query after a document", base: "/d/s/r.xsd", xmlBase: "sub/doc.xsd?q", reference: "c.xsd", want: "/d/s/sub/c.xsd"},
+		{name: "query after an empty segment a parent segment removes", base: "/d/s/r.xsd", xmlBase: "a//../?q", reference: "c.xsd", want: "/d/s/a/c.xsd"},
+		{name: "query after an empty segment the reference removes", base: "/d/s/r.xsd", xmlBase: "a//?q", reference: "../c.xsd", want: "/d/s/a/c.xsd"},
+		{name: "query after an escaped parent segment", base: "/d/s/r.xsd", xmlBase: "%2e%2e/?q", reference: "c.xsd", want: "/d/c.xsd"},
+		{name: "query after an absolute path", base: "/d/s/r.xsd", xmlBase: "/abs/sub/?q", reference: "../c.xsd", want: "/abs/c.xsd"},
+		{name: "query under a base without a directory", base: "r.xsd", xmlBase: "sub/?q", reference: "c.xsd", want: "sub/c.xsd"},
+		{name: "escaped separator the reference stays under", base: "/d/s/r.xsd", xmlBase: "x%2Fy/", reference: "c.xsd", want: ""},
+		{name: "escaped separator the reference leaves", base: "/d/s/r.xsd", xmlBase: "x%2Fy/", reference: "../c.xsd", want: "/d/s/c.xsd"},
+		{name: "escaped separator in the last segment", base: "/d/s/r.xsd", xmlBase: "sub/x%2Fy", reference: "c.xsd", want: "/d/s/sub/c.xsd"},
+		{name: "escaped NUL the reference leaves", base: "/d/s/r.xsd", xmlBase: "%00/", reference: "../c.xsd", want: "/d/s/c.xsd"},
+		{name: "escaped separator above the directory of the base", base: "s/r.xsd", xmlBase: "../../x%2Fy/", reference: "../c.xsd", want: "../c.xsd"},
+		{name: "escaped separator after an absolute path", base: "/d/s/r.xsd", xmlBase: "/abs/x%2Fy/", reference: "../c.xsd", want: "/abs/c.xsd"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			source := Bytes(filepath.FromSlash(tt.base), nil)
+			base, err := source.ReferenceBase().WithXMLBase(mustURIReference(t, tt.xmlBase))
+			if err != nil {
+				t.Fatalf("WithXMLBase(%q) error = %v", tt.xmlBase, err)
+			}
+			resolution, err := source.ResolveFrom(base, mustURIReference(t, tt.reference))
+			if want := filepath.FromSlash(tt.want); err != nil || resolution.Target() != want {
+				t.Errorf("ResolveFrom(%q) under xml:base %q beside %q = target %q, %v; want %q", tt.reference, tt.xmlBase, tt.base, resolution.Target(), err, want)
+			}
+		})
+	}
+}
+
 func TestAReferenceBesideALocalFileNamesWhatItNamesBesideTheFileURI(t *testing.T) {
 	t.Parallel()
-	for _, reference := range []string{
+	references := []string{
 		"", "c.xsd", "../c.xsd", "../../../c.xsd", "sub/", "sub/.", "..", ".", "a/..", "/abs/c.xsd", "///abs/c.xsd", "//localhost/abs/c.xsd",
 		"//remote/c.xsd", "//", "//h:abc/c.xsd", "?q", "c.xsd?q", "a b.xsd", "é.xsd", "%41.xsd", "a%25b.xsd", "./a:b", ".//c.xsd",
 		"a%2Fb", "a%2Fb/../c.xsd", "a%2Fb/..", "%00/../c.xsd", "%2Fx/../../c.xsd", "a//../c.xsd", "a/..//../c.xsd", "a/..//..//c",
 		"%2e%2e/c.xsd", "a/%2e%2e/../c.xsd", "../%2E%2e/c.xsd", "x/../%2e%2e/..", "/abs/a%2Fb/../c.xsd", "/abs//../c.xsd", "/..", "a/%2e/b",
-	} {
-		if err := localAndFileURITargetsDiffer(mustURIReference(t, reference)); err != nil {
-			t.Error(err)
+		"a//%2e%2e/c.xsd", "../../c.xsd", "..//../c.xsd", "%2E%2E",
+	}
+	xmlBases := []string{
+		"", "sub/", "sub/doc.xsd", "a//../", "%2e%2e/", "x%2Fy/../sub/", "?q", "sub/?q", "sub/doc.xsd?q", "a//../?q", "%2e%2e/?q", "a%20b/?q",
+		"x%2Fy/", "x%2Fy/?q", "x%2Fy", "ok/x%2Fy/", "x%2Fy//", "x%2Fy/sub/", "%00/", "../x%2Fy/", "/abs/sub/?q", "/abs/x%2Fy/", "/abs//x%2Fy/",
+		"//localhost/abs/sub/?q", "///abs/x%2Fy/doc.xsd", "#f", "file:///e/sub/?q", "http://h/sub/", "a//.?q", "a//.",
+	}
+	for _, outer := range xmlBases {
+		for _, inner := range xmlBases {
+			for _, reference := range references {
+				if err := localAndFileURITargetsDiffer(mustURIReference(t, reference), mustURIReference(t, outer), mustURIReference(t, inner)); err != nil {
+					t.Error(err)
+				}
+			}
 		}
 	}
 }
 
 // localAndFileURITargetsDiffer returns an error when reference, unless it
 // has a scheme, names one document beside a local file and another beside
-// the file URI of that file: beside the URI its target is a local path or no
-// local file at all.
-func localAndFileURITargetsDiffer(reference uriref.Reference) error {
+// the file URI of that file, under the xml:base values applied to both in
+// order: beside the URI its target is a local path or no local file at all,
+// unless an xml:base with a scheme gave both one base. An xml:base whose
+// authority names another host, or no path, is not compared: the built-in
+// backends keep no base under it beside a local file.
+func localAndFileURITargetsDiffer(reference uriref.Reference, xmlBases ...uriref.Reference) error {
 	if reference.Parts().HasScheme {
 		return nil
 	}
-	rawReference := reference.Raw()
-	local, err := Bytes(filepath.FromSlash("/d/s/r.xsd"), nil).ResolveFrom(Bytes(filepath.FromSlash("/d/s/r.xsd"), nil).ReferenceBase(), reference)
-	if err != nil {
-		return fmt.Errorf("ResolveFrom(%q) beside a local file error = %w", rawReference, err)
+	var targets [2]string
+	sameBase := false
+	for i, name := range []string{filepath.FromSlash("/d/s/r.xsd"), "file:///d/s/r.xsd"} {
+		source := Bytes(name, nil)
+		base := source.ReferenceBase()
+		for _, xmlBase := range xmlBases {
+			parts := xmlBase.Parts()
+			if !parts.HasScheme && parts.HasAuthority && (parts.Path == "" || parts.Authority != "" && !strings.EqualFold(parts.Authority, "localhost")) {
+				return nil
+			}
+			sameBase = sameBase || parts.HasScheme
+			var err error
+			if base, err = base.WithXMLBase(xmlBase); err != nil {
+				return fmt.Errorf("WithXMLBase(%q) beside %s error = %w", xmlBase.Raw(), name, err)
+			}
+		}
+		resolution, err := source.ResolveFrom(base, reference)
+		if err != nil {
+			return fmt.Errorf("ResolveFrom(%q) beside %s error = %w", reference.Raw(), name, err)
+		}
+		targets[i] = resolution.Target()
 	}
-	uri, err := Bytes("file:///d/s/r.xsd", nil).ResolveFrom(Bytes("file:///d/s/r.xsd", nil).ReferenceBase(), reference)
-	if err != nil {
-		return fmt.Errorf("ResolveFrom(%q) beside a file URI error = %w", rawReference, err)
-	}
-	want := uri.Target()
-	if !isLocalName(want) {
+	want := targets[1]
+	if !sameBase && !isLocalName(want) {
 		want = ""
 	}
-	if local.Target() != want {
-		return fmt.Errorf("ResolveFrom(%q) = target %q beside /d/s/r.xsd and %q beside file:///d/s/r.xsd", rawReference, local.Target(), uri.Target())
+	if targets[0] != want {
+		spelled := make([]string, len(xmlBases))
+		for i, xmlBase := range xmlBases {
+			spelled[i] = xmlBase.Raw()
+		}
+		return fmt.Errorf("ResolveFrom(%q) under xml:base %q = target %q beside /d/s/r.xsd and %q beside file:///d/s/r.xsd", reference.Raw(), spelled, targets[0], targets[1])
 	}
 	return nil
 }

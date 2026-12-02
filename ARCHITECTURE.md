@@ -198,7 +198,7 @@ owns no XSD vocabulary or graph policy.
   reference beside a local file is put in normal form in such a buffer, which
   is on the stack up to 4 KiB of escaped text, and joined to its directory
   as one string that the path cleaner of the standard library copies only
-  when it changes it (`resolveLocalReference`, `localReferenceUnder`); the
+  when it changes it (`normalLocalReference`, `localReferenceUnder`); the
   join reads the reference as spelled when that is its normal form, and
   copies nothing then beside a file without a directory.
   `ReferenceBase.CompositionBytes` is the size of a base and a reference in
@@ -253,7 +253,7 @@ owns no XSD vocabulary or graph policy.
   `TestIncludeOpensTheLocalFileItsNormalFormNames`).
 - A reference without a scheme beside a local file is a file URI reference
   and names what it names beside the file URI of that file
-  (`resolveLocalReference`): with an authority or an absolute path it is
+  (`normalLocalReference`): with an authority or an absolute path it is
   the file URI it spells, and a relative path is the path `uriref` composes
   in the normal form `uriIdentity` gives it, so the dot segments it spells
   are removed before the ones its escapes spell, and a parent segment removes
@@ -265,6 +265,23 @@ owns no XSD vocabulary or graph policy.
   (`TestAReferenceBesideALocalFileNamesAFileByItsNormalForm`;
   `FuzzResolveFromAdmittedReferences` compares each reference it generates
   beside a path and beside the file URI of that path).
+- An `xml:base` beside a local file leaves the base it leaves beside the
+  file URI of that file: one normal form (`normalLocalReference`) gives a
+  location its document (`resolveLocalDocument`) and an `xml:base` its
+  base (`resolveLocalBase`). A base that is a local file is its path. A
+  base that holds a query, or whose normal form keeps an escaped `/` or NUL,
+  is no local file and stays what the URI is (`fallbackBase`): the local
+  directory its path reaches and the path under it, escaped and in normal
+  form with its empty segments. It is the document of no reference, and a
+  reference with a path composes with it through the same normal form, so
+  `b.xsd` under `a//../?q` is `a/b.xsd` and `../b.xsd` under `x%2Fy/`
+  is `b.xsd`. The spelling a custom resolver receives (`resolverBase`)
+  decides no built-in target. An `xml:base` whose authority names another
+  host, or has no path, leaves the built-in backends no base beside a local
+  file (`TestAReferenceBesideALocalFileNamesWhatItNamesBesideTheFileURI`
+  and `FuzzResolveFromAdmittedReferences` compare each reference under
+  `xml:base` values beside a path and beside the file URI of that path;
+  `TestIncludeUnderAnXMLBaseThatIsNoLocalFileOpensTheFileItNamesBesideTheFileURI`).
 
 ### `internal/uriref`
 
@@ -2069,6 +2086,19 @@ condition on a job or step and no path filter on a trigger.
   Skipping the normal form for a spelling without an escape or an empty
   segment was rejected: it is a second place that decides from the spelling,
   for the 4 KiB of stack the normal form is written in.
+- Composing a reference with the path an `xml:base` spelled, where the base
+  holds a query or an escaped `/` its normal form keeps, was rejected: the
+  resolver spelling was a second producer of the base the built-in backends
+  read, which the path cleaner had normalized, so `b.xsd` under
+  `a//../?q` named `b.xsd` beside `/d/r.xsd` and `a/b.xsd` beside
+  `file:///d/r.xsd`, and under `x%2Fy/` it opened a directory named
+  `x%2Fy`. Leaving such an `xml:base` no base was rejected: beside the
+  file URI a parent segment of the reference removes the escaped `/`, and
+  `../b.xsd` names a file. Decoding the path of a base that holds a query
+  was rejected: the URI keeps its empty segments, which a parent segment of
+  the reference removes one at a time. A second string for the rest of such
+  a base was rejected: every queued reference holds a `ReferenceBase`, and
+  the offset keeps it the size it was.
 - Canonicalizing identities through `net/url` was rejected: it escapes and
   unescapes a URL on each of its passes, so a composition allocated up to 72
   bytes for each byte the reference text budget charged, 5.4 GiB for a 310 KB

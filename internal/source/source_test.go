@@ -107,9 +107,9 @@ func TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference(t *testing.T
 		{name: "base only a resolver can use", base: composed, reference: "", spellings: []string{"//cdn.example/schemas/"}},
 		{name: "uncomposable base", base: uncomposable, reference: "a.xsd", spellings: []string{"a.xsd", "a.xsd"}},
 		{name: "source name under a reference with a scheme", base: base, reference: "urn:a", spellings: []string{name, "urn:a", "urn:a"}},
-		{name: "local base with a query", base: queried, reference: "a.xsd", spellings: []string{name + "?q", "a.xsd", name, "a.xsd"}},
-		{name: "local base with a query under a reference without a path", base: queried, reference: "?r", spellings: []string{name + "?q", "?r", "?r"}},
-		{name: "local base with a query itself", base: queried, reference: "", spellings: []string{name + "?q"}},
+		{name: "local base with a query", base: queried, reference: "a.xsd", spellings: []string{name + "?q", "a.xsd", name + "?", "a.xsd"}},
+		{name: "local base with a query under a reference without a path", base: queried, reference: "?r", spellings: []string{name + "?q", "?r", name + "?", "?r"}},
+		{name: "local base with a query itself", base: queried, reference: "", spellings: []string{name + "?q", name + "?"}},
 	} {
 		var want uint64
 		for _, spelling := range tt.spellings {
@@ -1906,6 +1906,11 @@ func FuzzResolveFromAdmittedReferences(f *testing.F) {
 		f.Add("a/b.xsd", reference)
 		f.Add("http://h/a/b.xsd", reference)
 		f.Add("file:///tmp/x%2Fy/root.xsd", reference)
+		f.Add("a//../?q", reference)
+		f.Add("%2e%2e/?q", reference)
+		f.Add("x%2Fy/", reference)
+		f.Add("/abs/x%2Fy/?q", reference)
+		f.Add("a//.?", reference)
 	}
 	f.Fuzz(func(t *testing.T, rawBase, rawReference string) {
 		reference, err := uriref.Parse(rawReference)
@@ -1927,7 +1932,7 @@ func FuzzResolveFromAdmittedReferences(f *testing.F) {
 		if target := resolution.Target(); target != "" && Key(target) != target {
 			t.Fatalf("ResolveFrom(%q, %q) = target %q, whose key is %q", rawBase, rawReference, target, Key(target))
 		}
-		if err := localAndFileURITargetsDiffer(reference); err != nil {
+		if err := localAndFileURITargetsDiffer(reference, baseReference); err != nil {
 			t.Fatal(err)
 		}
 		for _, name := range []string{rawBase, rawReference} {

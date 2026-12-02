@@ -51,8 +51,56 @@ type resolutionContext struct {
 // fallback unavailable. The resolver spelling is empty when an xml:base could
 // not be composed with the base in scope.
 type ReferenceBase struct {
-	fallback string
+	fallback fallbackBase
 	resolver resolverBase
+}
+
+// fallbackBase is the base the built-in backends compose a reference with: a
+// local name or the identity of a URI, and none when text is empty.
+//
+// Beside a local file an xml:base can leave a base that is no local file: it
+// holds a query, or an escape in the normal form of its path spells a "/" or
+// a NUL. Beside the file URI of that file such a base stays a URI, and here
+// it is held as that URI has it: text is a local name and, from local on,
+// the rest of the base, which is the escaped path it has under the directory
+// of that name, in normal form with its empty segments, and a "?" for a
+// query. The rest has no path when the name is the whole path of the base.
+// Such a base is the document of no reference and the base of every
+// reference with a path, which replaces its last segment and its query.
+type fallbackBase struct {
+	text  string
+	local int
+}
+
+func namedFallbackBase(name string) fallbackBase {
+	return fallbackBase{text: name, local: len(name)}
+}
+
+func localFallbackBase(name, rest string) fallbackBase {
+	if rest == "" {
+		return namedFallbackBase(name)
+	}
+	return fallbackBase{text: name + rest, local: len(name)}
+}
+
+func (b fallbackBase) name() string { return b.text[:b.local] }
+
+func (b fallbackBase) rest() string { return b.text[b.local:] }
+
+// restDirectory returns the rest of b through its last "/": the path a
+// reference with a path keeps of it.
+func (b fallbackBase) restDirectory() string {
+	rest := b.rest()
+	return rest[:strings.LastIndexByte(rest, '/')+1]
+}
+
+// document returns the name of the document that b is, or the empty string
+// when it is none.
+func (b fallbackBase) document() string {
+	if b.local < len(b.text) {
+		return ""
+	}
+	return b.text
 }
 
 type resolverBaseKind uint8
@@ -63,11 +111,15 @@ const (
 	resolverBaseLocal
 )
 
+// resolverBase is the base a custom resolver receives. A local base starts
+// with a local path of path bytes, which a query can follow.
 type resolverBase struct {
-	value     string
-	localPath string
-	kind      resolverBaseKind
+	value string
+	path  int
+	kind  resolverBaseKind
 }
+
+func (b resolverBase) localPath() string { return b.value[:b.path] }
 
 type resolverQuery struct {
 	value   string
@@ -80,7 +132,7 @@ type resolverQuery struct {
 func (s Source) ReferenceBase() ReferenceBase {
 	return ReferenceBase{
 		resolver: newResolverBase(s.name),
-		fallback: s.name,
+		fallback: namedFallbackBase(s.name),
 	}
 }
 
@@ -104,35 +156,28 @@ func (b ReferenceBase) CompositionBytes(reference uriref.Reference) uint64 {
 }
 
 // builtinBase returns the base the built-in backends compose reference with,
-// or the empty string when they compose it with none: a reference with a
-// scheme stands alone. Without a fallback, a reference with a path composes
-// with the local path of the resolver base, which an xml:base that holds a
-// query leaves. It is the one decision of which base text a composition
-// reads, for the composition and for its charge.
-func (b ReferenceBase) builtinBase(reference uriref.Parts) string {
-	switch {
-	case reference.HasScheme:
-		return ""
-	case b.fallback != "":
-		return b.fallback
-	case b.resolver.kind == resolverBaseLocal && reference.Path != "":
-		return b.resolver.localPath
+// which is none for a reference with a scheme: it stands alone. It is the one
+// decision of which base text a composition reads, for the composition and
+// for its charge.
+func (b ReferenceBase) builtinBase(reference uriref.Parts) fallbackBase {
+	if reference.HasScheme {
+		return fallbackBase{}
 	}
-	return ""
+	return b.fallback
 }
 
 func escapedBytes(reference uriref.Reference) uint64 {
 	return uint64(reference.EscapedLen()) //nolint:gosec // A length is never negative.
 }
 
-func builtinBaseBytes(builtinBase string) uint64 {
-	if isLocalName(builtinBase) {
-		return uint64(len(builtinBase))
+func builtinBaseBytes(builtinBase fallbackBase) uint64 {
+	if isLocalName(builtinBase.name()) {
+		return uint64(len(builtinBase.text))
 	}
-	base, err := uriref.Parse(builtinBase)
+	base, err := uriref.Parse(builtinBase.text)
 	if err != nil {
 		// Nothing composes with a name that is no URI reference.
-		return uint64(len(builtinBase))
+		return uint64(len(builtinBase.text))
 	}
 	return escapedBytes(base)
 }
@@ -151,7 +196,7 @@ func (b ReferenceBase) WithXMLBase(reference uriref.Reference) (ReferenceBase, e
 	if err != nil {
 		return ReferenceBase{}, err
 	}
-	fallback, err := resolveFallbackBase(b, reference)
+	fallback, err := resolveFallbackBase(b, reference, resolveLocalBase)
 	if err != nil {
 		return ReferenceBase{}, err
 	}
@@ -166,9 +211,9 @@ func (b ReferenceBase) withoutFragment() ReferenceBase {
 	return b
 }
 
-func fallbackWithoutFragment(fallback string) string {
-	if fallback != "" && !isLocalName(fallback) {
-		return withoutFragment(fallback)
+func fallbackWithoutFragment(fallback fallbackBase) fallbackBase {
+	if fallback.text != "" && !isLocalName(fallback.name()) {
+		return namedFallbackBase(withoutFragment(fallback.text))
 	}
 	return fallback
 }
@@ -179,17 +224,17 @@ func fallbackWithoutFragment(fallback string) string {
 // not composed.
 func (b ReferenceBase) builtinTarget(location uriref.Reference) (string, error) {
 	if location.Raw() == "" {
-		fallback := fallbackWithoutFragment(b.builtinBase(location.Parts()))
-		if fallback == "" {
+		document := fallbackWithoutFragment(b.builtinBase(location.Parts())).document()
+		if document == "" {
 			return "", nil
 		}
-		return Key(fallback), nil
+		return Key(document), nil
 	}
-	fallback, err := resolveFallbackBase(b, location)
-	if err != nil || fallback == "" {
+	target, err := resolveFallbackBase(b, location, resolveLocalDocument)
+	if err != nil || target.document() == "" {
 		return "", err
 	}
-	return documentKey(fallback), nil
+	return documentKey(target.document()), nil
 }
 
 // documentKey returns the key of the document that identity names, the
@@ -203,33 +248,35 @@ func documentKey(identity string) string {
 }
 
 // resolveFallbackBase receives a nonempty, fragmentless admitted reference
-// and returns the identity spelling the built-in backends give it under base.
-// URI-base composition belongs to uriref. It rejects nothing of its own: the
-// empty result means the reference is unavailable to the built-in backends.
-func resolveFallbackBase(base ReferenceBase, reference uriref.Reference) (string, error) {
+// and returns what the built-in backends make of it under base. Beside a
+// local file that is the result of beside: resolveLocalBase for an xml:base,
+// resolveLocalDocument for a location. URI-base composition belongs to
+// uriref. It rejects nothing of its own: the empty result means the reference
+// is unavailable to the built-in backends.
+func resolveFallbackBase(base ReferenceBase, reference uriref.Reference, beside func(fallbackBase, uriref.Reference) fallbackBase) (fallbackBase, error) {
 	parts := reference.Parts()
 	if parts.HasScheme {
-		return uriIdentity(reference), nil
+		return namedFallbackBase(uriIdentity(reference)), nil
 	}
 	builtinBase := base.builtinBase(parts)
 	switch {
-	case builtinBase == "":
-		return "", nil
-	case isLocalName(builtinBase):
-		return resolveLocalReference(builtinBase, reference), nil
+	case builtinBase.text == "":
+		return fallbackBase{}, nil
+	case isLocalName(builtinBase.name()):
+		return beside(builtinBase, reference), nil
 	}
-	baseReference, err := uriref.Parse(builtinBase)
+	baseReference, err := uriref.Parse(builtinBase.text)
 	if err != nil {
-		return "", nil //nolint:nilerr // Arbitrary source names are identities, not schema-provided URI syntax.
+		return fallbackBase{}, nil //nolint:nilerr // Arbitrary source names are identities, not schema-provided URI syntax.
 	}
 	resolved, err := uriref.Resolve(baseReference, reference)
 	if errors.Is(err, uriref.ErrOpaqueBase) {
-		return "", nil
+		return fallbackBase{}, nil
 	}
 	if err != nil {
-		return "", uriResolveInvariant(err)
+		return fallbackBase{}, uriResolveInvariant(err)
 	}
-	return uriIdentity(resolved), nil
+	return namedFallbackBase(uriIdentity(resolved)), nil
 }
 
 func uriResolveInvariant(err error) error {
@@ -564,9 +611,9 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 	}
 	query := resolverQuery{value: parts.Query, present: parts.HasQuery}
 	if parts.Path == "" {
-		return localResolverBase(base.localPath, query)
+		return localResolverBase(base.localPath(), query)
 	}
-	dir := base.localPath
+	dir := base.localPath()
 	if !localPathNamesDirectory(dir) {
 		dir = localDirectory(dir)
 	}
@@ -582,52 +629,146 @@ func localResolverBase(path string, query resolverQuery) resolverBase {
 		return resolverBase{}
 	}
 	return resolverBase{
-		value: value, localPath: path, kind: resolverBaseLocal,
+		value: value, path: len(path), kind: resolverBaseLocal,
 	}
 }
 
-// resolveLocalReference returns the local path that reference, which has no
-// scheme, names beside the local name base, or the empty string when it
-// names no local file. Beside a local file a reference is a file URI
-// reference and names what it names beside the file URI of base, so its
-// normal form decides and its spelling never does. With an authority or an
-// absolute path it is the file URI it spells (localFilePath). A relative
-// path is judged as the path uriref composes and uriIdentity normalizes: the
-// dot segments it spells are removed, then the ones its escapes spell. Only
-// the directory of base stays a local path, which a parent segment that
-// leaves the reference climbs.
-func resolveLocalReference(base string, reference uriref.Reference) string {
+// localNormalForm is a reference without a scheme beside a base beside a
+// local file, as the file URI it is there: path is the path of that URI in
+// normal form, under the root of this host when absolute is set and else
+// under the directory above levels over the directory of the base. Beside a
+// local file a reference names what it names beside the file URI of the
+// base, so this form decides what it names and its spelling never does.
+type localNormalForm struct {
+	path     []byte
+	above    int
+	absolute bool
+}
+
+// normalLocalReference writes the normal form of reference beside base into
+// short, or into a buffer it allocates when the escaped text is longer, and
+// reports false when the reference names no path of this host. With an
+// authority or an absolute path a reference is the file URI it spells. A
+// relative path is judged as the path uriref composes and uriIdentity
+// normalizes: it follows the rest of base, the dot segments it spells are
+// removed, then the ones its escapes spell.
+func normalLocalReference(short *[identityBufferBytes]byte, base fallbackBase, reference uriref.Reference) (localNormalForm, bool) {
 	ref := reference.Parts()
-	var short [identityBufferBytes]byte
+	under := base.restDirectory()
 	canonical := short[:0]
-	if size := reference.EscapedLen() + len("file:/"); size > len(short) {
+	if size := reference.EscapedLen() + len("file:/") + len(under); size > len(short) {
 		canonical = make([]byte, 0, size)
 	}
 	if ref.HasAuthority || strings.HasPrefix(ref.Path, "/") {
-		canonical = append(canonical, "file:"...)
-		if ref.HasAuthority {
-			var representable bool
-			canonical = append(canonical, "//"...)
-			if canonical, representable = appendCanonicalAuthority(canonical, ref.Authority); !representable {
-				return ""
-			}
-		}
-		path := len(canonical)
-		canonical = appendCanonicalPath(canonical, ref.Path)
-		local, _ := localFilePath(canonical[:path], canonical[path:], ref)
-		return local
-	}
-	if ref.HasQuery {
-		return ""
+		path, local := appendLocalHostPath(canonical, ref)
+		return localNormalForm{path: path, absolute: true}, local
 	}
 	canonical = append(canonical, '/')
+	canonical = append(canonical, under...)
 	composed, above := removeURLDotSegments(uriref.AppendEscaped(canonical, ref.Path))
 	normal, more := removeURLDotSegments(canonicalEscapes(composed))
-	local, ok := decodedLocalPath(normal)
-	if !ok {
-		return ""
+	return localNormalForm{path: normal, above: above + more}, true
+}
+
+// appendLocalHostPath appends the normal form of the file URI that ref, the
+// parts of a reference with an authority or an absolute path, spells, and
+// returns its path. It reports false unless that is an absolute path of this
+// host.
+func appendLocalHostPath(canonical []byte, ref uriref.Parts) ([]byte, bool) {
+	canonical = append(canonical, "file:"...)
+	if ref.HasAuthority {
+		var representable bool
+		canonical = append(canonical, "//"...)
+		if canonical, representable = appendCanonicalAuthority(canonical, ref.Authority); !representable {
+			return nil, false
+		}
 	}
-	return localReferenceAbove(localDirectory(base), above+more, local[len("/"):], ref.Path)
+	path := len(canonical)
+	canonical = appendCanonicalPath(canonical, ref.Path)
+	return canonical[path:], namesLocalHost(canonical[:path]) && bytes.HasPrefix(canonical[path:], []byte("/"))
+}
+
+// localPath returns the canonical local path that n, the normal form of
+// reference beside base, names, decoding its path in place, and false when
+// it names none (decodedLocalPath), which leaves the path as it is. Only the
+// directory of the local name of base stays a local path, which a parent
+// segment that leaves the reference and the rest of base climbs.
+func (n localNormalForm) localPath(base fallbackBase, reference uriref.Reference) (string, bool) {
+	spelled := reference.Parts().Path
+	if n.absolute {
+		return absoluteLocalPath(n.path, spelled)
+	}
+	local, ok := decodedLocalPath(n.path)
+	if !ok {
+		return "", false
+	}
+	if base.restDirectory() != "" {
+		spelled = ""
+	}
+	return localReferenceAbove(localDirectory(base.name()), n.above, local[len("/"):], spelled), true
+}
+
+// unspelledBase returns the base that n, a normal form beside base, is when
+// no local name spells it (fallbackBase), which holds a query when query is
+// "?".
+func (n localNormalForm) unspelledBase(base fallbackBase, query string) fallbackBase {
+	dir := localDirectory(base.name())
+	switch {
+	case n.absolute:
+		dir = canonicalJoinedReference("/", 0)
+	case n.above > 0:
+		dir = localReferenceAbove(dir, n.above, nil, "")
+	}
+	return localFallbackBase(dir, string(n.path[len("/"):])+query)
+}
+
+// resolveLocalDocument returns the local file that location, which has no
+// scheme, names beside base, or none: a query, another host, or an escaped
+// "/" or NUL that its normal form keeps names no local file.
+func resolveLocalDocument(base fallbackBase, location uriref.Reference) fallbackBase {
+	if location.Parts().HasQuery {
+		return fallbackBase{}
+	}
+	var short [identityBufferBytes]byte
+	normal, ok := normalLocalReference(&short, base, location)
+	if !ok {
+		return fallbackBase{}
+	}
+	local, ok := normal.localPath(base, location)
+	if !ok {
+		return fallbackBase{}
+	}
+	return namedFallbackBase(local)
+}
+
+// resolveLocalBase returns the base that xmlBase, which has no scheme, leaves
+// beside base, or none when it names another host or no path of this one.
+// Its path goes through the normal form of a location whether or not a query
+// follows it, and what is no local file stays a base (fallbackBase). Without
+// a path it changes only the query of base.
+func resolveLocalBase(base fallbackBase, xmlBase uriref.Reference) fallbackBase {
+	ref := xmlBase.Parts()
+	query := ""
+	if ref.HasQuery {
+		query = "?"
+	}
+	if ref.Path == "" && !ref.HasAuthority {
+		if base.rest() != "" {
+			return base
+		}
+		return localFallbackBase(base.name(), query)
+	}
+	var short [identityBufferBytes]byte
+	normal, ok := normalLocalReference(&short, base, xmlBase)
+	if !ok {
+		return fallbackBase{}
+	}
+	if query == "" {
+		if local, ok := normal.localPath(base, xmlBase); ok {
+			return namedFallbackBase(local)
+		}
+	}
+	return normal.unspelledBase(base, query)
 }
 
 // localReferenceAbove returns the canonical local path that path, a decoded
@@ -807,11 +948,18 @@ func localFilePath(prefix, path []byte, uri uriref.Parts) (string, bool) {
 	if !namesLocalHost(prefix) || uri.HasQuery || uri.HasFragment || !bytes.HasPrefix(path, []byte("/")) {
 		return "", false
 	}
+	return absoluteLocalPath(path, uri.Path)
+}
+
+// absoluteLocalPath returns the canonical local path that path, an absolute
+// path in normal form, spells, decoding it in place, and false when it spells
+// none (decodedLocalPath). It returns spelled when that is the path.
+func absoluteLocalPath(path []byte, spelled string) (string, bool) {
 	local, ok := decodedLocalPath(path)
 	if !ok {
 		return "", false
 	}
-	name := uri.Path
+	name := spelled
 	if string(local) != name {
 		name = string(local)
 	}

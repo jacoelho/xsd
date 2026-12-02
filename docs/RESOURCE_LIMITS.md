@@ -64,10 +64,10 @@ resolver receives, and the one the built-in backends compose, in which XLink
 escaping writes three bytes for each byte it encodes. The built-in spelling of
 a base counts when the built-in backends compose the value with that base.
 They compose a value that has a scheme with no base, and compose nothing with
-a base they cannot represent, so neither counts it. A local path that an
-`xml:base` gave a query is such a base, yet they compose a value that has a
-path with that path, which counts. A
-reference without a `schemaLocation`
+a base they cannot represent, so neither counts it. A base beside a local
+path that an `xml:base` gave a query, or an escaped `/` or NUL its normal
+form keeps, is a base they represent, though it is the document of no value,
+so it counts. A reference without a `schemaLocation`
 composes and charges nothing, and neither does the `xml:base` of a document
 that holds no reference with one. The first term of the budget covers the
 values, which are source text; the second covers source names, which are not.

@@ -262,10 +262,32 @@ project/composition/include-location-escaped-separator-removed	schema	xerces	sch
 project/composition/include-location-escaped-separator-removed	schema	xmlschema	blocked	acquisition blocked: a/b.xsd | warning: Include schema failed: can't access to resource 'a/b.xsd': acquisition blocked: a/b.xsd
 project/composition/include-location-escaped-separator-removed	valid	dotnet	valid	
 project/composition/include-location-escaped-separator-removed	valid	xerces	valid	
+project/composition/include-xml-base-escaped-separator-kept	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-kept	schema	libxml2	schema-invalid	x/y/b.xsd:1: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element': A global element declaration 'r' does already exist.␊WXS schema schema.xsd failed to compile
+project/composition/include-xml-base-escaped-separator-kept	schema	xerces	blocked	acquisition blocked: b.xsd (base schema.xsd)
+project/composition/include-xml-base-escaped-separator-kept	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-left	facet-opponent	libxml2	valid	
+project/composition/include-xml-base-escaped-separator-left	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-left	schema	libxml2	schema-valid	
+project/composition/include-xml-base-escaped-separator-left	schema	xerces	blocked	acquisition blocked: ../b.xsd (base s/schema.xsd)
+project/composition/include-xml-base-escaped-separator-left	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-left	valid	libxml2	valid	
 project/composition/include-xml-base-escaped-separator-removed	schema	dotnet	blocked	acquisition blocked: b.xsd
 project/composition/include-xml-base-escaped-separator-removed	schema	libxml2	blocked	acquisition blocked: warning: failed to load external entity "x/sub/a/b.xsd"
 project/composition/include-xml-base-escaped-separator-removed	schema	xerces	blocked	acquisition blocked: a%2Fb/../b.xsd (base schema.xsd)
 project/composition/include-xml-base-escaped-separator-removed	schema	xmlschema	blocked	acquisition blocked: a/b.xsd | warning: Include schema failed: can't access to resource 'a/b.xsd': acquisition blocked: a/b.xsd
+project/composition/include-xml-base-query-empty-segment-parent	facet-opponent	libxml2	valid	
+project/composition/include-xml-base-query-empty-segment-parent	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-query-empty-segment-parent	schema	libxml2	schema-valid	
+project/composition/include-xml-base-query-empty-segment-parent	schema	xerces	blocked	acquisition blocked: b.xsd (base schema.xsd)
+project/composition/include-xml-base-query-empty-segment-parent	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-query-empty-segment-parent	valid	libxml2	valid	
+project/composition/include-xml-base-query-escaped-parent-segment	facet-opponent	libxml2	invalid	facet-opponent.xml:1: element r: Schemas validity error : Element 'r': [facet 'maxInclusive'] The value '9' is greater than the maximum value allowed ('5').
+project/composition/include-xml-base-query-escaped-parent-segment	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-query-escaped-parent-segment	schema	libxml2	schema-valid	
+project/composition/include-xml-base-query-escaped-parent-segment	schema	xerces	blocked	acquisition blocked: b.xsd (base schema.xsd)
+project/composition/include-xml-base-query-escaped-parent-segment	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-query-escaped-parent-segment	valid	libxml2	valid	
 project/composition/reference-violation-alone-namespaced	schema	dotnet	schema-invalid	c.xsd:1:81: Namespace attribute of an import must not match the real value of the enclosing targetNamespace of the <schema>.
 project/composition/reference-violation-alone-namespaced	schema	libxml2	schema-invalid	c.xsd:1: element import: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}import': The value of the attribute 'namespace' must not match the target namespace 'urn:a' of the importing schema.␊WXS schema schema.xsd failed to compile
 project/composition/reference-violation-alone-namespaced	schema	xerces	schema-invalid	c.xsd:1:110: src-import.1.1: The namespace attribute 'urn:a' of an <import> element information item must not be the same as the targetNamespace of the schema it exists in.

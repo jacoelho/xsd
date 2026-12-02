@@ -1899,6 +1899,50 @@ func TestIncludeOpensTheLocalFileItsNormalFormNames(t *testing.T) {
 	}
 }
 
+func TestIncludeUnderAnXMLBaseThatIsNoLocalFileOpensTheFileItNamesBesideTheFileURI(t *testing.T) {
+	dir := t.TempDir()
+	for path, maxInclusive := range map[string]string{
+		"child.xsd": "1", "s/child.xsd": "2", "s/a/child.xsd": "3", "s/%2e%2e/child.xsd": "4", "s/x%2Fy/child.xsd": "5",
+	} {
+		path = filepath.Join(dir, filepath.FromSlash(path))
+		child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="t"><xs:restriction base="xs:int"><xs:maxInclusive value="` + maxInclusive + `"/></xs:restriction></xs:simpleType></xs:schema>`
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(child), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range []struct {
+		name, xmlBase, location string
+		maxInclusive            int
+	}{
+		{name: "query after an empty segment a parent segment removes", xmlBase: "a//../?q", location: "child.xsd", maxInclusive: 3},
+		{name: "query after an escaped parent segment", xmlBase: "%2e%2e/?q", location: "child.xsd", maxInclusive: 1},
+		{name: "query after a directory the location leaves", xmlBase: "a/?q", location: "../child.xsd", maxInclusive: 2},
+		{name: "escaped separator the location leaves", xmlBase: "x%2Fy/", location: "../child.xsd", maxInclusive: 2},
+		{name: "escaped separator the location stays under", xmlBase: "x%2Fy/", location: "child.xsd"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rootPath := filepath.Join(dir, "s", strings.ReplaceAll(tt.name, " ", "-")+".xsd")
+			root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include xml:base="` + tt.xmlBase + `" schemaLocation="` + tt.location + `"/><xs:element name="root" type="t"/></xs:schema>`
+			if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := schema.Compile(schema.Options{}, []source.Source{source.File(rootPath)})
+			if err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+			if tt.maxInclusive == 0 {
+				mustNotValidate(t, engine, "<root>1</root>", xsderrors.CodeValidationElement)
+				return
+			}
+			mustValidate(t, engine, fmt.Sprintf("<root>%d</root>", tt.maxInclusive))
+			mustNotValidate(t, engine, fmt.Sprintf("<root>%d</root>", tt.maxInclusive+1), xsderrors.CodeValidationFacet)
+		})
+	}
+}
+
 func TestFileSourceResolvesFromRelativePathContainingColon(t *testing.T) {
 	//nolint:usetesting // The path must be relative to the package working directory.
 	dir, err := os.MkdirTemp(".", "schema:relative-")

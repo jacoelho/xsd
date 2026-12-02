@@ -3308,10 +3308,19 @@ them rejects the schema. Loading a document for a hint is latitude the hint
 gives, as leaving it unavailable is, so their result is not a reading of the
 text and the [processor tie-break](#processor-tie-break) is not reached.
 
+An `xml:base` gives a location its path, so the escaped `/` may be the
+base's: under `xml:base="x%2Fy/"` the location `b.xsd` is `x%2Fy/b.xsd`.
+In `project/composition/include-xml-base-escaped-separator-kept` libxml2
+2.9.13, the one of the four that applies an `xml:base` to a schema document,
+decodes the escape, loads `x/y/b.xsd`, which declares the element of the
+including document again, and rejects the schema; the adapters of the other
+three report `b.xsd` blocked.
+
 Cases: `project/composition/import-location-invalid-port`,
 `project/composition/import-location-escaped-host`,
-`project/composition/import-xml-base-invalid-port` and
-`project/composition/include-location-escaped-separator-kept` (schemas
+`project/composition/import-xml-base-invalid-port`,
+`project/composition/include-location-escaped-separator-kept` and
+`project/composition/include-xml-base-escaped-separator-kept` (schemas
 valid).
 
 ## I-054 — category escapes use Unicode 17.0.0, and `\d` and `\w` keep the characters the W3C suite pins
@@ -3578,7 +3587,12 @@ an escape: step 6e removes every `<segment>/../` whose `<segment>` "is a
 complete path segment not equal to ".."". `a//../b.xsd` is therefore `a/b.xsd`, and `a%2Fb/../b.xsd` and `%00/../b.xsd` are `b.xsd`,
 a path that keeps no escaped `/` or NUL and names a file
 ([I-053](#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)
-covers a path that keeps one).
+covers a path that keeps one). An `xml:base` beside such a source leaves the
+base it leaves beside the file URI, whatever it holds: step 6a copies "all
+but the last segment of the base URI's path component", so a query of the
+base is not copied and the escapes of its path stay for step 6e to read. Under
+`xml:base="d/a//../?q"` the location `b.xsd` is therefore `d/a/b.xsd`,
+and under `xml:base="x%2Fy/"` the location `../b.xsd` is `b.xsd`.
 
 **Why these repairs.** Walking the
 [processor tie-break](#processor-tie-break):
@@ -3647,6 +3661,18 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   such a location under an `xml:base` that holds an escaped `/` its own
   parent segment removes; no processor measures it, as only libxml2 applies
   the `xml:base` and it decodes the escape first.
+- **A location under an `xml:base` that is no local file.** The adapters of
+  Xerces-J, .NET and xmlschema report each of these locations blocked, as
+  none of the three applies the `xml:base`. libxml2 applies it and reads no
+  query of the base into the location. For `b.xsd` under
+  `xml:base="d/e/%2e%2e/?q"` it loads `d/b.xsd`
+  (`project/composition/include-xml-base-query-escaped-parent-segment`). For
+  `b.xsd` under `xml:base="d/a//../?q"` it drops the empty segment first
+  and loads `d/b.xsd`, so it accepts a value only that type admits
+  (`project/composition/include-xml-base-query-empty-segment-parent`). For
+  `../b.xsd` under `xml:base="x%2Fy/"` it decodes the escape first and
+  loads `x/b.xsd`, with the same result
+  (`project/composition/include-xml-base-escaped-separator-left`).
 
 The corpus holds repair 5 where its harness can:
 `project/composition/xml-base-same-document/empty-base` and
