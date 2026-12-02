@@ -2406,6 +2406,13 @@ graph preserves these ownership rules:
 - A universal low cognitive-complexity limit was rejected because it fragments
   cohesive parsers, state machines, and invariant audits; the configured
   `gocognit` limit flags exceptional review targets only.
+- Linter import rules for one package were rejected because
+  `tests/phase_import_graph_test.go` holds a row for every package and fails on
+  a package without one. A lint rule beside a row would restate the row or an
+  import cycle the compiler rejects, and would have to repeat the row's
+  test-only imports as file exclusions. The linter keeps the two import rules
+  stated over every file or every internal package: no dependency outside the
+  module, and no internal import of the facade.
 - Main-thread WASM execution was rejected because synchronous validation blocks
   rendering and cannot be interrupted. Worker termination is the cancellation
   boundary.
