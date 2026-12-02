@@ -17,15 +17,26 @@ func primitiveIdentityKey(kind PrimitiveKind, canonical string) string {
 }
 
 func appendPrimitiveIdentity(b *strings.Builder, kind PrimitiveKind, canonical string) {
-	b.WriteByte(byte(kind))
-	b.WriteByte('\x1e')
+	appendPrimitiveIdentityTag(b, kind)
 	b.WriteString(canonical)
 }
 
+func appendPrimitiveIdentityTag(b *strings.Builder, kind PrimitiveKind) {
+	b.WriteByte(byte(kind))
+	b.WriteByte('\x1e')
+}
+
 func appendPrimitiveIdentityItem(b *strings.Builder, kind PrimitiveKind, canonical string, digits *[20]byte) {
-	b.Write(strconv.AppendInt(digits[:0], int64(len(canonical))+2, 10))
+	appendPrimitiveIdentityItemFrame(b, kind, len(canonical), digits)
+	b.WriteString(canonical)
+}
+
+// appendPrimitiveIdentityItemFrame starts a list item whose identity spelling
+// has spellingBytes bytes; the caller writes the spelling next.
+func appendPrimitiveIdentityItemFrame(b *strings.Builder, kind PrimitiveKind, spellingBytes int, digits *[20]byte) {
+	b.Write(strconv.AppendInt(digits[:0], int64(spellingBytes)+2, 10))
 	b.WriteByte(':')
-	appendPrimitiveIdentity(b, kind, canonical)
+	appendPrimitiveIdentityTag(b, kind)
 }
 
 func appendListIdentityItem(b *strings.Builder, item string, digits *[20]byte) {
@@ -41,7 +52,9 @@ const listIdentityTag = 0xff
 
 // ListIdentityKey builds the value-space identity key for a list. Each item
 // is length-framed so adjacent primitive keys cannot collide. Items are
-// expected to be the complete identity keys of atomic values.
+// expected to be the complete identity keys of atomic values other than QName
+// and NOTATION values, whose namespaces a list value writes once
+// (listNamespaces).
 func ListIdentityKey(items []string) string {
 	var b strings.Builder
 	// The exact size is not knowable without walking every item, but reserving

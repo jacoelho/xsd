@@ -308,8 +308,9 @@ each distinct pattern text. A
 compiled schema keeps the key and the canonical text of an enumeration
 literal and an index entry when its type declares eight or more. While a list
 literal is admitted it allocates its canonical text, a canonical string for
-each item and its key, at most about 40 bytes for each byte of its text,
-apart from the namespace names of QName and NOTATION items.
+each item and its key, at most about 40 bytes for each byte of its text. A
+list of QName or NOTATION items allocates for its distinct namespace names as
+well, as [Validation](#validation) states.
 `TestListEnumerationValueAllocatesInProportionToItsText` in `internal/value`
 holds a list literal and a list value under an enumeration to these figures.
 
@@ -478,9 +479,20 @@ no record of its items. When its type, or a union that selects it, declares an
 enumeration, and the value has no more items than the longest list literal of
 that enumeration, the value holds one equality key while it is evaluated: a
 buffer of the length of its text plus eight bytes an item, at most about five
-times the text. The key of a QName or NOTATION item also holds the namespace
-name the item resolves to, so a list of such items grows its key by one
-namespace name an item.
+times the text.
+
+A list writes the namespace name of its QName and NOTATION items once. Its
+equality key, its canonical text and its identity hold a namespace name in
+full for the first item that resolves to it, and a number for every later
+item of that namespace. A list of such items therefore allocates in proportion
+to its text and its distinct namespace names, at most about 16 bytes for each
+byte of both, whether it is validated under an enumeration, compared with a
+fixed value, captured by an identity constraint or admitted as a literal.
+`TestListOfNamesAllocatesEachNamespaceOnce` in `internal/value` holds a list
+of 1,000 items to that figure, in one 64 KiB namespace and in a namespace for
+each item. `MaxIdentityTupleBytes`
+measures that canonical text, so it counts each distinct namespace name of a
+list once.
 
 ### Session retention
 

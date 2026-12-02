@@ -109,7 +109,11 @@ type lexicalValue struct {
 // Type returns the type program ID that accepted the value.
 func (v Value) Type() TypeID { return v.typeID }
 
-// CanonicalText returns the canonical lexical projection when requested.
+// CanonicalText returns the canonical lexical projection when requested. A
+// QName or NOTATION value is written "{namespace}local", or "local" in no
+// namespace. A list writes a namespace name once: an item whose namespace an
+// earlier item had is "#n:local", n being the number of that namespace among
+// the distinct ones of the list, counted from 1 in order of first occurrence.
 func (v Value) CanonicalText() string { return v.canonical }
 
 // HasQualifiedNames reports whether the accepted value contains QName or NOTATION values.
@@ -1087,6 +1091,7 @@ type evalOptions struct {
 	needs         Needs
 	keyEveryList  bool
 	enforceFacets bool
+	listItem      bool
 }
 
 func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
@@ -1150,6 +1155,9 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 		return err
 	}
 	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == builtinIntegerLexical) {
+		if options.listItem && value.hasQualifiedNames() {
+			return nil
+		}
 		value.canonical = atomicCanonical(t.builtin, &value.atom, normalized)
 	}
 	return nil
@@ -1181,6 +1189,7 @@ type listValueBuilder struct {
 	identity       strings.Builder
 	ids            strings.Builder
 	idrefs         strings.Builder
+	namespaces     listNamespaces
 	value          parsedValue
 	identityLength [20]byte
 	needs          Needs
@@ -1227,7 +1236,8 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 // count items in textBytes of normalized text: the text and eight bytes an
 // item. It holds a key whose items each encode to at most nine bytes more
 // than their text, as a one-character float does. A key that needs more, as
-// one holding the namespace names of QName items does, grows by appending.
+// one holding the distinct namespace names of QName items does, grows by
+// appending.
 func listKeyCapacity(textBytes int, count uint64) int {
 	//nolint:gosec // textBytes is a string length and never negative; the sum is clamped to int.
 	return int(min(uint64(textBytes)+8*count+2, math.MaxInt))
@@ -1242,12 +1252,19 @@ func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, op
 	// item is a value of its declared item type and must always satisfy that
 	// type's facets.
 	options.enforceFacets = true
+	// The list writes the text of a QName or NOTATION item
+	// (listValueBuilder.appendName), so evalAtomic builds none.
+	options.listItem = true
 	_, err := p.eval(t.listItem, field, options, item)
 	return err
 }
 
 func (b *listValueBuilder) append(item *parsedValue) {
-	b.value.listQualifiedNames = b.value.listQualifiedNames || item.hasQualifiedNames()
+	if item.hasQualifiedNames() {
+		b.value.listQualifiedNames = true
+		b.appendName(item.atom.kind, &item.atom.expandedName)
+		return
+	}
 	if b.value.listKey != nil {
 		// Items are atomic and their keys self-delimiting, so the tag and the
 		// item sequence determine the list.
@@ -1262,6 +1279,38 @@ func (b *listValueBuilder) append(item *parsedValue) {
 	if b.collectItemIDs {
 		appendProjection(&b.ids, item.ids)
 		appendProjection(&b.idrefs, item.idrefs)
+	}
+}
+
+// appendName appends a QName or NOTATION item, whose text evalAtomic leaves
+// to the list (evalOptions.listItem): the list writes the item's namespace
+// name only for the first item that has it.
+func (b *listValueBuilder) appendName(kind PrimitiveKind, name *ExpandedName) {
+	keyed, canonical, identity := b.value.listKey != nil, b.needs.Has(NeedCanonical), b.needs.Has(NeedIdentity)
+	if !keyed && !canonical && !identity {
+		return
+	}
+	item := listName{name: name}
+	if name.Namespace != "" {
+		item.number, item.repeated = b.namespaces.number(name.Namespace)
+	}
+	if keyed {
+		b.value.listKey = item.appendEnumerationKey(b.value.listKey, kind)
+	}
+	if canonical {
+		if b.canonical.Len() != 0 {
+			b.canonical.WriteByte(' ')
+		}
+		item.writeText(&b.canonical)
+	}
+	if identity {
+		textBytes := item.textBytes()
+		if b.value.count > 1 {
+			b.value.canonicalTextBytes++
+		}
+		b.value.canonicalTextBytes += textBytes
+		appendPrimitiveIdentityItemFrame(&b.identity, kind, textBytes, &b.identityLength)
+		item.writeText(&b.identity)
 	}
 }
 
