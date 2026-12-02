@@ -1659,9 +1659,11 @@ compilation, `internal/validate` for instance validation.
 A test file in `tests/` belongs to one of three classes. The corpus harness
 runs the corpus and checks its manifest, allowlist and observations. A
 module-wide guard reads the source, import graph or documents of more than one
-package, so no package owns it; a guard that reads one package lives in that
-package, as the source guards of `internal/schema` do. The check of facade
-diagnostic names against `internal/validate` message text is such a guard. A
+package, or a file of the repository that no package owns, such as the CI
+workflow or the `Makefile`, so no package owns it; a guard that reads one
+package lives in that package, as the source guards of `internal/schema` do.
+The check of facade diagnostic names against `internal/validate` message text
+is such a guard. A
 guard of the facade's own files, or of its seam with the internal packages, is
 module-wide as well: the root package holds only tests of the facade's
 behavior, so a guard there would have to list itself as one. A
