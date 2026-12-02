@@ -2,11 +2,10 @@ package value
 
 import "slices"
 
-// TypeView is completed construction metadata for schema callers. A union's
-// members are read through ConstructorUses.
+// TypeView is completed construction metadata for schema callers. A list's
+// item and a union's members are read through ConstructorUses.
 type TypeView struct {
 	Base           TypeID
-	ListItem       TypeID
 	Variety        Variety
 	Primitive      PrimitiveKind
 	Whitespace     WhitespaceMode
@@ -116,7 +115,6 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 		Primitive:      t.primitive,
 		Whitespace:     t.whitespace,
 		Base:           t.base,
-		ListItem:       t.listItem,
 		HasEnumeration: t.facets.enumeration != nil,
 	}
 	return view, true

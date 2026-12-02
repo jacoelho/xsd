@@ -395,7 +395,9 @@ func completedAsIntrinsic(builder *value.Builder, id SimpleTypeID, want value.Ty
 		return false
 	}
 	if want.ListItem != value.NoType {
-		return view.Variety == value.List && view.ListItem == want.ListItem
+		uses, _ := builder.ConstructorUses(id)
+		item, isList := uses.At(0)
+		return view.Variety == value.List && isList && item == want.ListItem
 	}
 	whitespace := want.Facets.Whitespace
 	return view.Base == want.Base && (!whitespace.Present || view.Whitespace == whitespace.Mode)

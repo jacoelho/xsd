@@ -81,9 +81,11 @@ func TestBuiltinXSIAttributeDeclarations(t *testing.T) {
 		t.Fatal("schemaLocation list must be anonymous")
 	}
 	view, ok := c.rt.valueBuilder.TypeView(c.rt.Attributes[id].Type)
+	uses, _ := c.rt.valueBuilder.ConstructorUses(c.rt.Attributes[id].Type)
+	item, _ := uses.At(0)
 	if !ok || view.Variety != value.List || view.Base != value.AnySimpleTypeID ||
-		view.ListItem != value.BuiltinType(value.PrimitiveAnyURI) || view.Whitespace != value.WhitespaceCollapse {
-		t.Fatalf("schemaLocation type = %+v, want collapsed list of anyURI", view)
+		item != value.BuiltinType(value.PrimitiveAnyURI) || view.Whitespace != value.WhitespaceCollapse {
+		t.Fatalf("schemaLocation type = %+v with item %d, want collapsed list of anyURI", view, item)
 	}
 }
 

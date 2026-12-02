@@ -52,7 +52,7 @@ The package graph follows capability ownership:
 | `internal/validate` | Document assessment, recovery, identity state, and reusable sessions |
 | `internal/format` | Repository-internal formatting and its input/output limits |
 | `internal/lex`, `internal/vocab`, `internal/uriref`, `xsderrors` | Shared lexical facts, vocabulary, URI-reference semantics, and structured errors |
-| `internal/valuebench` | Value-program benchmarks over the `internal/value` and `internal/xsdregex` interfaces; test files only |
+| `internal/valuebench` | Value-program benchmarks over the `internal/value` and `internal/xsdregex` interfaces, in a package of their own so that they compile only against the interface other packages consume; test files only |
 | `internal/corpus` | Conformance corpus file layout and grammar for tests and tools: inventory shards, observation rows and profile; read through `fs.FS` by `LoadInventory` and `LoadObservations` and formatted by `FormatRows` and `FormatProfile`; imported by no library package |
 | `tests/internal/compilework` | Test-only command that compiles one schema through the root facade and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `tests/content_model_compile_work_test.go`, `tests/attribute_derivation_work_test.go` and `tests/shared_attribute_group_work_test.go`. It is the one internal package that imports the facade: the depguard rule `internal-must-not-import-facade` exempts it by path, and no library package imports it |
 | Root `xsd` | Sources, options, engines, and sessions delegated to their owners |
@@ -1958,6 +1958,20 @@ graph preserves these ownership rules:
 
 ### Values
 
+- Folding `internal/valuebench` into the test packages of `internal/value`
+  was rejected: the package boundary holds the value-program benchmarks to
+  the interface `internal/schema` and `internal/validate` consume. In
+  `package value_test` a benchmark can name every `export_test.go` hook, and
+  in `package value` every unexported function, so it can time a path no
+  consumer calls; `tests/test_only_exports_test.go` fails an export only
+  tests name, so a benchmark in `internal/valuebench` cannot widen the
+  interface instead. The price is a copy there of the text-facet adapter and
+  the seal helper, since a package cannot import another's test files and a
+  shared non-test package would be a production export only tests use. The
+  pattern-account helper is not a copy: the benchmarks share one account so
+  that a timed call allocates none, where a test of `internal/value` gets a
+  fresh one. The benchmarks of unexported parsers stay in `package value`,
+  which they need.
 - Canonical-text comparison for typed fixed values was rejected: equivalent
   duration and timezone-normalized g* values have different lexical
   projections, and canonical spelling can select a different union member.

@@ -140,6 +140,16 @@ func buildTypeView(t *testing.T, build *schemaBuild, id SimpleTypeID) value.Type
 	return view
 }
 
+func buildListItem(t *testing.T, build *schemaBuild, id SimpleTypeID) SimpleTypeID {
+	t.Helper()
+	uses, ok := build.valueBuilder.ConstructorUses(id)
+	item, valid := uses.At(0)
+	if !ok || !valid || buildTypeView(t, build, id).Variety != value.List {
+		t.Fatalf("simple type %d is not a completed list", id)
+	}
+	return item
+}
+
 func TestUnreachedSimpleTypesPublishNoValueDefinition(t *testing.T) {
 	t.Parallel()
 
@@ -204,7 +214,7 @@ func TestZeroCountInlineTypeCreatingTheMissingTypeKeepsOnlyThePlaceholder(t *tes
 		t.Fatalf("simple types with z = %d, want %d as without z: z's inline list is dropped and the placeholder it created is kept", got, want)
 	}
 	g := build.Attributes[build.GlobalAttributes[mustBuildQName(t, build, "g")]].Type
-	item := buildTypeView(t, build, g).ListItem
+	item := buildListItem(t, build, g)
 	if !validSimpleTypeID(item, len(build.SimpleTypes)) || !build.SimpleTypes[item].Missing {
 		t.Fatalf("g's list item = %d of %d simple types, want the missing-type placeholder", item, len(build.SimpleTypes))
 	}
@@ -259,7 +269,7 @@ func TestPublicationRejectsAReadNamingAnUnreachedSimpleType(t *testing.T) {
 		}},
 		{name: "list item of a reached type", message: "sealing the value program: type", holder: func(t *testing.T, build *schemaBuild) SimpleTypeID {
 			t.Helper()
-			return buildTypeView(t, build, buildGlobalSimpleType(t, build, "L")).ListItem
+			return buildListItem(t, build, buildGlobalSimpleType(t, build, "L"))
 		}},
 		{name: "union member of a reached type", message: "sealing the value program: type", holder: func(t *testing.T, build *schemaBuild) SimpleTypeID {
 			t.Helper()
