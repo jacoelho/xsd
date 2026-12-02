@@ -26,7 +26,8 @@ import (
 	"runtime/coverage"
 	"slices"
 
-	"github.com/jacoelho/xsd"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -50,18 +51,18 @@ func run(path string) error {
 	if readErr != nil {
 		return readErr
 	}
-	compile := func(opts xsd.CompileOptions) error {
-		_, err := xsd.CompileWithOptions(opts, xsd.Bytes(path, data))
+	compile := func(opts schema.Options) error {
+		_, err := schema.Compile(opts, []source.Source{source.Bytes(path, data)})
 		return err
 	}
 	analysis, analysisErr := leastLimit(func(limit int) error {
-		return compile(xsd.CompileOptions{MaxContentModelAnalysisSteps: limit})
+		return compile(schema.Options{MaxContentModelAnalysisSteps: limit})
 	})
 	if analysisErr != nil {
 		return fmt.Errorf("analysis steps: %w", analysisErr)
 	}
 	dependency, dependencyErr := leastLimit(func(limit int) error {
-		return compile(xsd.CompileOptions{MaxSchemaDependencySteps: limit})
+		return compile(schema.Options{MaxSchemaDependencySteps: limit})
 	})
 	if dependencyErr != nil {
 		return fmt.Errorf("dependency steps: %w", dependencyErr)
@@ -69,7 +70,7 @@ func run(path string) error {
 	if err := coverage.ClearCounters(); err != nil {
 		return err
 	}
-	return report(analysis, dependency, compile(xsd.CompileOptions{}))
+	return report(analysis, dependency, compile(schema.Options{}))
 }
 
 // report prints the steps and how the final compilation, which ended with

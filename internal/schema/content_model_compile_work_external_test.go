@@ -1,6 +1,6 @@
 //go:build !(386 || arm || mips || mipsle || wasm)
 
-package tests_test
+package schema_test
 
 import (
 	"context"
@@ -20,10 +20,7 @@ import (
 	"testing"
 )
 
-const (
-	compileWorkDriver  = "github.com/jacoelho/xsd/tests/internal/compilework"
-	compileWorkPackage = "github.com/jacoelho/xsd/internal/schema"
-)
+const compileWorkDriver = schemaImportPath + "/internal/compilework"
 
 // compileWorkSample is the work and charged steps of one compilation, and
 // the executions of each block of internal/schema statements.
@@ -470,8 +467,7 @@ type functionLines struct {
 
 func newSchemaFunctionLines(t *testing.T) schemaFunctionLines {
 	t.Helper()
-	dir := filepath.Join(repoRoot(t), "internal", "schema")
-	entries, err := os.ReadDir(dir)
+	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +477,7 @@ func newSchemaFunctionLines(t *testing.T) schemaFunctionLines {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != ".go" || strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
 		}
-		file, parseErr := parser.ParseFile(fset, filepath.Join(dir, entry.Name()), nil, parser.SkipObjectResolution)
+		file, parseErr := parser.ParseFile(fset, entry.Name(), nil, parser.SkipObjectResolution)
 		if parseErr != nil {
 			t.Fatalf("parse %s: %v", entry.Name(), parseErr)
 		}
@@ -513,8 +509,7 @@ func buildCompileWorkDriver(t *testing.T, dir string) string {
 	// a program whose main package is not.
 	//nolint:gosec // test-controlled go build arguments only.
 	cmd := exec.CommandContext(t.Context(), "go", "build", "-cover", "-covermode=atomic",
-		"-coverpkg="+compileWorkPackage+","+compileWorkDriver, "-o", out, compileWorkDriver)
-	cmd.Dir = repoRoot(t)
+		"-coverpkg="+schemaImportPath+","+compileWorkDriver, "-o", out, compileWorkDriver)
 	cmd.Env = append(os.Environ(), "GOWORK=off")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build %s: %v\n%s", compileWorkDriver, err, output)
@@ -577,7 +572,7 @@ func measureCompileWork(ctx context.Context, driver, dir, schema string, want co
 	}
 	profile := filepath.Join(dir, "profile.txt")
 	//nolint:gosec // test-controlled go tool arguments only.
-	textfmt := exec.CommandContext(ctx, "go", "tool", "covdata", "textfmt", "-i", counters, "-o", profile, "-pkg", compileWorkPackage)
+	textfmt := exec.CommandContext(ctx, "go", "tool", "covdata", "textfmt", "-i", counters, "-o", profile, "-pkg", schemaImportPath)
 	if output, err := textfmt.CombinedOutput(); err != nil {
 		return compileWorkSample{}, fmt.Errorf("covdata textfmt %s: %w\n%s", counters, err, output)
 	}

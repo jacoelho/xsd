@@ -1,6 +1,6 @@
 //go:build !(386 || arm || mips || mipsle || wasm)
 
-package tests_test
+package schema_test
 
 import (
 	"errors"

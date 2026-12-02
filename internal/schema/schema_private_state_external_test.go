@@ -1,4 +1,4 @@
-package tests_test
+package schema_test
 
 import (
 	"go/types"

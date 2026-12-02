@@ -48,8 +48,7 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/cmd/xsdweb":  {},
 		module + "/tests": testOnlyImports(
 			"", "internal/corpus", "internal/schema", "internal/validate", "xsderrors"),
-		module + "/tests/internal/compilework": allowProjectImports("", "xsderrors"),
-		module + "/tools/oracles/measure":      allowProjectImports("internal/corpus"),
+		module + "/tools/oracles/measure": allowProjectImports("internal/corpus"),
 
 		module + "/internal/corpus":         {},
 		module + "/internal/diagnostictext": {},
@@ -57,6 +56,8 @@ func TestModuleImportAllowlist(t *testing.T) {
 			"internal/diagnostictext", "internal/lex", "internal/source", "internal/uriref", "internal/vocab",
 			"internal/value", "internal/xmlstream", "internal/xsdregex", "xsderrors").
 			withTestImports("internal/validate"),
+		module + "/internal/schema/internal/compilework": allowProjectImports(
+			"internal/schema", "internal/source", "xsderrors"),
 		module + "/internal/format": allowProjectImports(
 			"internal/lex", "internal/vocab", "internal/xmlstream"),
 		module + "/internal/lex":        {},
@@ -430,16 +431,35 @@ func isNetworkTransportImport(path string) bool {
 		path == "net/rpc" || strings.HasPrefix(path, "net/rpc/")
 }
 
+// testCommands are the commands under internal that only tests build and run,
+// by module-relative directory. Their files are test code: no library file,
+// and no production use of an internal export.
+var testCommands = []string{"internal/schema/internal/compilework"}
+
+// productionLibraryGoFiles returns the non-test Go files of the facade,
+// xsderrors and the internal packages, the test commands excluded.
 func productionLibraryGoFiles(t *testing.T) []string {
 	t.Helper()
 	root := repoRoot(t)
 	files := productionRootFiles(t, root)
+	skipped := make(map[string]bool, len(testCommands))
 	for _, dir := range []string{"internal", "xsderrors"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
-			if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+			if entry.IsDir() {
+				rel, relErr := filepath.Rel(root, path)
+				if relErr != nil {
+					return relErr
+				}
+				if slices.Contains(testCommands, filepath.ToSlash(rel)) {
+					skipped[filepath.ToSlash(rel)] = true
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
 				return nil
 			}
 			files = append(files, path)
@@ -447,6 +467,11 @@ func productionLibraryGoFiles(t *testing.T) []string {
 		})
 		if err != nil {
 			t.Fatalf("walk %s: %v", dir, err)
+		}
+	}
+	for _, command := range testCommands {
+		if !skipped[command] {
+			t.Fatalf("testCommands lists %s, which is not a directory of the library tree", command)
 		}
 	}
 	return files

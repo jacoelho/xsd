@@ -10,7 +10,7 @@ Use the smallest evidence surface that proves the changed contract:
 | A sequencing protocol inside document validation: the identity value target, the error limit, session reuse | The seeds of `FuzzValidateNeverPanics` in `internal/validate`, which fail on a result that is not made of located, non-internal diagnostics | `make fuzz-smoke` |
 | What the facade adds: nil handling, the explicit-source requirement, `Open`, `Bytes` copying, resolver adaptation, `Session` and `Engine` ownership and copy rules, the public classifiers | Root external-package tests, root benchmarks for the cost of an ownership choice, and `external_api_smoke_test.go` | API-shape tests |
 | Harness-expressible XSD/XML conformance | Project-owned corpus cases, each minimal, covering every edge case | Full `TestHarness` and unsupported allowlist checks |
-| Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go`, `schema_private_state_test.go`, or `stream_boundary_test.go` | `go test ./...` |
+| Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go` or `stream_boundary_test.go`; for the state of a published schema, `schema_private_state_external_test.go` in `internal/schema` | `go test ./...` |
 | Large streaming time or peak memory | Focused package benchmark first | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
 | WASM, worker, page, or local-server lifecycle | Owning `cmd/wasmxsd`, `web/js`, or `cmd/xsdweb` tests | Browser integration for browser routes |
 
@@ -33,7 +33,6 @@ the violated contract, not preserve incidental control flow.
 - `harness_test.go`: Go test runner for this corpus.
 - `harness_manifest_test.go`: verifies the manifest closure: every referenced file exists and every corpus file is referenced.
 - `oracle_observations_test.go`: verifies the oracle rules of the [Corpus Contract](#corpus-contract) against the observations.
-- `internal/compilework/`: the command that `content_model_compile_work_test.go`, `attribute_derivation_work_test.go` and `shared_attribute_group_work_test.go` build with coverage counters to count the statements and charged steps of one compilation, compiled or rejected.
 - `oracle-backlog.txt`: sorted, unique IDs of measured cases with a provider difference that no record owns yet.
 - `corpus/`: all schema, XML, and auxiliary files referenced by the manifest.
 - `corpus/w3c`: copied W3C files with original relative layout preserved.

@@ -1,4 +1,4 @@
-package tests_test
+package schema_test
 
 import (
 	"errors"
@@ -217,7 +217,7 @@ func f(w *walk) (n int) { for _, p := range held(w) { n += p.id }; return n }`,
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			fixture := checkFixture(t, module+"/internal/schema", header+tt.body)
+			fixture := checkFixture(t, schemaImportPath, header+tt.body)
 			reads, stale, err := particleListReaderProblems(fixture, append([]string{"chargedParticles", "store"}, tt.allowed...))
 			if err != nil {
 				t.Fatal(err)

@@ -1,4 +1,4 @@
-package tests_test
+package schema_test
 
 import (
 	"go/ast"
@@ -7,11 +7,13 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"path"
 	"path/filepath"
 	"sync"
 	"testing"
 )
+
+// schemaImportPath is the import path of the package the guards read.
+const schemaImportPath = "github.com/jacoelho/xsd/internal/schema"
 
 // modulePackage is one package of the module as the host build compiles it,
 // tests excluded: its files parsed and type-checked.
@@ -36,20 +38,18 @@ func loadSchemaPackage(t *testing.T) modulePackage {
 	if schemaPackage.loaded != nil {
 		return *schemaPackage.loaded
 	}
-	const dir = "internal/schema"
 	fset := token.NewFileSet()
 	var files []*ast.File
-	for _, name := range productionGoFiles(t, filepath.Join(repoRoot(t), filepath.FromSlash(dir))) {
+	for _, name := range productionGoFiles(t, ".") {
 		file, err := parser.ParseFile(fset, name, nil, 0)
 		if err != nil {
 			t.Fatalf("parse %s: %v", name, err)
 		}
 		files = append(files, file)
 	}
-	importPath := path.Join(module, dir)
-	loaded, err := checkPackage(fset, importer.ForCompiler(fset, "source", nil), importPath, files)
+	loaded, err := checkPackage(fset, importer.ForCompiler(fset, "source", nil), schemaImportPath, files)
 	if err != nil {
-		t.Fatalf("type-check %s: %v", importPath, err)
+		t.Fatalf("type-check %s: %v", schemaImportPath, err)
 	}
 	schemaPackage.loaded = &loaded
 	return loaded

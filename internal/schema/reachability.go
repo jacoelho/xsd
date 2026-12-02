@@ -287,7 +287,7 @@ type publishedElements struct {
 // (publishedElements) for a root validation can enter, and the identity for
 // any other root, which withoutTables then reduces to no particles.
 // newCompiledParticleRead produces one from a build ID and noPublishedElement
-// is the one for no element (tests/published_element_id_conversion_test.go).
+// is the one for no element (published_element_id_conversion_external_test.go).
 type publishedElementID ElementID
 
 const noPublishedElement = publishedElementID(NoElement)

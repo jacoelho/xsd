@@ -16,6 +16,8 @@ import (
 	"testing"
 )
 
+const xsderrorsImport = module + "/xsderrors"
+
 // TestInternalInvariantMessagesCarryNoErrorText type-checks every package
 // that imports or is xsderrors and fails when an operand of
 // an error type reaches the message argument: directly, through a call such as

@@ -14,7 +14,7 @@ import (
 // Schema diagnostics quote schema text, so hostile attribute values, names,
 // and references must neither inflate a message nor reach terminals as raw
 // control characters. This table is the contract proof;
-// tests/schema_diagnostic_text_test.go is only an allowlist lint over the
+// schema_diagnostic_text_external_test.go is only an allowlist lint over the
 // quoting call sites.
 func TestSchemaDiagnosticsBoundHostileText(t *testing.T) {
 	t.Parallel()

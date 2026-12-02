@@ -1,4 +1,4 @@
-package tests_test
+package schema_test
 
 import (
 	"go/ast"
@@ -23,10 +23,9 @@ const (
 //
 // The lint has known gaps: it follows only direct data flow, trusts
 // error.Error() and the allowlisted label renderers, and cannot see messages
-// built through func values or struct fields. The hostile-value table test in
-// internal/schema (schema_diagnostic_bound_external_test.go) is the contract
-// proof; this guard only keeps new call sites from bypassing the quoting
-// helpers by accident.
+// built through func values or struct fields. The hostile-value table test
+// (schema_diagnostic_bound_external_test.go) is the contract proof; this guard
+// only keeps new call sites from bypassing the quoting helpers by accident.
 func TestSchemaDiagnosticsQuoteSchemaText(t *testing.T) {
 	t.Parallel()
 	violations, unused := lintSchemaDiagnostics(loadSchemaPackage(t))
@@ -97,7 +96,7 @@ func f(n node) error { q := diagnostictext.Quote(n.name); return wrap("bad " + q
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, _ := lintSchemaDiagnostics(checkFixture(t, module+"/internal/schema", header+tt.body))
+			got, _ := lintSchemaDiagnostics(checkFixture(t, schemaImportPath, header+tt.body))
 			if tt.bad && len(got) == 0 {
 				t.Fatal("expected a violation, got none")
 			}

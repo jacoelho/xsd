@@ -50,7 +50,8 @@ var testPackageConsumers = map[string]string{
 // such a type. The types a method's signature mentions are consumed only when
 // production code of another package calls it: a type that nothing else
 // mentions is reported, and its fields are still checked, because another
-// package can hold its values.
+// package can hold its values. A file of a command that testCommands lists is
+// test code under any name.
 //
 // A method of an exported type is consumed when production code of another
 // package names it, or when it satisfies an interface that code outside its
@@ -116,7 +117,11 @@ var testPackageConsumers = map[string]string{
 func TestInternalExportsHaveProductionUses(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	uses := newExportUses(testPackageConsumers)
+	commands := make([]string, len(testCommands))
+	for i, dir := range testCommands {
+		commands[i] = path.Join(module, dir)
+	}
+	uses := newExportUses(testPackageConsumers, commands)
 	fset := token.NewFileSet()
 	imp := importer.ForCompiler(fset, "source", nil)
 	wasm := build.Default
@@ -445,6 +450,8 @@ func HarnessOnly() Row { return Row{} }
 func OtherTestOnly() int { return 0 }
 
 type Row struct{ Read, OtherTestRead int }
+
+func CommandOnly() int { return 0 }
 `
 	const harness = `package harness
 
@@ -461,6 +468,12 @@ import "m/internal/c"
 
 var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
 `
+	const command = `package main
+
+import "m/internal/c"
+
+func main() { _ = c.CommandOnly() }
+`
 	fset := token.NewFileSet()
 	parse := func(name, src string) *ast.File {
 		file, err := parser.ParseFile(fset, name, src, 0)
@@ -469,7 +482,7 @@ var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
 		}
 		return file
 	}
-	uses := newExportUses(map[string]string{"m/internal/c": "m/harness"})
+	uses := newExportUses(map[string]string{"m/internal/c": "m/harness"}, []string{"m/internal/c/internal/command"})
 	imports := fixtureImporter{fixtures: map[string]*types.Package{}, standard: importer.ForCompiler(fset, "source", nil)}
 	check := func(importPath string, files ...*ast.File) {
 		info := newExportUseInfo()
@@ -489,8 +502,10 @@ var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
 	check("m/internal/c", parse("c.go", harnessed))
 	check("m/harness", parse("harness_test.go", harness))
 	check("m/other", parse("other_test.go", otherTest))
+	check("m/internal/c/internal/command", parse("main.go", command))
 	got := uses.report(map[string]string{"m/internal/p.Gone": "reason"})
 	want := []string{
+		"c.go:8:6: m/internal/c.CommandOnly is exported but used only by tests in m/internal/c/internal/command",
 		"c.go:4:6: m/internal/c.OtherTestOnly is exported but used only by tests in m/other",
 		"c.go:6:24: m/internal/c.Row.OtherTestRead is exported but used only by tests in m/other",
 		"p.go:75:2: m/internal/p.Encoded.Omitted is exported but has no use",
@@ -559,13 +574,15 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // fields maps each checked field to its struct type;
 // its uses are recorded under its declaration position, and read holds the
 // fields production code of any package reads. consumers is
-// testPackageConsumers. satisfies maps a method to the methods of interfaces
-// of its own package that it satisfies where production code converts its
-// receiver to them; boxed holds the types production code converts to an
-// interface, and asserted the interfaces that code asserts interface values
-// to.
+// testPackageConsumers, and commands holds the import paths of testCommands,
+// whose files are test code under any name. satisfies maps a method to the
+// methods of interfaces of its own package that it satisfies where production
+// code converts its receiver to them; boxed holds the types production code
+// converts to an interface, and asserted the interfaces that code asserts
+// interface values to.
 type exportUses struct {
 	consumers  map[string]string
+	commands   []string
 	decls      map[string]string
 	fields     map[string]string
 	constTypes map[string]string
@@ -611,9 +628,10 @@ type typeWalk struct {
 	use typeUse
 }
 
-func newExportUses(consumers map[string]string) *exportUses {
+func newExportUses(consumers map[string]string, commands []string) *exportUses {
 	return &exportUses{
 		consumers:  consumers,
+		commands:   commands,
 		decls:      map[string]string{},
 		fields:     map[string]string{},
 		constTypes: map[string]string{},
@@ -726,7 +744,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 		if obj == nil || obj.Pkg() == nil || !internalPackage(obj.Pkg().Path()) {
 			continue
 		}
-		site := u.siteFor(obj.Pkg().Path(), useSite{user: user, test: strings.HasSuffix(fset.Position(id.Pos()).Filename, "_test.go")})
+		site := u.siteFor(obj.Pkg().Path(), useSite{user: user, test: u.testCode(fset, id.Pos(), user)})
 		if !site.test && user != obj.Pkg().Path() {
 			u.consume(obj.Type())
 		}
@@ -743,7 +761,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 	}
 	var calls []siteCall
 	for _, file := range files {
-		site := useSite{user: user, test: strings.HasSuffix(fset.Position(file.Package).Filename, "_test.go")}
+		site := useSite{user: user, test: u.testCode(fset, file.Package, user)}
 		if !site.test {
 			u.declareFields(fset, file, info)
 			u.useAsInterfaces(info, file)
@@ -781,6 +799,12 @@ type useSite struct {
 type siteCall struct {
 	call *ast.CallExpr
 	site useSite
+}
+
+// testCode reports whether the code of package user at pos is test code: a
+// test file, or any file of a test command.
+func (u *exportUses) testCode(fset *token.FileSet, pos token.Pos, user string) bool {
+	return slices.Contains(u.commands, user) || strings.HasSuffix(fset.Position(pos).Filename, "_test.go")
 }
 
 // siteFor returns site as an export of package pkg sees it: a test of the

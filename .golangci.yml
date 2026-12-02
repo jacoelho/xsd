@@ -148,7 +148,6 @@ linters:
           list-mode: lax
           files:
             - "**/internal/**/*.go"
-            - "!**/tests/internal/compilework/**"
           deny:
             - pkg: "github.com/jacoelho/xsd$"
               desc: internal packages must not import the public facade
