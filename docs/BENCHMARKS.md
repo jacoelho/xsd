@@ -31,8 +31,10 @@ It builds `bin/xmllint`, prints the libxml2 version, and runs the harness with
 `XSD_LARGE_RUNS=10` and `XSD_LARGE_LIBXML2=/usr/bin/xmllint`. Set `LIBXML2` to
 select another libxml2 executable explicitly, so it cannot be confused with the
 repository's Go binary, and `LARGE_RUNS` to change the sample count. The
-summary prints, per workload, each validator's CPU time, elapsed time, and peak
-RSS, and the Go-to-libxml2 CPU and RSS ratios.
+harness summarizes fewer than 20 samples by their upper median and 20 or more
+by their 95th percentile. Without `XSD_LARGE_RUNS` it takes 20 samples. The
+summary prints the statistic it used and, per workload, each validator's CPU
+time, elapsed time, and peak RSS, and the Go-to-libxml2 CPU and RSS ratios.
 
 Without `XSD_LARGE_LIBXML2` the harness measures `bin/xmllint` alone. For a
 smoke run, replace `XSD_LARGE_RUNS=10` with

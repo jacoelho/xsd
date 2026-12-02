@@ -23,10 +23,10 @@ const (
 //
 // The lint has known gaps: it follows only direct data flow, trusts
 // error.Error() and the allowlisted label renderers, and cannot see messages
-// built through func values or struct fields. The public hostile-value table
-// test in the repository root (schema_diagnostic_bound_test.go) is the
-// contract proof; this guard only keeps new call sites from bypassing the
-// quoting helpers by accident.
+// built through func values or struct fields. The hostile-value table test in
+// internal/schema (schema_diagnostic_bound_external_test.go) is the contract
+// proof; this guard only keeps new call sites from bypassing the quoting
+// helpers by accident.
 func TestSchemaDiagnosticsQuoteSchemaText(t *testing.T) {
 	t.Parallel()
 	violations, unused := lintSchemaDiagnostics(loadSchemaPackage(t))
