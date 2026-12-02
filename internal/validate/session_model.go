@@ -131,7 +131,7 @@ func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
 }
 
 func (s *session) completeFrame(f *frame, line, col int) error {
-	if !contentCompletionRequired(f.Nilled, f.Type) {
+	if !f.Type.IsComplex() {
 		return nil
 	}
 	scratch := s.contentScratch(f)

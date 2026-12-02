@@ -14,17 +14,18 @@ const (
 	maxValueBytes = 128
 	// MaxEscapedValueBytes bounds what AppendEscaped appends for one value:
 	// each byte escapes to at most four, and "..." marks an omitted tail.
-	MaxEscapedValueBytes = 4*maxValueBytes + len(omitted)
+	MaxEscapedValueBytes = 4*maxValueBytes + len(Omitted)
 )
 
-// omitted marks a tail left out of a displayed value.
-const omitted = "..."
+// Omitted marks what a diagnostic leaves out: the tail of a displayed value or
+// the items of a list past its bound.
+const Omitted = "..."
 
 // stackValueBytes sizes the stack buffers a value is quoted into: any value
 // that needs no escaping fits. One that needs escaping may grow on the heap,
 // which costs less than clearing a buffer of the full escaped bound on every
 // call.
-const stackValueBytes = maxValueBytes + len(`""`) + len(omitted)
+const stackValueBytes = maxValueBytes + len(`""`) + len(Omitted)
 
 // Quote returns an owned, escaped representation. A suffix outside the quotes
 // marks an omitted tail. It never copies or retains more than maxValueBytes of
@@ -34,7 +35,7 @@ func Quote[T ~string | ~[]byte](text T) string {
 	var buffer [stackValueBytes]byte
 	quoted := strconv.AppendQuote(buffer[:0], string(text[:end]))
 	if end < len(text) {
-		quoted = append(quoted, omitted...)
+		quoted = append(quoted, Omitted...)
 	}
 	return string(quoted)
 }
@@ -53,14 +54,14 @@ func ExpandedName(namespace, local string) string {
 	name := append(buffer[:0], '{')
 	name = append(name, namespace[:namespaceEnd]...)
 	if namespaceEnd < len(namespace) {
-		name = append(name, omitted...)
+		name = append(name, Omitted...)
 	}
 	name = append(name, '}')
 	name = append(name, local[:localEnd]...)
 	var quotedBuffer [2 * stackValueBytes]byte
 	quoted := strconv.AppendQuote(quotedBuffer[:0], string(name))
 	if localEnd < len(local) {
-		quoted = append(quoted, omitted...)
+		quoted = append(quoted, Omitted...)
 	}
 	return string(quoted)
 }
@@ -82,18 +83,35 @@ func QuoteParts(parts ...string) string {
 // bracketed, comma-separated list; a last entry "..." marks the items past
 // the bound. item returns the text of one item, already bounded and escaped.
 func WriteList(message *strings.Builder, count int, item func(index int) string) {
+	shown := min(count, MaxAlternatives)
 	message.WriteByte('[')
-	if shown := writeItems(message, count, item); shown < count {
+	writeItems(message, shown, listSeparator, item)
+	if shown < count {
 		writeOmitted(message, shown)
 	}
 	message.WriteByte(']')
 }
 
+// WriteDisjunction is WriteList for at most limit items that " or " separates.
+// It returns how many items it wrote.
+func WriteDisjunction(message *strings.Builder, count, limit int, item func(index int) string) (shown int) {
+	shown = min(count, limit)
+	message.WriteByte('[')
+	writeItems(message, shown, " or ", item)
+	if shown < count {
+		writeOmitted(message, shown)
+	}
+	message.WriteByte(']')
+	return shown
+}
+
 // WriteTruncatedList is WriteList for items the caller already cut from a
 // longer list: the last entry "..." is always present.
 func WriteTruncatedList(message *strings.Builder, count int, item func(index int) string) {
+	shown := min(count, MaxAlternatives)
 	message.WriteByte('[')
-	writeOmitted(message, writeItems(message, count, item))
+	writeItems(message, shown, listSeparator, item)
+	writeOmitted(message, shown)
 	message.WriteByte(']')
 }
 
@@ -117,22 +135,20 @@ func quotedItem(values []string) func(index int) string {
 	return func(index int) string { return Quote(values[index]) }
 }
 
-func writeItems(message *strings.Builder, count int, item func(index int) string) (shown int) {
-	shown = min(count, MaxAlternatives)
+func writeItems(message *strings.Builder, shown int, separator string, item func(index int) string) {
 	for i := range shown {
 		if i > 0 {
-			message.WriteString(listSeparator)
+			message.WriteString(separator)
 		}
 		message.WriteString(item(i))
 	}
-	return shown
 }
 
 func writeOmitted(message *strings.Builder, shown int) {
 	if shown > 0 {
 		message.WriteString(listSeparator)
 	}
-	message.WriteString(omitted)
+	message.WriteString(Omitted)
 }
 
 // AppendEscaped appends text escaped as Quote escapes it, without the
@@ -161,7 +177,7 @@ func AppendEscaped(dst []byte, text string) []byte {
 		i += size
 	}
 	if end < len(text) {
-		dst = append(dst, omitted...)
+		dst = append(dst, Omitted...)
 	}
 	return dst
 }

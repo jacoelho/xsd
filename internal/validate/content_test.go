@@ -32,22 +32,6 @@ func TestChildPolicies(t *testing.T) {
 	}
 }
 
-func TestContentCompletionRequiredPolicy(t *testing.T) {
-	t.Parallel()
-
-	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
-	simpleType, complexType := builtinTypeForTest(t, rt, "string"), builtinTypeForTest(t, rt, "anyType")
-	if !contentCompletionRequired(false, complexType) {
-		t.Fatal("contentCompletionRequired(complex type) = false")
-	}
-	if contentCompletionRequired(true, complexType) {
-		t.Fatal("contentCompletionRequired(nilled complex type) = true")
-	}
-	if contentCompletionRequired(false, simpleType) {
-		t.Fatal("contentCompletionRequired(simple type) = true")
-	}
-}
-
 func builtinTypeForTest(t *testing.T, rt *schema.Schema, local string) schema.TypeID {
 	t.Helper()
 	name, ok := rt.LookupQName("http://www.w3.org/2001/XMLSchema", local)

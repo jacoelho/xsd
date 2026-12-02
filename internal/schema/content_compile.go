@@ -946,9 +946,8 @@ func (c *contentModelCompiler) compileDirectModel(model contentModelNode) (compi
 	if err != nil || !admission.supported {
 		return compiledModel{}, false, err
 	}
-	walk := *c
 	walkBudget := newWorkBudget(contentModelWorkBudget, before-c.work.remaining)
-	walk.work = &walkBudget
+	walk := contentModelCompiler{rt: c.rt, work: &walkBudget, analysis: c.analysis}
 	var compiled compiledModel
 	if model.Kind == modelSequence {
 		compiled, err = c.compileDirectSequenceModel(model, &walk, admission.rows)

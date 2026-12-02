@@ -2,6 +2,7 @@ package value_test
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,6 +69,60 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 						t.Fatalf("%s needs=%d: diagnostic = %q, want %q", api, needs, got, test.want)
 					}
 				}
+			}
+		})
+	}
+}
+
+func TestPatternGroupsDiagnosticShowsAtMostEightPatternsAcrossGroups(t *testing.T) {
+	patterns := func(first, count int) []*value.Pattern {
+		group := make([]*value.Pattern, count)
+		for i := range group {
+			pattern, err := xsdregex.Compile("p" + strconv.Itoa(first+i))
+			if err != nil {
+				t.Fatal(err)
+			}
+			group[i] = pattern
+		}
+		return group
+	}
+	for _, test := range []struct {
+		name   string
+		groups [][]*value.Pattern
+		want   string
+	}{
+		{
+			name:   "eight patterns in two groups",
+			groups: [][]*value.Pattern{patterns(1, 3), patterns(4, 5)},
+			want:   `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8"]`,
+		},
+		{
+			name:   "a group cut at the eighth pattern",
+			groups: [][]*value.Pattern{patterns(1, 3), patterns(4, 6)},
+			want:   `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8", ...]`,
+		},
+		{
+			name:   "one group of nine patterns",
+			groups: [][]*value.Pattern{patterns(1, 9)},
+			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...]`,
+		},
+		{
+			name:   "a group after the eighth pattern",
+			groups: [][]*value.Pattern{patterns(1, 8), patterns(9, 1), patterns(10, 1)},
+			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8"] and ...`,
+		},
+		{
+			name:   "a cut group and a group after it",
+			groups: [][]*value.Pattern{patterns(1, 9), patterns(10, 1)},
+			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...] and ...`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			program, id := enumerationDiagnosticProgram(t, atomicFacetType(value.PrimitiveString, value.FacetText{Patterns: test.groups}))
+			_, err := diagnosticValidate(program, id, "other", "string", 0)
+			want := `value "other" does not satisfy pattern groups ` + test.want
+			if !errors.Is(err, value.ErrFacet) || err.Error() != want {
+				t.Fatalf("Validate() = %v, want ErrFacet %q", err, want)
 			}
 		})
 	}

@@ -318,17 +318,11 @@ func assessConclusiveValidation(err error) validationAssessment {
 	}
 	switch direct := err.(type) { //nolint:errorlint // Classification depends on canonical public shapes.
 	case *Error:
-		if direct == nil {
-			return validationAbsent
-		}
 		if !isConclusiveValidationDiagnostic(direct) || !conclusiveDiagnosticCause(direct.cause) {
 			return validationInconclusive
 		}
 		return validationConclusive
 	case *Errors:
-		if direct == nil {
-			return validationAbsent
-		}
 		return assessConclusiveValidationAggregate(direct.children)
 	case interface{ Unwrap() []error }:
 		return assessConclusiveValidationAggregate(direct.Unwrap())
@@ -373,9 +367,6 @@ func conclusiveDiagnosticCause(cause error) bool {
 	case *Error:
 		return assessConclusiveValidation(direct) == validationConclusive
 	case *Errors:
-		if direct == nil {
-			return true
-		}
 		return conclusiveDiagnosticAggregateCause(direct.children)
 	case interface{ Unwrap() []error }:
 		return conclusiveDiagnosticAggregateCause(direct.Unwrap())

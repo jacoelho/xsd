@@ -23,7 +23,3 @@ func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID) va
 	}
 	return validationIssue{}
 }
-
-func contentCompletionRequired(nilled bool, typ schema.TypeID) bool {
-	return !nilled && typ.IsComplex()
-}

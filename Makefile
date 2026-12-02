@@ -27,9 +27,12 @@ endif
 race:
 	go test -race -timeout=20m ./...
 
+# The one package with files that only the js/wasm build compiles.
+JS_WASM_PACKAGE := ./cmd/wasmxsd
+
 .PHONY: wasm-test
 wasm-test:
-	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/wasmxsd
+	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" $(JS_WASM_PACKAGE)
 
 .PHONY: fuzz-smoke
 fuzz-smoke:
@@ -110,9 +113,6 @@ $(BIN)/staticcheck: go.mod Makefile | $(BIN)
 .PHONY: lint-config
 lint-config: $(BIN)/golangci-lint
 	$(BIN)/golangci-lint config verify
-
-# The one package with files that only the js/wasm build compiles.
-JS_WASM_PACKAGE := ./cmd/wasmxsd
 
 # The host pass cannot see the js/wasm files of $(JS_WASM_PACKAGE), source or
 # tests, so the linter policy also runs on that build of the package.

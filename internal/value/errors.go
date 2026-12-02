@@ -384,37 +384,24 @@ func diagnosticLength(t *typeDef, normal []byte, parsed *parsedValue) (uint64, s
 	return count, diagnosticLengthCharacters
 }
 
+// diagnosticPatternGroups lists groups, each a disjunction of its patterns,
+// showing at most diagnostictext.MaxAlternatives patterns over all of them.
 func diagnosticPatternGroups(groups [][]*Pattern) string {
 	var message strings.Builder
 	remaining := diagnostictext.MaxAlternatives
 	for i, group := range groups {
-		if remaining == 0 {
-			message.WriteString(" and ...")
-			break
-		}
 		if i != 0 {
 			message.WriteString(" and ")
 		}
-		remaining = appendDiagnosticPatternGroup(&message, group, remaining)
-	}
-	return message.String()
-}
-
-func appendDiagnosticPatternGroup(message *strings.Builder, group []*Pattern, remaining int) int {
-	message.WriteByte('[')
-	for i, pattern := range group {
 		if remaining == 0 {
-			message.WriteString(", ...")
+			message.WriteString(diagnostictext.Omitted)
 			break
 		}
-		if i != 0 {
-			message.WriteString(" or ")
-		}
-		message.WriteString(diagnostictext.Quote(pattern.Source()))
-		remaining--
+		remaining -= diagnostictext.WriteDisjunction(&message, len(group), remaining, func(index int) string {
+			return diagnostictext.Quote(group[index].Source())
+		})
 	}
-	message.WriteByte(']')
-	return remaining
+	return message.String()
 }
 
 func diagnosticTypeDescription(program *Program, id TypeID, depth int) string {
@@ -423,7 +410,7 @@ func diagnosticTypeDescription(program *Program, id TypeID, depth int) string {
 		return name
 	}
 	if depth == 3 {
-		return name + " (...)"
+		return name + " (" + diagnostictext.Omitted + ")"
 	}
 	t, ok := program.typeDef(id)
 	if !ok {
@@ -474,7 +461,7 @@ func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 		var truncated bool
 		rules, truncated = appendDiagnosticBounds(rules, builtin, side.prefix, side.bounds)
 		if truncated {
-			return append(rules, "...")
+			return append(rules, diagnostictext.Omitted)
 		}
 	}
 	return rules
