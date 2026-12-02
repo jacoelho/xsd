@@ -3,7 +3,6 @@ package schema
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -267,16 +266,6 @@ func TestNameArenaStoresAnyNameUpToAQuarterChunkWithAtMostOneAllocation(t *testi
 		if stored != name {
 			t.Fatalf("stored %d-byte name = %q, want %q", length, stored, name)
 		}
-	}
-}
-
-func TestNamespaceURISortFollowsTheExpandedNameNamespaceOrder(t *testing.T) {
-	t.Parallel()
-
-	uris := []string{"urn:b", "", "urn:a", "http://example.com/", "urn:a:b", "URN:A"}
-	sortNamespaceURIs(uris)
-	if !slices.IsSortedFunc(uris, compareNamespaceURI) {
-		t.Fatalf("sortNamespaceURIs() = %q, not in compareNamespaceURI order", uris)
 	}
 }
 

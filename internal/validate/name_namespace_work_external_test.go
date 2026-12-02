@@ -156,3 +156,71 @@ func TestAttributeNameWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 		})
 	}
 }
+
+func TestWildcardWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
+	const (
+		short, long = 16, 512 << 10
+		rows        = 100_000
+		// Comparing a 512 KiB namespace name with the names of a wildcard
+		// once for each of 100,000 elements or 200,000 attributes takes
+		// seconds. The allowance covers what a long name does cost: reading
+		// its declarations.
+		factor, allowance = 3, 300 * time.Millisecond
+	)
+	elements := func(namespaces string) func(target, other string) string {
+		return func(target, other string) string {
+			return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="` + target + `" elementFormDefault="qualified">
+  <xs:element name="root"><xs:complexType><xs:sequence>
+    <xs:any namespace="` + strings.ReplaceAll(namespaces, "OTHER", other) + `" processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>`
+		}
+	}
+	attributes := func(namespaces string) func(target, other string) string {
+		return func(target, other string) string {
+			return attributeNameWorkSchema(target, `<xs:anyAttribute namespace="`+strings.ReplaceAll(namespaces, "OTHER", other)+`" processContents="lax"/>`, "")
+		}
+	}
+	tests := []struct {
+		name   string
+		schema func(target, other string) string
+		row    string
+	}{
+		{name: "elements under a wildcard of the target namespace", schema: elements("##targetNamespace"), row: "<t:x/>"},
+		{name: "elements under a wildcard of other namespaces", schema: elements("##other"), row: "<o:x/>"},
+		{name: "elements under a wildcard of two namespaces", schema: elements("##targetNamespace OTHER"), row: "<o:x/>"},
+		{name: "attributes under a wildcard of the target namespace", schema: attributes("##targetNamespace"), row: `<row t:x="1" t:y="2"/>`},
+		{name: "attributes under a wildcard of other namespaces", schema: attributes("##other"), row: `<row o:x="1" o:y="2"/>`},
+		{name: "attributes under a wildcard of two namespaces", schema: attributes("##targetNamespace OTHER"), row: `<row o:x="1" o:y="2"/>`},
+	}
+	elapsed := func(t *testing.T, length int, schema func(target, other string) string, row string) time.Duration {
+		t.Helper()
+		target, other := namespaceOfLength('t', length), namespaceOfLength('o', length)
+		pool := validate.NewSessionPool(compileSchema(t, schema(target, other)))
+		document := `<root xmlns="` + target + `" xmlns:t="` + target + `" xmlns:o="` + other + `">` + strings.Repeat(row, rows) + "</root>"
+		best := time.Duration(-1)
+		for range 3 {
+			start := time.Now()
+			err := pool.Validate(strings.NewReader(document), validate.Options{})
+			took := time.Since(start)
+			if err != nil {
+				t.Fatalf("Validate: %v", err)
+			}
+			if best < 0 || took < best {
+				best = took
+			}
+		}
+		return best
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			withShort := elapsed(t, short, test.schema, test.row)
+			withLong := elapsed(t, long, test.schema, test.row)
+			if withLong > factor*withShort+allowance {
+				t.Fatalf("%d rows took %v with %d-byte namespace names and %v with %d-byte ones, want at most %d times as long plus %v",
+					rows, withLong, long, withShort, short, factor, allowance)
+			}
+			t.Logf("%d-byte names: %v, %d-byte names: %v", short, withShort, long, withLong)
+		})
+	}
+}

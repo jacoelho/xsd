@@ -128,7 +128,7 @@ func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name 
 	if !ok {
 		return attributeWildcardMatch{}, false
 	}
-	if !w.AllowsURI(name.Namespace()) {
+	if !w.Allows(name) {
 		return attributeWildcardMatch{}, true
 	}
 	var missing attributeWildcardDisposition

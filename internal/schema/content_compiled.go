@@ -930,7 +930,7 @@ func (rt *Schema) matchPublishedElementParticle(element ElementID, in ContentInp
 }
 
 func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput) contentMatch {
-	if !w.AllowsURI(in.Name.ns) {
+	if !w.Allows(in.Name) {
 		return noContentMatch()
 	}
 	switch w.Process() {

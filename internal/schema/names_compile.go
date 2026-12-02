@@ -26,15 +26,9 @@ func compareExpandedName(a, b ExpandedName) int {
 }
 
 // compareNamespaceURI orders namespace URIs by text, the first key of
-// compareExpandedName. sortNamespaceURIs applies the same order without an
-// indirect call per comparison.
+// compareExpandedName.
 func compareNamespaceURI(a, b string) int {
 	return cmp.Compare(a, b)
-}
-
-// sortNamespaceURIs sorts uris by compareNamespaceURI.
-func sortNamespaceURIs(uris []string) {
-	slices.Sort(uris)
 }
 
 // compareQNameText orders interned names a and b by compareExpandedName.

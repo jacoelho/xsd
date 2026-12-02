@@ -360,8 +360,11 @@ and it renders every
 attribute and element diagnostic name through `Quoted`, as one expanded
 name. The zero value is the absent name. A `RuntimeName` holds the ID of its
 namespace whenever the name table interns that namespace, whether or not the
-schema knows the local name, so an identity name test finds and compares a
-namespace by ID and reads no namespace name.
+schema knows the local name, so an identity name test and a wildcard
+(`WildcardView.Allows`) find and compare a namespace by ID and read no
+namespace name. A namespace the schema does not intern has an ID no
+namespace takes: it is in no wildcard's list and is not the one `##other`
+excludes.
 
 Content-model checks follow
 [I-026](docs/spec/INTERPRETATIONS.md#i-026--element-declarations-consistent-counts-declarations),
@@ -1720,7 +1723,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/enumeration_namespaces_test.go` | 100 enumeration literals in one 60 KB namespace, QNames and lists of them, compile under a storage limit that charges the namespace name once and allocate about one copy of it; a name in a namespace no literal has is rejected; the diagnostic lists each literal's diagnostic text |
 | `internal/value/list_names_test.go` | A list of QName items allocates at most the bytes for each byte of its text and of its distinct namespace names that `docs/RESOURCE_LIMITS.md` publishes, when admitted as a literal and when validated under an enumeration, with canonical text and with an identity, in one long namespace and in a namespace for each item; its diagnostic text writes every name in full and its identity text bytes count a namespace once; over every list of up to three names drawn from four namespaces, two lists are equal, share an identity key, share diagnostic text and satisfy each other's enumeration exactly when their items are equal in order, whichever prefix spells a namespace |
 | `internal/value/value_names_test.go`, `internal/schema/value_constraint_names_test.go` | A QName, a list in one 64 KiB namespace and a list in two allocate in proportion to their text alone with canonical text and an identity, and compare equal without allocating; values that differ in a namespace name, in the order of two, or in being a list differ in identity key and are unequal; a QName in a namespace and a list with one have no canonical text and show every name `{namespace}local` in diagnostic text; each of 100 default or fixed values of names in 60 KB namespaces, on attributes, elements and lists, adds at most 8 KiB to what compiling the schema allocates |
-| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name takes at most three times as long, plus 300 ms, with 512 KiB namespace names as with 16-byte ones; so does validating 100,000 elements with two attributes in the namespace, declared or admitted by a wildcard of any namespace, with and without a selected element awaiting a field of nine `p:*` tests on other namespaces |
+| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name takes at most three times as long, plus 300 ms, with 512 KiB namespace names as with 16-byte ones; so does validating 100,000 elements with two attributes in the namespace, declared or admitted by a wildcard of any namespace, with and without a selected element awaiting a field of nine `p:*` tests on other namespaces, and 100,000 elements or attributes that a wildcard of the target namespace, of other namespaces or of two namespaces admits, where the two names differ in their last byte |
 | `internal/schema/literal_namespace_names_external_test.go`, `internal/schema/value_namespace_identity_test.go`, `internal/schema/value_declaration_scope_test.go` | A QName enumeration, default or fixed value in a namespace the schema names nowhere else needs one more name under `MaxSchemaNames` and fails with `schema.limit` at the line of the value without it; in an enumeration of 2,000 QNames alternating two 4 KiB namespaces, one in a single namespace, a default list in two and an enumeration literal list in three, the compiler's resolver identifies the namespace of every name by its name-table symbol, leaving value no namespace name to read; under a prefix or a default namespace that every second of 400 values declares again or undeclares, on the value's tag or an ancestor, the resolver gives each value the namespace its own tag has in scope |
 | `internal/validate/name_namespace_external_test.go`, `internal/value/namespace_id_test.go`, `internal/xmlstream/namespace_scoped_test.go` | Enumerated QNames, NOTATION values, `xsi:type` names, fixed lists and unique lists of QNames are accepted, rejected and found equal by namespace name, whichever prefix spells them, in namespaces the schema names, in ones it does not, in the xml namespace and under prefixes declared again; a resolver that identifies namespaces yields the values, diagnostic text and identity keys of one that does not, and admitting an enumeration literal fails when its resolver leaves a namespace unidentified; the reader gives bindings in scope one number exactly when their namespace names are equal and none to a prefix no binding supplies |
 | `internal/validate/fixed_names_diagnostic_external_test.go` | A fixed-value mismatch on a QName or a list of QNames, element or attribute, quotes every name as `{namespace}local`; one on a list of 2,000 items in a 60 KB namespace allocates at most eight times the document |
@@ -3215,6 +3218,13 @@ condition on a job or step and no path filter on a trigger.
   namespace IDs for the observers beside the name-keyed map, because one
   fact would have two representations and the session would still hash the
   name.
+- Matching a wildcard by the namespace name of the instance name was
+  replaced by the namespace ID the `RuntimeName` holds. `WildcardView` held
+  the names of its namespaces and compared or binary-searched them for each
+  element and attribute a wildcard met, so 100,000 elements in a 512 KiB
+  namespace under a wildcard of two namespaces validated in 4.2 s, and
+  200,000 attributes in 8.4 s, against 17 and 43 ms with 16-byte names, and
+  no limit charged that product.
 - A document-local memo of type-derivation pairs, with a scratch the session
   owned, handed to `Schema.TypeDerivation` and reset, was replaced by ordered
   member lists in the published index. The memo stored the first 256 pairs
