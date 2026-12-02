@@ -639,10 +639,11 @@ func auditElementValueConstraintType(rt *schemaValidation, decl elementDecl) (Si
 }
 
 // validateValueConstraintRuntime audits the shape of a cached value
-// constraint. It reads no text of the constraint but the comparison of its
-// value with its canonical text, so its work does not grow with the uses that
-// share one constraint, and it never re-evaluates the lexical value, because
-// compilation charged and proved that evaluation.
+// constraint: that a typed constraint has the type of its owner, and that the
+// constraint of mixed content is its untyped lexical text. It reads the text
+// of a mixed-content constraint only, so auditing the uses that share a typed
+// constraint costs the same whatever its length, and it never re-evaluates
+// the lexical value, because compilation charged and proved that evaluation.
 func validateValueConstraintRuntime(rt *schemaValidation, vc *valueConstraint, expected SimpleTypeID, owner valueConstraintOwner) error {
 	if vc == nil {
 		return nil
