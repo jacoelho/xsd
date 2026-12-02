@@ -142,26 +142,19 @@ func nilledContentIssue() validationIssue {
 }
 
 func contentExpectationMessage(expected schema.ContentExpectations) string {
-	var text strings.Builder
-	text.WriteByte('[')
-	for i := range expected.Len() {
-		if i != 0 {
-			text.WriteString(", ")
-		}
-		item, _ := expected.At(i)
+	alternative := func(index int) string {
+		item, _ := expected.At(index)
 		if item.IsWildcard {
-			text.WriteString(item.WildcardDescription())
-		} else {
-			text.WriteString(diagnostictext.ExpandedName(item.Name.Namespace, item.Name.Local))
+			return item.WildcardDescription()
 		}
+		return diagnostictext.ExpandedName(item.Name.Namespace, item.Name.Local)
 	}
+	var text strings.Builder
 	if expected.More {
-		if expected.Len() != 0 {
-			text.WriteString(", ")
-		}
-		text.WriteString("...")
+		diagnostictext.WriteTruncatedList(&text, expected.Len(), alternative)
+	} else {
+		diagnostictext.WriteList(&text, expected.Len(), alternative)
 	}
-	text.WriteByte(']')
 	return text.String()
 }
 func invalidXSITypeQNameMessage(lexical string) string {

@@ -79,14 +79,21 @@ func QuoteParts(parts ...string) string {
 }
 
 // WriteList writes at most MaxAlternatives of count items to message as a
-// bracketed, comma-separated list; a trailing "..." marks the items past the
-// bound. item returns the text of one item, already bounded and escaped.
+// bracketed, comma-separated list; a last entry "..." marks the items past
+// the bound. item returns the text of one item, already bounded and escaped.
 func WriteList(message *strings.Builder, count int, item func(index int) string) {
 	message.WriteByte('[')
-	writeItems(message, count, item)
-	if count > MaxAlternatives {
-		message.WriteString(listEllipsis)
+	if shown := writeItems(message, count, item); shown < count {
+		writeOmitted(message, shown)
 	}
+	message.WriteByte(']')
+}
+
+// WriteTruncatedList is WriteList for items the caller already cut from a
+// longer list: the last entry "..." is always present.
+func WriteTruncatedList(message *strings.Builder, count int, item func(index int) string) {
+	message.WriteByte('[')
+	writeOmitted(message, writeItems(message, count, item))
 	message.WriteByte(']')
 }
 
@@ -97,30 +104,35 @@ func QuoteList(values []string) string {
 	return list.String()
 }
 
-// QuoteTruncatedList is QuoteList for values the caller already cut from a
-// longer list: the trailing "..." is always present.
+// QuoteTruncatedList is WriteTruncatedList over quoted values.
 func QuoteTruncatedList(values []string) string {
 	var list strings.Builder
-	list.WriteByte('[')
-	writeItems(&list, len(values), quotedItem(values))
-	list.WriteString(listEllipsis)
-	list.WriteByte(']')
+	WriteTruncatedList(&list, len(values), quotedItem(values))
 	return list.String()
 }
 
-const listEllipsis = ", ..."
+const listSeparator = ", "
 
 func quotedItem(values []string) func(index int) string {
 	return func(index int) string { return Quote(values[index]) }
 }
 
-func writeItems(message *strings.Builder, count int, item func(index int) string) {
-	for i := range min(count, MaxAlternatives) {
+func writeItems(message *strings.Builder, count int, item func(index int) string) (shown int) {
+	shown = min(count, MaxAlternatives)
+	for i := range shown {
 		if i > 0 {
-			message.WriteString(", ")
+			message.WriteString(listSeparator)
 		}
 		message.WriteString(item(i))
 	}
+	return shown
+}
+
+func writeOmitted(message *strings.Builder, shown int) {
+	if shown > 0 {
+		message.WriteString(listSeparator)
+	}
+	message.WriteString(omitted)
 }
 
 // AppendEscaped appends text escaped as Quote escapes it, without the
