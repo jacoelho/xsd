@@ -212,6 +212,19 @@ func internalInvariantErrorTextViolations(t *testing.T, fset *token.FileSet, imp
 
 func checkInvariantCallerPackage(t *testing.T, fset *token.FileSet, imp types.Importer, root, dir string) (*types.Info, []*ast.File) {
 	t.Helper()
+	importPath, files := parsePackage(t, fset, root, dir)
+	info := newInvariantLintInfo()
+	conf := types.Config{Importer: imp}
+	if _, err := conf.Check(importPath, fset, files, info); err != nil {
+		t.Fatalf("type-check %s: %v", importPath, err)
+	}
+	return info, files
+}
+
+// parsePackage parses the non-test Go files the host build compiles in dir, a
+// package directory under root, and returns them with its import path.
+func parsePackage(t *testing.T, fset *token.FileSet, root, dir string) (string, []*ast.File) {
+	t.Helper()
 	pkg, err := build.ImportDir(dir, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -228,13 +241,7 @@ func checkInvariantCallerPackage(t *testing.T, fset *token.FileSet, imp types.Im
 	if err != nil {
 		t.Fatal(err)
 	}
-	importPath := path.Join("github.com/jacoelho/xsd", filepath.ToSlash(rel))
-	info := newInvariantLintInfo()
-	conf := types.Config{Importer: imp}
-	if _, err := conf.Check(importPath, fset, files, info); err != nil {
-		t.Fatalf("type-check %s: %v", importPath, err)
-	}
-	return info, files
+	return path.Join(module, filepath.ToSlash(rel)), files
 }
 
 // invariantCodeArguments returns the call arguments, outside xsderrors, whose
