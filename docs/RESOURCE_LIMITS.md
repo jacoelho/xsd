@@ -251,13 +251,25 @@ every later one:
 | A choice of 256 elements doubled by 10 to 12 nested group references, a sequence of two references each | about 4 MiB | about 11 MiB |
 | A choice of 2,048 elements with `maxOccurs="unbounded"` | about 2 MiB | about 4 MiB |
 | A choice of 120 elements with `maxOccurs="16000"` | about 65 MiB | about 66 MiB |
-| A sequence of 1,060 optional elements with `maxOccurs="2"` | about 16 MiB | about 17 MiB |
+| A sequence of 1,060 optional elements with `maxOccurs="2"` | about 18 MiB | about 20 MiB |
 | A sequence of 2,400 optional elements, compiled directly to a table | about 4 MiB | about 5 MiB |
-| A sequence of one required and 1,720 optional elements with `maxOccurs="unbounded"` | about 30 MiB | about 32 MiB |
-| A sequence of one required element and 1,900 optional wildcards, each of its own namespace, with `maxOccurs="unbounded"` | about 35 MiB | about 92 MiB |
+| A sequence of one required and 1,720 optional elements with `maxOccurs="unbounded"` | about 38 MiB | about 40 MiB |
+| A sequence of one required element and 1,900 optional wildcards, each of its own namespace, with `maxOccurs="unbounded"` | about 26 MiB | about 28 MiB |
 
 Each shape stops with `schema.limit` at its content model. Raising
 `MaxContentModelAnalysisSteps` raises the bound with it.
+
+A row of the automaton built for a sequence or choice holds one edge for each
+position its state can take next, 88 bytes on 64-bit platforms. The first edge
+that reaches a follow set admits the set as a state and is charged the whole
+set; a later edge to the same set is charged the set up to 32 steps. The rows
+of a sequence of optional particles, whose every position is followed by every
+later one, therefore cost steps in proportion to their edges, 2.75 bytes of
+row per step for an edge charged 32, and the sequence's least limit grows with
+the square of its width. The widest sequence of one required and optional elements with
+`maxOccurs="unbounded"` that compiles at the defaults has 800 optional
+elements and 900 stop; it takes about 59 MiB of peak heap and 60 MiB in all,
+about 3.6 bytes per step.
 
 A compiled schema also retains a fixed record for each published component
 and the text of its names and value constraints. `MaxSchemaInstantiatedNodes`

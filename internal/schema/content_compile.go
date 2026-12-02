@@ -140,6 +140,12 @@ type dfaSourceEdge struct {
 	To       uint32
 }
 
+// dfaSourceEdgeSteps is the most a row edge is charged for a target state
+// that already exists. The edge holds 88 bytes on a 64-bit platform, 2.75
+// bytes for each step of this charge; docs/RESOURCE_LIMITS.md gives the heap
+// measured for whole content models.
+const dfaSourceEdgeSteps = 32
+
 type dfaAccept struct {
 	Guards []compiledGuard
 }
@@ -1829,21 +1835,28 @@ func (b *dfaBuilder) stateID(entries []dfaStateEntry) (uint32, error) {
 	return b.internState(b.follow.normalize(slices.Clone(entries)))
 }
 
-// followStateID charges the follow set before consulting the class cache,
-// so state discovery order and limit-failure order do not depend on caching.
+// followStateID returns the state of the follow set of pos. The reference
+// that creates the follow class admits the set as a state and is charged the
+// whole set. A later reference reads the state from the class and costs its
+// row one edge, so it is charged the set up to dfaSourceEdgeSteps. Rows are
+// built in state order, so which reference creates a class, and the step at
+// which a limit is met, depend on the model alone.
 func (b *dfaBuilder) followStateID(pos int) (uint32, error) {
 	ref, err := b.follow.class(pos)
 	if err != nil {
 		return 0, err
 	}
-	if spendErr := b.c.work.spend(ref.class.charge); spendErr != nil {
-		return 0, spendErr
-	}
 	if !ref.created {
+		if spendErr := b.c.work.spend(min(ref.class.charge, dfaSourceEdgeSteps)); spendErr != nil {
+			return 0, spendErr
+		}
 		if !ref.class.state.known {
 			return 0, xsderrors.InternalInvariant("content model follow class has no state", nil)
 		}
 		return ref.class.state.id, nil
+	}
+	if spendErr := b.c.work.spend(ref.class.charge); spendErr != nil {
+		return 0, spendErr
 	}
 	id, err := b.internState(ref.entries)
 	if err != nil {

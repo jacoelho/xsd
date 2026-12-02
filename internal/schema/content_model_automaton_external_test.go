@@ -127,7 +127,9 @@ type automatonConstructionCase struct {
 // schemas exhaust the default MaxContentModelAnalysisSteps. The bound of the
 // repeated optional sequence, the costliest optional-element shape measured,
 // is three bytes per step, and the others two; both are measured margins
-// under the derived row-edge bound in docs/RESOURCE_LIMITS.md. The counted
+// under the derived row-edge bound in docs/RESOURCE_LIMITS.md. The widest
+// repeated optional sequence is the widest that compiles at the defaults, with
+// its table: its bound is four bytes per step. The counted
 // required sequence joins 40,000 counters in one sequence and stops at the
 // state limit; its bound is 1.3 times the 123 MiB it allocates, about half of
 // them reading its 2.2 MB of source.
@@ -142,6 +144,7 @@ func automatonConstructionCases() []automatonConstructionCase {
 		{name: "counted-optional-sequence", schema: optionalSequenceSchema("", 1060, "2"), stepLimitErr: true, maxMiB: 32},
 		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2400, "1"), stepLimitErr: true, maxMiB: 32},
 		{name: "repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 1720, "unbounded"), stepLimitErr: true, maxMiB: 48},
+		{name: "widest-repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 800, "unbounded"), maxMiB: 64},
 		{name: "counted-required-sequence", schema: countedRequiredSequenceSchema(40_000), limitErr: true, maxMiB: 160},
 	}
 }

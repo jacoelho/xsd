@@ -13,7 +13,9 @@ import (
 // Attribution), so doubling the members of a model at most quadruples the
 // analysis steps it needs, and the required members of a sequence compete with
 // none, so doubling them at most doubles the steps. Each limit lies between
-// that growth and the growth one degree above it.
+// that growth and the growth one degree above it. The last two sequences are
+// compiled to an automaton, whose rows hold one edge per pair, each at a
+// bounded charge.
 func TestSequenceAnalysisStepsGrowWithItsPairs(t *testing.T) {
 	t.Parallel()
 	const (
@@ -25,6 +27,8 @@ func TestSequenceAnalysisStepsGrowWithItsPairs(t *testing.T) {
 		name       string
 		globals    string
 		compositor string
+		occurs     string
+		first      string
 		member     string
 		last       string
 		maxGrowth  float64
@@ -54,12 +58,27 @@ func TestSequenceAnalysisStepsGrowWithItsPairs(t *testing.T) {
 			member:     `<xs:any namespace="urn:n%d" processContents="skip" minOccurs="0"/>`,
 			maxGrowth:  5,
 		},
+		{
+			name:       "repeated optional sequence",
+			compositor: "sequence",
+			occurs:     ` maxOccurs="unbounded"`,
+			first:      `<xs:element name="z"/>`,
+			member:     optionalElement,
+			maxGrowth:  5,
+		},
+		{
+			name:       "optional sequence ending in an optional choice",
+			compositor: "sequence",
+			member:     optionalElement,
+			last:       `<xs:choice minOccurs="0"><xs:element name="x"/><xs:element name="y"/></xs:choice>`,
+			maxGrowth:  5,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			least := func(members int) int {
 				var b strings.Builder
-				fmt.Fprintf(&b, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">%s<xs:complexType name="T"><xs:%s>`, test.globals, test.compositor)
+				fmt.Fprintf(&b, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">%s<xs:complexType name="T"><xs:%s%s>%s`, test.globals, test.compositor, test.occurs, test.first)
 				for i := range members {
 					fmt.Fprintf(&b, test.member, i)
 				}
