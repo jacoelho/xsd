@@ -50,27 +50,27 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 
 	writeErr := errors.New("write")
 	tests := []struct {
-		name      string
-		max       int64
-		input     string
-		delegateN int
-		delegate  error
-		wantN     int
-		wantErr   error
-		wantCause error
-		wantLimit bool
-		wantBytes int64
+		name        string
+		max         int64
+		input       string
+		delegateN   int
+		delegate    error
+		wantN       int
+		wantErr     error
+		wantCause   error
+		wantLimit   bool
+		wantCounted int64
 	}{
-		{name: "exact", max: 3, input: "abc", delegateN: 3, wantN: 3, wantBytes: 3},
-		{name: "crossed limit", max: 2, input: "€x", delegateN: 2, wantN: 2, wantLimit: true, wantBytes: 2},
-		{name: "crossed limit with writer error", max: 2, input: "abc", delegateN: 2, delegate: writeErr, wantN: 2, wantErr: writeErr, wantBytes: 2},
+		{name: "exact", max: 3, input: "abc", delegateN: 3, wantN: 3, wantCounted: 3},
+		{name: "crossed limit", max: 2, input: "€x", delegateN: 2, wantN: 2, wantLimit: true, wantCounted: 2},
+		{name: "crossed limit with writer error", max: 2, input: "abc", delegateN: 2, delegate: writeErr, wantN: 2, wantErr: writeErr, wantCounted: 2},
 		{name: "negative count", max: 3, input: "abc", delegateN: -1, wantErr: io.ErrShortWrite},
 		{name: "negative count with cause", max: 3, input: "abc", delegateN: -1, delegate: writeErr, wantErr: io.ErrShortWrite, wantCause: writeErr},
 		{name: "oversized count", max: 3, input: "abc", delegateN: 4, wantErr: io.ErrShortWrite},
 		{name: "oversized count with cause", max: 3, input: "abc", delegateN: 4, delegate: writeErr, wantErr: io.ErrShortWrite, wantCause: writeErr},
-		{name: "short nil", max: 3, input: "abc", delegateN: 2, wantN: 2, wantErr: io.ErrShortWrite, wantBytes: 2},
-		{name: "partial with cause", max: 3, input: "abc", delegateN: 2, delegate: writeErr, wantN: 2, wantErr: writeErr, wantBytes: 2},
-		{name: "complete with cause", max: 3, input: "abc", delegateN: 3, delegate: writeErr, wantN: 3, wantErr: writeErr, wantBytes: 3},
+		{name: "short nil", max: 3, input: "abc", delegateN: 2, wantN: 2, wantErr: io.ErrShortWrite, wantCounted: 2},
+		{name: "partial with cause", max: 3, input: "abc", delegateN: 2, delegate: writeErr, wantN: 2, wantErr: writeErr, wantCounted: 2},
+		{name: "complete with cause", max: 3, input: "abc", delegateN: 3, delegate: writeErr, wantN: 3, wantErr: writeErr, wantCounted: 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -79,8 +79,12 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 				t.Run(method, func(t *testing.T) {
 					t.Parallel()
 					var delegated string
+					acceptAll := false
 					delegate := func(s string) (int, error) {
 						delegated = s
+						if acceptAll {
+							return len(s), nil
+						}
 						return tt.delegateN, tt.delegate
 					}
 					underlying := &formatDualWriter{
@@ -114,8 +118,13 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 					if delegated != wantDelegated {
 						t.Fatalf("delegated %q, want byte prefix %q", delegated, wantDelegated)
 					}
-					if bounded.n != tt.wantBytes {
-						t.Fatalf("recorded bytes = %d, want %d", bounded.n, tt.wantBytes)
+					acceptAll = true
+					delegated = ""
+					if _, err := bounded.WriteString(strings.Repeat("p", int(tt.max)+1)); err == nil || err.Error() != outputLimitText(tt.max) {
+						t.Fatalf("a write past the limit = %v, want %q", err, outputLimitText(tt.max))
+					}
+					if left := tt.max - tt.wantCounted; int64(len(delegated)) != left {
+						t.Fatalf("a later write delegated %d bytes, want the %d left under the limit", len(delegated), left)
 					}
 				})
 			}
@@ -140,8 +149,8 @@ func TestMaxBytesWriterExhaustionAndEmptyWrites(t *testing.T) {
 	if n, err := w.WriteString(""); n != 0 || err != nil {
 		t.Fatalf("empty WriteString() = %d, %v", n, err)
 	}
-	if out.String() != "a" || w.n != 1 {
-		t.Fatalf("writer = %q, %d bytes; want a, 1", out.String(), w.n)
+	if out.String() != "a" {
+		t.Fatalf("writer = %q, want a", out.String())
 	}
 }
 
@@ -175,9 +184,6 @@ func TestMaxBytesWriterAccountsActualBytesBeforeNextLimit(t *testing.T) {
 	}
 	if n, err := io.WriteString(w, "cd"); n != 1 || err == nil || err.Error() != outputLimitText(2) {
 		t.Fatalf("second io.WriteString() = %d, %v", n, err)
-	}
-	if w.n != 2 {
-		t.Fatalf("recorded bytes = %d, want 2", w.n)
 	}
 }
 
