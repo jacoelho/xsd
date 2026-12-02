@@ -103,7 +103,7 @@ func TestIdentityFieldDispatchDoesNotAdmitBitmapWithoutMatches(t *testing.T) {
 }
 
 // TestIdentityFieldJoinStrategiesAgree opens a chain of n elements that each
-// declare four constraints and compares, at every depth on the way down, on
+// declare five constraints and compares, at every depth on the way down, on
 // the way up and after descending again, the matches of an id attribute and
 // of the element itself under both join strategies with counts derived from
 // the selector and field paths:
@@ -112,6 +112,8 @@ func TestIdentityFieldDispatchDoesNotAdmitBitmapWithoutMatches(t *testing.T) {
 //	child:    selector n,    field n/@id      one selection at depth d-1, from depth 3
 //	below:    selector .,    field .//n/@id   d-1 selections above depth d
 //	elements: selector .//n, field . | n/n    d-1 at depth d and d-3 at depth d-2
+//	overlap:  selector .//n, field n/n | .//n | */n | n
+//	          every selection above depth d, (d-1)(d-2)/2, each from several paths
 func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
 	t.Parallel()
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -124,6 +126,7 @@ func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
     <xs:unique name="child"><xs:selector xpath="n"/><xs:field xpath="n/@id"/></xs:unique>
     <xs:unique name="below"><xs:selector xpath="."/><xs:field xpath=".//n/@id"/></xs:unique>
     <xs:unique name="elements"><xs:selector xpath=".//n"/><xs:field xpath=". | n/n"/></xs:unique>
+    <xs:unique name="overlap"><xs:selector xpath=".//n"/><xs:field xpath="n/n | .//n | */n | n"/></xs:unique>
   </xs:element>
 </xs:schema>`
 	rt, err := compileSources([]source.Source{source.Bytes("join.xsd", []byte(xsdText))})
@@ -165,7 +168,7 @@ func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
 		if depth >= 3 {
 			wantAttribute++
 		}
-		wantElement := depth - 1 + max(0, depth-3)
+		wantElement := depth - 1 + max(0, depth-3) + (depth-1)*(depth-2)/2
 		for _, test := range []struct {
 			name    string
 			buckets []schema.IdentityFieldDispatchReads

@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"math"
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/schema"
@@ -9,10 +10,10 @@ import (
 // noIdentitySelection ends a chain of pending selections.
 const noIdentitySelection int32 = -1
 
-// selectionProbeFactor is how many pending selections field dispatch probes
-// for each field path a node's name selects before it follows the paths
-// instead. A selection probe is a search among those paths; a path probe
-// reads the constraint map, several times the cost.
+// selectionProbeFactor is how many field path candidates field dispatch reads
+// from the pending selections for each candidate a node's name selects before
+// it follows the paths instead. A path that matches reads the constraint map,
+// several times the cost of reading a candidate.
 const selectionProbeFactor = 8
 
 // identityConstraintActivity is the dispatch projection of one constraint:
@@ -109,8 +110,9 @@ func (e *identityEvaluation) unlinkSelectionsFrom(start int) {
 
 // appendFieldMatches joins entries, the field paths a node's name selects,
 // with the pending selections in [start, end), which hold every selection a
-// path of entries can match from. Its work is the smaller side of the join
-// plus the matches, never every pending selection.
+// path of entries can match from. It reads at most selectionProbeFactor
+// candidates for each path of entries, and then the matches, never every
+// pending selection.
 func (e *identityEvaluation) appendFieldMatches(
 	matches []identityFieldMatch,
 	entries schema.IdentityFieldDispatchReads,
@@ -120,10 +122,19 @@ func (e *identityEvaluation) appendFieldMatches(
 	if count == 0 {
 		return matches
 	}
-	if end-start <= selectionProbeFactor*count {
+	if joinsFieldsBySelection(end-start, entries) {
 		return e.appendFieldMatchesBySelection(matches, entries, start, end, depth)
 	}
 	return e.appendFieldMatchesByPath(matches, entries, depth)
+}
+
+// joinsFieldsBySelection reports whether reading, for each of selections
+// pending selections, the candidates of its constraint among entries stays
+// within selectionProbeFactor candidates for each path of entries. A
+// selection reads at most the widest run of one constraint, so the product
+// bounds the join whichever constraints the selections belong to.
+func joinsFieldsBySelection(selections int, entries schema.IdentityFieldDispatchReads) bool {
+	return int64(selections)*int64(entries.WidestConstraintRun()) <= selectionProbeFactor*int64(entries.Len())
 }
 
 func (e *identityEvaluation) appendFieldMatchesBySelection(
@@ -153,28 +164,57 @@ func (e *identityEvaluation) appendFieldMatchesByPath(
 	entries schema.IdentityFieldDispatchReads,
 	depth int,
 ) []identityFieldMatch {
+	unwalked := unwalkedFieldDepths{field: -1}
 	for index := range entries.Len() {
-		if entry, ok := entries.At(index); ok {
-			matches = e.appendPathFieldMatches(matches, entry, depth)
+		entry, ok := entries.At(index)
+		if !ok {
+			continue
+		}
+		path := entry.Path()
+		from, to := path.BaseDepths(e.rt, e.path, depth)
+		if from, to = unwalked.narrow(entry.Constraint(), entry.Field(), from, to); from != to {
+			matches = e.appendChainFieldMatches(matches, entry, from, to)
 		}
 	}
 	return matches
 }
 
-// appendPathFieldMatches matches the path of entry once and walks the chain
-// of its constraint: prevShallower passes the selections deeper than the base
-// depths one depth at a time, at most one for each step of the path, and
-// prevSame visits the selections the path matches from.
-func (e *identityEvaluation) appendPathFieldMatches(
+// unwalkedFieldDepths holds, while field dispatch follows the candidates of
+// one name test, the base depths the paths of one field have yet to walk:
+// those less than below. [schema.IdentityFieldDispatchReads] orders the paths
+// of a field so that each matches from base depths at or below those of the
+// path before it, which makes one bound enough: a selection that several
+// paths of a field match from is visited once.
+type unwalkedFieldDepths struct {
+	constraint schema.IdentityConstraintID
+	field      int
+	below      int
+}
+
+// narrow returns the part of [from, to), the base depths a path of field of
+// constraint matches from, that no earlier path of that field walked, and
+// counts it as walked.
+func (u *unwalkedFieldDepths) narrow(constraint schema.IdentityConstraintID, field, from, to int) (walkFrom, walkTo int) {
+	if constraint != u.constraint || field != u.field {
+		*u = unwalkedFieldDepths{constraint: constraint, field: field, below: math.MaxInt}
+	}
+	to = min(to, u.below)
+	if from >= to {
+		return 0, 0
+	}
+	u.below = from
+	return from, to
+}
+
+// appendChainFieldMatches walks the chain of the constraint of entry for the
+// selections at a depth in [from, to), base depths its path matches from:
+// prevShallower passes the deeper selections one depth at a time, at most one
+// more than the steps of the path, and prevSame visits those of the range.
+func (e *identityEvaluation) appendChainFieldMatches(
 	matches []identityFieldMatch,
 	entry schema.IdentityFieldDispatchRead,
-	depth int,
+	from, to int,
 ) []identityFieldMatch {
-	path := entry.Path()
-	from, to := path.BaseDepths(e.rt, e.path, depth)
-	if from == to {
-		return matches
-	}
 	activity := e.activeConstraint(entry.Constraint())
 	if activity == nil {
 		return matches

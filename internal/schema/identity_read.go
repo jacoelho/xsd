@@ -2,6 +2,7 @@ package schema
 
 import (
 	"cmp"
+	"math"
 	"slices"
 )
 
@@ -168,6 +169,11 @@ type IdentityFieldDispatchRead struct {
 	path       IdentityPathProgramRead
 	field      int
 	constraint IdentityConstraintID
+	// widestRun is the most candidates one constraint has under the name test
+	// that holds the candidate. Every candidate of a name test carries it: it
+	// fits the padding of the record, where a header for each name test would
+	// widen every entry of the index.
+	widestRun uint32
 }
 
 // Constraint returns the owning identity constraint.
@@ -180,7 +186,10 @@ func (r IdentityFieldDispatchRead) Path() IdentityPathProgramRead { return r.pat
 func (r IdentityFieldDispatchRead) Field() int { return r.field }
 
 // IdentityFieldDispatchReads is an immutable field candidate view. Its
-// candidates are in ascending constraint order.
+// candidates are in ascending constraint order, those of a constraint in
+// field order, and those of a field by ascending count of path steps: each
+// path of a field matches an element from base depths at or below those the
+// path before it matches from.
 type IdentityFieldDispatchReads struct {
 	values []IdentityFieldDispatchRead
 }
@@ -195,6 +204,17 @@ func (r IdentityFieldDispatchReads) ForConstraint(constraint IdentityConstraintI
 		end++
 	}
 	return IdentityFieldDispatchReads{values: r.values[start:end]}
+}
+
+// WidestConstraintRun returns the most candidates one constraint has under
+// the name test r was read from, which bounds what
+// [IdentityFieldDispatchReads.ForConstraint] returns for any constraint. A
+// view ForConstraint returned reports the run of its whole name test.
+func (r IdentityFieldDispatchReads) WidestConstraintRun() int {
+	if len(r.values) == 0 {
+		return 0
+	}
+	return int(r.values[0].widestRun)
 }
 
 // Len returns the number of field candidates.
@@ -215,6 +235,17 @@ type identityDispatchIndex[B any] struct {
 	exact     map[QName][]B
 	namespace map[string][]B
 	any       []B
+}
+
+// each calls visit with the branches of every name test of the index.
+func (index *identityDispatchIndex[B]) each(visit func([]B)) {
+	for _, branches := range index.exact {
+		visit(branches)
+	}
+	for _, branches := range index.namespace {
+		visit(branches)
+	}
+	visit(index.any)
 }
 
 func (index *identityDispatchIndex[B]) add(step identityStep, branch B, names nameReadView) {
@@ -399,7 +430,38 @@ func newIdentityDispatchRead(identities []identityConstraintSpec, names nameRead
 		}
 		constraint++
 	}
+	sealIdentityFieldCandidates(dispatch.elementSelf)
+	dispatch.elements.each(sealIdentityFieldCandidates)
+	dispatch.attributes.each(sealIdentityFieldCandidates)
 	return dispatch
+}
+
+// sealIdentityFieldCandidates gives the candidates of one name test the order
+// and the widest run that [IdentityFieldDispatchReads] publishes. Constraints
+// and their fields are added in ascending order, so the sort moves only the
+// paths of one field.
+func sealIdentityFieldCandidates(candidates []IdentityFieldDispatchRead) {
+	slices.SortStableFunc(candidates, func(a, b IdentityFieldDispatchRead) int {
+		return cmp.Or(
+			cmp.Compare(a.constraint, b.constraint),
+			cmp.Compare(a.field, b.field),
+			cmp.Compare(len(a.path.steps), len(b.path.steps)),
+		)
+	})
+	widest, run := 0, 0
+	for index := range candidates {
+		if index == 0 || candidates[index].constraint != candidates[index-1].constraint {
+			run = 0
+		}
+		run++
+		widest = max(widest, run)
+	}
+	// A run past the range of the record reads as the largest: the run only
+	// prices a join, and a higher price selects the join by path.
+	published := uint32(min(uint64(widest), math.MaxUint32))
+	for index := range candidates {
+		candidates[index].widestRun = published
+	}
 }
 
 // addIdentitySelectorDispatchBranches indexes selector branches by their
@@ -421,8 +483,8 @@ func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint Ide
 }
 
 // addIdentityFieldDispatchBranches indexes the field paths of constraint in
-// field and path order. Constraints are added in ascending order, which
-// [IdentityFieldDispatchReads.ForConstraint] relies on.
+// field order. Constraints are added in ascending order;
+// sealIdentityFieldCandidates orders the paths of each field.
 func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, fields []identityField, names nameReadView) {
 	for fieldIndex, field := range fields {
 		for _, path := range field.Paths {

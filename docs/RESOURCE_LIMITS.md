@@ -544,12 +544,16 @@ pass over the pending selector matches. An element start costs the selector
 branches that end in its name, each matched once against the element path,
 and one pending match for each open scope whose selector selects the element:
 at most `MaxInstanceDepth` scopes for each constraint. An attribute or an
-element value costs the field paths that end in its name, each matched once,
-or eight pending matches for each such path when those are fewer, and then
-the matches that capture it. An element end finishes the matches that selected
-that element. A value that many pending matches capture costs each of them, at
-most `MaxIdentityEntries`; a second node captured into one field of one match
-is an identity diagnostic. A schema whose field paths start with `.//` below
+element value costs the field paths that end in its name, each matched once
+against the element path, or, when few pending matches can take the value,
+the paths of their constraints instead: at most eight path matches for each
+path that ends in the name, however many of those paths one constraint
+lists. Then it costs the pending matches that capture it. An element end
+finishes the matches that selected that element. A value that many pending
+matches capture costs each of them once for each form of name test (a name,
+`p:*`, `*` or `.`) by which a field selects it, however many paths the
+field lists under one form: at most `MaxIdentityEntries` for each; a second
+node captured into one field of one match is an identity diagnostic. A schema whose field paths start with `.//` below
 a selector that starts with `.//` on an element that nests in itself is the
 case that reaches that product, and `MaxIdentityEntries` is its bound.
 

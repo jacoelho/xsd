@@ -947,14 +947,22 @@ Cross-module contracts:
   of selector and field paths: validate matches a path against the element
   path once for a node and receives the base depths it matches from.
 - No node pays for every pending selection. Field dispatch
-  (`appendFieldMatches`) joins the field paths a node's name selects with the
-  pending selections from the smaller side: by selection while the run inside
-  the base-depth window holds at most `selectionProbeFactor` selections for
-  each path, otherwise by path, through the chain that
+  (`appendFieldMatches`) joins the field paths a node's name selects, the
+  candidates of a name test, with the pending selections inside the
+  base-depth window from the side that reads fewer candidates. It joins by
+  selection while reading the candidates of each selection's constraint
+  stays within `selectionProbeFactor` candidates for each path:
+  `joinsFieldsBySelection` prices that side as the selections times
+  `IdentityFieldDispatchReads.WidestConstraintRun`, the most candidates one
+  constraint has under the name test, which `internal/schema` publishes.
+  Otherwise it joins by path, through the chain that
   `identityConstraintActivity` keeps of each constraint's pending
   selections, which reaches the matching ones in the steps of the path plus
-  the matches. A selector branch reads the open scopes of its constraint the
-  same way. Selections finish from the end of the list, so field slots are
+  the matches. `internal/schema` publishes the candidates of one field in the
+  order of their steps, so each matches from base depths at or below those of
+  the one before, and `unwalkedFieldDepths` walks a selection that several
+  paths of a field match from once. A selector branch reads the open scopes
+  of its constraint the same way. Selections finish from the end of the list, so field slots are
   released from the last selection. `docs/RESOURCE_LIMITS.md` publishes the
   resulting cost of an element start, a value and an element end.
 - `identityEvaluation.assessValue` owns taking an assessed attribute or element
@@ -1567,6 +1575,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/validate/attribute_presence_external_test.go` and `internal/validate/attributes_test.go` | Recording which attributes an element carries costs nothing that grows with the type's width. Through `SessionPool.Validate`, `TestAttributePresenceAllocatesNothingPerElement` requires a document of 2,000 elements of a type with 5,000 attribute uses to allocate as often as one of 1,000, with one required use and with none; `TestRequiredAttributePresenceIsReadForEachElement` requires a missing required attribute to be reported at 64, 65 and 5,000 uses whatever the element or the document before carried. `TestAttributePresenceForgetsEverySlotWhenItsGenerationWraps` covers the wrap of `attributePresence`, which no document reaches |
 | `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |
 | `internal/format/fuzz_test.go` | `FuzzFormatRoundTrip`, through `XMLWithOptions`, for a document placed anywhere across the reader's input window: the formatter fails exactly when a reader fails, with the reader's text and no output; its output reads to the same element names, attribute names and values, comments, processing instructions and character data as the input, apart from whitespace outside the root and whitespace with a line break that is outside every CDATA section and every element that says `xml:space="preserve"`; and formatting the output returns it unchanged. It is the proof that rendering reads every source span analysis accepted |
+| `internal/validate/identity_field_join_work_test.go`, `internal/validate/identity_dispatch_test.go` and `internal/schema/identity_field_order_external_test.go` | Field dispatch counted in candidates, not time: with up to 435 selections of each constraint pending below a chain of up to 30 elements, a join by selection reads at most eight candidates for each field path under the name of the node, for one constraint of 100 paths, three of 30, forty of one, and one of 60 beside twenty of one, and where every selection reads the widest run the join is by selection whenever it is within that bound; a join by path walks each base depth that paths of one field match from once; both joins return the same matches at every depth of a chain of 40 elements that declare five constraints, one with four overlapping paths in a field; and the candidates of a name test are published by constraint, field and steps with the widest run of one constraint |
 | `internal/validate/identity_work_external_test.go` and `internal/validate/identity_pending_scan_test.go` | Elements and attributes that no selection captures, below 250 open elements that hold up to 93,375 selections pending, validate within twenty times the time of the chain alone plus the same leaves below two elements; no function of `internal/validate` outside the listed ones ranges over the pending selections or field slots, or loops to their length; and only methods of `identityState` write the stored-entry count |
 | `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
 | `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
@@ -2776,6 +2785,25 @@ condition on a job or step and no path filter on a trigger.
   constraints on `@id` would pay at every `id` attribute although one
   selection waits for it. The attribute index by name replaced the field maps
   of each constraint, so the schema holds each field path once.
+- Choosing the side of the field join by the number of pending selections
+  alone was replaced. A selection reads every candidate of its constraint
+  under the name test, so a field of P alternatives that end in one name
+  cost a node up to 8 × P × P path matches where following the paths costs
+  P, and no limit charges that product. Rejected: a header for each name
+  test that holds its widest run, because it widens every entry of the index
+  maps and a schema with identity constraints would allocate more to
+  compile, where the candidate record has the padding; one widest run for
+  the schema, because one wide field would move every name test to the join
+  by path; counting candidates while joining by selection and following the
+  paths once the count is spent, because such a node pays eight times its
+  paths before it follows them; and matching each candidate once for a node
+  inside the join by selection, because it needs scratch keyed by path.
+- Walking the chain once for each path of a field that matches was replaced:
+  P paths of one field that match one value each visited every selection
+  that captures it, P × `MaxIdentityEntries` for one node. Rejected: removing
+  equal paths of a field at compilation, because different paths
+  (`.//v | .//*/v`) match from the same base depths; and a set of walked
+  depths for each field, because the step order makes one bound enough.
 - Slices of pending selections for each constraint, searched by depth, were
   rejected for the chain through the selections: a session would retain one
   slice for each constraint, where the chain adds three 32-bit indexes to a
