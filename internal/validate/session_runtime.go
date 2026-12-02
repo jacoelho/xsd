@@ -36,7 +36,8 @@ type Session struct {
 }
 
 // initializeSession populates a newly allocated zero session. Assigning only
-// admitted configuration avoids clearing the embedded input buffer a second time.
+// admitted configuration fills it in place; a composite literal would clear
+// the allocated session a second time.
 func initializeSession(s *session, rt *schema.Schema, limits Limits) {
 	s.rt = rt
 	s.reader.SetNameSymbols(rt)

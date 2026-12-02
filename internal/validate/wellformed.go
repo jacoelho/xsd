@@ -13,8 +13,8 @@ func CheckXMLWellFormed(r io.Reader, opts Options) error {
 	if err != nil {
 		return err
 	}
-	// Separate field initialization avoids clearing the embedded input buffer
-	// again after the compiler allocates the zeroed checker.
+	// The checker is allocated zeroed on the heap. Assigning its field fills it
+	// in place; a composite literal is built on the stack and copied over it.
 	var c xmlWellFormedChecker
 	c.limits = limits
 	return c.check(r)

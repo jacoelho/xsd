@@ -11,9 +11,6 @@ import (
 // SessionPool owns automatic validation scratch reuse for one immutable schema.
 // It retains at most one idle raw session; concurrent callers that miss the
 // slot allocate private scratch and never wait for another validation.
-//
-// Rejected: splitting out only the parser's inline buffer for reuse, because
-// the remaining reusable session state would still be allocated per call.
 type SessionPool struct {
 	rt   *schema.Schema
 	idle atomic.Pointer[session]
