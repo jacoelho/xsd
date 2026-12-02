@@ -141,7 +141,10 @@ independent Python xmlschema result.
    the deepest directory containing every file the case declares: its
    `schema.documents`, its instance files and its `files` entries. The
    measurement cache key covers every file under that directory, not only the
-   declared files.
+   declared files. A phase whose run is cached is not run again, an `error`
+   verdict included: when load from outside the measurement caused one, add
+   `ORACLE_AGAIN=1` to run every phase of the selected cases and replace
+   their cached runs.
 
 Historical releases and modified provider copies are separate diagnostic
 profiles. Record their selection reason, versions, source changes and hashes;

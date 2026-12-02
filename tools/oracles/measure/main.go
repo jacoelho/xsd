@@ -4,7 +4,7 @@
 //
 // Usage, from the repository root:
 //
-//	go run ./tools/oracles/measure [-j N] [-cache DIR] [case-id...]
+//	go run ./tools/oracles/measure [-j N] [-cache DIR] [-again] [case-id...]
 //	go run ./tools/oracles/measure -build
 //
 // Without case IDs it measures every such case and rewrites every
@@ -34,7 +34,10 @@
 // owe its error verdict to their load, so that output is not cached and its
 // case is measured again, alone, after the others. Load from outside the
 // measurement is not told apart: an error verdict it causes in a run alone is
-// recorded and cached, and an empty -cache directory measures again. Every run
+// recorded and cached. With -again the measurement first removes the cached
+// runs of the cases it measures, so every phase of them runs and the cache
+// holds that run afterwards. An empty -cache directory measures again too, but
+// leaves the default cache as it was. Every run
 // has run.sh's default time limit, which is an image input and so part of the
 // digest; the measurement passes run.sh no setting from its caller's
 // environment.
@@ -109,6 +112,7 @@ func run(argv []string) error {
 	flags := flag.NewFlagSet("measure", flag.ContinueOnError)
 	jobs := flags.Int("j", 6, "concurrent run.sh invocations")
 	cacheDir := flags.String("cache", "", "run output cache (default: the user cache directory)")
+	again := flags.Bool("again", false, "run every phase of the measured cases, replacing their cached runs")
 	if err := flags.Parse(argv); err != nil {
 		return err
 	}
@@ -117,13 +121,14 @@ func run(argv []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	return measure(ctx, flags.Args(), *jobs, *cacheDir)
+	return measure(ctx, flags.Args(), *jobs, *cacheDir, *again)
 }
 
 // measure measures the cases ids name, or every measured case when there are
-// none. It removes the slot tags on every exit after tagging them, and
-// reports a removal failure after the measurement's own error.
-func measure(ctx context.Context, ids []string, jobs int, cacheDir string) (err error) {
+// none, again as measurer.again defines. It removes the slot tags on every
+// exit after tagging them, and reports a removal failure after the
+// measurement's own error.
+func measure(ctx context.Context, ids []string, jobs int, cacheDir string, again bool) (err error) {
 	inv, err := corpus.LoadInventory(os.DirFS("tests"))
 	if err != nil {
 		return err
@@ -150,7 +155,7 @@ func measure(ctx context.Context, ids []string, jobs int, cacheDir string) (err 
 		return err
 	}
 	defer func() { err = errors.Join(err, untagSlots(ctx, slots)) }()
-	m := &measurer{digest: digest, cache: cache}
+	m := &measurer{digest: digest, cache: cache, again: again}
 	results, err := m.measureAll(ctx, slots, cases)
 	if err != nil {
 		return err
@@ -397,6 +402,9 @@ type measurer struct {
 	digest string
 	cache  string
 	files  fileDigests
+	// again makes measureAll remove the cached runs of its cases before it
+	// measures them.
+	again bool
 }
 
 // caseResult is the rows of one case and the provider versions its runs
@@ -407,10 +415,16 @@ type caseResult struct {
 	errored  bool
 }
 
-// measureAll measures cases with one concurrent run per slot and fails if any
-// case failed. It stops starting cases on interrupt or after the first
+// measureAll measures cases with one concurrent run per slot, after
+// forgetting their cached runs when m.again is set, and fails if any case
+// failed. It stops starting cases on interrupt or after the first
 // failure; runs already started finish, and every failure is reported.
 func (m *measurer) measureAll(ctx context.Context, slots []string, cases []*corpus.Case) (map[string]caseResult, error) {
+	if m.again {
+		if err := m.forget(cases); err != nil {
+			return nil, err
+		}
+	}
 	col := &collector{results: make(map[string]caseResult, len(cases)), total: len(cases)}
 	scheduling, stopScheduling := context.WithCancel(ctx)
 	defer stopScheduling()
@@ -570,11 +584,10 @@ func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, pha
 		return phaseRun{}, err
 	}
 	args := in.args()
-	key, err := m.files.cacheKey(m.digest, c, in)
+	cached, err := m.cachedRun(c, in)
 	if err != nil {
 		return phaseRun{}, err
 	}
-	cached := filepath.Join(m.cache, key[:2], key+".tsv")
 	out, err := os.ReadFile(cached) //nolint:gosec // The cache path is derived from a content hash.
 	fresh := errors.Is(err, fs.ErrNotExist)
 	switch {
@@ -596,6 +609,50 @@ func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, pha
 		}
 	}
 	return run, nil
+}
+
+// cachedRun returns the cache file of the run of c on in.
+func (m *measurer) cachedRun(c *corpus.Case, in runInputs) (string, error) {
+	key, err := m.files.cacheKey(m.digest, c, in)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(m.cache, key[:2], key+".tsv"), nil
+}
+
+// forget removes the cached run of every phase of cases. A phase's key does
+// not depend on the providers it is measured with, so every phase is known
+// before the schema phase has run.
+func (m *measurer) forget(cases []*corpus.Case) error {
+	for _, c := range cases {
+		if c.Schema == nil {
+			continue
+		}
+		if err := m.forgetPhase(c, ""); err != nil {
+			return fmt.Errorf("%s: %w", c.ID, err)
+		}
+		for _, inst := range c.Instances {
+			if err := m.forgetPhase(c, inst.File); err != nil {
+				return fmt.Errorf("%s: %w", c.ID, err)
+			}
+		}
+	}
+	return nil
+}
+
+func (m *measurer) forgetPhase(c *corpus.Case, instance string) error {
+	in, err := phaseInputs(c, instance)
+	if err != nil {
+		return err
+	}
+	cached, err := m.cachedRun(c, in)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(cached); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // runInputs is the files of one phase run: the case's schema documents in

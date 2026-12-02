@@ -101,10 +101,11 @@ browser-test:
 
 ORACLE_JOBS ?= 6
 ORACLE_CASES ?=
+ORACLE_AGAIN ?=
 
 .PHONY: oracle-measure
 oracle-measure:
-	go run ./tools/oracles/measure -j $(ORACLE_JOBS) $(ORACLE_CASES)
+	go run ./tools/oracles/measure -j $(ORACLE_JOBS) $(if $(ORACLE_AGAIN),-again) $(ORACLE_CASES)
 
 .PHONY: staticcheck
 staticcheck: $(BIN)/staticcheck

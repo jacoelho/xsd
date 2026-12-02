@@ -983,6 +983,38 @@ func TestErrorBesideOtherSlotsIsMeasuredAgainAlone(t *testing.T) {
 	}
 }
 
+func TestMeasuringACaseAgainReplacesItsCachedErrorVerdict(t *testing.T) {
+	installFakeDocker(t, countingRun(
+		"if [ $(wc -l < run-calls) -eq 1 ]; then\n"+
+			xmlschemaRun("?\\terror\\ttimed out after 120s")+
+			"else\n"+
+			xmlschemaRun("P\\tschema-valid\\t")+
+			"fi\n"))
+	cases := []*corpus.Case{schemaCase(t, "project/a")}
+	cache := t.TempDir()
+	measure := func(m *measurer) corpus.Verdict {
+		t.Helper()
+		results, err := m.measureAll(context.Background(), []string{"slot"}, cases)
+		if err != nil {
+			t.Fatalf("measureAll() error = %v", err)
+		}
+		return xmlschemaRow(t, results, "project/a").Verdict
+	}
+
+	if got := measure(&measurer{digest: testDigest, cache: cache}); got != corpus.Error {
+		t.Fatalf("first verdict = %s, want the error verdict the cache then holds", got)
+	}
+	if got := measure(&measurer{digest: testDigest, cache: cache, again: true}); got != corpus.SchemaValid {
+		t.Fatalf("verdict measured again = %s, want schema-valid, the verdict of a run", got)
+	}
+	if got := measure(&measurer{digest: testDigest, cache: cache}); got != corpus.SchemaValid {
+		t.Fatalf("verdict after measuring again = %s, want schema-valid, read from the cache", got)
+	}
+	if got := runCalls(t); len(got) != 2 {
+		t.Fatalf("run.sh calls = %q, want two: the first measurement and the one measuring again", got)
+	}
+}
+
 // runScriptSettings returns the name of every variable the real run.sh
 // expands from its environment. run.sh names the variables it assigns in lower
 // case, so an upper-case name it expands is one its caller sets.
