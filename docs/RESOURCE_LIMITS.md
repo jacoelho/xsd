@@ -676,6 +676,13 @@ expanded name compares local names and tells their namespaces apart by the
 declarations that bind their prefixes, reading a namespace name once for a
 declaration and not for each attribute; the same test holds start tags of
 two attributes of one local name in two namespaces and of 17 attributes.
+Keeping the path of an ID, an IDREF or an identity tuple for a later
+diagnostic reads no namespace name either: a path segment written with its
+namespace finds it by the number of its declaration
+(`TestRetainedPathWorkDoesNotGrowWithNamespaceLength`). A session's reader
+holds eight bytes for each namespace declaration in scope below the root
+element once such an element, one the schema does not know in a namespace,
+is in a namespace declared there.
 
 The time to compile a default, fixed or enumeration value of QName or
 NOTATION items does not grow with the length of its namespace names for each

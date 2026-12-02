@@ -1345,7 +1345,10 @@ instance validation, and formatting share one `Reader` contract:
   name. The numbers of the declarations below the root element live in one
   record the stack allocates on the first request for one
   (`declarationNumbers`), eight bytes for each such binding in scope; a
-  reader nobody asks, as when a document is validated, holds none. The
+  reader nobody asks holds none. A schema's reader is asked for the
+  declarations its deferred values name, and a session's for the declaration
+  of each element whose path segment is written with its namespace
+  (`Reader.StartNamespaceDeclaration`). The
   numbers of a closed element are dropped at the next request and not at its
   end tag, which therefore does no work for them.
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
@@ -1491,7 +1494,13 @@ Diagnostics flow:
    unelided rendered prefix of the open-element path, at most 4096 bytes, so
    diagnostics under one ancestor chain share a rendering; elided paths are
    rendered per diagnostic. Retained diagnostic text stays bounded by
-   `MaxErrors`.
+   `MaxErrors`. The path an ID, an IDREF or an identity tuple keeps for a
+   later diagnostic is stored once for each open element
+   (`documentPathStore`). A segment written with its namespace, that of an
+   assessed element the schema does not know, holds the namespace by the
+   number of its declaration (`Reader.StartNamespaceDeclaration`), and the
+   store finds a namespace of a path and compares one with a sibling's by
+   that number, so keeping a path reads no namespace name.
 2. Public callers inspect `xsderrors.Error`, `xsderrors.Errors`,
    `xsderrors.Category`, and `xsderrors.Code`. A diagnostic and an aggregate
    are both returned as pointers, so both compare and hash by identity. One
@@ -1733,7 +1742,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/enumeration_namespaces_test.go` | 100 enumeration literals in one 60 KB namespace, QNames and lists of them, compile under a storage limit that charges the namespace name once and allocate about one copy of it; a name in a namespace no literal has is rejected; the diagnostic lists each literal's diagnostic text |
 | `internal/value/list_names_test.go` | A list of QName items allocates at most the bytes for each byte of its text and of its distinct namespace names that `docs/RESOURCE_LIMITS.md` publishes, when admitted as a literal and when validated under an enumeration, with canonical text and with an identity, in one long namespace and in a namespace for each item; its diagnostic text writes every name in full and its identity text bytes count a namespace once; over every list of up to three names drawn from four namespaces, two lists are equal, share an identity key, share diagnostic text and satisfy each other's enumeration exactly when their items are equal in order, whichever prefix spells a namespace |
 | `internal/value/value_names_test.go`, `internal/schema/value_constraint_names_test.go` | A QName, a list in one 64 KiB namespace and a list in two allocate in proportion to their text alone with canonical text and an identity, and compare equal without allocating; values that differ in a namespace name, in the order of two, or in being a list differ in identity key and are unequal; a QName in a namespace and a list with one have no canonical text and show every name `{namespace}local` in diagnostic text; each of 100 default or fixed values of names in 60 KB namespaces, on attributes, elements and lists, adds at most 8 KiB to what compiling the schema allocates |
-| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name takes at most three times as long, plus 300 ms, with 512 KiB namespace names as with 16-byte ones; so does validating 100,000 elements with two attributes in the namespace, declared or admitted by a wildcard of any namespace, with and without a selected element awaiting a field of nine `p:*` tests on other namespaces, and 100,000 elements or attributes that a wildcard of the target namespace, of other namespaces or of two namespaces admits, where the two names differ in their last byte. `TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength` holds the same for 50,000 elements and 50,000 attributes whose local name is 257 bytes, longer than the reader keeps a symbol for, declared and admitted by a lax wildcard. `TestAttributeNameWorkDoesNotGrowWithNamespaceLength` also holds rows whose two attributes have one local name in two namespaces, or under two prefixes of one namespace, and rows of 17 attributes, which the reader does not compare pairwise, in one namespace and alternating between two. `internal/xmlstream/attribute_duplicate_test.go` holds which attributes of one start tag have one expanded name, with 16 or fewer attributes and with more |
+| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name takes at most three times as long, plus 300 ms, with 512 KiB namespace names as with 16-byte ones; so does validating 100,000 elements with two attributes in the namespace, declared or admitted by a wildcard of any namespace, with and without a selected element awaiting a field of nine `p:*` tests on other namespaces, and 100,000 elements or attributes that a wildcard of the target namespace, of other namespaces or of two namespaces admits, where the two names differ in their last byte. `TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength` holds the same for 50,000 elements and 50,000 attributes whose local name is 257 bytes, longer than the reader keeps a symbol for, declared and admitted by a lax wildcard. `TestAttributeNameWorkDoesNotGrowWithNamespaceLength` also holds rows whose two attributes have one local name in two namespaces, or under two prefixes of one namespace, and rows of 17 attributes, which the reader does not compare pairwise, in one namespace and alternating between two. `internal/xmlstream/attribute_duplicate_test.go` holds which attributes of one start tag have one expanded name, with 16 or fewer attributes and with more. `TestRetainedPathWorkDoesNotGrowWithNamespaceLength` holds 50,000 IDs on elements the schema does not know, as siblings that alternate between two namespaces or between two prefixes of one, and inside an element of another namespace |
 | `internal/schema/literal_namespace_names_external_test.go`, `internal/schema/value_namespace_identity_test.go`, `internal/schema/value_declaration_scope_test.go` | A QName enumeration, default or fixed value in a namespace the schema names nowhere else needs one more name under `MaxSchemaNames` and fails with `schema.limit` at the line of the value without it; in an enumeration of 2,000 QNames alternating two 4 KiB namespaces, one in a single namespace, a default list in two and an enumeration literal list in three, the compiler's resolver identifies the namespace of every name by its name-table symbol, leaving value no namespace name to read; under a prefix or a default namespace that every second of 400 values declares again or undeclares, on the value's tag or an ancestor, the resolver gives each value the namespace its own tag has in scope |
 | `internal/validate/name_namespace_external_test.go`, `internal/value/namespace_id_test.go`, `internal/xmlstream/namespace_scoped_test.go` | Enumerated QNames, NOTATION values, `xsi:type` names, fixed lists and unique lists of QNames are accepted, rejected and found equal by namespace name, whichever prefix spells them, in namespaces the schema names, in ones it does not, in the xml namespace and under prefixes declared again; a resolver that identifies namespaces yields the values, diagnostic text and identity keys of one that does not, and admitting an enumeration literal fails when its resolver leaves a namespace unidentified; the reader gives bindings in scope one number exactly when their namespace names are equal and none to a prefix no binding supplies |
 | `internal/validate/fixed_names_diagnostic_external_test.go` | A fixed-value mismatch on a QName or a list of QNames, element or attribute, quotes every name as `{namespace}local`; one on a list of 2,000 items in a 60 KB namespace allocates at most eight times the document |
@@ -2946,6 +2955,16 @@ condition on a job or step and no path filter on a trigger.
   admitted: up to 16 names are compared pairwise, a wider tag uses the map
   and leaves it empty, and `BenchmarkNamespaceAdmissionAfterWideStart`
   compares a narrow start on a fresh stack and after a wide one.
+- Finding the namespace of a kept path segment by its name was replaced by
+  the number of its namespace declaration: encoding a path compared the name
+  with the others of the path, and reusing a sibling's stored segment
+  compared it with the sibling's, so 50,000 IDs on sibling elements that
+  alternate between two 512 KiB namespaces validated in 0.67 s against 37 ms
+  in 16-byte ones. Two declarations of one name now store the name's string
+  header twice in a path and do not share a sibling's segment. Rejected: the
+  scoped number of the binding, which another name takes once the binding is
+  popped, where a stored segment outlives its element; and the namespace
+  symbol, which every namespace the schema lacks shares.
 - Finding duplicate attributes by comparing and hashing expanded names was
   replaced by local names and the bindings that supply the namespaces
   (`attributeNamespace`): two attributes of one local name in two

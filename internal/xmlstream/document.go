@@ -457,6 +457,18 @@ func (r *Reader) NamespaceDeclaration(prefix string) (uri string, declaration ui
 	return r.ns.declaration(prefix)
 }
 
+// StartNamespaceDeclaration returns the number NamespaceDeclaration gives the
+// declaration that binds the namespace of the admitted element, while
+// StartLocation is available, and zero at any other time and for an element
+// in no namespace.
+func (r *Reader) StartNamespaceDeclaration() uint64 {
+	if r.lastStartSerial == 0 {
+		return 0
+	}
+	_, declaration, _ := r.ns.declaration(r.ns.currentLexical().Prefix)
+	return declaration
+}
+
 // Complete validates document topology after Next has returned io.EOF. A call
 // at any other time is misuse.
 func (r *Reader) Complete() error {

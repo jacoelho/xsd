@@ -111,3 +111,66 @@ func TestNamespaceDeclarationNumbersEachDeclarationOnceForADocument(t *testing.T
 		})
 	}
 }
+
+func TestStartNamespaceDeclarationIsTheDeclarationOfTheAdmittedElement(t *testing.T) {
+	t.Parallel()
+	const document = `<r xmlns="urn:d" xmlns:a="urn:1">` +
+		`<a:e/><e/>` +
+		`<n xmlns=""/>` +
+		`<a:s xmlns:a="urn:1"/><a:s xmlns:a="urn:1"/>` +
+		`<xml:x/>` +
+		`</r>`
+	var reader Reader
+	if got := reader.StartNamespaceDeclaration(); got != 0 {
+		t.Fatalf("StartNamespaceDeclaration() before a start = %d, want 0", got)
+	}
+	if err := reader.Reset(strings.NewReader(document), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	var open []Handle
+	var got []uint64
+	for {
+		token, err := reader.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch token.Kind {
+		case KindStart:
+			prefix := token.Start.name.Space
+			frame, _, err := reader.Start()
+			if err != nil {
+				t.Fatal(err)
+			}
+			open = append(open, frame)
+			declaration := reader.StartNamespaceDeclaration()
+			if _, want, _ := reader.NamespaceDeclaration(prefix); declaration != want {
+				t.Fatalf("StartNamespaceDeclaration() = %d for an element with prefix %q, want %d, the declaration of the prefix", declaration, prefix, want)
+			}
+			got = append(got, declaration)
+		case KindEnd:
+			if err := reader.endForTest(open[len(open)-1]); err != nil {
+				t.Fatal(err)
+			}
+			open = open[:len(open)-1]
+			if after := reader.StartNamespaceDeclaration(); after != 0 {
+				t.Fatalf("StartNamespaceDeclaration() after an end = %d, want 0", after)
+			}
+		}
+	}
+	r, prefixed, unprefixed, none, first, second, xmlPrefixed := got[0], got[1], got[2], got[3], got[4], got[5], got[6]
+	if unprefixed != r || prefixed == r || r == 0 || prefixed == 0 {
+		t.Fatalf("declarations of r, a:e and e = %d, %d, %d, want one for r and e and another for a:e", r, prefixed, unprefixed)
+	}
+	if none != 0 {
+		t.Fatalf("declaration of an element in no namespace = %d, want 0", none)
+	}
+	if first == 0 || second == 0 || first == second || first == prefixed || second == prefixed {
+		t.Fatalf("declarations of two siblings that each declare the prefix of a:e again = %d, %d, want two that differ from each other and from %d", first, second, prefixed)
+	}
+	if xmlPrefixed != xmlPrefixDeclaration {
+		t.Fatalf("declaration of xml:x = %d, want %d", xmlPrefixed, xmlPrefixDeclaration)
+	}
+}

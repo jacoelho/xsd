@@ -231,6 +231,68 @@ func TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength(t *test
 	}
 }
 
+func TestRetainedPathWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
+	const (
+		short, long = 16, 512 << 10
+		ids         = 50_000
+		// An ID keeps the path of its element, whose segments are written
+		// with their namespace when the schema does not know the element.
+		// Comparing two 512 KiB namespace names once for each of 50,000 IDs
+		// takes more than a second. The allowance covers what a long name
+		// does cost: reading its declarations.
+		factor, allowance = 3, 300 * time.Millisecond
+	)
+	tests := []struct {
+		name string
+		// row holds one ID, written %d.
+		row string
+	}{
+		{name: "siblings that alternate between two namespaces", row: `<t:x t:id="a%[1]d"/><o:x t:id="b%[1]d"/>`},
+		{name: "an element of one namespace inside one of another", row: `<t:x><o:x t:id="a%[1]d"/><o:x t:id="b%[1]d"/></t:x>`},
+		{name: "siblings under two prefixes of one namespace", row: `<o:x t:id="a%[1]d"/><p:x t:id="b%[1]d"/>`},
+	}
+	elapsed := func(t *testing.T, length int, row string) time.Duration {
+		t.Helper()
+		target, other := namespaceOfLength('t', length), namespaceOfLength('o', length)
+		pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="`+target+`" elementFormDefault="qualified" attributeFormDefault="qualified">
+  <xs:attribute name="id" type="xs:ID"/>
+  <xs:element name="root"><xs:complexType><xs:sequence>
+    <xs:any namespace="##any" processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>`))
+		var document strings.Builder
+		document.WriteString(`<root xmlns="` + target + `" xmlns:t="` + target + `" xmlns:o="` + other + `" xmlns:p="` + other + `">`)
+		for i := range ids / 2 {
+			fmt.Fprintf(&document, row, i)
+		}
+		document.WriteString("</root>")
+		best := time.Duration(-1)
+		for range 3 {
+			start := time.Now()
+			err := pool.Validate(strings.NewReader(document.String()), validate.Options{})
+			took := time.Since(start)
+			if err != nil {
+				t.Fatalf("Validate: %v", err)
+			}
+			if best < 0 || took < best {
+				best = took
+			}
+		}
+		return best
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			withShort := elapsed(t, short, test.row)
+			withLong := elapsed(t, long, test.row)
+			if withLong > factor*withShort+allowance {
+				t.Fatalf("%d IDs took %v with %d-byte namespace names and %v with %d-byte ones, want at most %d times as long plus %v",
+					ids, withLong, long, withShort, short, factor, allowance)
+			}
+			t.Logf("%d-byte names: %v, %d-byte names: %v", short, withShort, long, withLong)
+		})
+	}
+}
+
 func TestWildcardWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 	const (
 		short, long = 16, 512 << 10

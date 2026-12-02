@@ -343,7 +343,7 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	}
 	var schemaFrame *frame
 	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
-		schemaFrame = s.doc.CommitExpandedStart(se)
+		schemaFrame = s.doc.CommitExpandedStart(se, s.reader.StartNamespaceDeclaration())
 	} else {
 		schemaFrame = s.doc.CommitStart(se)
 	}

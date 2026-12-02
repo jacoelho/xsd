@@ -21,8 +21,11 @@ type emptyXMLDocument struct {
 	input          testXMLInput
 	lexicalEnds    []xml.Name
 	pendingLexical xml.Name
-	ready          bool
-	endReady       bool
+	// declarations numbers each namespace name once, as the reader does for
+	// a document that declares each of its namespaces once.
+	declarations map[string]uint64
+	ready        bool
+	endReady     bool
 }
 
 // commitEndState advances only the semantic test document. Production end
@@ -96,7 +99,15 @@ func (d *emptyXMLDocument) CommitStart(start preparedXMLStart) {
 }
 
 func (d *emptyXMLDocument) CommitExpandedStart(start preparedXMLStart) {
-	d.xmlDocument.CommitExpandedStart(start)
+	declaration, declared := d.declarations[start.name.Space]
+	if !declared {
+		if d.declarations == nil {
+			d.declarations = make(map[string]uint64)
+		}
+		declaration = uint64(len(d.declarations)) + 1
+		d.declarations[start.name.Space] = declaration
+	}
+	d.xmlDocument.CommitExpandedStart(start, declaration)
 	d.rememberLexicalStart(start)
 }
 
