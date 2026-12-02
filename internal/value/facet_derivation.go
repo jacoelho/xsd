@@ -4,8 +4,8 @@ import "slices"
 
 // validateFacetSource checks the facet families declared by one type before
 // typed facet literals are compiled.  Type shape is the source of truth for
-// facet applicability; the effective program is checked separately after
-// inherited facet values are available.
+// facet applicability; restriction derivation checks the declared facets
+// against the inherited ones (deriveFacetProgram).
 func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
 	if err := validateFacetShape(spec, own); err != nil {
 		return err
@@ -77,6 +77,9 @@ func deriveFacetProgram(derived, base typeDef, own facetProgram) (facetProgram, 
 		return facetProgram{}, err
 	}
 	if err := validateFixedFacetDerivation(derived, own, candidate, base); err != nil {
+		return facetProgram{}, err
+	}
+	if err := validateDeclaredBoundPairs(own, base.facets); err != nil {
 		return facetProgram{}, err
 	}
 	return candidate, nil
@@ -168,6 +171,36 @@ func validateUpperBoundRestrictions(derived, base []boundValue) error {
 		}
 	}
 	return nil
+}
+
+// validateDeclaredBoundPairs checks every pair of a lower and an upper bound
+// that a restriction step adds to its base: the pairs holding a bound the
+// step declares. The pairs among the bounds of base were checked when base
+// completed, so a step that declares no bound checks none.
+func validateDeclaredBoundPairs(own, base facetProgram) error {
+	if !validBoundPairs(own.lower, base.upper) || !validBoundPairs(own.lower, own.upper) || !validBoundPairs(base.lower, own.upper) {
+		return errInvalidOrderedBounds
+	}
+	return nil
+}
+
+func validBoundPairs(lowers, uppers []boundValue) bool {
+	for i := range lowers {
+		for j := range uppers {
+			if !validBoundPair(&lowers[i], &uppers[j]) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func validBoundPair(lower, upper *boundValue) bool {
+	relation, ok := compareAtomic(&lower.value, &upper.value)
+	// The pair constraints require the order to relate the endpoints, so
+	// incomparable endpoints are inconsistent, the reading for unordered
+	// values that docs/spec/INTERPRETATIONS.md records.
+	return ok && (relation == orderedFacetLess || relation == orderedFacetEqual && lower.exclusive == upper.exclusive)
 }
 
 func orderedLowerRestricts(derived, base boundValue) bool {

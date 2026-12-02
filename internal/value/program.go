@@ -905,9 +905,6 @@ func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
 		return 0, err
 	}
 	t.facets = facets
-	if err := validateEffectiveFacetShape(t.facets); err != nil {
-		return 0, err
-	}
 	prepareRawValuePlans(p, t)
 	return inherited, nil
 }
@@ -1131,25 +1128,6 @@ func facetVarietyError(spec typeDef, f facetProgram) error {
 		return errUnionLengthForbidden
 	}
 	return nil
-}
-
-func validateEffectiveFacetShape(f facetProgram) error {
-	for _, lower := range f.lower {
-		for _, upper := range f.upper {
-			if !validBoundPair(lower, upper) {
-				return errInvalidOrderedBounds
-			}
-		}
-	}
-	return nil
-}
-
-func validBoundPair(lower, upper boundValue) bool {
-	relation, ok := compareAtomic(&lower.value, &upper.value)
-	// The pair constraints require the order to relate the endpoints, so
-	// incomparable endpoints are inconsistent, the reading for unordered
-	// values that docs/spec/INTERPRETATIONS.md records.
-	return ok && (relation == orderedFacetLess || relation == orderedFacetEqual && lower.exclusive == upper.exclusive)
 }
 
 // validTypeSpecForm reports whether spec has exactly one of its three forms.

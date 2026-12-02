@@ -320,7 +320,10 @@ restriction that declares an enumeration retains only its own literals, each
 of which is a value of its base. A long
 restriction chain in which each step adds a bound therefore retains memory
 quadratic in its depth; exceeding the budget reports `schema.limit` naming
-both options.
+both options. Completing a restriction compares each bound it declares with
+each bound it inherits, so the comparisons stay within twice the inherited
+entries that this budget charges, and a restriction that declares no bound
+compares none.
 
 Each pattern is compiled under fixed structural bounds that are not options:
 source 1 MiB, 100,000 AST nodes, 100,000 NFA states (a counted repeat is
