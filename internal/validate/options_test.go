@@ -2,6 +2,7 @@ package validate
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/xsderrors"
@@ -88,21 +89,21 @@ func TestDefaultInstanceTotalPatternWorkDerivation(t *testing.T) {
 
 func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 	tests := []struct {
-		name string
-		opts Options
+		option string
+		opts   Options
 	}{
-		{name: "errors", opts: Options{MaxErrors: -1}},
-		{name: "identity scopes", opts: Options{MaxIdentityScopes: -1}},
-		{name: "identity entries", opts: Options{MaxIdentityEntries: -1}},
-		{name: "identity tuple bytes", opts: Options{MaxIdentityTupleBytes: -1}},
-		{name: "instance depth", opts: Options{MaxInstanceDepth: -1}},
-		{name: "instance attributes", opts: Options{MaxInstanceAttributes: -1}},
-		{name: "instance text bytes", opts: Options{MaxInstanceTextBytes: -1}},
-		{name: "instance token bytes", opts: Options{MaxInstanceTokenBytes: -1}},
-		{name: "instance bytes", opts: Options{MaxInstanceBytes: -1}},
+		{option: "MaxErrors", opts: Options{MaxErrors: -1}},
+		{option: "MaxIdentityScopes", opts: Options{MaxIdentityScopes: -2}},
+		{option: "MaxIdentityEntries", opts: Options{MaxIdentityEntries: -3}},
+		{option: "MaxIdentityTupleBytes", opts: Options{MaxIdentityTupleBytes: -4}},
+		{option: "MaxInstanceDepth", opts: Options{MaxInstanceDepth: -5}},
+		{option: "MaxInstanceAttributes", opts: Options{MaxInstanceAttributes: -6}},
+		{option: "MaxInstanceTextBytes", opts: Options{MaxInstanceTextBytes: -7}},
+		{option: "MaxInstanceTokenBytes", opts: Options{MaxInstanceTokenBytes: -8}},
+		{option: "MaxInstanceBytes", opts: Options{MaxInstanceBytes: -9}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+		t.Run(tt.option, func(t *testing.T) {
 			_, err := NormalizeOptions(tt.opts)
 			if err == nil {
 				t.Fatal("NormalizeOptions() succeeded")
@@ -113,6 +114,9 @@ func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 			}
 			if xerr.Code() != xsderrors.CodeValidationOption {
 				t.Fatalf("code = %s, want %s", xerr.Code(), xsderrors.CodeValidationOption)
+			}
+			if named, _, _ := strings.Cut(xerr.Message(), " "); named != tt.option {
+				t.Fatalf("message %q names option %q, want %q", xerr.Message(), named, tt.option)
 			}
 		})
 	}
