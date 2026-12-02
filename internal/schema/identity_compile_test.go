@@ -42,13 +42,22 @@ func identityDeclarationFixture(t *testing.T) *compiler {
 	}
 	c := &compiler{}
 	c.rt.Names = names
-	if _, err := c.reserveIdentity(ExpandedName{Namespace: "urn:p", Local: "x"}, nil); err != nil {
+	if _, err := c.reserveIdentity(declaredIdentityNameOf(t, c, "urn:p", "x"), nil); err != nil {
 		t.Fatalf("reserveIdentity({urn:p}x) error = %v", err)
 	}
-	if _, err := c.reserveIdentity(ExpandedName{Namespace: "urn:p", Local: "k"}, nil); err != nil {
+	if _, err := c.reserveIdentity(declaredIdentityNameOf(t, c, "urn:p", "k"), nil); err != nil {
 		t.Fatalf("reserveIdentity({urn:p}k) error = %v", err)
 	}
 	return c
+}
+
+func declaredIdentityNameOf(t *testing.T, c *compiler, namespace, local string) declaredIdentityName {
+	t.Helper()
+	id, err := c.rt.nameInterner().InternNamespace(namespace)
+	if err != nil {
+		t.Fatalf("InternNamespace(%q) error = %v", namespace, err)
+	}
+	return declaredIdentityName{namespace: id, local: local}
 }
 
 func TestAnIdentityConstraintNameIsAvailableOnlyUntilItIsDeclared(t *testing.T) {
@@ -56,12 +65,12 @@ func TestAnIdentityConstraintNameIsAvailableOnlyUntilItIsDeclared(t *testing.T) 
 
 	c := identityDeclarationFixture(t)
 	for _, name := range []ExpandedName{{Namespace: "urn:q", Local: "k"}, {Namespace: "", Local: "k"}, {Namespace: "urn:p", Local: "K"}} {
-		if err := c.checkIdentityConstraintNameAvailable(name); err != nil {
+		if err := c.checkIdentityConstraintNameAvailable(declaredIdentityNameOf(t, c, name.Namespace, name.Local)); err != nil {
 			t.Fatalf("checkIdentityConstraintNameAvailable(%+v) error = %v, want none", name, err)
 		}
 	}
 
-	err := c.checkIdentityConstraintNameAvailable(ExpandedName{Namespace: "urn:p", Local: "k"})
+	err := c.checkIdentityConstraintNameAvailable(declaredIdentityNameOf(t, c, "urn:p", "k"))
 	diag, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok {
 		t.Fatalf("checkIdentityConstraintNameAvailable(declared) error = %T %v, want *xsderrors.Error", err, err)

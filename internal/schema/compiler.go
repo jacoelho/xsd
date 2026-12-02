@@ -138,18 +138,26 @@ type compilerBuildState struct {
 	// identityPathsByNode holds the interned paths of each compiled identity
 	// constraint node, keyed without a document context; see identityPaths.
 	identityPathsByNode map[schemaNodeKey]identityConstraintPaths
-	// identityDeclarations is the expanded name of every identity constraint
+	// identityDeclarations is the name of every identity constraint
 	// declareAllIdentityConstraints declares, by ID, so a keyref refer
-	// resolves before the referenced constraint's name is interned
+	// resolves before the referenced constraint's local name is interned
 	// (nameIdentityConstraint). identityNames indexes it by name; reserveIdentity
 	// writes both.
-	identityDeclarations      []ExpandedName
-	identityNames             map[ExpandedName]IdentityConstraintID
+	identityDeclarations      []declaredIdentityName
+	identityNames             map[declaredIdentityName]IdentityConstraintID
 	complexDefinitions        []complexTypeDefinition
 	pendingElementConstraints []pendingElementConstraint
 	unionMembers              unionMemberScratch
 	unionMemberEntries        int
 	attributeUseCount         uint32
+}
+
+// declaredIdentityName is the name of a declared identity constraint: its
+// namespace, interned, and its local name, which is not interned until the
+// constraint is named. No index of constraints holds a namespace name.
+type declaredIdentityName struct {
+	local     string
+	namespace namespaceID
 }
 
 type compilerCycleState struct {

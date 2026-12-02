@@ -49,9 +49,9 @@ func newIdentityConstraint(kind IdentityKind, name QName, refer IdentityConstrai
 
 // checkIdentityConstraintNameAvailable rejects name if an identity
 // constraint is already declared with it.
-func (c *compiler) checkIdentityConstraintNameAvailable(name ExpandedName) error {
+func (c *compiler) checkIdentityConstraintNameAvailable(name declaredIdentityName) error {
 	if _, exists := c.identityNames[name]; exists {
-		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate identity constraint "+diagnostictext.ExpandedName(name.Namespace, name.Local), nil)
+		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate identity constraint "+diagnostictext.ExpandedName(c.rt.Names.Namespace(name.namespace), name.local), nil)
 	}
 	return nil
 }
@@ -59,7 +59,7 @@ func (c *compiler) checkIdentityConstraintNameAvailable(name ExpandedName) error
 // resolveIdentityConstraintRefer resolves the keyref refer q against every
 // declared identity constraint, named or not.
 func (c *compiler) resolveIdentityConstraintRefer(q QName) (IdentityConstraintID, error) {
-	id, exists := c.identityNames[ExpandedName{Namespace: c.rt.Names.Namespace(q.namespace), Local: c.rt.Names.Local(q.local)}]
+	id, exists := c.identityNames[declaredIdentityName{namespace: q.namespace, local: c.rt.Names.Local(q.local)}]
 	if !exists {
 		return noIdentityConstraint, xsderrors.New(xsderrors.CodeSchemaReference, "unknown keyref refer "+c.rt.Names.Format(q), nil)
 	}

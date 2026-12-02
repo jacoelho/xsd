@@ -219,9 +219,9 @@ func (c *compiler) registerGlobalSimpleType(q QName, typ simpleType) (SimpleType
 }
 
 // reserveIdentity admits the identity constraint named name and declared at
-// source, whose node locates its compile checks. Its name is interned later,
-// by nameIdentityConstraint.
-func (c *compiler) reserveIdentity(name ExpandedName, source *schemaNode) (IdentityConstraintID, error) {
+// source, whose node locates its compile checks. Its local name is interned
+// later, by nameIdentityConstraint.
+func (c *compiler) reserveIdentity(name declaredIdentityName, source *schemaNode) (IdentityConstraintID, error) {
 	id, err := nextIdentityConstraintID(len(c.rt.Identities))
 	if err != nil {
 		return noIdentityConstraint, err
@@ -230,22 +230,23 @@ func (c *compiler) reserveIdentity(name ExpandedName, source *schemaNode) (Ident
 	c.identitySources = append(c.identitySources, source)
 	c.identityDeclarations = append(c.identityDeclarations, name)
 	if c.identityNames == nil {
-		c.identityNames = make(map[ExpandedName]IdentityConstraintID)
+		c.identityNames = make(map[declaredIdentityName]IdentityConstraintID)
 	}
 	c.identityNames[name] = id
 	return id, nil
 }
 
-// nameIdentityConstraint interns the name of the declared constraint id, if
-// it is still unnamed, and registers it as a global identity constraint. It is
-// the only code that interns a constraint's name or registers one in
-// GlobalIdentities, and a constraint is named once its Name is set.
+// nameIdentityConstraint interns the local name of the declared constraint
+// id, if it is still unnamed, and registers it as a global identity
+// constraint. It is the only code that interns a constraint's local name or
+// registers one in GlobalIdentities, and a constraint is named once its Name
+// is set.
 func (c *compiler) nameIdentityConstraint(id IdentityConstraintID) error {
 	if c.rt.Identities[id].Name != noQName() {
 		return nil
 	}
 	name := c.identityDeclarations[id]
-	q, err := c.rt.internQName(name.Namespace, name.Local)
+	q, err := c.rt.nameInterner().InternLocalName(name.namespace, name.local)
 	if err != nil {
 		return withSchemaCompileLocation(c.identitySources[id], err)
 	}

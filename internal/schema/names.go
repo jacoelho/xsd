@@ -411,16 +411,45 @@ func (n nameInterner) InternQName(ns, local string) (QName, error) {
 		table.nsIndex[ns] = nsID
 	}
 	if !localOK {
-		next, err := nextLocalNameID(len(table.locals))
+		next, err := n.addLocal(local)
 		if err != nil {
 			return QName{}, err
 		}
 		localID = next
-		local = n.own(local)
-		table.locals = append(table.locals, local)
-		table.localIndex[local] = localID
 	}
 	return QName{namespace: nsID, local: localID}, nil
+}
+
+// InternLocalName interns local and returns the QName it has in namespace,
+// which the table interns. It reads no namespace name and so charges nothing.
+func (n nameInterner) InternLocalName(namespace namespaceID, local string) (QName, error) {
+	table := n.table
+	id, ok := table.localIndex[local]
+	if !ok {
+		if err := table.checkLimit(1); err != nil {
+			return QName{}, err
+		}
+		next, err := n.addLocal(local)
+		if err != nil {
+			return QName{}, err
+		}
+		id = next
+	}
+	return QName{namespace: namespace, local: id}, nil
+}
+
+// addLocal stores a local name the table does not hold, after checkLimit
+// admitted it.
+func (n nameInterner) addLocal(local string) (localNameID, error) {
+	table := n.table
+	id, err := nextLocalNameID(len(table.locals))
+	if err != nil {
+		return 0, err
+	}
+	local = n.own(local)
+	table.locals = append(table.locals, local)
+	table.localIndex[local] = id
+	return id, nil
 }
 
 func (n *nameTable) checkLimit(need int) error {

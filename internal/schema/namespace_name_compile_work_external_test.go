@@ -1,6 +1,7 @@
 package schema_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // compileTime returns the shortest of three compilations of the sources that
@@ -174,6 +176,48 @@ func TestCompilingNameLiteralsDoesNotReadTheirNamespaceNameForEachLiteral(t *tes
 				return []source.Source{source.Bytes("schema.xsd", []byte(
 					`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" `+declarations+`>`+body+`</xs:schema>`))}
 			})
+		})
+	}
+}
+
+func TestDeclaringIdentityConstraintsChargesTheirNamespaceNameBeforeReadingIt(t *testing.T) {
+	const (
+		constraints       = 50_000
+		short, long       = 16, 1 << 20
+		factor, allowance = 3, 300 * time.Millisecond
+	)
+	for _, shape := range []struct {
+		name       string
+		constraint string
+	}{
+		{"unique constraints of one element", `<xs:unique name="u%d"><xs:selector xpath="a"/><xs:field xpath="@id"/></xs:unique>`},
+		{"keyrefs of one element", `<xs:keyref name="r%d" refer="t:k"><xs:selector xpath="a"/><xs:field xpath="@id"/></xs:keyref>`},
+	} {
+		t.Run(shape.name, func(t *testing.T) {
+			build := func(length int) []source.Source {
+				namespace := "urn:" + strings.Repeat("n", length-4)
+				var b strings.Builder
+				b.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="` + namespace + `" targetNamespace="` + namespace + `"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="a" maxOccurs="unbounded"><xs:complexType><xs:attribute name="id"/></xs:complexType></xs:element></xs:sequence></xs:complexType><xs:key name="k"><xs:selector xpath="a"/><xs:field xpath="@id"/></xs:key>`)
+				for i := range constraints {
+					fmt.Fprintf(&b, shape.constraint, i)
+				}
+				b.WriteString("</xs:element></xs:schema>")
+				return []source.Source{source.Bytes("schema.xsd", []byte(b.String()))}
+			}
+			withShort := compileTime(t, func() []source.Source { return build(short) })
+			sources := build(long)
+			start := time.Now()
+			_, err := schema.Compile(schema.Options{}, sources)
+			withLong := time.Since(start)
+			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+			if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit || !strings.Contains(diagnostic.Message(), "MaxSchemaDependencySteps") {
+				t.Fatalf("Compile of %d constraints in a %d-byte namespace: error = %v, want %s naming MaxSchemaDependencySteps", constraints, long, err, xsderrors.CodeSchemaLimit)
+			}
+			if withLong > factor*withShort+allowance {
+				t.Fatalf("%d constraints in a %d-byte namespace were refused after %v, and compile in %v in a %d-byte one, want at most %d times as long plus %v",
+					constraints, long, withLong, withShort, short, factor, allowance)
+			}
+			t.Logf("%d-byte name: %v, %d-byte name: %v", short, withShort, long, withLong)
 		})
 	}
 }

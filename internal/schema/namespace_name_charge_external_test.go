@@ -82,6 +82,15 @@ func TestCompileChargesEachLookupOfANamespaceNameToDependencySteps(t *testing.T)
 		{"declarations in the target namespace", func(namespace string, n int) []source.Source {
 			return []source.Source{source.Bytes("schema.xsd", []byte(xs+` targetNamespace="`+namespace+`">`+repeat(n, `<xs:element name="e%d" type="xs:string"/>`)+`</xs:schema>`))}
 		}},
+		{"unique constraints of one element", func(namespace string, n int) []source.Source {
+			return []source.Source{source.Bytes("schema.xsd", []byte(xs+` targetNamespace="`+namespace+`"><xs:element name="root">`+
+				repeat(n, `<xs:unique name="u%d"><xs:selector xpath="a"/><xs:field xpath="@id"/></xs:unique>`)+`</xs:element></xs:schema>`))}
+		}},
+		{"keyrefs naming one key", func(namespace string, n int) []source.Source {
+			return []source.Source{source.Bytes("schema.xsd", []byte(xs+` xmlns:t="`+namespace+`" targetNamespace="`+namespace+`"><xs:element name="root">`+
+				`<xs:key name="k"><xs:selector xpath="a"/><xs:field xpath="@id"/></xs:key>`+
+				repeat(n, `<xs:keyref name="r%d" refer="t:k"><xs:selector xpath="a"/><xs:field xpath="@id"/></xs:keyref>`)+`</xs:element></xs:schema>`))}
+		}},
 		{"steps of one selector", func(namespace string, n int) []source.Source {
 			return []source.Source{source.Bytes("schema.xsd", []byte(xs+` xmlns:p="`+namespace+`"><xs:element name="root"><xs:unique name="u"><xs:selector xpath="`+
 				strings.TrimSuffix(strings.Repeat("p:e/", n), "/")+`"/><xs:field xpath="@id"/></xs:unique></xs:element></xs:schema>`))}

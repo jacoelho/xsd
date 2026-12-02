@@ -23,11 +23,12 @@ func identityConstraintNodes(n *schemaNode) []*schemaNode {
 // them, wherever the keyref and the referenced constraint are written. A
 // constraint is declared once per document context: a group referenced twice
 // shares its constraints, and a chameleon document declares its constraints
-// once in each including namespace. Declaration keys a constraint by its
-// expanded name and interns nothing: the name is interned when the element
-// holding it compiles, or before global elements compile
-// (nameAllIdentityConstraints), so it takes its name ID in compilation order,
-// as other component names do.
+// once in each including namespace. Declaration interns the namespace of a
+// constraint, the one lookup of that name the constraint is charged for, and
+// keys the constraint by the namespace ID and its local name. The local name
+// is interned when the element holding it compiles, or before global elements
+// compile (nameAllIdentityConstraints), so it takes its name ID in compilation
+// order, as other component names do.
 func (c *compiler) declareAllIdentityConstraints() error {
 	for i := range c.plan.documents {
 		ctx := &c.plan.documents[i]
@@ -69,7 +70,11 @@ func (c *compiler) declareIdentityConstraint(ctx *schemaSetDocument, node *schem
 	if err != nil {
 		return err
 	}
-	name := ExpandedName{Namespace: ctx.effectiveTargetNS, Local: source.Name.Value}
+	namespace, err := c.rt.nameInterner().InternNamespace(ctx.effectiveTargetNS)
+	if err != nil {
+		return withSchemaCompileLocation(node, err)
+	}
+	name := declaredIdentityName{namespace: namespace, local: source.Name.Value}
 	if duplicateErr := c.checkIdentityConstraintNameAvailable(name); duplicateErr != nil {
 		return withSchemaCompileLocation(node, duplicateErr)
 	}
