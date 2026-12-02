@@ -47,9 +47,9 @@ func TestErrorsOwnChildrenAndFilterNil(t *testing.T) {
 	target := Validation(CodeValidationType, "bad type", nil)
 	unsupported := Unsupported(CodeUnsupportedEntity, "unsupported entity", nil)
 	input := []error{nil, target, unsupported, nil}
-	aggregate, ok := NewErrors(input...).(Errors) //nolint:errorlint // Constructor returns this exact immutable aggregate.
+	aggregate, ok := NewErrors(input...).(*Errors) //nolint:errorlint // Constructor returns this exact immutable aggregate.
 	if !ok {
-		t.Fatalf("NewErrors() type = %T, want Errors", NewErrors(input...))
+		t.Fatalf("NewErrors() type = %T, want *Errors", NewErrors(input...))
 	}
 	input[1] = nil
 	children := aggregate.Unwrap()
@@ -106,6 +106,27 @@ func TestTypedNilErrorsAreAbsent(t *testing.T) {
 	diagnostic := Validation(CodeValidationType, "bad type", typedNil)
 	if got := diagnostic.Error(); got != "validation.type: bad type" {
 		t.Fatalf("diagnostic with typed nil cause = %q, want cause omitted", got)
+	}
+}
+
+func TestNilErrorsMethodsReportNoDiagnostic(t *testing.T) {
+	t.Parallel()
+
+	var typedNil *Errors
+	if got := typedNil.Error(); got != "<nil>" {
+		t.Errorf("Error() = %q, want %q", got, "<nil>")
+	}
+	if got := typedNil.Len(); got != 0 {
+		t.Errorf("Len() = %d, want 0", got)
+	}
+	if got := typedNil.At(0); got != nil {
+		t.Errorf("At(0) = %v, want nil", got)
+	}
+	if got := typedNil.Unwrap(); len(got) != 0 {
+		t.Errorf("Unwrap() = %v, want no children", got)
+	}
+	if errors.Is(typedNil, Validation(CodeValidationType, "bad type", nil)) {
+		t.Error("errors.Is(nil *Errors, diagnostic) = true")
 	}
 }
 
@@ -226,7 +247,7 @@ func TestIsConclusiveValidationTruthTable(t *testing.T) {
 	custom := customDiagnosticError{diagnostic: requireDiagnostic(t, semantic)}
 	var typedNil *Errors
 	var typedNilError error = typedNil
-	empty := Errors{}
+	empty := &Errors{}
 
 	tests := []struct {
 		name string

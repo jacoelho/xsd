@@ -300,10 +300,6 @@ func internalHarnessError(err error) error {
 			return diagnostic
 		}
 		switch wrapped := current.(type) { //nolint:errorlint // Traverse every unwrap branch, including causes of structured diagnostics.
-		case *xsderrors.Errors:
-			if wrapped != nil {
-				pending = append(pending, wrapped.Unwrap()...)
-			}
 		case interface{ Unwrap() []error }:
 			pending = append(pending, wrapped.Unwrap()...)
 		case interface{ Unwrap() error }:

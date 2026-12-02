@@ -26,7 +26,7 @@ func TestMaxErrorsCapsCollectionWithoutSkippingXMLSyntax(t *testing.T) {
 
 		err := NewSessionPool(rt).Validate(strings.NewReader(`<root><v>x</v><v>y</v></root>`), Options{MaxErrors: 1})
 		requireCode(t, err, xsderrors.CodeValidationFacet)
-		if multiple, ok := errors.AsType[xsderrors.Errors](err); ok {
+		if multiple, ok := errors.AsType[*xsderrors.Errors](err); ok {
 			t.Fatalf("Validate() returned %d errors, want one", multiple.Len())
 		}
 	})
@@ -66,7 +66,7 @@ func TestDefaultMaxErrorsIsFinite(t *testing.T) {
 	}
 	doc.WriteString(`</root>`)
 	err := NewSessionPool(rt).Validate(strings.NewReader(doc.String()), Options{})
-	multiple, ok := errors.AsType[xsderrors.Errors](err)
+	multiple, ok := errors.AsType[*xsderrors.Errors](err)
 	if !ok || multiple.Len() != defaultMaxErrors {
 		t.Fatalf("Validate(default MaxErrors) error count = %d, want %d: %v", multiple.Len(), defaultMaxErrors, err)
 	}
@@ -135,7 +135,7 @@ func TestMaxErrorsStopsSemanticValidationAfterCommittedStart(t *testing.T) {
 
 	err = session.Validate(strings.NewReader(`<root><child value="bad"/><child value="1"/></root>`))
 	requireCode(t, err, xsderrors.CodeValidationFacet)
-	if multiple, ok := errors.AsType[xsderrors.Errors](err); ok {
+	if multiple, ok := errors.AsType[*xsderrors.Errors](err); ok {
 		t.Fatalf("Validate() returned %d errors, want one", multiple.Len())
 	}
 	if err := session.Validate(strings.NewReader(`<root><child value="1"/></root>`)); err != nil {
@@ -158,7 +158,7 @@ func TestNilledChildConsumesOneErrorSlot(t *testing.T) {
 </xs:schema>`)
 	doc := `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><n xsi:nil="true"><child/></n><v>x</v></root>`
 	err := NewSessionPool(rt).Validate(strings.NewReader(doc), Options{MaxErrors: 2})
-	multiple, ok := errors.AsType[xsderrors.Errors](err)
+	multiple, ok := errors.AsType[*xsderrors.Errors](err)
 	if !ok || multiple.Len() != 2 {
 		t.Fatalf("Validate() error = %v, want two validation errors", err)
 	}

@@ -393,7 +393,7 @@ func validationErrorCodes(err error) []xsderrors.Code {
 	if err == nil {
 		return nil
 	}
-	if errs, ok := errors.AsType[xsderrors.Errors](err); ok {
+	if errs, ok := errors.AsType[*xsderrors.Errors](err); ok {
 		codes := make([]xsderrors.Code, 0, errs.Len())
 		for _, item := range xsderrors.Flatten(errs) {
 			if x, ok := errors.AsType[*xsderrors.Error](item); ok {

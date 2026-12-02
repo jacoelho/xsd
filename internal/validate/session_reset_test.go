@@ -83,7 +83,7 @@ func assertSingleIdentityLimit(t *testing.T, err error, message string) {
 	if !strings.Contains(err.Error(), message) {
 		t.Fatalf("Validate() error = %v, want %q", err, message)
 	}
-	if multiple, ok := errors.AsType[xsderrors.Errors](err); ok {
+	if multiple, ok := errors.AsType[*xsderrors.Errors](err); ok {
 		t.Fatalf("Validate() returned recoverable error collection: %v", multiple)
 	}
 }
@@ -200,7 +200,7 @@ func TestReusableSessionCleanupPreservesReturnedAggregateErrors(t *testing.T) {
 	}
 
 	validationErr := s.Validate(strings.NewReader(`<root><value>first</value><value>second</value></root>`))
-	errs, ok := errors.AsType[xsderrors.Errors](validationErr)
+	errs, ok := errors.AsType[*xsderrors.Errors](validationErr)
 	if !ok || errs.Len() != 2 {
 		t.Fatalf("Validate() error = %v, want two returned errors", validationErr)
 	}

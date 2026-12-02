@@ -46,7 +46,7 @@ func TestIdleSessionRetainsAtMostThePublishedBytes(t *testing.T) {
 		if document.diagnostics == 0 && err != nil {
 			t.Fatalf("%s: Validate() = %.300v, want valid", document.name, err)
 		}
-		if errs, ok := errors.AsType[xsderrors.Errors](err); document.diagnostics > 0 && (!ok || errs.Len() != document.diagnostics) {
+		if errs, ok := errors.AsType[*xsderrors.Errors](err); document.diagnostics > 0 && (!ok || errs.Len() != document.diagnostics) {
 			t.Fatalf("%s: Validate() = %.300v, want %d diagnostics", document.name, err, document.diagnostics)
 		}
 	}

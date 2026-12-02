@@ -122,10 +122,11 @@ func printDiagnostics(err error) {
 }
 ```
 
-A structured diagnostic is an `xsderrors.Error`, with methods for category,
+A structured diagnostic is a `*xsderrors.Error`, with methods for category,
 code, message, path, line and column. `Message()` omits the cause and `Error()`
-includes it. Several recoverable errors arrive as `xsderrors.Errors`, with
-`Len()` and `At()` accessors.
+includes it. Several recoverable errors arrive as one `*xsderrors.Errors`, with
+`Len()` and `At()` accessors; `errors.AsType[*xsderrors.Errors](err)` finds
+it.
 
 Two predicates classify an error:
 

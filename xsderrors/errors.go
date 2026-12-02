@@ -1,11 +1,11 @@
 // Package xsderrors defines structured XSD diagnostics.
 //
-// A nil error, a nil [*Error], a nil [*Errors], and an [Errors] with no
-// children all mean "no diagnostic". Every function in this package treats them
-// alike: [NewErrors] drops them, [Flatten] omits them, [WithLocation] returns
-// nil for them, constructors discard them as causes, and the classifiers report
-// false. Errors from other packages, including wrappers, keep their identity and
-// cause chain; they are never unwrapped or replaced.
+// A nil error, a nil [*Error], and an [*Errors] that is nil or has no children
+// all mean "no diagnostic". Every function in this package treats them alike:
+// [NewErrors] drops them, [Flatten] omits them, [WithLocation] returns nil for
+// them, constructors discard them as causes, and the classifiers report false.
+// Errors from other packages, including wrappers, keep their identity and cause
+// chain; they are never unwrapped or replaced.
 //
 // Every constructor takes a message and a cause, and the diagnostic it returns
 // unwraps to that cause, so [errors.Is] and [errors.As] reach it. A code that
@@ -118,6 +118,8 @@ type Error struct {
 }
 
 // Errors is an immutable aggregate returned for multiple recoverable errors.
+// The error is a [*Errors], so an aggregate compares and hashes by identity
+// like a single diagnostic.
 //
 //nolint:errname // Errors is the established public aggregate name.
 type Errors struct {
@@ -216,8 +218,8 @@ func (e *Error) Unwrap() error {
 	return e.cause
 }
 
-func (e Errors) Error() string {
-	switch len(e.children) {
+func (e *Errors) Error() string {
+	switch e.Len() {
 	case 0:
 		return nilErrorString
 	case 1:
@@ -228,24 +230,31 @@ func (e Errors) Error() string {
 }
 
 // Unwrap returns an owned copy so callers cannot mutate the aggregate.
-func (e Errors) Unwrap() []error {
+func (e *Errors) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
 	return slices.Clone(e.children)
 }
 
 // Len returns the number of diagnostics in the aggregate.
-func (e Errors) Len() int {
+func (e *Errors) Len() int {
+	if e == nil {
+		return 0
+	}
 	return len(e.children)
 }
 
 // At returns diagnostic index, or nil when index is out of range.
-func (e Errors) At(index int) error {
-	if index < 0 || index >= len(e.children) {
+func (e *Errors) At(index int) error {
+	if index < 0 || index >= e.Len() {
 		return nil
 	}
 	return e.children[index]
 }
 
-// NewErrors returns nil, the sole non-nil error, or an immutable aggregate.
+// NewErrors returns nil, the sole non-nil error, or an immutable [*Errors]
+// aggregate.
 func NewErrors(children ...error) error {
 	count := 0
 	var sole error
@@ -267,7 +276,7 @@ func NewErrors(children ...error) error {
 			owned = append(owned, child)
 		}
 	}
-	return Errors{children: owned}
+	return &Errors{children: owned}
 }
 
 // Flatten returns an owned top-level diagnostic list for presentation. It
@@ -316,8 +325,6 @@ func assessConclusiveValidation(err error) validationAssessment {
 			return validationInconclusive
 		}
 		return validationConclusive
-	case Errors:
-		return assessConclusiveValidationAggregate(direct.children)
 	case *Errors:
 		if direct == nil {
 			return validationAbsent
@@ -365,8 +372,6 @@ func conclusiveDiagnosticCause(cause error) bool {
 	switch direct := cause.(type) { //nolint:errorlint // Cause policy distinguishes aggregate and canonical diagnostics.
 	case *Error:
 		return assessConclusiveValidation(direct) == validationConclusive
-	case Errors:
-		return conclusiveDiagnosticAggregateCause(direct.children)
 	case *Errors:
 		if direct == nil {
 			return true
@@ -425,8 +430,6 @@ func appendFlattened(dst []error, err error) ([]error, bool) {
 	switch direct := err.(type) { //nolint:errorlint // Projection policy depends on direct public shapes.
 	case *Error:
 		return append(dst, direct), false
-	case Errors:
-		return appendFlattenedChildren(dst, direct.children), true
 	case *Errors:
 		return appendFlattenedChildren(dst, direct.children), true
 	case interface{ Unwrap() []error }:
@@ -463,9 +466,6 @@ func isNilDiagnostic(err error) bool {
 	if diagnostic, ok := err.(*Error); ok { //nolint:errorlint // Typed nil is a direct public value case.
 		return diagnostic == nil
 	}
-	if aggregate, ok := err.(Errors); ok { //nolint:errorlint // The zero aggregate represents no errors.
-		return len(aggregate.children) == 0
-	}
 	if aggregate, ok := err.(*Errors); ok { //nolint:errorlint // Typed nil and zero aggregates are absent diagnostics.
 		return aggregate == nil || len(aggregate.children) == 0
 	}
@@ -485,8 +485,6 @@ func IsUnsupported(err error) bool {
 	switch x := any(err).(type) {
 	case *Error:
 		return x.Category() == CategoryUnsupported
-	case Errors:
-		return slices.ContainsFunc(x.children, IsUnsupported)
 	case *Errors:
 		return slices.ContainsFunc(x.children, IsUnsupported)
 	}
