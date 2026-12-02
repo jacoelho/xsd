@@ -618,6 +618,27 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 // finishSelectionWithConstraint reads for a keyref only.
 const unreadReferForTest schema.IdentityConstraintID = 0
 
+func TestIdentityStateCompleteRowOfUnknownKindIsAnInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	var state identityState
+	const id schema.IdentityConstraintID = 1
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
+	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
+	captureIdentityField(t, &state, 0, "a")
+
+	err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 6, 7), emptySchemaForTest(),
+		schema.IdentityKeyRef+1,
+		unreadReferForTest,
+		state.selections[0],
+		testIdentityLimits,
+	)
+	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
+	if state.entries != 0 || state.scopes[0].tables != nil || state.scopes[0].refs != nil {
+		t.Fatalf("row of unknown kind stored: entries=%d tables=%v refs=%v", state.entries, state.scopes[0].tables, state.scopes[0].refs)
+	}
+}
+
 func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.T) {
 	t.Parallel()
 

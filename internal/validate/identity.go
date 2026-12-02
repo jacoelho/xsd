@@ -529,13 +529,14 @@ func (s *identityState) finishSelectionWithConstraint(
 	if err != nil {
 		return err
 	}
-	return s.publishIdentityTuple(ctx, rt, identityTuplePublication{
-		scope:     scope,
-		selection: sel,
-		key:       key,
-		kind:      kind,
-		refer:     refer,
-	}, limits)
+	switch kind {
+	case schema.IdentityUnique, schema.IdentityKey:
+		return s.publishIdentityKey(ctx, rt, scope, sel, key, limits)
+	case schema.IdentityKeyRef:
+		return s.appendIdentityKeyRef(ctx, scope, identityTupleRef{refer: refer, key: key}, sel, limits)
+	default:
+		return xsderrors.InternalInvariant("identity constraint kind is invalid", nil)
+	}
 }
 
 type identityFieldsDisposition uint8
@@ -614,25 +615,6 @@ func (s *identityState) selectionScope(sel identitySelection) (*identityScope, e
 		return nil, xsderrors.InternalInvariant("identity selection references invalid scope", nil)
 	}
 	return &s.scopes[sel.scope], nil
-}
-
-type identityTuplePublication struct {
-	scope     *identityScope
-	key       string
-	selection identitySelection
-	kind      schema.IdentityKind
-	refer     schema.IdentityConstraintID
-}
-
-func (s *identityState) publishIdentityTuple(ctx startContext, rt *schema.Schema, publication identityTuplePublication, limits identityLimits) error {
-	switch publication.kind {
-	case schema.IdentityUnique, schema.IdentityKey:
-		return s.publishIdentityKey(ctx, rt, publication.scope, publication.selection, publication.key, limits)
-	case schema.IdentityKeyRef:
-		return s.appendIdentityKeyRef(ctx, publication.scope, identityTupleRef{refer: publication.refer, key: publication.key}, publication.selection, limits)
-	default:
-		return nil
-	}
 }
 
 func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, scope *identityScope, sel identitySelection, key string, limits identityLimits) error {
