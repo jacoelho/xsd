@@ -13,6 +13,8 @@ import (
 // parser mode, while each token mode normalizes its own payload (LF in text,
 // comments, and PIs; a space in attribute values).
 type byteStream struct {
+	// r is nil only while detached. parser.reset rejects a nil reader and
+	// Reader reads from an active parser only, so no read tests it.
 	r   io.Reader
 	err error
 	// buf grows on demand so small inputs such as schema documents do not
@@ -131,9 +133,6 @@ func (b *byteStream) ensure(n int) ([]byte, error) {
 		if b.err != nil {
 			return b.buf[b.off:b.end], b.err
 		}
-		if b.r == nil {
-			return b.buf[b.off:b.end], errNilReader()
-		}
 		read, err := b.read(b.buf[b.end:])
 		b.end += read
 		b.err = err
@@ -231,9 +230,6 @@ func (b *byteStream) fill() error {
 		// Keep the stored error terminal. In particular, a limit probe leaves
 		// admittedBytes at maxBytes, so retrying here would issue another read.
 		return b.err
-	}
-	if b.r == nil {
-		return errNilReader()
 	}
 	if b.end == len(b.buf) && !b.holdsRest() {
 		b.growWindow()
