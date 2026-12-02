@@ -3587,7 +3587,13 @@ an escape: step 6e removes every `<segment>/../` whose `<segment>` "is a
 complete path segment not equal to ".."". `a//../b.xsd` is therefore `a/b.xsd`, and `a%2Fb/../b.xsd` and `%00/../b.xsd` are `b.xsd`,
 a path that keeps no escaped `/` or NUL and names a file
 ([I-053](#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)
-covers a path that keeps one). An `xml:base` beside such a source leaves the
+covers a path that keeps one). An escape of `.` spells a dot segment, as
+RFC 2396 §2.3 has it: "Unreserved characters can be escaped without changing
+the semantics of the URI". The dot segments a reference spells are removed
+first, as step 6 reads it, and then the ones its escapes spell, by the same
+steps: `a/%2e%2e/../b.xsd` is `a/b.xsd`, `a//%2e%2e/b.xsd` is
+`a/b.xsd` as `a//../b.xsd` is, and `absent/%2e%2e/b.xsd` is `b.xsd`
+whether or not a directory named `absent` exists. An `xml:base` beside such a source leaves the
 base it leaves beside the file URI, whatever it holds: step 6a copies "all
 but the last segment of the base URI's path component", so a query of the
 base is not copied and the escapes of its path stay for step 6e to read. Under
@@ -3661,6 +3667,27 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   such a location under an `xml:base` that holds an escaped `/` its own
   parent segment removes; no processor measures it, as only libxml2 applies
   the `xml:base` and it decodes the escape first.
+- **Escaped dot segments of a relative location.** All four load the sibling
+  `b.xsd` for `sub/%2e%2e/%2E/b.xsd` beside a directory `sub`
+  (`project/composition/include-location-escaped-dot-segments`). For
+  `absent/%2e%2e/b.xsd`, beside no directory `absent`, .NET, libxml2 and
+  xmlschema load `b.xsd`; Xerces-J reports that it could not find the
+  document and rejects the schema
+  (`project/composition/include-location-escaped-parent-segment-of-absent-directory`).
+  For `a/%2e%2e/../b.xsd` Xerces-J and .NET load `a/b.xsd`; libxml2 and
+  xmlschema decode the escape before they remove the dot segments and load
+  the `b.xsd` above the including document
+  (`project/composition/include-location-escaped-parent-segment-after-spelled`).
+  For `a//%2e%2e/b.xsd` only .NET loads `a/b.xsd`; Xerces-J, libxml2 and
+  xmlschema load the sibling `b.xsd`, so they accept a value only its type
+  admits
+  (`project/composition/include-location-escaped-parent-segment-after-empty`).
+  The record does not follow the three there. libxml2 and xmlschema drop the
+  empty segment, as they do for `a//../b.xsd`, where Xerces-J keeps it. The
+  results of Xerces-J are those of a processor that removes the dot segments
+  a location spells and leaves the ones its escapes spell to the file system,
+  where they depend on which directories exist: no rule over the text of a
+  location gives all three of them.
 - **A location under an `xml:base` that is no local file.** The adapters of
   Xerces-J, .NET and xmlschema report each of these locations blocked, as
   none of the three applies the `xml:base`. libxml2 applies it and reads no

@@ -115,6 +115,8 @@ func TestAReferenceBesideALocalFileNamesAFileByItsNormalForm(t *testing.T) {
 		{name: "empty segment a parent segment removes before another", base: "/d/s/r.xsd", reference: "a/..//../c.xsd", want: "/d/s/c.xsd"},
 		{name: "escaped parent segment", base: "/d/s/r.xsd", reference: "%2e%2E/c.xsd", want: "/d/c.xsd"},
 		{name: "escaped parent segment a parent segment removes", base: "/d/s/r.xsd", reference: "a/%2e%2e/../c.xsd", want: "/d/s/a/c.xsd"},
+		{name: "escaped parent segment after an empty segment", base: "/d/s/r.xsd", reference: "a//%2e%2e/c.xsd", want: "/d/s/a/c.xsd"},
+		{name: "escaped dot segments in either case", base: "/d/s/r.xsd", reference: "sub/%2e%2e/%2E/c.xsd", want: "/d/s/c.xsd"},
 		{name: "absolute path with an escaped separator a parent segment removes", base: "/d/s/r.xsd", reference: "/abs/a%2Fb/../c.xsd", want: "/abs/c.xsd"},
 		{name: "absolute path with a parent segment after an empty segment", base: "/d/s/r.xsd", reference: "/abs//../c.xsd", want: "/abs/c.xsd"},
 		{name: "local host", base: "/d/s/r.xsd", reference: "//LOCALHOST/abs/c.xsd", want: "/abs/c.xsd"},

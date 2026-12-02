@@ -4105,6 +4105,314 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/composition/include-location-escaped-parent-segment-after-empty",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-escaped-parent-segment-after-empty/schema.xsd",
+        "description": "An escaped parent segment is a parent segment and removes the segment before it, which may be empty: a//%2e%2e/b.xsd loads a/b.xsd, whose type rejects 9, and not the sibling b.xsd, whose type accepts it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-058"
+            },
+            "xmlschema": {
+              "record": "I-058"
+            },
+            "libxml2": {
+              "record": "I-058"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/a/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-empty/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/include-location-escaped-parent-segment-after-spelled",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-escaped-parent-segment-after-spelled/s/schema.xsd",
+        "description": "The parent segments a schemaLocation spells are removed before the ones its escapes spell: a/%2e%2e/../b.xsd loads a/b.xsd, whose type rejects 9, and not the b.xsd above the including document, whose type accepts it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/s/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-058"
+            },
+            "libxml2": {
+              "record": "I-058"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/s/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/s/a/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-after-spelled/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/include-location-escaped-dot-segments",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-escaped-dot-segments/schema.xsd",
+        "description": "An escaped dot segment is a dot segment, in either case of its hexadecimal digits: sub/%2e%2e/%2E/b.xsd loads the sibling b.xsd, whose type rejects 9, and not sub/b.xsd, whose type accepts it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-escaped-dot-segments/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-escaped-dot-segments/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-location-escaped-dot-segments/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-escaped-dot-segments/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-dot-segments/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-dot-segments/sub/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-dot-segments/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-dot-segments/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/include-location-escaped-parent-segment-of-absent-directory",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/schema.xsd",
+        "description": "An escaped parent segment removes the segment before it whether or not a directory has that name: absent/%2e%2e/b.xsd loads the sibling b.xsd, whose type rejects 9, though no directory absent exists.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "https://www.rfc-editor.org/rfc/rfc2396#section-5.2",
+          "https://www.rfc-editor.org/rfc/rfc3986#section-6.2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "clause": "src-include clause 2 in XML Schema Part 1"
+        },
+        "differences": {
+          "xerces": {
+            "record": "I-058"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "valid",
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/valid.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+            "clause": "src-include clause 2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "facet-opponent",
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/facet-opponent.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-maxInclusive-valid",
+            "clause": "cvc-maxInclusive-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/b.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/valid.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/include-location-escaped-parent-segment-of-absent-directory/facet-opponent.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }
