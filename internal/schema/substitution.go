@@ -244,15 +244,21 @@ func (t substitutionTable) forEachEntryByName(head ElementID, fn func(substituti
 // ForEachEntry iterates effective name/member entries for head until fn returns
 // false.
 func (t substitutionTable) ForEachEntry(head ElementID, fn func(QName, ElementID) bool) {
-	span, ok := t.span(head)
-	if !ok || span.count == 0 {
-		return
-	}
-	for _, entry := range t.entries[span.start : span.start+span.count] {
+	for _, entry := range t.entriesOf(head) {
 		if entry.effective && !fn(entry.name, entry.member) {
 			return
 		}
 	}
+}
+
+// entriesOf returns head's raw transitive entries in member order, abstract
+// and blocked members included with effective false.
+func (t substitutionTable) entriesOf(head ElementID) []substitutionEntry {
+	span, ok := t.span(head)
+	if !ok {
+		return nil
+	}
+	return t.entries[span.start : span.start+span.count]
 }
 
 // MemberByName returns the effective substitution member registered under head.
