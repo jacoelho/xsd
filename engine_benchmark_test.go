@@ -91,12 +91,12 @@ func BenchmarkValidateConcurrent(b *testing.B) {
 	b.ReportAllocs()
 	var wg sync.WaitGroup
 	jobs := make(chan int)
-	for range workers {
+	errs := make([]error, workers)
+	for i := range errs {
 		wg.Go(func() {
 			for range jobs {
-				if err := engine.Validate(strings.NewReader(doc)); err != nil {
-					b.Error(err)
-					return
+				if err := engine.Validate(strings.NewReader(doc)); err != nil && errs[i] == nil {
+					errs[i] = err
 				}
 			}
 		})
@@ -106,6 +106,11 @@ func BenchmarkValidateConcurrent(b *testing.B) {
 	}
 	close(jobs)
 	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
 }
 
 const benchmarkDocRows = 100
