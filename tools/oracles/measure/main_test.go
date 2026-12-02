@@ -837,7 +837,7 @@ func TestMeasurePhaseRunsAndCachesOnlyOnACacheMiss(t *testing.T) {
 	cached := filepath.Join(m.cache, key[:2], key+".tsv")
 	measure := func() os.FileInfo {
 		t.Helper()
-		if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, corpus.SchemaPhase, "", corpus.Providers()); err != nil {
+		if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, phase{name: corpus.SchemaPhase}, corpus.Providers()); err != nil {
 			t.Fatalf("measurePhase() error = %v", err)
 		}
 		info, err := os.Stat(cached)
@@ -874,7 +874,7 @@ func TestMeasurePhaseFailsOnAnUnreadableCacheWithoutRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, corpus.SchemaPhase, "", corpus.Providers()); err == nil || !strings.Contains(err.Error(), "read cache") {
+	if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, phase{name: corpus.SchemaPhase}, corpus.Providers()); err == nil || !strings.Contains(err.Error(), "read cache") {
 		t.Fatalf("measurePhase() error = %v, want a cache read failure", err)
 	}
 	if got := runCalls(t); got != nil {
@@ -984,35 +984,79 @@ func TestErrorBesideOtherSlotsIsMeasuredAgainAlone(t *testing.T) {
 	}
 }
 
-func TestMeasuringACaseAgainReplacesItsCachedErrorVerdict(t *testing.T) {
-	installFakeDocker(t, countingRun(
-		"if [ $(wc -l < run-calls) -eq 1 ]; then\n"+
-			xmlschemaRun("?\\terror\\ttimed out after 120s")+
-			"else\n"+
-			xmlschemaRun("P\\tschema-valid\\t")+
-			"fi\n"))
-	cases := []*corpus.Case{schemaCase(t, "project/a")}
-	cache := t.TempDir()
-	measure := func(m *measurer) corpus.Verdict {
-		t.Helper()
-		results, err := m.measureAll(context.Background(), []string{"slot"}, cases)
-		if err != nil {
-			t.Fatalf("measureAll() error = %v", err)
-		}
-		return xmlschemaRow(t, results, "project/a").Verdict
+func TestMeasuringACaseAgainRunsEveryPhaseAndReplacesItsCachedErrorVerdict(t *testing.T) {
+	tests := []struct {
+		phase string
+		file  string
+		want  corpus.Verdict
+	}{
+		{phase: corpus.SchemaPhase, file: "tests/corpus/a.xsd", want: corpus.SchemaValid},
+		{phase: "first", file: "tests/corpus/first.xml", want: corpus.Valid},
+		{phase: "second", file: "tests/corpus/second.xml", want: corpus.Valid},
 	}
+	for _, tt := range tests {
+		t.Run(tt.phase, func(t *testing.T) {
+			installFakeDocker(t, countingRun(`verdict=schema-valid
+case "$*" in *.xml) verdict=valid ;; esac
+version=P observed=$verdict message=
+if [ ! -e recovered ]; then
+	case "$*" in *`+tt.file+`) version='?' observed=error message='timed out after 120s' ;; esac
+fi
+printf 'oracle\tversion\tverdict\tmessage\nxerces\tX\t%s\t\ndotnet\tD\t%s\t\nlibxml2\tL\t%s\t\nxmlschema\t%s\t%s\t%s\n' \
+	"$verdict" "$verdict" "$verdict" "$version" "$observed" "$message"
+`))
+			writeTestTree(t, map[string]string{
+				"corpus/a.xsd":      "<a/>",
+				"corpus/first.xml":  "<first/>",
+				"corpus/second.xml": "<second/>",
+			})
+			cases := []*corpus.Case{{
+				ID:             "project/a",
+				ExpectedSource: corpus.SourceProject,
+				Schema:         &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.Document{{File: "corpus/a.xsd"}}},
+				Instances: []corpus.Instance{
+					{TestName: "first", File: "corpus/first.xml", Expected: corpus.ExpectedValid},
+					{TestName: "second", File: "corpus/second.xml", Expected: corpus.ExpectedValid},
+				},
+			}}
+			cache := t.TempDir()
+			measure := func(m *measurer) corpus.Verdict {
+				t.Helper()
+				results, err := m.measureAll(context.Background(), []string{"slot"}, cases)
+				if err != nil {
+					t.Fatalf("measureAll() error = %v", err)
+				}
+				rows := results["project/a"].rows
+				i := slices.IndexFunc(rows, func(r corpus.Row) bool { return r.Provider == corpus.XMLSchema && r.Phase == tt.phase })
+				if i < 0 {
+					t.Fatalf("rows = %v, want one of xmlschema for phase %s", rows, tt.phase)
+				}
+				return rows[i].Verdict
+			}
 
-	if got := measure(&measurer{digest: testDigest, cache: cache}); got != corpus.Error {
-		t.Fatalf("first verdict = %s, want the error verdict the cache then holds", got)
-	}
-	if got := measure(&measurer{digest: testDigest, cache: cache, again: true}); got != corpus.SchemaValid {
-		t.Fatalf("verdict measured again = %s, want schema-valid, the verdict of a run", got)
-	}
-	if got := measure(&measurer{digest: testDigest, cache: cache}); got != corpus.SchemaValid {
-		t.Fatalf("verdict after measuring again = %s, want schema-valid, read from the cache", got)
-	}
-	if got := runCalls(t); len(got) != 2 {
-		t.Fatalf("run.sh calls = %q, want two: the first measurement and the one measuring again", got)
+			if got := measure(&measurer{digest: testDigest, cache: cache}); got != corpus.Error {
+				t.Fatalf("first verdict = %s, want the error verdict the cache then holds", got)
+			}
+			first := runCalls(t)
+			if len(first) != len(tests) {
+				t.Fatalf("run.sh calls = %q, want one for each of the %d phases", first, len(tests))
+			}
+			if err := os.WriteFile("recovered", nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got := measure(&measurer{digest: testDigest, cache: cache, again: true}); got != tt.want {
+				t.Fatalf("verdict measured again = %s, want %s, the verdict of a run", got, tt.want)
+			}
+			if got, want := runCalls(t), slices.Concat(first, first); !slices.Equal(got, want) {
+				t.Fatalf("run.sh calls = %q, want every phase run again: %q", got, want)
+			}
+			if got := measure(&measurer{digest: testDigest, cache: cache}); got != tt.want {
+				t.Fatalf("verdict after measuring again = %s, want %s, read from the cache", got, tt.want)
+			}
+			if got := runCalls(t); len(got) != 2*len(tests) {
+				t.Fatalf("run.sh calls = %q, want none after the measurement that measured again", got)
+			}
+		})
 	}
 }
 

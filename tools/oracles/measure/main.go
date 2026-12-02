@@ -544,29 +544,46 @@ func (m *measurer) retryErrors(ctx context.Context, t turn, cases []*corpus.Case
 	return results, nil
 }
 
-// measureCase runs the schema phase and then, if any provider accepted the
-// schema, every instance phase, measured with the providers that accepted the
-// schema.
+// phase is one run of a case: the schema phase, which has no instance, or the
+// phase of one instance.
+type phase struct {
+	name     string
+	instance string
+}
+
+// phases returns the runs of c in the order a measurement makes them: the
+// schema phase, then the phase of each instance. A case without a schema has
+// none.
+func phases(c *corpus.Case) []phase {
+	if c.Schema == nil {
+		return nil
+	}
+	runs := make([]phase, 0, 1+len(c.Instances))
+	runs = append(runs, phase{name: corpus.SchemaPhase})
+	for _, inst := range c.Instances {
+		runs = append(runs, phase{name: inst.TestName, instance: inst.File})
+	}
+	return runs
+}
+
+// measureCase measures the phases of c: the schema phase with every provider
+// and each instance phase with the providers that accepted the schema, so it
+// stops after the schema phase when none did.
 func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (caseResult, error) {
 	res := caseResult{versions: make(map[corpus.Provider]string)}
-	if c.Schema == nil {
-		return res, nil
-	}
-	schema, err := m.measurePhase(ctx, t, c, corpus.SchemaPhase, "", corpus.Providers())
-	if err != nil {
-		return caseResult{}, err
-	}
-	res.add(schema)
-	accepted := corpus.InstanceProviders(schema.rows)
-	if len(accepted) == 0 {
-		return res, nil
-	}
-	for _, inst := range c.Instances {
-		run, err := m.measurePhase(ctx, t, c, inst.TestName, inst.File, accepted)
+	providers := corpus.Providers()
+	for _, p := range phases(c) {
+		if len(providers) == 0 {
+			break
+		}
+		run, err := m.measurePhase(ctx, t, c, p, providers)
 		if err != nil {
 			return caseResult{}, err
 		}
 		res.add(run)
+		if p.instance == "" {
+			providers = corpus.InstanceProviders(run.rows)
+		}
 	}
 	return res, nil
 }
@@ -577,10 +594,10 @@ func (r *caseResult) add(run phaseRun) {
 	r.errored = r.errored || run.errored
 }
 
-// measurePhase returns one phase of c measured with providers, from the cache
+// measurePhase returns phase p of c measured with providers, from the cache
 // or a run, and caches the output of a run that t observes.
-func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, phase, instance string, providers []corpus.Provider) (phaseRun, error) {
-	in, err := phaseInputs(c, instance)
+func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, p phase, providers []corpus.Provider) (phaseRun, error) {
+	in, err := phaseInputs(c, p.instance)
 	if err != nil {
 		return phaseRun{}, err
 	}
@@ -595,14 +612,14 @@ func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, pha
 	case fresh:
 		out, err = runOracles(ctx, t.slot, args)
 		if err != nil {
-			return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
+			return phaseRun{}, fmt.Errorf("phase %s: %w", p.name, err)
 		}
 	case err != nil:
-		return phaseRun{}, fmt.Errorf("phase %s: read cache: %w", phase, err)
+		return phaseRun{}, fmt.Errorf("phase %s: read cache: %w", p.name, err)
 	}
-	run, err := parseRun(c.ID, phase, providers, out)
+	run, err := parseRun(c.ID, p.name, providers, out)
 	if err != nil {
-		return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
+		return phaseRun{}, fmt.Errorf("phase %s: %w", p.name, err)
 	}
 	if fresh && t.observes(run) {
 		if err := writeFile(cached, out); err != nil {
@@ -626,14 +643,8 @@ func (m *measurer) cachedRun(c *corpus.Case, in runInputs) (string, error) {
 // before the schema phase has run.
 func (m *measurer) forget(cases []*corpus.Case) error {
 	for _, c := range cases {
-		if c.Schema == nil {
-			continue
-		}
-		if err := m.forgetPhase(c, ""); err != nil {
-			return fmt.Errorf("%s: %w", c.ID, err)
-		}
-		for _, inst := range c.Instances {
-			if err := m.forgetPhase(c, inst.File); err != nil {
+		for _, p := range phases(c) {
+			if err := m.forgetPhase(c, p); err != nil {
 				return fmt.Errorf("%s: %w", c.ID, err)
 			}
 		}
@@ -641,8 +652,8 @@ func (m *measurer) forget(cases []*corpus.Case) error {
 	return nil
 }
 
-func (m *measurer) forgetPhase(c *corpus.Case, instance string) error {
-	in, err := phaseInputs(c, instance)
+func (m *measurer) forgetPhase(c *corpus.Case, p phase) error {
+	in, err := phaseInputs(c, p.instance)
 	if err != nil {
 		return err
 	}
