@@ -12,14 +12,14 @@ func TestFacetContractUsesNewestInheritedBoundForFixedFacet(t *testing.T) {
 	tests := []struct {
 		name       string
 		flag       value.FacetMask
-		primitive  value.PrimitiveKind
+		primitive  value.TypeID
 		older      string
 		fixedValue string
 	}{
-		{name: "minInclusive", flag: value.FacetMinInclusive, primitive: value.PrimitiveDecimal, older: "1", fixedValue: "2"},
-		{name: "minExclusive", flag: value.FacetMinExclusive, primitive: value.PrimitiveDecimal, older: "1", fixedValue: "2"},
-		{name: "maxInclusive", flag: value.FacetMaxInclusive, primitive: value.PrimitiveDecimal, older: "10", fixedValue: "9"},
-		{name: "maxExclusive", flag: value.FacetMaxExclusive, primitive: value.PrimitiveDecimal, older: "10", fixedValue: "9"},
+		{name: "minInclusive", flag: value.FacetMinInclusive, primitive: value.BuiltinDecimal, older: "1", fixedValue: "2"},
+		{name: "minExclusive", flag: value.FacetMinExclusive, primitive: value.BuiltinDecimal, older: "1", fixedValue: "2"},
+		{name: "maxInclusive", flag: value.FacetMaxInclusive, primitive: value.BuiltinDecimal, older: "10", fixedValue: "9"},
+		{name: "maxExclusive", flag: value.FacetMaxExclusive, primitive: value.BuiltinDecimal, older: "10", fixedValue: "9"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -65,14 +65,14 @@ func TestFacetContractCarriesFixedBoundThroughUnchangedRestriction(t *testing.T)
 	tests := []struct {
 		name      string
 		flag      value.FacetMask
-		primitive value.PrimitiveKind
+		primitive value.TypeID
 		fixed     string
 		changed   string
 	}{
-		{name: "minInclusive", flag: value.FacetMinInclusive, primitive: value.PrimitiveDecimal, fixed: "1", changed: "2"},
-		{name: "minExclusive", flag: value.FacetMinExclusive, primitive: value.PrimitiveDecimal, fixed: "1", changed: "2"},
-		{name: "maxInclusive", flag: value.FacetMaxInclusive, primitive: value.PrimitiveDecimal, fixed: "10", changed: "9"},
-		{name: "maxExclusive", flag: value.FacetMaxExclusive, primitive: value.PrimitiveDecimal, fixed: "10", changed: "9"},
+		{name: "minInclusive", flag: value.FacetMinInclusive, primitive: value.BuiltinDecimal, fixed: "1", changed: "2"},
+		{name: "minExclusive", flag: value.FacetMinExclusive, primitive: value.BuiltinDecimal, fixed: "1", changed: "2"},
+		{name: "maxInclusive", flag: value.FacetMaxInclusive, primitive: value.BuiltinDecimal, fixed: "10", changed: "9"},
+		{name: "maxExclusive", flag: value.FacetMaxExclusive, primitive: value.BuiltinDecimal, fixed: "10", changed: "9"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

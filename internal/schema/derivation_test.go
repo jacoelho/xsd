@@ -546,7 +546,7 @@ func fixtureSimpleTypeSpec(d simpleTypeDerivation) value.TypeSpec {
 	switch d.Variety {
 	case value.Atomic:
 		if spec.Base == NoSimpleType {
-			spec.Base = value.BuiltinType(value.PrimitiveString)
+			spec.Base = value.BuiltinString
 		}
 	case value.Union:
 		if spec.Base == NoSimpleType {

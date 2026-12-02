@@ -329,7 +329,7 @@ func TestMissingSimpleTypeDerivesFromNothingButAnyType(t *testing.T) {
 	}
 	var scratch TypeDerivationScratch
 	missing := simpleRef(id)
-	for _, base := range []TypeID{simpleRef(value.BuiltinType(value.PrimitiveString)), simpleRef(value.AnySimpleTypeID)} {
+	for _, base := range []TypeID{simpleRef(value.BuiltinString), simpleRef(value.AnySimpleTypeID)} {
 		if mask, ok := read.derivation(missing, base, &scratch); ok {
 			t.Errorf("missing type derives from %v with mask %02b", base, mask)
 		}

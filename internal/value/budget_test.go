@@ -11,17 +11,17 @@ func TestProgramValueWorkLimitIsRequiredBeforeFastPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(builtinString, "", Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
+	if _, err := p.Validate(BuiltinString, "", Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("Validate zero work limit = %v, want ErrMetadata", err)
 	}
-	if _, err := p.ValidateBytes(builtinString, nil, Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
+	if _, err := p.ValidateBytes(BuiltinString, nil, Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("ValidateBytes zero work limit = %v, want ErrMetadata", err)
 	}
-	if _, projectedErr := p.Validate(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(projectedErr, ErrMetadata) {
+	if _, projectedErr := p.Validate(BuiltinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(projectedErr, ErrMetadata) {
 		t.Fatalf("Validate with a projection and zero work limit = %v, want ErrMetadata", projectedErr)
 	}
-	accepted, projectedErr := p.Validate(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
-	if projectedErr != nil || accepted.Type() != builtinString || accepted.CanonicalText() != "x" {
+	accepted, projectedErr := p.Validate(BuiltinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
+	if projectedErr != nil || accepted.Type() != BuiltinString || accepted.CanonicalText() != "x" {
 		t.Fatalf("Validate after rejection = type %d, canonical %q, error %v; want string, x, nil", accepted.Type(), accepted.CanonicalText(), projectedErr)
 	}
 }
@@ -31,13 +31,13 @@ func TestProgramValueWorkLimitBoundsPlainStringAndResetsPerCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
+	if _, err := p.Validate(BuiltinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
 		t.Fatalf("plain string below scalar charge = %v, want ErrLimit", err)
 	}
-	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
+	if _, err := p.Validate(BuiltinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("plain string at scalar charge = %v", err)
 	}
-	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
+	if _, err := p.Validate(BuiltinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("subsequent value reused work usage = %v", err)
 	}
 }
@@ -49,7 +49,7 @@ func TestBuilderValueValidationUsesFreshConstructionBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := CompleteText(builder, id, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Base: BuiltinString, ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -86,8 +86,8 @@ func TestTemporalWorkLimitResetsPerCall(t *testing.T) {
 		id      TypeID
 		lexical string
 	}{
-		{builtinGYear, "1234567890123456789012345678901234567890Z"},
-		{builtinTime, "12:34:56.123456789012345678901234567890Z"},
+		{BuiltinGYear, "1234567890123456789012345678901234567890Z"},
+		{BuiltinTime, "12:34:56.123456789012345678901234567890Z"},
 	} {
 		t.Run(tc.lexical, func(t *testing.T) {
 			raw := []byte(tc.lexical)
@@ -121,7 +121,7 @@ func TestBorrowedRawListBudgetRouting(t *testing.T) {
 		t.Fatal(reserveErr)
 	}
 	if completeErr := CompleteText(builder, unionID, TypeText{
-		Union: []TypeID{listID, BuiltinType(PrimitiveString)},
+		Union: []TypeID{listID, BuiltinString},
 		Base:  NoType, ListItem: NoType,
 	}); completeErr != nil {
 		t.Fatal(completeErr)

@@ -15,23 +15,23 @@ func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 		}
 		return id
 	}
-	plainString := define(TypeText{Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}}, Base: builtinString, ListItem: NoType})
-	boundedString := define(TypeText{Base: builtinString, ListItem: NoType,
+	plainString := define(TypeText{Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}}, Base: BuiltinString, ListItem: NoType})
+	boundedString := define(TypeText{Base: BuiltinString, ListItem: NoType,
 		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, MaxLength: CardinalityFacet{Present: true, Value: 3}}})
-	refList := define(TypeText{Base: NoType, ListItem: builtinIDREF})
-	qnameUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinString, builtinQName}})
-	languageUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinLanguage, builtinString}})
-	nestedUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{languageUnion, builtinString}})
+	refList := define(TypeText{Base: NoType, ListItem: BuiltinIDREF})
+	qnameUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{BuiltinString, BuiltinQName}})
+	languageUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{BuiltinLanguage, BuiltinString}})
+	nestedUnion := define(TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{languageUnion, BuiltinString}})
 	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[TypeID]InputRequirements{
-		builtinString: {LexicalCanonical: true, UnconstrainedString: true, BorrowedText: true},
-		builtinToken:  {BorrowedText: true},
-		builtinID:     {DocumentIdentity: true, CarriesID: true},
-		builtinIDREFS: {DocumentIdentity: true},
-		builtinQName:  {NeedsQName: true},
+		BuiltinString: {LexicalCanonical: true, UnconstrainedString: true, BorrowedText: true},
+		BuiltinToken:  {BorrowedText: true},
+		BuiltinID:     {DocumentIdentity: true, CarriesID: true},
+		BuiltinIDREFS: {DocumentIdentity: true},
+		BuiltinQName:  {NeedsQName: true},
 		plainString:   {LexicalCanonical: true, UnconstrainedString: true, BorrowedText: true},
 		boundedString: {LexicalCanonical: true, BorrowedText: true},
 		refList:       {DocumentIdentity: true},

@@ -6,54 +6,54 @@ package value
 const (
 	// AnySimpleTypeID is the fixed ID of the generic XSD simple-type base.
 	AnySimpleTypeID TypeID = iota
-	builtinString
-	builtinNormalizedString
-	builtinToken
-	builtinLanguage
-	builtinName
-	builtinNCName
-	builtinBoolean
-	builtinDecimal
-	builtinInteger
-	builtinNonPositiveInteger
-	builtinNegativeInteger
-	builtinNonNegativeInteger
-	builtinPositiveInteger
-	builtinLong
-	builtinInt
-	builtinShort
-	builtinByte
-	builtinUnsignedLong
-	builtinUnsignedInt
-	builtinUnsignedShort
-	builtinUnsignedByte
-	builtinFloat
-	builtinDouble
-	builtinDuration
-	builtinDate
-	builtinDateTime
-	builtinTime
-	builtinGYearMonth
-	builtinGYear
-	builtinGMonthDay
-	builtinGDay
-	builtinGMonth
-	builtinAnyURI
-	builtinHexBinary
-	builtinBase64Binary
-	builtinQName
-	builtinNotation
-	builtinID
-	builtinIDREF
-	builtinIDREFS
-	builtinNMTOKEN
-	builtinNMTOKENS
-	builtinENTITY
-	builtinENTITIES
+	BuiltinString
+	BuiltinNormalizedString
+	BuiltinToken
+	BuiltinLanguage
+	BuiltinName
+	BuiltinNCName
+	BuiltinBoolean
+	BuiltinDecimal
+	BuiltinInteger
+	BuiltinNonPositiveInteger
+	BuiltinNegativeInteger
+	BuiltinNonNegativeInteger
+	BuiltinPositiveInteger
+	BuiltinLong
+	BuiltinInt
+	BuiltinShort
+	BuiltinByte
+	BuiltinUnsignedLong
+	BuiltinUnsignedInt
+	BuiltinUnsignedShort
+	BuiltinUnsignedByte
+	BuiltinFloat
+	BuiltinDouble
+	BuiltinDuration
+	BuiltinDate
+	BuiltinDateTime
+	BuiltinTime
+	BuiltinGYearMonth
+	BuiltinGYear
+	BuiltinGMonthDay
+	BuiltinGDay
+	BuiltinGMonth
+	BuiltinAnyURI
+	BuiltinHexBinary
+	BuiltinBase64Binary
+	BuiltinQName
+	BuiltinNotation
+	BuiltinID
+	BuiltinIDREF
+	BuiltinIDREFS
+	BuiltinNMTOKEN
+	BuiltinNMTOKENS
+	BuiltinENTITY
+	BuiltinENTITIES
 )
 
 // BuiltinTypeCount is the fixed number of XSD simple types.
-const BuiltinTypeCount = builtinENTITIES + 1
+const BuiltinTypeCount = BuiltinENTITIES + 1
 
 type builtinMeta struct {
 	name       string
@@ -70,31 +70,31 @@ type builtinMeta struct {
 	fraction   bool
 }
 
-// Canonical primitive records precede their derived records. BuiltinType
+// Canonical primitive records precede their derived records. primitiveType
 // skips anySimpleType because its string value space is not xs:string.
 var builtinMetadata = [...]builtinMeta{
 	{name: "anySimpleType", base: NoType, primitive: PrimitiveString, whitespace: WhitespacePreserve},
 	{name: "string", base: AnySimpleTypeID, primitive: PrimitiveString, whitespace: WhitespacePreserve},
-	{name: "normalizedString", base: builtinString, primitive: PrimitiveString, whitespace: WhitespaceReplace},
-	{name: "token", base: builtinNormalizedString, primitive: PrimitiveString, whitespace: WhitespaceCollapse},
-	{name: "language", base: builtinToken, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinLanguageLexical},
-	{name: "Name", base: builtinToken, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNameLexical},
-	{name: "NCName", base: builtinName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical},
+	{name: "normalizedString", base: BuiltinString, primitive: PrimitiveString, whitespace: WhitespaceReplace},
+	{name: "token", base: BuiltinNormalizedString, primitive: PrimitiveString, whitespace: WhitespaceCollapse},
+	{name: "language", base: BuiltinToken, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinLanguageLexical},
+	{name: "Name", base: BuiltinToken, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNameLexical},
+	{name: "NCName", base: BuiltinName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical},
 	{name: "boolean", base: AnySimpleTypeID, primitive: PrimitiveBoolean, whitespace: WhitespaceCollapse},
 	{name: "decimal", base: AnySimpleTypeID, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse},
-	{name: "integer", base: builtinDecimal, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, fraction: true},
-	{name: "nonPositiveInteger", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "0", fraction: true},
-	{name: "negativeInteger", base: builtinNonPositiveInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "-1", fraction: true},
-	{name: "nonNegativeInteger", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, min: "0", fraction: true},
-	{name: "positiveInteger", base: builtinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "1", fraction: true, builtin: builtinIntegerLexical},
-	{name: "long", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-9223372036854775808", max: "9223372036854775807", fraction: true, builtin: builtinIntegerLexical},
-	{name: "int", base: builtinLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-2147483648", max: "2147483647", fraction: true, builtin: builtinIntegerLexical},
-	{name: "short", base: builtinInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-32768", max: "32767", fraction: true, builtin: builtinIntegerLexical},
-	{name: "byte", base: builtinShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-128", max: "127", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedLong", base: builtinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "18446744073709551615", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedInt", base: builtinUnsignedLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "4294967295", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedShort", base: builtinUnsignedInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "65535", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedByte", base: builtinUnsignedShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "255", fraction: true, builtin: builtinIntegerLexical},
+	{name: "integer", base: BuiltinDecimal, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, fraction: true},
+	{name: "nonPositiveInteger", base: BuiltinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "0", fraction: true},
+	{name: "negativeInteger", base: BuiltinNonPositiveInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "-1", fraction: true},
+	{name: "nonNegativeInteger", base: BuiltinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, min: "0", fraction: true},
+	{name: "positiveInteger", base: BuiltinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "1", fraction: true, builtin: builtinIntegerLexical},
+	{name: "long", base: BuiltinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-9223372036854775808", max: "9223372036854775807", fraction: true, builtin: builtinIntegerLexical},
+	{name: "int", base: BuiltinLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-2147483648", max: "2147483647", fraction: true, builtin: builtinIntegerLexical},
+	{name: "short", base: BuiltinInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-32768", max: "32767", fraction: true, builtin: builtinIntegerLexical},
+	{name: "byte", base: BuiltinShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-128", max: "127", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedLong", base: BuiltinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "18446744073709551615", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedInt", base: BuiltinUnsignedLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "4294967295", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedShort", base: BuiltinUnsignedInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "65535", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedByte", base: BuiltinUnsignedShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "255", fraction: true, builtin: builtinIntegerLexical},
 	{name: "float", base: AnySimpleTypeID, primitive: PrimitiveFloat, whitespace: WhitespaceCollapse},
 	{name: "double", base: AnySimpleTypeID, primitive: PrimitiveDouble, whitespace: WhitespaceCollapse},
 	{name: "duration", base: AnySimpleTypeID, primitive: PrimitiveDuration, whitespace: WhitespaceCollapse},
@@ -111,13 +111,13 @@ var builtinMetadata = [...]builtinMeta{
 	{name: "base64Binary", base: AnySimpleTypeID, primitive: PrimitiveBase64Binary, whitespace: WhitespaceCollapse},
 	{name: "QName", base: AnySimpleTypeID, primitive: PrimitiveQName, whitespace: WhitespaceCollapse},
 	{name: "NOTATION", base: AnySimpleTypeID, primitive: PrimitiveNotation, whitespace: WhitespaceCollapse},
-	{name: "ID", base: builtinNCName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesID},
-	{name: "IDREF", base: builtinNCName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesIDREF},
-	{name: "IDREFS", base: AnySimpleTypeID, listItem: builtinIDREF, variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, carriers: carriesIDREF, minLength: 1},
-	{name: "NMTOKEN", base: builtinToken, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNMTOKENLexical},
-	{name: "NMTOKENS", base: AnySimpleTypeID, listItem: builtinNMTOKEN, variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, minLength: 1},
-	{name: "ENTITY", base: builtinNCName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinEntity},
-	{name: "ENTITIES", base: AnySimpleTypeID, listItem: builtinENTITY, variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, minLength: 1},
+	{name: "ID", base: BuiltinNCName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesID},
+	{name: "IDREF", base: BuiltinNCName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesIDREF},
+	{name: "IDREFS", base: AnySimpleTypeID, listItem: BuiltinIDREF, variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, carriers: carriesIDREF, minLength: 1},
+	{name: "NMTOKEN", base: BuiltinToken, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNMTOKENLexical},
+	{name: "NMTOKENS", base: AnySimpleTypeID, listItem: BuiltinNMTOKEN, variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, minLength: 1},
+	{name: "ENTITY", base: BuiltinNCName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinEntity},
+	{name: "ENTITIES", base: AnySimpleTypeID, listItem: BuiltinENTITY, variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, minLength: 1},
 }
 
 var builtinDefinitions = buildBuiltinDefinitions()
@@ -184,9 +184,9 @@ func builtinBound(text string) *boundValue {
 	return &boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}}
 }
 
-// BuiltinType returns the canonical builtin ID for a primitive family.
-func BuiltinType(kind PrimitiveKind) TypeID {
-	for id := builtinString; id < BuiltinTypeCount; id++ {
+// primitiveType returns the canonical builtin ID for a primitive family.
+func primitiveType(kind PrimitiveKind) TypeID {
+	for id := BuiltinString; id < BuiltinTypeCount; id++ {
 		if builtinMetadata[id].primitive == kind {
 			return id
 		}

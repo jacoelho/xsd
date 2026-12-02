@@ -28,8 +28,8 @@ func enumerationSubjects() []enumerationSubject {
 	anyURI, _ := BuiltinTypeByName("anyURI")
 	return []enumerationSubject{
 		{name: "string_preserve", spec: testPreservedStringEnumeration, raw: true},
-		{name: "token", spec: derived(builtinToken)},
-		{name: "normalizedString", spec: derived(builtinNormalizedString)},
+		{name: "token", spec: derived(BuiltinToken)},
+		{name: "normalizedString", spec: derived(BuiltinNormalizedString)},
 		{name: "anyURI", spec: derived(anyURI)},
 		{name: "string_maxlen", spec: func(literals []LiteralText) TypeText {
 			spec := testPreservedStringEnumeration(literals)
@@ -41,7 +41,7 @@ func enumerationSubjects() []enumerationSubject {
 
 func testPreservedStringEnumeration(literals []LiteralText) TypeText {
 	return TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Base: BuiltinString, ListItem: NoType,
 		Facets: FacetText{Enumeration: literals},
 	}
 }
@@ -279,12 +279,12 @@ func TestEnumerationMixedKindUnionGroups(t *testing.T) {
 		literals []string
 		cases    []membership
 	}{
-		{name: "boolean last", members: []TypeID{builtinBoolean, builtinString}, literals: append(strings8("s%d"), "true"), cases: booleanCases},
-		{name: "boolean first", members: []TypeID{builtinBoolean, builtinString}, literals: append([]string{"true"}, strings8("s%d")...), cases: booleanCases},
-		{name: "list last", members: []TypeID{nmtokens, builtinString}, literals: append(strings8("!%d"), "ab cd"), cases: listCases},
-		{name: "list first", members: []TypeID{nmtokens, builtinString}, literals: append([]string{"ab cd"}, strings8("!%d")...), cases: listCases},
-		{name: "boolean value", members: []TypeID{builtinBoolean, builtinString}, literals: append([]string{"", "tru"}, strings8("s%d")...), cases: booleanValueCases},
-		{name: "list value", members: []TypeID{nmtokens, builtinString}, literals: append([]string{""}, strings8("!%d")...), cases: listValueCases},
+		{name: "boolean last", members: []TypeID{BuiltinBoolean, BuiltinString}, literals: append(strings8("s%d"), "true"), cases: booleanCases},
+		{name: "boolean first", members: []TypeID{BuiltinBoolean, BuiltinString}, literals: append([]string{"true"}, strings8("s%d")...), cases: booleanCases},
+		{name: "list last", members: []TypeID{nmtokens, BuiltinString}, literals: append(strings8("!%d"), "ab cd"), cases: listCases},
+		{name: "list first", members: []TypeID{nmtokens, BuiltinString}, literals: append([]string{"ab cd"}, strings8("!%d")...), cases: listCases},
+		{name: "boolean value", members: []TypeID{BuiltinBoolean, BuiltinString}, literals: append([]string{"", "tru"}, strings8("s%d")...), cases: booleanValueCases},
+		{name: "list value", members: []TypeID{nmtokens, BuiltinString}, literals: append([]string{""}, strings8("!%d")...), cases: listValueCases},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

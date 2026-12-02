@@ -3,7 +3,6 @@ package value
 // Aliases expose unexported identifiers to the external value_test package.
 
 const (
-	BuiltinNCName       = builtinNCNameLexical
 	OrderedFacetEqual   = orderedFacetEqual
 	OrderedFacetLess    = orderedFacetLess
 	PrimitiveDate       = primitiveDate

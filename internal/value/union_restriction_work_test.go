@@ -18,7 +18,7 @@ func TestRestrictionOfAUnionReadsNoMember(t *testing.T) {
 	)
 	union := make([]value.TypeID, members)
 	for i := range union {
-		union[i] = value.BuiltinType([]value.PrimitiveKind{value.PrimitiveDecimal, value.PrimitiveString}[i%2])
+		union[i] = []value.TypeID{value.BuiltinDecimal, value.BuiltinString}[i%2]
 	}
 	builder := value.NewBuilder(value.BuilderOptions{})
 	complete := func(spec value.TypeSpec) value.TypeID {

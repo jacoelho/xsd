@@ -8,7 +8,7 @@ import (
 
 func BenchmarkProgramInputRequirementsUnconstrainedString(b *testing.B) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	stringType := value.BuiltinType(value.PrimitiveString)
+	stringType := value.BuiltinString
 	intType, ok := builtinTypeID("int")
 	if !ok {
 		b.Fatal("missing int builtin")

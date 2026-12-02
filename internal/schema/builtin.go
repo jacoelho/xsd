@@ -19,10 +19,10 @@ type builtinAttributeDefinition struct {
 // source admission rejects them, and publication requires these four as
 // defined here.
 var builtinXSIAttributes = [...]builtinAttributeDefinition{
-	{local: vocab.XSIAttrType, typ: value.BuiltinType(value.PrimitiveQName)},
-	{local: vocab.XSIAttrNil, typ: value.BuiltinType(value.PrimitiveBoolean)},
+	{local: vocab.XSIAttrType, typ: value.BuiltinQName},
+	{local: vocab.XSIAttrNil, typ: value.BuiltinBoolean},
 	{local: vocab.XSIAttrSchemaLocation, typ: builtinSchemaLocationTypeID},
-	{local: vocab.XSIAttrNoNamespaceSchemaLocation, typ: value.BuiltinType(value.PrimitiveAnyURI)},
+	{local: vocab.XSIAttrNoNamespaceSchemaLocation, typ: value.BuiltinAnyURI},
 }
 
 func builtinXSIAttributeNames() []ExpandedName {
@@ -34,7 +34,7 @@ func builtinXSIAttributeNames() []ExpandedName {
 }
 
 func builtinSchemaLocationTypeSpec() value.TypeSpec {
-	return value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)}
+	return value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinAnyURI}
 }
 
 // builtinAnyTypeWildcard returns the lax ##any wildcard that xs:anyType uses

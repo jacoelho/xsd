@@ -39,7 +39,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "string_preserve",
 			spec: func(literals []literalText) typeText {
 				return typeText{
-					Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+					Base: value.BuiltinString, ListItem: value.NoType,
 					Facets: facetText{Enumeration: literals},
 				}
 			},
@@ -61,7 +61,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "string_maxlen",
 			spec: func(literals []literalText) typeText {
 				return typeText{
-					Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+					Base: value.BuiltinString, ListItem: value.NoType,
 					Facets: facetText{
 						Enumeration: literals,
 						MaxLength:   value.CardinalityFacet{Value: 64, Present: true},

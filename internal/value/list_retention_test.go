@@ -18,7 +18,7 @@ func TestListEnumerationAcceptsExactlyTheListsEqualToALiteral(t *testing.T) {
 	}
 	err = CompleteText(builder, listID, TypeText{
 		Base:     NoType,
-		ListItem: builtinInt,
+		ListItem: BuiltinInt,
 		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: ""}, {Lexical: "1 2"}}},
 	})
 	if err != nil {
@@ -64,8 +64,8 @@ func TestListEnumerationValueAllocatesInProportionToItsText(t *testing.T) {
 		item TypeID
 		text func(i int) string
 	}{
-		{name: "integers", item: builtinInt, text: strconv.Itoa},
-		{name: "the longest key for its text", item: BuiltinType(PrimitiveFloat), text: func(int) string { return "1" }},
+		{name: "integers", item: BuiltinInt, text: strconv.Itoa},
+		{name: "the longest key for its text", item: BuiltinFloat, text: func(int) string { return "1" }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var text strings.Builder
@@ -142,7 +142,7 @@ func TestListLongerThanEveryEnumerationLiteralStillValidatesItsItems(t *testing.
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, itemID, TypeText{
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
@@ -180,7 +180,7 @@ func TestUnionListMemberFirstSuccessCannotFallThroughAfterOuterEnumeration(t *te
 	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
-		Union:    []TypeID{listID, builtinInt},
+		Union:    []TypeID{listID, BuiltinInt},
 		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: "1"}}},
 	})
 	if err != nil {
@@ -204,7 +204,7 @@ func TestUnionOuterScalarEnumerationDoesNotFallThroughListFirstSuccess(t *testin
 	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
-		Union:    []TypeID{listID, builtinInt},
+		Union:    []TypeID{listID, BuiltinInt},
 		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: "1"}}},
 	})
 	if err != nil {
@@ -228,7 +228,7 @@ func TestUnionFallsBackAfterListEnumerationFailure(t *testing.T) {
 	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
-		Union:    []TypeID{listID, builtinInt},
+		Union:    []TypeID{listID, BuiltinInt},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func TestUnionScalarEnumerationAcceptsFallbackAfterListEnumerationFailure(t *tes
 	err = CompleteText(builder, unionID, TypeText{
 		Base:     NoType,
 		ListItem: NoType,
-		Union:    []TypeID{listID, builtinInt},
+		Union:    []TypeID{listID, BuiltinInt},
 		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: "2"}}},
 	})
 	if err != nil {
@@ -297,7 +297,7 @@ func listWithPatternSpec(t *testing.T, patternSource string, literal *LiteralTex
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, itemID, TypeText{
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})

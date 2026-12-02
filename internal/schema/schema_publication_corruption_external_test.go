@@ -631,7 +631,7 @@ func TestPublishRejectsInconsistentValueConstraints(t *testing.T) {
 			if mismatch == "canonical" {
 				vc.Canonical = "other"
 			} else {
-				validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(value.BuiltinType(value.PrimitiveBoolean), "true", value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
+				validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(value.BuiltinBoolean, "true", value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -1439,7 +1439,7 @@ func TestPublishedElementValueConstraints(t *testing.T) {
   <xs:element name="defaultQName" type="xs:QName" default="q:item"/>
 </xs:schema>`)
 	stringID, decimalID := builtinSimpleValueIDForTest(t, "string"), builtinSimpleValueIDForTest(t, "decimal")
-	qnameID := value.BuiltinType(value.PrimitiveQName)
+	qnameID := value.BuiltinQName
 	simpleContent := schema.ComplexRef(complexBuildTypeIDByName(t, build, "SimpleContent"))
 	mixed := schema.ComplexRef(complexBuildTypeIDByName(t, build, "Mixed"))
 	tests := []struct {

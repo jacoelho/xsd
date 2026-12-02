@@ -55,9 +55,9 @@ func TestBuiltinXSIAttributeDeclarations(t *testing.T) {
 		local string
 		typ   SimpleTypeID
 	}{
-		{"type", value.BuiltinType(value.PrimitiveQName)},
-		{"nil", value.BuiltinType(value.PrimitiveBoolean)},
-		{"noNamespaceSchemaLocation", value.BuiltinType(value.PrimitiveAnyURI)},
+		{"type", value.BuiltinQName},
+		{"nil", value.BuiltinBoolean},
+		{"noNamespaceSchemaLocation", value.BuiltinAnyURI},
 	} {
 		q, ok := c.rt.Names.LookupQName(vocab.XSINamespaceURI, tt.local)
 		if !ok {
@@ -84,7 +84,7 @@ func TestBuiltinXSIAttributeDeclarations(t *testing.T) {
 	uses, _ := c.rt.valueBuilder.ConstructorUses(c.rt.Attributes[id].Type)
 	item, _ := uses.At(0)
 	if !ok || view.Variety != value.List || view.Base != value.AnySimpleTypeID ||
-		item != value.BuiltinType(value.PrimitiveAnyURI) || view.Whitespace != value.WhitespaceCollapse {
+		item != value.BuiltinAnyURI || view.Whitespace != value.WhitespaceCollapse {
 		t.Fatalf("schemaLocation type = %+v with item %d, want collapsed list of anyURI", view, item)
 	}
 }
@@ -94,7 +94,7 @@ func TestPublicationRejectsIntrinsicXSIAttributeDrift(t *testing.T) {
 	for name, mutate := range map[string]func(*testing.T, *schemaBuild, QName, AttributeID){
 		"missing binding": func(_ *testing.T, b *schemaBuild, q QName, _ AttributeID) { delete(b.GlobalAttributes, q) },
 		"wrong type": func(_ *testing.T, b *schemaBuild, _ QName, id AttributeID) {
-			b.Attributes[id].Type = value.BuiltinType(value.PrimitiveString)
+			b.Attributes[id].Type = value.BuiltinString
 		},
 		"consistent rename": func(t *testing.T, b *schemaBuild, q QName, id AttributeID) {
 			t.Helper()

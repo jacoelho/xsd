@@ -65,7 +65,7 @@ func missingSimpleType(name QName) simpleTypeDraft {
 
 func missingValueTypeSpec() value.TypeSpec {
 	return value.TypeSpec{
-		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Base: value.BuiltinString, ListItem: value.NoType,
 		Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
 	}
 }

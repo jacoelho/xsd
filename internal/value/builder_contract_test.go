@@ -40,7 +40,7 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 				t.Fatal(err)
 			}
 			atomic := value.TypeText{
-				Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+				Base: value.BuiltinString, ListItem: value.NoType,
 			}
 			if completionErr := value.CompleteText(builder, completed, atomic); completionErr != nil {
 				t.Fatal(completionErr)
@@ -100,12 +100,12 @@ func TestBuilderFailedCompleteExposesNoMetadataAndMayBeRetried(t *testing.T) {
 	resolved := value.Resolver{QName: func(string) (value.ExpandedName, bool) {
 		return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
 	}}
-	item, err := builder.AdmitEnumeration(value.BuiltinType(value.PrimitiveQName), "p:item", resolved)
+	item, err := builder.AdmitEnumeration(value.BuiltinQName, "p:item", resolved)
 	if err != nil {
 		t.Fatal(err)
 	}
 	spec := value.TypeSpec{
-		Base: value.BuiltinType(value.PrimitiveQName), ListItem: value.NoType,
+		Base: value.BuiltinQName, ListItem: value.NoType,
 		Facets: value.FacetSpec{Enumeration: []value.EnumerationLiteral{item}, Fixed: value.FacetEnumeration},
 	}
 	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrFacet) {
@@ -145,7 +145,7 @@ func TestBuilderCompleteRejectsANilPatternBeforeChargingStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := value.BuiltinType(value.PrimitiveString)
+	text := value.BuiltinString
 	spec := value.TypeSpec{Base: text, ListItem: value.NoType, Facets: value.FacetSpec{Patterns: []*value.Pattern{nil}}}
 	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrMetadata) || errors.Is(err, value.ErrLimit) {
 		t.Fatalf("Complete() with a nil pattern = %v, want ErrMetadata and no limit failure", err)

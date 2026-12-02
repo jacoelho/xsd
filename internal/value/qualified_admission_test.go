@@ -37,7 +37,7 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completionErr := CompleteText(builder, custom, TypeText{
-		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
+		Base: BuiltinQName, ListItem: NoType,
 	}); completionErr != nil {
 		t.Fatal(completionErr)
 	}
@@ -52,8 +52,8 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 				id       TypeID
 				notation bool
 			}{
-				{"QName", builtinQName, false},
-				{"NOTATION", builtinNotation, true},
+				{"QName", BuiltinQName, false},
+				{"NOTATION", BuiltinNotation, true},
 				{"custom QName", custom, false},
 			} {
 				t.Run(shape.name, func(t *testing.T) {
@@ -122,16 +122,16 @@ func TestUnprojectedNotationWithoutQNameResolver(t *testing.T) {
 				}
 				return true
 			}}
-			got, err := api.validate(builtinNotation, "item", resolver, 0, 10)
+			got, err := api.validate(BuiltinNotation, "item", resolver, 0, 10)
 			if err != nil {
 				t.Fatal(err)
 			}
-			assertUnprojectedQualifiedValue(t, got, builtinNotation)
+			assertUnprojectedQualifiedValue(t, got, BuiltinNotation)
 			if calls != 1 {
 				t.Fatalf("NOTATION calls = %d, want 1", calls)
 			}
 			calls = 0
-			if _, err := api.validate(builtinNotation, "p:item", resolver, 0, 14); err == nil {
+			if _, err := api.validate(BuiltinNotation, "p:item", resolver, 0, 14); err == nil {
 				t.Fatal("prefixed NOTATION without QName resolver succeeded")
 			}
 			if calls != 0 {
@@ -150,7 +150,7 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 			return ExpandedName{Namespace: "urn:test", Local: "item"}, true
 		}}
 		for range 2 {
-			got, err := builder.Validate(builtinQName, "p:item", resolver, 0)
+			got, err := builder.Validate(BuiltinQName, "p:item", resolver, 0)
 			if work == 6 {
 				if !errors.Is(err, ErrLimit) {
 					t.Fatalf("builder below boundary = %v, want ErrLimit", err)
@@ -159,7 +159,7 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				assertUnprojectedQualifiedValue(t, got, builtinQName)
+				assertUnprojectedQualifiedValue(t, got, BuiltinQName)
 			}
 		}
 		wantCalls := 0
@@ -185,7 +185,7 @@ func TestUnprojectedQNameFailureKeepsOriginalSpelling(t *testing.T) {
 				}
 				return ExpandedName{}, false
 			}}
-			_, err := api.validate(builtinQName, " bad::name ", resolver, 0, 24)
+			_, err := api.validate(BuiltinQName, " bad::name ", resolver, 0, 24)
 			const want = `value " bad::name " is not valid for xs:QName: invalid QName syntax; expected a local name or prefix:local name`
 			if err == nil || err.Error() != want {
 				t.Fatalf("QName diagnostic = %v, want %s", err, want)

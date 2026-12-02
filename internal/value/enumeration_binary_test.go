@@ -19,7 +19,7 @@ func TestRawStringEnumerationMembershipAcrossShapes(t *testing.T) {
 					t.Fatalf("Reserve() error = %v", err)
 				}
 				err = CompleteText(builder, id, TypeText{
-					Base: BuiltinType(PrimitiveString), ListItem: NoType,
+					Base: BuiltinString, ListItem: NoType,
 					Facets: FacetText{Enumeration: testStringLiteralTexts(values)},
 				})
 				if err != nil {
@@ -74,7 +74,7 @@ func TestLargeRawStringEnumerationRetainsDuplicateAndEmpty(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, id, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Base: BuiltinString, ListItem: NoType,
 		Facets: FacetText{Enumeration: testStringLiteralTexts(values)},
 	})
 	if err != nil {
@@ -118,7 +118,7 @@ func TestLargeRawStringEnumerationOfAnEnumerationDecidesFromBorrowedBytes(t *tes
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, base, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Base: BuiltinString, ListItem: NoType,
 		Facets: FacetText{Enumeration: testStringLiteralTexts(baseValues)},
 	})
 	if err != nil {
@@ -196,7 +196,7 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, id, TypeText{
-		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
+		Base: BuiltinBase64Binary, ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ=="}}},
 	})
 	if err != nil {
@@ -275,7 +275,7 @@ func TestBase64ListEnumerationComparesItemsByValue(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, itemID, TypeText{
-		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
+		Base: BuiltinBase64Binary, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -315,7 +315,7 @@ func TestBase64EnumerationComparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, base64ID, TypeText{
-		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
+		Base: BuiltinBase64Binary, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -325,7 +325,7 @@ func TestBase64EnumerationComparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, itemUnionID, TypeText{
-		Union: []TypeID{base64ID, builtinString},
+		Union: []TypeID{base64ID, BuiltinString},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
@@ -346,7 +346,7 @@ func TestBase64EnumerationComparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, outerID, TypeText{
-		Union: []TypeID{listID, builtinString},
+		Union: []TypeID{listID, BuiltinString},
 		Base:  NoType, ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ== Zg=="}}},
 	})
@@ -387,7 +387,7 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, baseID, TypeText{
-		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
+		Base: BuiltinBase64Binary, ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ=="}}},
 	})
 	if err != nil {
@@ -488,7 +488,7 @@ func TestBase64EmptyEnumerationAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	if completeErr := CompleteText(builder, id, TypeText{
-		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
+		Base: BuiltinBase64Binary, ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{Lexical: ""}}},
 	}); completeErr != nil {
 		t.Fatal(completeErr)
@@ -524,7 +524,7 @@ func TestBase64EnumerationFollowsUnionMemberSelection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		members := []TypeID{BuiltinType(PrimitiveBase64Binary), BuiltinType(PrimitiveString)}
+		members := []TypeID{BuiltinBase64Binary, BuiltinString}
 		if !base64First {
 			members[0], members[1] = members[1], members[0]
 		}
@@ -570,7 +570,7 @@ func TestBase64PaddingAdmissionContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := BuiltinType(PrimitiveBase64Binary)
+	id := BuiltinBase64Binary
 	for _, tc := range []struct {
 		name, lexical, canonical, message string
 		length                            uint32

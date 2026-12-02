@@ -172,7 +172,7 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 	t.Parallel()
 	fixture := notationConstraintFixture(t)
 	rt := fixture.build
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	id, found := builtinTypeID("ID")
 	if !found {
 		t.Fatal("missing builtin ID")
@@ -211,7 +211,7 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 	t.Parallel()
 	rt, idTypes := attributeUseSetIDFixture(t)
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	id, list, union := idTypes[0].id, idTypes[1].id, idTypes[2].id
 	tests := []struct {
 		name       string

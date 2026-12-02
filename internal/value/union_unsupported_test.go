@@ -12,8 +12,8 @@ func TestUnionWithoutAcceptingMemberReportsUnsupportedEntity(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	entity, _ := value.BuiltinTypeByName("ENTITY")
 	entities, _ := value.BuiltinTypeByName("ENTITIES")
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
-	boolean := value.BuiltinType(value.PrimitiveBoolean)
+	decimal := value.BuiltinDecimal
+	boolean := value.BuiltinBoolean
 	union := func(members ...value.TypeID) value.TypeID {
 		t.Helper()
 		id, err := builder.Reserve()

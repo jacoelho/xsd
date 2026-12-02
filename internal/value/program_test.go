@@ -15,7 +15,7 @@ func TestProgramReservesBuiltinsAndEvaluatesDecimalFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 		Facets: FacetText{
 			MinInclusive: BoundText{Lexical: "1.5", Present: true},
@@ -55,7 +55,7 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, item, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -77,7 +77,7 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, union, TypeText{
-		Union:    []TypeID{item, BuiltinType(PrimitiveString)},
+		Union:    []TypeID{item, BuiltinString},
 		Base:     NoType,
 		ListItem: NoType,
 		Facets:   FacetText{Patterns: []*Pattern{pattern}},
@@ -112,7 +112,7 @@ func TestProgramListEnumerationRetainsOnlyFacetComparisonState(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, item, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -152,7 +152,7 @@ func TestProgramListDoesNotTreatUnicodeBytesAsWhitespace(t *testing.T) {
 	}
 	err = CompleteText(b, item, TypeText{
 		Facets:   FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -186,7 +186,7 @@ func TestProgramDoesNotMaterializeUnrequestedProjections(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -212,7 +212,7 @@ func TestProgramEqualRequiresExplicitIdentityProjection(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(stringBuilder, stringID, TypeText{
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -223,7 +223,7 @@ func TestProgramEqualRequiresExplicitIdentityProjection(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(stringBuilder, decimalID, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -276,9 +276,9 @@ func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
 		}
 		return id
 	}
-	stringType := complete(TypeText{Base: BuiltinType(PrimitiveString), ListItem: NoType})
+	stringType := complete(TypeText{Base: BuiltinString, ListItem: NoType})
 	stringList := complete(TypeText{Base: NoType, ListItem: stringType})
-	decimalList := complete(TypeText{Base: NoType, ListItem: BuiltinType(PrimitiveDecimal)})
+	decimalList := complete(TypeText{Base: NoType, ListItem: BuiltinDecimal})
 	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
@@ -332,7 +332,7 @@ func TestProgramCompilesForwardBaseFacetsBeforeDerived(t *testing.T) {
 		t.Fatalf("reserved IDs = %d, %d", derivedID, baseID)
 	}
 	if err := CompleteText(b, baseID, TypeText{
-		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
+		Base: BuiltinDecimal, ListItem: NoType,
 		Facets: FacetText{MinInclusive: BoundText{Lexical: "10", Present: true}},
 	}); err != nil {
 		t.Fatal(err)
@@ -372,7 +372,7 @@ func TestBuilderMaxDepthBoundsDependencyDepthAtComplete(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: test.maxDepth})
-			inner, err := unionOf(t, b, BuiltinType(PrimitiveString))
+			inner, err := unionOf(t, b, BuiltinString)
 			if err != nil {
 				t.Fatalf("Complete() of a union of xs:string = %v, want nil", err)
 			}
@@ -383,7 +383,7 @@ func TestBuilderMaxDepthBoundsDependencyDepthAtComplete(t *testing.T) {
 			valid := []TypeID{inner}
 			if test.outer == nil {
 				valid = append(valid, outer)
-			} else if err = CompleteText(b, outer, TypeText{Base: BuiltinType(PrimitiveString), ListItem: NoType}); err != nil {
+			} else if err = CompleteText(b, outer, TypeText{Base: BuiltinString, ListItem: NoType}); err != nil {
 				t.Fatal(err)
 			}
 			p, err := SealAll(b)
@@ -409,7 +409,7 @@ func TestProgramEvaluationWorkLimitCountsUnionAttempts(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Union:    []TypeID{BuiltinType(PrimitiveDecimal), BuiltinType(PrimitiveString)},
+		Union:    []TypeID{BuiltinDecimal, BuiltinString},
 		Base:     NoType,
 		ListItem: NoType,
 	})
@@ -437,7 +437,7 @@ func TestProgramBoundsTypeCountAndLiteralStorage(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", reserveErr25)
 	}
 	if err := CompleteText(b, fixtureType25, TypeText{
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 		Facets:   FacetText{Enumeration: emptyLiterals},
 	}); !errors.Is(err, ErrLimit) {
@@ -467,7 +467,7 @@ func TestProgramQNameLengthFacetIsAlwaysSatisfied(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base:     BuiltinType(PrimitiveQName),
+		Base:     BuiltinQName,
 		ListItem: NoType,
 		Facets:   FacetText{Length: CardinalityFacet{Value: 1, Present: true}},
 	})
@@ -491,7 +491,7 @@ func TestProgramQNameLengthFacetIsAlwaysSatisfied(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", reserveErr)
 	}
 	if err := CompleteText(b, reservedID, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 		Facets:   FacetText{Length: CardinalityFacet{Value: 1, Present: true}},
 	}); err == nil {
@@ -510,7 +510,7 @@ func TestProgramAcceptsCompiledXSDRegexPattern(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 		Facets: FacetText{
 			Patterns: []*Pattern{pattern},
@@ -546,7 +546,7 @@ func TestProgramQNameAndNotationResolver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = CompleteText(b, qname, TypeText{Base: BuiltinType(PrimitiveQName), ListItem: NoType})
+	err = CompleteText(b, qname, TypeText{Base: BuiltinQName, ListItem: NoType})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +554,7 @@ func TestProgramQNameAndNotationResolver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = CompleteText(b, notation, TypeText{Base: BuiltinType(PrimitiveNotation), ListItem: NoType})
+	err = CompleteText(b, notation, TypeText{Base: BuiltinNotation, ListItem: NoType})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -579,7 +579,7 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, notation, TypeText{
-		Base: BuiltinType(PrimitiveNotation), ListItem: NoType,
+		Base: BuiltinNotation, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -648,7 +648,7 @@ func TestIncrementalBuilderValidatesCompletedTypesBeforeSeal(t *testing.T) {
 		t.Fatalf("Complete before base = %v, want ErrMetadata", err)
 	}
 	if err = CompleteText(b, base, TypeText{
-		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
+		Base: BuiltinDecimal, ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -684,7 +684,7 @@ func TestUnionPreservesEarlierUnsupportedMemberError(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Union: []TypeID{entity, BuiltinType(PrimitiveDecimal)},
+		Union: []TypeID{entity, BuiltinDecimal},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {

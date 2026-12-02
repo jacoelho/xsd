@@ -56,7 +56,7 @@ func decimalTotalDigitsProgram(t *testing.T, totalDigits uint32) (*Program, Type
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(builder, id, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 		Facets: FacetText{TotalDigits: CardinalityFacet{
 			Value:   totalDigits,

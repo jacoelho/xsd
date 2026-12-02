@@ -14,7 +14,7 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, booleanID, typeText{
-		Base:     value.BuiltinType(value.PrimitiveBoolean),
+		Base:     value.BuiltinBoolean,
 		ListItem: value.NoType,
 	})
 	if err != nil {
@@ -26,7 +26,7 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	}
 	err = completeText(builder, stringID, typeText{
 		Facets:   facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
-		Base:     value.BuiltinType(value.PrimitiveString),
+		Base:     value.BuiltinString,
 		ListItem: value.NoType,
 	})
 	if err != nil {
@@ -75,11 +75,11 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 		first       typeText
 	}{
 		{name: "Enumeration", input: "waiting", first: typeText{
-			Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+			Base: value.BuiltinString, ListItem: value.NoType,
 			Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Enumeration: []literalText{{Lexical: "ready"}}},
 		}},
 		{name: "Pattern", input: "other", first: typeText{
-			Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+			Base: value.BuiltinString, ListItem: value.NoType,
 			Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: []*value.Pattern{pattern}},
 		}},
 		{name: "IntegerBound", input: "9", first: typeText{
@@ -106,7 +106,7 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 			if completeErr := completeText(builder, firstID, fixture.first); completeErr != nil {
 				b.Fatal(completeErr)
 			}
-			stringID := value.BuiltinType(value.PrimitiveString)
+			stringID := value.BuiltinString
 			unionID, reserveErr := builder.Reserve()
 			if reserveErr != nil {
 				b.Fatal(reserveErr)

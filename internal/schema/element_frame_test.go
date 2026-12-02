@@ -13,7 +13,7 @@ func TestElementFrameUsesEffectiveTypeAndDeclarationConstraint(t *testing.T) {
 	if err != nil {
 		t.Fatalf("value.Builder.SealKeeping() error = %v", err)
 	}
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	integerID, ok := builtinTypeID("integer")
 	if !ok {
 		t.Fatal("missing builtin integer type")
@@ -79,7 +79,7 @@ func TestSchemaReadsRejectInvalidSimpleContent(t *testing.T) {
 	if sealErr != nil {
 		t.Fatal(sealErr)
 	}
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	rt := &Schema{program: schemaProgram{
 		Value:                 program,
 		SimpleTypeUnavailable: make([]bool, value.BuiltinTypeCount),

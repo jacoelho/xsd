@@ -42,7 +42,7 @@ func TestBuilderChargesABoundItsDocumentedWeight(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		return CompleteText(b, id, decimalRestriction(BuiltinType(PrimitiveDecimal), FacetText{MinInclusive: decimalBound("7")}))
+		return CompleteText(b, id, decimalRestriction(BuiltinDecimal, FacetText{MinInclusive: decimalBound("7")}))
 	}
 	if err := complete(charge - 1); !errors.Is(err, ErrStorageLimit) {
 		t.Fatalf("one bound under %d bytes: error = %v, want ErrStorageLimit", charge, err)
@@ -72,7 +72,7 @@ func TestBuilderChargesAPatternReferenceItsDocumentedWeight(t *testing.T) {
 			return err
 		}
 		return b.Complete(id, TypeSpec{
-			Base: BuiltinType(PrimitiveString), ListItem: NoType,
+			Base: BuiltinString, ListItem: NoType,
 			Facets: FacetSpec{Patterns: []*Pattern{pattern}},
 		})
 	}

@@ -115,7 +115,7 @@ func TestBuilderTruncateMovesTheKeptTypeToTheFirstRemovedID(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	spec := minimalBuilderTypeSpec()
-	spec.Base = BuiltinType(PrimitiveBoolean)
+	spec.Base = BuiltinBoolean
 	if err := CompleteText(builder, keep, spec); err != nil {
 		t.Fatalf("Complete(%d) error = %v", keep, err)
 	}

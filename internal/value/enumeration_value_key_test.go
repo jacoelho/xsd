@@ -169,7 +169,7 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 		}},
 		{name: "union", specs: func(*testing.T) []TypeText {
 			return []TypeText{{
-				Union: []TypeID{dateTime, decimal, builtinString},
+				Union: []TypeID{dateTime, decimal, BuiltinString},
 				Base:  NoType, ListItem: NoType,
 			}}
 		}, filler: func(i int) string { return fmt.Sprintf("s%d", i) }, pairs: []valueSpacePair{

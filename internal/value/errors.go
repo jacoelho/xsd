@@ -248,20 +248,20 @@ func diagnosticTypeName(program *Program, id TypeID) string {
 		t = next
 	}
 	// A base-less atomic type names its lexical family.
-	builtin := BuiltinType(t.primitive)
+	builtin := primitiveType(t.primitive)
 	switch t.builtin {
 	case builtinIntegerLexical:
-		builtin = builtinInteger
+		builtin = BuiltinInteger
 	case builtinNameLexical:
-		builtin = builtinName
+		builtin = BuiltinName
 	case builtinNCNameLexical:
-		builtin = builtinNCName
+		builtin = BuiltinNCName
 	case builtinNMTOKENLexical:
-		builtin = builtinNMTOKEN
+		builtin = BuiltinNMTOKEN
 	case builtinLanguageLexical:
-		builtin = builtinLanguage
+		builtin = BuiltinLanguage
 	case builtinEntity:
-		builtin = builtinENTITY
+		builtin = BuiltinENTITY
 	case builtinNoLexical:
 	}
 	name, _ := BuiltinTypeName(builtin)

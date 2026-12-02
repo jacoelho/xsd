@@ -138,7 +138,7 @@ func BenchmarkAuditStringEnumerationCompile(b *testing.B) {
 						b.Fatalf("Reserve() error = %v", reserveErr)
 					}
 					if err := completeText(builder, reservedID, typeText{
-						Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+						Base: value.BuiltinString, ListItem: value.NoType,
 						Facets: facetText{Enumeration: literals},
 					}); err != nil {
 						b.Fatal(err)
@@ -161,7 +161,7 @@ func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*valu
 		tb.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, id, typeText{
-		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Base: value.BuiltinString, ListItem: value.NoType,
 		Facets: facetText{Enumeration: auditStringLiteralTexts(values)},
 	})
 	if err != nil {
@@ -188,7 +188,7 @@ func auditBase64EnumerationProgram(tb testing.TB, payloadSize, groupSize int) (*
 		tb.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, id, typeText{
-		Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
+		Base: value.BuiltinBase64Binary, ListItem: value.NoType,
 		Facets: facetText{Enumeration: literals},
 	})
 	if err != nil {

@@ -16,11 +16,11 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 		collapse bool
 		replace  bool
 	}{
-		{name: "decimal", members: []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), value.BuiltinType(value.PrimitiveString)}, lexical: " 7 "},
-		{name: "string", members: []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), value.BuiltinType(value.PrimitiveString)}, lexical: "  x  "},
-		{name: "collapse-pattern", members: []value.TypeID{value.BuiltinType(value.PrimitiveString), value.BuiltinType(value.PrimitiveString)}, lexical: "a   b", pattern: `\S+ \S+`, collapse: true},
-		{name: "pattern-rejection", members: []value.TypeID{value.BuiltinType(value.PrimitiveString), value.BuiltinType(value.PrimitiveString)}, lexical: "a  b", pattern: `\S+\s{2}\S+`, collapse: true},
-		{name: "replace-pattern", members: []value.TypeID{value.BuiltinType(value.PrimitiveString), value.BuiltinType(value.PrimitiveString)}, lexical: "hello\nworld", pattern: `[a-z ]+`, replace: true},
+		{name: "decimal", members: []value.TypeID{value.BuiltinDecimal, value.BuiltinString}, lexical: " 7 "},
+		{name: "string", members: []value.TypeID{value.BuiltinDecimal, value.BuiltinString}, lexical: "  x  "},
+		{name: "collapse-pattern", members: []value.TypeID{value.BuiltinString, value.BuiltinString}, lexical: "a   b", pattern: `\S+ \S+`, collapse: true},
+		{name: "pattern-rejection", members: []value.TypeID{value.BuiltinString, value.BuiltinString}, lexical: "a  b", pattern: `\S+\s{2}\S+`, collapse: true},
+		{name: "replace-pattern", members: []value.TypeID{value.BuiltinString, value.BuiltinString}, lexical: "hello\nworld", pattern: `[a-z ]+`, replace: true},
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
@@ -36,12 +36,12 @@ func BenchmarkProgramUnionWhitespace(b *testing.B) {
 				}
 				err = completeText(builder, collapsed, typeText{
 					Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: whitespace, Present: true}},
-					Base:   value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+					Base:   value.BuiltinString, ListItem: value.NoType,
 				})
 				if err != nil {
 					b.Fatal(err)
 				}
-				members = []value.TypeID{collapsed, value.BuiltinType(value.PrimitiveString)}
+				members = []value.TypeID{collapsed, value.BuiltinString}
 			}
 			var facets facetText
 			if test.pattern != "" {

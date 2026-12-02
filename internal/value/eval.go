@@ -401,7 +401,7 @@ func restatesExclusiveBound(side sideBounds, literal *atomicValue) bool {
 // validateBorrowedBytes admits raw bytes and retains the accumulated work when
 // an unsupported raw shape falls through to normalized evaluation.
 func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Resolver, needs Needs, scratch *Scratch, budget *evaluationBudget) (Value, error) {
-	if needs == 0 && (id == AnySimpleTypeID || id == builtinString) {
+	if needs == 0 && (id == AnySimpleTypeID || id == BuiltinString) {
 		if err := budget.charge(lexicalLength(len(lexical))); err != nil {
 			return Value{}, err
 		}

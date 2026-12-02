@@ -25,7 +25,7 @@ func patternItemType(t *testing.T, builder *value.Builder) value.TypeID {
 		t.Fatal(err)
 	}
 	if err := value.CompleteText(builder, id, value.TypeText{
-		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Base: value.BuiltinString, ListItem: value.NoType,
 		Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}, Patterns: []*value.Pattern{pattern}},
 	}); err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestBuilderAdmitBoundChargesAggregatePatternAccount(t *testing.T) {
 			t.Fatal(reserveErr)
 		}
 		if completeErr := builder.Complete(base, value.TypeSpec{
-			Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+			Base: value.BuiltinDecimal, ListItem: value.NoType,
 			Facets: value.FacetSpec{Patterns: []*value.Pattern{pattern}},
 		}); completeErr != nil {
 			t.Fatal(completeErr)

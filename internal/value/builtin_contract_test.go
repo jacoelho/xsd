@@ -137,7 +137,7 @@ func TestForwardBaseRetainsFacets(t *testing.T) {
 		t.Fatal(reserveErr)
 	}
 	if err := value.CompleteText(builder, base, value.TypeText{
-		Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+		Base: value.BuiltinDecimal, ListItem: value.NoType,
 		Facets: value.FacetText{MinInclusive: value.BoundText{Lexical: "10", Present: true}},
 	}); err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestValueEqualityUsesValueSpace(t *testing.T) {
 func TestBuiltinEntityUnionFallback(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	entity, _ := value.BuiltinTypeByName("ENTITY")
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	id, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)

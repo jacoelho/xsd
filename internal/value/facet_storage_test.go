@@ -34,7 +34,7 @@ func completeNext(t *testing.T, b *Builder, spec TypeText) (TypeID, error) {
 func unionOf(members int) TypeText {
 	union := make([]TypeID, members)
 	for i := range union {
-		union[i] = BuiltinType([]PrimitiveKind{PrimitiveDecimal, PrimitiveString}[i%2])
+		union[i] = []TypeID{BuiltinDecimal, BuiltinString}[i%2]
 	}
 	return TypeText{Base: NoType, ListItem: NoType, Union: union}
 }
@@ -116,7 +116,7 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 		}
 		return id
 	}
-	base := check(completeNext(t, b, decimalRestriction(BuiltinType(PrimitiveDecimal), FacetText{})))
+	base := check(completeNext(t, b, decimalRestriction(BuiltinDecimal, FacetText{})))
 	for i := range 200 {
 		base = check(completeNext(t, b, decimalRestriction(base, FacetText{MinInclusive: decimalBound(strconv.Itoa(i))})))
 	}
@@ -161,7 +161,7 @@ func TestBuilderChargesRetainedBoundsAndEnumerationLiterals(t *testing.T) {
 		}
 		return out
 	}
-	decimal, text := BuiltinType(PrimitiveDecimal), BuiltinType(PrimitiveString)
+	decimal, text := BuiltinDecimal, BuiltinString
 	tests := []struct {
 		name string
 		spec TypeText
@@ -208,7 +208,7 @@ func TestBuilderLeavesASlotOverStorageBudgetUnchargedAndReusable(t *testing.T) {
 	}
 	group := FacetText{Patterns: []*Pattern{pattern}}
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 1 << 30})
-	base := BuiltinType(PrimitiveDecimal)
+	base := BuiltinDecimal
 	for range 40 {
 		if base, err = completeNext(t, b, decimalRestriction(base, group)); err != nil {
 			t.Fatal(err)
@@ -233,7 +233,7 @@ func TestBuilderLeavesASlotOverStorageBudgetUnchargedAndReusable(t *testing.T) {
 	if b.storageUsed != before {
 		t.Fatalf("storageUsed = %d after failed Complete, want %d", b.storageUsed, before)
 	}
-	small := decimalRestriction(BuiltinType(PrimitiveDecimal), FacetText{})
+	small := decimalRestriction(BuiltinDecimal, FacetText{})
 	if err := CompleteText(b, id, small); err != nil {
 		t.Fatalf("small type after rejection = %v", err)
 	}
@@ -247,8 +247,8 @@ func TestRestrictionChainStorageIsLinearInDepth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builtin := func(primitive PrimitiveKind) func(*testing.T, *Builder) TypeID {
-		return func(*testing.T, *Builder) TypeID { return BuiltinType(primitive) }
+	builtin := func(id TypeID) func(*testing.T, *Builder) TypeID {
+		return func(*testing.T, *Builder) TypeID { return id }
 	}
 	wideUnion := func(t *testing.T, b *Builder) TypeID {
 		t.Helper()
@@ -263,13 +263,13 @@ func TestRestrictionChainStorageIsLinearInDepth(t *testing.T) {
 		base   func(*testing.T, *Builder) TypeID
 		facets func(step int) FacetText
 	}{
-		{"decimal minInclusive", builtin(PrimitiveDecimal), func(step int) FacetText {
+		{"decimal minInclusive", builtin(BuiltinDecimal), func(step int) FacetText {
 			return FacetText{MinInclusive: decimalBound(strconv.Itoa(step))}
 		}},
-		{"time minInclusive", builtin(primitiveTime), func(step int) FacetText {
+		{"time minInclusive", builtin(BuiltinTime), func(step int) FacetText {
 			return FacetText{MinInclusive: decimalBound(fmt.Sprintf("00:%02d:%02dZ", step/60, step%60))}
 		}},
-		{"string pattern", builtin(PrimitiveString), func(int) FacetText {
+		{"string pattern", builtin(BuiltinString), func(int) FacetText {
 			return FacetText{Patterns: []*Pattern{pattern}}
 		}},
 		{"pattern over a union of 1000 members", wideUnion, func(int) FacetText {

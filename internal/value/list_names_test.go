@@ -62,7 +62,7 @@ func TestListOfNamesAllocatesEachNamespaceOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: BuiltinType(PrimitiveQName)}); err != nil {
+			if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: BuiltinQName}); err != nil {
 				t.Fatal(err)
 			}
 			var literal EnumerationLiteral
@@ -131,7 +131,7 @@ func TestListOfNamesWritesARepeatedNamespaceByNumber(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: BuiltinType(PrimitiveQName)}); err != nil {
+	if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: BuiltinQName}); err != nil {
 		t.Fatal(err)
 	}
 	program, err := SealAll(builder)
@@ -183,7 +183,7 @@ func TestListsOfNamesAreEqualExactlyWhenTheirItemsAre(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: BuiltinType(PrimitiveQName)}); err != nil {
+	if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: BuiltinQName}); err != nil {
 		t.Fatal(err)
 	}
 	enumerated := make([]TypeID, len(lists))

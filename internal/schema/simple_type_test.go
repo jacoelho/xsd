@@ -18,7 +18,7 @@ func TestMissingSimpleType(t *testing.T) {
 		t.Fatalf("missingSimpleType().decl = %+v", got.decl)
 	}
 	if got.spec.Facets.Whitespace != (value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}) ||
-		got.spec.Base != value.BuiltinType(value.PrimitiveString) || got.spec.ListItem != value.NoType {
+		got.spec.Base != value.BuiltinString || got.spec.ListItem != value.NoType {
 		t.Fatalf("missingSimpleType().spec = %+v", got.spec)
 	}
 	if missingSimpleTypeLocalName != "missing" {

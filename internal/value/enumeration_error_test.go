@@ -22,7 +22,7 @@ func TestEnumerationDiagnostic(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name      string
-		primitive value.PrimitiveKind
+		primitive value.TypeID
 		token     bool
 		literals  []string
 		input     string
@@ -33,9 +33,9 @@ func TestEnumerationDiagnostic(t *testing.T) {
 		{name: "empty input", literals: []string{"ok"}, want: `value "" is not one of ["ok"]`},
 		{name: "empty literal", literals: []string{""}, input: "bad", want: `value "bad" is not one of [""]`},
 		{name: "escaping", literals: []string{"a\"\\\t"}, input: "b\"\\\n", want: `value "b\"\\\n" is not one of ["a\"\\\t"]`},
-		{name: "numeric lexical input", primitive: value.PrimitiveDecimal, literals: []string{"1"}, input: "+02.00", want: `value "+02.00" is not one of ["1.0"]`},
+		{name: "numeric lexical input", primitive: value.BuiltinDecimal, literals: []string{"1"}, input: "+02.00", want: `value "+02.00" is not one of ["1.0"]`},
 		{name: "list", list: true, literals: []string{"1 2"}, input: "1 3", want: `value "1 3" is not one of ["1 2"]`},
-		{name: "QName", primitive: value.PrimitiveQName, literals: []string{"p:a"}, input: "p:b", want: `value "p:b" is not one of ["{urn:test}a"]`},
+		{name: "QName", primitive: value.BuiltinQName, literals: []string{"p:a"}, input: "p:b", want: `value "p:b" is not one of ["{urn:test}a"]`},
 		{name: "at byte limit", literals: []string{"ok"}, input: strings.Repeat("a", 128), want: `value "` + strings.Repeat("a", 128) + `" is not one of ["ok"]`},
 		{name: "UTF-8 cutoff", literals: []string{"ok"}, input: strings.Repeat("a", 127) + "éx", want: `value "` + strings.Repeat("a", 127) + `"... is not one of ["ok"]`},
 		{name: "long literal", literals: []string{strings.Repeat("z", 129)}, input: "bad", want: `value "bad" is not one of ["` + strings.Repeat("z", 128) + `"...]`},
@@ -53,10 +53,10 @@ func TestEnumerationDiagnostic(t *testing.T) {
 			spec := atomicFacetType(test.primitive, value.FacetText{})
 			switch {
 			case test.list:
-				spec = value.TypeText{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString)}
+				spec = value.TypeText{Base: value.NoType, ListItem: value.BuiltinString}
 			case test.token:
 				spec = value.TypeText{Base: tokenType, ListItem: value.NoType}
-			case test.primitive == value.PrimitiveString:
+			case test.primitive == value.BuiltinString:
 				spec.Facets.Whitespace = value.WhitespaceFacet{}
 			}
 			for _, literal := range test.literals {
@@ -85,7 +85,7 @@ func TestEnumerationDiagnostic(t *testing.T) {
 }
 
 func TestEnumerationDiagnosticOwnsBorrowedInput(t *testing.T) {
-	spec := atomicFacetType(value.PrimitiveString, value.FacetText{Enumeration: []value.LiteralText{{Lexical: "ok"}}})
+	spec := atomicFacetType(value.BuiltinString, value.FacetText{Enumeration: []value.LiteralText{{Lexical: "ok"}}})
 	spec.Facets.Whitespace = value.WhitespaceFacet{}
 	program, id := enumerationDiagnosticProgram(t, spec)
 	raw := []byte("bad")

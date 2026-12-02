@@ -20,7 +20,7 @@ func BenchmarkProgramDecimalBound(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, id, typeText{
-		Base:     value.BuiltinType(value.PrimitiveDecimal),
+		Base:     value.BuiltinDecimal,
 		ListItem: value.NoType,
 		Facets: facetText{
 			MinInclusive: boundText{Lexical: "1.5", Present: true},
@@ -44,7 +44,7 @@ func BenchmarkProgramList(b *testing.B) {
 	}
 	err = completeText(builder, item, typeText{
 		Facets:   facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
-		Base:     value.BuiltinType(value.PrimitiveString),
+		Base:     value.BuiltinString,
 		ListItem: value.NoType,
 	})
 	if err != nil {
@@ -76,7 +76,7 @@ func BenchmarkProgramUnion(b *testing.B) {
 	}
 	err = completeText(builder, stringID, typeText{
 		Facets:   facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
-		Base:     value.BuiltinType(value.PrimitiveString),
+		Base:     value.BuiltinString,
 		ListItem: value.NoType,
 	})
 	if err != nil {
@@ -87,7 +87,7 @@ func BenchmarkProgramUnion(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, decimalID, typeText{
-		Base:     value.BuiltinType(value.PrimitiveDecimal),
+		Base:     value.BuiltinDecimal,
 		ListItem: value.NoType,
 	})
 	if err != nil {
@@ -120,7 +120,7 @@ func benchmarkProgramPrimitive(b *testing.B) (*value.Program, value.TypeID) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, id, typeText{
-		Base:     value.BuiltinType(value.PrimitiveString),
+		Base:     value.BuiltinString,
 		ListItem: value.NoType,
 	})
 	if err != nil {
@@ -145,30 +145,30 @@ func benchmarkProgramValidate(b *testing.B, p *value.Program, id value.TypeID, l
 
 // BenchmarkFacetPolicyRejectedAdmission measures four independent failed completions per operation.
 func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
-	atomic := func(primitive value.PrimitiveKind, facets facetText) typeText {
+	atomic := func(primitive value.TypeID, facets facetText) typeText {
 		facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}
-		return typeText{Base: value.BuiltinType(primitive), ListItem: value.NoType, Facets: facets}
+		return typeText{Base: primitive, ListItem: value.NoType, Facets: facets}
 	}
 	cases := []struct {
 		spec    typeText
 		message string
 	}{
 		{
-			spec:    atomic(value.PrimitiveDecimal, facetText{Length: value.CardinalityFacet{Value: 1, Present: true}}),
+			spec:    atomic(value.BuiltinDecimal, facetText{Length: value.CardinalityFacet{Value: 1, Present: true}}),
 			message: "length facets require a length-capable type",
 		},
 		{
-			spec:    atomic(value.PrimitiveString, facetText{MinInclusive: boundText{Lexical: "x", Present: true}}),
+			spec:    atomic(value.BuiltinString, facetText{MinInclusive: boundText{Lexical: "x", Present: true}}),
 			message: "ordered facets require an ordered atomic type",
 		},
 		{
-			spec:    atomic(value.PrimitiveString, facetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}),
+			spec:    atomic(value.BuiltinString, facetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}),
 			message: "digit facets require atomic decimal type",
 		},
 		{
 			spec: typeText{
 				Base: value.NoType, ListItem: value.NoType,
-				Union:  []value.TypeID{value.BuiltinType(value.PrimitiveString)},
+				Union:  []value.TypeID{value.BuiltinString},
 				Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
 			},
 			message: "facet is not allowed for simple type",
@@ -203,14 +203,14 @@ type floatPolicyFixture struct {
 	rows    []floatPolicyRow
 }
 
-func floatPolicyFiniteRows(kind value.PrimitiveKind) []floatPolicyRow {
-	id := value.BuiltinType(kind)
+func floatPolicyFiniteRows(kind value.TypeID) []floatPolicyRow {
+	id := kind
 	rows := []floatPolicyRow{
 		{input: "1", canonical: "1.0E0"}, {input: "1.5", canonical: "1.5E0"},
 		{input: "0.1", canonical: "1.0E-1"}, {input: "-0.25", canonical: "-2.5E-1"},
 		{input: "1e-45", canonical: "1.0E-45"}, {input: "3.4028235e38", canonical: "3.4028235E38"},
 	}
-	if kind == value.PrimitiveDouble {
+	if kind == value.BuiltinDouble {
 		rows[4].input, rows[4].canonical = "5e-324", "5.0E-324"
 		rows[5].input, rows[5].canonical = "1.7976931348623157e308", "1.7976931348623157E308"
 	}
@@ -220,11 +220,11 @@ func floatPolicyFiniteRows(kind value.PrimitiveKind) []floatPolicyRow {
 	return rows
 }
 
-func floatPolicyIdentityRows(kind value.PrimitiveKind) []floatPolicyRow {
+func floatPolicyIdentityRows(kind value.TypeID) []floatPolicyRow {
 	finite := floatPolicyFiniteRows(kind)
 	rows := []floatPolicyRow{finite[5], finite[4]}
 	prefix, overflow, underflow := "\x03\x1e", "1e39", "1e-50"
-	if kind == value.PrimitiveDouble {
+	if kind == value.BuiltinDouble {
 		prefix, overflow, underflow = "\x04\x1e", "1e9999", "1e-9999"
 	}
 	for _, row := range []floatPolicyRow{
@@ -265,9 +265,9 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 	var fixtures []floatPolicyFixture
 	for _, entry := range []struct {
 		name string
-		kind value.PrimitiveKind
+		kind value.TypeID
 	}{
-		{"Float32", value.PrimitiveFloat}, {"Float64", value.PrimitiveDouble},
+		{"Float32", value.BuiltinFloat}, {"Float64", value.BuiltinDouble},
 	} {
 		fixtures = append(fixtures, floatPolicyFixture{entry.name + "Canonical", program, value.NeedCanonical, floatPolicyFiniteRows(entry.kind)})
 		fixtures = append(fixtures, floatPolicyFixture{entry.name + "Identity", program, value.NeedIdentity, floatPolicyIdentityRows(entry.kind)})
@@ -284,17 +284,17 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	decimal := completeFloatPolicyType(tb, builder, typeText{
-		Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+		Base: value.BuiltinDecimal, ListItem: value.NoType,
 		Facets: facetText{MinInclusive: boundText{Lexical: "2", Present: true}},
 	})
 	var lists, unions []floatPolicyRow
 	for _, entry := range []struct {
-		kind   value.PrimitiveKind
+		kind   value.TypeID
 		prefix string
 	}{
-		{value.PrimitiveFloat, "\x03\x1e"}, {value.PrimitiveDouble, "\x04\x1e"},
+		{value.BuiltinFloat, "\x03\x1e"}, {value.BuiltinDouble, "\x04\x1e"},
 	} {
-		item := value.BuiltinType(entry.kind)
+		item := entry.kind
 		list := completeFloatPolicyType(tb, builder, typeText{Base: value.NoType, ListItem: item})
 		union := completeFloatPolicyType(tb, builder, typeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{decimal, item}})
 		lists = append(lists, floatPolicyRow{id: list, input: "1 1.5", canonical: "1.0E0 1.5E0", identity: value.ListIdentityKey([]string{entry.prefix + "1.0E0", entry.prefix + "1.5E0"})})
@@ -395,9 +395,9 @@ type admittedOrderedFixture struct {
 	rows    [6]admittedOrderedRow
 }
 
-func admittedOrderedSpec(primitive value.PrimitiveKind, base value.TypeID, facets facetText) typeText {
+func admittedOrderedSpec(primitive value.TypeID, base value.TypeID, facets facetText) typeText {
 	if base == value.NoType {
-		base = value.BuiltinType(primitive)
+		base = primitive
 	}
 	return typeText{Base: base, ListItem: value.NoType, Facets: facets}
 }
@@ -440,14 +440,14 @@ func admittedOrderedFixtures(tb testing.TB) [4]admittedOrderedFixture {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	inclusive := admittedOrderedFacet(value.FacetMinInclusive, "1.5", false)
 	inclusive.MaxInclusive = admittedOrderedFacet(value.FacetMaxInclusive, "2.5", false).MaxInclusive
-	inc := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDecimal, value.NoType, inclusive))
+	inc := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDecimal, value.NoType, inclusive))
 	exclusive := admittedOrderedFacet(value.FacetMinExclusive, "1.5", false)
 	exclusive.MaxExclusive = admittedOrderedFacet(value.FacetMaxExclusive, "2.5", false).MaxExclusive
-	exc := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDecimal, value.NoType, exclusive))
-	timeLower := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDateTime, value.NoType, admittedOrderedFacet(value.FacetMinInclusive, "2000-01-01T12:00:00Z", false)))
-	timeUpper := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDateTime, value.NoType, admittedOrderedFacet(value.FacetMaxInclusive, "2000-01-01T12:00:00Z", false)))
-	durationLower := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDuration, value.NoType, admittedOrderedFacet(value.FacetMinInclusive, "P365D", false)))
-	durationUpper := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDuration, value.NoType, admittedOrderedFacet(value.FacetMaxInclusive, "P365D", false)))
+	exc := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDecimal, value.NoType, exclusive))
+	timeLower := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDateTime, value.NoType, admittedOrderedFacet(value.FacetMinInclusive, "2000-01-01T12:00:00Z", false)))
+	timeUpper := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDateTime, value.NoType, admittedOrderedFacet(value.FacetMaxInclusive, "2000-01-01T12:00:00Z", false)))
+	durationLower := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDuration, value.NoType, admittedOrderedFacet(value.FacetMinInclusive, "P365D", false)))
+	durationUpper := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDuration, value.NoType, admittedOrderedFacet(value.FacetMaxInclusive, "P365D", false)))
 	program, err := sealAll(builder)
 	if err != nil {
 		tb.Fatal(err)
@@ -572,16 +572,16 @@ func buildAdmittedOrderedBatch(tb testing.TB, widening bool) ([4]*value.Program,
 			changed, message = "0", wideningMessages[i]
 		}
 		builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-		base := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDecimal, value.NoType, admittedOrderedFacet(flag, older, false)))
-		fixed := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDecimal, base, admittedOrderedFacet(flag, middle, true)))
-		omitted := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.PrimitiveDecimal, fixed, facetText{}))
+		base := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDecimal, value.NoType, admittedOrderedFacet(flag, older, false)))
+		fixed := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDecimal, base, admittedOrderedFacet(flag, middle, true)))
+		omitted := completeAdmittedOrdered(tb, builder, admittedOrderedSpec(value.BuiltinDecimal, fixed, facetText{}))
 		leaf, err := builder.Reserve()
 		if err != nil {
 			tb.Fatal(err)
 		}
-		err = completeText(builder, leaf, admittedOrderedSpec(value.PrimitiveDecimal, omitted, admittedOrderedFacet(flag, changed, false)))
+		err = completeText(builder, leaf, admittedOrderedSpec(value.BuiltinDecimal, omitted, admittedOrderedFacet(flag, changed, false)))
 		checkAdmittedOrderedCompletionError(tb, err, message)
-		if retryErr := completeText(builder, leaf, admittedOrderedSpec(value.PrimitiveDecimal, omitted, admittedOrderedFacet(flag, equivalent, false))); retryErr != nil {
+		if retryErr := completeText(builder, leaf, admittedOrderedSpec(value.BuiltinDecimal, omitted, admittedOrderedFacet(flag, equivalent, false))); retryErr != nil {
 			tb.Fatal(retryErr)
 		}
 		program, err := sealAll(builder)
