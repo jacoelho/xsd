@@ -40,6 +40,8 @@ func Check[T byteText](text T) (int, error) {
 
 // Parse validates text as an RFC 2396 URI reference, as amended by RFC 2732,
 // after XLink escaping, and returns its immutable reference representation.
+// It reads text as it is, white space included, which XLink escaping encodes:
+// collapsing the white space of an anyURI literal is the caller's.
 func Parse(text string) (Reference, error) {
 	s, l, err := analyze(text)
 	if err != nil {

@@ -99,7 +99,10 @@ func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []
 // normalizeSchemaAttribute returns the attribute schema admission reads, or
 // false for one it does not: a namespace declaration, which belongs to the
 // namespace frame of xmlstream.Reader.Start, and an attribute of a namespace
-// other than the XSD and XML ones, which no schema rule reads.
+// other than the XSD and XML ones, which no schema rule reads. It is the one
+// place white space is collapsed in a value whose type collapses it (I-033 in
+// docs/spec/INTERPRETATIONS.md): the unqualified attributes
+// schemaAttributeCollapses names, and xml:base, an anyURI.
 func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttribute, bool) {
 	switch name.Space {
 	case "":

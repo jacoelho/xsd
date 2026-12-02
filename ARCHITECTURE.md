@@ -440,7 +440,10 @@ Compilation reads as admitted resolved QNames, occurrences, `use` modes, a
 facet's size, whiteSpace mode, compiled pattern and fixed flag, booleans,
 forms, block and final sets, the schema defaults, a wildcard's namespace
 syntax and processContents mode, and the `schemaLocation` and `xml:base`
-references. No attribute value is parsed a second time. `##targetNamespace`
+references. No attribute value is parsed a second time, and white space is
+collapsed once, where the schema reader builds the attribute
+(`normalizeSchemaAttribute`), so `uriref` receives `xml:base` and every
+anyURI attribute collapsed. `##targetNamespace`
 stays symbolic in an admitted wildcard, because a chameleon document compiles
 once per target namespace it adopts. A compiled wildcard holds its namespace
 constraint in one of three forms (Structures §3.10.1): any, the negation of

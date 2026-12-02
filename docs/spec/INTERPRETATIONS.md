@@ -2081,6 +2081,14 @@ collapse, so ` e ` names the declaration `e`, ` +02 ` is the occurrence 2 and
 ` true ` is true, while a U+00A0 around a name or a number survives and makes
 the value invalid.
 
+An `xml:base` on an element of a schema document is such an attribute. The
+schema for schemas admits it through the lax `##other` attribute wildcard of
+`xs:openAttrs`, and imports the schema of the XML namespace, which declares
+`base` as an `anyURI`. Its value is therefore collapsed before it is read as a
+URI reference: `xml:base="  sub/&#x9;"` is the base `sub/`. Read uncollapsed,
+it would be the valid reference `%20%20sub/%09` after XLink escaping, and
+name another directory.
+
 Clause 2.3 governs the element-only content of schema documents too. The
 [Infoset](https://www.w3.org/TR/2004/REC-xml-infoset-20040204/#infoitem.character)
 has "a character information item for each data character that appears in the
@@ -2131,6 +2139,12 @@ On schema-document attributes:
   `whiteSpace` values, keeps a padded type name uncollapsed, and accepts the
   padded duplicate declarations, the padded fixed facet and a padded `xmlns`
   attribute name.
+- A padded `xml:base` is not measured. Of the four processors only libxml2
+  applies `xml:base` to a schema document
+  ([I-058](#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
+  and no corpus case holds a padded one;
+  `TestSchemaGraphXMLBaseAppliesAnyURIWhitespace` in `internal/schema` holds
+  the collapse.
 
 On schema-document content:
 
@@ -3437,7 +3451,8 @@ from the steps of
 five repairs listed here and in nothing else.
 
 `internal/uriref.Resolve` composes each `xml:base` value with the base in
-scope, and each `schemaLocation` with the base that results. Each repair is
+scope, and each `schemaLocation` with the base that results, both after
+white space is collapsed ([I-033](#i-033--whitespace-normalization)). Each repair is
 the rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986), whose
 [Appendix D.2](https://www.rfc-editor.org/rfc/rfc3986#appendix-D.2) says its
 algorithm was rewritten to "fix the following issues" of RFC 2396:
