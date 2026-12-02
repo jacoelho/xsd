@@ -479,7 +479,9 @@ Contracts `internal/validate` relies on:
   publication, so a start that falls back to `anyType` cannot fail.
 - `TypeStart.Frame` (`ElementFrameRead`): effective-type text policy, simple
   content and initial content state; the declaration, not the `xsi:type`, owns
-  default/fixed.
+  default/fixed. A complex-type start always carries a content model: a
+  published complex type without one starts no frame, and validation reports
+  the failed start as an internal invariant. A simple-type start carries none.
 - `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
   attributes needs no attribute validation: its type requires no attribute
   and supplies no default or fixed value.

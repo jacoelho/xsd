@@ -29,16 +29,6 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 	if state.model != modelID || state.state != 7 || read.Content.AllBitLen() != 130 {
 		t.Fatalf("ElementFrame().Content = %+v, want model %v state 7 bitLen 130", read.Content, modelID)
 	}
-
-	read, ok = elementFrame(publishedContentSchema(contentSchemaFixture{
-		contentModels: map[TypeID]contentModelID{typ: noContentModel},
-	}), typ, NoElement)
-	if !ok {
-		t.Fatal("ElementFrame() failed for valid complex type without content model")
-	}
-	if read.Content.ContentState().hasModel() {
-		t.Fatalf("ElementFrame(no model) = %+v, want no model", read.Content)
-	}
 }
 
 func TestContentScratchReportsBitsOutsideItsStorageAsInvalid(t *testing.T) {

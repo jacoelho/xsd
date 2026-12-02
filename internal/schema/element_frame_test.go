@@ -84,10 +84,11 @@ func TestSchemaReadsRejectInvalidSimpleContent(t *testing.T) {
 		Value:                 program,
 		SimpleTypeUnavailable: make([]bool, value.BuiltinTypeCount),
 		ComplexTypes: []complexTypeRead{
-			{contentModel: noContentModel, textType: NoSimpleType, contentKind: contentSimple},
-			{contentModel: noContentModel, textType: stringID, contentKind: contentSimple},
-			{contentModel: noContentModel, textType: stringID, contentKind: contentEmpty},
+			{textType: NoSimpleType, contentKind: contentSimple},
+			{textType: stringID, contentKind: contentSimple},
+			{textType: stringID, contentKind: contentEmpty},
 		},
+		CompiledModels: testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
 	}}
 	for _, id := range []complexTypeID{0} {
 		if info, valid := typeInfo(rt, complexRef(id)); valid {

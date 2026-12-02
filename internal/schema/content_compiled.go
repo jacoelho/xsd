@@ -571,10 +571,10 @@ func (f contentFrame) AllBitLen() int {
 	return f.allLen
 }
 
+// contentFrameForModel returns the frame that enters the content model
+// modelID. It reports false for noContentModel: every complex type validation
+// can start has a content model, so no frame of a complex type is without one.
 func (rt *Schema) contentFrameForModel(modelID contentModelID) (contentFrame, bool) {
-	if modelID == noContentModel {
-		return contentFrame{}, true
-	}
 	if !validContentModelID(modelID, len(rt.program.CompiledModels)) {
 		return contentFrame{}, false
 	}

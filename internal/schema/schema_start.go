@@ -35,7 +35,7 @@ func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo
 // effective type after any xsi:type selection. elem is the governing
 // declaration, which owns the value constraint, or NoElement when none
 // governs. It reports false, leaving start unspecified, when typ or elem is
-// not published.
+// not published, or typ is a complex type without a published content model.
 func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) bool {
 	fixed, constrained, valid := rt.program.Elements.constraintFlags(elem)
 	if !valid {
@@ -89,17 +89,12 @@ func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constraine
 	if !valid {
 		return false
 	}
-	content, valid := rt.contentFrameForModel(noContentModel)
-	if !valid {
-		return false
-	}
 	*start = TypeStart{
 		Type: typ,
 		Info: TypeInfo{Unavailable: unavailable},
 		Frame: ElementFrameRead{
 			SimpleContent: id,
 			TextContent:   ElementTextContent{kind: contentSimple, fixed: fixed, constrained: constrained},
-			Content:       content,
 		},
 		EmptyAttributesComplete: true,
 	}

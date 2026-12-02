@@ -12,11 +12,14 @@ func TestSchemaTypeInfoProjection(t *testing.T) {
 	reads, _, err := newComplexTypeReads([]complexTypeMetadata{
 		{Block: DerivationRestriction, Abstract: true},
 		{Block: DerivationRestriction},
-	}, []contentModelID{noContentModel, noContentModel}, []attributeUseSet{{}})
+	}, []contentModelID{0, 0}, []attributeUseSet{{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt := &Schema{program: schemaProgram{ComplexTypes: reads}}
+	rt := &Schema{program: schemaProgram{
+		ComplexTypes:   reads,
+		CompiledModels: testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
+	}}
 	info, ok := typeInfo(rt, complexRef(0))
 	if !ok || info != (TypeInfo{Block: DerivationRestriction, Abstract: true}) {
 		t.Fatalf("TypeInfo(abstract) = %+v, %v, want restriction block and abstract", info, ok)
@@ -58,9 +61,10 @@ func TestSchemaTypeInfoClassifiesUnavailableSimpleDependencies(t *testing.T) {
 		Value:                 program,
 		SimpleTypeUnavailable: unavailable,
 		ComplexTypes: []complexTypeRead{
-			{contentModel: noContentModel, textType: unavailableList, contentKind: contentSimple},
-			{contentModel: noContentModel, textType: missing, contentKind: contentSimple},
+			{textType: unavailableList, contentKind: contentSimple},
+			{textType: missing, contentKind: contentSimple},
 		},
+		CompiledModels: testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
 	}}
 
 	for _, id := range []TypeID{simpleRef(missing), simpleRef(unavailableList), complexRef(0)} {

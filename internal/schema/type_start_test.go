@@ -131,6 +131,37 @@ func TestTypeStartKeepsTheDeclarationConstraintUnderAnotherType(t *testing.T) {
 	}
 }
 
+func TestTypeStartRefusesAComplexTypeWithoutAContentModel(t *testing.T) {
+	t.Parallel()
+
+	withModel, withoutModel := complexRef(0), complexRef(1)
+	rt := &Schema{program: schemaProgram{
+		ComplexTypes: []complexTypeRead{
+			{contentModel: 0},
+			{contentModel: noContentModel},
+		},
+		CompiledModels: testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
+		Elements: newElementReadTable([]elementDecl{
+			{Type: withModel},
+			{Type: withoutModel},
+		}, allReachable(2)),
+	}}
+
+	var start TypeStart
+	if !rt.TypeStart(withModel, NoElement, &start) {
+		t.Fatal("TypeStart() refused a complex type with a content model")
+	}
+	if _, ok := rt.ElementStart(0, &start); !ok {
+		t.Fatal("ElementStart() refused a declaration whose complex type has a content model")
+	}
+	if rt.TypeStart(withoutModel, NoElement, &start) {
+		t.Fatal("TypeStart() started a complex type without a content model")
+	}
+	if _, ok := rt.ElementStart(1, &start); ok {
+		t.Fatal("ElementStart() started a declaration whose complex type has no content model")
+	}
+}
+
 func TestTypeStartReportsWhetherAnElementWithoutAttributesIsComplete(t *testing.T) {
 	t.Parallel()
 
