@@ -115,8 +115,8 @@ func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 			if err != nil {
 				t.Fatalf("WithXMLBase() error = %v", err)
 			}
-			if resolver := resolverBaseOf(t, got); resolver != test.want || got.fallback != test.want {
-				t.Fatalf("WithXMLBase() = resolver %q fallback %q, want %q", resolver, got.fallback, test.want)
+			if resolver, target := resolverBaseOf(t, got), builtinTargetOf(t, got); resolver != test.want || target != Key(test.want) {
+				t.Fatalf("WithXMLBase() = resolver %q built-in target %q, want %q and its key %q", resolver, target, test.want, Key(test.want))
 			}
 		})
 	}
@@ -130,11 +130,11 @@ func TestQueryOnlyXMLBaseKeepsThePathOfItsBase(t *testing.T) {
 
 	local := filepath.Join("schemas", "root.xsd")
 	for _, tc := range []struct {
-		name, source, resolver, fallback string
+		name, source, resolver, target string
 	}{
-		{name: "URI base", source: "http://a/b/c/d;p?q", resolver: "http://a/b/c/d;p?y", fallback: "http://a/b/c/d;p?y"},
-		{name: "URI base without a path", source: "http://a", resolver: "http://a?y", fallback: "http://a?y"},
-		{name: "opaque base", source: "urn:root?q", resolver: "urn:root?y", fallback: "urn:root?y"},
+		{name: "URI base", source: "http://a/b/c/d;p?q", resolver: "http://a/b/c/d;p?y", target: "http://a/b/c/d;p?y"},
+		{name: "URI base without a path", source: "http://a", resolver: "http://a?y", target: "http://a?y"},
+		{name: "opaque base", source: "urn:root?q", resolver: "urn:root?y", target: "urn:root?y"},
 		{name: "local base", source: local, resolver: local + "?y"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -143,8 +143,8 @@ func TestQueryOnlyXMLBaseKeepsThePathOfItsBase(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if resolver := resolverBaseOf(t, base); resolver != tc.resolver || base.fallback != tc.fallback {
-				t.Fatalf("WithXMLBase(?y) = resolver %q fallback %q, want %q and %q", resolver, base.fallback, tc.resolver, tc.fallback)
+			if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != tc.resolver || target != tc.target {
+				t.Fatalf("WithXMLBase(?y) = resolver %q built-in target %q, want %q and %q", resolver, target, tc.resolver, tc.target)
 			}
 		})
 	}
@@ -172,8 +172,8 @@ func TestEmptyAuthorityIsAURIBase(t *testing.T) {
 			if err != nil {
 				t.Fatalf("WithXMLBase(a.xsd) error = %v", err)
 			}
-			if resolver := resolverBaseOf(t, child); resolver != tc.want || child.fallback != tc.want {
-				t.Fatalf("resolving a.xsd = resolver %q fallback %q, want %q", resolver, child.fallback, tc.want)
+			if resolver, target := resolverBaseOf(t, child), builtinTargetOf(t, child); resolver != tc.want || target != tc.want {
+				t.Fatalf("resolving a.xsd = resolver %q built-in target %q, want %q", resolver, target, tc.want)
 			}
 			resolution, err := Bytes(tc.base, nil).ResolveFrom(base, mustURIReference(t, "a.xsd"))
 			if err != nil || resolution.Target() != tc.want {
@@ -193,8 +193,8 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if resolver := resolverBaseOf(t, base); resolver != "" || base.fallback != "" {
-			t.Fatalf("WithXMLBase() = resolver %q fallback %q, want both empty", resolver, base.fallback)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != "" || target != "" {
+			t.Fatalf("WithXMLBase() = resolver %q built-in target %q, want both empty", resolver, target)
 		}
 	})
 
@@ -206,16 +206,16 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if base.fallback != "" {
-			t.Fatalf("query-bearing local fallback = %q/true, want unavailable", base.fallback)
+		if target := builtinTargetOf(t, base); target != "" {
+			t.Fatalf("query-bearing local built-in target = %q, want unavailable", target)
 		}
 		base, err = base.WithXMLBase(mustURIReference(t, "child.xsd"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := filepath.Join("schemas", "child.xsd")
-		if resolver := resolverBaseOf(t, base); resolver != want || base.fallback != want {
-			t.Fatalf("path replacement = resolver %q fallback %q, want %q", resolver, base.fallback, want)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != want || target != want {
+			t.Fatalf("path replacement = resolver %q built-in target %q, want %q", resolver, target, want)
 		}
 	})
 
@@ -231,8 +231,8 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if resolver := resolverBaseOf(t, base); resolver != "//cdn.example/tmp/child.xsd" || base.fallback != "" {
-			t.Fatalf("network path = resolver %q fallback %q", resolver, base.fallback)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != "//cdn.example/tmp/child.xsd" || target != "" {
+			t.Fatalf("network path = resolver %q built-in target %q, want no built-in target", resolver, target)
 		}
 	})
 }
@@ -317,6 +317,21 @@ func resolverBaseOf(t *testing.T, base ReferenceBase) string {
 		t.Fatalf("resolver calls = %d, want 1", len(bases))
 	}
 	return bases[0]
+}
+
+// builtinTargetOf returns the identity the built-in backends give base itself,
+// the target of an empty reference, which is empty when they cannot represent
+// base.
+func builtinTargetOf(t *testing.T, base ReferenceBase) string {
+	t.Helper()
+	resolution, err := Bytes("root.xsd", nil).ResolveFrom(base, mustURIReference(t, ""))
+	if err != nil {
+		t.Fatalf("ResolveFrom() error = %v", err)
+	}
+	if _, supplied := resolution.Source(); supplied {
+		t.Fatal("ResolveFrom() without a resolver or a file backend supplied a source")
+	}
+	return resolution.Target()
 }
 
 func mustURIReference(tb testing.TB, raw string) uriref.Reference {
@@ -1204,34 +1219,33 @@ func (r *countingReadCloser) Close() error {
 func TestReferenceResolutionBackendProjection(t *testing.T) {
 	t.Parallel()
 	type resolutionCase struct {
-		name         string
-		base         string
-		location     string
-		wantFallback string
-		wantTarget   string
+		name       string
+		base       string
+		location   string
+		wantTarget string
 	}
 	tests := []resolutionCase{
-		{name: "URL base", base: "https://example.test/a/main.xsd", location: "../types.xsd", wantFallback: "https://example.test/types.xsd", wantTarget: "https://example.test/types.xsd"},
-		{name: "URL rooted reference", base: "https://example.test/a/main.xsd", location: "/types.xsd", wantFallback: "https://example.test/types.xsd", wantTarget: "https://example.test/types.xsd"},
-		{name: "URL authority reference", base: "https://example.test/a/main.xsd", location: "//cdn.example.test/types.xsd", wantFallback: "https://cdn.example.test/types.xsd", wantTarget: "https://cdn.example.test/types.xsd"},
-		{name: "URL empty authority query reference", base: "https://example.test/a/main.xsd?old", location: "//?q", wantFallback: "https://?q", wantTarget: "https://?q"},
-		{name: "URL empty authority path reference", base: "https://example.test/a/main.xsd?old", location: "///child", wantFallback: "https:///child", wantTarget: "https:///child"},
-		{name: "file base", base: "schemas/main.xsd", location: "types.xsd", wantFallback: filepath.Clean("schemas/types.xsd"), wantTarget: filepath.Clean("schemas/types.xsd")},
-		{name: "explicit local resembling opaque URI", base: "root.xsd", location: "./urn:types", wantFallback: "." + string(filepath.Separator) + "urn:types", wantTarget: "." + string(filepath.Separator) + "urn:types"},
-		{name: "percent decoded file", base: "schemas/main.xsd", location: "child%20name.xsd", wantFallback: filepath.Clean("schemas/child name.xsd"), wantTarget: filepath.Clean("schemas/child name.xsd")},
-		{name: "directory base", base: "schemas/main.xsd", location: "sub/", wantFallback: filepath.Clean("schemas/sub") + string(filepath.Separator), wantTarget: filepath.Clean("schemas/sub")},
-		{name: "empty reference", base: filepath.Join("schemas", "main.xsd"), location: "", wantFallback: filepath.Join("schemas", "main.xsd"), wantTarget: filepath.Join("schemas", "main.xsd")},
-		{name: "empty reference preserves directory base", base: filepath.Join("schemas", "sub") + string(filepath.Separator), location: "", wantFallback: filepath.Clean("schemas/sub") + string(filepath.Separator), wantTarget: filepath.Clean("schemas/sub")},
-		{name: "terminal dot is directory", base: "schemas/main.xsd", location: "sub/.", wantFallback: filepath.Clean("schemas/sub") + string(filepath.Separator), wantTarget: filepath.Clean("schemas/sub")},
-		{name: "terminal parent is directory", base: "schemas/main.xsd", location: "sub/..", wantFallback: filepath.Clean("schemas") + string(filepath.Separator), wantTarget: filepath.Clean("schemas")},
-		{name: "explicit local base permits literal percent", base: "./schemas%zz/main.xsd", location: "child.xsd", wantFallback: filepath.Clean("schemas%zz/child.xsd"), wantTarget: filepath.Clean("schemas%zz/child.xsd")},
-		{name: "absolute local", base: "schemas/main.xsd", location: "/tmp/types.xsd", wantFallback: filepath.Clean("/tmp/types.xsd"), wantTarget: filepath.Clean("/tmp/types.xsd")},
-		{name: "URL unreserved escape", base: "https://example.test/a/main.xsd", location: "%74ypes.xsd", wantFallback: "https://example.test/a/types.xsd", wantTarget: "https://example.test/a/types.xsd"},
-		{name: "absolute URL ignores opaque base", base: "urn:root", location: "HTTPS://EXAMPLE.test/%74ypes.xsd", wantFallback: "https://example.test/types.xsd", wantTarget: "https://example.test/types.xsd"},
-		{name: "file URI query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?v=1", wantFallback: "file:///tmp/types.xsd?v=1", wantTarget: "file:///tmp/types.xsd?v=1"},
-		{name: "file URI empty query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?", wantFallback: "file:///tmp/types.xsd?", wantTarget: "file:///tmp/types.xsd?"},
-		{name: "URL encoded separator preserved", base: "https://example.test/a/main.xsd", location: "a%2fb.xsd", wantFallback: "https://example.test/a/a%2Fb.xsd", wantTarget: "https://example.test/a/a%2Fb.xsd"},
-		{name: "URL empty segment preserved", base: "https://example.test/a/main.xsd", location: "x//y.xsd", wantFallback: "https://example.test/a/x//y.xsd", wantTarget: "https://example.test/a/x//y.xsd"},
+		{name: "URL base", base: "https://example.test/a/main.xsd", location: "../types.xsd", wantTarget: "https://example.test/types.xsd"},
+		{name: "URL rooted reference", base: "https://example.test/a/main.xsd", location: "/types.xsd", wantTarget: "https://example.test/types.xsd"},
+		{name: "URL authority reference", base: "https://example.test/a/main.xsd", location: "//cdn.example.test/types.xsd", wantTarget: "https://cdn.example.test/types.xsd"},
+		{name: "URL empty authority query reference", base: "https://example.test/a/main.xsd?old", location: "//?q", wantTarget: "https://?q"},
+		{name: "URL empty authority path reference", base: "https://example.test/a/main.xsd?old", location: "///child", wantTarget: "https:///child"},
+		{name: "file base", base: "schemas/main.xsd", location: "types.xsd", wantTarget: filepath.Clean("schemas/types.xsd")},
+		{name: "explicit local resembling opaque URI", base: "root.xsd", location: "./urn:types", wantTarget: "." + string(filepath.Separator) + "urn:types"},
+		{name: "percent decoded file", base: "schemas/main.xsd", location: "child%20name.xsd", wantTarget: filepath.Clean("schemas/child name.xsd")},
+		{name: "directory base", base: "schemas/main.xsd", location: "sub/", wantTarget: filepath.Clean("schemas/sub")},
+		{name: "empty reference", base: filepath.Join("schemas", "main.xsd"), location: "", wantTarget: filepath.Join("schemas", "main.xsd")},
+		{name: "empty reference preserves directory base", base: filepath.Join("schemas", "sub") + string(filepath.Separator), location: "", wantTarget: filepath.Clean("schemas/sub")},
+		{name: "terminal dot is directory", base: "schemas/main.xsd", location: "sub/.", wantTarget: filepath.Clean("schemas/sub")},
+		{name: "terminal parent is directory", base: "schemas/main.xsd", location: "sub/..", wantTarget: filepath.Clean("schemas")},
+		{name: "explicit local base permits literal percent", base: "./schemas%zz/main.xsd", location: "child.xsd", wantTarget: filepath.Clean("schemas%zz/child.xsd")},
+		{name: "absolute local", base: "schemas/main.xsd", location: "/tmp/types.xsd", wantTarget: filepath.Clean("/tmp/types.xsd")},
+		{name: "URL unreserved escape", base: "https://example.test/a/main.xsd", location: "%74ypes.xsd", wantTarget: "https://example.test/a/types.xsd"},
+		{name: "absolute URL ignores opaque base", base: "urn:root", location: "HTTPS://EXAMPLE.test/%74ypes.xsd", wantTarget: "https://example.test/types.xsd"},
+		{name: "file URI query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?v=1", wantTarget: "file:///tmp/types.xsd?v=1"},
+		{name: "file URI empty query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?", wantTarget: "file:///tmp/types.xsd?"},
+		{name: "URL encoded separator preserved", base: "https://example.test/a/main.xsd", location: "a%2fb.xsd", wantTarget: "https://example.test/a/a%2Fb.xsd"},
+		{name: "URL empty segment preserved", base: "https://example.test/a/main.xsd", location: "x//y.xsd", wantTarget: "https://example.test/a/x//y.xsd"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1239,8 +1253,11 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 			location := mustURIReference(t, tt.location)
 			base := Bytes(tt.base, nil).ReferenceBase()
 			projected, err := base.WithXMLBase(location)
-			if err != nil || projected.fallback != tt.wantFallback {
-				t.Fatalf("WithXMLBase() fallback = %q, %v; want %q", projected.fallback, err, tt.wantFallback)
+			if err != nil {
+				t.Fatalf("WithXMLBase() error = %v", err)
+			}
+			if target := builtinTargetOf(t, projected); target != tt.wantTarget {
+				t.Fatalf("WithXMLBase() built-in target = %q, want %q", target, tt.wantTarget)
 			}
 			resolved, err := Bytes(tt.base, nil).ResolveFrom(base, location)
 			if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != tt.wantTarget {
@@ -1275,8 +1292,8 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if resolver := resolverBaseOf(t, base); resolver != "" || base.fallback != "" {
-			t.Fatalf("uncomposable base %q = resolver %q fallback %q, want both empty", name, resolver, base.fallback)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != "" || target != "" {
+			t.Fatalf("uncomposable base %q = resolver %q built-in target %q, want both empty", name, resolver, target)
 		}
 		resolved, err := Bytes(name, nil).ResolveFrom(base, mustURIReference(t, "https://example.test/types.xsd"))
 		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != "https://example.test/types.xsd" {
@@ -1329,6 +1346,13 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 			wantChild: filepath.Clean("schemas/sub/child.xsd"),
 		},
 		{
+			name:      "trailing separator",
+			base:      "schemas/root.xsd",
+			reference: "sub/",
+			wantBase:  filepath.Clean("schemas/sub") + string(filepath.Separator),
+			wantChild: filepath.Clean("schemas/sub/child.xsd"),
+		},
+		{
 			name:      "terminal dot",
 			base:      "schemas/root.xsd",
 			reference: "sub/.",
@@ -1349,8 +1373,8 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := resolverBaseOf(t, base); got != tt.wantBase || base.fallback != tt.wantBase {
-				t.Fatalf("WithXMLBase() = resolver %q, fallback %q; want %q", got, base.fallback, tt.wantBase)
+			if got := resolverBaseOf(t, base); got != tt.wantBase {
+				t.Fatalf("WithXMLBase() = resolver %q, want %q", got, tt.wantBase)
 			}
 			child, err := Bytes(tt.base, nil).ResolveFrom(base, mustURIReference(t, "child.xsd"))
 			if _, supplied := child.Source(); err != nil || supplied || child.Target() != tt.wantChild {
