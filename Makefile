@@ -37,6 +37,7 @@ wasm-test:
 .PHONY: fuzz-smoke
 fuzz-smoke:
 	go test -run '^$$' -fuzz='^FuzzReader$$' -fuzztime=10s ./internal/xmlstream
+	go test -run '^$$' -fuzz='^FuzzFormatRoundTrip$$' -fuzztime=10s ./internal/format
 	go test -run '^$$' -fuzz='^FuzzSchemaParserLimits$$' -fuzztime=10s ./internal/schema
 	go test -run '^$$' -fuzz='^FuzzValidateNeverPanics$$' -fuzztime=10s ./internal/validate
 	go test -run '^$$' -fuzz='^FuzzResolveFromAdmittedReferences$$' -fuzztime=10s ./internal/source
