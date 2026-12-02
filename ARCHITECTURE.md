@@ -187,6 +187,12 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   unavailable (the empty string); `net/url` is a projection that narrows what
   the fallback represents and never rejects. `ReferenceBase.WithXMLBase` fails
   only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
+- A composition costs time and memory linear in the base, so this module
+  composes only on request and keeps no base. `ReferenceBase.TextBytes` is the
+  size of both spellings, which the schema loader charges to its reference text
+  budget before it calls `WithXMLBase` or `ResolveFrom`. `ResolveFrom` hands
+  the custom resolver the base and the location as they are and composes only
+  the built-in spelling of the location.
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
   (`ResolverFailure`): the error the resolver returned, or its answer of a
   source without a name. The schema loader reports a marked failure as
@@ -319,8 +325,9 @@ Rejected Alternatives). A `schema.limit` failure raised after loading and
 outside every component is set-wide: target-context planning locates it at
 the document being added or whose references it is walking, and the rest at
 the first explicit root document by name. Loading locates its dependency
-charge at the reference being resolved and a `MaxSchemaReferences` failure at
-the document whose references exceed it. The loader's two requests own load
+charge at the reference being resolved, its reference text charge at the
+element whose `xml:base` or `schemaLocation` it composes, and a
+`MaxSchemaReferences` failure at the document whose references exceed it. The loader's two requests own load
 locations: `schemaReferenceRequest.locate` places a failure to resolve a
 reference at that reference, and `schemaSourceRequest.locate` places a
 failure to obtain or admit a source (open, read, close, `MaxSchemaSources`,
@@ -1067,8 +1074,14 @@ Compilation flow:
    the loader's loaded-document table is the only document-count ledger: a
    document counts once, when it is parsed and registered, so an explicit file
    that is also imported counts once and an unavailable target never counts (the
-   document that exceeds the count is opened, closed unread and rejected). It applies inherited
-   `xml:base` per resolver context, accounts every source byte and read or close
+   document that exceeds the count is opened, closed unread and rejected). It composes
+   the base of a document, the source name with the `xml:base` of its `schema`
+   element, once for each resolver context that reads the document, and the
+   document's queued references share it; the `xml:base` and `schemaLocation`
+   of a reference are composed when that reference is resolved. Each
+   composition is charged, before it runs, to the reference text budget of
+   [Compilation](docs/RESOURCE_LIMITS.md#compilation), so no composed text
+   exists that the budget has not admitted. The loader accounts every source byte and read or close
    failure through `internal/source`, and parses through `internal/xmlstream`
    under XML namespace and resource limits. An opener source reached
    again is reopened and charged again; a File source whose file was already
@@ -1646,6 +1659,16 @@ graph preserves these ownership rules:
   alone could have answered. Reporting the uncomposable `xml:base` as a
   schema error was rejected because a location is a hint
   ([I-053](docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
+- Composing a base for every reference when its document is registered was
+  rejected: each queued reference held its own copy of the root `xml:base`, so
+  live memory grew with `MaxSchemaReferences` times `MaxSchemaTokenBytes`.
+  A new public option for the reference text budget was rejected: the values
+  composed are source text, which `MaxSchemaTotalBytes` already bounds, and
+  only source names need the per-reference term. A budget that grows with the
+  bytes read so far was rejected because the verdict would depend on load
+  order. Charging a composed string after it is built was rejected: a
+  composition the built-in backends cannot represent returns nothing to
+  charge after reading the whole base.
 - Keeping source buffers for exact byte equality was rejected: it retains
   complete inputs, and reopening cannot recover prior bytes. Raw byte length
   plus SHA-256 identifies content.

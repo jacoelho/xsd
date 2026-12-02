@@ -388,7 +388,7 @@ func sourceMethodAllowed(path, root, schemaDir string, fn *types.Func) bool {
 	case "Input":
 		return fn.Name() == "Finish" || fn.Name() == "Discard"
 	case "ReferenceBase":
-		return fn.Name() == "WithXMLBase"
+		return fn.Name() == "WithXMLBase" || fn.Name() == "TextBytes"
 	case "Resolution":
 		return fn.Name() == "Source" || fn.Name() == "Target"
 	case "Source":

@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"slices"
+	"strconv"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/source"
@@ -56,6 +57,8 @@ type schemaSetDocument struct {
 // charge. Only the content identity is compared with the loaded document.
 // pendingReferences holds edges whose resolver returned an
 // identity without a source; they bind when a document with that key loads.
+// referenceText is what remains of the reference text budget of
+// docs/RESOURCE_LIMITS.md; chargeReferenceText is its only writer.
 type schemaSetLoader struct {
 	byKey             map[string]loadedSchemaDocument
 	pendingReferences map[string][]*schemaReference
@@ -65,6 +68,7 @@ type schemaSetLoader struct {
 	parser            xmlstream.Reader
 	limits            Limits
 	totalBytes        int64
+	referenceText     uint64
 	references        int
 	parsedNodes       int
 }
@@ -88,7 +92,9 @@ type schemaContent struct {
 }
 
 // schemaReferenceRequest asks the loader to resolve one reference in the
-// resolver context of the source that referred to it.
+// resolver context of the source that referred to it. base is the base of the
+// referring document, composed once and shared by its requests; the xml:base
+// of the reference itself is applied when the request is resolved.
 type schemaReferenceRequest struct {
 	ref      *schemaReference
 	base     source.ReferenceBase
@@ -132,12 +138,10 @@ type schemaReference struct {
 	node         *schemaNode
 	target       string
 	namespace    string
-	rootBase     uriref.Reference
 	localBase    uriref.Reference
 	location     uriref.Reference
 	kind         schemaReferenceKind
 	hasLocation  bool
-	hasRootBase  bool
 	hasLocalBase bool
 }
 
@@ -253,6 +257,7 @@ func loadSchemaGraphOwned(
 ) (loadedSchemaGraph, error) {
 	l := schemaSetLoader{
 		limits:         limits,
+		referenceText:  referenceTextBound(limits),
 		byKey:          make(map[string]loadedSchemaDocument),
 		dependencyWork: dependencyWork,
 		patterns:       patterns,
@@ -540,17 +545,75 @@ func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocume
 		return withSchemaCompileLocation(doc.root, xsderrors.New(xsderrors.CodeSchemaLimit, "schema references exceed MaxSchemaReferences", nil))
 	}
 	l.references += referenceCount
+	var base source.ReferenceBase
+	composed := false
 	for i := range refs {
 		ref := &refs[i]
 		if !ref.hasLocation {
 			continue
 		}
-		base, err := schemaReferenceBase(src, ref)
-		if err != nil {
-			return err
+		if !composed {
+			var err error
+			if base, err = l.documentReferenceBase(src, doc); err != nil {
+				return err
+			}
+			composed = true
 		}
 		*queue = append(*queue, schemaReferenceRequest{referrer: src, ref: ref, base: base})
 	}
+	return nil
+}
+
+// documentReferenceBase composes the base that the references of doc, read
+// through src, resolve against: the name of src with the xml:base of the
+// schema element applied.
+func (l *schemaSetLoader) documentReferenceBase(src source.Source, doc *schemaDocument) (source.ReferenceBase, error) {
+	root, err := requiredSemanticSource[*schemaDocumentSource](doc.root)
+	if err != nil {
+		return source.ReferenceBase{}, err
+	}
+	base := src.ReferenceBase()
+	if !root.XMLBase.Present {
+		return base, nil
+	}
+	return l.applyXMLBase(src, doc.root, base, root.XMLBase.Reference)
+}
+
+// applyXMLBase composes the xml:base of node, an element of the document read
+// through referrer, with the base in scope.
+func (l *schemaSetLoader) applyXMLBase(referrer source.Source, node *schemaNode, base source.ReferenceBase, xmlBase uriref.Reference) (source.ReferenceBase, error) {
+	if err := l.chargeReferenceText(base, xmlBase); err != nil {
+		return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), node, err)
+	}
+	composed, err := base.WithXMLBase(xmlBase)
+	if err != nil {
+		return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), node, err)
+	}
+	return composed, nil
+}
+
+// referenceTextBytesPerReference is the room each reference has for the name
+// of its source. An xml:base or schemaLocation value is source text, which
+// MaxSchemaTotalBytes bounds; a source name is not.
+const referenceTextBytesPerReference = 4096
+
+// referenceTextBound is the reference text budget of one compilation; see
+// docs/RESOURCE_LIMITS.md.
+func referenceTextBound(limits Limits) uint64 {
+	perReference := multiplyBounded(nonNegativeLimit(limits.MaxSchemaReferences), referenceTextBytesPerReference)
+	return addBounded(uint64(max(0, limits.MaxSchemaTotalBytes)), perReference)
+}
+
+// chargeReferenceText charges one composition of reference with base before it
+// runs. A composition reads at most both spellings of the base and the
+// reference, and XLink escaping writes at most three bytes for one, so the
+// charge bounds the work of the composition and the base or target it returns.
+func (l *schemaSetLoader) chargeReferenceText(base source.ReferenceBase, reference uriref.Reference) error {
+	text := addBounded(base.TextBytes(), uint64(len(reference.Raw())))
+	if text > l.referenceText {
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema reference text budget from MaxSchemaTotalBytes="+strconv.FormatInt(l.limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaReferences="+strconv.Itoa(l.limits.MaxSchemaReferences)+" exceeded", nil)
+	}
+	l.referenceText -= text
 	return nil
 }
 
@@ -558,7 +621,17 @@ func (l *schemaSetLoader) resolveReference(request schemaReferenceRequest) (sour
 	if err := l.dependencyWork.spend(1); err != nil {
 		return source.Source{}, false, request.locate(err)
 	}
-	resolution, err := request.referrer.ResolveFrom(request.base, request.ref.location)
+	base := request.base
+	if request.ref.hasLocalBase {
+		var err error
+		if base, err = l.applyXMLBase(request.referrer, request.ref.node, base, request.ref.localBase); err != nil {
+			return source.Source{}, false, err
+		}
+	}
+	if err := l.chargeReferenceText(base, request.ref.location); err != nil {
+		return source.Source{}, false, request.locate(err)
+	}
+	resolution, err := request.referrer.ResolveFrom(base, request.ref.location)
 	if err != nil {
 		return source.Source{}, false, schemaResolutionError(request, err)
 	}
@@ -631,13 +704,9 @@ func (l *schemaSetLoader) bindPendingReferences(target string) error {
 }
 
 func schemaDocumentReferences(doc *schemaDocument) ([]schemaReference, error) {
-	context, err := newSchemaDocumentReferenceContext(doc)
-	if err != nil {
-		return nil, err
-	}
 	var refs []schemaReference
 	for child := range doc.root.xsdChildren() {
-		ref, present, err := context.reference(child)
+		ref, present, err := schemaReferenceOf(child)
 		if err != nil {
 			return nil, err
 		}
@@ -648,20 +717,7 @@ func schemaDocumentReferences(doc *schemaDocument) ([]schemaReference, error) {
 	return refs, nil
 }
 
-type schemaDocumentReferenceContext struct {
-	rootBase    uriref.Reference
-	hasRootBase bool
-}
-
-func newSchemaDocumentReferenceContext(doc *schemaDocument) (schemaDocumentReferenceContext, error) {
-	root, err := requiredSemanticSource[*schemaDocumentSource](doc.root)
-	if err != nil {
-		return schemaDocumentReferenceContext{}, err
-	}
-	return schemaDocumentReferenceContext{rootBase: root.XMLBase.Reference, hasRootBase: root.XMLBase.Present}, nil
-}
-
-func (c schemaDocumentReferenceContext) reference(child *schemaNode) (schemaReference, bool, error) {
+func schemaReferenceOf(child *schemaNode) (schemaReference, bool, error) {
 	kind, present := schemaReferenceKindForLocal(child.local)
 	if !present {
 		return schemaReference{}, false, nil
@@ -676,7 +732,6 @@ func (c schemaDocumentReferenceContext) reference(child *schemaNode) (schemaRefe
 	return schemaReference{
 		node: child, kind: kind, namespace: admitted.Namespace,
 		location: admitted.SchemaLocation.Reference, hasLocation: admitted.SchemaLocation.Present,
-		rootBase: c.rootBase, hasRootBase: c.hasRootBase,
 		localBase: admitted.XMLBase.Reference, hasLocalBase: admitted.XMLBase.Present,
 	}, true, nil
 }
@@ -704,25 +759,6 @@ func schemaDocumentImports(refs []schemaReference) map[string]bool {
 		imports[ref.namespace] = true
 	}
 	return imports
-}
-
-func schemaReferenceBase(referrer source.Source, ref *schemaReference) (source.ReferenceBase, error) {
-	base := referrer.ReferenceBase()
-	if ref.hasRootBase {
-		resolved, err := base.WithXMLBase(ref.rootBase)
-		if err != nil {
-			return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), ref.node.doc.root, err)
-		}
-		base = resolved
-	}
-	if ref.hasLocalBase {
-		resolved, err := base.WithXMLBase(ref.localBase)
-		if err != nil {
-			return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), ref.node, err)
-		}
-		base = resolved
-	}
-	return base, nil
 }
 
 func withSchemaNodeLocation(path string, node *schemaNode, err error) error {

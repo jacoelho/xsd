@@ -28,7 +28,7 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | `MaxSchemaSourceBytes` | `64 MiB` | Max bytes read from each schema source. |
 | `MaxSchemaSources` | `1024` | Max explicit source descriptors, and, separately, max distinct schema documents loaded (explicit and resolver-loaded together). An unavailable include/import target loads nothing and is not counted; the document that exceeds the count is opened and closed without being read. |
 | `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes read from schema sources. Each document is charged when first loaded; an opener source reached again is reopened and charged again; a file source is read once; an in-memory source is compared by digest without charge. |
-| `MaxSchemaReferences` | `16_384` | Max include/import references processed across the schema set. |
+| `MaxSchemaReferences` | `16_384` | Max include/import references processed across the schema set. It also scales the reference text budget described below. |
 | `MaxSchemaDependencySteps` | `1_000_000` | Max aggregate schema-graph expansion, target-context propagation, and component-dependency resolution work. Each particle appended to a content model, each attribute use and wildcard namespace admitted to a compiled set, each model record, each row, edge, `xs:all` term and name-index entry of a compiled content-model table, and each namespace that an attribute-wildcard intersection, union or restriction check looks up or merges costs one step; a compiled content model's record costs two. The walk that detaches the components no instance element reaches costs nothing: it reads each content model, attribute-use set and simple type at most once, and compilation already charged their particles under `MaxContentModelAnalysisSteps`, their uses under this limit and their base, list item and union members, so a group or attribute group that many types share is read once. The compiled tables are bounded per step below. A derived type's content model holds its base particle as one particle rather than a copy of the base particles, but its attribute-use set is its own copy and is charged for every use it inherits: a base type with 300 attributes extended by 4,000 types needs about 1.2 million steps and exceeds the default. An extension whose effective content is not empty (Structures §3.4.2) compiles its own content model under `MaxContentModelAnalysisSteps`, so a base type with 300 optional elements extended by 2,000 types that each add one element exceeds that limit instead, as do 2,000 that each add an empty `xs:choice`. An extension whose effective content is empty, such as one with no model group or an empty `xs:sequence` and not effectively mixed, reuses its base's content model, and 2,000 of them compile at the defaults. |
 | `MaxSchemaTargetContexts` | `4_096` | Max distinct source/effective-target-namespace contexts, including primary and chameleon-derived contexts. |
 | `MaxSchemaInstantiatedNodes` | `1_000_000` | Max aggregate schema node occurrences across effective target contexts. Every anonymous type definition is at least one node occurrence, so this limit also bounds the number of anonymous types. |
@@ -47,6 +47,43 @@ These limits apply to explicit sources and resolver-loaded includes/imports.
 Finite `minOccurs` and `maxOccurs` values cannot exceed `4294967295`.
 `MaxFiniteOccurs` can lower the finite `maxOccurs` cap;
 `maxOccurs="unbounded"` is unaffected.
+
+Composing references is charged to a reference text budget of
+`MaxSchemaTotalBytes` plus 4,096 bytes for each reference
+`MaxSchemaReferences` allows, 320 MiB at the defaults; exceeding it reports
+`schema.limit` naming both options, located at the element whose `xml:base`
+or `schemaLocation` was being composed. The loader composes the `xml:base` of
+a `schema` element with the name of the source once for each resolver context
+that reads the document, the `xml:base` of an include or import with that
+result, and the `schemaLocation` with the base then in scope. Before each
+composition it charges the bytes of the value and the bytes of the base the
+value is applied to. A base counts in both of its spellings: the one a custom
+resolver receives and the built-in identity, which is empty when the built-in
+backends cannot represent the base. A reference without a `schemaLocation`
+composes and charges nothing, and neither does the `xml:base` of a document
+that holds no reference with one. The first term of the budget covers the
+values, which are source text; the second covers source names, which are not.
+A name that a custom resolver returns is the caller's and is not charged.
+
+A composition does work linear in its charge and returns at most three bytes
+for each byte charged, the cost of XLink escaping. A composed base is transient,
+except the one of each document and resolver context, which the document's
+queued references share. The loader keeps the identity a reference resolved
+to until compilation ends when no document was supplied for it, so those
+identities are bounded by the budget too. A 301 KB document whose `schema`
+element has an `xml:base` of 256 KiB and which holds 1,200 includes stops at
+its 640th include under the defaults, having composed 320 MiB: with a local
+path as the base it allocated about 170 MiB, nearly all of it identities still
+held, and with an `http` URL about 1.3 GiB, with at most about 260 MiB of heap
+in use.
+The cost of a charged byte depends on the base, because composition splits a
+URL path into its segments: the same document with a base of `http://h/`
+followed by 256 KiB of `/`, each an empty segment, stopped at the same
+include after allocating about 16.7 GiB, in about four times the time of the
+`http` base above. These are one-off measurements with Go 1.27.4 on
+darwin/arm64; no test pins them. `TestRootXMLBaseIsComposedOncePerDocument` and
+`TestComposedReferenceTextIsCharged` in `internal/schema` hold the sharing
+and the charge.
 
 One bound on schema structure is fixed and is not an option: a chain of
 component dependencies holds at most 1,024 components. A simple type depends

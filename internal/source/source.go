@@ -94,6 +94,12 @@ func newResolverBase(value string) resolverBase {
 	return resolverBase{value: value, kind: resolverBaseURI}
 }
 
+// TextBytes returns the bytes a composition against b reads: its
+// custom-resolver spelling and its built-in fallback spelling.
+func (b ReferenceBase) TextBytes() uint64 {
+	return uint64(len(b.resolver.value)) + uint64(len(b.fallback))
+}
+
 // WithXMLBase applies one xml:base value. Syntactically valid URI forms that
 // cannot be represented by the built-in local backend remain available to a
 // custom resolver without becoming document identities themselves.
@@ -119,10 +125,29 @@ func (b ReferenceBase) withoutFragment() ReferenceBase {
 	if b.resolver.kind == resolverBaseURI {
 		b.resolver = uriResolverBaseValue(withoutFragment(b.resolver.value))
 	}
-	if b.fallback != "" && !isLocalName(b.fallback) {
-		b.fallback = withoutFragment(b.fallback)
-	}
+	b.fallback = fallbackWithoutFragment(b.fallback)
 	return b
+}
+
+func fallbackWithoutFragment(fallback string) string {
+	if fallback != "" && !isLocalName(fallback) {
+		return withoutFragment(fallback)
+	}
+	return fallback
+}
+
+// builtinTarget returns the spelling the built-in backends give location, a
+// reference without a fragment, under b, or the empty string when they cannot
+// represent it. The custom-resolver spelling of b is not composed.
+func (b ReferenceBase) builtinTarget(location uriref.Reference) (string, error) {
+	if location.Raw() == "" {
+		return fallbackWithoutFragment(b.fallback), nil
+	}
+	fallback, err := resolveFallbackBase(b, location)
+	if err != nil {
+		return "", err
+	}
+	return fallbackWithoutFragment(fallback), nil
 }
 
 func resolveFallbackBase(base ReferenceBase, reference uriref.Reference) (string, error) {
@@ -331,14 +356,13 @@ func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Referenc
 	if location.HasFragment() {
 		return Resolution{}, nil
 	}
-	resolvedBase, err := base.WithXMLBase(location)
+	target, err := base.builtinTarget(location)
 	if err != nil {
 		return Resolution{}, err
 	}
-	if resolvedBase.fallback == "" {
+	if target == "" {
 		return Resolution{}, nil
 	}
-	target := resolvedBase.fallback
 	if s.context.localFileFallback {
 		if file, ok := localSchemaFile(target); ok {
 			resolved := File(file)

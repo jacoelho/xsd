@@ -63,6 +63,30 @@ func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
 	}
 }
 
+func TestReferenceBaseTextBytesCountsBothSpellings(t *testing.T) {
+	t.Parallel()
+
+	const name = "schemas/root.xsd"
+	base := Bytes(name, nil).ReferenceBase()
+	if got, want := base.TextBytes(), uint64(2*len(name)); got != want {
+		t.Fatalf("TextBytes() of a source name = %d, want %d", got, want)
+	}
+	composed, err := base.WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	if got, want := composed.TextBytes(), uint64(len("//cdn.example/schemas/")); got != want {
+		t.Fatalf("TextBytes() of a base only a resolver can use = %d, want %d", got, want)
+	}
+	uncomposable, err := Bytes("urn:root", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	if got := uncomposable.TextBytes(); got != 0 {
+		t.Fatalf("TextBytes() of an uncomposable base = %d, want 0", got)
+	}
+}
+
 func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 	t.Parallel()
 
