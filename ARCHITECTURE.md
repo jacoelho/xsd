@@ -353,7 +353,10 @@ name) and `Schema.ResolveSymbols` (from the same name and the symbols the
 reader read with it, returning what `ResolveName` would without the lookups),
 and it renders every
 attribute and element diagnostic name through `Quoted`, as one expanded
-name. The zero value is the absent name.
+name. The zero value is the absent name. A `RuntimeName` holds the ID of its
+namespace whenever the name table interns that namespace, whether or not the
+schema knows the local name, so an identity name test finds and compares a
+namespace by ID and reads no namespace name.
 
 Content-model checks follow
 [I-026](docs/spec/INTERPRETATIONS.md#i-026--element-declarations-consistent-counts-declarations),
@@ -586,9 +589,11 @@ Contracts `internal/validate` relies on:
   (cvc-identity-constraint clause 3): `attributeFieldObservers` counts the
   uses that give every element of the type a value, written or absent, and
   lists a use that only such tests select while fewer than two of the uses
-  before it are selected by every one of those tests. Publication lists a
-  slot only for an observer, so an element start visits neither a required
-  use nor a value nothing reads.
+  before it are selected by every one of those tests. It reads the dispatch
+  index, which holds a `p:*` test under the ID of its namespace, and no
+  name, so a use costs the same whatever the length of its namespace name.
+  Publication lists a slot only for an observer, so an element start visits
+  neither a required use nor a value nothing reads.
 - `Schema.TypeDerivation` answers the derivation check of an `xsi:type` from
   the published index and takes no caller state, so a session holds none. A
   complex or restriction step is an interval comparison. A union base is one
@@ -1024,7 +1029,8 @@ Cross-module contracts:
   validation work buffers, so one schema serves concurrent sessions.
 - `internal/schema` publishes identity constraint programs, a dispatch index
   of selector branches (without self branches) and of field paths under the
-  name test each ends in, element or attribute, `SelectsSelf`, and
+  name test each ends in, element or attribute, a `prefix:*` test under the
+  ID of its namespace, `SelectsSelf`, and
   `AttributeFieldBaseDepths` for
   every constraint a reachable element declaration owns; a detached constraint keeps
   its ID for keyref `refer` and diagnostics but has no program or branch;
@@ -1735,6 +1741,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/type_derivation_work_external_test.go` | An `xsi:type` derivation check reads no list whose length a schema sets. `TestTypeDerivationWorkDoesNotReadAMemberList` applies the walk of `TestContentCompletionWorkIsConstant` to `Schema.TypeDerivation` and allows the standard library's binary search and comparison, so a union base costs the logarithm of its members. `internal/schema/type_derivation_union_test.go` holds the answers for a union and a restriction of it to Type Derivation OK (Simple): a member, a restriction of one, a member of a nested union without facets, and none through a union with facets; and `TestTypeDerivationFromUnionsOfSharedMembers` holds that unions of one member set share one ordered list. `TestSimpleUnionMemberEntryLimitCountsAMemberOnceAcrossUnionsCompiledInsideAUnion` in `internal/schema/schema_compile_external_test.go` holds that a union keeps a member once when it compiles other unions between the names that repeat it, and `TestUnionResolvesEveryMemberBeforeItCountsOne` that a union resolves every member before it counts one against `MaxSimpleUnionMemberEntries` |
 | `internal/validate/identity_default_reach_test.go`, `TestElementStartWorkDoesNotGrowWithDefaultsNoFieldCanReach` in `internal/validate/identity_work_external_test.go` and the corpus cases `project/identity/absent-attribute-value-field/child-step` and `descendant` | `identityEvaluation.awaitsAttributeFields` answers yes only at a depth from which an attribute field path of the schema reaches the element from a pending selection: at the selected element for `@*`, at its child for `item/@*`, below it for `.//item/@*`, across the hull of the step counts for `@d0 \| item/leaf/@*`, and nowhere below a selected element when the only attribute field belongs to another selector; the type of those elements declares fifty defaults, two of which a `*` test selects. The start of an element reads no default where the answer is no: 3,000 items below a selected element, of a type with 2,000 defaults that a field of another selector names one by one, validate within ten times the same items of a type with two. A default that a child-step or descendant field selects is its field value, duplicates and two nodes for one field included |
 | `internal/schema/absent_value_slots_test.go` | An element start reads the default and fixed values of absent attributes only where validation can observe them. `TestAbsentValueSlotsAreTheOnesValidationObserves` compiles schemas and reads `AttributeUseSetRead.AbsentValueSlots` and `TypeStart.EmptyAttributesComplete`: a value nothing observes is in neither list; a value that carries an IDREF is listed whether or not fields are pending; a value a field path can select by name or by `@*`, and by namespace in `TestAbsentValueSlotsFollowANamespaceWildcardField`, only while they are; a required use never; and both observers together keep slot order. `TestAbsentValueSlotsHoldTwoValuesForEachWildcardFieldTest` reads the slots of types with up to fifty defaults: a `*` or `p:*` test lists the first two uses it selects that give every element a value, a use a path names or whose value carries an IDREF counting among them and a required use or one without a value not; a use a path names is listed wherever it stands; and a `p:*` test counts only the uses of its namespace |
+| `internal/schema/namespace_name_compile_work_external_test.go` | Compile time does not grow with the length of a namespace name for each item that names it, held as the time of `schema.Compile` with a 1 MiB name against a 16-byte one, at most three times as long plus 300 ms. `TestPublishingAttributeUsesDoesNotReadTheirNamespaceNameForAFieldNameTest`: 250 attribute uses with defaults in the namespace, inherited by 1,000 types, under a field of nine `p:*` tests on other namespaces, with and without `@*` |
 | `internal/validate/identity_wildcard_default_external_test.go` and the corpus case `project/identity/absent-attribute-value-field/several-values` | A schema whose field ends in `*` or `p:*` reports the same diagnostics, in the same order, as that schema with a second constraint that selects no element and names every attribute in a field, so that every default is read: over every choice of writing each of six attributes, validly or not, or leaving it out, with and without an attribute no use declares, on a selected element or its child, for eight field shapes, unique and key, and eight choices of which uses have a default or fixed value. A field `@*` over three defaults selects three nodes whether the instance writes none, some or all of them |
 | `internal/schema/content_model_cost_external_test.go` | A choice without branches costs no more than its element twin. Content models from the oracle's generator, which then also makes content that is a choice without branches, several of them in one choice beside many distinct elements, and counts up to 20,000 on them with and without repeated groups around them, compile within the least `MaxContentModelStates`, `MaxContentModelAnalysisSteps` and `MaxSchemaDependencySteps` at which the same model compiles with one fresh element declaration added to each such choice; the least values are bisected. A twin that does not compile within 2^22 of each limit, or that Unique Particle Attribution rejects, is skipped |
 | `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model needs grow no faster than the pairs Unique Particle Attribution compares, whether it is compiled without an automaton or to one. When a choice or an `xs:all` group of distinctly named elements doubles from 200 to 400 members, or a sequence of optional particles does (distinctly named elements, those elements followed by a wildcard or by a substitution head, and wildcards of distinct namespaces), its least `MaxContentModelAnalysisSteps` may grow at most fivefold, and that of a sequence of required elements, whose members compete with none, at most 2.5-fold; each limit lies between the growth the rule allows and the growth one degree above it. The same fivefold limit holds two sequences of optional elements that are compiled to an automaton, one with `maxOccurs="unbounded"` after a required element and one ending in an optional choice: a row of the automaton holds one edge per pair, and an edge whose follow set already has a state is charged at most `dfaSourceEdgeSteps` (`followStateID`). It bounds charged work, which the compile-work row below does not see. It does not cover a sequence with a finite `maxOccurs` above one, whose least limit grows 6.8-fold from 50 to 100 optional members through the pairs of edges its rows compare |
@@ -3157,6 +3164,19 @@ condition on a job or step and no path filter on a trigger.
   (`@a | @b | …`) reads them all although it is in error at the second;
   dropping those reads would bound nothing, since the N fields of the key
   above cost the same.
+- Holding the `prefix:*` tests of the identity dispatch index under their
+  namespace names was replaced by the namespace IDs the compiled tests
+  already hold. A map with more than eight string keys hashes the whole key
+  for each lookup, so every reader paid the length of a namespace name:
+  publication for each valued attribute use it listed, twice, which made a
+  2.5 MB schema of 250 uses in a 1 MiB namespace, inherited by 3,000 types,
+  compile in 24 s instead of 0.14 s, and validation for each element and
+  attribute it dispatched. A `RuntimeName` now carries the ID of an interned
+  namespace when the schema does not know its local name, which is what the
+  session needed the name-keyed lookup for. Rejected: a set of tested
+  namespace IDs for the observers beside the name-keyed map, because one
+  fact would have two representations and the session would still hash the
+  name.
 - A document-local memo of type-derivation pairs, with a scratch the session
   owned, handed to `Schema.TypeDerivation` and reset, was replaced by ordered
   member lists in the published index. The memo stored the first 256 pairs

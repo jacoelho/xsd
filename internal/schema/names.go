@@ -99,19 +99,6 @@ func newNameReadView(names *nameTable) nameReadView {
 	}
 }
 
-// LookupQName returns the interned QName for ns and local.
-func (v nameReadView) LookupQName(ns, local string) (QName, bool) {
-	localID, ok := v.localIndex[local]
-	if !ok {
-		return QName{}, false
-	}
-	nsID, ok := v.namespaceID(ns)
-	if !ok {
-		return QName{}, false
-	}
-	return QName{namespace: nsID, local: localID}, true
-}
-
 // namespaceID returns the ID of a namespace name; the empty string names no
 // namespace.
 func (v nameReadView) namespaceID(ns string) (namespaceID, bool) {

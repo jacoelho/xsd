@@ -280,6 +280,9 @@ func validIdentityConstraintID(id IdentityConstraintID, n int) bool {
 type RuntimeName struct {
 	ns    string
 	local string
+	// name holds the ID of each part the name table interns and nameIDLimit
+	// for a part it does not, so it identifies the namespace of a name whose
+	// local name the schema does not know.
 	name  QName
 	known bool
 }
@@ -290,7 +293,9 @@ func (n RuntimeName) Namespace() string { return n.ns }
 // Local returns the local name of n.
 func (n RuntimeName) Local() string { return n.local }
 
-// QName returns the runtime QName of n and whether the schema knows it.
+// QName returns the runtime QName of n and whether the schema knows it. The
+// QName of a name the schema does not know still finds the name tests of its
+// namespace in an IdentityDispatchRead.
 func (n RuntimeName) QName() (QName, bool) { return n.name, n.known }
 
 // Quoted renders n as a quoted expanded name for diagnostics.
@@ -301,12 +306,23 @@ func (n RuntimeName) Quoted() string {
 // ResolveName returns the runtime name for a namespace URI and local name,
 // known when the schema's name table interns both.
 func (rt *Schema) ResolveName(ns, local string) RuntimeName {
-	q, ok := rt.program.Names.LookupQName(ns, local)
-	return RuntimeName{ns: ns, local: local, name: q, known: ok}
+	return runtimeNameOf(rt.NamespaceSymbol(ns), rt.LocalSymbol(local), ns, local)
+}
+
+// runtimeNameOf returns the runtime name of ns and local from their symbols,
+// neither of them zero.
+func runtimeNameOf(namespace, local uint32, ns, name string) RuntimeName {
+	return RuntimeName{
+		ns:    ns,
+		local: name,
+		name:  QName{namespace: namespaceOfSymbol(namespace), local: localNameID(local - 1)},
+		known: namespace != unknownNameSymbol && local != unknownNameSymbol,
+	}
 }
 
 // unknownNameSymbol is the symbol of a name the name table does not intern.
-// Every other symbol is the name's ID plus one, so no symbol is zero.
+// Every other symbol is the name's ID plus one, so no symbol is zero, and
+// unknownNameSymbol stands for the ID nameIDLimit.
 const unknownNameSymbol = ^uint32(0)
 
 // nameIDLimit is the first ID no namespace or local name takes, so that no
@@ -345,15 +361,7 @@ func (rt *Schema) ResolveSymbols(namespace, local uint32, ns, name string) Runti
 	if namespace == 0 || local == 0 {
 		return rt.ResolveName(ns, name)
 	}
-	if namespace == unknownNameSymbol || local == unknownNameSymbol {
-		return RuntimeName{ns: ns, local: name}
-	}
-	return RuntimeName{
-		ns:    ns,
-		local: name,
-		name:  QName{namespace: namespaceOfSymbol(namespace), local: localNameID(local - 1)},
-		known: true,
-	}
+	return runtimeNameOf(namespace, local, ns, name)
 }
 
 // identityConstraintSpec is canonical construction metadata for an XSD identity constraint.
@@ -395,20 +403,14 @@ func noIdentityStep() identityStep {
 	return identityStep{Name: noQName()}
 }
 
-// matchesName reports whether the name test admits q, a name the schema
-// interned.
-func (s identityStep) matchesName(q QName) bool {
+// matches reports whether the name test admits name. A QName test holds an
+// interned name, so only a wildcard admits a name the schema does not know,
+// and prefix:* compares the namespace by its ID.
+func (s identityStep) matches(name RuntimeName) bool {
 	if !s.Wildcard {
-		return s.Name == q
+		return name.known && s.Name == name.name
 	}
-	return !s.NamespaceSet || s.Name.namespace == q.namespace
-}
-
-// matchesUninterned reports whether the name test admits a name in the
-// namespace URI ns that rt did not intern. A QName test holds an interned
-// name, so only a wildcard admits one.
-func (s identityStep) matchesUninterned(rt *Schema, ns string) bool {
-	return s.Wildcard && (!s.NamespaceSet || rt.program.Names.Namespace(s.Name.namespace) == ns)
+	return !s.NamespaceSet || s.Name.namespace == name.name.namespace
 }
 
 // identityField is one identity field with all parsed XPath alternatives.

@@ -151,7 +151,7 @@ func (e *identityEvaluation) appendFieldMatchesBySelection(
 				continue
 			}
 			path := entry.Path()
-			if from, to := path.BaseDepths(e.rt, e.path, depth); from <= sel.depth && sel.depth < to {
+			if from, to := path.BaseDepths(e.path, depth); from <= sel.depth && sel.depth < to {
 				matches = e.appendIdentityFieldMatch(matches, index, entry.Field())
 			}
 		}
@@ -171,7 +171,7 @@ func (e *identityEvaluation) appendFieldMatchesByPath(
 			continue
 		}
 		path := entry.Path()
-		from, to := path.BaseDepths(e.rt, e.path, depth)
+		from, to := path.BaseDepths(e.path, depth)
 		if from, to = unwalked.narrow(entry.Constraint(), entry.Field(), from, to); from != to {
 			matches = e.appendChainFieldMatches(matches, entry, from, to)
 		}

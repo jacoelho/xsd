@@ -53,24 +53,26 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 	nested := []schema.RuntimeName{fixture.elemName, fixture.elemName}
 	for name, fields := range map[string]schema.IdentityFieldDispatchReads{
 		"exact":     dispatch.AttributeExact(fixture.attrName),
-		"namespace": dispatch.AttributeNamespace(fixture.rt, fixture.attrName),
+		"namespace": dispatch.AttributeNamespace(fixture.attrName),
 	} {
 		field, ok := fields.At(0)
 		if !ok || fields.Len() != 1 || field.Constraint() != fixture.constraintID || field.Field() != 0 {
 			t.Fatalf("%s attribute fields = %d, first %+v; want the one field of the key", name, fields.Len(), field)
 		}
 		path := field.Path()
-		if from, to := path.BaseDepths(fixture.rt, nested, 1); from != 1 || to != 2 {
+		if from, to := path.BaseDepths(nested, 1); from != 1 || to != 2 {
 			t.Fatalf("%s attribute path at depth 1 matches from [%d, %d), want [1, 2)", name, from, to)
 		}
-		if from, to := path.BaseDepths(fixture.rt, nested, 2); from != 2 || to != 3 {
+		if from, to := path.BaseDepths(nested, 2); from != 2 || to != 3 {
 			t.Fatalf("%s attribute path at depth 2 matches from [%d, %d), want [2, 3): a direct path matches from its own element only", name, from, to)
 		}
 	}
-	if dispatch.AttributeExact(otherAttr).Len() != 0 || dispatch.AttributeNamespace(fixture.rt, otherAttr).Len() != 0 {
+	if dispatch.AttributeExact(otherAttr).Len() != 0 || dispatch.AttributeNamespace(otherAttr).Len() != 0 {
 		t.Fatal("an attribute in no namespace matched a field of the urn:a namespace")
 	}
-	if dispatch.AttributeUninternedNamespace("urn:a").Len() != 1 || dispatch.AttributeUninternedNamespace("urn:other").Len() != 0 || dispatch.AttributeAny().Len() != 0 {
+	unknownInNamespace, _ := fixture.rt.ResolveName("urn:a", "unknown").QName()
+	unknownNamespace, _ := fixture.rt.ResolveName("urn:other", "unknown").QName()
+	if dispatch.AttributeNamespace(unknownInNamespace).Len() != 1 || dispatch.AttributeNamespace(unknownNamespace).Len() != 0 || dispatch.AttributeAny().Len() != 0 {
 		t.Fatal("the namespace wildcard field is not held under its namespace alone")
 	}
 }
@@ -158,7 +160,7 @@ func BenchmarkIdentityDirectFieldPath(b *testing.B) {
 	for _, test := range tests {
 		b.Run("compiled_"+test.name, func(b *testing.B) {
 			for b.Loop() {
-				from, to := program.BaseDepths(fixture.rt, namePath, test.currentDepth)
+				from, to := program.BaseDepths(namePath, test.currentDepth)
 				if got := from <= test.selectedDepth && test.selectedDepth < to; got != test.want {
 					b.Fatalf("identityPathProgram.BaseDepths() holds the selected depth = %t, want %t", got, test.want)
 				}

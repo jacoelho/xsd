@@ -34,8 +34,7 @@ func TestIdentityFieldDispatchHoldsEachPathUnderItsFinalNameTest(t *testing.T) {
 		}},
 	}
 	identity := newIdentityConstraint(IdentityKey, elem, noIdentityConstraint, nil, fields)
-	xpaths := newIdentityXPathFixture(t, nil)
-	dispatch := newIdentityDispatchRead([]identityConstraintSpec{identity}, newNameReadView(&xpaths.names))
+	dispatch := newIdentityDispatchRead([]identityConstraintSpec{identity})
 
 	type branch struct {
 		steps                 int
@@ -61,7 +60,7 @@ func TestIdentityFieldDispatchHoldsEachPathUnderItsFinalNameTest(t *testing.T) {
 		{name: "attribute", got: dispatch.AttributeExact(attr), want: []branch{{attribute: true}, {attribute: true, steps: 1}, {attribute: true, steps: 1, field: 1, descendant: true}}},
 		{name: "other attribute", got: dispatch.AttributeExact(otherAttr), want: []branch{{attribute: true, field: 1}}},
 		{name: "attribute wildcard", got: dispatch.AttributeAny(), want: []branch{{attribute: true}}},
-		{name: "attribute namespace wildcard", got: dispatch.AttributeUninternedNamespace(EmptyNamespaceURI), want: []branch{{attribute: true}}},
+		{name: "attribute namespace wildcard", got: dispatch.AttributeNamespace(QName{namespace: emptyNamespaceID}), want: []branch{{attribute: true}}},
 		{name: "element wildcard", got: dispatch.ElementAny()},
 		{name: "attribute of an element name", got: dispatch.AttributeExact(elem)},
 		{name: "element of an attribute name", got: dispatch.ElementExact(attr)},
@@ -85,13 +84,12 @@ func TestIdentityFieldDispatchDoesNotAliasConstructionSteps(t *testing.T) {
 			{Attr: true, Attribute: namespaceNameTest(emptyNamespaceID), Steps: []identityStep{{Name: elem}}},
 		},
 	}})
-	xpaths := newIdentityXPathFixture(t, nil)
-	dispatch := newIdentityDispatchRead([]identityConstraintSpec{identity}, newNameReadView(&xpaths.names))
+	dispatch := newIdentityDispatchRead([]identityConstraintSpec{identity})
 	for index := range identity.Fields[0].Paths {
 		identity.Fields[0].Paths[index].Steps[0].Name = replacement
 	}
 	for _, fields := range []IdentityFieldDispatchReads{
-		dispatch.ElementExact(elem), dispatch.AttributeExact(attr), dispatch.AttributeUninternedNamespace(EmptyNamespaceURI),
+		dispatch.ElementExact(elem), dispatch.AttributeExact(attr), dispatch.AttributeNamespace(QName{namespace: emptyNamespaceID}),
 	} {
 		field, ok := fields.At(0)
 		if !ok {
@@ -129,13 +127,13 @@ func TestIdentityFieldDispatchKeepsConstraintFieldAndPathOrder(t *testing.T) {
 	if err := validateIdentityConstraints(&table, identities); err != nil {
 		t.Fatalf("canonical field fixture is invalid: %v", err)
 	}
-	dispatch := newIdentityDispatchRead(identities, newNameReadView(&table))
+	dispatch := newIdentityDispatchRead(identities)
 	for _, bucket := range []struct {
 		name   string
 		fields IdentityFieldDispatchReads
 	}{
 		{name: "exact attribute", fields: dispatch.AttributeExact(names["id"])},
-		{name: "namespace attribute", fields: dispatch.AttributeUninternedNamespace(EmptyNamespaceURI)},
+		{name: "namespace attribute", fields: dispatch.AttributeNamespace(QName{namespace: emptyNamespaceID})},
 	} {
 		if bucket.fields.Len() != 75 {
 			t.Fatalf("%s candidates = %d, want 75", bucket.name, bucket.fields.Len())
@@ -290,14 +288,14 @@ func TestValidateIdentityConstraints(t *testing.T) {
 func TestIdentityReadAccessors(t *testing.T) {
 	t.Parallel()
 
-	table, identities, names := identityValidationFixture(t)
+	_, identities, names := identityValidationFixture(t)
 	identities[0].Selector = append(identities[0].Selector, identityPath{})
 	identities[0].Fields[0].Paths = append(identities[0].Fields[0].Paths,
 		identityFieldPath{Steps: []identityStep{{Name: names["child"]}}},
 		identityFieldPath{Attr: true, Attribute: identityStep{Name: noQName(), Wildcard: true}},
 	)
 	identities[0] = newIdentityConstraint(identities[0].Kind, identities[0].Name, identities[0].Refer, identities[0].Selector, identities[0].Fields)
-	dispatch := newIdentityDispatchRead(identities, newNameReadView(&table))
+	dispatch := newIdentityDispatchRead(identities)
 	invalid := IdentityConstraintID(99)
 	read, readOK := dispatch.Program(0)
 	if !readOK {
@@ -443,7 +441,7 @@ func TestIdentityPathProgramBaseDepths(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			program := identityFieldPathProgramRead(test.path)
-			if from, to := program.BaseDepths(nil, test.namePath, test.currentDepth); from != test.from || to != test.to {
+			if from, to := program.BaseDepths(test.namePath, test.currentDepth); from != test.from || to != test.to {
 				t.Fatalf("BaseDepths(%d) = [%d, %d), want [%d, %d)", test.currentDepth, from, to, test.from, test.to)
 			}
 		})
@@ -520,33 +518,33 @@ func TestIdentityNameTestAdmitsTheSameNamesAsElementStepAndAttributeTest(t *test
 		}
 		elements[form] = identitySelectorPathProgramRead(selector[0])
 		var dispatch IdentityDispatchRead
-		addIdentityFieldDispatchBranches(&dispatch, 0, []identityField{{Paths: field}}, newNameReadView(&xpaths.names))
+		addIdentityFieldDispatchBranches(&dispatch, 0, []identityField{{Paths: field}})
 		attributes[form] = dispatch
 	}
-	var instances []RuntimeName
 	for _, name := range interned {
-		q, err := newNameInterner(&xpaths.names).InternQName(name.namespace, name.local)
-		if err != nil {
+		if _, err := newNameInterner(&xpaths.names).InternQName(name.namespace, name.local); err != nil {
 			t.Fatal(err)
 		}
-		instances = append(instances, RuntimeName{ns: name.namespace, local: name.local, name: q, known: true})
-	}
-	for _, name := range uninterned {
-		instances = append(instances, RuntimeName{ns: name.namespace, local: name.local})
 	}
 	rt := &Schema{program: schemaProgram{Names: newNameReadView(&xpaths.names)}}
+	var instances []RuntimeName
+	for index, name := range slices.Concat(interned, uninterned) {
+		instance := rt.ResolveName(name.namespace, name.local)
+		if want := index < len(interned); instance.known != want {
+			t.Fatalf("ResolveName(%q, %q) known = %t, want %t", name.namespace, name.local, instance.known, want)
+		}
+		instances = append(instances, instance)
+	}
 
 	for form, want := range forms {
 		for _, instance := range instances {
 			element := elements[form]
-			from, to := element.BaseDepths(rt, []RuntimeName{instance}, 1)
+			from, to := element.BaseDepths([]RuntimeName{instance}, 1)
 			asElement := from == 0 && to == 1
 			dispatch := attributes[form]
-			candidates := dispatch.AttributeAny().Len()
+			candidates := dispatch.AttributeAny().Len() + dispatch.AttributeNamespace(instance.name).Len()
 			if instance.known {
-				candidates += dispatch.AttributeExact(instance.name).Len() + dispatch.AttributeNamespace(rt, instance.name).Len()
-			} else {
-				candidates += dispatch.AttributeUninternedNamespace(instance.ns).Len()
+				candidates += dispatch.AttributeExact(instance.name).Len()
 			}
 			asAttribute := candidates == 1
 			if expected := want(expandedName{instance.ns, instance.local}); asElement != expected || asAttribute != expected {

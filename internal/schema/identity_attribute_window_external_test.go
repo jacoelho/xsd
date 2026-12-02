@@ -57,7 +57,7 @@ func TestIdentityAttributeFieldBaseDepthsAreSound(t *testing.T) {
 				forEachIdentityNamePath(alphabet, depth, func(namePath []schema.RuntimeName) {
 					for base := range depth + 2 {
 						for index := range paths {
-							if from, to := paths[index].BaseDepths(rt, namePath, depth); base < from || base >= to {
+							if from, to := paths[index].BaseDepths(namePath, depth); base < from || base >= to {
 								continue
 							}
 							if lowest < 0 || base < lowest {

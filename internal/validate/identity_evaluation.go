@@ -17,19 +17,17 @@ const (
 )
 
 // attributeFieldName is what attribute field paths match in an attribute
-// name: its QName when the schema knows the name, else its namespace. It
-// carries no rendering text, so field dispatch reads no name table.
+// name: its QName, which finds the tests of its namespace whether or not the
+// schema knows the name. It carries no rendering text, so field dispatch
+// reads no name.
 type attributeFieldName struct {
-	namespace string
-	name      schema.QName
-	known     bool
+	name  schema.QName
+	known bool
 }
 
 func attributeFieldNameOf(rn schema.RuntimeName) attributeFieldName {
-	if q, ok := rn.QName(); ok {
-		return attributeFieldName{name: q, known: true}
-	}
-	return attributeFieldName{namespace: rn.Namespace()}
+	q, known := rn.QName()
+	return attributeFieldName{name: q, known: known}
 }
 
 // identityValueTarget is the one borrowed value target active at a time.
@@ -215,10 +213,11 @@ func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext) error {
 	depth := len(e.path)
 	hits := e.selectorHits[:0]
 	name := e.path[len(e.path)-1]
-	if q, known := name.QName(); known {
+	q, known := name.QName()
+	if known {
 		hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorExact(q), depth)
 	}
-	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorNamespace(name.Namespace()), depth)
+	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorNamespace(q), depth)
 	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorAny(), depth)
 	hits, err := e.appendSelfSelectorHits(hits, depth)
 	if err != nil {
@@ -341,7 +340,7 @@ func (e *identityEvaluation) appendSelectorBranchHits(
 		return hits
 	}
 	path := branch.Path()
-	from, to := path.BaseDepths(e.rt, e.path, depth)
+	from, to := path.BaseDepths(e.path, depth)
 	if from == to {
 		return hits
 	}
@@ -408,10 +407,11 @@ func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch 
 	depth := len(e.path)
 	name := e.path[depth-1]
 	matches = e.appendFieldMatches(matches, e.dispatch.ElementSelf(), 0, pending, depth)
-	if q, known := name.QName(); known {
+	q, known := name.QName()
+	if known {
 		matches = e.appendFieldMatches(matches, e.dispatch.ElementExact(q), 0, pending, depth)
 	}
-	matches = e.appendFieldMatches(matches, e.dispatch.ElementNamespace(name.Namespace()), 0, pending, depth)
+	matches = e.appendFieldMatches(matches, e.dispatch.ElementNamespace(q), 0, pending, depth)
 	matches = e.appendFieldMatches(matches, e.dispatch.ElementAny(), 0, pending, depth)
 	return e.collectedFieldMatches(matches)
 }
@@ -431,10 +431,8 @@ func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldNa
 	}
 	if name.known {
 		matches = e.appendFieldMatches(matches, e.dispatch.AttributeExact(name.name), start, end, depth)
-		matches = e.appendFieldMatches(matches, e.dispatch.AttributeNamespace(e.rt, name.name), start, end, depth)
-	} else {
-		matches = e.appendFieldMatches(matches, e.dispatch.AttributeUninternedNamespace(name.namespace), start, end, depth)
 	}
+	matches = e.appendFieldMatches(matches, e.dispatch.AttributeNamespace(name.name), start, end, depth)
 	matches = e.appendFieldMatches(matches, e.dispatch.AttributeAny(), start, end, depth)
 	return e.collectedFieldMatches(matches)
 }

@@ -114,7 +114,7 @@ func (p publishedValueConstraints) read(vc *valueConstraint) *ValueConstraintRea
 func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *value.Builder, unavailable []bool, identities *IdentityDispatchRead) ([]AttributeUseSetRead, error) {
 	out := make([]AttributeUseSetRead, len(sets))
 	constraints := newPublishedValueConstraints(sets)
-	fields := attributeFieldObservers{dispatch: identities, names: names}
+	fields := attributeFieldObservers{dispatch: identities}
 	for i := range sets {
 		read, err := newAttributeUseSetRead(names, &sets[i], values, unavailable, constraints, &fields)
 		if err != nil {

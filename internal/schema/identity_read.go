@@ -88,13 +88,13 @@ func (p IdentityPathProgramRead) selectsSelf() bool {
 // depth above it. The range is empty (from == to) when a name step fails or
 // the element has fewer ancestors than the path has steps. BaseDepths is the
 // only reading of the depth rule of selector and field paths.
-func (p *IdentityPathProgramRead) BaseDepths(rt *Schema, namePath []RuntimeName, currentDepth int) (from, to int) {
+func (p *IdentityPathProgramRead) BaseDepths(namePath []RuntimeName, currentDepth int) (from, to int) {
 	deepest := currentDepth - len(p.steps)
 	if deepest < 0 || currentDepth > len(namePath) {
 		return 0, 0
 	}
 	for index, step := range p.steps {
-		if !identityProgramStepMatches(rt, namePath[deepest+index], step) {
+		if !step.matches(namePath[deepest+index]) {
 			return 0, 0
 		}
 	}
@@ -102,13 +102,6 @@ func (p *IdentityPathProgramRead) BaseDepths(rt *Schema, namePath []RuntimeName,
 		return 0, deepest + 1
 	}
 	return deepest, deepest + 1
-}
-
-func identityProgramStepMatches(rt *Schema, name RuntimeName, step identityStep) bool {
-	if name.known {
-		return step.matchesName(name.name)
-	}
-	return step.matchesUninterned(rt, name.ns)
 }
 
 // IdentityConstraintProgramRead is the immutable dispatch program for one
@@ -230,11 +223,11 @@ func (r IdentityFieldDispatchReads) At(index int) (IdentityFieldDispatchRead, bo
 }
 
 // identityDispatchIndex holds dispatch branches by the final name test of
-// their path: a QName test under its name, prefix:* under its namespace URI,
-// and * in any.
+// their path: a QName test under its name, prefix:* under the ID of its
+// namespace, and * in any. No reader of the index reads a namespace name.
 type identityDispatchIndex[B any] struct {
 	exact     map[QName][]B
-	namespace map[string][]B
+	namespace map[namespaceID][]B
 	any       []B
 }
 
@@ -249,7 +242,7 @@ func (index *identityDispatchIndex[B]) each(visit func([]B)) {
 	visit(index.any)
 }
 
-func (index *identityDispatchIndex[B]) add(step identityStep, branch B, names nameReadView) {
+func (index *identityDispatchIndex[B]) add(step identityStep, branch B) {
 	if !step.Wildcard {
 		if index.exact == nil {
 			index.exact = make(map[QName][]B)
@@ -262,10 +255,9 @@ func (index *identityDispatchIndex[B]) add(step identityStep, branch B, names na
 		return
 	}
 	if index.namespace == nil {
-		index.namespace = make(map[string][]B)
+		index.namespace = make(map[namespaceID][]B)
 	}
-	key := names.Namespace(step.Name.namespace)
-	index.namespace[key] = append(index.namespace[key], branch)
+	index.namespace[step.Name.namespace] = append(index.namespace[step.Name.namespace], branch)
 }
 
 // IdentityDispatchRead is the immutable identity selector and field index
@@ -348,9 +340,10 @@ func (d IdentityDispatchRead) SelectorExact(name QName) IdentitySelectorDispatch
 	return IdentitySelectorDispatchReads{values: d.selectors.exact[name]}
 }
 
-// SelectorNamespace returns selector candidates keyed by namespace URI.
-func (d IdentityDispatchRead) SelectorNamespace(namespace string) IdentitySelectorDispatchReads {
-	return IdentitySelectorDispatchReads{values: d.selectors.namespace[namespace]}
+// SelectorNamespace returns selector candidates whose final test is prefix:*
+// for the namespace of name, the QName of a RuntimeName, known or not.
+func (d IdentityDispatchRead) SelectorNamespace(name QName) IdentitySelectorDispatchReads {
+	return IdentitySelectorDispatchReads{values: d.selectors.namespace[name.namespace]}
 }
 
 // SelectorAny returns selectors without a terminal name test.
@@ -363,9 +356,11 @@ func (d IdentityDispatchRead) ElementExact(name QName) IdentityFieldDispatchRead
 	return IdentityFieldDispatchReads{values: d.elements.exact[name]}
 }
 
-// ElementNamespace returns element field candidates keyed by namespace URI.
-func (d IdentityDispatchRead) ElementNamespace(namespace string) IdentityFieldDispatchReads {
-	return IdentityFieldDispatchReads{values: d.elements.namespace[namespace]}
+// ElementNamespace returns element field candidates whose final test is
+// prefix:* for the namespace of name, the QName of a RuntimeName, known or
+// not.
+func (d IdentityDispatchRead) ElementNamespace(name QName) IdentityFieldDispatchReads {
+	return IdentityFieldDispatchReads{values: d.elements.namespace[name.namespace]}
 }
 
 // ElementAny returns element field candidates without a terminal name test.
@@ -385,19 +380,10 @@ func (d IdentityDispatchRead) AttributeExact(name QName) IdentityFieldDispatchRe
 }
 
 // AttributeNamespace returns attribute field candidates whose attribute test
-// is prefix:* for the namespace of name, a name rt interned.
-func (d IdentityDispatchRead) AttributeNamespace(rt *Schema, name QName) IdentityFieldDispatchReads {
-	if len(d.attributes.namespace) == 0 {
-		return IdentityFieldDispatchReads{}
-	}
-	return IdentityFieldDispatchReads{values: d.attributes.namespace[rt.program.Names.Namespace(name.namespace)]}
-}
-
-// AttributeUninternedNamespace returns attribute field candidates whose
-// attribute test is prefix:* for the namespace URI of a name the schema did
-// not intern.
-func (d IdentityDispatchRead) AttributeUninternedNamespace(namespace string) IdentityFieldDispatchReads {
-	return IdentityFieldDispatchReads{values: d.attributes.namespace[namespace]}
+// is prefix:* for the namespace of name, the QName of a RuntimeName, known or
+// not.
+func (d IdentityDispatchRead) AttributeNamespace(name QName) IdentityFieldDispatchReads {
+	return IdentityFieldDispatchReads{values: d.attributes.namespace[name.namespace]}
 }
 
 // AttributeAny returns attribute field candidates whose attribute test is *.
@@ -409,7 +395,7 @@ func (d IdentityDispatchRead) AttributeAny() IdentityFieldDispatchReads {
 // owned constraint. A detached constraint keeps its ID, which a keyref refer
 // and diagnostics name, but no scope ever opens it, so a program or branch
 // for it would be retained and scanned without being evaluated.
-func newIdentityDispatchRead(identities []identityConstraintSpec, names nameReadView) IdentityDispatchRead {
+func newIdentityDispatchRead(identities []identityConstraintSpec) IdentityDispatchRead {
 	dispatch := IdentityDispatchRead{programs: make([]*IdentityConstraintProgramRead, len(identities))}
 	owned := 0
 	for _, identity := range identities {
@@ -426,8 +412,8 @@ func newIdentityDispatchRead(identities []identityConstraintSpec, names nameRead
 			programs = append(programs, newIdentityConstraintProgramRead(identity))
 			program := &programs[len(programs)-1]
 			dispatch.programs[i] = program
-			addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors, names)
-			addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields, names)
+			addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors)
+			addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields)
 		}
 		constraint++
 	}
@@ -469,14 +455,14 @@ func sealIdentityFieldCandidates(candidates []IdentityFieldDispatchRead) {
 // terminal step. A self branch matches only at its scope element, so it is
 // not indexed: validation reads it from the constraint program of a scope
 // opened at the current element.
-func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, paths []IdentityPathProgramRead, names nameReadView) {
+func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, paths []IdentityPathProgramRead) {
 	for _, path := range paths {
 		if path.selectsSelf() {
 			continue
 		}
 		branch := IdentitySelectorDispatchRead{path: path, constraint: constraint}
 		if step, ok := path.finalStep(); ok {
-			d.selectors.add(step, branch, names)
+			d.selectors.add(step, branch)
 		} else {
 			d.selectors.any = append(d.selectors.any, branch)
 		}
@@ -486,17 +472,17 @@ func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint Ide
 // addIdentityFieldDispatchBranches indexes the field paths of constraint in
 // field order. Constraints are added in ascending order;
 // sealIdentityFieldCandidates orders the paths of each field.
-func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, fields []identityField, names nameReadView) {
+func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, fields []identityField) {
 	for fieldIndex, field := range fields {
 		for _, path := range field.Paths {
 			branch := IdentityFieldDispatchRead{path: identityFieldPathProgramRead(path), field: fieldIndex, constraint: constraint}
 			if path.Attr {
-				d.attributes.add(path.Attribute, branch, names)
+				d.attributes.add(path.Attribute, branch)
 				d.attributeFieldSteps.include(branch.path)
 				continue
 			}
 			if step, ok := branch.path.finalStep(); ok {
-				d.elements.add(step, branch, names)
+				d.elements.add(step, branch)
 			} else {
 				d.elementSelf = append(d.elementSelf, branch)
 			}

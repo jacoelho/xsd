@@ -172,7 +172,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 		Wildcards:             newWildcardViews(&build.Names, build.Wildcards),
 		CompiledModels:        elementReads.models,
 		Elements:              elementReads.elements,
-		IdentityDispatch:      newIdentityDispatchRead(build.Identities, names),
+		IdentityDispatch:      newIdentityDispatchRead(build.Identities),
 	}
 	if err = validatePublishedIdentityConstraints(&reads.Elements, build.Identities); err != nil {
 		return schemaProgram{}, err

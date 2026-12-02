@@ -9,7 +9,8 @@ const wildcardFieldNodes = 2
 // attributeFieldObservers decides, for the uses of one attribute-use set read
 // in slot order, whether an identity-constraint field can observe the value
 // each gives an element that omits the attribute. It reads the attribute
-// field paths the dispatch indexes by name test.
+// field paths the dispatch indexes by name test, and no name: a use costs the
+// same whatever the length of its namespace name.
 //
 // A field path that names the attribute observes the value. A path that ends
 // in a wildcard name test observes it only until the test has selected
@@ -21,7 +22,6 @@ const wildcardFieldNodes = 2
 // of the uses before it are selected by every one of those tests.
 type attributeFieldObservers struct {
 	dispatch *IdentityDispatchRead
-	names    *nameTable
 	// inNamespace counts the valued uses of the set by namespace, for the
 	// namespaces a prefix:* test names, and valued counts them all. Both stop
 	// at wildcardFieldNodes.
@@ -40,9 +40,7 @@ func (o *attributeFieldObservers) startSet() {
 func (o *attributeFieldObservers) tests(name QName) (named, namespace, anyName bool) {
 	attributes := &o.dispatch.attributes
 	_, named = attributes.exact[name]
-	if len(attributes.namespace) != 0 {
-		_, namespace = attributes.namespace[o.names.Namespace(name.namespace)]
-	}
+	_, namespace = attributes.namespace[name.namespace]
 	return named, namespace, len(attributes.any) != 0
 }
 
