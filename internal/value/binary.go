@@ -46,8 +46,9 @@ func equalBase64BinaryValues(a, b *lexicalValue) bool {
 }
 
 // appendBase64BinaryEnumerationKey appends v's text, which must be compact:
-// literals are, and prepareBase64EnumerationValue compacts a value before
-// membership. Admitted compact text has one spelling per octet sequence.
+// literals are, a list item's text holds no whitespace, and
+// prepareBase64EnumerationValue compacts any other value before membership.
+// Admitted compact text has one spelling per octet sequence.
 func appendBase64BinaryEnumerationKey(b []byte, v *lexicalValue) []byte {
 	return appendKeyText(b, v.canonical)
 }

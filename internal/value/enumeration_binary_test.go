@@ -268,7 +268,7 @@ func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	}
 }
 
-func TestBase64ListEnumerationPreparesRetainedItems(t *testing.T) {
+func TestBase64ListEnumerationComparesItemsByValue(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	itemID, err := builder.Reserve()
 	if err != nil {
@@ -295,29 +295,20 @@ func TestBase64ListEnumerationPreparesRetainedItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	budget, err := newEvaluationBudget(EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()})
-	if err != nil {
-		t.Fatal(err)
+	limits := EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
+	for _, lexical := range []string{"YQ== Yg==", " YQ==\n Yg== "} {
+		if _, err := program.Validate(listID, lexical, Resolver{}, 0, limits, new(Scratch)); err != nil {
+			t.Fatalf("Validate(%q) error = %v", lexical, err)
+		}
 	}
-	var value parsedValue
-	if _, err := program.eval(listID, "YQ== Yg==", evalOptions{
-		needs:         0,
-		enforceFacets: true,
-		work:          &budget,
-	}, &value); err != nil {
-		t.Fatal(err)
-	}
-	if len(value.items) != 2 {
-		t.Fatalf("retained list items = %d, want 2", len(value.items))
-	}
-	for i := range value.items {
-		if !value.items[i].atom.lexical.canonicalReady {
-			t.Fatalf("item %d was not prepared: %#v", i, value.items[i].atom.lexical)
+	for _, lexical := range []string{"Yg== YQ==", "YQ== Zg==", "YQ=="} {
+		if _, err := program.Validate(listID, lexical, Resolver{}, 0, limits, new(Scratch)); !errors.Is(err, ErrFacet) {
+			t.Fatalf("Validate(%q) error = %v, want ErrFacet", lexical, err)
 		}
 	}
 }
 
-func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
+func TestBase64EnumerationComparesSelectedNestedUnionListLeaves(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	base64ID, err := builder.Reserve()
 	if err != nil {
@@ -367,33 +358,15 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 		t.Fatal(err)
 	}
 	typ, ok := program.typeDef(outerID)
-	if !ok || !typ.facets.enumBase64 {
-		t.Fatalf("outer enum base64 marker = (%v, %t), want present", ok, ok && typ.facets.enumBase64)
+	if !ok {
+		t.Fatal("outer union type metadata unavailable")
 	}
 	if got := typ.facets.enumeration.literals[0].canonical; got != "YQ== Zg==" {
 		t.Fatalf("literal canonical text = %q, want the compact list", got)
 	}
 
-	budget, err := newEvaluationBudget(EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var value parsedValue
-	if _, evalErr := program.eval(outerID, " YQ==  Zg== ", evalOptions{
-		needs:              0,
-		enforceFacets:      true,
-		retainAllListItems: true,
-		work:               &budget,
-	}, &value); evalErr != nil {
-		t.Fatalf("nested union/list evaluation error = %v", evalErr)
-	}
-	if !value.isList || len(value.items) != 2 {
-		t.Fatalf("selected value = (list=%t, items=%d), want a list with two items", value.isList, len(value.items))
-	}
-	for i := range value.items {
-		if value.items[i].atom.kind != PrimitiveBase64Binary || !value.items[i].atom.lexical.canonicalReady {
-			t.Fatalf("document item %d = %#v, want prepared base64", i, value.items[i])
-		}
+	if _, err = program.Validate(outerID, " YQ==  Zg== ", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
+		t.Fatalf("nested union/list validation error = %v", err)
 	}
 	got, err := program.Validate(outerID, " YQ==  Zg== ", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {

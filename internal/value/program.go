@@ -21,7 +21,7 @@ type EnumerationLiteral struct {
 	// canonical is the literal's canonical text. It is also the equality key
 	// of a text literal: a non-list string, anyURI or base64Binary value.
 	canonical string
-	// longKey is appendEnumerationKey's encoding of any other literal when it
+	// longKey is enumerationKey's encoding of any other literal when it
 	// does not fit shortKey.
 	longKey      string
 	admission    literalAdmission

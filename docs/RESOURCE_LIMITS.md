@@ -302,7 +302,12 @@ canonical text, charged once more, and any other key is an encoding of the
 value of about the size of its canonical text. A bound is charged its
 compiled record, 464 bytes on 64-bit platforms, and twice its text. A
 compiled schema keeps the key and the canonical text of an enumeration
-literal and an index entry when its type declares eight or more.
+literal and an index entry when its type declares eight or more. While a list
+literal is admitted it allocates its canonical text, a canonical string for
+each item and its key, at most about 40 bytes for each byte of its text,
+apart from the namespace names of QName and NOTATION items.
+`TestListEnumerationValueAllocatesInProportionToItsText` in `internal/value`
+holds a list literal and a list value under an enumeration to these figures.
 
 A restriction that declares a bound or pattern retains a copy of its base's
 entries on that side, and the copy is charged to the same budget. A
@@ -431,7 +436,14 @@ validated defaults keep their existing path. Zero selects the default; positive
 values set a finite work ceiling. Pattern matching is charged to its own budget,
 described below, not to this one.
 
-Enumeration membership is not charged against this budget.
+Enumeration membership is not charged against this budget. A list value keeps
+no record of its items. When its type, or a union that selects it, declares an
+enumeration, and the value has no more items than the longest list literal of
+that enumeration, the value holds one equality key while it is evaluated: a
+buffer of the length of its text plus eight bytes an item, at most about five
+times the text. The key of a QName or NOTATION item also holds the namespace
+name the item resolves to, so a list of such items grows its key by one
+namespace name an item.
 
 ### Session retention
 

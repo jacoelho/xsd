@@ -55,12 +55,15 @@ const (
 // because matched measurements regressed base64 enumeration construction while
 // retained value sizes stayed unchanged. This does not reject other ways to
 // remove redundant type transport.
+//
+// listKey is a list's enumeration key (enumerationKey), nil when no
+// enumeration can accept the list. The list builder owns it.
 type parsedValue struct {
 	canonical          string
 	identity           string
 	ids                string
 	idrefs             string
-	items              []parsedValue
+	listKey            []byte
 	atom               atomicValue
 	canonicalTextBytes int
 	typeID             TypeID
@@ -215,12 +218,12 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 	}
 	var v parsedValue
 	_, err = b.program.eval(base, lexical, evalOptions{
-		resolver:           resolver,
-		needs:              NeedCanonical,
-		retainAllListItems: true,
-		enforceFacets:      true,
-		scratch:            b.scratch,
-		work:               &budget,
+		resolver:      resolver,
+		needs:         NeedCanonical,
+		keyEveryList:  true,
+		enforceFacets: true,
+		scratch:       b.scratch,
+		work:          &budget,
 	}, &v)
 	if err != nil {
 		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &v, err)
@@ -229,7 +232,7 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 		canonical:      v.canonical,
 		admission:      b.admission(base),
 		lexicalBytes:   len(lexical),
-		containsBase64: parsedValueContainsBase64(&v),
+		containsBase64: !v.isList && v.atom.kind == PrimitiveBase64Binary,
 	}
 	if v.isList {
 		literal.listItems = v.count
@@ -238,7 +241,7 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 		return literal, nil
 	}
 	var buf [enumerationKeyBuffer]byte
-	key := appendEnumerationKey(buf[:0], &v)
+	key := enumerationKey(buf[:0], &v)
 	if key == nil {
 		return EnumerationLiteral{}, ErrMetadata
 	}
@@ -1107,13 +1110,13 @@ func (v *parsedValue) hasQualifiedNames() bool {
 }
 
 type evalOptions struct {
-	resolver           Resolver
-	scratch            *Scratch
-	work               *evaluationBudget
-	listItemLimit      uint32
-	needs              Needs
-	retainAllListItems bool
-	enforceFacets      bool
+	resolver      Resolver
+	scratch       *Scratch
+	work          *evaluationBudget
+	listItemLimit uint32
+	needs         Needs
+	keyEveryList  bool
+	enforceFacets bool
 }
 
 func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
@@ -1211,7 +1214,6 @@ type listValueBuilder struct {
 	value          parsedValue
 	identityLength [20]byte
 	needs          Needs
-	keepItems      bool
 	// canonicalProjection is the carrier of an atomic item type: each item
 	// projects its canonical text, so the canonical list is the projection.
 	canonicalProjection identityCarriers
@@ -1220,13 +1222,12 @@ type listValueBuilder struct {
 	collectItemIDs bool
 }
 
-// newListValueBuilder retains items only for enumeration comparison.
-// Enumeration-literal construction (retainAllListItems) keeps every item under
-// its construction limits. Otherwise, with K the largest list-literal item
-// count of any applicable enumeration, an input of N items retains all of them
-// when N <= K and none otherwise, so temporary storage is at most K parsed
-// values; a list that retained fewer items than it holds equals no literal.
-// Every item is still evaluated and charged.
+// newListValueBuilder starts the list's enumeration key only when an
+// enumeration can accept the list: for every list of a literal being admitted
+// (keyEveryList), and otherwise for a list of at most K items, K being the
+// largest item count of a list literal of any applicable enumeration. A longer
+// list equals no literal and gets no key, so the key is the only storage a
+// list holds for an enumeration. Every item is still evaluated and charged.
 func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, options evalOptions) (listValueBuilder, error) {
 	itemLimit := max(options.listItemLimit, t.facets.enumItemLimit)
 	b := listValueBuilder{
@@ -1238,22 +1239,28 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 	} else {
 		b.collectItemIDs = t.carriers != 0
 	}
-	if !options.retainAllListItems && itemLimit == 0 {
+	if !options.keyEveryList && itemLimit == 0 {
 		return b, nil
 	}
 	count := uint64(lex.XMLFieldCount(normalized)) //nolint:gosec // A field count is non-negative.
 	if count > uint64(^uint32(0)) {
 		return listValueBuilder{}, ErrLimit
 	}
-	retained := count
-	if !options.retainAllListItems && count > uint64(itemLimit) {
-		retained = 0
+	if count == 0 || !options.keyEveryList && count > uint64(itemLimit) {
+		return b, nil
 	}
-	if retained != 0 {
-		b.keepItems = true
-		b.value.items = make([]parsedValue, 0, int(retained))
-	}
+	b.value.listKey = append(make([]byte, 0, listKeyCapacity(len(normalized), count)), enumerationListKeyTag)
 	return b, nil
+}
+
+// listKeyCapacity returns the capacity a list key starts with, for a list of
+// count items in textBytes of normalized text: the text and eight bytes an
+// item. It holds a key whose items each encode to at most nine bytes more
+// than their text, as a one-character float does. A key that needs more, as
+// one holding the namespace names of QName items does, grows by appending.
+func listKeyCapacity(textBytes int, count uint64) int {
+	//nolint:gosec // textBytes is a string length and never negative; the sum is clamped to int.
+	return int(min(uint64(textBytes)+8*count+2, math.MaxInt))
 }
 
 func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, options evalOptions, item *parsedValue) error {
@@ -1271,8 +1278,10 @@ func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, op
 
 func (b *listValueBuilder) append(item *parsedValue) {
 	b.value.listQualifiedNames = b.value.listQualifiedNames || item.hasQualifiedNames()
-	if b.keepItems {
-		b.value.items = append(b.value.items, *item)
+	if b.value.listKey != nil {
+		// Items are atomic and their keys self-delimiting, so the tag and the
+		// item sequence determine the list.
+		b.value.listKey = appendAtomicEnumerationKey(b.value.listKey, &item.atom)
 	}
 	if b.needs.Has(NeedCanonical) || b.canonicalProjection != 0 {
 		b.appendCanonical(item.canonical)
@@ -1706,18 +1715,6 @@ func applyNonBoundFacets(f *facetProgram, value *parsedValue, normalized string,
 	return applyEnumerationFacets(f, value)
 }
 
-func parsedValueContainsBase64(value *parsedValue) bool {
-	if value.isList {
-		for i := range value.items {
-			if parsedValueContainsBase64(&value.items[i]) {
-				return true
-			}
-		}
-		return false
-	}
-	return value.atom.kind == PrimitiveBase64Binary
-}
-
 func applyLengthFacet(f *facetProgram, value *parsedValue) error {
 	if !f.length.Present && !f.minLength.Present && !f.maxLength.Present {
 		return nil
@@ -1800,14 +1797,10 @@ func applyEnumerationFacets(f *facetProgram, value *parsedValue) error {
 	return nil
 }
 
+// prepareBase64EnumerationValue compacts a base64Binary value. A list needs
+// none: an item's text holds no whitespace.
 func prepareBase64EnumerationValue(value *parsedValue) {
-	if value.isList {
-		for i := range value.items {
-			prepareBase64EnumerationValue(&value.items[i])
-		}
-		return
-	}
-	if value.atom.kind == PrimitiveBase64Binary {
+	if !value.isList && value.atom.kind == PrimitiveBase64Binary {
 		prepareBase64Canonical(&value.atom.lexical)
 	}
 }

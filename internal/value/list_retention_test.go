@@ -1,13 +1,16 @@
 package value
 
 import (
+	"errors"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
-func TestListEnumerationRetainsCompleteValueOrNoItems(t *testing.T) {
+func TestListEnumerationAcceptsExactlyTheListsEqualToALiteral(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	listID, err := builder.Reserve()
 	if err != nil {
@@ -15,10 +18,8 @@ func TestListEnumerationRetainsCompleteValueOrNoItems(t *testing.T) {
 	}
 	err = CompleteText(builder, listID, TypeText{
 		Base:     NoType,
-		ListItem: builtinString,
-		Facets: FacetText{Enumeration: []LiteralText{{
-			Lexical: "a",
-		}}},
+		ListItem: builtinInt,
+		Facets:   FacetText{Enumeration: []LiteralText{{Lexical: ""}, {Lexical: "1 2"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -27,41 +28,110 @@ func TestListEnumerationRetainsCompleteValueOrNoItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	typeDef, ok := program.typeDef(listID)
-	if !ok {
-		t.Fatal("list type metadata unavailable")
-	}
-	if typeDef.facets.enumItemLimit != 1 {
-		t.Fatalf("enum item limit = %d, want 1", typeDef.facets.enumItemLimit)
-	}
-
 	for _, test := range []struct {
-		name       string
-		lexical    string
-		wantCount  uint32
-		wantLength int
-		wantCap    int
+		name    string
+		lexical string
+		want    error
 	}{
-		{name: "within demand", lexical: "a", wantCount: 1, wantLength: 1, wantCap: 1},
-		{name: "above demand", lexical: "a a", wantCount: 2, wantLength: 0, wantCap: 0},
+		{name: "the literal", lexical: "1 2"},
+		{name: "other lexical forms of its items", lexical: " 01\t+2 "},
+		{name: "the empty literal", lexical: ""},
+		{name: "fewer items", lexical: "1", want: ErrFacet},
+		{name: "more items than any literal", lexical: "1 2 3", want: ErrFacet},
+		{name: "its items in another order", lexical: "2 1", want: ErrFacet},
+		{name: "another item", lexical: "1 3", want: ErrFacet},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			budget, err := newEvaluationBudget(EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got parsedValue
-			if _, err := program.eval(listID, test.lexical, evalOptions{work: &budget}, &got); err != nil {
-				t.Fatalf("eval(%q): %v", test.lexical, err)
-			}
-			if got.count != test.wantCount || len(got.items) != test.wantLength || cap(got.items) != test.wantCap {
-				t.Fatalf("list state = count %d, len %d, cap %d; want count %d, len %d, cap %d", got.count, len(got.items), cap(got.items), test.wantCount, test.wantLength, test.wantCap)
+			_, err := program.Validate(listID, test.lexical, Resolver{}, 0, EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
+			if !errors.Is(err, test.want) {
+				t.Fatalf("Validate(%q) error = %v, want %v", test.lexical, err, test.want)
 			}
 		})
 	}
 }
 
-func TestListEnumerationStillValidatesItemsPastRetentionBound(t *testing.T) {
+func TestListEnumerationValueAllocatesInProportionToItsText(t *testing.T) {
+	// docs/RESOURCE_LIMITS.md, Validation and Compilation: the bytes a list
+	// value under an enumeration, and a list literal being admitted, may
+	// allocate for each byte of text.
+	const (
+		valueBytesPerTextByte   = 6
+		literalBytesPerTextByte = 40
+		items                   = 100_000
+	)
+	for _, test := range []struct {
+		name string
+		item TypeID
+		text func(i int) string
+	}{
+		{name: "integers", item: builtinInt, text: strconv.Itoa},
+		{name: "the longest key for its text", item: BuiltinType(PrimitiveFloat), text: func(int) string { return "1" }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var text strings.Builder
+			for i := range items {
+				if i != 0 {
+					text.WriteByte(' ')
+				}
+				text.WriteString(test.text(i))
+			}
+			lexical := text.String()
+
+			builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			listID, err := builder.Reserve()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = builder.Complete(listID, TypeSpec{Base: NoType, ListItem: test.item}); err != nil {
+				t.Fatal(err)
+			}
+			var literal EnumerationLiteral
+			admitted := allocatedBytes(func() {
+				literal, err = builder.AdmitEnumeration(listID, lexical, Resolver{})
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if limit := uint64(literalBytesPerTextByte * len(lexical)); admitted > limit {
+				t.Errorf("admitting a %d-byte list literal allocated %d bytes, want at most %d", len(lexical), admitted, limit)
+			}
+
+			enumerated, err := builder.Reserve()
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = builder.Complete(enumerated, TypeSpec{Base: listID, ListItem: NoType, Facets: FacetSpec{Enumeration: []EnumerationLiteral{literal}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			program, err := SealAll(builder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			limits := EvaluationLimits{Work: 1 << 30, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
+			scratch := new(Scratch)
+			validated := allocatedBytes(func() {
+				_, err = program.Validate(enumerated, lexical, Resolver{}, 0, limits, scratch)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if limit := uint64(valueBytesPerTextByte * len(lexical)); validated > limit {
+				t.Errorf("validating a %d-byte list value allocated %d bytes, want at most %d", len(lexical), validated, limit)
+			}
+		})
+	}
+}
+
+func allocatedBytes(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
+func TestListLongerThanEveryEnumerationLiteralStillValidatesItsItems(t *testing.T) {
 	pattern, err := xsdregex.Compile("a")
 	if err != nil {
 		t.Fatal(err)

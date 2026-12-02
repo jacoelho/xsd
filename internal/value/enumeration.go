@@ -47,7 +47,7 @@ type enumerationLiteral struct {
 //     past enumerationKeyBuffer (construction +222-261% B/op at 512-byte
 //     payloads; text keys cost +5-10% B/op and up to +17% time on 8-byte
 //     payloads, from building the index).
-//   - value-keyed: any other group; the key is appendEnumerationKey's
+//   - value-keyed: any other group; the key is enumerationKey's
 //     encoding, which two values share exactly when they are equal.
 //
 // A group of at least enumerationIndexMinLiterals literals has an index of its
@@ -186,7 +186,7 @@ func (g *enumerationGroup) contains(value *parsedValue) bool {
 	var buf [enumerationKeyBuffer]byte
 	// A value without an encoding has a nil key, which no group holds: every
 	// encoding is non-empty.
-	return g.containsBytes(appendEnumerationKey(buf[:0], value))
+	return g.containsBytes(enumerationKey(buf[:0], value))
 }
 
 func (g *enumerationGroup) containsTextValue(value *parsedValue) bool {
@@ -221,29 +221,22 @@ func (g *enumerationGroup) containsBytes(key []byte) bool {
 	return false
 }
 
-// appendEnumerationKey appends a self-delimiting encoding of exactly the
+// enumerationKey returns a self-delimiting encoding of exactly the
 // value-space fields equalAtomic compares, item by item for a list, so two
-// values share an encoding exactly when they are equal. It reads only fields
-// every validation fills, never the canonical projections that depend on
-// requested needs. It returns nil for a value it cannot encode: a list that
-// retained fewer items than it holds, or an unknown primitive. b is not nil,
-// so every encoding is not nil either.
-func appendEnumerationKey(b []byte, v *parsedValue) []byte {
+// values share a key exactly when they are equal. It reads only fields every
+// validation fills, never the canonical projections that depend on requested
+// needs. An atomic value is encoded into buf, which is not nil. A list's key
+// is the one its builder encoded (newListValueBuilder). The key is nil for a
+// value without one: a list no enumeration can accept, or an unknown
+// primitive. Every other key is not nil.
+func enumerationKey(buf []byte, v *parsedValue) []byte {
 	if !v.isList {
-		return appendAtomicEnumerationKey(b, &v.atom)
+		return appendAtomicEnumerationKey(buf, &v.atom)
 	}
-	if uint64(len(v.items)) != uint64(v.count) {
-		return nil
+	if v.count == 0 {
+		return append(buf, enumerationListKeyTag)
 	}
-	// Item keys are self-delimiting and items are atomic, so the tag and
-	// the item sequence determine the list.
-	b = append(b, enumerationListKeyTag)
-	for i := range v.items {
-		if b = appendEnumerationKey(b, &v.items[i]); b == nil {
-			return nil
-		}
-	}
-	return b
+	return v.listKey
 }
 
 func appendAtomicEnumerationKey(b []byte, a *atomicValue) []byte {
