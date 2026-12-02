@@ -655,30 +655,10 @@ func publishedContentSchema(s contentSchemaFixture) *Schema {
 
 	return &Schema{program: schemaProgram{
 		GlobalElements: s.globalElements,
-		Substitutions:  testSubstitutionTable(s.substitutionLookup, len(elements)),
+		Substitutions:  fixtureSubstitutions(elements, nil, s.substitutionLookup),
 		ComplexTypes:   complexTypes,
 		CompiledModels: testCompiledModelReads(models),
 		Elements:       newElementReadTable(elements, allReachable(len(elements))),
 		Wildcards:      wildcards,
 	}}
-}
-
-func testSubstitutionTable(lookup map[ElementID]map[QName]ElementID, elementCount int) substitutionTable {
-	if len(lookup) == 0 {
-		return substitutionTable{}
-	}
-	spans := make([]substitutionSpan, elementCount)
-	var entries []substitutionEntry
-	var start uint32
-	for head := range elementCount {
-		span := substitutionSpan{start: start}
-		for name, member := range lookup[ElementID(head)] {
-			entries = append(entries, substitutionEntry{name: name, member: member})
-			span.effective++
-		}
-		span.count = span.effective
-		spans[head] = span
-		start += span.count
-	}
-	return newSubstitutionTable(spans, entries, compareQName)
 }

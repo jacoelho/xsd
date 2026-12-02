@@ -560,7 +560,7 @@ func substitutionNameFixture(t *testing.T) (nameTable, map[string]QName) {
 }
 
 func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, effective map[ElementID]map[QName]ElementID) substitutionTable {
-	count := 0
+	count := len(names)
 	for id := range raw {
 		count = max(count, int(id)+1)
 	}
