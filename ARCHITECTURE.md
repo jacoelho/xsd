@@ -768,10 +768,12 @@ repeat as if unrolled, whether or not it compiles to a counter; the
 `compileLimits` doc comment owns how that bounds every match-time state set.
 It never limits input length.
 Set algebra is metered where it runs: the union, intersection, subtraction and
-complement of `ranges.go` each take the parser's step budget and spend the
-ranges they read before reading them, so a set operation cannot be added
-without a budget to charge. A character class holds each escape set it names
-once, however often the class names it. A pattern over the fixed set-step
+complement of `ranges.go` each take a step budget and spend the ranges they
+read before reading them, so a parse cannot call one uncharged. The
+constructors that take no budget, and the unlimited budget, build only the
+package's fixed sets; `TestSetWorkAlwaysHasABudget` fails a function
+that uses one or creates a budget without being listed there. A character
+class holds each escape set it names once, however often the class names it. A pattern over the fixed set-step
 bound is a limit failure, because its sets, unlike a table, cannot be left
 unbuilt.
 A pattern has one matcher, chosen at compile time from the pattern text alone.
