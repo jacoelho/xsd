@@ -93,7 +93,7 @@ func TestAKeyrefReferResolvesToTheConstraintDeclaredWithItsExpandedName(t *testi
 		t.Fatal(err)
 	}
 	id, err = c.resolveIdentityConstraintRefer(missing)
-	if id != NoIdentityConstraint {
+	if id != noIdentityConstraint {
 		t.Fatalf("resolveIdentityConstraintRefer({urn:q}k) id = %d, want NoIdentityConstraint", id)
 	}
 	diag, ok := errors.AsType[*xsderrors.Error](err)

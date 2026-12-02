@@ -54,7 +54,10 @@ var testPackageConsumers = map[string]string{
 // names, in the host build or the js/wasm build, or that a test of the package
 // testPackageConsumers gives for its package names, and every type that the
 // signature or fields of a consumed identifier mention, with the constants of
-// such a type. The types a method's signature mentions are consumed only when
+// such a type that share a declaration with a constant production code of
+// another package names: a consumer that names one member of a set leaves the
+// rest to a default, and a constant no consumer's set holds is its package's
+// own. The types a method's signature mentions are consumed only when
 // production code of another package calls it: a type that nothing else
 // mentions is reported, and its fields are still checked, because another
 // package can hold its values. A file of a command that testCommands lists is
@@ -606,8 +609,10 @@ func main() { _ = c.CommandOnly() }
 		"p.go:107:7: m/internal/p.GradeA is exported but has no use",
 		"p.go:23:6: m/internal/p.Hidden is exported but used only inside its package",
 		"p.go:103:13: m/internal/p.Kind.Uncalled is exported but has no use",
+		"p.go:21:7: m/internal/p.KindA is exported but has no use",
 		"p.go:12:6: m/internal/p.OwnOnly is exported but used only inside its package",
 		"p.go:131:14: m/internal/p.Plain.Unwrap is exported but has no use",
+		"p.go:113:7: m/internal/p.RankA is exported but has no use",
 		"p.go:115:24: m/internal/p.Reader.Uncalled is exported but has no use",
 		"p.go:64:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
 		"p.go:81:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
@@ -680,7 +685,8 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // of: the consumed types and those an exported method of a held type mentions.
 // fields maps each checked field to its struct type;
 // its uses are recorded under its declaration position, and read holds the
-// fields production code of any package reads. consumers is
+// fields production code of any package reads. constDecls maps each checked
+// constant to the declaration that holds it. consumers is
 // testPackageConsumers, and commands holds the import paths of testCommands,
 // whose files are test code under any name. satisfies maps a method to the
 // methods of interfaces of its own package that it satisfies where production
@@ -698,6 +704,7 @@ type exportUses struct {
 	decls      map[string]string
 	fields     map[string]string
 	constTypes map[string]string
+	constDecls map[string]string
 	prod       map[string]bool
 	own        map[string]bool
 	testUsers  map[string]map[string]bool
@@ -770,6 +777,7 @@ func newExportUses(consumers map[string]string, commands []string) *exportUses {
 		decls:      map[string]string{},
 		fields:     map[string]string{},
 		constTypes: map[string]string{},
+		constDecls: map[string]string{},
 		prod:       map[string]bool{},
 		own:        map[string]bool{},
 		testUsers:  map[string]map[string]bool{},
@@ -1384,6 +1392,9 @@ func (u *exportUses) declareConstants(fset *token.FileSet, file *ast.File, info 
 					u.enumConstants[typeKey] = map[string]bool{}
 				}
 				u.enumConstants[typeKey][c.Name()] = true
+				if key, checked := checkedExportKey(c); checked {
+					u.constDecls[key] = fset.Position(gen.Pos()).String()
+				}
 				if !gen.Lparen.IsValid() {
 					continue
 				}
@@ -1909,12 +1920,18 @@ func (u *exportUses) hold(typeKey string, use typeUse) {
 // allowlist cannot go stale.
 func (u *exportUses) report(allow map[string]string) []string {
 	u.consumeSatisfyingMethods()
+	named := map[string]bool{}
+	for key, decl := range u.constDecls {
+		if u.prod[key] {
+			named[decl+" "+u.constTypes[key]] = true
+		}
+	}
 	var keys []string
 	for key := range u.decls {
 		if owner, field := u.fields[key]; field && !u.held[owner] {
 			continue
 		}
-		consumed := u.prod[u.useKey(key)] || u.prod[u.constTypes[key]]
+		consumed := u.prod[u.useKey(key)] || u.prod[u.constTypes[key]] && named[u.constDecls[key]+" "+u.constTypes[key]]
 		if !consumed || u.unread(key) {
 			keys = append(keys, key)
 		}

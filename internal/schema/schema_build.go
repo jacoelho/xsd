@@ -189,7 +189,7 @@ func (c *compiler) registerGlobalSimpleType(q QName, typ simpleType) (SimpleType
 func (c *compiler) reserveIdentity(name ExpandedName, source *schemaNode) (IdentityConstraintID, error) {
 	id, err := nextIdentityConstraintID(len(c.rt.Identities))
 	if err != nil {
-		return NoIdentityConstraint, err
+		return noIdentityConstraint, err
 	}
 	c.rt.Identities = append(c.rt.Identities, newDeclaredIdentityConstraint())
 	c.identitySources = append(c.identitySources, source)

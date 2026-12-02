@@ -174,6 +174,7 @@ const (
 	ModelSequence             = modelSequence
 	NoAttributeUseSet         = noAttributeUseSet
 	NoContentModel            = noContentModel
+	NoIdentityConstraint      = noIdentityConstraint
 	ParticleElement           = particleElement
 	WildcardList              = wildcardList
 	WildcardOther             = wildcardOther

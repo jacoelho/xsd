@@ -107,8 +107,9 @@ func TestIdentityFieldDispatchCleansPartialAttributeFailure(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	const missingConstraint schema.IdentityConstraintID = 1 << 20
 	evaluation.selections = append(evaluation.selections, identitySelection{
-		constraint: schema.NoIdentityConstraint,
+		constraint: missingConstraint,
 		depth:      evaluation.selections[0].depth,
 		fieldStart: len(evaluation.fieldValues),
 		fieldLen:   1,

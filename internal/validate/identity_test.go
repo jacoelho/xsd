@@ -603,7 +603,7 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	}
 	if err := state.finishSelectionWithConstraint(identityTestContext("/row", 10, 11), emptySchemaForTest(),
 		schema.IdentityUnique,
-		schema.NoIdentityConstraint,
+		unreadReferForTest,
 		state.selections[0],
 		testIdentityLimits,
 	); err != nil {
@@ -613,6 +613,10 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 		t.Fatal("invalid duplicate field published an identity tuple")
 	}
 }
+
+// unreadReferForTest is the refer of a key or unique constraint, which
+// finishSelectionWithConstraint reads for a keyref only.
+const unreadReferForTest schema.IdentityConstraintID = 0
 
 func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.T) {
 	t.Parallel()
@@ -636,7 +640,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	}
 	if err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 8, 9), emptySchemaForTest(),
 		schema.IdentityKey,
-		schema.NoIdentityConstraint,
+		unreadReferForTest,
 		state.selections[0],
 		testIdentityLimits,
 	); err != nil {

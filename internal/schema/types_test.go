@@ -117,7 +117,7 @@ func TestTypedIDValidators(t *testing.T) {
 		{
 			name:   "identity constraint",
 			valid:  func(id uint32, n int) bool { return validIdentityConstraintID(IdentityConstraintID(id), n) },
-			absent: func(n int) bool { return validIdentityConstraintID(NoIdentityConstraint, n) },
+			absent: func(n int) bool { return validIdentityConstraintID(noIdentityConstraint, n) },
 		},
 	}
 	for _, tt := range tests {

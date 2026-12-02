@@ -133,8 +133,8 @@ const (
 	noAttributeUseSet attributeUseSetID = attributeUseSetID(invalidID)
 	// NoWildcard is the absent wildcard sentinel.
 	NoWildcard WildcardID = WildcardID(invalidID)
-	// NoIdentityConstraint is the absent identity-constraint sentinel.
-	NoIdentityConstraint IdentityConstraintID = IdentityConstraintID(invalidID)
+	// noIdentityConstraint is the absent identity-constraint sentinel.
+	noIdentityConstraint IdentityConstraintID = IdentityConstraintID(invalidID)
 )
 
 // maxUint32Index is the largest index that is both an int and a uint32: int

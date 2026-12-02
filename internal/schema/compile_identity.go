@@ -168,7 +168,7 @@ func (c *compiler) validateIdentityReference(id IdentityConstraintID) (err error
 // interning their name tests here, after the keyref refer, as each other
 // component's names are interned when it compiles.
 func (c *compiler) compileIdentityConstraint(ctx *schemaSetDocument, n *schemaNode, name QName) (identityConstraintSpec, error) {
-	empty := identityConstraintSpec{Refer: NoIdentityConstraint}
+	empty := identityConstraintSpec{Refer: noIdentityConstraint}
 	syntax, err := identityConstraintChildren(n)
 	if err != nil {
 		return empty, err
@@ -190,19 +190,19 @@ func (c *compiler) compileIdentityConstraint(ctx *schemaSetDocument, n *schemaNo
 
 func (c *compiler) compileIdentityRefer(ctx *schemaSetDocument, n *schemaNode) (IdentityConstraintID, error) {
 	if n.local != vocab.XSDElemKeyref {
-		return NoIdentityConstraint, nil
+		return noIdentityConstraint, nil
 	}
 	typed, err := requiredSemanticSource[*schemaIdentitySource](n)
 	if err != nil {
-		return NoIdentityConstraint, err
+		return noIdentityConstraint, err
 	}
 	q, err := c.referenceQName(ctx, n, typed.Refer.Name)
 	if err != nil {
-		return NoIdentityConstraint, err
+		return noIdentityConstraint, err
 	}
 	refer, err := c.resolveIdentityConstraintRefer(q)
 	if err != nil {
-		return NoIdentityConstraint, withSchemaCompileLocation(n, err)
+		return noIdentityConstraint, withSchemaCompileLocation(n, err)
 	}
 	return refer, nil
 }

@@ -33,7 +33,7 @@ func TestIdentityFieldProgramPartitions(t *testing.T) {
 			{Attr: true, Attribute: identityStep{Name: attr}, Descendant: true, Steps: []identityStep{{Name: elem}}},
 		}},
 	}
-	identity := newIdentityConstraint(IdentityKey, elem, NoIdentityConstraint, nil, fields)
+	identity := newIdentityConstraint(IdentityKey, elem, noIdentityConstraint, nil, fields)
 	program := newIdentityConstraintProgramRead(identity)
 	wantElements := []IdentityCompiledFieldProgramRead{{
 		field: 0,
@@ -76,7 +76,7 @@ func TestIdentityFieldProgramDoesNotAliasConstructionSteps(t *testing.T) {
 	attr := QName{namespace: 1, local: 2}
 	otherNamespace := namespaceID(2)
 	replacement := QName{namespace: 3, local: 4}
-	identity := newIdentityConstraint(IdentityKey, elem, NoIdentityConstraint, nil, []identityField{{
+	identity := newIdentityConstraint(IdentityKey, elem, noIdentityConstraint, nil, []identityField{{
 		Paths: []identityFieldPath{
 			{Steps: []identityStep{{Name: elem}}, Attribute: noIdentityStep()},
 			{Attr: true, Attribute: identityStep{Name: attr}, Steps: []identityStep{{Name: elem}}},
@@ -121,7 +121,7 @@ func TestIdentityFieldProgramPreservesGroupAndPathOrder(t *testing.T) {
 			)
 		}
 	}
-	identity := newIdentityConstraint(IdentityKey, names["key"], NoIdentityConstraint,
+	identity := newIdentityConstraint(IdentityKey, names["key"], noIdentityConstraint,
 		[]identityPath{{Steps: []identityStep{{Name: names["item"]}}}}, fields,
 	)
 	if err := validateIdentityConstraints(&table, []identityConstraintSpec{identity}); err != nil {
@@ -207,7 +207,7 @@ func TestValidateIdentityConstraints(t *testing.T) {
 		{
 			name: "keyref missing refer",
 			mutate: func(identities []identityConstraintSpec, names map[string]QName) {
-				identities[1].Refer = NoIdentityConstraint
+				identities[1].Refer = noIdentityConstraint
 			},
 			wantErr: "keyref references missing identity constraint",
 		},
@@ -331,7 +331,7 @@ func TestIdentityReadAccessors(t *testing.T) {
 	if wildcardFields.Len() != 1 {
 		t.Fatalf("IdentityConstraintProgramRead.AttributeWildcardFields() count = %d, want %d", wildcardFields.Len(), 1)
 	}
-	if read.Kind() != IdentityKey || read.Refer() != NoIdentityConstraint {
+	if read.Kind() != IdentityKey || read.Refer() != noIdentityConstraint {
 		t.Fatalf("IdentityConstraintProgramRead identity info = %v, %v; want key, no reference", read.Kind(), read.Refer())
 	}
 }
@@ -450,7 +450,7 @@ func identityValidationFixture(t *testing.T) (nameTable, []identityConstraintSpe
 		names[name.Local] = q
 	}
 
-	key := identityConstraint(names["key"], IdentityKey, NoIdentityConstraint, names["item"], names["id"])
+	key := identityConstraint(names["key"], IdentityKey, noIdentityConstraint, names["item"], names["id"])
 	kr1 := identityConstraint(names["kr1"], IdentityKeyRef, 0, names["item"], names["id"])
 	kr2 := identityConstraint(names["kr2"], IdentityKeyRef, 0, names["item"], names["id"])
 	return table, []identityConstraintSpec{key, kr1, kr2}, names

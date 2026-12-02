@@ -68,7 +68,7 @@ func validateIdentityConstraint(names *nameTable, identities []identityConstrain
 func validateIdentityConstraintKind(identities []identityConstraintSpec, ic identityConstraintSpec) error {
 	switch ic.Kind {
 	case IdentityUnique, IdentityKey:
-		if ic.Refer != NoIdentityConstraint {
+		if ic.Refer != noIdentityConstraint {
 			return newBuildDefect("non-keyref identity constraint stores refer")
 		}
 		return nil

@@ -27,7 +27,7 @@ func identityConstraintKindForLocal(local string) (IdentityKind, error) {
 // identity constraint: unnamed until nameIdentityConstraint interns its name,
 // and without paths until it compiles.
 func newDeclaredIdentityConstraint() identityConstraintSpec {
-	return identityConstraintSpec{Name: noQName(), Refer: NoIdentityConstraint}
+	return identityConstraintSpec{Name: noQName(), Refer: noIdentityConstraint}
 }
 
 // newIdentityConstraint builds an identity constraint over selector and
@@ -36,7 +36,7 @@ func newDeclaredIdentityConstraint() identityConstraintSpec {
 // that node.
 func newIdentityConstraint(kind IdentityKind, name QName, refer IdentityConstraintID, selector []identityPath, fields []identityField) identityConstraintSpec {
 	if kind != IdentityKeyRef {
-		refer = NoIdentityConstraint
+		refer = noIdentityConstraint
 	}
 	return identityConstraintSpec{
 		Selector: selector,
@@ -61,7 +61,7 @@ func (c *compiler) checkIdentityConstraintNameAvailable(name ExpandedName) error
 func (c *compiler) resolveIdentityConstraintRefer(q QName) (IdentityConstraintID, error) {
 	id, exists := c.identityNames[ExpandedName{Namespace: c.rt.Names.Namespace(q.namespace), Local: c.rt.Names.Local(q.local)}]
 	if !exists {
-		return NoIdentityConstraint, xsderrors.New(xsderrors.CodeSchemaReference, "unknown keyref refer "+c.rt.Names.Format(q), nil)
+		return noIdentityConstraint, xsderrors.New(xsderrors.CodeSchemaReference, "unknown keyref refer "+c.rt.Names.Format(q), nil)
 	}
 	return id, nil
 }
