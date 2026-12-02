@@ -523,7 +523,8 @@ func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.Sim
 		QName: func(lexical string) (value.ExpandedName, bool) {
 			return value.ExpandedName{Local: lexical}, true
 		},
-		Notation: func(namespace, local string) bool {
+		Notation: func(name value.ExpandedName) bool {
+			namespace, local := name.Namespace, name.Local
 			q, ok := build.Names.LookupQName(namespace, local)
 			if !ok {
 				return false

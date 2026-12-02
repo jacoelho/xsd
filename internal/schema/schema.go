@@ -58,7 +58,7 @@ type schemaProgram struct {
 	DiagnosticNames  diagnosticNames
 	GlobalElements   map[QName]ElementID
 	GlobalTypes      map[QName]TypeID
-	Notations        map[ExpandedName]bool
+	Notations        map[QName]struct{}
 	TypeDerivations  typeDerivationRead
 	GlobalAttributes map[QName]AttributeID
 	Value            *value.Program

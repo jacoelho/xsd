@@ -18,14 +18,14 @@ import (
 func TestResolveLexicalQName(t *testing.T) {
 	t.Parallel()
 
-	lookup := func(prefix string) (string, bool) {
+	lookup := func(prefix string) (string, uint32, bool) {
 		switch prefix {
 		case "":
-			return "urn:default", true
+			return "urn:default", 7, true
 		case "p":
-			return "urn:p", true
+			return "urn:p", 9, true
 		default:
-			return "", false
+			return "", 0, false
 		}
 	}
 	tests := []struct {
@@ -33,11 +33,12 @@ func TestResolveLexicalQName(t *testing.T) {
 		lexical   string
 		wantNS    string
 		wantLocal string
+		wantID    uint32
 		wantOK    bool
 	}{
-		{name: "unprefixed", lexical: "local", wantNS: "urn:default", wantLocal: "local", wantOK: true},
-		{name: "prefixed", lexical: "p:local", wantNS: "urn:p", wantLocal: "local", wantOK: true},
-		{name: "xml whitespace collapsed", lexical: "\t p:local \n", wantNS: "urn:p", wantLocal: "local", wantOK: true},
+		{name: "unprefixed", lexical: "local", wantNS: "urn:default", wantLocal: "local", wantID: 7, wantOK: true},
+		{name: "prefixed", lexical: "p:local", wantNS: "urn:p", wantLocal: "local", wantID: 9, wantOK: true},
+		{name: "xml whitespace collapsed", lexical: "\t p:local \n", wantNS: "urn:p", wantLocal: "local", wantID: 9, wantOK: true},
 		{name: "empty prefix", lexical: ":local"},
 		{name: "empty local", lexical: "p:"},
 		{name: "multiple colons", lexical: "p:a:b"},
@@ -50,9 +51,9 @@ func TestResolveLexicalQName(t *testing.T) {
 			t.Parallel()
 
 			got, gotOK := resolveLexicalQName(tt.lexical, lookup)
-			if got.Namespace != tt.wantNS || got.Local != tt.wantLocal || gotOK != tt.wantOK {
-				t.Fatalf("ResolveLexicalQName() = (%q, %q, %v), want (%q, %q, %v)",
-					got.Namespace, got.Local, gotOK, tt.wantNS, tt.wantLocal, tt.wantOK)
+			want := value.ExpandedName{Namespace: tt.wantNS, Local: tt.wantLocal, NamespaceID: tt.wantID}
+			if got != want || gotOK != tt.wantOK {
+				t.Fatalf("resolveLexicalQName() = (%+v, %v), want (%+v, %v)", got, gotOK, want, tt.wantOK)
 			}
 		})
 	}

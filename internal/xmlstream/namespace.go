@@ -39,7 +39,10 @@ type stack struct {
 	// admitted when it has more than linearDuplicateLimit attributes, and is
 	// empty between start tags. A narrower tag compares its names pairwise
 	// and never reads it, so its cost does not depend on earlier tags.
-	wideNames   map[xml.Name]struct{}
+	wideNames map[xml.Name]struct{}
+	// scoped is nil until a caller asks for a scoped number, which no
+	// reader of a schema or of a document without QName values does.
+	scoped      *scopedNamespaces
 	bindings    []binding
 	frames      []stackFrame
 	widePeak    int
@@ -52,6 +55,91 @@ type stack struct {
 	// admitted. Zero in either stands for a symbol the stack does not hold.
 	noNamespace      uint32
 	elementNamespace uint32
+}
+
+// scopedNamespaces numbers, from 1, the namespace names of the bindings in
+// scope that a caller asked to tell apart (stack.scopedNamespace): bindings
+// with equal names share a number, and a number is free for another name
+// once the last binding that has it is popped. Numbering a binding reads its
+// name once, and popping it once more, so the work is in proportion to the
+// declarations of the document and not to the values that name them.
+//
+// identities is parallel to the start of stack.bindings and holds the number
+// of each binding, zero until asked. names counts the numbered bindings of
+// each name. released holds the numbers free for reuse.
+type scopedNamespaces struct {
+	names      map[string]scopedNamespace
+	identities []uint32
+	released   []uint32
+	peak       int
+	last       uint32
+}
+
+type scopedNamespace struct {
+	number   uint32
+	bindings uint32
+}
+
+// number returns the number of the name of bindings[index], numbering it
+// first when no caller asked before.
+func (n *scopedNamespaces) number(bindings []binding, index int) uint32 {
+	if index < len(n.identities) && n.identities[index] != 0 {
+		return n.identities[index]
+	}
+	for len(n.identities) <= index {
+		n.identities = append(n.identities, 0)
+	}
+	name := bindings[index].URI
+	entry, numbered := n.names[name]
+	if !numbered {
+		if n.names == nil {
+			n.names = make(map[string]scopedNamespace)
+		}
+		if free := len(n.released); free != 0 {
+			entry.number = n.released[free-1]
+			n.released = n.released[:free-1]
+		} else {
+			// appendBinding admits fewer than MaxUint32 bindings and each
+			// number in use belongs to one of them.
+			n.last++
+			entry.number = n.last
+		}
+	}
+	entry.bindings++
+	n.names[name] = entry
+	n.peak = max(n.peak, len(n.names))
+	n.identities[index] = entry.number
+	return entry.number
+}
+
+// release forgets the numbers of bindings[mark:], which are being popped.
+func (n *scopedNamespaces) release(bindings []binding, mark int) {
+	for index := len(n.identities) - 1; index >= mark; index-- {
+		if n.identities[index] == 0 {
+			continue
+		}
+		name := bindings[index].URI
+		entry := n.names[name]
+		entry.bindings--
+		if entry.bindings == 0 {
+			delete(n.names, name)
+			n.released = append(n.released, entry.number)
+		} else {
+			n.names[name] = entry
+		}
+	}
+	n.identities = n.identities[:mark]
+}
+
+func (n *scopedNamespaces) reset() {
+	if n.peak > maxRetainedSliceCap {
+		n.names = nil
+	} else {
+		clear(n.names)
+	}
+	n.identities = resetRetainedSlice(n.identities)
+	n.released = resetRetainedSlice(n.released)
+	n.peak, n.last = 0, 0
 }
 
 // setSymbols attaches symbols to bindings appended from here on. The caller
@@ -254,6 +342,9 @@ func (s *stack) pop() {
 	s.frames[i] = stackFrame{}
 	s.frames = s.frames[:i]
 	s.restoreActiveBindings(current.bindingMark, current.bindingEnd)
+	if s.scoped != nil && len(s.scoped.identities) > current.bindingMark {
+		s.scoped.release(s.bindings, current.bindingMark)
+	}
 	clear(s.bindings[current.bindingMark:])
 	s.bindings = s.bindings[:current.bindingMark]
 }
@@ -325,6 +416,9 @@ func (s *stack) Reset() {
 	}
 	s.defaultHead = 0
 	s.activePeak = 0
+	if s.scoped != nil {
+		s.scoped.reset()
+	}
 }
 
 // appendBinding admits relative namespace names, prefixed or default, as an
@@ -418,6 +512,26 @@ func (s *stack) resolvePrefix(prefix string) (uri string, symbol uint32, ok bool
 		return b.URI, b.Symbol, true
 	}
 	return "", 0, false
+}
+
+// scopedNamespace returns a number that tells the namespace bound to prefix
+// from the namespaces of the other bindings in scope: two prefixes have one
+// number exactly when their namespace names are equal. The number holds while
+// the binding is in scope. It is zero for a prefix no binding in scope
+// supplies: an unbound one, xml, or the empty prefix without a default
+// namespace declaration.
+func (s *stack) scopedNamespace(prefix string) uint32 {
+	head := s.defaultHead
+	if prefix != "" {
+		head = s.active[prefix]
+	}
+	if head == 0 {
+		return 0
+	}
+	if s.scoped == nil {
+		s.scoped = new(scopedNamespaces)
+	}
+	return s.scoped.number(s.bindings, int(head-1))
 }
 
 // isLexicalNamespaceName reports whether name uses the parser's lexical

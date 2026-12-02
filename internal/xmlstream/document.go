@@ -438,6 +438,22 @@ func (r *Reader) ErrorPos(err error) (line, column int) {
 // detached or failed reader resolves no prefix that a document declared.
 func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefix) }
 
+// LookupNamespace resolves a namespace prefix as Lookup does and returns the
+// symbol of its namespace too, zero when the reader holds none: no symbols
+// are attached (SetNameSymbols), or the prefix is xml, which no binding
+// supplies.
+func (r *Reader) LookupNamespace(prefix string) (uri string, symbol uint32, ok bool) {
+	return r.ns.resolvePrefix(prefix)
+}
+
+// ScopedNamespace returns a number that tells the namespace bound to prefix
+// from the namespaces of the other bindings in scope: two prefixes have one
+// number exactly when their namespace names are equal, and a number holds
+// only while its binding is in scope. It is zero for a prefix no binding in
+// scope supplies. The first call for a binding reads its namespace name, and
+// later calls do not.
+func (r *Reader) ScopedNamespace(prefix string) uint32 { return r.ns.scopedNamespace(prefix) }
+
 // Complete validates document topology after Next has returned io.EOF. A call
 // at any other time is misuse.
 func (r *Reader) Complete() error {

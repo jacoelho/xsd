@@ -7,10 +7,10 @@ import "github.com/jacoelho/xsd/xsderrors"
 // access to build for the duration of the call. A rejected build is left
 // unchanged. On success, build is cleared and the returned schema owns all
 // validation-facing storage. The schema takes the global attribute and type
-// bindings, the name indexes, the indexes of the attribute-use sets and the
-// compiled content tables, already over published element IDs, without copying
-// them, and copies the substitution table over published element IDs while
-// sharing its name index with build.
+// bindings, the notation declarations, the name indexes, the indexes of the
+// attribute-use sets and the compiled content tables, already over published
+// element IDs, without copying them, and copies the substitution table over
+// published element IDs while sharing its name index with build.
 func publishSchema(build *schemaBuild, work contentModelWork) (*Schema, error) {
 	published, err := sealSchemaProgram(build, work)
 	if err != nil {
@@ -165,7 +165,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 		GlobalTypes:           build.GlobalTypes,
 		Substitutions:         elementReads.substitutions,
 		Names:                 names,
-		Notations:             newNotationReadMap(&build.Names, build.Notations),
+		Notations:             publishedNotations(build.Notations),
 		Attributes:            newAttributeDeclReadsForDecls(build.Attributes),
 		TypeDerivations:       typeDerivations,
 		SimpleTypeUnavailable: append([]bool(nil), build.simpleTypeUnavailable...),

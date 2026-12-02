@@ -157,7 +157,14 @@ func publishedIdentityAttributeWindowSchema(t *testing.T, fields []string) *sche
 func publishedAttributeFieldPaths(t *testing.T, rt *schema.Schema) []schema.IdentityPathProgramRead {
 	t.Helper()
 	dispatch := rt.IdentityDispatch()
-	attributes := []schema.QName{mustQName(t, rt, "x"), mustQName(t, rt, "y")}
+	attributes := make([]schema.QName, 0, 2)
+	for _, local := range []string{"x", "y"} {
+		name, known := rt.ResolveName("", local).QName()
+		if !known {
+			t.Fatalf("the schema does not name %q", local)
+		}
+		attributes = append(attributes, name)
+	}
 	var paths []schema.IdentityPathProgramRead
 	appendFields := func(fields schema.IdentityFieldDispatchReads) {
 		for index := range fields.Len() {

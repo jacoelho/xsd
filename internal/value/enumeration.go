@@ -271,7 +271,7 @@ func appendAtomicEnumerationKey(b []byte, a *atomicValue, namespaces *namespaceT
 	case primitiveBase64Binary:
 		return appendBase64BinaryEnumerationKey(b, &a.lexical)
 	case primitiveQName, primitiveNotation:
-		number, ok := namespaces.lookup(a.expandedName.Namespace)
+		number, ok := namespaces.lookup(a.expandedName.Namespace, a.namespaceID)
 		if !ok {
 			return nil
 		}

@@ -789,6 +789,16 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   when called. Canonical text writes every name `{namespace}local`, so a
   list's can be many times its lexical length; a diagnostic reads
   `DiagnosticText`, which builds no more than `diagnostictext.Quote` shows.
+  A resolver may identify the namespace it returns
+  (`ExpandedName.NamespaceID`): equal non-zero IDs name one namespace and
+  different ones different namespaces. Enumeration lookup, the numbering of a
+  list and the NOTATION and `xsi:type` lookups then compare IDs, so the work
+  for a value does not grow with the length of its namespace names. A
+  session's resolver (`session.lookupNamespace`) returns the symbol the
+  reader keeps on the binding when the name table interns the namespace, and
+  otherwise `Schema.ScopedNamespaceID` of the number the reader gives the
+  name among those in scope (`Reader.ScopedNamespace`). The compiler's
+  resolvers identify none, and value then finds a namespace by its name.
 - **Equality.** Equality uses the value space (`Value.Equal`, `IdentityKey`).
   Text projections never define equality, and duration has no canonical form.
   Fixed-value checks (validate-owned) and schema value-constraint identity checks
@@ -807,6 +817,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   under an enumeration copies none: a value whose namespace has no number
   equals no literal. The numbers never reach `Value`; identity and canonical
   text are independent of the program.
+  Before publication the compiler interns each of those names in the schema
+  name table and gives the program its symbol
+  (`compiler.identifyEnumerationNamespaces`, `Builder.IdentifyNamespaces`),
+  so a value whose resolver identified its namespace is found among the
+  literals by that ID. The names count toward `MaxSchemaNames`.
   A retained `Value` stays valid after its scratch is reused or reset.
 - **Patterns.** Pattern syntax, the fixed compile bounds and the match work
   unit belong to `internal/xsdregex`; the match work unit is defined on
@@ -961,9 +976,10 @@ Cross-module contracts:
   the symbols the reader returns (`session.start`,
   `session.validateAttribute`). A session validates against one schema for
   life, so the reader's symbols never outlive it. Every other name (an
-  attribute of a simple-type element, XSI attributes, the QName value of
-  `xsi:type`, diagnostics) is looked up in the name table
-  (`Schema.ResolveName`, `Schema.LookupQName`).
+  attribute of a simple-type element, XSI attributes, diagnostics) is looked
+  up in the name table (`Schema.ResolveName`). The QName value of
+  `xsi:type` and a NOTATION value are looked up by the namespace ID their
+  resolver returned (`Schema.LookupValueName`).
 - Session validation and `CheckXMLWellFormed` start the reader through one
   limit projection (`Limits.readerConfig`, `resetInstanceReader`), so both
   enforce and report the same instance syntax limits. `session.setLimits` is
@@ -1159,6 +1175,15 @@ instance validation, and formatting share one `Reader` contract:
   token for each: formatting sets it, validation and schema parsing do not.
   The token carries its kind, position and source span and no payload; the
   formatter renders it from the span.
+- `Reader.ScopedNamespace` numbers, on request, the namespace names of the
+  bindings in scope: bindings with equal names share a number, which holds
+  while one of them is in scope and is then free for another name. The reader
+  reads a binding's name when the binding is first asked for and when it is
+  popped, so numbering costs in proportion to the declarations of a document
+  and not to the values that use them. The numbers live in one record the
+  stack allocates on the first request (`scopedNamespaces`), bounded by the
+  bindings in scope; a reader nobody asks, as when a schema is parsed, holds
+  none.
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
   owns and once for each namespace binding, keeps it beside the spelling or
@@ -1536,6 +1561,9 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/enumeration_namespaces_test.go` | 100 enumeration literals in one 60 KB namespace, QNames and lists of them, compile under a storage limit that charges the namespace name once and allocate about one copy of it; a name in a namespace no literal has is rejected; the diagnostic lists each literal's canonical text |
 | `internal/value/list_names_test.go` | A list of QName items allocates at most the bytes for each byte of its text and of its distinct namespace names that `docs/RESOURCE_LIMITS.md` publishes, when admitted as a literal and when validated under an enumeration, with canonical text and with an identity, in one long namespace and in a namespace for each item; its canonical text writes every name in full and its identity text bytes count a namespace once; over every list of up to three names drawn from four namespaces, two lists are equal, share an identity key, share canonical text and satisfy each other's enumeration exactly when their items are equal in order, whichever prefix spells a namespace |
 | `internal/value/value_names_test.go`, `internal/schema/value_constraint_names_test.go` | A QName, a list in one 64 KiB namespace and a list in two allocate in proportion to their text alone with canonical text and an identity, and compare equal without allocating; values that differ in a namespace name, in the order of two, or in being a list differ in identity key and are unequal; each of 100 default or fixed values of names in 60 KB namespaces, on attributes, elements and lists, adds at most 8 KiB to what compiling the schema allocates |
+| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name takes at most three times as long, plus 300 ms, with 512 KiB namespace names as with 16-byte ones |
+| `internal/schema/enumeration_namespace_names_external_test.go` | A QName enumeration value in a namespace the schema names nowhere else needs one more name under `MaxSchemaNames` and fails with `schema.limit` without it |
+| `internal/validate/name_namespace_external_test.go`, `internal/value/namespace_id_test.go`, `internal/xmlstream/namespace_scoped_test.go` | Enumerated QNames, NOTATION values, `xsi:type` names, fixed lists and unique lists of QNames are accepted, rejected and found equal by namespace name, whichever prefix spells them, in namespaces the schema names, in ones it does not, in the xml namespace and under prefixes declared again; a resolver that identifies namespaces yields the values, canonical text and identity keys of one that does not, whether or not the program is identified; the reader gives bindings in scope one number exactly when their namespace names are equal and none to a prefix no binding supplies |
 | `internal/validate/fixed_names_diagnostic_external_test.go` | A fixed-value mismatch on a QName or a list of QNames, element or attribute, quotes every name as `{namespace}local`; one on a list of 2,000 items in a 60 KB namespace allocates at most eight times the document |
 | `internal/value/benchmark_placement_test.go` | Every benchmark `internal/value` declares calls an unexported function or method that a non-test file of the package declares, matched by name; a benchmark that calls only the exported interface, reaches unexported code only through a test helper, or is declared by the external test package fails, and belongs in `internal/valuebench` |
 | `tests/test_only_exports_test.go` | Every exported package-level identifier of an internal package, and every exported field of a struct type of one that the consumed surface mentions, belongs to the surface another package consumes: production code of another package names it, in the host or js/wasm build, or it is a type that the signature or exported fields of a consumed identifier mention, or the signature of an exported method that production code of another package calls, or a constant of such a type that shares a declaration with a constant production code of another package names: a consumer that names one member of a set leaves the others to a default, and a constant alone in its declaration that no consumer names is its package's own. A type that only an exported method no other package calls mentions fails, and its fields are still checked, since another package can hold its values. An identifier or field only tests use, or only its own package uses, fails, so tests reach a module only through its real surface and no export exists that no consumer asked for. The one test package that consumes is `tests`, for `internal/corpus` alone: that package exists for the corpus harness, so the harness's uses of it count as production uses of another package, and its uses of every other package stay test uses. A command that only tests build and run, as `tests/phase_import_graph_test.go` lists them, is test code under any file name, so an export only it and tests use fails. An exported method of an exported type is consumed when production code of another package names it, or when it satisfies an interface its receiver is used as, decided from types: production code converts the receiver type to an interface declared outside the method's package that has the method (or to an interface of its own package whose method is consumed), or converts it to any interface that code outside its package, of the module or of a standard-library package the module imports, asserts to an interface having the method, as `fmt` reaches `String` and `errors` reaches `Unwrap`. Any other use inside its own package consumes nothing, so a method only its own package calls fails. An exported method of an unexported type or interface, whose receiver no other package can name, is consumed when production code of any package, its own included, names it, or by the same interface rules, so one only tests name fails. A field is named by a selector, by a promoted selector that passes through it, by a composite literal of its struct, keyed or not, and by a conversion between its struct and another struct type; production code of any package that hands a struct to `encoding/json` or `encoding/xml` consumes its exported fields not tagged `-`, and a struct tag alone consumes nothing. A consumed field must also be read by production code of some package, its own included: by a selector that is not only stored to, a conversion from its struct, a comparison of its struct with `==` or `!=`, or an encoder; a field another package sets and nothing reads fails. A field another package declares with an enumeration type of an internal package fails when every production read of it is an argument to a function or method of the type's package: the field carries a value only to hand it back, and the owner can answer from what it holds. An enumeration type has at least two constants and no value that production code converts from a value that is not a constant, which keeps out an ID type with a few well-known IDs, whose values are handles; a value copied to a variable first is not followed, which can only hide a field. The constants of one type in one parenthesised declaration, in any package of the module that declares the type, are all exported or all unexported, so a consumer can name every member of a set it handles or none; a second allowlist names the members that differ on purpose, such as a sentinel no consumer can hold, and a set without a type of its own or a member moved to its own declaration is not seen. The allowlist names intended exceptions with a reason, and an entry that matches nothing fails as stale. A field of an unexported struct type is checked when the consumed surface mentions the type, as a result, a field, an alias or a method, since another package then holds its values; a field of a struct type the surface does not mention is not reported on its own. A receiver used as an interface only as a type argument, a map key, a range variable or a comparison operand, an interface asserted only by reflection, by the method's own package or by a standard-library package the module does not import, and an asserted interface whose signatures hold function types with different parameter names are not recognised, each of which can only report a method; a struct that reaches an encoder through an interface-typed variable, field or result, a type parameter or a function of another package is not followed, and a read by a map keyed on the struct or by other reflection is not seen, each of which can only report a field; and an external test package whose other imports see the plain package variant is type-checked leniently, which can only hide a finding; the `tests` package, whose uses of `internal/corpus` are production uses, is type-checked strictly, since an unresolved use there would report one |
@@ -2428,6 +2456,24 @@ condition on a job or step and no path filter on a trigger.
   by scanning the list's distinct ones was rejected because a value can name
   as many in-scope namespaces as it has items, which makes the scan quadratic;
   namespaces after the first are found by map.
+- Finding the namespace of a QName or NOTATION value by its name was
+  rejected: an enumeration lookup, a NOTATION or `xsi:type` lookup and each
+  list item outside the first namespace of its list compared or hashed the
+  whole name, so validating 200,000 such values in 512 KiB namespaces took
+  1.2 s to 6.6 s instead of about 0.1 s. Identifying a namespace by its schema
+  symbol alone was rejected because a document can name namespaces the schema
+  does not, and a list of names in them is numbered item by item; the reader
+  numbers those. Numbering by binding, without comparing names, was rejected:
+  two prefixes can bind one namespace, and equal names must share an ID.
+  Identifying the enumeration namespaces only where the name table already
+  held them was rejected: one foreign namespace among the literals would send
+  every lookup back to names. Holding the reader's numbers in the stack by
+  value was rejected because it grew every reader past its size class, by
+  128 bytes for each schema document parsed and 256 for each session. Storing
+  the ID in the atom's `ExpandedName` was rejected because it grew the
+  compiled record of a bound by 8 bytes; the atom keeps it apart, in padding.
+  Keeping `Schema.LookupQName` beside `Schema.LookupValueName` was rejected:
+  no production caller was left.
 - Writing the namespace name of a QName or NOTATION in every enumeration key
   and in the canonical text of every literal was rejected: 100 literals in one
   60 KB namespace were charged 12 MB of the storage budget and allocated

@@ -2,6 +2,7 @@ package schema
 
 import (
 	"errors"
+	"math"
 	"strconv"
 
 	"github.com/jacoelho/xsd/internal/value"
@@ -121,8 +122,8 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 // valueResolver is the name context of a schema literal: resolve reads the
 // namespace scope of the literal, and a notation is one the schema declares.
 func (c *compiler) valueResolver(resolve value.QNameResolver) value.Resolver {
-	return value.Resolver{QName: resolve, Notation: func(namespace, local string) bool {
-		q, ok := c.rt.lookupQName(namespace, local)
+	return value.Resolver{QName: resolve, Notation: func(name value.ExpandedName) bool {
+		q, ok := c.rt.lookupQName(name.Namespace, name.Local)
 		return ok && c.rt.notationDeclared(q)
 	}}
 }
@@ -132,7 +133,56 @@ func (rt *Schema) ValueProgram() *value.Program {
 	return rt.program.Value
 }
 
-// NotationDeclared reports whether one expanded name is a schema notation.
-func (rt *Schema) NotationDeclared(namespace, local string) bool {
-	return rt.program.Notations[ExpandedName{Namespace: namespace, Local: local}]
+// NotationDeclared reports whether name is a schema notation.
+func (rt *Schema) NotationDeclared(name value.ExpandedName) bool {
+	if len(rt.program.Notations) == 0 {
+		return false
+	}
+	q, known := rt.LookupValueName(name)
+	if !known {
+		return false
+	}
+	_, declared := rt.program.Notations[q]
+	return declared
+}
+
+// LookupValueName returns the runtime QName of a name a QName resolver
+// returned. A namespace the resolver identified (NamespaceSymbol,
+// ScopedNamespaceID) is found by its ID, and its name is not read.
+func (rt *Schema) LookupValueName(name value.ExpandedName) (QName, bool) {
+	names := &rt.program.Names
+	local, ok := names.localIndex[name.Local]
+	if !ok {
+		return QName{}, false
+	}
+	switch id := name.NamespaceID; {
+	case name.Namespace == "":
+		return QName{namespace: emptyNamespaceID, local: local}, true
+	case id == 0:
+		namespace, interned := names.nsIndex[name.Namespace]
+		return QName{namespace: namespace, local: local}, interned
+	case uint64(id) > uint64(len(names.namespaces)):
+		return QName{}, false
+	default:
+		return QName{namespace: namespaceID(id - 1), local: local}, true
+	}
+}
+
+// NamespaceInterned reports whether symbol, which a reader holds for a
+// namespace (NamespaceSymbol), is not that of a name the name table lacks.
+// It is true of a zero symbol, which stands for one the reader does not hold.
+func NamespaceInterned(symbol uint32) bool { return symbol != unknownNameSymbol }
+
+// ScopedNamespaceID returns the value.ExpandedName NamespaceID of a
+// namespace the name table does not intern. scoped tells the namespace from
+// the others in scope and is zero when nothing does, as is then the ID. The
+// ID of a namespace the table interns is its symbol, which no ID returned
+// here equals.
+func (rt *Schema) ScopedNamespaceID(scoped uint32) uint32 {
+	//nolint:gosec // nextNamespaceID keeps the count below nameIDLimit.
+	interned := uint32(len(rt.program.Names.namespaces))
+	if scoped == 0 || scoped > math.MaxUint32-interned {
+		return 0
+	}
+	return interned + scoped
 }

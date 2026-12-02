@@ -35,7 +35,7 @@ var valueSpaceResolver = Resolver{
 		}
 		return ExpandedName{}, false
 	},
-	Notation: func(string, string) bool { return true },
+	Notation: func(ExpandedName) bool { return true },
 }
 
 // builtinRestriction is a restriction of a builtin.

@@ -70,7 +70,8 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 								}
 								return ExpandedName{Namespace: "urn:test", Local: "item"}, true
 							},
-							Notation: func(namespace, local string) bool {
+							Notation: func(name ExpandedName) bool {
+								namespace, local := name.Namespace, name.Local
 								notations++
 								if qnames != 1 || namespace != "urn:test" || local != "item" {
 									t.Errorf("NOTATION callback = (%q,%q), QName calls %d", namespace, local, qnames)
@@ -115,7 +116,8 @@ func TestUnprojectedNotationWithoutQNameResolver(t *testing.T) {
 	for _, api := range qualifiedValueAPIs(p) {
 		t.Run(api.name, func(t *testing.T) {
 			calls := 0
-			resolver := Resolver{Notation: func(namespace, local string) bool {
+			resolver := Resolver{Notation: func(name ExpandedName) bool {
+				namespace, local := name.Namespace, name.Local
 				calls++
 				if namespace != "" || local != "item" {
 					t.Errorf("NOTATION lookup = (%q,%q), want ('',item)", namespace, local)

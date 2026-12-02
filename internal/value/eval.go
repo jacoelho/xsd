@@ -103,7 +103,7 @@ type parsedValue struct {
 // only one schema relation reads. Such a fact belongs to the owner of that
 // relation, as the day offset of an xs:time bound belongs to boundValue.
 type atomicValue struct {
-	expandedName ExpandedName
+	expandedName atomName
 	lexical      lexicalValue
 	time         timeValue
 	duration     durationValue
@@ -111,8 +111,17 @@ type atomicValue struct {
 	decimal      decimalValue
 	g            gValue
 	float        float64
-	kind         primitiveKind
-	boolean      bool
+	// namespaceID is the ExpandedName.NamespaceID the resolver gave the
+	// namespace of expandedName.
+	namespaceID uint32
+	kind        primitiveKind
+	boolean     bool
+}
+
+// atomName is the name of a QName or NOTATION atom.
+type atomName struct {
+	Namespace string
+	Local     string
 }
 
 type lexicalValue struct {
@@ -322,6 +331,20 @@ func (b *Builder) admissionNamespaces(base TypeID) *namespaceTable {
 		p.namespaces.begin(b.maxStorage - b.storageUsed)
 	}
 	return p.namespaces
+}
+
+// IdentifyNamespaces gives the program the ID its resolvers return for the
+// namespace of each QName and NOTATION among the enumeration literals
+// admitted so far (ExpandedName.NamespaceID); id returns it for a namespace
+// name. A value whose resolver identifies its namespace is then found among
+// the literals without reading the name. An ID of zero, an ID two names
+// share, or a literal admitted afterwards leaves the namespaces found by
+// name.
+func (b *Builder) IdentifyNamespaces(id func(namespace string) (uint32, error)) error {
+	if b.program.namespaces == nil {
+		return nil
+	}
+	return b.program.namespaces.identify(id)
 }
 
 // chargeNamespaces charges the names an admission interned into t and
@@ -1127,8 +1150,11 @@ func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string,
 	if err := admitEvaluation(id, lexical, request.budget); err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
-	var name ExpandedName
-	if err := parseNameAtomic(&name, t.primitive, normalize(lexical, t.whitespace), request.resolver); err != nil {
+	var (
+		name        atomName
+		namespaceID uint32
+	)
+	if err := parseNameAtomic(&name, &namespaceID, t.primitive, normalize(lexical, t.whitespace), request.resolver); err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
 	return Value{typeID: id, flags: valueQualifiedNames}, nil
@@ -1302,8 +1328,9 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 
 // listValueBuilder accumulates one list value. enumerated is the program's
 // table of enumeration namespaces. keyNamespace is the namespace name of the
-// last QName or NOTATION item the key holds, with its number there
-// (keyNumber) unless no literal has it (keyUnknown).
+// last QName or NOTATION item the key holds and keyID the ID its resolver
+// gave it, with its number in the table (keyNumber) unless no literal has it
+// (keyUnknown).
 type listValueBuilder struct {
 	canonical      strings.Builder
 	identity       strings.Builder
@@ -1314,6 +1341,7 @@ type listValueBuilder struct {
 	keyNamespace   string
 	value          parsedValue
 	keyNumber      uint32
+	keyID          uint32
 	identityLength [20]byte
 	needs          Needs
 	keyUnknown     bool
@@ -1391,7 +1419,7 @@ func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, op
 func (b *listValueBuilder) append(item *parsedValue) {
 	if item.hasQualifiedNames() {
 		b.value.listQualifiedNames = true
-		b.appendName(item.atom.kind, &item.atom.expandedName)
+		b.appendName(&item.atom)
 		return
 	}
 	if b.value.listKey != nil {
@@ -1413,13 +1441,14 @@ func (b *listValueBuilder) append(item *parsedValue) {
 
 // appendName appends a QName or NOTATION item, which the list writes by the
 // number of its namespace (listNamespaces).
-func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
+func (b *listValueBuilder) appendName(atom *atomicValue) {
+	kind, name := atom.kind, &atom.expandedName
 	if b.admitting {
 		b.appendAdmittedName(kind, name)
 		return
 	}
 	if b.value.listKey != nil {
-		b.appendNameKey(kind, name)
+		b.appendNameKey(atom)
 	}
 	canonical, identity := b.needs.Has(NeedCanonical), b.needs.Has(NeedIdentity)
 	if !canonical && !identity {
@@ -1429,11 +1458,11 @@ func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
 	counted := len(name.Local)
 	switch {
 	case name.Namespace == "":
-	case b.namespaces.isFirst(name.Namespace):
+	case b.namespaces.isFirst(name.Namespace, atom.namespaceID):
 		number = 1
 	default:
 		var nameBytes int
-		number, nameBytes = b.namespaces.number(name.Namespace)
+		number, nameBytes = b.namespaces.number(name.Namespace, atom.namespaceID)
 		counted += nameBytes
 	}
 	if canonical {
@@ -1454,7 +1483,7 @@ func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
 // admitted, which has a key and asks for canonical text alone
 // (Builder.AdmitEnumeration). It interns the item's namespace and writes the
 // item by reference.
-func (b *listValueBuilder) appendAdmittedName(kind primitiveKind, name *ExpandedName) {
+func (b *listValueBuilder) appendAdmittedName(kind primitiveKind, name *atomName) {
 	number := b.enumerated.intern(name.Namespace)
 	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(kind)), number, name.Local)
 	b.separateCanonical()
@@ -1471,16 +1500,26 @@ func (b *listValueBuilder) separateCanonical() {
 // list's key when no enumeration literal has the item's namespace: the list
 // then equals no literal. An item in the namespace of the item before it
 // costs no lookup, which would read the namespace name.
-func (b *listValueBuilder) appendNameKey(kind primitiveKind, name *ExpandedName) {
-	if name.Namespace != b.keyNamespace {
-		number, known := b.enumerated.lookup(name.Namespace)
-		b.keyNamespace, b.keyNumber, b.keyUnknown = name.Namespace, number, !known
+func (b *listValueBuilder) appendNameKey(atom *atomicValue) {
+	kind, name := atom.kind, &atom.expandedName
+	if !b.keyNamespaceOf(name.Namespace, atom.namespaceID) {
+		number, known := b.enumerated.lookup(name.Namespace, atom.namespaceID)
+		b.keyNamespace, b.keyID, b.keyNumber, b.keyUnknown = name.Namespace, atom.namespaceID, number, !known
 	}
 	if b.keyUnknown {
 		b.value.listKey = nil
 		return
 	}
 	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(kind)), b.keyNumber, name.Local)
+}
+
+// keyNamespaceOf reports whether namespace, which the resolver gave id, is
+// that of the item before: by ID when the resolver identifies both.
+func (b *listValueBuilder) keyNamespaceOf(namespace string, id uint32) bool {
+	if id != 0 && b.keyID != 0 {
+		return id == b.keyID
+	}
+	return namespace == b.keyNamespace
 }
 
 func (b *listValueBuilder) appendCanonical(text string) {
@@ -1626,7 +1665,7 @@ func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resol
 	case primitiveHexBinary, primitiveBase64Binary:
 		return parseBinaryAtomic(&out.atom, t.primitive, normalized, needs)
 	case primitiveQName, primitiveNotation:
-		return parseNameAtomic(&out.atom.expandedName, t.primitive, normalized, resolver)
+		return parseNameAtomic(&out.atom.expandedName, &out.atom.namespaceID, t.primitive, normalized, resolver)
 	default:
 		return ErrMetadata
 	}
@@ -1711,7 +1750,7 @@ func parseBinaryAtomic(out *atomicValue, kind primitiveKind, normalized string, 
 // check. The resolver result is revalidated here. Without namespace context
 // only an unprefixed NCName resolves, and a nil Notation callback declares no
 // notation, so absent context cannot bypass the declaration check.
-func parseNameAtomic(out *ExpandedName, kind primitiveKind, normalized string, resolver Resolver) error {
+func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, normalized string, resolver Resolver) error {
 	var name ExpandedName
 	if resolver.QName == nil {
 		if !lex.IsNCName(normalized) {
@@ -1725,10 +1764,11 @@ func parseNameAtomic(out *ExpandedName, kind primitiveKind, normalized string, r
 		}
 		name = resolved
 	}
-	if kind == primitiveNotation && (resolver.Notation == nil || !resolver.Notation(name.Namespace, name.Local)) {
+	if kind == primitiveNotation && (resolver.Notation == nil || !resolver.Notation(name)) {
 		return errUndeclaredNotation
 	}
-	*out = name
+	*out = atomName{Namespace: name.Namespace, Local: name.Local}
+	*namespaceID = name.NamespaceID
 	return nil
 }
 

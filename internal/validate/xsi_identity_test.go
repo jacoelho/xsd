@@ -134,7 +134,7 @@ func TestXSIAttributeWithoutAValidDeclaredValueHasNoIdentityKeyAndNoDiagnostic(t
 func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string) schema.SimpleTypeID {
 	t.Helper()
 
-	name, ok := rt.LookupQName(ns, local)
+	name, ok := rt.ResolveName(ns, local).QName()
 	if !ok {
 		t.Fatalf("LookupQName(%q, %q) did not find compiled name", ns, local)
 	}

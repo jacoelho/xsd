@@ -16,7 +16,7 @@ func TestBuiltinValueContracts(t *testing.T) {
 		QName: func(s string) (value.ExpandedName, bool) {
 			return value.ExpandedName{Namespace: "urn:test", Local: "item"}, s == "p:item"
 		},
-		Notation: func(ns, local string) bool { return ns == "urn:test" && local == "item" },
+		Notation: func(name value.ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}
 	for _, tc := range []struct {
 		typ, lexical string

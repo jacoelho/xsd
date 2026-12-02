@@ -17,15 +17,25 @@ import (
 // The empty namespace name has number 0. A program without such a literal has
 // no table: a nil table holds no name.
 //
-// Builder.AdmitEnumeration is the only writer. No name is removed: Truncate and SealKeeping keep the names of the types they
-// discard, and their charge stays spent.
+// Builder.AdmitEnumeration is the only writer of names. No name is removed:
+// Truncate and SealKeeping keep the names of the types they discard, and
+// their charge stays spent.
+//
+// Builder.IdentifyNamespaces gives the table the ID the program's resolvers
+// return for each name (ExpandedName.NamespaceID): firstID is that of
+// names[0], and byID numbers every name of a table of more than one. A value
+// whose resolver identifies its namespace is then looked up by ID, which
+// reads no name. firstID is zero while the table is not identified, and a
+// name interned later ends the identification.
 type namespaceTable struct {
 	numbers map[string]uint32
+	byID    map[uint32]uint32
 	names   []string
 	// available is the storage the running admission may charge, spent what
 	// it has charged, and exceeded reports that it refused a name.
 	available uint64
 	spent     uint64
+	firstID   uint32
 	exceeded  bool
 }
 
@@ -38,14 +48,23 @@ func (t *namespaceTable) begin(available uint64) {
 	t.available, t.spent, t.exceeded = available, 0, false
 }
 
-// lookup returns the number of namespace. A table of one name compares it
+// lookup returns the number of namespace, which the resolver gave id
+// (ExpandedName.NamespaceID): by the ID when it is not zero and the table is
+// identified, and by the name otherwise. A table of one name compares
 // instead of hashing.
-func (t *namespaceTable) lookup(namespace string) (uint32, bool) {
+func (t *namespaceTable) lookup(namespace string, id uint32) (uint32, bool) {
 	if namespace == "" {
 		return 0, true
 	}
 	if t == nil {
 		return 0, false
+	}
+	if id != 0 && t.firstID != 0 {
+		if t.byID == nil {
+			return 1, id == t.firstID
+		}
+		number, ok := t.byID[id]
+		return number, ok
 	}
 	if len(t.names) == 1 {
 		return 1, t.names[0] == namespace
@@ -54,12 +73,46 @@ func (t *namespaceTable) lookup(namespace string) (uint32, bool) {
 	return number, ok
 }
 
+// identify records the ID that id returns for each name. An ID of zero, or
+// one two names share, leaves the table unidentified.
+func (t *namespaceTable) identify(id func(namespace string) (uint32, error)) error {
+	t.firstID, t.byID = 0, nil
+	if len(t.names) == 0 {
+		return nil
+	}
+	first, err := id(t.names[0])
+	if err != nil {
+		return err
+	}
+	if len(t.names) == 1 {
+		t.firstID = first
+		return nil
+	}
+	byID := make(map[uint32]uint32, len(t.names))
+	byID[first] = 1
+	for i, name := range t.names[1:] {
+		identity, err := id(name)
+		if err != nil {
+			return err
+		}
+		if _, shared := byID[identity]; shared {
+			return nil
+		}
+		byID[identity] = uint32(i) + 2
+	}
+	if _, unidentified := byID[0]; unidentified {
+		return nil
+	}
+	t.firstID, t.byID = first, byID
+	return nil
+}
+
 // intern returns the number of namespace, which it gives one and charges
 // when the table holds none. A name the allowance refuses gets number 0 and
 // sets exceeded, which fails the admission. A name stays when the literal
 // that brought it is then rejected, or is accepted by another union member.
 func (t *namespaceTable) intern(namespace string) uint32 {
-	if number, ok := t.lookup(namespace); ok {
+	if number, ok := t.lookup(namespace, 0); ok {
 		return number
 	}
 	charge := namespaceEntryBytes + uint64(len(namespace))
@@ -76,6 +129,7 @@ func (t *namespaceTable) intern(namespace string) uint32 {
 	//nolint:gosec // Each name is charged at least namespaceEntryBytes of a uint64 allowance, so the count fits.
 	number := uint32(len(t.names))
 	t.numbers[name] = number
+	t.firstID, t.byID = 0, nil
 	return number
 }
 

@@ -273,7 +273,7 @@ func lawResolver() value.Resolver {
 			}
 			return value.ExpandedName{Local: lexical}, true
 		},
-		Notation: func(string, string) bool { return true },
+		Notation: func(value.ExpandedName) bool { return true },
 	}
 }
 

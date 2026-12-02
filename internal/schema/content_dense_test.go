@@ -212,7 +212,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootName, _ := published.LookupQName("", "r")
+	rootName, _ := published.ResolveName("", "r").QName()
 	root := published.program.GlobalElements[rootName]
 	var start TypeStart
 	if _, ok := published.ElementStart(root, &start); !ok {
@@ -226,7 +226,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 		if row.indexKind != publishedDFADense || len(row.Edges) != 16 || row.index.nameToEdge != nil {
 			t.Fatalf("public width16 state %d did not use dense named dispatch", st.state)
 		}
-		name, known := published.LookupQName("", "n"+strconv.Itoa(i))
+		name, known := published.ResolveName("", "n"+strconv.Itoa(i)).QName()
 		if !known {
 			t.Fatalf("missing child QName n%d", i)
 		}

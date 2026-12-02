@@ -68,7 +68,7 @@ func TestProgramQualifiedPrimitiveIdentity(t *testing.T) {
 	}
 	resolver := Resolver{
 		QName:    func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "item"}, true },
-		Notation: func(namespace, local string) bool { return namespace == "urn:test" && local == "item" },
+		Notation: func(name ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}
 	qname, err := p.Validate(BuiltinQName, "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
@@ -95,10 +95,10 @@ func TestProgramQualifiedPrimitiveIdentity(t *testing.T) {
 func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	declared := Resolver{
 		QName:    func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "item"}, true },
-		Notation: func(namespace, local string) bool { return namespace == "urn:test" && local == "item" },
+		Notation: func(name ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}
 	undeclared := declared
-	undeclared.Notation = func(string, string) bool { return false }
+	undeclared.Notation = func(ExpandedName) bool { return false }
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	union, err := b.Reserve()
 	if err != nil {
@@ -163,7 +163,7 @@ func TestProgramQualifiedResolverAdmission(t *testing.T) {
 		{"invalid local UTF-8", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "\xff"}, true }}, "unresolved QName"},
 		{"invalid local NCName", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "a:b"}, true }}, "unresolved QName"},
 		{"missing declaration resolver", BuiltinNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }}, "undeclared notation"},
-		{"undeclared", BuiltinNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }, Notation: func(string, string) bool { return false }}, "undeclared notation"},
+		{"undeclared", BuiltinNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }, Notation: func(ExpandedName) bool { return false }}, "undeclared notation"},
 		{"missing QName resolver", BuiltinQName, Resolver{}, "unresolved QName"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

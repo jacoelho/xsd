@@ -106,11 +106,6 @@ func (rt *Schema) GlobalType(name QName) (TypeID, bool) {
 	return globalTypeByName(rt.program.GlobalTypes, rt.program.TypeDerivations, name)
 }
 
-// LookupQName returns the runtime QName for a namespace URI and local name.
-func (rt *Schema) LookupQName(ns, local string) (QName, bool) {
-	return rt.program.Names.LookupQName(ns, local)
-}
-
 // SimpleTypeUnavailable reports whether id contains an intentionally absent
 // schema subcomponent. ok is false only for invalid published metadata.
 func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {

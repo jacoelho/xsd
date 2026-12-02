@@ -352,7 +352,7 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootName, rootKnown := rt.LookupQName("", "rows")
+	rootName, rootKnown := rt.ResolveName("", "rows").QName()
 	if !rootKnown {
 		t.Fatal("missing root name")
 	}
@@ -368,8 +368,8 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 	if !ok || id != 0 {
 		t.Fatalf("identity = %v, %v; want 0, true", id, ok)
 	}
-	rowName, rowOK := rt.LookupQName("", "row")
-	idName, idOK := rt.LookupQName("", "id")
+	rowName, rowOK := rt.ResolveName("", "row").QName()
+	idName, idOK := rt.ResolveName("", "id").QName()
 	if !rowOK || !idOK {
 		t.Fatal("missing path names")
 	}

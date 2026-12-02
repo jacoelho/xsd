@@ -175,11 +175,19 @@ func (n primitiveValueNeed) has(want primitiveValueNeed) bool { return n&want !=
 type ExpandedName struct {
 	Namespace string
 	Local     string
+	// NamespaceID identifies Namespace among the names the resolvers of one
+	// program return, or is zero when the resolver identifies none. Names
+	// with equal non-zero IDs are in one namespace and names with different
+	// non-zero IDs are in different ones, so value compares the IDs and
+	// reads neither name. A resolver gives one namespace the same ID, or
+	// none, throughout a value. Builder.IdentifyNamespaces gives a program
+	// the IDs of the namespaces of its enumeration literals.
+	NamespaceID uint32
 }
 
 // equalExpandedNames reports whether two QName or NOTATION values are the
 // same name.
-func equalExpandedNames(a, b ExpandedName) bool {
+func equalExpandedNames(a, b atomName) bool {
 	return a == b
 }
 
@@ -195,7 +203,7 @@ type QNameResolver func(string) (ExpandedName, bool)
 // value validation cannot own. A nil function means no namespace context.
 type Resolver struct {
 	QName    QNameResolver
-	Notation func(namespace, local string) bool
+	Notation func(name ExpandedName) bool
 }
 
 // Scratch is caller-owned reusable matcher state. It may be reused

@@ -90,7 +90,7 @@ func TestMatchAttributeWildcard(t *testing.T) {
 		}
 		return uses.Wildcard()
 	}
-	knownName, ok := rt.LookupQName("urn:test", "known")
+	knownName, ok := rt.ResolveName("urn:test", "known").QName()
 	if !ok {
 		t.Fatal("missing global attribute name")
 	}

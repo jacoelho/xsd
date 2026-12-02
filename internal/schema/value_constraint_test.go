@@ -217,7 +217,7 @@ func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 		QName: func(string) (value.ExpandedName, bool) {
 			return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
 		},
-		Notation: func(string, string) bool { return true },
+		Notation: func(value.ExpandedName) bool { return true },
 	})
 	if err != nil {
 		t.Fatalf("AdmitEnumeration: %v", err)

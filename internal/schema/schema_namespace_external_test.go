@@ -12,11 +12,11 @@ func TestQNameValueUsesInstanceNamespacesWithoutInterning(t *testing.T) {
   <xs:element name="q" type="xs:QName"/>
 </xs:schema>`)
 	rt := engineRuntime(t, engine)
-	if _, ok := rt.LookupQName("", "notInSchema"); ok {
+	if _, ok := rt.ResolveName("", "notInSchema").QName(); ok {
 		t.Fatal("test local name is already interned")
 	}
 	mustValidate(t, engine, `<q xmlns:p="urn:dynamic">p:notInSchema</q>`)
-	if _, ok := rt.LookupQName("", "notInSchema"); ok {
+	if _, ok := rt.ResolveName("", "notInSchema").QName(); ok {
 		t.Fatal("QName validation interned an instance local name")
 	}
 	mustNotValidate(t, engine, `<q>p:notBound</q>`, xsderrors.CodeValidationFacet)

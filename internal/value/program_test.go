@@ -97,7 +97,7 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 		t.Fatalf("unexpected list canonical=%q", v.CanonicalText())
 	}
 	v, err = p.Validate(union, "2", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
-	if err != nil || v.CanonicalText() != "2.0" || v.IdentityKey() != PrimitiveIdentityKey(primitiveDecimal, "2.0") {
+	if err != nil || v.CanonicalText() != "2.0" || v.IdentityKey() != primitiveIdentityKey(primitiveDecimal, "2.0") {
 		t.Fatalf("union value = canonical %q, identity %q, err=%v; want the decimal member's 2.0", v.CanonicalText(), v.IdentityKey(), err)
 	}
 	if _, err := p.Validate(union, "no-two", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
@@ -539,7 +539,7 @@ func TestProgramQNameAndNotationResolver(t *testing.T) {
 			}
 			return ExpandedName{}, false
 		},
-		Notation: func(ns, local string) bool { return ns == "urn:test" && local == "item" },
+		Notation: func(name ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	qname, err := b.Reserve()
@@ -591,7 +591,8 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 
 	var resolved []string
 	resolve := Resolver{
-		Notation: func(namespace, local string) bool {
+		Notation: func(name ExpandedName) bool {
+			namespace, local := name.Namespace, name.Local
 			resolved = append(resolved, namespace+"/"+local)
 			return namespace == "" && (local == "item" || local == "other")
 		},
@@ -622,7 +623,7 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 		t.Fatalf("different NOTATION values share identity: %q", item.IdentityKey())
 	}
 
-	undeclared := Resolver{Notation: func(string, string) bool { return false }}
+	undeclared := Resolver{Notation: func(ExpandedName) bool { return false }}
 	if _, err := p.Validate(notation, "item", undeclared, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("undeclared unqualified NOTATION was accepted")
 	}

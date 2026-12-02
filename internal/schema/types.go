@@ -301,7 +301,7 @@ func (n RuntimeName) Quoted() string {
 // ResolveName returns the runtime name for a namespace URI and local name,
 // known when the schema's name table interns both.
 func (rt *Schema) ResolveName(ns, local string) RuntimeName {
-	q, ok := rt.LookupQName(ns, local)
+	q, ok := rt.program.Names.LookupQName(ns, local)
 	return RuntimeName{ns: ns, local: local, name: q, known: ok}
 }
 
@@ -320,8 +320,10 @@ func (rt *Schema) NamespaceSymbol(uri string) uint32 {
 	if !ok {
 		return unknownNameSymbol
 	}
-	return uint32(id) + 1
+	return namespaceSymbol(id)
 }
+
+func namespaceSymbol(id namespaceID) uint32 { return uint32(id) + 1 }
 
 // LocalSymbol returns the symbol of a local name for ResolveSymbols.
 func (rt *Schema) LocalSymbol(local string) uint32 {
