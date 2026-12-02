@@ -414,13 +414,9 @@ func (s Source) ContentFixedByName() bool { return s.kind == sourceFile }
 
 // OpenInput opens s for bounded streaming. A non-nil Input owns the opened
 // source until Finish or Discard is called. The returned result is non-zero only when
-// opening or source admission fails before an Input can be returned.
+// opening or source admission fails before an Input can be returned. maxBytes
+// is a normalized limit and is never negative.
 func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
-	if maxBytes < 0 {
-		return nil, ReadResult{
-			Err: xsderrors.New(xsderrors.CodeSchemaLimit, "schema reader byte limit cannot be negative", nil),
-		}
-	}
 	switch s.kind {
 	case sourceBytes:
 		if int64(len(s.data)) > maxBytes {
@@ -435,10 +431,6 @@ func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
 		}
 		return s.openSourceInput(maxBytes)
 	case sourceInvalid:
-		return nil, ReadResult{
-			Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema source is invalid", nil),
-		}
-	default:
 	}
 	return nil, ReadResult{
 		Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema source is invalid", nil),
