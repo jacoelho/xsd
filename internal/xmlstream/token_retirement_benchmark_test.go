@@ -140,13 +140,13 @@ func (f retirementBenchFixture) drain(reader *Reader, input *strings.Reader, che
 }
 
 func retirementBenchTokenZero(token *Token) bool {
-	return token.Kind == KindStart && token.Start.Name == (xml.Name{}) && token.Start.Attr == nil &&
+	return token.Kind == KindStart && token.Start.name == (xml.Name{}) && token.Start.Attr == nil &&
 		token.end.name == (xml.Name{}) && token.Data == nil &&
 		token.TextKind == CharacterDataInvalid && token.StartOffset == 0 && token.EndOffset == 0 && token.Line == 0 && token.Column == 0
 }
 
 func (f retirementBenchFixture) checkToken(reader *Reader, token *Token, eventIndex, textOffset int) error {
-	if token.Kind != KindStart && (token.Start.Name != (xml.Name{}) || token.Start.Attr != nil) ||
+	if token.Kind != KindStart && (token.Start.name != (xml.Name{}) || token.Start.Attr != nil) ||
 		token.Kind != KindEnd && token.end.name != (xml.Name{}) ||
 		token.Kind != KindCharData && token.Data != nil ||
 		token.Kind != KindCharData && token.TextKind != CharacterDataInvalid {
@@ -169,7 +169,7 @@ func (f retirementBenchFixture) checkToken(reader *Reader, token *Token, eventIn
 		return fmt.Errorf("publication %d payload differs from literal expectation", eventIndex)
 	}
 	if token.Kind == KindStart {
-		if token.Start.Name != want.name || len(token.Start.Attr) != len(want.attrs) {
+		if token.Start.name != want.name || len(token.Start.Attr) != len(want.attrs) {
 			return fmt.Errorf("publication %d start differs from literal expectation", eventIndex)
 		}
 		for i, attr := range want.attrs {

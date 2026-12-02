@@ -347,7 +347,7 @@ func (r *Reader) StartLocation() (StartLocation, error) {
 	if r.lastStartSerial == 0 || r.token.Kind != KindStart {
 		return StartLocation{}, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingStart}
 	}
-	element, err := r.ns.resolveElement(lexicalOf(r.token.Start.Name))
+	element, err := r.ns.resolveElement(lexicalOf(r.token.Start.name))
 	if err != nil {
 		return StartLocation{}, &boundaryError{line: r.lastLine, column: r.lastColumn, cause: err}
 	}

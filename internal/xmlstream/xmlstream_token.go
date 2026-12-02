@@ -7,8 +7,8 @@ import (
 
 // StartElement is a parsed XML start element.
 type StartElement struct {
-	// Name.Space is the lexical namespace prefix.
-	Name xml.Name
+	// name.Space is the lexical namespace prefix.
+	name xml.Name
 	Attr []Attr
 }
 

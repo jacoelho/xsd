@@ -247,7 +247,7 @@ func recordToken(reader *Reader, tok *Token) recordedToken {
 	record.contentLine, record.contentCol = reader.ContentPos()
 	switch tok.Kind {
 	case KindStart:
-		record.name = tok.Start.Name
+		record.name = tok.Start.name
 		var attrs strings.Builder
 		for i := range tok.Start.Attr {
 			attr := &tok.Start.Attr[i]

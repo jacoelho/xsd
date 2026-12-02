@@ -10,7 +10,7 @@ func TestNamespaceMatchEndRestoresShadowedBinding(t *testing.T) {
 	var values cache
 
 	rootStart := StartElement{
-		Name: xml.Name{Space: "p", Local: "root"},
+		name: xml.Name{Space: "p", Local: "root"},
 		Attr: []Attr{{Name: xml.Name{Space: "xmlns", Local: "p"}, value: "urn:root"}},
 	}
 	rootFrame, root, err := namespaceStack.StartStream(&rootStart, &values, nil)
@@ -22,7 +22,7 @@ func TestNamespaceMatchEndRestoresShadowedBinding(t *testing.T) {
 	}
 
 	childStart := StartElement{
-		Name: xml.Name{Space: "p", Local: "child"},
+		name: xml.Name{Space: "p", Local: "child"},
 		Attr: []Attr{{Name: xml.Name{Space: "xmlns", Local: "p"}, value: "urn:child"}},
 	}
 	childFrame, child, err := namespaceStack.StartStream(&childStart, &values, nil)
@@ -32,13 +32,13 @@ func TestNamespaceMatchEndRestoresShadowedBinding(t *testing.T) {
 	if child != (xml.Name{Space: "urn:child", Local: "child"}) {
 		t.Fatalf("child expanded name = %+v", child)
 	}
-	if err := namespaceStack.endForTest(childFrame, lexicalOf(childStart.Name)); err != nil {
+	if err := namespaceStack.endForTest(childFrame, lexicalOf(childStart.name)); err != nil {
 		t.Fatal(err)
 	}
 	if uri, ok := namespaceStack.Lookup("p"); !ok || uri != "urn:root" {
 		t.Fatalf("restored p binding = %q, %v", uri, ok)
 	}
-	if err := namespaceStack.endForTest(rootFrame, lexicalOf(rootStart.Name)); err != nil {
+	if err := namespaceStack.endForTest(rootFrame, lexicalOf(rootStart.name)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -46,7 +46,7 @@ func TestNamespaceMatchEndRestoresShadowedBinding(t *testing.T) {
 func TestNamespaceMatchEndRetryAfterMismatch(t *testing.T) {
 	var namespaceStack stack
 	var values cache
-	start := StartElement{Name: xml.Name{Local: "root"}}
+	start := StartElement{name: xml.Name{Local: "root"}}
 	frame, _, err := namespaceStack.StartStream(&start, &values, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestNamespaceMatchEndRetryAfterMismatch(t *testing.T) {
 	if namespaceStack.depth() != 1 {
 		t.Fatalf("depth after failed MatchEnd = %d, want 1", namespaceStack.depth())
 	}
-	if err := namespaceStack.endForTest(frame, lexicalOf(start.Name)); err != nil {
+	if err := namespaceStack.endForTest(frame, lexicalOf(start.name)); err != nil {
 		t.Fatal(err)
 	}
 	if namespaceStack.depth() != 0 {
@@ -71,7 +71,7 @@ func TestNamespaceDefaultLookupUsesShadowAndRollback(t *testing.T) {
 	var values cache
 
 	rootStart := StartElement{
-		Name: xml.Name{Local: "root"},
+		name: xml.Name{Local: "root"},
 		Attr: []Attr{{Name: xml.Name{Local: "xmlns"}, value: "urn:root"}},
 	}
 	rootFrame, root, err := namespaceStack.StartStream(&rootStart, &values, nil)
@@ -86,7 +86,7 @@ func TestNamespaceDefaultLookupUsesShadowAndRollback(t *testing.T) {
 	}
 
 	childStart := StartElement{
-		Name: xml.Name{Local: "child"},
+		name: xml.Name{Local: "child"},
 		Attr: []Attr{{Name: xml.Name{Local: "xmlns"}, value: "urn:child"}},
 	}
 	childFrame, child, err := namespaceStack.StartStream(&childStart, &values, nil)
@@ -105,14 +105,14 @@ func TestNamespaceDefaultLookupUsesShadowAndRollback(t *testing.T) {
 	if uri, ok := namespaceStack.Lookup(""); !ok || uri != "urn:child" {
 		t.Fatalf("default namespace after failed end match = %q, %v", uri, ok)
 	}
-	if err := namespaceStack.endForTest(childFrame, lexicalOf(childStart.Name)); err != nil {
+	if err := namespaceStack.endForTest(childFrame, lexicalOf(childStart.name)); err != nil {
 		t.Fatal(err)
 	}
 	if uri, ok := namespaceStack.Lookup(""); !ok || uri != "urn:root" {
 		t.Fatalf("restored default namespace = %q, %v", uri, ok)
 	}
 
-	if err := namespaceStack.endForTest(rootFrame, lexicalOf(rootStart.Name)); err != nil {
+	if err := namespaceStack.endForTest(rootFrame, lexicalOf(rootStart.name)); err != nil {
 		t.Fatal(err)
 	}
 }

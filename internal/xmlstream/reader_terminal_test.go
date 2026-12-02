@@ -136,7 +136,7 @@ func TestReaderIsTerminalAfterADocumentError(t *testing.T) {
 			if err := reader.Reset(strings.NewReader(`<fresh/>`), Config{}); err != nil {
 				t.Fatal(err)
 			}
-			if token := mustNextToken(t, &reader); token.Kind != KindStart || token.Start.Name.Local != "fresh" {
+			if token := mustNextToken(t, &reader); token.Kind != KindStart || token.Start.name.Local != "fresh" {
 				t.Fatalf("token after Reset = %+v, want the start of fresh", token)
 			}
 		})
@@ -203,7 +203,7 @@ func TestFailedReaderAnswersOnlyItsPosition(t *testing.T) {
 			}
 			if token != nil {
 				var none xml.Name
-				if token.Start.Name != none || len(token.Start.Attr) != 0 || token.end.name != none || token.Line != 0 || token.Column != 0 {
+				if token.Start.name != none || len(token.Start.Attr) != 0 || token.end.name != none || token.Line != 0 || token.Column != 0 {
 					t.Errorf("token after a document error = %+v, want the zero token", *token)
 				}
 			}

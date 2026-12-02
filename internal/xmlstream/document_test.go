@@ -83,8 +83,8 @@ func TestReaderDefaultNamespaceShadowRestoresAfterChild(t *testing.T) {
 	}
 
 	rootToken := mustNextToken(t, &reader)
-	if rootToken.Start.Name.Local != "root" {
-		t.Fatalf("root lexical name = %+v", rootToken.Start.Name)
+	if rootToken.Start.name.Local != "root" {
+		t.Fatalf("root lexical name = %+v", rootToken.Start.name)
 	}
 	rootFrame, root, err := reader.Start()
 	if err != nil {
@@ -95,8 +95,8 @@ func TestReaderDefaultNamespaceShadowRestoresAfterChild(t *testing.T) {
 	}
 
 	childToken := mustNextToken(t, &reader)
-	if childToken.Start.Name.Local != "child" {
-		t.Fatalf("child lexical name = %+v", childToken.Start.Name)
+	if childToken.Start.name.Local != "child" {
+		t.Fatalf("child lexical name = %+v", childToken.Start.name)
 	}
 	childFrame, child, err := reader.Start()
 	if err != nil {
@@ -112,8 +112,8 @@ func TestReaderDefaultNamespaceShadowRestoresAfterChild(t *testing.T) {
 	}
 
 	siblingToken := mustNextToken(t, &reader)
-	if siblingToken.Start.Name.Local != "sibling" {
-		t.Fatalf("sibling lexical name = %+v", siblingToken.Start.Name)
+	if siblingToken.Start.name.Local != "sibling" {
+		t.Fatalf("sibling lexical name = %+v", siblingToken.Start.name)
 	}
 	siblingFrame, sibling, err := reader.Start()
 	if err != nil {
@@ -959,7 +959,7 @@ func assertAttributeReaderReset(t *testing.T, reader *Reader, config Config) {
 	if err := reader.Reset(strings.NewReader(`<ok/>`), config); err != nil {
 		t.Fatal(err)
 	}
-	if token := mustNextToken(t, reader); token.Kind != KindStart || token.Start.Name.Local != "ok" {
+	if token := mustNextToken(t, reader); token.Kind != KindStart || token.Start.name.Local != "ok" {
 		t.Fatalf("reset token = %+v, want ok start", token)
 	}
 	handle, _, err := reader.Start()

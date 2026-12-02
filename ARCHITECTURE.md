@@ -900,7 +900,9 @@ instance validation, and formatting share one `Reader` contract:
 - `Reader.Next` returns one reader-owned, borrowed, read-only token; start and
   end admission consume that current token, never caller copies. Borrowed bytes
   are invalid after the next advance, `Reset`, or `Detach`; retained values must
-  be materialized through the reader's caches.
+  be materialized through the reader's caches. A consumer reads an element's
+  expanded name from `Reader.Start`, or from `Reader.StartLocation` when it
+  locates a failure; the lexical name in the start token is unexported.
 - The reader owns rejection of DTDs and forbidden outside-root data and reports
   neutral failure classes through predicates (`LimitOf`,
   `UnsupportedFeatureOf`, `DocumentFailureOf`, `IsInputFailure`,

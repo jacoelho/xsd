@@ -106,7 +106,7 @@ func lexicalOf(name xml.Name) lexicalName {
 // representation; their lexical xmlns sentinel is used only during admission.
 // The caller resets the stack after a failed admission.
 func (s *stack) StartStream(start *StartElement, values *cache, raw []byte) (frame, xml.Name, error) {
-	lexical := lexicalOf(start.Name)
+	lexical := lexicalOf(start.name)
 	mark := len(s.bindings)
 	attrs := start.Attr
 	for i := range attrs {

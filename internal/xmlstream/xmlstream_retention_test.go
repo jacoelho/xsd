@@ -64,7 +64,7 @@ func TestParserDetachDropsOversizedTokenScratch(t *testing.T) {
 	if got := scratchCaps(&reader.parser); got != (parserScratchCaps{}) {
 		t.Fatalf("scratch after Detach = %+v, want all oversized buffers dropped", got)
 	}
-	if token.Start.Name.Local != "" || token.Start.Attr != nil {
+	if token.Start.name.Local != "" || token.Start.Attr != nil {
 		t.Fatalf("borrowed token survived Detach: %+v", *token)
 	}
 }

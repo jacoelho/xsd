@@ -109,7 +109,7 @@ func parserOutcome(t *testing.T, reads []string, config Config) string {
 		}
 		switch token.Kind {
 		case KindStart:
-			entry := "start " + qnameText(token.Start.Name.Space, token.Start.Name.Local)
+			entry := "start " + qnameText(token.Start.name.Space, token.Start.name.Local)
 			for i := range token.Start.Attr {
 				attr := &token.Start.Attr[i]
 				entry += fmt.Sprintf(" %s=%q", qnameText(attr.Name.Space, attr.Name.Local), parser.attrValue(attr))

@@ -155,7 +155,7 @@ func (s *typedSchemaParseState) parse() error {
 func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
-		return s.start(tok.Start, tok.Line, tok.Column)
+		return s.start(tok.Start.Attr, tok.Line, tok.Column)
 	case xmlstream.KindEnd:
 		return s.end()
 	case xmlstream.KindCharData:
@@ -169,7 +169,9 @@ func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 	return nil
 }
 
-func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col int) error {
+// start admits the current start token. attrs are its attributes, whose names
+// Reader.Start expands in place.
+func (s *typedSchemaParseState) start(attrs []xmlstream.Attr, line, col int) error {
 	if err := s.validateStartLimits(line, col); err != nil {
 		return err
 	}
@@ -177,30 +179,27 @@ func (s *typedSchemaParseState) start(start xmlstream.StartElement, line, col in
 	if err != nil {
 		return schemaStreamError(s.parser, err, s.limits)
 	}
-	// start is a by-value view of the current token; only the copied element
-	// name is normalized and no borrowed token data is retained.
-	start.Name = element
 
 	parent := s.parentFrame()
-	opaque := typedStartOpaque(parent, start.Name)
+	opaque := typedStartOpaque(parent, element)
 	if typedOpaqueDescendant(parent) {
-		s.appendOpaqueFrame(start.Name, namespaceFrame, opaque)
+		s.appendOpaqueFrame(element, namespaceFrame, opaque)
 		return nil
 	}
 
 	s.nodes++
-	s.syntax, err = s.startSyntax(start, line, col)
+	s.syntax, err = s.startSyntax(element, attrs, line, col)
 	if err != nil {
 		return err
 	}
 	frame := typedSchemaParseFrame{
-		name:      start.Name,
+		name:      element,
 		namespace: namespaceFrame,
 		opaque:    opaque,
 	}
-	if start.Name.Space == vocab.XSDNamespaceURI {
+	if element.Space == vocab.XSDNamespaceURI {
 		frame.placement = schemaElementPlacementOf(&s.syntax, typedParentName(parent))
-		frame.content, frame.order = childContentFor(start.Name.Local, frame.placement)
+		frame.content, frame.order = childContentFor(element.Local, frame.placement)
 	}
 	return s.admitTypedFrame(frame)
 }
@@ -242,14 +241,14 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame) e
 	return nil
 }
 
-func (s *typedSchemaParseState) startSyntax(start xmlstream.StartElement, line, col int) (schemaSyntaxNode, error) {
-	attrs, err := schemaAttributesStream(s.parser, start.Name, start.Attr)
+func (s *typedSchemaParseState) startSyntax(element xml.Name, streamAttrs []xmlstream.Attr, line, col int) (schemaSyntaxNode, error) {
+	attrs, err := schemaAttributesStream(s.parser, element, streamAttrs)
 	if err != nil {
 		return schemaSyntaxNode{}, err
 	}
 	return schemaSyntaxNode{
 		doc:    s.doc,
-		Name:   start.Name,
+		Name:   element,
 		scope:  s.parser,
 		Attrs:  attrs,
 		Line:   line,

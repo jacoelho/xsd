@@ -370,7 +370,7 @@ func (p *parser) next(dst *Token) error {
 				p.pendingEndOffset = tokenStart
 			}
 			dst.begin(KindStart, line, col)
-			dst.Start = StartElement{Name: name, Attr: p.attrs}
+			dst.Start = StartElement{name: name, Attr: p.attrs}
 			p.withTokenSpan(dst, tokenStart)
 			return nil
 		}

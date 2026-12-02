@@ -31,7 +31,7 @@ type publicationSnapshot struct {
 
 func snapshotPublicationToken(token *Token) publicationSnapshot {
 	result := publicationSnapshot{
-		Start: token.Start.Name, End: token.end.name,
+		Start: token.Start.name, End: token.end.name,
 		AttrsNil: token.Start.Attr == nil, DataNil: token.Data == nil,
 		Data:        string(token.Data),
 		StartOffset: token.StartOffset, EndOffset: token.EndOffset,
@@ -52,7 +52,7 @@ func assertPublicationSnapshot(t *testing.T, token *Token, want publicationSnaps
 
 func assertPublicationTokenZero(t *testing.T, token *Token) {
 	t.Helper()
-	if token.Start.Name != (xml.Name{}) || token.Start.Attr != nil || token.end.name != (xml.Name{}) ||
+	if token.Start.name != (xml.Name{}) || token.Start.Attr != nil || token.end.name != (xml.Name{}) ||
 		token.Data != nil || token.StartOffset != 0 || token.EndOffset != 0 ||
 		token.Line != 0 || token.Column != 0 || token.Kind != KindStart || token.TextKind != CharacterDataInvalid {
 		t.Fatalf("invalidated token is not zero: %+v", token)
@@ -61,7 +61,7 @@ func assertPublicationTokenZero(t *testing.T, token *Token) {
 
 func assertPublicationInactive(t *testing.T, token *Token) {
 	t.Helper()
-	if token.Kind != KindStart && (token.Start.Name != (xml.Name{}) || token.Start.Attr != nil) {
+	if token.Kind != KindStart && (token.Start.name != (xml.Name{}) || token.Start.Attr != nil) {
 		t.Fatalf("inactive start payload: %+v", token.Start)
 	}
 	if token.Kind != KindEnd && token.end.name != (xml.Name{}) {
@@ -130,7 +130,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 				}
 				switch expected.kind {
 				case KindStart:
-					if token.Start.Name != expected.name || len(token.Start.Attr) != len(expected.attrs) {
+					if token.Start.name != expected.name || len(token.Start.Attr) != len(expected.attrs) {
 						t.Fatalf("start event %d = %+v, want %+v", index, token.Start, expected)
 					}
 					for i, attr := range expected.attrs {

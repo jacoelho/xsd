@@ -310,7 +310,7 @@ func TestReaderSkippedProcessingInstructionBoundaries(t *testing.T) {
 				t.Fatal(err)
 			}
 			child := mustNextToken(t, &reader)
-			if child.Kind != KindStart || child.Start.Name.Local != "c" || child.StartOffset != test.start || child.EndOffset != test.start+4 || child.Line != test.line || child.Column != test.column {
+			if child.Kind != KindStart || child.Start.name.Local != "c" || child.StartOffset != test.start || child.EndOffset != test.start+4 || child.Line != test.line || child.Column != test.column {
 				t.Fatalf("following token = %+v, want c at [%d,%d], %d:%d", child, test.start, test.start+4, test.line, test.column)
 			}
 			frame, _, err := reader.Start()

@@ -309,7 +309,7 @@ func TestReaderSkippedProcessingInstructionErrors(t *testing.T) {
 			if err := reader.Reset(strings.NewReader("<ok/>"), Config{}); err != nil {
 				t.Fatal(err)
 			}
-			if token := mustNextToken(t, &reader); token.Kind != KindStart || token.Start.Name.Local != "ok" {
+			if token := mustNextToken(t, &reader); token.Kind != KindStart || token.Start.name.Local != "ok" {
 				t.Fatalf("reset token = %+v, want ok", token)
 			}
 		})
