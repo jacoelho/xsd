@@ -103,3 +103,77 @@ func TestPublishingAttributeUsesDoesNotReadTheirNamespaceNameForAFieldNameTest(t
 		})
 	}
 }
+
+// alternatingEnumerations returns a simple type, with the given attributes,
+// that restricts xs:QName to enumeration literals alternating first and
+// second, pairs times, each written with the number of its pair.
+func alternatingEnumerations(attributes string, pairs int, first, second string) string {
+	var b strings.Builder
+	b.WriteString(`<xs:simpleType` + attributes + `><xs:restriction base="xs:QName">`)
+	for i := range pairs {
+		fmt.Fprintf(&b, first, i)
+		fmt.Fprintf(&b, second, i)
+	}
+	b.WriteString(`</xs:restriction></xs:simpleType>`)
+	return b.String()
+}
+
+func TestCompilingNameLiteralsDoesNotReadTheirNamespaceNameForEachLiteral(t *testing.T) {
+	const (
+		pairs = 40_000
+		long  = 2 << 20
+	)
+	for _, shape := range []struct {
+		name string
+		// schema returns the children of xs:schema and its namespace
+		// declarations for the namespace under test.
+		schema func(namespace string) (declarations, body string)
+	}{
+		{
+			name: "QName enumerations in one namespace",
+			schema: func(namespace string) (string, string) {
+				return `xmlns:p="` + namespace + `"`,
+					alternatingEnumerations(` name="t"`, pairs, `<xs:enumeration value="p:a%d"/>`, `<xs:enumeration value="p:b%d"/>`)
+			},
+		},
+		{
+			name: "a prefix that every second literal binds again",
+			schema: func(namespace string) (string, string) {
+				return `xmlns:p="` + namespace + `"`,
+					alternatingEnumerations(` name="t"`, pairs, `<xs:enumeration value="p:a%d"/>`, `<xs:enumeration xmlns:p="x" value="p:b%d"/>`)
+			},
+		},
+		{
+			name: "a default namespace that every second literal undeclares",
+			schema: func(namespace string) (string, string) {
+				return `xmlns="` + namespace + `"`,
+					alternatingEnumerations(` name="t"`, pairs, `<xs:enumeration value="a%d"/>`, `<xs:enumeration xmlns="" value="b%d"/>`)
+			},
+		},
+		{
+			name: "a prefix and a default namespace declared below the root that every second literal binds again",
+			schema: func(namespace string) (string, string) {
+				return "", `<xs:simpleType name="t" xmlns="` + namespace + `"><xs:union xmlns:p="` + namespace + `">` +
+					alternatingEnumerations("", pairs/2, `<xs:enumeration value="p:a%d"/>`, `<xs:enumeration xmlns:p="x" value="p:b%d"/>`) +
+					alternatingEnumerations("", pairs/2, `<xs:enumeration value="a%d"/>`, `<xs:enumeration xmlns="y" value="b%d"/>`) +
+					`</xs:union></xs:simpleType>`
+			},
+		},
+		{
+			name: "a default value that lists QNames",
+			schema: func(namespace string) (string, string) {
+				return `xmlns:p="` + namespace + `"`,
+					`<xs:simpleType name="names"><xs:list itemType="xs:QName"/></xs:simpleType><xs:attribute name="d" type="names" default="` +
+						strings.Repeat("p:a p:b ", pairs) + `"/>`
+			},
+		},
+	} {
+		t.Run(shape.name, func(t *testing.T) {
+			requireCompileTimeIndependentOfNamespaceLength(t, long, func(namespace string) []source.Source {
+				declarations, body := shape.schema(namespace)
+				return []source.Source{source.Bytes("schema.xsd", []byte(
+					`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" `+declarations+`>`+body+`</xs:schema>`))}
+			})
+		})
+	}
+}

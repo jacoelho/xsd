@@ -663,11 +663,13 @@ compiler once more, to intern it, when a value first names that declaration;
 every item then names its namespace by the interned number. A declaration
 that a nested declaration of its prefix shadows, or that `xmlns=""`
 undeclares, is read no more for coming back into scope.
-`TestCompilerIdentifiesTheNamespaceOfEveryNameInASchemaLiteral` in
-`internal/schema` holds enumerations and lists of 2,000 names to no
-namespace name left for the value to read, and to one name interned for each
-declaration; `TestCompilerInternsAShadowedNamespaceDeclarationOnce` holds a
-declaration shadowed 200 times to the same. While it is parsed, a schema
+`TestCompilingNameLiteralsDoesNotReadTheirNamespaceNameForEachLiteral` in
+`internal/schema` holds the compile time of 80,000 enumeration literals and
+of a default value that lists 80,000 names, in a 2 MiB namespace, to at most
+three times their time in a 16-byte one plus 300 ms: in one namespace, under
+a prefix or a default namespace that every second literal declares again or
+undeclares, and under declarations below the root element. While it is
+parsed, a schema
 document holds eight bytes for each namespace binding in scope below its root
 element once a default, fixed or enumeration value names one, and nothing for
 the declarations of the root element.

@@ -30,17 +30,7 @@ func compileGlobalsOf(t *testing.T, text string) *compiler {
 	return c
 }
 
-func internedDeclarationBytes(c *compiler, doc *schemaDocument) int {
-	total := 0
-	for _, symbol := range c.literalNames.symbols[doc] {
-		if symbol != 0 {
-			total += len(c.rt.Names.Namespace(namespaceOfSymbol(symbol)))
-		}
-	}
-	return total
-}
-
-func TestCompilerInternsAShadowedNamespaceDeclarationOnce(t *testing.T) {
+func TestSchemaLiteralResolvesAPrefixByTheDeclarationInScopeOfItsValue(t *testing.T) {
 	t.Parallel()
 	const (
 		pairs = 200
@@ -64,7 +54,6 @@ func TestCompilerInternsAShadowedNamespaceDeclarationOnce(t *testing.T) {
 		body         string
 		probe        string
 		namespaces   [2]string
-		interned     int
 	}{
 		{
 			name:         "a prefix that every second literal binds again",
@@ -72,7 +61,6 @@ func TestCompilerInternsAShadowedNamespaceDeclarationOnce(t *testing.T) {
 			body:         restriction(enumerations(`<xs:enumeration value="p:a%d"/>`, `<xs:enumeration xmlns:p="x" value="p:b%d"/>`)),
 			probe:        "p:n",
 			namespaces:   [2]string{long, "x"},
-			interned:     len(long) + pairs*len("x"),
 		},
 		{
 			name:         "a prefix that an ancestor of every second value binds again",
@@ -81,7 +69,6 @@ func TestCompilerInternsAShadowedNamespaceDeclarationOnce(t *testing.T) {
 				`<xs:complexType name="b%d" xmlns:p="x"><xs:sequence/><xs:attribute name="b" type="xs:QName" default="p:b"/></xs:complexType>`),
 			probe:      "p:n",
 			namespaces: [2]string{long, "x"},
-			interned:   len(long) + pairs*len("x"),
 		},
 		{
 			name:         "a default namespace that every second literal undeclares",
@@ -89,7 +76,6 @@ func TestCompilerInternsAShadowedNamespaceDeclarationOnce(t *testing.T) {
 			body:         restriction(enumerations(`<xs:enumeration value="a%d"/>`, `<xs:enumeration xmlns="" value="b%d"/>`)),
 			probe:        "n",
 			namespaces:   [2]string{long, ""},
-			interned:     len(long),
 		},
 		{
 			name:         "a default namespace that every second literal declares again",
@@ -97,7 +83,6 @@ func TestCompilerInternsAShadowedNamespaceDeclarationOnce(t *testing.T) {
 			body:         restriction(enumerations(`<xs:enumeration value="a%d"/>`, `<xs:enumeration xmlns="y" value="b%d"/>`)),
 			probe:        "n",
 			namespaces:   [2]string{long, "y"},
-			interned:     len(long) + pairs*len("y"),
 		},
 	} {
 		t.Run(shape.name, func(t *testing.T) {
@@ -114,10 +99,6 @@ func TestCompilerInternsAShadowedNamespaceDeclarationOnce(t *testing.T) {
 					t.Fatalf("%q in the scope of value %d resolves to a namespace of %d bytes (resolved %t), want the one of %d bytes its tag has in scope",
 						shape.probe, i, len(name.Namespace), resolved, len(want))
 				}
-			}
-			if got := internedDeclarationBytes(c, doc); got != shape.interned {
-				t.Fatalf("the compiler interned %d bytes of namespace names for the declarations %d values name, want the %d bytes those declarations hold",
-					got, 2*pairs, shape.interned)
 			}
 		})
 	}

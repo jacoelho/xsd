@@ -44,34 +44,29 @@ func TestCompilerIdentifiesTheNamespaceOfEveryNameInASchemaLiteral(t *testing.T)
 	alternating, alternatingLiterals := enumerations("a", "b")
 	single, singleLiterals := enumerations("a")
 	for _, shape := range []struct {
-		name       string
-		body       string
-		literals   []string
-		namespaces int
+		name     string
+		body     string
+		literals []string
 	}{
 		{
-			name:       "an enumeration of QNames alternating two namespaces",
-			body:       `<xs:simpleType name="t"><xs:restriction base="xs:QName">` + alternating + `</xs:restriction></xs:simpleType>`,
-			literals:   alternatingLiterals,
-			namespaces: 2,
+			name:     "an enumeration of QNames alternating two namespaces",
+			body:     `<xs:simpleType name="t"><xs:restriction base="xs:QName">` + alternating + `</xs:restriction></xs:simpleType>`,
+			literals: alternatingLiterals,
 		},
 		{
-			name:       "an enumeration of QNames in one namespace",
-			body:       `<xs:simpleType name="t"><xs:restriction base="xs:QName">` + single + `</xs:restriction></xs:simpleType>`,
-			literals:   singleLiterals,
-			namespaces: 1,
+			name:     "an enumeration of QNames in one namespace",
+			body:     `<xs:simpleType name="t"><xs:restriction base="xs:QName">` + single + `</xs:restriction></xs:simpleType>`,
+			literals: singleLiterals,
 		},
 		{
-			name:       "a default value that lists QNames in two namespaces",
-			body:       `<xs:attribute name="d" type="names" default="` + list("a", "b") + `"/>`,
-			literals:   []string{list("a", "b")},
-			namespaces: 2,
+			name:     "a default value that lists QNames in two namespaces",
+			body:     `<xs:attribute name="d" type="names" default="` + list("a", "b") + `"/>`,
+			literals: []string{list("a", "b")},
 		},
 		{
-			name:       "an enumeration literal that lists QNames in three namespaces",
-			body:       `<xs:simpleType name="t"><xs:restriction base="names"><xs:enumeration value="` + list("a", "b", "c") + `"/></xs:restriction></xs:simpleType>`,
-			literals:   []string{list("a", "b", "c")},
-			namespaces: 3,
+			name:     "an enumeration literal that lists QNames in three namespaces",
+			body:     `<xs:simpleType name="t"><xs:restriction base="names"><xs:enumeration value="` + list("a", "b", "c") + `"/></xs:restriction></xs:simpleType>`,
+			literals: []string{list("a", "b", "c")},
 		},
 	} {
 		t.Run(shape.name, func(t *testing.T) {
@@ -108,10 +103,6 @@ func TestCompilerIdentifiesTheNamespaceOfEveryNameInASchemaLiteral(t *testing.T)
 			if unidentified != 0 {
 				t.Fatalf("the compiler leaves value to find %d of %d names by namespace name, %d bytes to read; want every namespace identified",
 					unidentified, names, comparedBytes)
-			}
-			if got, want := internedDeclarationBytes(c, doc), shape.namespaces*namespaceSize; got != want {
-				t.Fatalf("the compiler interned %d bytes of namespace names for %d names, want the %d bytes of the %d declarations its values name",
-					got, names, want, shape.namespaces)
 			}
 		})
 	}
