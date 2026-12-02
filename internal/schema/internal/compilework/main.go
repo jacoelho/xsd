@@ -2,8 +2,9 @@
 // and dependency steps the compilation charges. It is built with coverage
 // counters by TestContentModelCompileWorkGrowsWithChargedSteps,
 // TestAttributeDerivationDoesWorkInProportionToChargedSteps,
-// TestTypesSharingAnAttributeGroupReadItsSetOnce and
-// TestInheritingTypesDoNotReadTheInheritedDefault, which read the statements
+// TestTypesSharingAnAttributeGroupReadItsSetOnce,
+// TestInheritingTypesDoNotReadTheInheritedDefault and
+// TestRestrictionsOfAUnionDoNotReadItsMembers, which read the statements
 // one default-options compilation executes.
 //
 // Usage:

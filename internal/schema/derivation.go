@@ -35,10 +35,7 @@ func valueSimpleTypeDerivation(builder *value.Builder, id SimpleTypeID) (simpleT
 	if !ok {
 		return simpleTypeDerivation{}, errSimpleDerivationNoValueType
 	}
-	derivation.Union = make([]SimpleTypeID, uses.Len())
-	for i := range derivation.Union {
-		derivation.Union[i], _ = uses.At(i)
-	}
+	derivation.Union = uses.Members()
 	return derivation, nil
 }
 

@@ -297,14 +297,14 @@ func (b *Builder) removable(first int, next TypeID) bool {
 	return true
 }
 
-// referencesOnlyBelow reports whether t's base, list item and union members
-// are all builtins, NoType or user types below next.
+// referencesOnlyBelow reports whether t's base, list item and declared union
+// members are all builtins, NoType or user types below next.
 func (t *typeDef) referencesOnlyBelow(next TypeID) bool {
 	below := func(id TypeID) bool { return id == NoType || id < next }
 	if !below(t.base) || !below(t.listItem) {
 		return false
 	}
-	for _, member := range t.union {
+	for _, member := range t.declaredMembers() {
 		if !below(member) {
 			return false
 		}
@@ -372,7 +372,6 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	if err := b.program.compileFacets(&d, spec.Facets); err != nil {
 		return err
 	}
-	d.needsQName = b.program.typeNeedsQName(&d)
 	d.inputs = inputRequirements(&d, b.program.readsBorrowedText(&d))
 	if len(spec.Facets.Patterns) != 0 && b.scratch == nil {
 		b.scratch = new(Scratch)
@@ -384,6 +383,17 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	return nil
 }
 
+// declaredMembers returns the union members t names itself, those of a union
+// definition. A restriction of a union shares the members of its base and
+// depends on them through it: where the base and each type's declared
+// members are below an ID, or kept, so are the restriction's members.
+func (t *typeDef) declaredMembers() []TypeID {
+	if t.base != AnySimpleTypeID {
+		return nil
+	}
+	return t.union
+}
+
 func (b *Builder) recordForwardReferences(id TypeID, t *typeDef) {
 	record := func(ref TypeID) {
 		i, user := userTypeIndex(ref, len(b.forwardReferrer))
@@ -393,7 +403,7 @@ func (b *Builder) recordForwardReferences(id TypeID, t *typeDef) {
 	}
 	record(t.base)
 	record(t.listItem)
-	for _, member := range t.union {
+	for _, member := range t.declaredMembers() {
 		record(member)
 	}
 }
@@ -581,8 +591,8 @@ func (p *Program) verifyKeptDependencies(keep []bool) error {
 	return nil
 }
 
-// keepsDependencies reports whether keep keeps the base, list item and union
-// members of t. Builtins and NoType are always kept.
+// keepsDependencies reports whether keep keeps the base, list item and
+// declared union members of t. Builtins and NoType are always kept.
 func keepsDependencies(t *typeDef, keep []bool) bool {
 	kept := func(id TypeID) bool {
 		index, user := userTypeIndex(id, len(keep))
@@ -591,7 +601,7 @@ func keepsDependencies(t *typeDef, keep []bool) bool {
 	if !kept(t.base) || !kept(t.listItem) {
 		return false
 	}
-	for _, member := range t.union {
+	for _, member := range t.declaredMembers() {
 		if !kept(member) {
 			return false
 		}
@@ -877,17 +887,20 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 // normalize returns the definition spec describes. A list or union is a
 // restriction of anySimpleType that chooses its variety; any other
 // restriction keeps the value structure of its base and shares its base's
-// union members, which no type writes once it is committed.
+// union members, which no type writes once it is committed. A restriction
+// reads its base alone, never the members it shares.
 func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
 	var d typeDef
 	switch {
 	case spec.ListItem != NoType:
 		d = typeDef{variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
+		d.carriers, d.needsQName = p.constituentFacts(spec.ListItem)
 	case len(spec.Union) != 0:
 		d = typeDef{
 			variety: Union, primitive: PrimitiveString, whitespace: WhitespaceCollapse,
 			base: AnySimpleTypeID, listItem: NoType, union: slices.Clone(spec.Union),
 		}
+		d.carriers, d.needsQName = p.constituentFacts(spec.Union...)
 	default:
 		base, ok := p.typeDef(spec.Base)
 		if !ok {
@@ -896,12 +909,12 @@ func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
 		d = typeDef{
 			variety: base.variety, primitive: base.primitive, whitespace: base.whitespace, builtin: base.builtin,
 			base: spec.Base, listItem: base.listItem, union: base.union,
+			carriers: base.carriers, needsQName: base.needsQName,
 		}
 	}
 	if spec.Facets.Whitespace.Present {
 		d.whitespace = spec.Facets.Whitespace.Mode
 	}
-	d.carriers = p.inheritedCarriers(&d)
 	return d, true
 }
 
@@ -916,23 +929,19 @@ const (
 	carriesIDREF
 )
 
-// inheritedCarriers reads only direct dependencies: admission completes base,
-// item, and member types before their dependents, so each already holds its
-// own transitive result.
-func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
-	var c identityCarriers
-	if base, ok := p.typeDef(d.base); ok {
-		c |= base.carriers
-	}
-	if item, ok := p.typeDef(d.listItem); ok {
-		c |= item.carriers
-	}
-	for _, member := range d.union {
-		if m, ok := p.typeDef(member); ok {
-			c |= m.carriers
+// constituentFacts returns what a list or union takes from the item or member
+// types it is built from: the identity it carries, and whether evaluating it
+// needs a QName resolver. It reads only these direct dependencies: admission
+// completes item and member types before their dependents, so each already
+// holds its own transitive result.
+func (p *Program) constituentFacts(constituents ...TypeID) (carriers identityCarriers, needsQName bool) {
+	for _, id := range constituents {
+		if t, ok := p.typeDef(id); ok {
+			carriers |= t.carriers
+			needsQName = needsQName || t.needsQName
 		}
 	}
-	return c
+	return carriers, needsQName
 }
 
 // compileFacets installs the effective facet program of t, the type being

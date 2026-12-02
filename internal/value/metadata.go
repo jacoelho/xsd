@@ -167,6 +167,13 @@ func (u ConstructorUses) Len() int {
 	return len(u.members)
 }
 
+// Members returns the member types of a union view without copying them, and
+// nil for any other view. Every restriction of the union shares the slice, so
+// callers must not write it.
+func (u ConstructorUses) Members() []TypeID {
+	return slices.Clip(u.members)
+}
+
 // At returns the type at index, or false when index is outside the view.
 func (u ConstructorUses) At(index int) (TypeID, bool) {
 	if index < 0 || index >= u.Len() {
@@ -205,26 +212,4 @@ func (b *Builder) completedTypeDef(id TypeID) (*typeDef, bool) {
 		return nil, false
 	}
 	return b.program.typeDef(id)
-}
-
-// typeNeedsQName reports whether evaluating t, the type being completed,
-// needs a QName resolver. Its list item and union members are committed, so
-// their answers are stored.
-func (p *Program) typeNeedsQName(t *typeDef) bool {
-	if t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation {
-		return true
-	}
-	switch t.variety { //nolint:exhaustive // an atomic type has no members, and Complete admits no other variety.
-	case List:
-		return p.committedNeedsQName(t.listItem)
-	case Union:
-		return slices.ContainsFunc(t.union, p.committedNeedsQName)
-	default:
-		return false
-	}
-}
-
-func (p *Program) committedNeedsQName(id TypeID) bool {
-	child, ok := p.typeDef(id)
-	return ok && child.needsQName
 }
