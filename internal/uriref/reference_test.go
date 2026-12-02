@@ -3,6 +3,7 @@ package uriref
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -563,6 +564,102 @@ func TestHasSchemeDoesNotAllocate(t *testing.T) {
 	for _, text := range []string{"https://example.com/schema.xsd", "schemas/root.xsd", "urn:x"} {
 		if allocs := testing.AllocsPerRun(100, func() { _ = HasScheme(text) }); allocs != 0 {
 			t.Errorf("HasScheme(%q) allocates %v times, want 0", text, allocs)
+		}
+	}
+}
+
+// segmentListDotSegmentRemoval is the rule removeRelativeDotSegments
+// implements, stated over the list of segments.
+func segmentListDotSegmentRemoval(path string) string {
+	absolute := strings.HasPrefix(path, "/")
+	trailing := strings.HasSuffix(path, "/") || strings.HasSuffix(path, "/.") || strings.HasSuffix(path, "/..") || path == "." || path == ".."
+	segments := strings.Split(path, "/")
+	if absolute {
+		segments = segments[1:]
+	}
+	var kept []string
+	for _, segment := range segments {
+		switch {
+		case segment == ".":
+		case segment == ".." && len(kept) > 0 && kept[len(kept)-1] != "..":
+			kept = kept[:len(kept)-1]
+		default:
+			kept = append(kept, segment)
+		}
+	}
+	result := strings.Join(kept, "/")
+	if absolute {
+		result = "/" + result
+	} else if first, _, _ := strings.Cut(result, "/"); strings.HasPrefix(result, "/") || strings.Contains(first, ":") {
+		result = "./" + result
+	}
+	if trailing && result != "" && !strings.HasSuffix(result, "/") {
+		result += "/"
+	}
+	return result
+}
+
+// absoluteSegmentPaths returns every absolute path of one to maxSegments
+// segments drawn from alphabet.
+func absoluteSegmentPaths(alphabet []string, maxSegments int) []string {
+	var paths []string
+	longest := []string{""}
+	for range maxSegments {
+		var extended []string
+		for _, path := range longest {
+			for _, segment := range alphabet {
+				extended = append(extended, path+"/"+segment)
+			}
+		}
+		paths = append(paths, extended...)
+		longest = extended
+	}
+	return paths
+}
+
+func TestRemoveRelativeDotSegmentsAgreesWithTheSegmentListRule(t *testing.T) {
+	t.Parallel()
+	for _, absolute := range absoluteSegmentPaths([]string{"", ".", "..", "a", "...", "b:"}, 6) {
+		for _, path := range []string{absolute, absolute[1:]} {
+			if got, want := removeRelativeDotSegments(path), segmentListDotSegmentRemoval(path); got != want {
+				t.Fatalf("removeRelativeDotSegments(%q) = %q, want %q", path, got, want)
+			}
+		}
+	}
+}
+
+// allocatedBytes returns the bytes f allocates. Its caller must not run in
+// parallel with other tests, whose allocations it would count.
+func allocatedBytes(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
+func TestResolveAllocatesInProportionToItsText(t *testing.T) {
+	const (
+		textBytes = 256 << 10
+		// Resolve copies the path when it merges it, twice when it removes
+		// dot segments, and once when it spells the result.
+		bytesPerTextByte = 5
+	)
+	for _, segment := range []string{"/", "a/", "./", "../", "a/../", "..a/", "^/"} {
+		text := strings.Repeat(segment, textBytes/len(segment))
+		for _, tt := range []struct{ name, base, ref string }{
+			{name: "base", base: "http://h/" + text + "r", ref: "a"},
+			{name: "reference", base: "http://h/a", ref: text + "a"},
+		} {
+			base, ref := mustParse(t, tt.base), mustParse(t, tt.ref)
+			allocated := allocatedBytes(func() {
+				if _, err := Resolve(base, ref); err != nil {
+					t.Fatalf("Resolve() error = %v", err)
+				}
+			})
+			if limit := bytesPerTextByte * uint64(len(tt.base)+len(tt.ref)); allocated > limit {
+				t.Errorf("Resolve with a %s of %q segments allocated %d bytes, want at most %d, %d for each byte of text", tt.name, segment, allocated, limit, bytesPerTextByte)
+			}
 		}
 	}
 }

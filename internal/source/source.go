@@ -771,43 +771,53 @@ func parseURIAuthoritySyntax(raw, scheme string) uriAuthoritySyntax {
 }
 
 // removeURLDotSegments applies RFC 3986 path resolution without collapsing
-// empty segments, which remain identity-significant for hierarchical URIs.
+// empty segments, which remain identity-significant for hierarchical URIs. It
+// costs time and memory in proportion to the bytes of escaped, not to its
+// segments, for the reason uriref gives for its own removal: it holds the
+// segments that remain as the text they spell, joined by "/", so removing the
+// last of them truncates that text at its last "/".
 func removeURLDotSegments(escaped string) string {
-	if escaped == "" {
-		return ""
+	if !hasDotSegment(escaped) {
+		return escaped
 	}
-	leadingSlash := escaped[0] == '/'
-	parts := strings.Split(escaped, "/")
-	stack := make([]string, 0, len(parts))
-	for _, elem := range parts {
-		stack = applyURLDotSegment(stack, elem)
-	}
-	last := parts[len(parts)-1]
-	if last == "." || last == ".." {
-		stack = append(stack, "")
-	}
-	cleaned := strings.Join(stack, "/")
-	if leadingSlash && !strings.HasPrefix(cleaned, "/") {
-		cleaned = "/" + cleaned
-		if cleaned == "/" && len(stack) > 1 {
-			cleaned += strings.Repeat("/", len(stack)-1)
+	kept := make([]byte, 0, len(escaped))
+	segments := 0
+	last := ""
+	for segment := range strings.SplitSeq(escaped, "/") {
+		last = segment
+		switch segment {
+		case ".":
+		case "..":
+			// A lone empty segment is the root, which ".." does not leave.
+			if segments > 1 || len(kept) > 0 {
+				kept = kept[:max(bytes.LastIndexByte(kept, '/'), 0)]
+				segments--
+			}
+		default:
+			kept = appendURLSegment(kept, segments, segment)
+			segments++
 		}
 	}
-	return cleaned
+	if last == "." || last == ".." {
+		kept = appendURLSegment(kept, segments, "")
+	}
+	return string(kept)
 }
 
-func applyURLDotSegment(stack []string, elem string) []string {
-	switch elem {
-	case ".":
-		return stack
-	case "..":
-		if len(stack) != 0 && (len(stack) != 1 || stack[0] != "") {
-			return stack[:len(stack)-1]
+func hasDotSegment(path string) bool {
+	for segment := range strings.SplitSeq(path, "/") {
+		if segment == "." || segment == ".." {
+			return true
 		}
-		return stack
-	default:
-		return append(stack, elem)
 	}
+	return false
+}
+
+func appendURLSegment(kept []byte, segments int, segment string) []byte {
+	if segments > 0 {
+		kept = append(kept, '/')
+	}
+	return append(kept, segment...)
 }
 
 func canonicalEscapedComponent(escaped string) (string, bool) {

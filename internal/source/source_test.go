@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -1314,6 +1315,68 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 	}
 }
 
+// allocatedBytes returns the bytes f allocates. Its caller must not run in
+// parallel with other tests, whose allocations it would count.
+func allocatedBytes(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
+func TestACompositionAllocatesInProportionToItsCharge(t *testing.T) {
+	const (
+		textBytes = 256 << 10
+		// The bounds docs/RESOURCE_LIMITS.md publishes: for text that holds no
+		// escape and no character XLink escaping encodes, and for any text.
+		plainBytesPerChargedByte   = 12
+		escapedBytesPerChargedByte = 96
+	)
+	for _, text := range []struct {
+		segment             string
+		bytesPerChargedByte uint64
+	}{
+		{segment: "/", bytesPerChargedByte: plainBytesPerChargedByte},
+		{segment: "a/", bytesPerChargedByte: plainBytesPerChargedByte},
+		{segment: "./", bytesPerChargedByte: plainBytesPerChargedByte},
+		{segment: "../", bytesPerChargedByte: plainBytesPerChargedByte},
+		{segment: "a/../", bytesPerChargedByte: plainBytesPerChargedByte},
+		{segment: "^/", bytesPerChargedByte: escapedBytesPerChargedByte},
+		{segment: "%5e/../", bytesPerChargedByte: escapedBytesPerChargedByte},
+		{segment: "é", bytesPerChargedByte: escapedBytesPerChargedByte},
+	} {
+		path := strings.Repeat(text.segment, textBytes/len(text.segment))
+		for _, tt := range []struct {
+			name      string
+			source    Source
+			reference uriref.Reference
+		}{
+			{name: "base", source: Bytes("http://h/"+path+"r.xsd", nil), reference: mustURIReference(t, "a.xsd")},
+			{name: "reference", source: Bytes("http://h/a/r.xsd", nil), reference: mustURIReference(t, path+"a.xsd")},
+		} {
+			base := tt.source.ReferenceBase()
+			limit := text.bytesPerChargedByte * (base.TextBytes() + uint64(len(tt.reference.Raw())))
+			for _, composition := range []struct {
+				name    string
+				compose func() error
+			}{
+				{name: "WithXMLBase", compose: func() error { _, err := base.WithXMLBase(tt.reference); return err }},
+				{name: "ResolveFrom", compose: func() error { _, err := tt.source.ResolveFrom(base, tt.reference); return err }},
+			} {
+				allocated := allocatedBytes(func() {
+					if err := composition.compose(); err != nil {
+						t.Fatalf("%s() error = %v", composition.name, err)
+					}
+				})
+				if allocated > limit {
+					t.Errorf("%s with a %s of %q segments allocated %d bytes, want at most %d, %d for each byte charged", composition.name, tt.name, text.segment, allocated, limit, text.bytesPerChargedByte)
+				}
+			}
+		}
+	}
+}
+
 func TestRemoveURLDotSegmentsPreservesEmptySegments(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
@@ -1326,6 +1389,57 @@ func TestRemoveURLDotSegmentsPreservesEmptySegments(t *testing.T) {
 	} {
 		if got := removeURLDotSegments(in); got != want {
 			t.Errorf("removeURLDotSegments(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// segmentListURLDotSegmentRemoval is the rule removeURLDotSegments implements,
+// stated over the list of segments.
+func segmentListURLDotSegmentRemoval(escaped string) string {
+	segments := strings.Split(escaped, "/")
+	var kept []string
+	for _, segment := range segments {
+		switch segment {
+		case ".":
+		case "..":
+			if len(kept) > 1 || len(kept) == 1 && kept[0] != "" {
+				kept = kept[:len(kept)-1]
+			}
+		default:
+			kept = append(kept, segment)
+		}
+	}
+	if last := segments[len(segments)-1]; last == "." || last == ".." {
+		kept = append(kept, "")
+	}
+	return strings.Join(kept, "/")
+}
+
+// absoluteSegmentPaths returns every absolute path of one to maxSegments
+// segments drawn from alphabet.
+func absoluteSegmentPaths(alphabet []string, maxSegments int) []string {
+	var paths []string
+	longest := []string{""}
+	for range maxSegments {
+		var extended []string
+		for _, path := range longest {
+			for _, segment := range alphabet {
+				extended = append(extended, path+"/"+segment)
+			}
+		}
+		paths = append(paths, extended...)
+		longest = extended
+	}
+	return paths
+}
+
+func TestRemoveURLDotSegmentsAgreesWithTheSegmentListRule(t *testing.T) {
+	t.Parallel()
+	for _, absolute := range absoluteSegmentPaths([]string{"", ".", "..", "a", "..."}, 7) {
+		for _, path := range []string{absolute, absolute[1:]} {
+			if got, want := removeURLDotSegments(path), segmentListURLDotSegmentRemoval(path); got != want {
+				t.Fatalf("removeURLDotSegments(%q) = %q, want %q", path, got, want)
+			}
 		}
 	}
 }

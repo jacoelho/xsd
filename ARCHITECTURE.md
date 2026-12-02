@@ -188,10 +188,16 @@ owns no XSD vocabulary or graph policy.
   unavailable (the empty string); `net/url` is a projection that narrows what
   the fallback represents and never rejects. `ReferenceBase.WithXMLBase` fails
   only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
-- A composition costs time and memory linear in the base, so this module
-  composes only on request and keeps no base. `ReferenceBase.TextBytes` is the
+- A composition costs time and memory linear in the bytes of the base and the
+  reference, whatever path segments those bytes spell, so this module composes
+  only on request and keeps no base, and neither it nor `uriref` lists the
+  segments of a path (`removeURLDotSegments`, `removeRelativeDotSegments`).
+  `ReferenceBase.TextBytes` is the
   size of both spellings, which the schema loader charges to its reference text
-  budget before it calls `WithXMLBase` or `ResolveFrom`. `ResolveFrom` hands
+  budget before it calls `WithXMLBase` or `ResolveFrom`; the bytes a
+  composition may allocate for each byte charged are published in
+  [Compilation](docs/RESOURCE_LIMITS.md#compilation)
+  (`TestACompositionAllocatesInProportionToItsCharge`). `ResolveFrom` hands
   the custom resolver the base and the location as they are and composes only
   the built-in spelling of the location.
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
@@ -1680,6 +1686,16 @@ graph preserves these ownership rules:
   order. Charging a composed string after it is built was rejected: a
   composition the built-in backends cannot represent returns nothing to
   charge after reading the whole base.
+- Listing the segments of a path to remove its dot segments was rejected: a
+  list holds a string header for each segment, 16 bytes for a segment of one
+  byte, and composing built two lists three times over, so a base of 256 KiB
+  of `/` allocated 52 bytes for each byte the reference text budget charged
+  and a 310 KB document 16.3 GiB before the budget stopped it. One remover for
+  `uriref` and `internal/source` was rejected: composition keeps a `..`
+  segment that has no segment before it, as RFC 2396 does
+  ([I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
+  and identity removes it, as RFC 3986 section 5.2.4 does, so the two are
+  different rules that share only how they hold their segments.
 - Keeping source buffers for exact byte equality was rejected: it retains
   complete inputs, and reopening cannot recover prior bytes. Raw byte length
   plus SHA-256 identifies content.

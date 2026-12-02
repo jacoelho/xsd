@@ -1,6 +1,7 @@
 package uriref
 
 import (
+	"bytes"
 	"errors"
 	"strings"
 )
@@ -148,40 +149,75 @@ func mergePath(base Parts, ref string) string {
 	return ref
 }
 
+// removeRelativeDotSegments removes each "." segment of path and each ".."
+// segment together with the segment before it; a ".." segment with none
+// before it stays. It costs time and memory in proportion to the bytes of
+// path, not to its segments: the reference text budget of
+// docs/RESOURCE_LIMITS.md admits a composition by its bytes, and a list of
+// segments costs a string header for a segment of one byte.
 func removeRelativeDotSegments(path string) string {
-	absolute := strings.HasPrefix(path, "/")
-	trailing := strings.HasSuffix(path, "/") || strings.HasSuffix(path, "/.") || strings.HasSuffix(path, "/..") || path == "." || path == ".."
-	parts := strings.Split(path, "/")
-	stack := make([]string, 0, len(parts))
-	start := 0
-	if absolute {
-		start = 1
+	result := path
+	if hasDotSegment(path) {
+		result = withoutDotSegments(path)
 	}
-	for _, part := range parts[start:] {
-		stack = applyRelativeDotSegment(stack, part)
+	if strings.HasPrefix(path, "/") {
+		return result
 	}
-	result := strings.Join(stack, "/")
-	if absolute {
-		result = "/" + result
-	} else if first, _, _ := strings.Cut(result, "/"); strings.HasPrefix(result, "/") || strings.ContainsRune(first, ':') {
+	if first, _, _ := strings.Cut(result, "/"); strings.HasPrefix(result, "/") || strings.Contains(first, ":") {
 		// RFC 3986 section 4.2: without the dot segment the path would read
 		// as an authority or a scheme.
-		result = "./" + result
-	}
-	if trailing && result != "" && !strings.HasSuffix(result, "/") {
-		result += "/"
+		return "./" + result
 	}
 	return result
 }
 
-func applyRelativeDotSegment(stack []string, part string) []string {
-	switch part {
-	case ".":
-		return stack
-	case "..":
-		if len(stack) > 0 && stack[len(stack)-1] != ".." {
-			return stack[:len(stack)-1]
+func hasDotSegment(path string) bool {
+	for segment := range strings.SplitSeq(path, "/") {
+		if segment == "." || segment == ".." {
+			return true
 		}
 	}
-	return append(stack, part)
+	return false
+}
+
+// withoutDotSegments holds the segments that remain as the text they spell,
+// joined by "/", so removing the last of them truncates that text at its last
+// "/". A dot segment that ends path leaves the "/" before it.
+func withoutDotSegments(path string) string {
+	kept := make([]byte, 0, len(path))
+	rest := path
+	if strings.HasPrefix(path, "/") {
+		kept = append(kept, '/')
+		rest = path[1:]
+	}
+	first := len(kept)
+	segments := 0
+	last := ""
+	for segment := range strings.SplitSeq(rest, "/") {
+		last = segment
+		switch {
+		case segment == ".":
+		case segment == ".." && segments > 0 && !lastSegmentIsDotDot(kept[first:]):
+			kept = kept[:first+max(bytes.LastIndexByte(kept[first:], '/'), 0)]
+			segments--
+		default:
+			kept = appendSegment(kept, segments, segment)
+			segments++
+		}
+	}
+	if (last == "." || last == "..") && len(kept) > 0 && kept[len(kept)-1] != '/' {
+		kept = append(kept, '/')
+	}
+	return string(kept)
+}
+
+func lastSegmentIsDotDot(joined []byte) bool {
+	return string(joined[bytes.LastIndexByte(joined, '/')+1:]) == ".."
+}
+
+func appendSegment(joined []byte, segments int, segment string) []byte {
+	if segments > 0 {
+		joined = append(joined, '/')
+	}
+	return append(joined, segment...)
 }
