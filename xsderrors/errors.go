@@ -50,22 +50,22 @@ func (c Code) Category() Category {
 
 // Error codes.
 const (
-	CodeSchemaRead             Code = "schema.read"
-	CodeSchemaXML              Code = "schema.xml"
-	CodeSchemaRoot             Code = "schema.root"
-	CodeSchemaDuplicate        Code = "schema.duplicate"
-	CodeSchemaReference        Code = "schema.reference"
-	CodeSchemaFacet            Code = "schema.facet"
-	CodeSchemaOccurrence       Code = "schema.occurrence"
-	CodeSchemaContentModel     Code = "schema.content_model"
-	CodeSchemaNoSources        Code = "schema.no_sources"
-	CodeSchemaInvalidAttribute Code = "schema.invalid_attribute"
-	CodeSchemaIdentity         Code = "schema.identity"
-	CodeSchemaLimit            Code = "schema.limit"
-	CodeUnsupportedDTD         Code = "unsupported.dtd"
-	CodeUnsupportedExternal    Code = "unsupported.external_entity"
-	CodeUnsupportedEntity      Code = "unsupported.entity"
-	CodeUnsupportedNonUTF8     Code = "unsupported.non_utf8"
+	CodeSchemaRead                Code = "schema.read"
+	CodeSchemaXML                 Code = "schema.xml"
+	CodeSchemaRoot                Code = "schema.root"
+	CodeSchemaDuplicate           Code = "schema.duplicate"
+	CodeSchemaReference           Code = "schema.reference"
+	CodeSchemaFacet               Code = "schema.facet"
+	CodeSchemaOccurrence          Code = "schema.occurrence"
+	CodeSchemaContentModel        Code = "schema.content_model"
+	CodeSchemaNoSources           Code = "schema.no_sources"
+	CodeSchemaInvalidAttribute    Code = "schema.invalid_attribute"
+	CodeSchemaIdentity            Code = "schema.identity"
+	CodeSchemaLimit               Code = "schema.limit"
+	CodeUnsupportedDTD            Code = "unsupported.dtd"
+	CodeUnsupportedExternalEntity Code = "unsupported.external_entity"
+	CodeUnsupportedEntity         Code = "unsupported.entity"
+	CodeUnsupportedNonUTF8        Code = "unsupported.non_utf8"
 	// CodeUnsupportedRedefine reports an xs:redefine element. Like
 	// CodeUnsupportedXSD11 it is an opt-out by vocabulary: it is reported
 	// wherever the element appears outside xs:appinfo and xs:documentation,
@@ -519,7 +519,7 @@ func catalogEntry(code Code) codeEntry {
 		CodeSchemaIdentity:
 		return codeEntry{category: CategorySchema}
 	case CodeUnsupportedDTD,
-		CodeUnsupportedExternal,
+		CodeUnsupportedExternalEntity,
 		CodeUnsupportedEntity,
 		CodeUnsupportedNonUTF8,
 		CodeUnsupportedRedefine,

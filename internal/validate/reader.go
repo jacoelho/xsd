@@ -75,7 +75,7 @@ func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error)
 	case xmlstream.UnsupportedXMLVersion:
 		return xsderrors.New(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
 	case xmlstream.UnsupportedEntityReference:
-		return xsderrors.New(xsderrors.CodeUnsupportedExternal, msgExternalEntity, err)
+		return xsderrors.New(xsderrors.CodeUnsupportedExternalEntity, msgExternalEntity, err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
 }

@@ -217,7 +217,7 @@ func unsupportedSchemaFeature(feature xmlstream.UnsupportedFeature, err error) e
 	case xmlstream.UnsupportedXMLVersion:
 		return xsderrors.New(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
 	case xmlstream.UnsupportedEntityReference:
-		return xsderrors.New(xsderrors.CodeUnsupportedExternal, "schema documents cannot reference undeclared entities", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedExternalEntity, "schema documents cannot reference undeclared entities", err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
 }
