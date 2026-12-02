@@ -881,12 +881,28 @@ Cross-module contracts:
 
 - It reads only the sealed `*schema.Schema`; immutable schema tables never hold
   validation work buffers, so one schema serves concurrent sessions.
-- `internal/schema` publishes identity selector/field programs, a dispatch index
-  without self branches, `SelectsSelf`, and `AttributeFieldBaseDepths` for
+- `internal/schema` publishes identity constraint programs, a dispatch index
+  of selector branches (without self branches) and of field paths under the
+  name test each ends in, element or attribute, `SelectsSelf`, and
+  `AttributeFieldBaseDepths` for
   every constraint a reachable element declaration owns; a detached constraint keeps
   its ID for keyref `refer` and diagnostics but has no program or branch;
   validate owns all matching state, scopes, and tables, and enables identity
   evaluation only when some reachable element declaration owns a constraint.
+  `IdentityPathProgramRead.BaseDepths` is the one reading of the depth rule
+  of selector and field paths: validate matches a path against the element
+  path once for a node and receives the base depths it matches from.
+- No node pays for every pending selection. Field dispatch
+  (`appendFieldMatches`) joins the field paths a node's name selects with the
+  pending selections from the smaller side: by selection while the run inside
+  the base-depth window holds at most `selectionProbeFactor` selections for
+  each path, otherwise by path, through the chain that
+  `identityConstraintActivity` keeps of each constraint's pending
+  selections, which reaches the matching ones in the steps of the path plus
+  the matches. A selector branch reads the open scopes of its constraint the
+  same way. Selections finish from the end of the list, so field slots are
+  released from the last selection. `docs/RESOURCE_LIMITS.md` publishes the
+  resulting cost of an element start, a value and an element end.
 - `identityEvaluation.assessValue` owns taking an assessed attribute or element
   value into identity state, for every admission path; its doc comment owns the
   step order and which diagnostic a fixed-value violation leaves.
@@ -1470,6 +1486,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value, equal diagnostics for a fixed value and an unavailable type, and, as a field of two identity constraints, the same identity diagnostics for distinct, equal, invalid and fixed-violating values and for a field that selects two nodes. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
 | `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |
 | `internal/format/fuzz_test.go` | `FuzzFormatRoundTrip`, through `XMLWithOptions`, for a document placed anywhere across the reader's input window: the formatter fails exactly when a reader fails, with the reader's text and no output; its output reads to the same element names, attribute names and values, comments, processing instructions and character data as the input, apart from whitespace outside the root and whitespace with a line break that is outside every CDATA section and every element that says `xml:space="preserve"`; and formatting the output returns it unchanged. It is the proof that rendering reads every source span analysis accepted |
+| `internal/validate/identity_work_external_test.go` and `internal/validate/identity_pending_scan_test.go` | Elements and attributes that no selection captures, below 250 open elements that hold up to 93,375 selections pending, validate within twenty times the time of the chain alone plus the same leaves below two elements; and no function of `internal/validate` outside the listed ones ranges over the pending selections or field slots, or loops to their length |
 | `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
 | `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
 | `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and `HasFixedValue` agrees with `FixedValue` by slot |
@@ -2594,16 +2611,38 @@ condition on a job or step and no path filter on a trigger.
   where its scope opened.
 - Scanning every active selection's field paths instead of terminal-filtered
   dispatch was rejected after unrelated field names regressed.
-- Per-constraint attribute-field depth windows were rejected because they need
-  a second, constraint-ordered membership index. Publishing raw step bounds was
-  rejected because validation would duplicate the matcher's depth rule.
-- A schema-wide attribute-name prefilter (a local-name bitset plus wildcard
-  flag checked before the base-depth window) was not adopted: in serialized
-  n=10 runs it cut 5.5% from rows with one `@id` field among 16 attributes but
-  cost 1.7% when an `@*` field disabled it and 0.7% on
-  `BenchmarkIdentityCPUDisparateFieldNames`; a name map or sorted slice would only add
-  lookup cost, and per-name windows need a second name-keyed index. Reopen for
-  a workload where unmatched attribute names dominate identity cost.
+- Publishing raw step bounds of field paths was rejected because validation
+  would duplicate the matcher's depth rule; `BaseDepths` returns the range
+  the rule gives instead.
+- Joining field paths and pending selections from one side only was rejected.
+  From the selections alone (the schema-wide attribute window with a field map
+  for each constraint, and for elements a scan or a copy of the selections
+  sorted by constraint for each value), a node cost every pending selection,
+  up to `MaxIdentityEntries`, whatever it matched: a 9.7 KB valid document of
+  2,000 empty elements below 250 open scopes took 24 s under default options.
+  From the paths alone, a node costs one read of the constraint map for each
+  constraint that names it in a field, which a schema with hundreds of
+  constraints on `@id` would pay at every `id` attribute although one
+  selection waits for it. The attribute index by name replaced the field maps
+  of each constraint, so the schema holds each field path once.
+- Slices of pending selections for each constraint, searched by depth, were
+  rejected for the chain through the selections: a session would retain one
+  slice for each constraint, where the chain adds three 32-bit indexes to a
+  selection. A selection stays 64 bytes because its field slots are indexed in
+  32 bits as well, which is why `MaxIdentityEntries` admits at most
+  2,147,483,647; wider links made the documents that hold thousands of
+  selections pending allocate up to 28% more.
+- Dropping `AttributeFieldBaseDepths` for the attribute index was rejected:
+  it is the constant-time test by which an attribute of an element that no
+  selection waits on reads no map, the common case in a document with
+  constraints.
+- A source guard alone for the per-node bound was rejected:
+  `TestIdentityCodeDoesNotScanPendingSelections` reads names, so a loop over
+  an alias passes it. `TestIdentityWorkPerNodeDoesNotGrowWithPendingSelections`
+  times documents although a timing guard was rejected for `xs:all`
+  completion: its bound is twenty times a reference measured in the same run,
+  each the fastest of three, where a pass over the pending selections for each
+  leaf costs more than fifty times the reference.
 - Replacing published selector-path records with a scalar registration
   invariant is deferred: allocation-byte comparisons did not establish
   nonexpansion, and smaller records with matching allocation counts do not

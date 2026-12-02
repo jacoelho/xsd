@@ -14,7 +14,7 @@ import (
 func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	t.Parallel()
 
-	// ".//." is dispatched through activeByConstraint and matches the scope
+	// ".//." is dispatched through activityByConstraint and matches the scope
 	// element and every descendant, so each registered scope on the path hits.
 	fixture := startedIdentityEvaluationWithSelectorForTest(t, ".//.")
 	evaluation := fixture.evaluation
@@ -29,7 +29,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 		slices.SortFunc(hits, func(a, b identitySelectorHit) int { return cmp.Compare(a.scope, b.scope) })
 		want := make([]identitySelectorHit, 0, len(scopes))
 		for _, scope := range scopes {
-			want = append(want, identitySelectorHit{scope: scope, constraint: constraint})
+			want = append(want, identitySelectorHit{activity: evaluation.activityByConstraint[constraint], scope: scope, constraint: constraint})
 		}
 		if !slices.Equal(hits, want) {
 			t.Fatalf("%s: selector hits = %+v, want %+v", step, hits, want)
@@ -39,7 +39,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	// visible only in the registration count.
 	requireRegistrations := func(step string, want int) {
 		t.Helper()
-		if got := len(evaluation.activeByConstraint[constraint]); got != want {
+		if got := len(evaluation.activeConstraint(constraint).scopes); got != want {
 			t.Fatalf("%s: registrations = %d, want %d", step, got, want)
 		}
 	}

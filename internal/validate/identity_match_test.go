@@ -27,24 +27,15 @@ func TestIdentityEvaluationUsesCompiledDispatchForSelectorAndFields(t *testing.T
 		t.Fatalf("dispatchElementFieldMatches() = %+v, want selection 0 field 0", elementMatches)
 	}
 
-	attrMatches, err := evaluation.dispatchAttributeFieldMatches(attributeFieldName{name: fixture.attrName, known: true})
-	if err != nil {
-		t.Fatalf("dispatchAttributeFieldMatches() error = %v", err)
-	}
+	attrMatches := evaluation.dispatchAttributeFieldMatches(attributeFieldName{name: fixture.attrName, known: true})
 	if len(attrMatches) != 1 || attrMatches[0] != (identityFieldMatch{Selection: 0, Field: 0}) {
 		t.Fatalf("dispatchAttributeFieldMatches() = %+v, want one deduplicated field match", attrMatches)
 	}
-	unknownMatches, err := evaluation.dispatchAttributeFieldMatches(attributeFieldNameOf(fixture.rt.ResolveName("urn:a", "unknown")))
-	if err != nil {
-		t.Fatalf("dispatchAttributeFieldMatches(unknown) error = %v", err)
-	}
+	unknownMatches := evaluation.dispatchAttributeFieldMatches(attributeFieldNameOf(fixture.rt.ResolveName("urn:a", "unknown")))
 	if len(unknownMatches) != 1 || unknownMatches[0] != (identityFieldMatch{Selection: 0, Field: 0}) {
 		t.Fatalf("dispatchAttributeFieldMatches(unknown) = %+v, want namespace-wildcard match", unknownMatches)
 	}
-	wrongNamespace, err := evaluation.dispatchAttributeFieldMatches(attributeFieldNameOf(fixture.rt.ResolveName("urn:other", "unknown")))
-	if err != nil {
-		t.Fatalf("dispatchAttributeFieldMatches(wrong namespace) error = %v", err)
-	}
+	wrongNamespace := evaluation.dispatchAttributeFieldMatches(attributeFieldNameOf(fixture.rt.ResolveName("urn:other", "unknown")))
 	if len(wrongNamespace) != 0 {
 		t.Fatalf("dispatchAttributeFieldMatches(wrong namespace) = %+v, want no match", wrongNamespace)
 	}
@@ -58,47 +49,29 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 	if !ok {
 		t.Fatal("the schema does not know the unqualified name id")
 	}
-	namePath := []schema.RuntimeName{fixture.elemName}
-
-	constraint, ok := fixture.rt.IdentityDispatch().Program(fixture.constraintID)
-	if !ok {
-		t.Fatal("IdentityDispatch().Program() rejected runtime metadata")
+	dispatch := fixture.rt.IdentityDispatch()
+	nested := []schema.RuntimeName{fixture.elemName, fixture.elemName}
+	for name, fields := range map[string]schema.IdentityFieldDispatchReads{
+		"exact":     dispatch.AttributeExact(fixture.attrName),
+		"namespace": dispatch.AttributeNamespace(fixture.rt, fixture.attrName),
+	} {
+		field, ok := fields.At(0)
+		if !ok || fields.Len() != 1 || field.Constraint() != fixture.constraintID || field.Field() != 0 {
+			t.Fatalf("%s attribute fields = %d, first %+v; want the one field of the key", name, fields.Len(), field)
+		}
+		path := field.Path()
+		if from, to := path.BaseDepths(fixture.rt, nested, 1); from != 1 || to != 2 {
+			t.Fatalf("%s attribute path at depth 1 matches from [%d, %d), want [1, 2)", name, from, to)
+		}
+		if from, to := path.BaseDepths(fixture.rt, nested, 2); from != 2 || to != 3 {
+			t.Fatalf("%s attribute path at depth 2 matches from [%d, %d), want [2, 3): a direct path matches from its own element only", name, from, to)
+		}
 	}
-	attributeFields := constraint.AttributeFields(fixture.attrName)
-	exactAttributeField, ok := attributeFields.At(0)
-	if !ok {
-		t.Fatal("IdentityDispatch().Program().AttributeFields() returned no exact field")
+	if dispatch.AttributeExact(otherAttr).Len() != 0 || dispatch.AttributeNamespace(fixture.rt, otherAttr).Len() != 0 {
+		t.Fatal("an attribute in no namespace matched a field of the urn:a namespace")
 	}
-	exactPath, ok := exactAttributeField.Path(0)
-	if !ok {
-		t.Fatal("IdentityDispatch().Program().AttributeFields() returned no path")
-	}
-	exactProgram := exactPath
-	if !exactProgram.Matches(fixture.rt, namePath, 1, 1) || !exactProgram.KnownAttributeMatches(fixture.attrName) {
-		t.Fatal("exact attribute field path did not match")
-	}
-	nestedNamePath := []schema.RuntimeName{
-		fixture.elemName,
-		fixture.elemName,
-	}
-	if exactProgram.Matches(fixture.rt, nestedNamePath, 1, 2) {
-		t.Fatal("direct attribute field path matched below selected depth")
-	}
-	attributeFields = constraint.AttributeWildcardFields()
-	wildcardAttributeField, ok := attributeFields.At(0)
-	if !ok {
-		t.Fatal("IdentityDispatch().Program().AttributeWildcardFields() returned no wildcard field")
-	}
-	wildcardPath, ok := wildcardAttributeField.Path(0)
-	if !ok {
-		t.Fatal("IdentityDispatch().Program().AttributeWildcardFields() returned no path")
-	}
-	wildcardProgram := wildcardPath
-	if !wildcardProgram.Matches(fixture.rt, namePath, 1, 1) || !wildcardProgram.KnownAttributeMatches(fixture.attrName) {
-		t.Fatal("attribute namespace wildcard did not match")
-	}
-	if wildcardProgram.KnownAttributeMatches(otherAttr) {
-		t.Fatal("attribute namespace wildcard matched wrong namespace")
+	if dispatch.AttributeUninternedNamespace("urn:a").Len() != 1 || dispatch.AttributeUninternedNamespace("urn:other").Len() != 0 || dispatch.AttributeAny().Len() != 0 {
+		t.Fatal("the namespace wildcard field is not held under its namespace alone")
 	}
 }
 
@@ -163,20 +136,11 @@ func compiledIdentityRuntimeWithSelectorForTest(tb testing.TB, selector string) 
 
 func BenchmarkIdentityDirectFieldPath(b *testing.B) {
 	fixture := compiledIdentityRuntimeForTest(b)
-	constraint, ok := fixture.rt.IdentityDispatch().Program(fixture.constraintID)
+	field, ok := fixture.rt.IdentityDispatch().AttributeExact(fixture.attrName).At(0)
 	if !ok {
-		b.Fatal("IdentityDispatch().Program() rejected runtime metadata")
+		b.Fatal("IdentityDispatch().AttributeExact() returned no field")
 	}
-	fields := constraint.AttributeFields(fixture.attrName)
-	field, ok := fields.At(0)
-	if !ok {
-		b.Fatal("IdentityDispatch().Program().AttributeFields() returned no exact field")
-	}
-	path, ok := field.Path(0)
-	if !ok {
-		b.Fatal("IdentityCompiledFieldProgramRead.Path() returned no exact path")
-	}
-	program := path
+	program := field.Path()
 	namePath := make([]schema.RuntimeName, 256)
 	for i := range namePath {
 		namePath[i] = fixture.elemName
@@ -194,8 +158,9 @@ func BenchmarkIdentityDirectFieldPath(b *testing.B) {
 	for _, test := range tests {
 		b.Run("compiled_"+test.name, func(b *testing.B) {
 			for b.Loop() {
-				if got := program.Matches(fixture.rt, namePath, test.selectedDepth, test.currentDepth); got != test.want {
-					b.Fatalf("identityPathProgram.Matches() = %t, want %t", got, test.want)
+				from, to := program.BaseDepths(fixture.rt, namePath, test.currentDepth)
+				if got := from <= test.selectedDepth && test.selectedDepth < to; got != test.want {
+					b.Fatalf("identityPathProgram.BaseDepths() holds the selected depth = %t, want %t", got, test.want)
 				}
 			}
 		})

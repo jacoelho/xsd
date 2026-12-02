@@ -32,13 +32,6 @@ func attributeFieldNameOf(rn schema.RuntimeName) attributeFieldName {
 	return attributeFieldName{namespace: rn.Namespace()}
 }
 
-func (n attributeFieldName) matches(rt *schema.Schema, path schema.IdentityPathProgramRead) bool {
-	if n.known {
-		return path.KnownAttributeMatches(n.name)
-	}
-	return path.UnknownAttributeMatches(rt, n.namespace)
-}
-
 // identityValueTarget is the one borrowed value target active at a time.
 // Callers prepare it and hand the validated value to assessValue, which owns
 // the rest of its sequence.
@@ -104,11 +97,14 @@ type identityEvaluation struct {
 type identityDocument struct {
 	identityState
 
-	activeByConstraint map[schema.IdentityConstraintID][]identityActiveScope
-	path               []schema.RuntimeName
-	selectorHits       []identitySelectorHit
-	fieldDispatch      identityFieldDispatchScratch
-	targetKind         identityValueKind
+	// activities holds one identityConstraintActivity for each constraint the
+	// session has used, at the index activityByConstraint gives.
+	activities           []identityConstraintActivity
+	activityByConstraint map[schema.IdentityConstraintID]identityActivityIndex
+	path                 []schema.RuntimeName
+	selectorHits         []identitySelectorHit
+	fieldMatchMarks      identityFieldMatchMarks
+	targetKind           identityValueKind
 	// targetActive reports that a prepared target matched fields and has not
 	// been assessed, rejected or captured yet.
 	targetActive bool
@@ -138,10 +134,8 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		if _, ok := e.dispatch.Program(id); !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
-		if e.activeByConstraint == nil {
-			e.activeByConstraint = make(map[schema.IdentityConstraintID][]identityActiveScope)
-		}
-		e.activeByConstraint[id] = append(e.activeByConstraint[id], identityActiveScope{index: scopeIndex, order: order})
+		activity := &e.activities[e.constraintActivity(id)]
+		activity.scopes = append(activity.scopes, identityActiveScope{index: scopeIndex, order: order})
 	}
 	return nil
 }
@@ -154,21 +148,21 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 		if !ok {
 			continue
 		}
-		active := e.activeByConstraint[id]
-		if len(active) == 0 {
+		activity := e.activeConstraint(id)
+		if activity == nil || len(activity.scopes) == 0 {
 			continue
 		}
-		last := len(active) - 1
-		entry := active[last]
+		last := len(activity.scopes) - 1
+		entry := activity.scopes[last]
 		if entry.index != scopeIndex || entry.order != order {
 			continue
 		}
-		active[last] = identityActiveScope{}
-		e.activeByConstraint[id] = active[:last]
+		activity.scopes[last] = identityActiveScope{}
+		activity.scopes = activity.scopes[:last]
 	}
 }
 
-// closeScopes owns scope membership cleanup because activeByConstraint is an
+// closeScopes owns scope membership cleanup because activities is an
 // evaluator dispatch projection rather than canonical identity state. A scope
 // is removed from that projection before it is merged, cleared, and popped.
 // Keyrefs are checked before tables complete. A failed close leaves the scope
@@ -193,6 +187,7 @@ type identitySelectorHit struct {
 	scope      int
 	order      int
 	constraint schema.IdentityConstraintID
+	activity   identityActivityIndex
 }
 
 func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext) error {
@@ -251,7 +246,7 @@ func (e *identityEvaluation) appendScopeSelfSelectorHits(hits []identitySelector
 			return hits, xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
 		if program.SelectsSelf() {
-			hits = append(hits, identitySelectorHit{scope: scope, order: order, constraint: id})
+			hits = append(hits, identitySelectorHit{activity: e.constraintActivity(id), scope: scope, order: order, constraint: id})
 		}
 	}
 	return hits, nil
@@ -295,7 +290,11 @@ func (e *identityEvaluation) startIdentitySelectorHit(ctx startContext, hit iden
 	if !ok {
 		return xsderrors.InternalInvariant("identity field count metadata is invalid", nil)
 	}
-	return e.startSelection(ctx, hit.scope, depth, hit.constraint, program.FieldCount(), e.limits.Entries)
+	if err := e.startSelection(ctx, hit.scope, depth, hit.constraint, program.FieldCount(), e.limits.Entries); err != nil {
+		return err
+	}
+	e.linkSelection(len(e.selections)-1, hit.activity)
+	return nil
 }
 
 func (e *identityEvaluation) appendIdentitySelectorHits(
@@ -319,17 +318,42 @@ func (e *identityEvaluation) appendSelectorBranchHits(
 	depth int,
 ) []identitySelectorHit {
 	constraint := branch.Constraint()
+	activity, ok := e.activityByConstraint[constraint]
+	if !ok || len(e.activities[activity].scopes) == 0 {
+		return hits
+	}
 	path := branch.Path()
-	for _, active := range e.activeByConstraint[constraint] {
+	from, to := path.BaseDepths(e.rt, e.path, depth)
+	if from == to {
+		return hits
+	}
+	return e.appendScopeHits(hits, activity, constraint, from, to)
+}
+
+// appendScopeHits adds a hit for each open scope of the constraint at a depth
+// in [from, to). The scopes of a constraint are one for each depth,
+// shallowest first, so at most one for each step of the selector path is
+// passed before the range.
+func (e *identityEvaluation) appendScopeHits(
+	hits []identitySelectorHit,
+	activity identityActivityIndex,
+	constraint schema.IdentityConstraintID,
+	from, to int,
+) []identitySelectorHit {
+	first := len(hits)
+	for _, active := range slices.Backward(e.activities[activity].scopes) {
 		if active.index < 0 || active.index >= len(e.scopes) {
 			continue
 		}
-		scope := e.scopes[active.index]
-		if !path.Matches(e.rt, e.path, scope.depth, depth) {
-			continue
+		scopeDepth := e.scopes[active.index].depth
+		if scopeDepth < from {
+			break
 		}
-		hits = append(hits, identitySelectorHit{scope: active.index, order: active.order, constraint: constraint})
+		if scopeDepth < to {
+			hits = append(hits, identitySelectorHit{activity: activity, scope: active.index, order: active.order, constraint: constraint})
+		}
 	}
+	slices.Reverse(hits[first:])
 	return hits
 }
 
@@ -357,157 +381,68 @@ func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch 
 	if len(e.path) == 0 {
 		return nil
 	}
-	depth := len(e.path)
-	name := e.path[depth-1]
-	self := e.dispatch.ElementSelf()
-	exact := schema.IdentityFieldDispatchReads{}
-	if q, known := name.QName(); known {
-		exact = e.dispatch.ElementExact(q)
-	}
-	ns := e.dispatch.ElementNamespace(name.Namespace())
-	anyName := e.dispatch.ElementAny()
 	matches := e.matches[:0]
-	if self.Len()+exact.Len()+ns.Len()+anyName.Len() == 0 || len(e.selections) == 0 {
+	pending := len(e.selections)
+	if pending == 0 {
 		e.matches = matches
 		return matches
 	}
-	// A single candidate or selection needs only a linear join. Building an
-	// index there adds work without reducing cross-constraint comparisons.
-	if len(e.selections) > 1 && self.Len()+exact.Len()+ns.Len()+anyName.Len() > 1 {
-		e.fieldDispatch.prepare(e.selections)
-	} else {
-		e.fieldDispatch.selections = e.fieldDispatch.selections[:0]
+	depth := len(e.path)
+	name := e.path[depth-1]
+	matches = e.appendFieldMatches(matches, e.dispatch.ElementSelf(), 0, pending, depth)
+	if q, known := name.QName(); known {
+		matches = e.appendFieldMatches(matches, e.dispatch.ElementExact(q), 0, pending, depth)
 	}
-	matches = e.appendElementDispatchMatches(matches, self, depth)
-	matches = e.appendElementDispatchMatches(matches, exact, depth)
-	matches = e.appendElementDispatchMatches(matches, ns, depth)
-	matches = e.appendElementDispatchMatches(matches, anyName, depth)
-	sortIdentityFieldMatches(matches)
-	e.clearIdentityFieldMatches(matches)
-	e.matches = matches
-	return matches
+	matches = e.appendFieldMatches(matches, e.dispatch.ElementNamespace(name.Namespace()), 0, pending, depth)
+	matches = e.appendFieldMatches(matches, e.dispatch.ElementAny(), 0, pending, depth)
+	return e.collectedFieldMatches(matches)
 }
 
-func (e *identityEvaluation) appendElementDispatchMatches(
-	matches []identityFieldMatch,
-	entries schema.IdentityFieldDispatchReads,
-	depth int,
-) []identityFieldMatch {
-	for index := range entries.Len() {
-		entry, ok := entries.At(index)
-		if !ok {
-			continue
-		}
-		matches = e.appendElementDispatchEntry(matches, entry, depth)
-	}
-	return matches
-}
-
-func (e *identityEvaluation) appendElementDispatchEntry(
-	matches []identityFieldMatch,
-	entry schema.IdentityFieldDispatchRead,
-	depth int,
-) []identityFieldMatch {
-	if len(e.fieldDispatch.selections) == 0 {
-		return e.appendScannedFieldMatches(matches, entry, depth)
-	}
-	return e.appendIndexedFieldMatches(matches, entry, depth)
-}
-
-func (e *identityEvaluation) appendScannedFieldMatches(
-	matches []identityFieldMatch,
-	entry schema.IdentityFieldDispatchRead,
-	depth int,
-) []identityFieldMatch {
-	constraint := entry.Constraint()
-	path := entry.Path()
-	for index, sel := range e.selections {
-		if sel.constraint == constraint && path.Matches(e.rt, e.path, sel.depth, depth) {
-			matches = e.appendIdentityFieldMatch(matches, index, entry.Field())
-		}
-	}
-	return matches
-}
-
-func (e *identityEvaluation) appendIndexedFieldMatches(
-	matches []identityFieldMatch,
-	entry schema.IdentityFieldDispatchRead,
-	depth int,
-) []identityFieldMatch {
-	constraint := entry.Constraint()
-	path := entry.Path()
-	for _, candidate := range e.fieldDispatch.forConstraint(constraint) {
-		sel := e.selections[candidate.selection]
-		if sel.constraint == constraint && path.Matches(e.rt, e.path, sel.depth, depth) {
-			matches = e.appendIdentityFieldMatch(matches, candidate.selection, entry.Field())
-		}
-	}
-	return matches
-}
-
-func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldName) ([]identityFieldMatch, error) {
+func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldName) []identityFieldMatch {
 	if len(e.path) == 0 || len(e.selections) == 0 {
-		return nil, nil
-	}
-	// Selections are ordered by depth, so the schema-wide base-depth window is
-	// one contiguous run; selections outside it cannot match any attribute field.
-	from, to := e.dispatch.AttributeFieldBaseDepths(len(e.path))
-	start, _ := e.selectionStartAtDepth(from)
-	matches := e.matches[:0]
-	for index := start; index < len(e.selections) && e.selections[index].depth < to; index++ {
-		sel := e.selections[index]
-		program, ok := e.dispatch.Program(sel.constraint)
-		if !ok {
-			e.clearIdentityFieldMatches(matches)
-			return nil, xsderrors.InternalInvariant("identity attribute dispatch metadata is invalid", nil)
-		}
-		var exact schema.IdentityCompiledFieldProgramReads
-		if name.known {
-			exact = program.AttributeFields(name.name)
-		}
-		matches = e.appendAttributeProgramFieldMatches(matches, index, sel.depth, name, exact)
-		matches = e.appendAttributeProgramFieldMatches(matches, index, sel.depth, name, program.AttributeWildcardFields())
-	}
-	sortIdentityFieldMatches(matches)
-	e.clearIdentityFieldMatches(matches)
-	e.matches = matches
-	return matches, nil
-}
-
-func (e *identityEvaluation) appendAttributeProgramFieldMatches(
-	matches []identityFieldMatch,
-	selection, depth int,
-	name attributeFieldName,
-	fields schema.IdentityCompiledFieldProgramReads,
-) []identityFieldMatch {
-	for fieldIndex := range fields.Len() {
-		field, ok := fields.At(fieldIndex)
-		if !ok {
-			continue
-		}
-		for pathIndex := range field.PathCount() {
-			path, ok := field.Path(pathIndex)
-			if !ok || !name.matches(e.rt, path) || !path.Matches(e.rt, e.path, depth, len(e.path)) {
-				continue
-			}
-			matches = e.appendIdentityFieldMatch(matches, selection, field.Field())
-			break
-		}
-	}
-	return matches
-}
-
-// recycledActiveScopes empties the scope membership of a finished document
-// and keeps its bounded capacity, so session reuse does not allocate on every
-// reset. A wide schema does not pin its one-off map across documents.
-func recycledActiveScopes(active map[schema.IdentityConstraintID][]identityActiveScope) map[schema.IdentityConstraintID][]identityActiveScope {
-	if len(active) > maxRetainedMapLen {
 		return nil
 	}
-	for id, scopes := range active {
-		active[id] = resetRetainedValues(scopes, maxRetainedSliceCap)
+	depth := len(e.path)
+	// Selections are ordered by depth, so the schema-wide base-depth window is
+	// one contiguous run; an empty run reads no field path.
+	start, end := e.selectionWindow(e.dispatch.AttributeFieldBaseDepths(depth))
+	matches := e.matches[:0]
+	if start == end {
+		e.matches = matches
+		return matches
 	}
-	return active
+	if name.known {
+		matches = e.appendFieldMatches(matches, e.dispatch.AttributeExact(name.name), start, end, depth)
+		matches = e.appendFieldMatches(matches, e.dispatch.AttributeNamespace(e.rt, name.name), start, end, depth)
+	} else {
+		matches = e.appendFieldMatches(matches, e.dispatch.AttributeUninternedNamespace(name.namespace), start, end, depth)
+	}
+	matches = e.appendFieldMatches(matches, e.dispatch.AttributeAny(), start, end, depth)
+	return e.collectedFieldMatches(matches)
+}
+
+func (e *identityEvaluation) collectedFieldMatches(matches []identityFieldMatch) []identityFieldMatch {
+	if len(matches) > 1 {
+		sortIdentityFieldMatches(matches)
+	}
+	e.clearIdentityFieldMatches(matches)
+	e.matches = matches
+	return matches
+}
+
+// recycleActivities empties the activities of a finished document and keeps
+// their bounded capacity, so session reuse does not allocate on every reset.
+// A wide schema does not pin its one-off activities across documents.
+func (e *identityEvaluation) recycleActivities() ([]identityConstraintActivity, map[schema.IdentityConstraintID]identityActivityIndex) {
+	if len(e.activityByConstraint) > maxRetainedMapLen {
+		return nil, nil
+	}
+	for index := range e.activities {
+		activity := &e.activities[index]
+		activity.scopes = resetRetainedValues(activity.scopes, maxRetainedSliceCap)
+		activity.lastSelection = noIdentitySelection
+	}
+	return e.activities, e.activityByConstraint
 }
 
 func (e *identityEvaluation) hasConstraints() bool {
@@ -597,11 +532,7 @@ func (e *identityEvaluation) matchAttributeValue(name attributeFieldName, depth 
 	if !e.targetFree(depth) {
 		return identityValueTarget{}, e.targetNotFree(depth)
 	}
-	matches, err := e.dispatchAttributeFieldMatches(name)
-	if err != nil {
-		return identityValueTarget{}, err
-	}
-	return e.activateTarget(identityAttributeValue, depth, matches), nil
+	return e.activateTarget(identityAttributeValue, depth, e.dispatchAttributeFieldMatches(name)), nil
 }
 
 func (e *identityEvaluation) targetFree(depth int) bool {
@@ -946,10 +877,11 @@ func (e *identityEvaluation) finishSelections(
 	ownership identitySelectionOwnership,
 	report func(error) error,
 ) error {
-	start, ok := e.selectionStartAtDepth(depth)
+	start, ok := e.selectionsToFinish(depth, ownership)
 	if !ok {
 		return nil
 	}
+	e.unlinkSelectionsFrom(start)
 	orig := e.selections
 	dst := e.selections[:start]
 	for i := start; i < len(e.selections); i++ {
@@ -963,14 +895,33 @@ func (e *identityEvaluation) finishSelections(
 			if result.consumed {
 				remainder++
 			}
-			e.restoreSelectionsAfterError(orig, dst, remainder)
+			e.keepSelections(orig, append(dst, orig[remainder:]...), start)
 			return err
 		}
 	}
-	clear(orig[len(dst):])
-	e.selections = dst
-	e.truncateFieldValues()
+	e.keepSelections(orig, dst, start)
 	return nil
+}
+
+// selectionsToFinish returns where the selections at depth start, when one
+// of them can have the ownership.
+func (e *identityEvaluation) selectionsToFinish(depth int, ownership identitySelectionOwnership) (int, bool) {
+	// A scope that owns a selection at depth opened there and is the last one.
+	if ownership == identitySelectionsOwnedByCurrentScope && (len(e.scopes) == 0 || e.scopes[len(e.scopes)-1].depth < depth) {
+		return 0, false
+	}
+	return e.selectionStartAtDepth(depth)
+}
+
+// keepSelections makes kept, a prefix of orig's storage that agrees with it
+// below unlinked, the pending selections and links the rest of it again.
+func (e *identityEvaluation) keepSelections(orig, kept []identitySelection, unlinked int) {
+	clear(orig[len(kept):])
+	e.selections = kept
+	for index := unlinked; index < len(kept); index++ {
+		e.linkSelection(index, kept[index].activity)
+	}
+	e.truncateFieldValues()
 }
 
 type identitySelectionFinishResult struct {
@@ -1010,13 +961,6 @@ func (e *identityEvaluation) finishSelectionError(sel identitySelection, err err
 	return reportIdentityError(err, report)
 }
 
-func (e *identityEvaluation) restoreSelectionsAfterError(orig, dst []identitySelection, remainder int) {
-	dst = append(dst, orig[remainder:]...)
-	clear(orig[len(dst):])
-	e.selections = dst
-	e.truncateFieldValues()
-}
-
 func reportIdentityError(err error, report func(error) error) error {
 	if err == nil {
 		return nil
@@ -1031,21 +975,25 @@ func (e *identityEvaluation) popElement() {
 }
 
 func (e *identityEvaluation) reset() {
-	e.fieldDispatch.reset()
+	e.fieldMatchMarks.reset()
+	activities, activityByConstraint := e.recycleActivities()
 	e.identityDocument = identityDocument{
-		identityState:      e.recycled(),
-		path:               resetRetainedReferences(e.path, maxRetainedSliceCap),
-		fieldDispatch:      e.fieldDispatch,
-		activeByConstraint: recycledActiveScopes(e.activeByConstraint),
-		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+		identityState:        e.recycled(),
+		path:                 resetRetainedReferences(e.path, maxRetainedSliceCap),
+		fieldMatchMarks:      e.fieldMatchMarks,
+		activities:           activities,
+		activityByConstraint: activityByConstraint,
+		selectorHits:         resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
 }
 
 func (e *identityEvaluation) discard() {
+	activities, activityByConstraint := e.recycleActivities()
 	e.identityDocument = identityDocument{
-		activeByConstraint: recycledActiveScopes(e.activeByConstraint),
-		selectorHits:       resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+		activities:           activities,
+		activityByConstraint: activityByConstraint,
+		selectorHits:         resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
 }

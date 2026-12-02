@@ -1,6 +1,9 @@
 package schema
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 // IdentityConstraintIDs is an immutable ordered view of identity-constraint
 // handles. Its backing slice is never exposed.
@@ -39,13 +42,12 @@ func (r IdentityConstraintIDs) isSubsetOf(base IdentityConstraintIDs) bool {
 // selector or field path. It is built once with the published schema and
 // shared by every validation session using that schema.
 //
-//nolint:recvcheck // Matches avoids copying this immutable program on the hot validation path; accessors remain value reads.
+//nolint:recvcheck // BaseDepths avoids copying this immutable program on the hot validation path; accessors remain value reads.
 type IdentityPathProgramRead struct {
-	steps []identityStep
-	// attribute is the name test of the attribute a field path ends in when
-	// attributePath is set.
-	attribute     identityStep
-	descendant    bool
+	steps      []identityStep
+	descendant bool
+	// attributePath marks a field path that ends in an attribute. The dispatch
+	// index holds its attribute name test.
 	attributePath bool
 }
 
@@ -59,7 +61,6 @@ func identitySelectorPathProgramRead(path identityPath) IdentityPathProgramRead 
 func identityFieldPathProgramRead(path identityFieldPath) IdentityPathProgramRead {
 	return IdentityPathProgramRead{
 		steps:         slices.Clone(path.Steps),
-		attribute:     path.Attribute,
 		descendant:    path.Descendant,
 		attributePath: path.Attr,
 	}
@@ -80,64 +81,26 @@ func (p IdentityPathProgramRead) selectsSelf() bool {
 	return !p.descendant && len(p.steps) == 0 && !p.attributePath
 }
 
-// Matches reports whether the path of rt matches namePath from baseDepth to
-// currentDepth.
-func (p *IdentityPathProgramRead) Matches(
-	rt *Schema,
-	namePath []RuntimeName,
-	baseDepth, currentDepth int,
-) bool {
-	// Zero element steps covers self paths and attribute fields such as "@x".
-	if !p.descendant && len(p.steps) == 0 {
-		return baseDepth >= 0 && currentDepth == baseDepth && currentDepth <= len(namePath)
-	}
-	var rel []RuntimeName
-	var ok bool
-	if p.descendant {
-		rel, ok = identityDescendantPath(namePath, baseDepth, currentDepth, len(p.steps))
-	} else {
-		rel, ok = identityDirectPath(namePath, baseDepth, currentDepth, len(p.steps))
-	}
-	if !ok {
-		return false
+// BaseDepths returns the half-open range [from, to) of base depths from which
+// the path of rt matches the element at currentDepth of namePath. A path
+// matches from one depth, or with a ".//" prefix from that depth and every
+// depth above it. The range is empty (from == to) when a name step fails or
+// the element has fewer ancestors than the path has steps. BaseDepths is the
+// only reading of the depth rule of selector and field paths.
+func (p *IdentityPathProgramRead) BaseDepths(rt *Schema, namePath []RuntimeName, currentDepth int) (from, to int) {
+	deepest := currentDepth - len(p.steps)
+	if deepest < 0 || currentDepth > len(namePath) {
+		return 0, 0
 	}
 	for index, step := range p.steps {
-		if !identityProgramStepMatches(rt, rel[index], step) {
-			return false
+		if !identityProgramStepMatches(rt, namePath[deepest+index], step) {
+			return 0, 0
 		}
 	}
-	return true
-}
-
-func identityDirectPath(namePath []RuntimeName, baseDepth, currentDepth, stepCount int) ([]RuntimeName, bool) {
-	if currentDepth < baseDepth || baseDepth < 0 || currentDepth > len(namePath) {
-		return nil, false
+	if p.descendant {
+		return 0, deepest + 1
 	}
-	rel := namePath[baseDepth:currentDepth]
-	return rel, len(rel) == stepCount
-}
-
-func identityDescendantPath(namePath []RuntimeName, baseDepth, currentDepth, stepCount int) ([]RuntimeName, bool) {
-	if currentDepth < baseDepth || baseDepth < 0 || currentDepth > len(namePath) {
-		return nil, false
-	}
-	rel := namePath[baseDepth:currentDepth]
-	if len(rel) < stepCount {
-		return nil, false
-	}
-	return rel[len(rel)-stepCount:], true
-}
-
-// KnownAttributeMatches reports whether the schema-known attribute name q
-// matches the path's attribute branch.
-func (p IdentityPathProgramRead) KnownAttributeMatches(q QName) bool {
-	return p.attributePath && p.attribute.matchesName(q)
-}
-
-// UnknownAttributeMatches reports whether an attribute in namespace ns whose
-// name rt does not know matches the attribute branch of the path of rt.
-func (p IdentityPathProgramRead) UnknownAttributeMatches(rt *Schema, ns string) bool {
-	return p.attributePath && p.attribute.matchesUninterned(rt, ns)
+	return deepest, deepest + 1
 }
 
 func identityProgramStepMatches(rt *Schema, name RuntimeName, step identityStep) bool {
@@ -147,51 +110,12 @@ func identityProgramStepMatches(rt *Schema, name RuntimeName, step identityStep)
 	return step.matchesUninterned(rt, name.ns)
 }
 
-// IdentityCompiledFieldProgramRead is an immutable compiled field-path group.
-type IdentityCompiledFieldProgramRead struct {
-	paths []IdentityPathProgramRead
-	field int
-}
-
-// IdentityCompiledFieldProgramReads is an immutable ordered field-program view.
-type IdentityCompiledFieldProgramReads struct {
-	values []IdentityCompiledFieldProgramRead
-}
-
-// Len returns the number of compiled field programs.
-func (r IdentityCompiledFieldProgramReads) Len() int { return len(r.values) }
-
-// At returns a compiled field program by index.
-func (r IdentityCompiledFieldProgramReads) At(index int) (IdentityCompiledFieldProgramRead, bool) {
-	if index < 0 || index >= len(r.values) {
-		return IdentityCompiledFieldProgramRead{}, false
-	}
-	return r.values[index], true
-}
-
-// Field returns the declared field index.
-func (r IdentityCompiledFieldProgramRead) Field() int { return r.field }
-
-// PathCount returns the number of path alternatives.
-func (r IdentityCompiledFieldProgramRead) PathCount() int { return len(r.paths) }
-
-// Path returns one path alternative.
-func (r IdentityCompiledFieldProgramRead) Path(index int) (IdentityPathProgramRead, bool) {
-	if index < 0 || index >= len(r.paths) {
-		return IdentityPathProgramRead{}, false
-	}
-	return r.paths[index], true
-}
-
 // IdentityConstraintProgramRead is the immutable dispatch program for one
 // identity constraint.
 type IdentityConstraintProgramRead struct {
-	selectors          []IdentityPathProgramRead
-	elementFields      []IdentityCompiledFieldProgramRead
-	attributeFields    map[QName][]IdentityCompiledFieldProgramRead
-	attributeWildcards []IdentityCompiledFieldProgramRead
-	refer              IdentityConstraintID
-	kind               IdentityKind
+	selectors []IdentityPathProgramRead
+	refer     IdentityConstraintID
+	kind      IdentityKind
 	// selectsSelf is derived from selectors at construction.
 	selectsSelf bool
 	fieldCount  int
@@ -200,16 +124,6 @@ type IdentityConstraintProgramRead struct {
 // SelectsSelf reports whether any selector path selects the node that opened
 // the constraint's scope.
 func (p IdentityConstraintProgramRead) SelectsSelf() bool { return p.selectsSelf }
-
-// AttributeFields returns exact-name attribute field-path programs.
-func (p IdentityConstraintProgramRead) AttributeFields(name QName) IdentityCompiledFieldProgramReads {
-	return IdentityCompiledFieldProgramReads{values: p.attributeFields[name]}
-}
-
-// AttributeWildcardFields returns wildcard attribute field-path programs.
-func (p IdentityConstraintProgramRead) AttributeWildcardFields() IdentityCompiledFieldProgramReads {
-	return IdentityCompiledFieldProgramReads{values: p.attributeWildcards}
-}
 
 // Refer returns the referenced key for keyref constraints.
 func (p IdentityConstraintProgramRead) Refer() IdentityConstraintID { return p.refer }
@@ -248,7 +162,8 @@ func (r IdentitySelectorDispatchReads) At(index int) (IdentitySelectorDispatchRe
 	return r.values[index], true
 }
 
-// IdentityFieldDispatchRead is one immutable element-field dispatch candidate.
+// IdentityFieldDispatchRead is one immutable field dispatch candidate: a field
+// path of a constraint, held under the name test it ends in.
 type IdentityFieldDispatchRead struct {
 	path       IdentityPathProgramRead
 	field      int
@@ -264,9 +179,22 @@ func (r IdentityFieldDispatchRead) Path() IdentityPathProgramRead { return r.pat
 // Field returns the declared field index.
 func (r IdentityFieldDispatchRead) Field() int { return r.field }
 
-// IdentityFieldDispatchReads is an immutable field candidate view.
+// IdentityFieldDispatchReads is an immutable field candidate view. Its
+// candidates are in ascending constraint order.
 type IdentityFieldDispatchReads struct {
 	values []IdentityFieldDispatchRead
+}
+
+// ForConstraint returns the candidates of constraint.
+func (r IdentityFieldDispatchReads) ForConstraint(constraint IdentityConstraintID) IdentityFieldDispatchReads {
+	start, _ := slices.BinarySearchFunc(r.values, constraint, func(candidate IdentityFieldDispatchRead, target IdentityConstraintID) int {
+		return cmp.Compare(candidate.constraint, target)
+	})
+	end := start
+	for end < len(r.values) && r.values[end].constraint == constraint {
+		end++
+	}
+	return IdentityFieldDispatchReads{values: r.values[start:end]}
 }
 
 // Len returns the number of field candidates.
@@ -314,10 +242,12 @@ func (index *identityDispatchIndex[B]) add(step identityStep, branch B, names na
 type IdentityDispatchRead struct {
 	// programs holds, per constraint ID, the program of an owned constraint
 	// or nil for a detached one.
-	programs            []*IdentityConstraintProgramRead
-	selectors           identityDispatchIndex[IdentitySelectorDispatchRead]
-	elements            identityDispatchIndex[IdentityFieldDispatchRead]
-	elementSelf         []IdentityFieldDispatchRead
+	programs    []*IdentityConstraintProgramRead
+	selectors   identityDispatchIndex[IdentitySelectorDispatchRead]
+	elements    identityDispatchIndex[IdentityFieldDispatchRead]
+	elementSelf []IdentityFieldDispatchRead
+	// attributes holds attribute field paths by their attribute name test.
+	attributes          identityDispatchIndex[IdentityFieldDispatchRead]
 	attributeFieldSteps identityAttributeFieldSteps
 }
 
@@ -344,20 +274,12 @@ func (s *identityAttributeFieldSteps) include(path IdentityPathProgramRead) {
 	s.mostDirect = max(s.mostDirect, steps)
 }
 
-func (s *identityAttributeFieldSteps) includeFields(fields []IdentityCompiledFieldProgramRead) {
-	for _, field := range fields {
-		for _, path := range field.paths {
-			s.include(path)
-		}
-	}
-}
-
 // AttributeFieldBaseDepths returns a half-open range [from, to) of base depths
 // that contains every base depth from which some published attribute field
 // path can match an attribute of an element at currentDepth. A base depth
 // outside the range matches no attribute field path of any constraint. The
 // range is schema-wide and ignores element names: a base depth inside it must
-// still be checked with [IdentityPathProgramRead.Matches].
+// still be checked with [IdentityPathProgramRead.BaseDepths].
 //
 // The result satisfies 0 <= from <= to <= currentDepth+1. It is empty
 // (from == to) when no attribute field path can match at currentDepth. to is
@@ -424,6 +346,33 @@ func (d IdentityDispatchRead) ElementSelf() IdentityFieldDispatchReads {
 	return IdentityFieldDispatchReads{values: d.elementSelf}
 }
 
+// AttributeExact returns attribute field candidates whose attribute test is
+// the interned name.
+func (d IdentityDispatchRead) AttributeExact(name QName) IdentityFieldDispatchReads {
+	return IdentityFieldDispatchReads{values: d.attributes.exact[name]}
+}
+
+// AttributeNamespace returns attribute field candidates whose attribute test
+// is prefix:* for the namespace of name, a name rt interned.
+func (d IdentityDispatchRead) AttributeNamespace(rt *Schema, name QName) IdentityFieldDispatchReads {
+	if len(d.attributes.namespace) == 0 {
+		return IdentityFieldDispatchReads{}
+	}
+	return IdentityFieldDispatchReads{values: d.attributes.namespace[rt.program.Names.Namespace(name.namespace)]}
+}
+
+// AttributeUninternedNamespace returns attribute field candidates whose
+// attribute test is prefix:* for the namespace URI of a name the schema did
+// not intern.
+func (d IdentityDispatchRead) AttributeUninternedNamespace(namespace string) IdentityFieldDispatchReads {
+	return IdentityFieldDispatchReads{values: d.attributes.namespace[namespace]}
+}
+
+// AttributeAny returns attribute field candidates whose attribute test is *.
+func (d IdentityDispatchRead) AttributeAny() IdentityFieldDispatchReads {
+	return IdentityFieldDispatchReads{values: d.attributes.any}
+}
+
 // newIdentityDispatchRead publishes a program and dispatch branches for each
 // owned constraint. A detached constraint keeps its ID, which a keyref refer
 // and diagnostics name, but no scope ever opens it, so a program or branch
@@ -445,20 +394,12 @@ func newIdentityDispatchRead(identities []identityConstraintSpec, names nameRead
 			programs = append(programs, newIdentityConstraintProgramRead(identity))
 			program := &programs[len(programs)-1]
 			dispatch.programs[i] = program
-			addIdentityConstraintDispatch(&dispatch, constraint, *program, names)
+			addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors, names)
+			addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields, names)
 		}
 		constraint++
 	}
 	return dispatch
-}
-
-func addIdentityConstraintDispatch(d *IdentityDispatchRead, constraint IdentityConstraintID, program IdentityConstraintProgramRead, names nameReadView) {
-	addIdentitySelectorDispatchBranches(d, constraint, program.selectors, names)
-	addIdentityFieldDispatchBranches(d, constraint, program.elementFields, names)
-	for _, fields := range program.attributeFields {
-		d.attributeFieldSteps.includeFields(fields)
-	}
-	d.attributeFieldSteps.includeFields(program.attributeWildcards)
 }
 
 // addIdentitySelectorDispatchBranches indexes selector branches by their
@@ -479,11 +420,19 @@ func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint Ide
 	}
 }
 
-func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, fields []IdentityCompiledFieldProgramRead, names nameReadView) {
-	for _, field := range fields {
-		for _, path := range field.paths {
-			branch := IdentityFieldDispatchRead{path: path, field: field.field, constraint: constraint}
-			if step, ok := path.finalStep(); ok {
+// addIdentityFieldDispatchBranches indexes the field paths of constraint in
+// field and path order. Constraints are added in ascending order, which
+// [IdentityFieldDispatchReads.ForConstraint] relies on.
+func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, fields []identityField, names nameReadView) {
+	for fieldIndex, field := range fields {
+		for _, path := range field.Paths {
+			branch := IdentityFieldDispatchRead{path: identityFieldPathProgramRead(path), field: fieldIndex, constraint: constraint}
+			if path.Attr {
+				d.attributes.add(path.Attribute, branch, names)
+				d.attributeFieldSteps.include(branch.path)
+				continue
+			}
+			if step, ok := branch.path.finalStep(); ok {
 				d.elements.add(step, branch, names)
 			} else {
 				d.elementSelf = append(d.elementSelf, branch)
@@ -492,7 +441,6 @@ func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint Identi
 	}
 }
 
-//nolint:gocognit // Keep ordered field partition construction and bounded publication storage under one owner.
 func newIdentityConstraintProgramRead(identity identityConstraintSpec) IdentityConstraintProgramRead {
 	program := IdentityConstraintProgramRead{
 		selectors:  newIdentitySelectorPathProgramReads(identity.Selector),
@@ -501,57 +449,7 @@ func newIdentityConstraintProgramRead(identity identityConstraintSpec) IdentityC
 		fieldCount: len(identity.Fields),
 	}
 	program.selectsSelf = slices.ContainsFunc(program.selectors, IdentityPathProgramRead.selectsSelf)
-	for fieldIndex, field := range identity.Fields {
-		var elements, wildcards []IdentityPathProgramRead
-		var exact map[QName][]IdentityPathProgramRead
-		for _, path := range field.Paths {
-			compiled := identityFieldPathProgramRead(path)
-			switch {
-			case !path.Attr:
-				elements = append(elements, compiled)
-			case path.Attribute.Wildcard:
-				wildcards = append(wildcards, compiled)
-			default:
-				if exact == nil {
-					exact = make(map[QName][]IdentityPathProgramRead)
-				}
-				exact[path.Attribute.Name] = append(exact[path.Attribute.Name], compiled)
-			}
-		}
-		if len(elements) != 0 {
-			program.elementFields = append(program.elementFields, IdentityCompiledFieldProgramRead{field: fieldIndex, paths: tightSlice(elements)})
-		}
-		if len(wildcards) != 0 {
-			program.attributeWildcards = append(program.attributeWildcards, IdentityCompiledFieldProgramRead{field: fieldIndex, paths: tightSlice(wildcards)})
-		}
-		for name, paths := range exact {
-			if program.attributeFields == nil {
-				program.attributeFields = make(map[QName][]IdentityCompiledFieldProgramRead)
-			}
-			program.attributeFields[name] = append(program.attributeFields[name], IdentityCompiledFieldProgramRead{field: fieldIndex, paths: tightSlice(paths)})
-		}
-	}
-	program.elementFields = tightSlice(program.elementFields)
-	program.attributeWildcards = tightSlice(program.attributeWildcards)
-	if program.attributeFields != nil {
-		attributes := make(map[QName][]IdentityCompiledFieldProgramRead, len(program.attributeFields))
-		for name, fields := range program.attributeFields {
-			attributes[name] = tightSlice(fields)
-		}
-		program.attributeFields = attributes
-	}
 	return program
-}
-
-// tightSlice returns values, or a copy of them without spare capacity, so a
-// retained slice keeps no append growth slack.
-func tightSlice[T any](values []T) []T {
-	if len(values) == cap(values) {
-		return values
-	}
-	tight := make([]T, len(values))
-	copy(tight, values)
-	return tight
 }
 
 func newIdentitySelectorPathProgramReads(paths []identityPath) []IdentityPathProgramRead {

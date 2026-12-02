@@ -2,14 +2,19 @@
 package validate
 
 import (
+	"math"
+
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 )
 
 const (
-	defaultMaxErrors             = 100
-	defaultMaxIdentityScopes     = 10_000
-	defaultMaxIdentityEntries    = 100_000
+	defaultMaxErrors          = 100
+	defaultMaxIdentityScopes  = 10_000
+	defaultMaxIdentityEntries = 100_000
+	// maxIdentityEntries is the most MaxIdentityEntries admits: an
+	// identitySelection indexes pending selections and field slots in 32 bits.
+	maxIdentityEntries           = math.MaxInt32
 	defaultMaxIdentityTupleBytes = 4 << 10
 	defaultMaxInstanceDepth      = 256
 	defaultMaxInstanceAttributes = 4_096
@@ -90,7 +95,7 @@ func NormalizeOptions(opts Options) (Limits, error) {
 	limits := Limits{
 		Errors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
 		IdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
-		IdentityEntries:          signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries),
+		IdentityEntries:          min(signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries), maxIdentityEntries),
 		IdentityTupleBytes:       signedLimit(&negative, optionMaxIdentityTupleBytes, opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
 		InstanceDepth:            signedLimit(&negative, optionMaxInstanceDepth, opts.MaxInstanceDepth, defaultMaxInstanceDepth),
 		InstanceAttributes:       signedLimit(&negative, optionMaxInstanceAttributes, opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),

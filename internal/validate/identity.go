@@ -131,14 +131,27 @@ type identityTupleRef struct {
 // identitySelection retains its selected depth, not a path; immediate
 // diagnostics project the depth from the live document path.
 type identitySelection struct {
-	node       uint64
-	scope      int
-	depth      int
-	fieldStart int
-	fieldLen   int
-	line       int
-	col        int
+	node  uint64
+	scope int
+	depth int
+	line  int
+	col   int
+	// fieldStart and fieldLen index fieldValues, and the links below index
+	// selections; maxIdentityEntries bounds both lists.
+	fieldStart int32
+	fieldLen   int32
 	constraint schema.IdentityConstraintID
+	// activity, prevSame and prevShallower belong to the evaluator's dispatch
+	// projection: prevSame is the previous pending selection of the same
+	// constraint and prevShallower the previous one at a smaller depth, each
+	// noIdentitySelection at the end of its chain.
+	activity      identityActivityIndex
+	prevSame      int32
+	prevShallower int32
+}
+
+func (s identitySelection) fieldSlot(field int) int {
+	return int(s.fieldStart) + field
 }
 
 func (s identitySelection) pathString(ctx startContext) string {
@@ -278,8 +291,8 @@ func (s *identityState) startSelection(ctx startContext, scope, depth int, const
 		scope:      scope,
 		constraint: constraint,
 		depth:      depth,
-		fieldStart: fieldStart,
-		fieldLen:   fieldCount,
+		fieldStart: int32(fieldStart), //nolint:gosec // The check above keeps it below maxEntries, at most maxIdentityEntries.
+		fieldLen:   int32(fieldCount), //nolint:gosec // The check above keeps it within maxEntries, at most maxIdentityEntries.
 		node:       s.nextNodeID,
 		line:       ctx.Line,
 		col:        ctx.Column,
@@ -288,10 +301,29 @@ func (s *identityState) startSelection(ctx startContext, scope, depth int, const
 }
 
 func (s *identityState) selectionStartAtDepth(depth int) (int, bool) {
-	start := sort.Search(len(s.selections), func(i int) bool {
+	start := s.selectionsBelowDepth(len(s.selections), depth)
+	return start, start < len(s.selections) && s.selections[start].depth == depth
+}
+
+// selectionsBelowDepth returns how many of the first count selections have a
+// depth less than depth.
+func (s *identityState) selectionsBelowDepth(count, depth int) int {
+	return sort.Search(count, func(i int) bool {
 		return s.selections[i].depth >= depth
 	})
-	return start, start < len(s.selections) && s.selections[start].depth == depth
+}
+
+// selectionWindow returns the run [start, end) of selections with a depth in
+// [from, to).
+func (s *identityState) selectionWindow(from, to int) (start, end int) {
+	if from >= to {
+		return 0, 0
+	}
+	end = len(s.selections)
+	if end != 0 && s.selections[end-1].depth >= to {
+		end = s.selectionsBelowDepth(end, to)
+	}
+	return s.selectionsBelowDepth(end, from), end
 }
 
 // captureFields records one selected node in all matched fields. Nilled nodes
@@ -306,7 +338,7 @@ func (s *identityState) captureFields(ctx startContext, rt *schema.Schema, match
 	var duplicateField int
 	for _, match := range matches {
 		sel := &s.selections[match.Selection]
-		fieldIndex := sel.fieldStart + match.Field
+		fieldIndex := sel.fieldSlot(match.Field)
 		multiple, err := s.captureField(fieldIndex, captured)
 		if err != nil {
 			return err
@@ -407,7 +439,7 @@ func (s *identityState) invalidateFields(matches []identityFieldMatch) error {
 	}
 	for _, match := range matches {
 		sel := &s.selections[match.Selection]
-		fieldIndex := sel.fieldStart + match.Field
+		fieldIndex := sel.fieldSlot(match.Field)
 		field := &s.fieldValues[fieldIndex]
 		field.value = ""
 		field.textBytes = 0
@@ -426,7 +458,7 @@ func (s *identityState) validateFieldMatches(matches []identityFieldMatch) error
 		if sel.scope < 0 || sel.scope >= len(s.scopes) {
 			return xsderrors.InternalInvariant("identity selection references invalid scope", nil)
 		}
-		if match.Field < 0 || match.Field >= sel.fieldLen {
+		if match.Field < 0 || match.Field >= int(sel.fieldLen) {
 			return xsderrors.InternalInvariant("identity field match references invalid field", nil)
 		}
 	}
@@ -663,13 +695,13 @@ func (s *identityState) selectionFields(sel identitySelection) []identityFieldVa
 	return s.fieldValues[sel.fieldStart : sel.fieldStart+sel.fieldLen]
 }
 
+// truncateFieldValues releases the slots past the last selection. Slots are
+// reserved in selection order and removal keeps that order, so the last
+// selection ends the used range.
 func (s *identityState) truncateFieldValues() {
 	n := 0
-	for _, sel := range s.selections {
-		end := sel.fieldStart + sel.fieldLen
-		if end > n {
-			n = end
-		}
+	if last := len(s.selections) - 1; last >= 0 {
+		n = s.selections[last].fieldSlot(int(s.selections[last].fieldLen))
 	}
 	clear(s.fieldValues[n:])
 	s.fieldValues = s.fieldValues[:n]

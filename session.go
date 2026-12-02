@@ -14,7 +14,8 @@ type ValidateOptions struct {
 	// MaxIdentityScopes caps active identity-constraint scopes. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityScopes int
-	// MaxIdentityEntries caps stored identity entries and pending identity matches. Zero uses the default.
+	// MaxIdentityEntries caps stored identity entries and pending identity matches. Zero uses the default,
+	// and a value above 2,147,483,647 means 2,147,483,647.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityEntries int
 	// MaxIdentityTupleBytes caps the canonical text bytes of one identity entry. Zero uses the default.

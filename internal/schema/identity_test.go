@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +13,7 @@ func namespaceNameTest(ns namespaceID) identityStep {
 	return identityStep{Name: QName{namespace: ns, local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}
 }
 
-func TestIdentityFieldProgramPartitions(t *testing.T) {
+func TestIdentityFieldDispatchHoldsEachPathUnderItsFinalNameTest(t *testing.T) {
 	t.Parallel()
 
 	elem := QName{namespace: 1, local: 1}
@@ -23,10 +22,11 @@ func TestIdentityFieldProgramPartitions(t *testing.T) {
 	fields := []identityField{
 		{Paths: []identityFieldPath{
 			{Steps: []identityStep{{Name: elem}}, Attribute: noIdentityStep()},
+			{Attribute: noIdentityStep()},
 			{Attr: true, Attribute: identityStep{Name: attr}},
 			{Attr: true, Attribute: identityStep{Name: attr}, Steps: []identityStep{{Name: elem}}},
 			{Attr: true, Attribute: identityStep{Name: noQName(), Wildcard: true}},
-			{Attr: true, Attribute: namespaceNameTest(otherAttr.namespace)},
+			{Attr: true, Attribute: namespaceNameTest(emptyNamespaceID)},
 		}},
 		{Paths: []identityFieldPath{
 			{Attr: true, Attribute: identityStep{Name: otherAttr}},
@@ -34,77 +34,76 @@ func TestIdentityFieldProgramPartitions(t *testing.T) {
 		}},
 	}
 	identity := newIdentityConstraint(IdentityKey, elem, noIdentityConstraint, nil, fields)
-	program := newIdentityConstraintProgramRead(identity)
-	wantElements := []IdentityCompiledFieldProgramRead{{
-		field: 0,
-		paths: []IdentityPathProgramRead{{steps: []identityStep{{Name: elem}}, attribute: noIdentityStep()}},
-	}}
-	wantAttributes := map[QName][]IdentityCompiledFieldProgramRead{
-		attr: {
-			{field: 0, paths: []IdentityPathProgramRead{
-				{attributePath: true, attribute: identityStep{Name: attr}},
-				{attributePath: true, attribute: identityStep{Name: attr}, steps: []identityStep{{Name: elem}}},
-			}},
-			{field: 1, paths: []IdentityPathProgramRead{
-				{attributePath: true, attribute: identityStep{Name: attr}, descendant: true, steps: []identityStep{{Name: elem}}},
-			}},
-		},
-		otherAttr: {{field: 1, paths: []IdentityPathProgramRead{{attributePath: true, attribute: identityStep{Name: otherAttr}}}}},
+	xpaths := newIdentityXPathFixture(t, nil)
+	dispatch := newIdentityDispatchRead([]identityConstraintSpec{identity}, newNameReadView(&xpaths.names))
+
+	type branch struct {
+		steps                 int
+		field                 int
+		attribute, descendant bool
 	}
-	wantWildcards := []IdentityCompiledFieldProgramRead{{
-		field: 0,
-		paths: []IdentityPathProgramRead{
-			{attributePath: true, attribute: identityStep{Name: noQName(), Wildcard: true}},
-			{attributePath: true, attribute: namespaceNameTest(otherAttr.namespace)},
-		},
-	}}
-	if got := program.elementFields; !reflect.DeepEqual(got, wantElements) {
-		t.Fatalf("element fields = %#v, want %#v", got, wantElements)
+	branches := func(reads IdentityFieldDispatchReads) []branch {
+		out := make([]branch, reads.Len())
+		for index := range out {
+			read, _ := reads.At(index)
+			path := read.Path()
+			out[index] = branch{steps: len(path.steps), field: read.Field(), attribute: path.attributePath, descendant: path.descendant}
+		}
+		return out
 	}
-	if got := program.attributeFields; !reflect.DeepEqual(got, wantAttributes) {
-		t.Fatalf("attribute fields = %#v, want %#v", got, wantAttributes)
-	}
-	if got := program.AttributeWildcardFields().values; !reflect.DeepEqual(got, wantWildcards) {
-		t.Fatalf("wildcard fields = %#v, want %#v", got, wantWildcards)
+	for _, test := range []struct {
+		name string
+		got  IdentityFieldDispatchReads
+		want []branch
+	}{
+		{name: "self element", got: dispatch.ElementSelf(), want: []branch{{}}},
+		{name: "named element", got: dispatch.ElementExact(elem), want: []branch{{steps: 1}}},
+		{name: "attribute", got: dispatch.AttributeExact(attr), want: []branch{{attribute: true}, {attribute: true, steps: 1}, {attribute: true, steps: 1, field: 1, descendant: true}}},
+		{name: "other attribute", got: dispatch.AttributeExact(otherAttr), want: []branch{{attribute: true, field: 1}}},
+		{name: "attribute wildcard", got: dispatch.AttributeAny(), want: []branch{{attribute: true}}},
+		{name: "attribute namespace wildcard", got: dispatch.AttributeUninternedNamespace(EmptyNamespaceURI), want: []branch{{attribute: true}}},
+		{name: "element wildcard", got: dispatch.ElementAny()},
+		{name: "attribute of an element name", got: dispatch.AttributeExact(elem)},
+		{name: "element of an attribute name", got: dispatch.ElementExact(attr)},
+	} {
+		if got := branches(test.got); !slices.Equal(got, test.want) {
+			t.Errorf("%s fields = %+v, want %+v", test.name, got, test.want)
+		}
 	}
 }
 
-func TestIdentityFieldProgramDoesNotAliasConstructionSteps(t *testing.T) {
+func TestIdentityFieldDispatchDoesNotAliasConstructionSteps(t *testing.T) {
 	t.Parallel()
 
 	elem := QName{namespace: 1, local: 1}
 	attr := QName{namespace: 1, local: 2}
-	otherNamespace := namespaceID(2)
 	replacement := QName{namespace: 3, local: 4}
 	identity := newIdentityConstraint(IdentityKey, elem, noIdentityConstraint, nil, []identityField{{
 		Paths: []identityFieldPath{
 			{Steps: []identityStep{{Name: elem}}, Attribute: noIdentityStep()},
 			{Attr: true, Attribute: identityStep{Name: attr}, Steps: []identityStep{{Name: elem}}},
-			{Attr: true, Attribute: namespaceNameTest(otherNamespace), Steps: []identityStep{{Name: elem}}},
+			{Attr: true, Attribute: namespaceNameTest(emptyNamespaceID), Steps: []identityStep{{Name: elem}}},
 		},
 	}})
-	program := newIdentityConstraintProgramRead(identity)
+	xpaths := newIdentityXPathFixture(t, nil)
+	dispatch := newIdentityDispatchRead([]identityConstraintSpec{identity}, newNameReadView(&xpaths.names))
 	for index := range identity.Fields[0].Paths {
 		identity.Fields[0].Paths[index].Steps[0].Name = replacement
 	}
-	for _, fields := range []IdentityCompiledFieldProgramReads{
-		{values: program.elementFields}, program.AttributeFields(attr), program.AttributeWildcardFields(),
+	for _, fields := range []IdentityFieldDispatchReads{
+		dispatch.ElementExact(elem), dispatch.AttributeExact(attr), dispatch.AttributeUninternedNamespace(EmptyNamespaceURI),
 	} {
 		field, ok := fields.At(0)
 		if !ok {
 			t.Fatal("published field is missing")
 		}
-		path, ok := field.Path(0)
-		if !ok {
-			t.Fatal("published field path is missing")
-		}
-		if len(path.steps) == 0 || path.steps[0].Name != elem {
+		if path := field.Path(); len(path.steps) == 0 || path.steps[0].Name != elem {
 			t.Fatalf("published field steps = %v, want original element first", path.steps)
 		}
 	}
 }
 
-func TestIdentityFieldProgramPreservesGroupAndPathOrder(t *testing.T) {
+func TestIdentityFieldDispatchKeepsConstraintFieldAndPathOrder(t *testing.T) {
 	t.Parallel()
 
 	table, _, names := identityValidationFixture(t)
@@ -121,50 +120,55 @@ func TestIdentityFieldProgramPreservesGroupAndPathOrder(t *testing.T) {
 			)
 		}
 	}
-	identity := newIdentityConstraint(IdentityKey, names["key"], noIdentityConstraint,
-		[]identityPath{{Steps: []identityStep{{Name: names["item"]}}}}, fields,
-	)
-	if err := validateIdentityConstraints(&table, []identityConstraintSpec{identity}); err != nil {
+	var identities []identityConstraintSpec
+	for _, name := range []QName{names["key"], names["kr1"], names["kr2"]} {
+		identities = append(identities, newIdentityConstraint(IdentityKey, name, noIdentityConstraint,
+			[]identityPath{{Steps: []identityStep{{Name: names["item"]}}}}, fields,
+		))
+	}
+	if err := validateIdentityConstraints(&table, identities); err != nil {
 		t.Fatalf("canonical field fixture is invalid: %v", err)
 	}
-	program := newIdentityConstraintProgramRead(identity)
-	partitions := []struct {
-		name      string
-		fields    IdentityCompiledFieldProgramReads
-		attribute bool
-		wildcard  bool
+	dispatch := newIdentityDispatchRead(identities, newNameReadView(&table))
+	for _, bucket := range []struct {
+		name   string
+		fields IdentityFieldDispatchReads
 	}{
-		{name: "element", fields: IdentityCompiledFieldProgramReads{values: program.elementFields}},
-		{name: "exact attribute", fields: program.AttributeFields(names["id"]), attribute: true},
-		{name: "wildcard attribute", fields: program.AttributeWildcardFields(), attribute: true, wildcard: true},
-	}
-	for _, partition := range partitions {
-		if partition.fields.Len() != 5 {
-			t.Fatalf("%s groups length = %d, want 5", partition.name, partition.fields.Len())
+		{name: "exact attribute", fields: dispatch.AttributeExact(names["id"])},
+		{name: "namespace attribute", fields: dispatch.AttributeUninternedNamespace(EmptyNamespaceURI)},
+	} {
+		if bucket.fields.Len() != 75 {
+			t.Fatalf("%s candidates = %d, want 75", bucket.name, bucket.fields.Len())
 		}
-		for _, wantField := range []int{0, 1, 2, 3, 4} {
-			field, ok := partition.fields.At(wantField)
-			if !ok || field.Field() != wantField || field.PathCount() != 5 {
-				t.Fatalf("%s group %d = field %d, paths %d, found %t; want same field and 5 paths", partition.name, wantField, field.Field(), field.PathCount(), ok)
+		for index := range 75 {
+			field, _ := bucket.fields.At(index)
+			constraint, fieldIndex, pathIndex := index/25, index%25/5, index%5
+			path := field.Path()
+			if field.Constraint() != IdentityConstraintID(constraint) || field.Field() != fieldIndex ||
+				len(path.steps) != 1 || path.steps[0].Name != wantNames[pathIndex] || path.descendant != wantDescendant[pathIndex] || !path.attributePath {
+				t.Fatalf("%s candidate %d = constraint %d, field %d, path %+v; want constraint %d, field %d, path %d", bucket.name, index, field.Constraint(), field.Field(), path, constraint, fieldIndex, pathIndex)
 			}
-			for _, index := range []int{0, 1, 2, 3, 4} {
-				path, ok := field.Path(index)
-				if !ok {
-					t.Fatalf("%s field %d path %d is missing", partition.name, wantField, index)
-				}
-				if len(path.steps) != 1 || path.steps[0].Name != wantNames[index] || path.descendant != wantDescendant[index] || path.selectsSelf() {
-					t.Fatalf("%s field %d path %d lost its ordered name or path flags", partition.name, wantField, index)
-				}
-				wantAttribute := noIdentityStep()
-				switch {
-				case partition.wildcard:
-					wantAttribute = namespaceNameTest(emptyNamespaceID)
-				case partition.attribute:
-					wantAttribute = identityStep{Name: names["id"]}
-				}
-				if path.attributePath != partition.attribute || path.attribute != wantAttribute {
-					t.Fatalf("%s field %d path %d lost its attribute test", partition.name, wantField, index)
-				}
+		}
+		for constraint := range 3 {
+			own := bucket.fields.ForConstraint(IdentityConstraintID(constraint))
+			first, _ := own.At(0)
+			if own.Len() != 25 || first.Constraint() != IdentityConstraintID(constraint) || first.Field() != 0 {
+				t.Fatalf("%s candidates of constraint %d = %d, first %+v; want its 25 in order", bucket.name, constraint, own.Len(), first)
+			}
+		}
+		if bucket.fields.ForConstraint(3).Len() != 0 {
+			t.Fatalf("%s candidates of an absent constraint are not empty", bucket.name)
+		}
+	}
+	for pathIndex, name := range wantNames {
+		elements := dispatch.ElementExact(name)
+		if elements.Len() != 15 {
+			t.Fatalf("element candidates of path %d = %d, want 15", pathIndex, elements.Len())
+		}
+		for index := range 15 {
+			field, _ := elements.At(index)
+			if path := field.Path(); field.Constraint() != IdentityConstraintID(index/5) || field.Field() != index%5 || path.descendant != wantDescendant[pathIndex] || path.attributePath {
+				t.Fatalf("element candidate %d of path %d = constraint %d, field %d, path %+v", index, pathIndex, field.Constraint(), field.Field(), path)
 			}
 		}
 	}
@@ -320,16 +324,14 @@ func TestIdentityReadAccessors(t *testing.T) {
 		t.Fatalf("IdentityConstraintProgramRead.FieldCount() = %d, want 1", count)
 	}
 
-	if len(read.elementFields) != 1 {
-		t.Fatalf("element field count = %d, want %d", len(read.elementFields), 1)
+	if fields := dispatch.ElementExact(names["child"]); fields.Len() != 1 {
+		t.Fatalf("IdentityDispatchRead.ElementExact() count = %d, want %d", fields.Len(), 1)
 	}
-	attributeFields := read.AttributeFields(names["id"])
-	if attributeFields.Len() != 1 {
-		t.Fatalf("IdentityConstraintProgramRead.AttributeFields() count = %d, want %d", attributeFields.Len(), 1)
+	if fields := dispatch.AttributeExact(names["id"]); fields.Len() != 3 || fields.ForConstraint(0).Len() != 1 {
+		t.Fatalf("IdentityDispatchRead.AttributeExact() count = %d, of the key %d; want 3 and 1", fields.Len(), fields.ForConstraint(0).Len())
 	}
-	wildcardFields := read.AttributeWildcardFields()
-	if wildcardFields.Len() != 1 {
-		t.Fatalf("IdentityConstraintProgramRead.AttributeWildcardFields() count = %d, want %d", wildcardFields.Len(), 1)
+	if fields := dispatch.AttributeAny(); fields.Len() != 1 {
+		t.Fatalf("IdentityDispatchRead.AttributeAny() count = %d, want %d", fields.Len(), 1)
 	}
 	if read.Kind() != IdentityKey || read.Refer() != noIdentityConstraint {
 		t.Fatalf("IdentityConstraintProgramRead identity info = %v, %v; want key, no reference", read.Kind(), read.Refer())
@@ -399,27 +401,50 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 	}
 }
 
-func TestIdentityPathProgramMatchesEmptyDirectPathDepthBounds(t *testing.T) {
+func TestIdentityPathProgramBaseDepths(t *testing.T) {
 	t.Parallel()
 
-	program := identityFieldPathProgramRead(identityFieldPath{})
-	namePath := make([]RuntimeName, 2)
+	a, b := QName{namespace: 1, local: 1}, QName{namespace: 1, local: 2}
+	known := func(names ...QName) []RuntimeName {
+		path := make([]RuntimeName, len(names))
+		for i, name := range names {
+			path[i] = RuntimeName{name: name, known: true}
+		}
+		return path
+	}
+	steps := func(names ...QName) []identityStep {
+		out := make([]identityStep, len(names))
+		for i, name := range names {
+			out[i] = identityStep{Name: name}
+		}
+		return out
+	}
 	tests := []struct {
-		name                    string
-		baseDepth, currentDepth int
-		want                    bool
+		name         string
+		path         identityFieldPath
+		namePath     []RuntimeName
+		currentDepth int
+		from, to     int
 	}{
-		{name: "root", baseDepth: 0, currentDepth: 0, want: true},
-		{name: "end", baseDepth: 2, currentDepth: 2, want: true},
-		{name: "negative", baseDepth: -1, currentDepth: -1, want: false},
-		{name: "past_end", baseDepth: 3, currentDepth: 3, want: false},
-		{name: "different_depth", baseDepth: 1, currentDepth: 2, want: false},
+		{name: "self at the document node", path: identityFieldPath{}, namePath: known(a, b), currentDepth: 0, from: 0, to: 1},
+		{name: "self at the deepest element", path: identityFieldPath{}, namePath: known(a, b), currentDepth: 2, from: 2, to: 3},
+		{name: "self at a negative depth", path: identityFieldPath{}, namePath: known(a, b), currentDepth: -1},
+		{name: "self past the element path", path: identityFieldPath{}, namePath: known(a, b), currentDepth: 3},
+		{name: "child from its parent only", path: identityFieldPath{Steps: steps(b)}, namePath: known(a, a, b), currentDepth: 3, from: 2, to: 3},
+		{name: "child with another name", path: identityFieldPath{Steps: steps(b)}, namePath: known(a, a, a), currentDepth: 3},
+		{name: "grandchild from two above", path: identityFieldPath{Steps: steps(a, b)}, namePath: known(a, a, b), currentDepth: 3, from: 1, to: 2},
+		{name: "more steps than ancestors", path: identityFieldPath{Steps: steps(a, a, b)}, namePath: known(a, b), currentDepth: 2},
+		{name: "descendant from every ancestor", path: identityFieldPath{Descendant: true, Steps: steps(b)}, namePath: known(a, a, b), currentDepth: 3, from: 0, to: 3},
+		{name: "descendant with another name", path: identityFieldPath{Descendant: true, Steps: steps(b)}, namePath: known(a, b, a), currentDepth: 3},
+		{name: "descendant or self", path: identityFieldPath{Descendant: true}, namePath: known(a, b), currentDepth: 2, from: 0, to: 3},
+		{name: "descendant above the deepest element", path: identityFieldPath{Descendant: true, Steps: steps(a)}, namePath: known(a, a, b), currentDepth: 2, from: 0, to: 2},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := program.Matches(nil, namePath, test.baseDepth, test.currentDepth); got != test.want {
-				t.Fatalf("Matches(%d, %d) = %t, want %t", test.baseDepth, test.currentDepth, got, test.want)
+			program := identityFieldPathProgramRead(test.path)
+			if from, to := program.BaseDepths(nil, test.namePath, test.currentDepth); from != test.from || to != test.to {
+				t.Fatalf("BaseDepths(%d) = [%d, %d), want [%d, %d)", test.currentDepth, from, to, test.from, test.to)
 			}
 		})
 	}
@@ -483,7 +508,7 @@ func TestIdentityNameTestAdmitsTheSameNamesAsElementStepAndAttributeTest(t *test
 
 	xpaths := newIdentityXPathFixture(t, map[string]string{"p": "urn:p"})
 	elements := make(map[string]IdentityPathProgramRead, len(forms))
-	attributes := make(map[string]IdentityPathProgramRead, len(forms))
+	attributes := make(map[string]IdentityDispatchRead, len(forms))
 	for form := range forms {
 		selector, err := xpaths.selector(form)
 		if err != nil {
@@ -494,7 +519,9 @@ func TestIdentityNameTestAdmitsTheSameNamesAsElementStepAndAttributeTest(t *test
 			t.Fatal(err)
 		}
 		elements[form] = identitySelectorPathProgramRead(selector[0])
-		attributes[form] = identityFieldPathProgramRead(field[0])
+		var dispatch IdentityDispatchRead
+		addIdentityFieldDispatchBranches(&dispatch, 0, []identityField{{Paths: field}}, newNameReadView(&xpaths.names))
+		attributes[form] = dispatch
 	}
 	var instances []RuntimeName
 	for _, name := range interned {
@@ -512,11 +539,16 @@ func TestIdentityNameTestAdmitsTheSameNamesAsElementStepAndAttributeTest(t *test
 	for form, want := range forms {
 		for _, instance := range instances {
 			element := elements[form]
-			asElement := element.Matches(rt, []RuntimeName{instance}, 0, 1)
-			asAttribute := attributes[form].UnknownAttributeMatches(rt, instance.ns)
+			from, to := element.BaseDepths(rt, []RuntimeName{instance}, 1)
+			asElement := from == 0 && to == 1
+			dispatch := attributes[form]
+			candidates := dispatch.AttributeAny().Len()
 			if instance.known {
-				asAttribute = attributes[form].KnownAttributeMatches(instance.name)
+				candidates += dispatch.AttributeExact(instance.name).Len() + dispatch.AttributeNamespace(rt, instance.name).Len()
+			} else {
+				candidates += dispatch.AttributeUninternedNamespace(instance.ns).Len()
 			}
+			asAttribute := candidates == 1
 			if expected := want(expandedName{instance.ns, instance.local}); asElement != expected || asAttribute != expected {
 				t.Errorf("name test %s on {%s}%s (interned %t): element step %t, attribute test %t, want %t", form, instance.ns, instance.local, instance.known, asElement, asAttribute, expected)
 			}

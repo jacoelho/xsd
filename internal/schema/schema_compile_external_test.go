@@ -3707,8 +3707,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	aliases.Identities[identityID].Fields[0].Paths[2].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[3].Steps[0].Name = headName
 
-	program, ok := published.IdentityDispatch().Program(identityID)
-	if !ok {
+	if _, ok := published.IdentityDispatch().Program(identityID); !ok {
 		t.Fatal("published identity program is missing")
 	}
 	elementBranches := published.IdentityDispatch().ElementExact(childName)
@@ -3720,33 +3719,26 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	if steps := elementPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published element field path steps = %v, want child", steps)
 	}
-	attributeField, ok := program.AttributeFields(idName).At(0)
-	if !ok {
-		t.Fatal("published exact attribute field is missing")
+	attributeBranches := published.IdentityDispatch().AttributeExact(idName)
+	attributeBranch, ok := attributeBranches.At(1)
+	if !ok || attributeBranches.Len() != 2 || attributeBranch.Constraint() != identityID {
+		t.Fatalf("published exact attribute field dispatch for id = %d branches, want @id and child/@id", attributeBranches.Len())
 	}
-	attributePath, ok := attributeField.Path(1)
-	if !ok {
-		t.Fatal("published nested exact attribute field path is missing")
-	}
+	attributePath := attributeBranch.Path()
 	if steps := attributePath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published exact attribute field path steps = %v, want child", steps)
 	}
-	if !attributePath.KnownAttributeMatches(idName) || attributePath.KnownAttributeMatches(codeName) {
+	if published.IdentityDispatch().AttributeExact(codeName).Len() != 0 {
 		t.Fatal("published exact attribute field lost its id attribute test")
 	}
-	wildcardField, ok := program.AttributeWildcardFields().At(0)
-	if !ok {
-		t.Fatal("published wildcard attribute field is missing")
+	wildcardBranches := published.IdentityDispatch().AttributeAny()
+	wildcardBranch, ok := wildcardBranches.At(0)
+	if !ok || wildcardBranches.Len() != 1 || wildcardBranch.Constraint() != identityID {
+		t.Fatalf("published wildcard attribute field dispatch = %d branches, want child/@*", wildcardBranches.Len())
 	}
-	wildcardPath, ok := wildcardField.Path(0)
-	if !ok {
-		t.Fatal("published wildcard attribute field path is missing")
-	}
+	wildcardPath := wildcardBranch.Path()
 	if steps := wildcardPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published wildcard attribute field path steps = %v, want child", steps)
-	}
-	if !wildcardPath.KnownAttributeMatches(codeName) || !wildcardPath.UnknownAttributeMatches(published, "urn:other") {
-		t.Fatal("published wildcard attribute field lost its unrestricted attribute test")
 	}
 
 	attrs := &aliases.AttributeUseSets[attrSetID]

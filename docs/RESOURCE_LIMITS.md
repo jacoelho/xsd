@@ -502,7 +502,7 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | --- | ---: | --- |
 | `MaxErrors` | `100` | Max collected recoverable validation errors. Once reached, validation stops semantic assessment but continues reading XML until a fatal error or the document end; a later fatal error takes precedence. |
 | `MaxIdentityScopes` | `10_000` | Max active identity-constraint scopes. |
-| `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. |
+| `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. A value above 2,147,483,647 means 2,147,483,647. |
 | `MaxIdentityTupleBytes` | `4 KiB` | Max canonical text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's canonical value length plus one byte between fields. This measures values, not stored bytes; stored keys add per-field framing. |
 | `MaxInstanceDepth` | `256` | Max nested XML elements. |
 | `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. `MaxInstanceTokenBytes` bounds them too, at 23,831 with its default, so a higher value here needs a higher token limit. |
@@ -515,6 +515,20 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 
 Each diagnostic path is at most 4096 bytes and each name in it at most 128
 bytes before escaping, so retained diagnostic text is bounded by `MaxErrors`.
+
+Identity constraints add work to the nodes they concern, and no node costs a
+pass over the pending selector matches. An element start costs the selector
+branches that end in its name, each matched once against the element path,
+and one pending match for each open scope whose selector selects the element:
+at most `MaxInstanceDepth` scopes for each constraint. An attribute or an
+element value costs the field paths that end in its name, each matched once,
+or eight pending matches for each such path when those are fewer, and then
+the matches that capture it. An element end finishes the matches that selected
+that element. A value that many pending matches capture costs each of them, at
+most `MaxIdentityEntries`; a second node captured into one field of one match
+is an identity diagnostic. A schema whose field paths start with `.//` below
+a selector that starts with `.//` on an element that nests in itself is the
+case that reaches that product, and `MaxIdentityEntries` is its bound.
 
 Each value-evaluation visit charges its lexical byte length plus one. List items,
 union attempts, and a raw-byte attempt followed by typed fallback share the

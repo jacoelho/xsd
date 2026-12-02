@@ -312,7 +312,8 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 				t.Fatalf("{%s}k published selector path %d = %+v, want step %+v", target, j, path, want.Steps[0])
 			}
 		}
-		if program.AttributeFields(idName).Len() != 1 || program.AttributeFields(pIDName).Len() != 1 {
+		dispatch := published.IdentityDispatch()
+		if dispatch.AttributeExact(idName).ForConstraint(ids[i]).Len() != 1 || dispatch.AttributeExact(pIDName).ForConstraint(ids[i]).Len() != 1 {
 			t.Fatalf("{%s}k does not publish one field path for each of @id and p:code/@p:id", target)
 		}
 	}
