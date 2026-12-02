@@ -304,7 +304,7 @@ default options; no test pins them:
 | Key with its selector and field | 3 | about 470 bytes |
 | Enumeration of a restriction of `xs:string` with 100,000 seven-byte values | 1 | about 42 bytes |
 | Enumeration of a restriction of `xs:int` with 100,000 seven-digit values | 1 | about 58 bytes |
-| Enumeration of a restriction of `xs:QName` with 100,000 eight-byte values in a five-byte namespace | 1 | about 65 bytes |
+| Enumeration of a restriction of `xs:QName` with 100,000 eight-byte values in a five-byte namespace | 1 | about 60 bytes |
 | Element with `minOccurs="0"` and `maxOccurs="0"` and a simple type | 1 | none |
 | The same element with an anonymous simple type restricting `xs:string` by `xs:maxLength` | 4 | none |
 | The same element with an anonymous simple type restricting `xs:string` by a pattern and two enumerations | 6 | none |
@@ -352,7 +352,10 @@ is charged for none. An enumeration literal
 is charged 96 bytes, the longer of its lexical and canonical text, and its
 equality key; the key of a string, anyURI or base64Binary literal is its
 canonical text, charged once more, and any other key is an encoding of the
-value of about the size of its canonical text. A bound is charged its
+value of about the size of its canonical text. The text and the key of a
+literal name the namespace of a QName or NOTATION by a number, so a schema
+holds each distinct namespace name of its enumeration literals once. That name
+is charged 64 bytes and its length, once. A bound is charged its
 compiled record, 464 bytes on 64-bit platforms, and twice its text. A pattern
 facet is charged what the type that declares it holds, 32 bytes for its group
 of alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
@@ -362,10 +365,13 @@ compiled schema keeps the key and the canonical text of an enumeration
 literal and an index entry when its type declares eight or more. While a list
 literal is admitted it allocates its canonical text, a canonical string for
 each item and its key, at most about 40 bytes for each byte of its text. A
-list of QName or NOTATION items allocates for its distinct namespace names as
-well, as [Validation](#validation) states.
+literal that holds QName or NOTATION values allocates a namespace name only
+when no earlier literal had it.
 `TestListEnumerationValueAllocatesInProportionToItsText` in `internal/value`
-holds a list literal and a list value under an enumeration to these figures.
+holds a list literal and a list value under an enumeration to these figures,
+and `TestEnumerationHoldsEachNamespaceNameOnce` holds 100 literals in one
+60 KB namespace, QNames and lists of them, to one charge and one copy of the
+name.
 
 A restriction that declares a pattern retains only the group it declares, the
 alternatives of that step. Each group names the group before it, so every type
@@ -556,10 +562,12 @@ no record of its items. When its type, or a union that selects it, declares an
 enumeration, and the value has no more items than the longest list literal of
 that enumeration, the value holds one equality key while it is evaluated: a
 buffer of the length of its text plus eight bytes an item, at most about five
-times the text.
+times the text. The equality key of a QName or NOTATION, in a list or alone,
+holds the number the schema's enumeration literals give its namespace and not
+the name, so membership copies no namespace name.
 
 A list writes the namespace name of its QName and NOTATION items once. Its
-equality key, its canonical text and its identity hold a namespace name in
+canonical text and its identity hold a namespace name in
 full for the first item that resolves to it, and a number for every later
 item of that namespace. A list of such items therefore allocates in proportion
 to its text and its distinct namespace names, at most about 16 bytes for each

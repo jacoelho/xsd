@@ -215,7 +215,7 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if canonical.CanonicalText() != "YQ==" || canonical.IdentityKey() != PrimitiveIdentityKey(primitiveBase64Binary, "YQ==") {
+	if canonical.CanonicalText() != "YQ==" || canonical.IdentityKey() != primitiveIdentityKey(primitiveBase64Binary, "YQ==") {
 		t.Fatalf("projections = (%q, %q), want compact base64 projections", canonical.CanonicalText(), canonical.IdentityKey())
 	}
 	plain, err := program.Validate(id, "YQ==", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
@@ -257,7 +257,7 @@ func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	}}
 	literal := EnumerationLiteral{canonical: "YQ==", textKind: primitiveBase64Binary, text: true, containsBase64: true}
 	facets := facetProgram{
-		enumeration: newEnumerationGroup([]EnumerationLiteral{literal}),
+		enumeration: newEnumerationGroup([]EnumerationLiteral{literal}, nil),
 		enumBase64:  true,
 	}
 	if err := applyEnumerationFacets(&facets, &value); err != nil {

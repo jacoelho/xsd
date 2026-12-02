@@ -142,12 +142,12 @@ const (
 	errInvalidOrderedBounds           facetError    = "ordered facet bounds are invalid"
 )
 
-func enumerationDiagnostic[T byteText](lexical T, literals []enumerationLiteral) string {
+func enumerationDiagnostic[T byteText](lexical T, group *enumerationGroup) string {
 	var message strings.Builder
 	message.WriteString("value ")
 	message.WriteString(diagnostictext.Quote(lexical))
 	message.WriteString(" is not one of ")
-	writeEnumerationLiterals(&message, literals)
+	writeEnumerationLiterals(&message, group)
 	return message.String()
 }
 
@@ -290,7 +290,7 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 	switch {
 	case errors.Is(cause, errEnumerationFacet):
 		if group := t.facets.enumeration; group != nil {
-			return enumerationDiagnostic(lexical, group.literals)
+			return enumerationDiagnostic(lexical, group)
 		}
 	case errors.Is(cause, errLengthFacet):
 		return lengthDiagnostic(t, lexical, normal, parsed)
@@ -450,7 +450,7 @@ func diagnosticCardinalityRules(f *facetProgram) []string {
 func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 	rules := diagnosticCardinalityRules(f)
 	if f.enumeration != nil {
-		rules = append(rules, "enumeration "+diagnosticEnumeration(f.enumeration.literals))
+		rules = append(rules, "enumeration "+diagnosticEnumeration(f.enumeration))
 	}
 	if f.patterns != nil {
 		rules = append(rules, "pattern groups "+diagnosticPatternGroups(f.patterns))
@@ -484,15 +484,15 @@ func diagnosticBoundName(prefix string, bound *boundValue) string {
 	return prefix + "Inclusive"
 }
 
-func diagnosticEnumeration(literals []enumerationLiteral) string {
+func diagnosticEnumeration(group *enumerationGroup) string {
 	var text strings.Builder
-	writeEnumerationLiterals(&text, literals)
+	writeEnumerationLiterals(&text, group)
 	return text.String()
 }
 
-func writeEnumerationLiterals(text *strings.Builder, literals []enumerationLiteral) {
-	diagnostictext.WriteList(text, len(literals), func(index int) string {
-		return diagnostictext.Quote(literals[index].canonical)
+func writeEnumerationLiterals(text *strings.Builder, group *enumerationGroup) {
+	diagnostictext.WriteList(text, len(group.literals), func(index int) string {
+		return group.namespaces.quoteLiteral(group.literals[index].canonical)
 	})
 }
 

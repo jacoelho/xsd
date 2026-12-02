@@ -19,8 +19,10 @@ type Pattern = xsdregex.Pattern
 // restriction of that base, on that builder, accepts it, in any number of
 // restrictions. The zero value was admitted against nothing.
 type EnumerationLiteral struct {
-	// canonical is the literal's canonical text. It is also the equality key
-	// of a text literal: a non-list string, anyURI or base64Binary value.
+	// canonical is the literal's canonical text, except that it names the
+	// namespace of a QName or NOTATION by reference (writeNameReference). It
+	// is also the equality key of a text literal: a non-list string, anyURI
+	// or base64Binary value.
 	canonical string
 	// longKey is enumerationKey's encoding of any other literal when it
 	// does not fit shortKey.
@@ -641,9 +643,12 @@ const (
 // Program is immutable after construction. It stores normalized user records;
 // builtin records are returned by pure builtinTypeDef lookups.
 type Program struct {
-	types    []typeDef
-	complete []completionState
-	sealed   bool
+	// namespaces is nil until an enumeration literal is admitted against a
+	// type that can hold a QName or NOTATION.
+	namespaces *namespaceTable
+	types      []typeDef
+	complete   []completionState
+	sealed     bool
 }
 
 // userTypeID returns the ID of the user type at index. Reserve admits index
@@ -954,7 +959,7 @@ func (p *Program) compileFacets(t *typeDef, source FacetSpec) error {
 		return sourceErr
 	}
 	compileBounds(source, &own)
-	compileEnumeration(source, &own)
+	compileEnumeration(source, &own, p.namespaces)
 	base, ok := p.typeDef(t.base)
 	if !ok {
 		return ErrMetadata
@@ -1002,7 +1007,7 @@ func compileBounds(source FacetSpec, own *facetProgram) {
 }
 
 // compileEnumeration retains the admitted literals of source as one group.
-func compileEnumeration(source FacetSpec, own *facetProgram) {
+func compileEnumeration(source FacetSpec, own *facetProgram, namespaces *namespaceTable) {
 	if len(source.Enumeration) == 0 {
 		return
 	}
@@ -1011,7 +1016,7 @@ func compileEnumeration(source FacetSpec, own *facetProgram) {
 		own.enumItemLimit = max(own.enumItemLimit, literal.listItems)
 		own.enumBase64 = own.enumBase64 || literal.containsBase64
 	}
-	own.enumeration = newEnumerationGroup(source.Enumeration)
+	own.enumeration = newEnumerationGroup(source.Enumeration, namespaces)
 }
 
 func mergeFacetPrograms(base, own facetProgram) facetProgram {

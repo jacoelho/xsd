@@ -214,26 +214,39 @@ func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs N
 // of base. It must be a value of base, every facet of base included, as an
 // instance value is; resolver supplies its QName and NOTATION context. Each
 // call is one top-level evaluation and charges the builder's aggregate pattern
-// account, as Validate does.
+// account, as Validate does. It also charges the storage of each namespace
+// name of a QName or NOTATION in the literal that no literal admitted before
+// had, which the builder keeps whether or not a restriction is completed with
+// the literal, and fails with ErrStorageLimit when that storage is exceeded.
 func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolver) (EnumerationLiteral, error) {
 	budget, err := b.literalBudget()
 	if err != nil {
 		return EnumerationLiteral{}, err
 	}
+	namespaces := b.admissionNamespaces(base)
 	var v parsedValue
 	_, err = b.program.eval(base, lexical, evalOptions{
 		resolver:      resolver,
 		needs:         NeedCanonical,
 		keyEveryList:  true,
 		enforceFacets: true,
+		admitting:     true,
 		scratch:       b.scratch,
 		work:          &budget,
 	}, &v)
+	text := v.canonical
+	if err == nil && !v.isList && v.hasQualifiedNames() {
+		text = nameReferenceText(namespaces.intern(v.atom.expandedName.Namespace), v.atom.expandedName.Local)
+	}
+	exceeded := b.chargeNamespaces(namespaces)
 	if err != nil {
 		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &v, err)
 	}
+	if exceeded {
+		return EnumerationLiteral{}, ErrStorageLimit
+	}
 	literal := EnumerationLiteral{
-		canonical:      v.canonical,
+		canonical:      text,
 		admission:      b.admission(base),
 		lexicalBytes:   len(lexical),
 		containsBase64: !v.isList && v.atom.kind == primitiveBase64Binary,
@@ -245,7 +258,7 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 		return literal, nil
 	}
 	var buf [enumerationKeyBuffer]byte
-	key := enumerationKey(buf[:0], &v)
+	key := enumerationKey(buf[:0], &v, namespaces)
 	if key == nil {
 		return EnumerationLiteral{}, ErrMetadata
 	}
@@ -255,6 +268,31 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 	}
 	literal.shortKeyBytes = uint8(copy(literal.shortKey[:], key)) //nolint:gosec // copy returns at most enumerationInlineKeyBytes.
 	return literal, nil
+}
+
+// admissionNamespaces starts an admission against base and returns the table
+// it interns namespace names into, which it creates when base can hold a
+// QName or NOTATION and the program has none. It returns nil when the program
+// still has none.
+func (b *Builder) admissionNamespaces(base TypeID) *namespaceTable {
+	p := b.program
+	if t, ok := p.typeDef(base); ok && t.needsQName && p.namespaces == nil {
+		p.namespaces = new(namespaceTable)
+	}
+	if p.namespaces != nil {
+		p.namespaces.begin(b.maxStorage - b.storageUsed)
+	}
+	return p.namespaces
+}
+
+// chargeNamespaces charges the names an admission interned into t and
+// reports whether the storage left refused one.
+func (b *Builder) chargeNamespaces(t *namespaceTable) (exceeded bool) {
+	if t == nil {
+		return false
+	}
+	b.storageUsed += t.spent
+	return t.exceeded
 }
 
 // AdmitBound returns lexical as the {value} of the ordered-bound facet named
@@ -1099,6 +1137,10 @@ type evalOptions struct {
 	keyEveryList  bool
 	enforceFacets bool
 	listItem      bool
+	// admitting marks the evaluation of an enumeration literal
+	// (Builder.AdmitEnumeration), which interns the namespace names of its
+	// QName and NOTATION values and writes their text by reference.
+	admitting bool
 }
 
 func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
@@ -1162,7 +1204,7 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 		return err
 	}
 	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == builtinIntegerLexical) {
-		if options.listItem && value.hasQualifiedNames() {
+		if (options.listItem || options.admitting) && value.hasQualifiedNames() {
 			return nil
 		}
 		value.canonical = atomicCanonical(t.builtin, &value.atom, normalized)
@@ -1191,15 +1233,24 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 	return builder.finish(), nil
 }
 
+// listValueBuilder accumulates one list value. enumerated is the program's
+// table of enumeration namespaces. keyNamespace is the namespace name of the
+// last QName or NOTATION item the key holds, with its number there
+// (keyNumber) unless no literal has it (keyUnknown).
 type listValueBuilder struct {
 	canonical      strings.Builder
 	identity       strings.Builder
 	ids            strings.Builder
 	idrefs         strings.Builder
 	namespaces     listNamespaces
+	enumerated     *namespaceTable
+	keyNamespace   string
 	value          parsedValue
+	keyNumber      uint32
 	identityLength [20]byte
 	needs          Needs
+	keyUnknown     bool
+	admitting      bool
 	// canonicalProjection is the carrier of an atomic item type: each item
 	// projects its canonical text, so the canonical list is the projection.
 	canonicalProjection identityCarriers
@@ -1214,16 +1265,24 @@ type listValueBuilder struct {
 // largest item count of a list literal of any applicable enumeration. A longer
 // list equals no literal and gets no key, so the key is the only storage a
 // list holds for an enumeration. Every item is still evaluated and charged.
+// A list of no items, whose normalized text is empty, has the key every such
+// list shares.
 func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, options evalOptions) (listValueBuilder, error) {
 	itemLimit := max(options.listItemLimit, t.facets.enumItemLimit)
 	b := listValueBuilder{
-		value: parsedValue{typeID: id, isList: true},
-		needs: options.needs,
+		value:      parsedValue{typeID: id, isList: true},
+		needs:      options.needs,
+		enumerated: p.namespaces,
+		admitting:  options.admitting,
 	}
 	if item, ok := p.typeDef(t.listItem); ok && item.variety == Atomic {
 		b.canonicalProjection = item.carriers
 	} else {
 		b.collectItemIDs = t.carriers != 0
+	}
+	if normalized == "" {
+		b.value.listKey = emptyListEnumerationKey[:]
+		return b, nil
 	}
 	if !options.keyEveryList && itemLimit == 0 {
 		return b, nil
@@ -1232,7 +1291,7 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 	if count > uint64(^uint32(0)) {
 		return listValueBuilder{}, ErrLimit
 	}
-	if count == 0 || !options.keyEveryList && count > uint64(itemLimit) {
+	if !options.keyEveryList && count > uint64(itemLimit) {
 		return b, nil
 	}
 	b.value.listKey = append(make([]byte, 0, listKeyCapacity(len(normalized), count)), enumerationListKeyTag)
@@ -1242,9 +1301,8 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 // listKeyCapacity returns the capacity a list key starts with, for a list of
 // count items in textBytes of normalized text: the text and eight bytes an
 // item. It holds a key whose items each encode to at most nine bytes more
-// than their text, as a one-character float does. A key that needs more, as
-// one holding the distinct namespace names of QName items does, grows by
-// appending.
+// than their text, as a one-character float does. A key that needs more
+// grows by appending.
 func listKeyCapacity(textBytes int, count uint64) int {
 	//nolint:gosec // textBytes is a string length and never negative; the sum is clamped to int.
 	return int(min(uint64(textBytes)+8*count+2, math.MaxInt))
@@ -1275,7 +1333,7 @@ func (b *listValueBuilder) append(item *parsedValue) {
 	if b.value.listKey != nil {
 		// Items are atomic and their keys self-delimiting, so the tag and the
 		// item sequence determine the list.
-		b.value.listKey = appendAtomicEnumerationKey(b.value.listKey, &item.atom)
+		b.value.listKey = appendAtomicEnumerationKey(b.value.listKey, &item.atom, b.enumerated)
 	}
 	if b.needs.Has(NeedCanonical) || b.canonicalProjection != 0 {
 		b.appendCanonical(item.canonical)
@@ -1293,21 +1351,23 @@ func (b *listValueBuilder) append(item *parsedValue) {
 // to the list (evalOptions.listItem): the list writes the item's namespace
 // name only for the first item that has it.
 func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
-	keyed, canonical, identity := b.value.listKey != nil, b.needs.Has(NeedCanonical), b.needs.Has(NeedIdentity)
-	if !keyed && !canonical && !identity {
+	if b.admitting {
+		b.appendAdmittedName(kind, name)
+		return
+	}
+	if b.value.listKey != nil {
+		b.appendNameKey(kind, name)
+	}
+	canonical, identity := b.needs.Has(NeedCanonical), b.needs.Has(NeedIdentity)
+	if !canonical && !identity {
 		return
 	}
 	item := listName{name: name}
 	if name.Namespace != "" {
 		item.number, item.repeated = b.namespaces.number(name.Namespace)
 	}
-	if keyed {
-		b.value.listKey = item.appendEnumerationKey(b.value.listKey, kind)
-	}
 	if canonical {
-		if b.canonical.Len() != 0 {
-			b.canonical.WriteByte(' ')
-		}
+		b.separateCanonical()
 		item.writeText(&b.canonical)
 	}
 	if identity {
@@ -1319,6 +1379,39 @@ func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
 		appendPrimitiveIdentityItemFrame(&b.identity, kind, textBytes, &b.identityLength)
 		item.writeText(&b.identity)
 	}
+}
+
+// appendAdmittedName appends a QName or NOTATION item of a literal being
+// admitted, which has a key and asks for canonical text alone
+// (Builder.AdmitEnumeration). It interns the item's namespace and writes the
+// item by reference.
+func (b *listValueBuilder) appendAdmittedName(kind primitiveKind, name *ExpandedName) {
+	number := b.enumerated.intern(name.Namespace)
+	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(kind)), number, name.Local)
+	b.separateCanonical()
+	writeNameReference(&b.canonical, number, name.Local)
+}
+
+func (b *listValueBuilder) separateCanonical() {
+	if b.canonical.Len() != 0 {
+		b.canonical.WriteByte(' ')
+	}
+}
+
+// appendNameKey appends the key of a QName or NOTATION item, or drops the
+// list's key when no enumeration literal has the item's namespace: the list
+// then equals no literal. An item in the namespace of the item before it
+// costs no lookup, which would read the namespace name.
+func (b *listValueBuilder) appendNameKey(kind primitiveKind, name *ExpandedName) {
+	if name.Namespace != b.keyNamespace {
+		number, known := b.enumerated.lookup(name.Namespace)
+		b.keyNamespace, b.keyNumber, b.keyUnknown = name.Namespace, number, !known
+	}
+	if b.keyUnknown {
+		b.value.listKey = nil
+		return
+	}
+	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(kind)), b.keyNumber, name.Local)
 }
 
 func (b *listValueBuilder) appendCanonical(text string) {

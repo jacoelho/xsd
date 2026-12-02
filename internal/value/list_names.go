@@ -1,7 +1,6 @@
 package value
 
 import (
-	"encoding/binary"
 	"strconv"
 	"strings"
 )
@@ -9,10 +8,10 @@ import (
 // listNamespaces numbers the distinct namespace names of the QName and
 // NOTATION items of one list from 1, in order of first occurrence. The list
 // writes a namespace name in full for the first item that has it and its
-// number for every later one (listName), so its enumeration key, canonical
-// text and identity hold each distinct name once. Equal lists number their
-// namespaces alike, so the numbers keep two lists equal exactly when their
-// items are. The empty namespace name has no number.
+// number for every later one (listName), so its canonical text and identity
+// hold each distinct name once. Equal lists number their namespaces alike, so
+// the numbers keep two lists equal exactly when their items are. The empty
+// namespace name has no number.
 //
 // first serves a list of one namespace without the map. A lookup compares or
 // hashes the name, so it reads the name's bytes unless the resolver returned
@@ -51,21 +50,6 @@ type listName struct {
 	name     *ExpandedName
 	number   uint32
 	repeated bool
-}
-
-// appendEnumerationKey appends the item's key: its kind, then 0 and the
-// namespace name or else the number of a repeated namespace, then the local
-// name. The key of a list determines its items, because the numbers follow
-// from the names written before them.
-func (n listName) appendEnumerationKey(b []byte, kind primitiveKind) []byte {
-	b = append(b, byte(kind))
-	if n.repeated {
-		b = binary.AppendUvarint(b, uint64(n.number))
-	} else {
-		b = append(b, 0)
-		b = appendKeyText(b, n.name.Namespace)
-	}
-	return appendKeyText(b, n.name.Local)
 }
 
 // listNameReference starts the text of an item with a repeated namespace. No
