@@ -47,8 +47,31 @@ func TestNegativeCompileLimitNamesItsOption(t *testing.T) {
 	const rejectedOccursSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="item" maxOccurs="2"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
 	_, err := schema.Compile(schema.Options{MaxFiniteOccurs: 1}, []source.Source{source.Bytes("schema.xsd", []byte(rejectedOccursSchema))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
-	if !strings.Contains(err.Error(), "maxOccurs exceeds configured limit") {
+	if !strings.Contains(err.Error(), "maxOccurs exceeds MaxFiniteOccurs=1") {
 		t.Fatalf("Compile(MaxFiniteOccurs exceeded) error = %v, want maxOccurs diagnostic", err)
+	}
+}
+
+func TestConfiguredLimitDiagnosticsNameTheirOption(t *testing.T) {
+	t.Parallel()
+
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="a" maxOccurs="2"/><xs:element name="b"/><xs:element name="c"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
+	for _, test := range []struct {
+		option string
+		opts   schema.Options
+	}{
+		{"MaxContentModelStates", schema.Options{MaxContentModelStates: 1}},
+		{"MaxFiniteOccurs", schema.Options{MaxFiniteOccurs: 1}},
+		{"MaxSchemaNames", schema.Options{MaxSchemaNames: 1}},
+	} {
+		t.Run(test.option, func(t *testing.T) {
+			t.Parallel()
+			_, err := schema.Compile(test.opts, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
+			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+			if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit || !strings.Contains(diagnostic.Message(), test.option) {
+				t.Fatalf("Compile() error = %v, want schema.limit naming %s", err, test.option)
+			}
+		})
 	}
 }
 
@@ -68,8 +91,8 @@ func TestConfiguredMaxFiniteOccursIsDecidedAtTheParticleStartTag(t *testing.T) {
 	}
 	_, err := schema.Compile(schema.Options{MaxFiniteOccurs: 10}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	d, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || d.Code() != xsderrors.CodeSchemaLimit || d.Message() != "maxOccurs exceeds configured limit" || d.Line() != 5 || d.Column() != 7 {
-		t.Fatalf("Compile(MaxFiniteOccurs: 10) error = %v, want schema.limit %q at 5:7 before the unresolved type at 2:3", err, "maxOccurs exceeds configured limit")
+	if !ok || d.Code() != xsderrors.CodeSchemaLimit || d.Message() != "maxOccurs exceeds MaxFiniteOccurs=10" || d.Line() != 5 || d.Column() != 7 {
+		t.Fatalf("Compile(MaxFiniteOccurs: 10) error = %v, want schema.limit %q at 5:7 before the unresolved type at 2:3", err, "maxOccurs exceeds MaxFiniteOccurs=10")
 	}
 }
 

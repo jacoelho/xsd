@@ -52,6 +52,7 @@ const (
 	optionMaxSchemaTargetContexts       = "MaxSchemaTargetContexts"
 	optionMaxSchemaInstantiatedNodes    = "MaxSchemaInstantiatedNodes"
 	optionMaxSchemaNames                = "MaxSchemaNames"
+	optionMaxFiniteOccurs               = "MaxFiniteOccurs"
 	optionMaxContentModelStates         = "MaxContentModelStates"
 	optionMaxContentModelAnalysisSteps  = "MaxContentModelAnalysisSteps"
 	optionMaxSubstitutionClosureEntries = "MaxSubstitutionClosureEntries"

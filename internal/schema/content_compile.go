@@ -9,6 +9,10 @@ import (
 
 const dfaEndPos = -1
 
+// errContentModelStateLimit reports a content model whose table needs more
+// states than the configured limit.
+var errContentModelStateLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA states exceed "+optionMaxContentModelStates, nil)
+
 func checkedSchemaUint32(n int, msg string) (uint32, error) {
 	if n < 0 || uint64(n) > math.MaxUint32 {
 		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, msg, nil)
@@ -1078,7 +1082,7 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		return true, nil
 	}
 	if a.rows >= c.maxContentModelStates {
-		return false, xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return false, errContentModelStateLimit
 	}
 	a.rows++
 	return true, nil
@@ -1874,7 +1878,7 @@ func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 		return id, nil
 	}
 	if len(b.states) >= b.limit {
-		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, errContentModelStateLimit
 	}
 	id, err := checkedSchemaUint32(len(b.states), "content model DFA state limit exceeded")
 	if err != nil {

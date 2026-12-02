@@ -252,7 +252,7 @@ func (c *deterministicModelCompilation) stateID(configs []dfaConfig) (uint32, er
 
 func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (uint32, error) {
 	if len(configs) > c.builder.limit {
-		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, errContentModelStateLimit
 	}
 	c.key = c.key[:0]
 	for _, config := range configs {
@@ -263,7 +263,7 @@ func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (
 		return id, nil
 	}
 	if len(c.states) >= c.builder.limit {
-		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, errContentModelStateLimit
 	}
 	id, err := checkedSchemaUint32(len(c.states), "content model DFA state limit exceeded")
 	if err != nil {

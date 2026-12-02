@@ -2,6 +2,7 @@ package schema
 
 import (
 	"encoding/xml"
+	"strconv"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
@@ -273,7 +274,7 @@ func maxOccursLimitExceeded(number, limit uint64) bool {
 
 func maxOccursLimitMessage(limit uint64) string {
 	if limit != 0 && limit < maxUint32Value {
-		return "maxOccurs exceeds configured limit"
+		return "maxOccurs exceeds " + optionMaxFiniteOccurs + "=" + strconv.FormatUint(limit, 10)
 	}
 	return "maxOccurs exceeds uint32 limit"
 }

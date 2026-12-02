@@ -64,7 +64,7 @@ func restatedFixedElementSchema(restrictions, valueBytes int) string {
 func leastSteps(t *testing.T, xsdText, option string, set func(*schema.Options, int)) int {
 	t.Helper()
 	ample := schema.Options{MaxSchemaDependencySteps: oracleCostCeiling, MaxContentModelAnalysisSteps: oracleCostCeiling}
-	return leastLimit(t, xsdText, ample, oracleCostLimit{name: option, names: option, set: set})
+	return leastLimit(t, xsdText, ample, oracleCostLimit{name: option, set: set})
 }
 
 func leastDependencySteps(t *testing.T, xsdText string) int {

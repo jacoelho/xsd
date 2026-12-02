@@ -169,7 +169,7 @@ func (tt automatonConstructionCase) check(tb testing.TB, err error) {
 		return
 	}
 	x, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || x.Code() != xsderrors.CodeSchemaLimit || x.Message() != "content model DFA state limit exceeded" {
+	if !ok || x.Code() != xsderrors.CodeSchemaLimit || x.Message() != "content model DFA states exceed MaxContentModelStates" {
 		tb.Fatalf("Compile() error = %v, want the DFA state limit", err)
 	}
 }
