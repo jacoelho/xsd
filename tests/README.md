@@ -11,7 +11,7 @@ Use the smallest evidence surface that proves the changed contract:
 | What the facade adds: nil handling, the explicit-source requirement, `Open`, `Bytes` copying, resolver adaptation, `Session` and `Engine` ownership and copy rules, the public classifiers | Root external-package tests, root benchmarks for the cost of an ownership choice, and `external_api_smoke_test.go` | API-shape tests |
 | Harness-expressible XSD/XML conformance | Project-owned corpus cases, each minimal, covering every edge case | Full `TestHarness` and unsupported allowlist checks |
 | Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go` or `stream_boundary_test.go`; for the state of a published schema, `schema_private_state_external_test.go` in `internal/schema` | `go test ./...` |
-| Large streaming time or peak memory | Focused package benchmark first | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
+| Large streaming time or peak memory | Focused package benchmark first, then the whole-document benchmarks of `large_benchmark_test.go` and `payments_benchmark_test.go` ([commit comparisons](../docs/BENCHMARKS.md#commit-comparisons)) | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
 | WASM, worker, page, or local-server lifecycle | Owning `cmd/wasmxsd`, `web/js`, or `cmd/xsdweb` tests | Browser integration for browser routes |
 
 Behavior tests belong at the owning module's interface. A test in the root
@@ -20,7 +20,19 @@ harness can express it, or lives in the package whose behavior it tests.
 A benchmark follows the same rule: it stays at root only when it measures the
 facade, and otherwise lives in the package it measures.
 `TestRootTestFilesTargetTheFacade` rejects a test, example, fuzz target or
-benchmark in a root file that is not a listed facade file. Add a white-box test
+benchmark in a root file that is not a listed facade file.
+
+This directory holds four classes of test file: the corpus harness, guards
+that read more than one package, facade-level tests the root package cannot
+hold, and the large-document benchmarks. It is the third home of a benchmark,
+for the large-document workloads of the cross-validator comparison and the
+commit comparisons, in `large_benchmark_test.go` and
+`payments_benchmark_test.go` only. A guard or test of one package lives in
+that package: the source guards and compile-work tests of `internal/schema`
+are `*_external_test.go` files there. `TestTestsFilesHaveAListedClass` fails
+a file here that declares a test, example, fuzz target or benchmark until
+`root_public_shape_test.go` lists it with its class, and fails a benchmark
+outside the two benchmark files. Add a white-box test
 only when a private corruption or lifetime state cannot be exercised through
 that interface. A regression fixture should isolate one semantic rule and name
 the violated contract, not preserve incidental control flow.

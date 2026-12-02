@@ -71,7 +71,8 @@ retain.
 ## Benchmark packages
 
 A benchmark lives in the package it measures and calls that package's
-interface:
+interface. The large generated workloads are the exception: they live in
+`tests` and run through the facade.
 
 | Package | Benchmarks |
 | --- | --- |
@@ -79,7 +80,7 @@ interface:
 | `internal/validate` | Instance validation on `validate.SessionPool` and `validate.Session`: element start, content models, attributes, simple values, identity constraints, recovery and session setup |
 | `internal/schema` | `schema.Compile`: content models, derivation, identity programs, source graphs, streaming sources and retained size |
 | `internal/xmlstream`, `internal/xsdregex`, `internal/value`, `internal/valuebench`, `internal/lex`, `internal/format`, `internal/uriref`, `cmd/wasmxsd` | The package's own parser, matcher, value program, formatter or adapter |
-| `tests` | The large generated workloads of the commit comparisons |
+| `tests` | The large generated workloads of the cross-validator comparison and the commit comparisons, in `large_benchmark_test.go` and `payments_benchmark_test.go` |
 
 Select a benchmark by its package and name:
 
