@@ -352,64 +352,6 @@ func TestIdentityStateUsesXMLWhitespaceFields(t *testing.T) {
 	expectXSDMessage(t, got, `IDREF "a\u00a0b" does not match any xs:ID value in the document`)
 }
 
-func TestValueIdentityKey(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name      string
-		typeName  string
-		lexical   string
-		needs     value.Needs
-		want      string
-		wantValid bool
-	}{
-		{
-			name:      "string identity projection",
-			typeName:  "string",
-			lexical:   "precomputed",
-			needs:     value.NeedIdentity,
-			want:      "\x00\x1eprecomputed",
-			wantValid: true,
-		},
-		{
-			name:      "boolean identity projection",
-			typeName:  "boolean",
-			lexical:   "1",
-			needs:     value.NeedIdentity,
-			want:      "\x01\x1etrue",
-			wantValid: true,
-		},
-		{
-			name:      "identity omitted",
-			typeName:  "string",
-			lexical:   "text",
-			needs:     0,
-			wantValid: false,
-		},
-		{
-			name:      "zero value",
-			wantValid: false,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var candidate value.Value
-			if tt.typeName != "" {
-				candidate = identityValueForTest(t, tt.typeName, tt.lexical, tt.needs)
-			}
-			got, ok := simpleValueIdentityKey(candidate)
-			if ok != tt.wantValid {
-				t.Fatalf("simpleValueIdentityKey() ok = %v, want %v", ok, tt.wantValid)
-			}
-			if got != tt.want {
-				t.Fatalf("simpleValueIdentityKey() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	t.Parallel()
 

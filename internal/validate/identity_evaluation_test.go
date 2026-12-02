@@ -192,6 +192,37 @@ func TestIdentityEvaluationRejectsSecondIDAfterFirstIDRecordFails(t *testing.T) 
 	}
 }
 
+func TestIdentityEvaluationFieldValueWithoutIdentityIsAnInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		value func(*testing.T) value.Value
+		name  string
+	}{
+		{name: "identity not requested", value: func(t *testing.T) value.Value {
+			t.Helper()
+			return identityValueForTest(t, "string", "text", 0)
+		}},
+		{name: "zero value", value: func(*testing.T) value.Value { return value.Value{} }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			fixture := startedIdentityEvaluationForTest(t)
+			evaluation := fixture.evaluation
+			target, err := evaluation.prepareElementValue(1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !target.matched {
+				t.Fatal("the fixture's element matches no field")
+			}
+			err = evaluation.assessValue(identityTestContext("/root", 2, 3), target, test.value(t), nil)
+			expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
+		})
+	}
+}
+
 func TestIdentityEvaluationRecordsIDBatchAtomically(t *testing.T) {
 	t.Parallel()
 

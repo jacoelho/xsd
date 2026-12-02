@@ -610,17 +610,16 @@ func (e *identityEvaluation) assessValue(ctx startContext, target identityValueT
 	if !target.matched {
 		return mismatch
 	}
-	key, ok := simpleValueIdentityKey(v)
 	var err error
 	switch {
-	case !ok:
-		err = xsderrors.InternalInvariant("identity field value references invalid simple type", nil)
+	case !v.HasIdentity():
+		err = xsderrors.InternalInvariant("identity field value has no identity projection", nil)
 	case mismatch != nil:
 		if err = e.invalidateFields(e.matches); err == nil {
 			err = mismatch
 		}
 	default:
-		err = e.captureFields(ctx, e.rt, e.matches, identityFieldValue{value: key, textBytes: v.IdentityTextBytes(), state: identityFieldPresent})
+		err = e.captureFields(ctx, e.rt, e.matches, identityFieldValue{value: v.IdentityKey(), textBytes: v.IdentityTextBytes(), state: identityFieldPresent})
 	}
 	e.releaseTarget()
 	return err

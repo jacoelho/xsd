@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -42,16 +41,6 @@ func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
 		return endIdentityCaptureNilledElement
 	}
 	return endIdentityCaptureNone
-}
-
-// simpleValueIdentityKey returns the comparable identity field key for a
-// validated simple value.
-func simpleValueIdentityKey(v value.Value) (string, bool) {
-	key := v.IdentityKey()
-	if key == "" {
-		return "", false
-	}
-	return key, true
 }
 
 // identityState stores the evaluator's document-wide ID/IDREF and
