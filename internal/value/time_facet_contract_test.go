@@ -258,6 +258,8 @@ func TestTimeBoundLiteralIsAdmittedByValueAndRestrictsBySameSideDay(t *testing.T
 			admitDiagnosis: `value "22:00:00Z" does not satisfy minInclusive "23:00:00Z"`},
 		{name: "lower exclusive earlier time spelled a day later", baseFacet: minExclusive, derivedFacet: minExclusive, base: "01:00:00+02:00", derived: "22:00:00Z",
 			admitDiagnosis: `value "22:00:00Z" does not satisfy minExclusive "23:00:00Z"`},
+		{name: "upper inclusive unzoned time a day before a zoned base", baseFacet: maxInclusive, derivedFacet: maxInclusive, base: "12:00:00-13:00", derived: "00:00:00",
+			admitDiagnosis: `value "00:00:00" does not satisfy maxInclusive "01:00:00Z"`},
 		{name: "upper inclusive earlier time spelled a day earlier", baseFacet: maxInclusive, derivedFacet: maxInclusive, base: "23:00:00-02:00", derived: "00:30:00Z"},
 		{name: "lower inclusive later time spelled a day later", baseFacet: minInclusive, derivedFacet: minInclusive, base: "01:00:00+02:00", derived: "23:30:00Z"},
 		{name: "upper inclusive earlier time spelled a day later", baseFacet: maxInclusive, derivedFacet: maxInclusive, base: "00:00:00+01:00", derived: "22:00:00Z",

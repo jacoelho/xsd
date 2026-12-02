@@ -313,17 +313,19 @@ apart from the namespace names of QName and NOTATION items.
 `TestListEnumerationValueAllocatesInProportionToItsText` in `internal/value`
 holds a list literal and a list value under an enumeration to these figures.
 
-A restriction that declares a bound or pattern retains a copy of its base's
-entries on that side, and the copy is charged to the same budget. A
-restriction that adds nothing on a side shares its base's entries. A
+A restriction that declares a pattern retains a copy of its base's pattern
+groups, and the copy is charged to the same budget. A restriction that adds
+no pattern shares its base's groups. A long restriction chain in which each
+step adds a pattern therefore retains memory quadratic in its depth;
+exceeding the budget reports `schema.limit` naming both options. A
 restriction that declares an enumeration retains only its own literals, each
-of which is a value of its base. A long
-restriction chain in which each step adds a bound therefore retains memory
-quadratic in its depth; exceeding the budget reports `schema.limit` naming
-both options. Completing a restriction compares each bound it declares with
-each bound it inherits, so the comparisons stay within twice the inherited
-entries that this budget charges, and a restriction that declares no bound
-compares none.
+of which is a value of its base. A restriction that declares a bound retains
+only that bound: a type holds the nearest declared bound of each kind,
+inclusive and exclusive, on each side of its range, so the bounds of a
+restriction chain cost storage linear in its depth. Completing a restriction
+compares each bound it declares with at most five others, and a restriction
+that declares no bound compares none. A value is ordered against one bound a
+side, whatever the depth of its type.
 
 Each pattern is compiled under fixed structural bounds that are not options:
 source 1 MiB, 100,000 AST nodes, 100,000 NFA states (a counted repeat is

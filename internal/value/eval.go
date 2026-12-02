@@ -304,7 +304,7 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 		return BoundLiteral{}, err
 	}
 	bound.exclusive = facet&(FacetMinExclusive|FacetMaxExclusive) != 0
-	return BoundLiteral{bound: &[1]boundValue{bound}, admission: b.admission(base), lexicalBytes: len(lexical), facet: facet}, nil
+	return BoundLiteral{bound: &bound, admission: b.admission(base), lexicalBytes: len(lexical), facet: facet}, nil
 }
 
 // boundSide names the lower or upper bounds of a type.
@@ -347,39 +347,22 @@ func (a boundAdmission) applyNonBound(v *parsedValue, normalized string, scratch
 }
 
 func (a boundAdmission) applyBounds(v *parsedValue) error {
-	lower, upper := a.base.lower, a.base.upper
-	switch a.restated {
-	case lowerBoundSide:
-		if err := applyInclusiveBounds(lowerBoundSide, lower, v); err != nil {
-			return err
-		}
-		return applyBounds(nil, upper, v)
-	case upperBoundSide:
-		if err := applyBounds(lower, nil, v); err != nil {
-			return err
-		}
-		return applyInclusiveBounds(upperBoundSide, upper, v)
-	case noBoundSide:
-	}
-	return applyBounds(lower, upper, v)
+	lower, upper := a.checkedBounds()
+	return applyBounds(lower.effective, upper.effective, v)
 }
 
-// applyInclusiveBounds orders value against the inclusive bounds among
-// bounds, the bounds of one side.
-func applyInclusiveBounds(side boundSide, bounds []boundValue, value *parsedValue) error {
-	for i := range bounds {
-		if bounds[i].exclusive {
-			continue
-		}
-		lowers, uppers := bounds[i:i+1], []boundValue(nil)
-		if side == upperBoundSide {
-			lowers, uppers = uppers, lowers
-		}
-		if err := applyBounds(lowers, uppers, value); err != nil {
-			return err
-		}
+// checkedBounds returns the sides of the base that the literal is ordered
+// against: the restated side holds only its inclusive bound.
+func (a boundAdmission) checkedBounds() (lower, upper sideBounds) {
+	lower, upper = a.base.lower, a.base.upper
+	switch a.restated {
+	case lowerBoundSide:
+		lower = sideBounds{effective: lower.ofKind(false)}
+	case upperBoundSide:
+		upper = sideBounds{effective: upper.ofKind(false)}
+	case noBoundSide:
 	}
-	return nil
+	return lower, upper
 }
 
 func (a boundAdmission) nonBoundFacets() facetProgram {
@@ -387,20 +370,13 @@ func (a boundAdmission) nonBoundFacets() facetProgram {
 		return facetProgram{patterns: a.base.patterns}
 	}
 	nonBound := *a.base
-	nonBound.lower, nonBound.upper = nil, nil
+	nonBound.lower, nonBound.upper = sideBounds{}, sideBounds{}
 	return nonBound
 }
 
 func (a boundAdmission) boundFacets() facetProgram {
-	checked := facetProgram{lower: a.base.lower, upper: a.base.upper}
-	switch a.restated {
-	case lowerBoundSide:
-		checked.lower = inclusiveBounds(checked.lower)
-	case upperBoundSide:
-		checked.upper = inclusiveBounds(checked.upper)
-	case noBoundSide:
-	}
-	return checked
+	lower, upper := a.checkedBounds()
+	return facetProgram{lower: lower, upper: upper}
 }
 
 // typeWithFacets returns t restricted to checked, the facets a rejected
@@ -411,18 +387,11 @@ func typeWithFacets(t *typeDef, checked facetProgram) typeDef {
 	return described
 }
 
-// restatesExclusiveBound reports whether literal equals the effective
-// exclusive bound among side, the bounds of base on the restated facet's side.
-func restatesExclusiveBound(side []boundValue, literal *atomicValue) bool {
-	effective, ok := findBound(side, true)
-	if !ok {
-		return false
-	}
-	return equalAtomic(literal, &effective.value)
-}
-
-func inclusiveBounds(bounds []boundValue) []boundValue {
-	return slices.DeleteFunc(slices.Clone(bounds), func(bound boundValue) bool { return bound.exclusive })
+// restatesExclusiveBound reports whether literal equals the exclusive bound
+// of side, the bounds of base on the restated facet's side.
+func restatesExclusiveBound(side sideBounds, literal *atomicValue) bool {
+	exclusive := side.ofKind(true)
+	return exclusive != nil && equalAtomic(literal, &exclusive.value)
 }
 
 // validateBorrowedBytes admits raw bytes and retains the accumulated work when
@@ -517,7 +486,8 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 // reports ErrPatternTotalLimit only when the total remainder was strictly
 // smaller; ties are attributed to the per-value limit.
 // Enumeration membership is not charged: enumerationIndexMinLiterals bounds
-// its per-group work instead.
+// its per-group work instead. Nor are the bounds, of which a visit compares
+// its value with at most one a side (sideBounds).
 type evaluationBudget struct {
 	total        *PatternAccount
 	limit        uint64
@@ -1691,7 +1661,7 @@ func applyFacets(t *typeDef, value *parsedValue, normalized string, scratch *Scr
 	if err := applyDigitFacets(f, value); err != nil {
 		return err
 	}
-	if err := applyBounds(f.lower, f.upper, value); err != nil {
+	if err := applyBounds(f.lower.effective, f.upper.effective, value); err != nil {
 		return err
 	}
 	if err := applyPatternFacets(f.patterns, normalized, scratch, budget); err != nil {
@@ -1805,18 +1775,18 @@ func prepareBase64EnumerationValue(value *parsedValue) {
 	}
 }
 
-func applyBounds(lowers, uppers []boundValue, value *parsedValue) error {
-	for i := range lowers {
-		bound := &lowers[i]
-		relation, ok := compareAtomic(&value.atom, &bound.value)
-		if !ok || !orderedFacetLowerBoundAccepts(bound.exclusive, relation) {
+// applyBounds orders value against the effective bound of each side of a
+// type (sideBounds); a nil bound leaves its side open.
+func applyBounds(lower, upper *boundValue, value *parsedValue) error {
+	if lower != nil {
+		relation, ok := compareAtomic(&value.atom, &lower.value)
+		if !ok || !orderedFacetLowerBoundAccepts(lower.exclusive, relation) {
 			return errLowerBoundFacet
 		}
 	}
-	for i := range uppers {
-		bound := &uppers[i]
-		relation, ok := compareAtomic(&value.atom, &bound.value)
-		if !ok || !orderedFacetUpperBoundAccepts(bound.exclusive, relation) {
+	if upper != nil {
+		relation, ok := compareAtomic(&value.atom, &upper.value)
+		if !ok || !orderedFacetUpperBoundAccepts(upper.exclusive, relation) {
 			return errUpperBoundFacet
 		}
 	}

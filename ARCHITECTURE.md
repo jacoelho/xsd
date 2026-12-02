@@ -583,10 +583,22 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   proved the others when it completed; a step that declares no bound compares
   none.
   `Builder` charges every retained allocation of a completed type, including
-  the facet entries inherited from its base, against `MaxStorageBytes`
+  the pattern groups copied from its base, against `MaxStorageBytes`
   (`ErrStorageLimit`); `internal/schema` derives that budget from
   `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A restriction that
-  adds nothing on a side shares its base's entries. A type checks only the
+  adds no pattern shares its base's groups. A type keeps on each side of its
+  range the nearest declared bound of each kind, inclusive and exclusive
+  (`sideBounds`), each the record of the step that declared it, so the bounds
+  of a restriction chain cost storage linear in its depth. A value is ordered
+  against one bound a side, the nearest declared. `Builder.AdmitBound` admits
+  a bound literal as a value of its base, or as a restatement of the base's
+  exclusive bound of its facet, and the order is transitive, so a value within
+  the nearest bound is within every bound declared before it. That holds for
+  `xs:time` too, whose literals are admitted by value although its
+  same-side restriction clause orders them by un-wrapped time. The earlier
+  bound of the other kind is kept for restriction derivation, where a fixed
+  facet and a restated exclusive bound name a bound by its kind. A type
+  checks only the
   enumeration of the nearest step that declares one, and its diagnostic lists
   that step's literals: every literal of a step is a value of its base, so a
   value equal to one satisfies each enumeration the base inherits. A sealed
@@ -1429,6 +1441,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/content_model_cost_external_test.go` | A choice without branches costs no more than its element twin. Content models from the oracle's generator, which then also makes content that is a choice without branches, several of them in one choice beside many distinct elements, and counts up to 20,000 on them with and without repeated groups around them, compile within the least `MaxContentModelStates`, `MaxContentModelAnalysisSteps` and `MaxSchemaDependencySteps` at which the same model compiles with one fresh element declaration added to each such choice; the least values are bisected. A twin that does not compile within 2^22 of each limit, or that Unique Particle Attribution rejects, is skipped |
 | `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model compiled without an automaton needs grow no faster than the pairs Unique Particle Attribution compares. When a choice or an `xs:all` group of distinctly named elements doubles from 200 to 400 members, or a sequence of optional particles does (distinctly named elements, those elements followed by a wildcard or by a substitution head, and wildcards of distinct namespaces), its least `MaxContentModelAnalysisSteps` may grow at most fivefold, and that of a sequence of required elements, whose members compete with none, at most 2.5-fold; each limit lies between the growth the rule allows and the growth one degree above it. It bounds charged work, which the compile-work row below does not see. It does not cover a sequence that repeats: each edge of each row of its automaton is charged the follow set of its position (`followStateID`), so its steps grow with the cube of its width with or without the pair check |
 | `internal/schema/bound_chain_compile_time_external_test.go` | Completing a type does not prove again the bound pairs its base proved: a chain of 1,000 restrictions of `xs:decimal`, or of `xs:time`, that each declare both bounds, followed by 100 restrictions of its end that declare no facet, compiles within five seconds |
+| `internal/value/restriction_chain_contract_test.go` | A type that keeps only the nearest bounds of its restriction chain decides as the whole chain does: on generated chains of every ordered builtin, with inclusive, exclusive and fixed bounds, a step is accepted exactly when it restricts the builtin and, alone, each bound an earlier step declared, and a value is accepted exactly when each declared bound alone accepts it |
 | `internal/schema/derivation_reference_test.go` | On generated simple and complex type graphs (restriction and list chains, unions with and without facets, complex extension and restriction, simple-content extension, block masks), the compile-time walk `deriveTypeMask`, the published derivation index and `substitutionTypeBlocks` agree for every pair with a reference walk of Type Derivation OK and Substitution Group OK (Transitive) clause 2.3; cyclic graphs are outside it |
 | `internal/schema/content_model_particle_reads_external_test.go` | A content model's particle list is read through `chargedParticles`, except by the functions it lists, each with the owner that charges the particles it reads. The list is followed to a fixpoint from the `Particles` field into every holder: a parameter of a static in-package call, including a variadic parameter it is spread into with an ellipsis; a variable, struct field or function result it is assigned, stored in a composite literal, or returned as; and an array, slice or map that holds it as an element, by an indexed assignment, an append or a literal (the continuation sets and their cache). A subslice, a container's element or range value, and a copy made by `copy` or by an append hold it too; the result of `chargedParticles` holds none. Copying a list's particles is a read at the source: the source of `copy`, and the operand or spread source of an append; the destination of `copy` and of an append is a write. A new function that reads a holder fails it, whether directly, through a package-level variable initializer, or through a list another function stored or returned, and so does a listed function that no longer exists or reads no particle list. A list passed to an interface method, a function value, or a variadic parameter without an ellipsis is read by the caller, and a list returned by a function that is exported, referenced other than as a callee, or a method named like an interface method is read by that function. Storing a container of lists in another container is a read. A slice that a particle a range loop takes from a list is appended to, or stored in by index or a literal, holds a list, so a list rebuilt that way (a merged continuation set, a model's wildcards) is followed. It does not catch an uncharged loop added inside a listed function, or a list rebuilt from particles taken by index or passed through a parameter or field and read past the function that rebuilds it |
 | `internal/schema/content_model_compile_work_external_test.go` with `internal/schema/internal/compilework` | For each content-model work family (restrictions of all, choice, sequence and wildcard bases, extension, wildcards in a sequence, group references, spliced groups, an emptiable base restricted to empty content, substitution groups in a choice, blocked substitution members under indexed rows, a repeated sequence group, and two rejected shapes: a choice ending in a wildcard restricting an all group, and a sequence of references to one repeated choice group), the statements of `internal/schema` per charged step of the added components may grow by at most the family's limit when the components grow sixteenfold; each limit lies between the family's measured growth and its growth under an uncharged loop one degree above its charged steps. A compiling family adds two components to one; a rejecting family has one rejected component, because compilation stops at its first rejection, and compares it at its least size with it grown to the family's size, each ending with the rejection the family declares (code and message substring) and measured up to that rejection. Every function the particle-list guard allows must execute more often with the added components of some family. It catches only uncharged work that grows faster than the charged steps of its component, so a quadratic loop in a family whose charged steps are quadratic passes, and so does a loop that matches charged growth. It does not see work in a for-clause condition or post statement, inside a library or builtin call, or in another package |
@@ -2093,7 +2106,7 @@ graph preserves these ownership rules:
   from one still awaiting its `Complete`, so a failed or abandoned
   restriction would hold the storage until `Truncate`, and `Complete` would
   still copy every bound out of it. A literal is a value instead: `Complete`
-  takes an admitted bound as the type's own entry, and the short keys of an
+  takes an admitted bound as the record the type keeps, and the short keys of an
   enumeration travel in their literals until the group copies them into one
   string.
 - Checking every enumeration of a restriction chain was rejected: the literals
@@ -2101,6 +2114,22 @@ graph preserves these ownership rules:
   can reject only a value the nearest one also rejects, while each inherited
   group would cost a comparison or lookup for every value and each
   restriction a copy of its base's groups.
+- Keeping every ancestor's bound on a side of a type was rejected: each
+  restriction that declared a bound copied its base's bounds, so the storage
+  of a chain was quadratic in its depth, and every value was compared with
+  every ancestor's bound, a factor of the depth that no budget charged. A
+  bound literal is a value of its base, as an enumeration literal is, so the
+  nearest bound decides alone.
+- Keeping the whole ancestry for `xs:time` alone was rejected. A derived
+  `xs:time` bound can restrict a base bound by un-wrapped time and accept a
+  value the base bound rejects: an upper bound `00:00:00` under
+  `12:00:00-13:00` accepts `00:00:00`. No chain holds that pair, because
+  `Builder.AdmitBound` refuses the literal, which is not a value of the base.
+  On generated chains of every ordered primitive the nearest bounds decided
+  each step and each value as the whole ancestry did.
+- Keeping only the nearest bound of a side, of either kind, was rejected: a
+  fixed `minInclusive` that a later `minExclusive` supersedes still forbids
+  a later `minInclusive` of another value, so the bound of each kind stays.
 - Folding bound-literal admission into `Builder.Complete` was rejected:
   bound and enumeration literal errors are located at their facet element,
   while Complete's errors name no facet and are located at the simple type, so

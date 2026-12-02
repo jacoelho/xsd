@@ -166,22 +166,22 @@ func builtinFacetProgram(m builtinMeta) facetProgram {
 	}
 	if m.min != "" {
 		f.present |= FacetMinInclusive
-		f.lower = append(f.lower, builtinBound(m.min))
+		f.lower.effective = builtinBound(m.min)
 	}
 	if m.max != "" {
 		f.present |= FacetMaxInclusive
-		f.upper = append(f.upper, builtinBound(m.max))
+		f.upper.effective = builtinBound(m.max)
 	}
 	return f
 }
 
 // builtinBound returns the bound that text, a row of builtinMetadata, states.
-func builtinBound(text string) boundValue {
+func builtinBound(text string) *boundValue {
 	d, err := parseDecimalCanonical(text)
 	if err != nil {
 		panic("builtin bound " + text + ": " + err.Error())
 	}
-	return boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}}
+	return &boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}}
 }
 
 // BuiltinType returns the canonical builtin ID for a primitive family.

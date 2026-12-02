@@ -299,11 +299,11 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 	case errors.Is(cause, errPatternFacet):
 		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns)
 	case errors.Is(cause, errMinInclusiveFacet):
-		if bound := effectiveDecimalBound(t.facets.lower); bound != nil {
+		if bound := t.facets.lower.effective; bound != nil {
 			return boundDiagnostic(t, lexical, "minInclusive", bound)
 		}
 	case errors.Is(cause, errMaxInclusiveFacet):
-		if bound := effectiveDecimalBound(t.facets.upper); bound != nil {
+		if bound := t.facets.upper.effective; bound != nil {
 			return boundDiagnostic(t, lexical, "maxInclusive", bound)
 		}
 	case errors.Is(cause, errLowerBoundFacet), errors.Is(cause, errUpperBoundFacet):
@@ -455,14 +455,16 @@ func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 		rules = append(rules, "pattern groups "+diagnosticPatternGroups(f.patterns))
 	}
 	for _, side := range []struct {
+		bound  *boundValue
 		prefix string
-		bounds []boundValue
-	}{{minBoundPrefix, f.lower}, {maxBoundPrefix, f.upper}} {
-		var truncated bool
-		rules, truncated = appendDiagnosticBounds(rules, builtin, side.prefix, side.bounds)
-		if truncated {
+	}{{f.lower.effective, minBoundPrefix}, {f.upper.effective, maxBoundPrefix}} {
+		if side.bound == nil {
+			continue
+		}
+		if len(rules) == diagnostictext.MaxAlternatives {
 			return append(rules, diagnostictext.Omitted)
 		}
+		rules = append(rules, diagnosticBoundName(side.prefix, side.bound)+" "+diagnosticBoundValue(builtin, &side.bound.value))
 	}
 	return rules
 }
@@ -481,17 +483,6 @@ func diagnosticBoundName(prefix string, bound *boundValue) string {
 	return prefix + "Inclusive"
 }
 
-func appendDiagnosticBounds(rules []string, builtin builtinKind, prefix string, bounds []boundValue) ([]string, bool) {
-	for i := range bounds {
-		if len(rules) == diagnostictext.MaxAlternatives {
-			return rules, true
-		}
-		bound := &bounds[i]
-		rules = append(rules, diagnosticBoundName(prefix, bound)+" "+diagnosticBoundValue(builtin, &bound.value))
-	}
-	return rules, false
-}
-
 func diagnosticEnumeration(literals []enumerationLiteral) string {
 	var text strings.Builder
 	writeEnumerationLiterals(&text, literals)
@@ -504,30 +495,15 @@ func writeEnumerationLiterals(text *strings.Builder, literals []enumerationLiter
 	})
 }
 
-// failedLowerBoundDiagnostic and failedOrderedBoundDiagnostic name the failed
-// bound declared nearest the type. Inherited bounds are retained oldest first,
-// so they are searched from the end.
-func failedLowerBoundDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) string {
-	for i := len(t.facets.lower) - 1; i >= 0; i-- {
-		bound := &t.facets.lower[i]
-		relation, ok := compareAtomic(&parsed.atom, &bound.value)
-		if !ok || !orderedFacetLowerBoundAccepts(bound.exclusive, relation) {
-			return boundDiagnostic(t, lexical, diagnosticBoundName(minBoundPrefix, bound), bound)
-		}
-	}
-	return ""
-}
-
+// failedOrderedBoundDiagnostic names the effective bound that rejects parsed,
+// the lower one first, as applyBounds orders them.
 func failedOrderedBoundDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) string {
-	if message := failedLowerBoundDiagnostic(t, lexical, parsed); message != "" {
-		return message
+	lower, upper := t.facets.lower.effective, t.facets.upper.effective
+	if applyBounds(lower, nil, parsed) != nil {
+		return boundDiagnostic(t, lexical, diagnosticBoundName(minBoundPrefix, lower), lower)
 	}
-	for i := len(t.facets.upper) - 1; i >= 0; i-- {
-		bound := &t.facets.upper[i]
-		relation, ok := compareAtomic(&parsed.atom, &bound.value)
-		if !ok || !orderedFacetUpperBoundAccepts(bound.exclusive, relation) {
-			return boundDiagnostic(t, lexical, diagnosticBoundName(maxBoundPrefix, bound), bound)
-		}
+	if applyBounds(nil, upper, parsed) != nil {
+		return boundDiagnostic(t, lexical, diagnosticBoundName(maxBoundPrefix, upper), upper)
 	}
 	return ""
 }

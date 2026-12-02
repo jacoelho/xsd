@@ -54,10 +54,10 @@ func (l *EnumerationLiteral) valueKeyBytes() int {
 // number of restrictions and only in the field of that facet. The zero value
 // is an absent bound.
 type BoundLiteral struct {
-	// bound is the compiled bound in the storage a completed type keeps as
-	// its own entry of that side (compileBounds). Nothing writes it after
-	// admission, so every type completed with the literal shares it.
-	bound        *[1]boundValue
+	// bound is the compiled bound, the record a completed type keeps as the
+	// effective bound of that side (compileBounds). Nothing writes it after
+	// admission, so every type that holds it shares it.
+	bound        *boundValue
 	admission    literalAdmission
 	lexicalBytes int
 	facet        FacetMask
@@ -779,9 +779,9 @@ type facetProgram struct {
 	// Rejected: holding the group by value, which saves its allocation but
 	// makes every type of a program 32 bytes larger, the builtins included.
 	enumeration    *enumerationGroup
-	lower          []boundValue
+	lower          sideBounds
+	upper          sideBounds
 	patterns       [][]*Pattern
-	upper          []boundValue
 	raw            rawEvaluationKind
 	minLength      CardinalityFacet
 	fractionDigits CardinalityFacet
@@ -802,6 +802,59 @@ type boundValue struct {
 	value         atomicValue
 	exclusive     bool
 	timeDayOffset int8
+}
+
+// sideBounds holds the bounds a type has on one side of its range, lower or
+// upper: of each kind, inclusive and exclusive, the bound declared nearest
+// the type along its restriction chain. Each is the record of the step that
+// declared it, shared by every type that inherits it.
+type sideBounds struct {
+	// effective is the bound declared nearest the type, and the only bound a
+	// value is ordered against. Builder.AdmitBound admits a bound literal as
+	// a value of the base it restricts, or as a restatement of the base's
+	// exclusive bound of its facet, so the order being transitive puts every
+	// value within effective within each bound declared before it. That holds
+	// for xs:time too: its restriction clause orders bounds by un-wrapped
+	// time (compareDerivationBounds), but admission orders the literal as a
+	// value.
+	effective *boundValue
+	// superseded is the nearest bound of the other kind when a step before
+	// the one declaring effective declared it. Restriction derivation reads
+	// it, because a fixed facet and a restated exclusive bound name the
+	// bound of one kind (ofKind).
+	superseded *boundValue
+}
+
+// ofKind returns the inclusive or the exclusive bound of the side, or nil.
+//
+//nolint:revive // Exclusivity is the kind of bound this lookup seeks.
+func (s sideBounds) ofKind(exclusive bool) *boundValue {
+	for _, bound := range s.declared() {
+		if bound != nil && bound.exclusive == exclusive {
+			return bound
+		}
+	}
+	return nil
+}
+
+// declared returns the bounds of the side, nearest first; either may be nil.
+func (s sideBounds) declared() [2]*boundValue {
+	return [2]*boundValue{s.effective, s.superseded}
+}
+
+// restrictedBy returns the side of a type that restricts a type with side s
+// and declares own, which may be nil. The bound of own's kind that s holds is
+// dropped. own restricts it (validateDeclaredOrderedRestriction) and
+// restriction is transitive, so a later step restricts it by restricting own,
+// and a lookup by kind finds own, the nearer of the two.
+func (s sideBounds) restrictedBy(own *boundValue) sideBounds {
+	if own == nil {
+		return s
+	}
+	if s.effective != nil && s.effective.exclusive != own.exclusive {
+		return sideBounds{effective: own, superseded: s.effective}
+	}
+	return sideBounds{effective: own, superseded: s.superseded}
 }
 
 // newBoundValue returns the bound of an atomic value parsed from normalized.
@@ -890,7 +943,7 @@ func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
 }
 
 // compileFacets installs the effective facet program of t, the type being
-// completed, and returns the storage retained for entries inherited from its
+// completed, and returns the storage retained for entries copied from its
 // base.
 func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
 	declared := declaredFacets(source)
@@ -910,7 +963,7 @@ func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
 }
 
 // inheritFacets returns the effective facet program of t and the storage
-// retained for entries inherited from its base.
+// retained for entries copied from its base.
 func (p *Program) inheritFacets(t *typeDef, own facetProgram) (facetProgram, uint64, error) {
 	base, ok := p.typeDef(t.base)
 	if !ok {
@@ -944,18 +997,18 @@ func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 	}
 }
 
-// compileBounds takes the bounds of source as the own entries of a type. A
+// compileBounds takes the bounds of source as the bounds a type declares. A
 // restriction step declares at most one bound of each side
-// (invalidBoundKinds), so a side's entries are the storage of its literal.
+// (invalidBoundKinds).
 func compileBounds(source FacetSpec, own *facetProgram) {
 	for _, entry := range source.bounds() {
 		if entry.literal.bound == nil {
 			continue
 		}
 		if entry.facet&(FacetMinInclusive|FacetMinExclusive) != 0 {
-			own.lower = entry.literal.bound[:]
+			own.lower.effective = entry.literal.bound
 		} else {
-			own.upper = entry.literal.bound[:]
+			own.upper.effective = entry.literal.bound
 		}
 	}
 }
@@ -985,8 +1038,8 @@ func mergeFacetPrograms(base, own facetProgram) facetProgram {
 	out.fractionDigits = overrideCardinality(base.fractionDigits, own.fractionDigits)
 	out.present |= own.present
 	out.fixed |= own.fixed
-	out.lower = concatExact(base.lower, own.lower)
-	out.upper = concatExact(base.upper, own.upper)
+	out.lower = base.lower.restrictedBy(own.lower.effective)
+	out.upper = base.upper.restrictedBy(own.upper.effective)
 	if own.enumeration != nil {
 		out.enumeration, out.enumItemLimit, out.enumBase64 = own.enumeration, own.enumItemLimit, own.enumBase64
 	}
@@ -997,10 +1050,10 @@ func mergeFacetPrograms(base, own facetProgram) facetProgram {
 // concatExact returns the entries of base followed by those of own, the
 // entries a type adds, which the caller holds in a slice without spare
 // capacity. It allocates only when both have entries: a restriction that adds
-// nothing on a side shares its base's entries, and one whose base has none
-// keeps its own. The result has no spare capacity either, so the capacity
-// that inheritedFacetStorage charges is the capacity retained. Entries are
-// never appended into base, whose backing array other types share.
+// none shares its base's entries, and one whose base has none keeps its own.
+// The result has no spare capacity either, so the capacity that
+// inheritedFacetStorage charges is the capacity retained. Entries are never
+// appended into base, whose backing array other types share.
 func concatExact[T any](base, own []T) []T {
 	if len(own) == 0 {
 		return base
@@ -1021,22 +1074,13 @@ const (
 )
 
 // inheritedFacetStorage returns the storage that mergeFacetPrograms retains
-// for entries copied from base: base's entries on every side where own adds
-// some. Own entries are covered by the type's spec charge.
+// for entries copied from base: base's pattern groups when own adds one. Own
+// entries are covered by the type's spec charge, and an inherited bound is
+// the record its declaring type was charged for.
 func inheritedFacetStorage(base, own facetProgram) (uint64, bool) {
 	var estimate storageEstimate
-	for _, side := range []struct {
-		inherited, added int
-		weight           uint64
-	}{
-		{len(base.lower), len(own.lower), boundValueBytes},
-		{len(base.upper), len(own.upper), boundValueBytes},
-		{len(base.patterns), len(own.patterns), patternGroupHeaderBytes},
-	} {
-		//nolint:gosec // side.inherited is a slice length and never negative
-		if side.added != 0 && !estimate.addCount(uint64(side.inherited), side.weight) {
-			return 0, false
-		}
+	if len(own.patterns) != 0 && !estimate.addCount(uint64(len(base.patterns)), patternGroupHeaderBytes) {
+		return 0, false
 	}
 	return estimate.total, true
 }
