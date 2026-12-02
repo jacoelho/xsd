@@ -113,7 +113,7 @@ func TestWildcardNamespaceSyntax(t *testing.T) {
 func TestWildcardProcessContentsSyntax(t *testing.T) {
 	t.Parallel()
 
-	for value, want := range map[string]ProcessContents{"strict": processStrict, "lax": ProcessLax, "skip": ProcessSkip} {
+	for value, want := range map[string]ProcessContents{"strict": ProcessStrict, "lax": ProcessLax, "skip": ProcessSkip} {
 		got, err := parseWildcardProcessContents(value)
 		if err != nil || got != want {
 			t.Errorf("processContents %q = %d, %v, want %d", value, got, err, want)

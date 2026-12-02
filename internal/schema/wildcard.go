@@ -25,8 +25,8 @@ const (
 type ProcessContents uint8
 
 const (
-	// processStrict requires a declaration for wildcard matches.
-	processStrict ProcessContents = iota
+	// ProcessStrict requires a declaration for wildcard matches.
+	ProcessStrict ProcessContents = iota
 	// ProcessLax validates wildcard matches when a declaration is available.
 	ProcessLax
 	// ProcessSkip accepts wildcard matches without declaration validation.
@@ -116,7 +116,7 @@ func newWildcardViews(names *nameTable, wildcards []wildcardComponent) []Wildcar
 // Process reports the wildcard processContents mode.
 func (v WildcardView) Process() ProcessContents {
 	if !v.valid {
-		return processStrict
+		return ProcessStrict
 	}
 	return v.process
 }
@@ -162,7 +162,7 @@ func validateWildcard(names *nameTable, w wildcardComponent) error {
 
 func validProcessContents(process ProcessContents) bool {
 	switch process {
-	case processStrict, ProcessLax, ProcessSkip:
+	case ProcessStrict, ProcessLax, ProcessSkip:
 		return true
 	default:
 		return false

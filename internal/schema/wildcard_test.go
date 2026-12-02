@@ -39,7 +39,7 @@ func TestWildcardByID(t *testing.T) {
 	t.Parallel()
 
 	wildcards := []wildcardComponent{
-		{Mode: wildcardAny, Process: processStrict},
+		{Mode: wildcardAny, Process: ProcessStrict},
 		{Mode: wildcardList, Process: ProcessLax, Namespaces: []namespaceID{1, 2}},
 	}
 	got, ok := wildcardByID(wildcards, 1)
@@ -68,7 +68,7 @@ func TestValidateWildcard(t *testing.T) {
 	}{
 		{
 			name: "any",
-			in:   wildcardComponent{Mode: wildcardAny, Process: processStrict},
+			in:   wildcardComponent{Mode: wildcardAny, Process: ProcessStrict},
 		},
 		{
 			name: "local",
@@ -83,7 +83,7 @@ func TestValidateWildcard(t *testing.T) {
 			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:a"]},
-				Process:    processStrict,
+				Process:    ProcessStrict,
 			},
 		},
 		{
@@ -101,7 +101,7 @@ func TestValidateWildcard(t *testing.T) {
 		},
 		{
 			name:    "invalid mode",
-			in:      wildcardComponent{Mode: wildcardMode(99), Process: processStrict},
+			in:      wildcardComponent{Mode: wildcardMode(99), Process: ProcessStrict},
 			wantErr: "wildcard has invalid mode",
 		},
 		{
@@ -109,13 +109,13 @@ func TestValidateWildcard(t *testing.T) {
 			in: wildcardComponent{
 				Mode:       wildcardAny,
 				Namespaces: []namespaceID{names["urn:a"]},
-				Process:    processStrict,
+				Process:    ProcessStrict,
 			},
 			wantErr: "wildcard stores inactive namespace fields",
 		},
 		{
 			name:    "other invalid namespace",
-			in:      wildcardComponent{Mode: wildcardOther, OtherThan: namespaceID(99), Process: processStrict},
+			in:      wildcardComponent{Mode: wildcardOther, OtherThan: namespaceID(99), Process: ProcessStrict},
 			wantErr: "wildcard other namespace is invalid",
 		},
 		{
@@ -124,7 +124,7 @@ func TestValidateWildcard(t *testing.T) {
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:a"]},
 				OtherThan:  names["urn:b"],
-				Process:    processStrict,
+				Process:    ProcessStrict,
 			},
 			wantErr: "namespace list wildcard stores inactive other namespace",
 		},
@@ -133,7 +133,7 @@ func TestValidateWildcard(t *testing.T) {
 			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{namespaceID(99)},
-				Process:    processStrict,
+				Process:    ProcessStrict,
 			},
 			wantErr: "namespace list wildcard is invalid",
 		},
@@ -142,7 +142,7 @@ func TestValidateWildcard(t *testing.T) {
 			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:b"], names["urn:a"]},
-				Process:    processStrict,
+				Process:    ProcessStrict,
 			},
 			wantErr: "namespace list wildcard is invalid",
 		},
@@ -151,7 +151,7 @@ func TestValidateWildcard(t *testing.T) {
 			in: wildcardComponent{
 				Mode:       wildcardList,
 				Namespaces: []namespaceID{names["urn:a"], names["urn:a"]},
-				Process:    processStrict,
+				Process:    ProcessStrict,
 			},
 			wantErr: "namespace list wildcard is invalid",
 		},
@@ -178,10 +178,10 @@ func TestWildcardSetPredicates(t *testing.T) {
 	t.Parallel()
 
 	_, names := wildcardValidationFixture(t)
-	anyWildcard := wildcardComponent{Mode: wildcardAny, Process: processStrict}
-	otherA := wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict}
-	local := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict}
-	listAB := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"], names["urn:b"]}, Process: processStrict}
+	anyWildcard := wildcardComponent{Mode: wildcardAny, Process: ProcessStrict}
+	otherA := wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: ProcessStrict}
+	local := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: ProcessStrict}
+	listAB := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"], names["urn:b"]}, Process: ProcessStrict}
 	relation := wildcardRelationOf(t)
 	if !wildcardAllowsNamespace(anyWildcard, names["urn:a"]) {
 		t.Fatal("##any did not allow interned namespace")
@@ -214,7 +214,7 @@ func TestWildcardSetOperators(t *testing.T) {
 		t.Fatalf("NormalizeNamespaceList() = %v", normalized)
 	}
 
-	listA := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: processStrict}
+	listA := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: ProcessStrict}
 	listB := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:b"]}, Process: ProcessLax}
 	union, err := unionWildcard(listA, listB, ProcessSkip, unlimitedWildcardWork)
 	if err != nil {
@@ -223,7 +223,7 @@ func TestWildcardSetOperators(t *testing.T) {
 	if union.Mode != wildcardList || union.Process != ProcessSkip || !slices.Equal(union.Namespaces, []namespaceID{names["urn:a"], names["urn:b"]}) {
 		t.Fatalf("UnionWildcard() = %+v", union)
 	}
-	sameList := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: processStrict}
+	sameList := wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"]}, Process: ProcessStrict}
 	sameUnion, err := unionWildcard(sameList, sameList, ProcessLax, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("UnionWildcard(equal list) error = %v", err)
@@ -232,19 +232,19 @@ func TestWildcardSetOperators(t *testing.T) {
 		t.Fatalf("UnionWildcard(equal list) = %+v", sameUnion)
 	}
 
-	otherA := wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict}
-	union, err = unionWildcard(otherA, listA, processStrict, unlimitedWildcardWork)
+	otherA := wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: ProcessStrict}
+	union, err = unionWildcard(otherA, listA, ProcessStrict, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("UnionWildcard(other, negated namespace) error = %v", err)
 	}
 	if union.Mode != wildcardOther || union.OtherThan != emptyNamespaceID {
 		t.Fatalf("UnionWildcard(other, negated namespace) = %+v", union)
 	}
-	if _, unionErr := unionWildcard(otherA, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict}, processStrict, unlimitedWildcardWork); unionErr == nil {
+	if _, unionErr := unionWildcard(otherA, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: ProcessStrict}, ProcessStrict, unlimitedWildcardWork); unionErr == nil {
 		t.Fatal("unexpressible wildcard union succeeded")
 	}
 
-	intersection, err := intersectWildcard(wildcardComponent{Mode: wildcardAny, Process: processStrict}, listB, ProcessSkip, unlimitedWildcardWork)
+	intersection, err := intersectWildcard(wildcardComponent{Mode: wildcardAny, Process: ProcessStrict}, listB, ProcessSkip, unlimitedWildcardWork)
 	if err != nil {
 		t.Fatalf("IntersectWildcard(any, list) error = %v", err)
 	}
@@ -252,9 +252,9 @@ func TestWildcardSetOperators(t *testing.T) {
 		t.Fatalf("IntersectWildcard(any, list) = %+v", intersection)
 	}
 	_, err = intersectWildcard(
-		wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: processStrict},
-		wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:b"], Process: processStrict},
-		processStrict,
+		wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:a"], Process: ProcessStrict},
+		wildcardComponent{Mode: wildcardOther, OtherThan: names["urn:b"], Process: ProcessStrict},
+		ProcessStrict,
 		unlimitedWildcardWork,
 	)
 	if err == nil {

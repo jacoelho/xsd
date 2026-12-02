@@ -934,7 +934,7 @@ func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput
 		return noContentMatch()
 	}
 	switch w.Process() {
-	case processStrict:
+	case ProcessStrict:
 		return rt.matchPublishedStrictWildcard(in)
 	case ProcessSkip:
 		return skipContentMatch()

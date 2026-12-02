@@ -111,8 +111,16 @@ func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name 
 	if !w.AllowsURI(name.Namespace()) {
 		return attributeWildcardMatch{}, true
 	}
-	if w.Process() == schema.ProcessSkip {
+	var missing attributeWildcardDisposition
+	switch w.Process() {
+	case schema.ProcessSkip:
 		return attributeWildcardMatch{disposition: attributeWildcardSkip}, true
+	case schema.ProcessStrict:
+		missing = attributeWildcardStrictMissing
+	case schema.ProcessLax:
+		missing = attributeWildcardLaxMissing
+	default:
+		return attributeWildcardMatch{}, false
 	}
 	if q, known := name.QName(); known {
 		attribute, found, valid := rt.GlobalAttribute(q)
@@ -126,8 +134,5 @@ func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name 
 			}, true
 		}
 	}
-	if w.Process() == schema.ProcessLax {
-		return attributeWildcardMatch{disposition: attributeWildcardLaxMissing}, true
-	}
-	return attributeWildcardMatch{disposition: attributeWildcardStrictMissing}, true
+	return attributeWildcardMatch{disposition: missing}, true
 }

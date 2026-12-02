@@ -111,7 +111,7 @@ func parseWildcardProcessContents(process string) (ProcessContents, error) {
 	case "lax":
 		return ProcessLax, nil
 	case "strict":
-		return processStrict, nil
+		return ProcessStrict, nil
 	default:
 		return 0, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "invalid processContents", nil)
 	}

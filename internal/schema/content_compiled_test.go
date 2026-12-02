@@ -433,13 +433,13 @@ func TestNextContentWildcardProcessContents(t *testing.T) {
 	}{
 		{
 			name:        "strict missing",
-			process:     processStrict,
+			process:     ProcessStrict,
 			wantKind:    ContentMatchStrictMissing,
 			wantElement: NoElement,
 		},
 		{
 			name:        "strict missing with xsi type",
-			process:     processStrict,
+			process:     ProcessStrict,
 			xsiType:     true,
 			wantKind:    ContentMatchAssessUndeclared,
 			wantElement: NoElement,

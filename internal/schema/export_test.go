@@ -177,7 +177,6 @@ const (
 	NoAttributeUseSet         = noAttributeUseSet
 	NoContentModel            = noContentModel
 	ParticleElement           = particleElement
-	ProcessStrict             = processStrict
 	WildcardList              = wildcardList
 	WildcardOther             = wildcardOther
 )
