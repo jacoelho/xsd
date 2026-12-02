@@ -562,6 +562,30 @@ func writeXMLIndent(w io.Writer, depth int) error {
 	return nil
 }
 
+// xmlTextEscape returns the reference written for b in text, or "" when b is
+// written as it is. It has no entry for a carriage return, which is a line end
+// when literal and data when referenced: each caller decides it.
+func xmlTextEscape(b byte) string {
+	switch b {
+	case '&':
+		return xmlEscapeAmp
+	case '<':
+		return xmlEscapeLT
+	case '>':
+		return "&gt;"
+	case '\'':
+		return "&#39;"
+	case '"':
+		return "&#34;"
+	case '\n':
+		return xmlEscapeLF
+	case '\t':
+		return "&#x9;"
+	default:
+		return ""
+	}
+}
+
 func xmlAttributeEscape(b byte) string {
 	switch b {
 	case '&':

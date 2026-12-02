@@ -286,33 +286,22 @@ func writeNormalizedSource(w io.Writer, source string) error {
 	return writeString(w, source[start:])
 }
 
-//nolint:gocognit // This is the canonical XML text escape table.
+// writeEscapedTextString writes source text, in which a carriage return is a
+// line end (XML 1.0 section 2.11).
+//
+//nolint:gocognit // One scan escapes the text and folds each literal line end into one reference.
 func writeEscapedTextString(w io.Writer, source string) error {
 	start := 0
 	for i := 0; i < len(source); i++ {
-		var escape string
+		escape := xmlTextEscape(source[i])
 		end := i + 1
-		switch source[i] {
-		case '&':
-			escape = xmlEscapeAmp
-		case '<':
-			escape = xmlEscapeLT
-		case '>':
-			escape = "&gt;"
-		case '\'':
-			escape = "&#39;"
-		case '"':
-			escape = "&#34;"
-		case '\r':
+		if source[i] == '\r' {
 			escape = xmlEscapeLF
-			if i+1 < len(source) && source[i+1] == '\n' {
+			if end < len(source) && source[end] == '\n' {
 				end++
 			}
-		case '\n':
-			escape = xmlEscapeLF
-		case '\t':
-			escape = "&#x9;"
-		default:
+		}
+		if escape == "" {
 			continue
 		}
 		if err := writeString(w, source[start:i]); err != nil {
@@ -327,26 +316,16 @@ func writeEscapedTextString(w io.Writer, source string) error {
 	return writeString(w, source[start:])
 }
 
+// writeEscapedTextRune writes a character the source gave by reference, so a
+// carriage return is data and stays a reference.
 func writeEscapedTextRune(w io.Writer, value rune) error {
-	switch value {
-	case '&':
-		return writeString(w, xmlEscapeAmp)
-	case '<':
-		return writeString(w, xmlEscapeLT)
-	case '>':
-		return writeString(w, "&gt;")
-	case '\'':
-		return writeString(w, "&#39;")
-	case '"':
-		return writeString(w, "&#34;")
-	case '\r':
+	if value == '\r' {
 		return writeString(w, "&#xD;")
-	case '\n':
-		return writeString(w, xmlEscapeLF)
-	case '\t':
-		return writeString(w, "&#x9;")
 	}
 	if value < utf8.RuneSelf {
+		if escape := xmlTextEscape(byte(value)); escape != "" { //nolint:gosec // value is below utf8.RuneSelf.
+			return writeString(w, escape)
+		}
 		return writeByte(w, byte(value)) //nolint:gosec // value is below utf8.RuneSelf.
 	}
 	var buf [utf8.UTFMax]byte

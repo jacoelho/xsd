@@ -468,6 +468,52 @@ func TestFormatXMLNormalizesCRLFTextWithoutDuplicatingCR(t *testing.T) {
 	}
 }
 
+func TestFormatXMLEscapesTextCharactersWrittenLiterallyAndByReference(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want string
+		data string
+	}{
+		{name: "ampersand reference", text: "a&amp;b", want: "a&amp;b", data: "a&b"},
+		{name: "less-than reference", text: "a&lt;b", want: "a&lt;b", data: "a<b"},
+		{name: "greater-than", text: "a>b", want: "a&gt;b", data: "a>b"},
+		{name: "greater-than reference", text: "a&gt;b", want: "a&gt;b", data: "a>b"},
+		{name: "apostrophe", text: "a'b", want: "a&#39;b", data: "a'b"},
+		{name: "apostrophe reference", text: "a&apos;b", want: "a&#39;b", data: "a'b"},
+		{name: "quotation mark", text: `a"b`, want: "a&#34;b", data: `a"b`},
+		{name: "quotation mark reference", text: "a&quot;b", want: "a&#34;b", data: `a"b`},
+		{name: "tab", text: "a\tb", want: "a&#x9;b", data: "a\tb"},
+		{name: "tab reference", text: "a&#9;b", want: "a&#x9;b", data: "a\tb"},
+		{name: "line feed", text: "a\nb", want: "a&#xA;b", data: "a\nb"},
+		{name: "line feed reference", text: "a&#10;b", want: "a&#xA;b", data: "a\nb"},
+		{name: "carriage return is a line end", text: "a\rb", want: "a&#xA;b", data: "a\nb"},
+		{name: "carriage return and line feed are one line end", text: "a\r\nb", want: "a&#xA;b", data: "a\nb"},
+		{name: "carriage return reference is data", text: "a&#13;b", want: "a&#xD;b", data: "a\rb"},
+		{name: "carriage return reference before a line feed", text: "a&#13;\nb", want: "a&#xD;&#xA;b", data: "a\r\nb"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out strings.Builder
+			if err := XMLWithOptions(&out, "<root>"+tt.text+"</root>", Options{}); err != nil {
+				t.Fatalf("XMLWithOptions() error = %v", err)
+			}
+			if want := "<root>" + tt.want + "</root>"; out.String() != want {
+				t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), want)
+			}
+			var decoded struct {
+				Text string `xml:",chardata"`
+			}
+			if err := xml.Unmarshal([]byte(out.String()), &decoded); err != nil {
+				t.Fatalf("xml.Unmarshal(%q) error = %v", out.String(), err)
+			}
+			if decoded.Text != tt.data {
+				t.Fatalf("formatted text reads as %q, want %q", decoded.Text, tt.data)
+			}
+		})
+	}
+}
+
 func TestFormatXMLKeepsCDATASectionsAndNormalizesTheirLineEndings(t *testing.T) {
 	tests := []struct {
 		name    string
