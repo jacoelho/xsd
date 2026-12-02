@@ -100,6 +100,7 @@ var testsTestFiles = map[string]testsFileClass{
 	"architecture_names_test.go":        moduleWideGuard,
 	"diagnostic_code_producers_test.go": moduleWideGuard,
 	"facade_diagnostic_names_test.go":   moduleWideGuard,
+	"fuzz_smoke_inventory_test.go":      moduleWideGuard,
 	"harness_allowlist_test.go":         corpusHarness,
 	"harness_error_test.go":             corpusHarness,
 	"harness_manifest_test.go":          corpusHarness,

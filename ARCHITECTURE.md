@@ -1396,6 +1396,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/resource_limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option with its code-owned default; its session retention section states the idle-session count once, equal to the number of sessions the `idle` field of `SessionPool` can hold by its declared type, and bounds one engine's idle sessions at that count times the per-session figure, which equals `publishedSessionRetentionBytes`, the bound `internal/validate/session_retention_test.go` asserts |
 | `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
+| `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
 | `tests/diagnostic_code_producers_test.go` | Every `xsderrors.Code` constant is named by production code of a package the root facade depends on, other than `xsderrors`, type-checked for the host platform, so the public catalog holds no code that is dead or that belongs to a package the facade does not reach. It checks that a code is named, not that the naming site builds a diagnostic: a code that is only compared passes |
@@ -1476,7 +1477,8 @@ Fuzz targets live with their implementation owner: stream parsing in
 `internal/xsdregex`, document validation in `internal/validate`, URI-reference
 parsing and resolution in `internal/uriref`, and reference resolution against
 source names in `internal/source`. The `Makefile` owns the executable smoke
-inventory.
+inventory, and `tests/fuzz_smoke_inventory_test.go` fails a fuzz target that
+`make fuzz-smoke` does not run.
 
 A benchmark must be correct at any `b.N`, including one or two iterations split
 across workers: the benchmark smoke target runs every benchmark briefly, so an
