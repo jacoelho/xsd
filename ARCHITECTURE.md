@@ -820,8 +820,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   Each validated `Value` carries its own ID/IDREF projections, recorded even
   when no identity constraint asked for a value. Static metadata cannot
   replace them.
-- **QName resolution.** `ExpandedName` is both the `QNameResolver` result and
-  the QName/NOTATION payload. Compilation and document
+- **QName resolution.** `ExpandedName` is the `QNameResolver` result. A
+  QName or NOTATION atom keeps its two names (`atomName`) and not the
+  namespace ID. Compilation and document
   assessment supply resolvers under that one contract. Value revalidates the
   local name and owns the NOTATION declaration check. The namespace name is
   the resolver's: every one a resolver returns was decoded by an

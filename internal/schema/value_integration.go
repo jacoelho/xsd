@@ -52,11 +52,14 @@ func addBounded(a, b uint64) uint64 {
 }
 
 func valueStorageBound(limits Limits) uint64 {
-	// typeSpecStorage charges a fixed record estimate plus literal and
-	// pattern text, and Complete also charges inherited facet entries.
-	// Source bytes cover the text; a fixed per admitted node term covers the
-	// record and slice metadata. Checked arithmetic keeps the
-	// bound itself from becoming an accidental overflow.
+	// The builder charges a type its slot, its union member IDs, the record
+	// and text of each enumeration literal and bound, and a record for its
+	// pattern group with a reference for each pattern, whose text it does
+	// not hold; Complete charges what the spec declares and nothing for what
+	// the type inherits. Admitting an enumeration literal charges each
+	// namespace name once. Source bytes cover the text; a fixed per admitted
+	// node term covers the records and slice metadata. Checked arithmetic
+	// keeps the bound itself from becoming an accidental overflow.
 	const perNode = uint64(1024)
 	nodes := nonNegativeLimit(limits.MaxSchemaInstantiatedNodes)
 	sourceBytes := uint64(max(0, limits.MaxSchemaTotalBytes))

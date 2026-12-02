@@ -22,8 +22,9 @@ var ErrLimit = errors.New("value program limit exceeded")
 // handling still classifies it.
 var ErrPatternLimit = fmt.Errorf("pattern match work limit exceeded: %w", ErrLimit)
 
-// ErrStorageLimit reports that the retained storage of completed types
-// exceeded BuilderOptions.MaxStorageBytes. It wraps ErrLimit.
+// ErrStorageLimit reports that what a Builder retains, which is its types and
+// the namespace names of the enumeration literals it admitted, exceeded
+// BuilderOptions.MaxStorageBytes. It wraps ErrLimit.
 var ErrStorageLimit = fmt.Errorf("value program storage limit exceeded: %w", ErrLimit)
 
 // ErrDepthLimit reports that the dependency depth of a type reached

@@ -170,8 +170,8 @@ const (
 func (n primitiveValueNeed) has(want primitiveValueNeed) bool { return n&want != 0 }
 
 // ExpandedName is the namespace URI and local-name pair returned by QName
-// resolution. It is also the value-space payload retained for QName and
-// NOTATION atoms.
+// resolution. A QName or NOTATION value keeps the two names and not
+// NamespaceID.
 type ExpandedName struct {
 	Namespace string
 	Local     string
