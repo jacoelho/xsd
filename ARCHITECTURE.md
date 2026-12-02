@@ -92,7 +92,7 @@ The principal state machines are deliberately linear or owner-local:
 | Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most the idle sessions `SessionPool` holds, each within the session retention policy; concurrent calls never wait; a panic drops the checked-out session, because resetting and publishing it would put a defer on every pooled call, and the next call allocates a session instead; a zero or nil `Engine` fails with `validation.session` after normalization |
 | Validation session | idle -> guarded document -> semantic or syntax-only processing -> reset -> idle | Overlap, and a zero or nil `Session`, fail with `validation.session` before input; every exit, a panic of the caller's reader included, resets the session before releasing the guard. The reset rebuilds document state from literals, so the session validates the next document whatever ended the last one |
 | Element start | reader frame admitted -> parent content advanced, start assessed -> on the XML stack -> identity and attributes assessed | A failure ends the document and nothing is restored: the session is reset before it validates again. Semantic stop keeps the element on the XML stack to finish parsing |
-| Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure |
+| Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure. The schema loader opens a source only in `acquireSource`, which ends the input on every exit, a panic of the source's reader or closer included, so an opened source is closed exactly once |
 | XML stream | reset -> borrowed token -> advance/invalidate -> EOF/error -> detach | Borrowed bytes never survive advance; only token-boundary EOF is success. A document error from `Reader.Next`, `Reader.Start` or `Reader.MatchEnd` ends the input through one transition: the failed reader answers `Reader.ErrorPos` and `Reader.DiagnosticPos`, holds no token and no namespace binding, and rejects every further token transition as misuse until `Reader.Reset` or `Reader.Detach` |
 | Namespace frame | admitted by `Reader.Start` -> matched end -> popped | The opaque top-frame capability is the sole pop authority; a consumer that rejects an element ends the document instead of removing its frame |
 | Schema publication | mutable build -> validate -> consume/seal | Validation preserves build data; work stays charged; successful consumption is the only commit |
@@ -1683,8 +1683,14 @@ graph preserves these ownership rules:
 - Returning on the first parse failure was rejected for streamed acquisition
   because it hides later read, close, and limit failures that take precedence;
   `Input.Finish` drains and cleans up. `Input.Discard` closes without
-  draining only where a limit has already ended the load and neither content
-  nor read failures matter (the document over `MaxSchemaSources`).
+  draining only where neither content nor read failures matter: a limit has
+  already ended the load (the document over `MaxSchemaSources`), or a panic
+  of the source's reader is unwinding the loader.
+- Leaving a source whose reader panics unclosed was rejected: compilation
+  owns a reader it opened, and a caller that recovers the panic would keep
+  the reader's file or lock until a finalizer runs, if it has one. The price
+  is that a closer which panics during that unwinding replaces the reader's
+  panic value.
 - Interleaving resolution, graph validation, and component compilation was
   rejected because partially known namespaces made ownership and failure state
   ambiguous. The loaded-graph-to-plan boundary is the only route into indexing.

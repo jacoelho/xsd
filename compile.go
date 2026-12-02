@@ -79,6 +79,8 @@ type CompileOptions struct {
 }
 
 // Compile compiles schema sources into a concurrently reusable validation engine.
+// It closes every reader an [Open] source returns to it, whether it returns or
+// a panic of that reader ends it.
 func Compile(sources ...SchemaSource) (*Engine, error) {
 	return CompileWithOptions(CompileOptions{}, sources...)
 }

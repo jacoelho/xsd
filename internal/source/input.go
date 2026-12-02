@@ -22,10 +22,11 @@ var errInputLimit = errors.New("schema input exceeds its byte bound")
 // Input is one bounded, forward-only view of a schema source. It retains
 // reader state and digest state, never the source bytes. The owner must use
 // the pointer linearly and must not copy or use it concurrently. The owner
-// ends the input with exactly one of Finish or Discard. Discard is only for an
-// input whose content and read failures are irrelevant because a limit has
-// already ended the load; it is not a way around the Finish precedence rule
-// for parse failures.
+// ends the input with Finish or Discard on every exit; the first of them
+// closes the source and a later Discard does nothing. Discard is only for an
+// input whose content and read failures are irrelevant, because a limit has
+// already ended the load or a panic is unwinding the owner; it is not a way
+// around the Finish precedence rule for parse failures.
 type Input struct {
 	stream       io.ReadCloser
 	digest       hash.Hash
@@ -171,10 +172,9 @@ func (in *Input) Discard() error {
 	return closeErr
 }
 
-// seal is the only transition to inputFinished: it detaches the source and
-// freezes the result, including any close failure.
+// seal is the only transition to inputFinished: it releases the in-memory
+// source and freezes the result, including any close failure.
 func (in *Input) seal(closeErr error) ReadResult {
-	in.stream = nil
 	if in.hasStaticDigest {
 		in.staticReader.Reset(nil)
 	}
@@ -197,11 +197,16 @@ func (in *Input) drain() {
 	}
 }
 
+// closeSource detaches the stream before closing it, so a closer that panics
+// is not closed again by the Discard of an owner that ends the input on its
+// way out.
 func (in *Input) closeSource() error {
-	if in.stream == nil {
+	stream := in.stream
+	if stream == nil {
 		return nil
 	}
-	return in.stream.Close()
+	in.stream = nil
+	return stream.Close()
 }
 
 func (in *Input) bound(p []byte) []byte {

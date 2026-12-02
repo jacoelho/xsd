@@ -374,28 +374,19 @@ func (l *schemaSetLoader) read(request schemaSourceRequest, queue *[]schemaRefer
 // close, read and byte-limit failures take precedence over an early XML syntax
 // error.
 func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string) (*schemaDocument, schemaContent, error) {
-	src := request.source
-	remaining := l.limits.MaxSchemaTotalBytes - l.totalBytes
-	readLimit := min(l.limits.MaxSchemaSourceBytes, remaining)
-	input, result := src.OpenInput(readLimit)
 	var doc *schemaDocument
 	var parseErr error
-	if input != nil && len(l.byKey) >= l.limits.MaxSchemaSources {
-		// Not-found is known only after the open, so an unavailable target is
-		// never counted. The over-limit document is closed unread.
-		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil))
-		if closeErr := input.Discard(); closeErr != nil {
-			limitErr = errors.Join(limitErr, closeErr)
+	result, missing, err := l.acquireSource(request, func(input *source.Input) error {
+		if len(l.byKey) >= l.limits.MaxSchemaSources {
+			// Not-found is known only after the open, so an unavailable target is
+			// never counted. The over-limit document is closed unread.
+			return request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil))
 		}
-		return nil, schemaContent{}, limitErr
-	}
-	if input != nil {
 		parseLimits := l.limits
 		parseLimits.MaxSchemaInstantiatedNodes -= l.parsedNodes
-		doc, parseErr = parseSchemaDocument(src.Name(), key, input, parseLimits, &l.parser, l.patterns)
-		result = input.Finish()
-	}
-	missing, err := l.admitSourceResult(request, result, readLimit, remaining)
+		doc, parseErr = parseSchemaDocument(request.source.Name(), key, input, parseLimits, &l.parser, l.patterns)
+		return nil
+	})
 	if err != nil || missing {
 		return nil, schemaContent{}, err
 	}
@@ -403,6 +394,29 @@ func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string
 		return nil, schemaContent{}, parseErr
 	}
 	return doc, schemaContent{bytes: result.Bytes, digest: result.Digest}, nil
+}
+
+// acquireSource is the loader's only opening of a source. It opens the source
+// of request under the bytes the load may still read, gives the input to read,
+// finishes it and admits the result, which reports whether a referenced source
+// is missing. An error of read abandons the source unread, joined with its
+// close error. The input is ended on every exit, a panic of the source's
+// reader included, so an opened source is closed once whatever ends the read.
+func (l *schemaSetLoader) acquireSource(request schemaSourceRequest, read func(*source.Input) error) (result source.ReadResult, missing bool, err error) {
+	remaining := l.limits.MaxSchemaTotalBytes - l.totalBytes
+	readLimit := min(l.limits.MaxSchemaSourceBytes, remaining)
+	input, result := request.source.OpenInput(readLimit)
+	if input != nil {
+		// Discard closes nothing after Finish, so it reports a close error
+		// only for a source that an error of read or a panic left unfinished.
+		defer func() { err = withAcquireCause(err, input.Discard()) }()
+		if err = read(input); err != nil {
+			return source.ReadResult{}, false, err
+		}
+		result = input.Finish()
+	}
+	missing, err = l.admitSourceResult(request, result, readLimit, remaining)
+	return result, missing, err
 }
 
 // admitSourceResult charges an acquisition against MaxSchemaTotalBytes and
@@ -513,15 +527,9 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 	if src.ContentFixedByName() && loaded.fileRead {
 		return false, nil
 	}
-	remaining := l.limits.MaxSchemaTotalBytes - l.totalBytes
-	readLimit := min(l.limits.MaxSchemaSourceBytes, remaining)
-	input, result := src.OpenInput(readLimit)
-	if input != nil {
-		result = input.Finish()
-	}
 	// A missing optional representation can use the already compiled document.
 	// Its resolver context still participates in descendant resolution.
-	useCached, err := l.admitSourceResult(request, result, readLimit, remaining)
+	result, useCached, err := l.acquireSource(request, func(*source.Input) error { return nil })
 	if err != nil {
 		return false, err
 	}

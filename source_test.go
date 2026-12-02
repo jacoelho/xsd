@@ -93,6 +93,32 @@ func TestOpenOwnsReadersReturnedWithoutError(t *testing.T) {
 	})
 }
 
+func TestOpenClosesAReaderThatPanics(t *testing.T) {
+	t.Parallel()
+
+	const raised = "reader panic"
+	reads := 0
+	reader := &trackingSchemaReadCloser{Reader: countingReader{read: func(p []byte) (int, error) {
+		reads++
+		if reads > 1 {
+			panic(raised)
+		}
+		return copy(p, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`), nil
+	}}}
+	func() {
+		defer func() {
+			if got := recover(); got != raised {
+				t.Errorf("recovered %v, want the reader's panic %q", got, raised)
+			}
+		}()
+		_, err := xsd.Compile(xsd.Open("schema.xsd", func() (io.ReadCloser, error) { return reader, nil }))
+		t.Errorf("Compile() returned %v, want the reader's panic", err)
+	}()
+	if reader.closes != 1 {
+		t.Fatalf("closes = %d, want 1", reader.closes)
+	}
+}
+
 // Each WithResolver call is its own resolution context: a shared descendant
 // compiles once but is resolved again by every context that reaches it, while
 // reusing one WithResolver result keeps one context.
@@ -311,10 +337,12 @@ type trackingSchemaReadCloser struct {
 	io.Reader
 
 	closeErr error
+	closes   int
 	closed   bool
 }
 
 func (r *trackingSchemaReadCloser) Close() error {
+	r.closes++
 	r.closed = true
 	return r.closeErr
 }

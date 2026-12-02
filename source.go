@@ -61,9 +61,11 @@ func Bytes(name string, data []byte) SchemaSource {
 // error, compilation ignores the reader without closing it; open must release
 // any resource it acquired before returning an error. Compilation reports the
 // error, except that for an include/import target an error matching only
-// [os.ErrNotExist] marks the location unavailable. Otherwise compilation owns and closes the returned reader and reports
-// close errors; a nil reader is reported as a schema read error. The caller
-// must not reuse a reader returned without an error.
+// [os.ErrNotExist] marks the location unavailable. Otherwise compilation owns
+// the returned reader, closes it exactly once on every exit, a panic of the
+// reader included, and reports close errors; a nil reader is reported as a
+// schema read error. The caller must not reuse a reader returned without an
+// error.
 func Open(name string, open func() (io.ReadCloser, error)) SchemaSource {
 	return SchemaSource{src: source.Opener(name, open)}
 }
