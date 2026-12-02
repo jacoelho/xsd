@@ -4,6 +4,7 @@ import (
 	"errors"
 	"go/ast"
 	"go/build"
+	"go/constant"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -14,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const xsderrorsImport = module + "/xsderrors"
@@ -37,6 +40,66 @@ func TestInternalInvariantMessagesCarryNoErrorText(t *testing.T) {
 		for _, violation := range internalInvariantErrorTextViolations(t, fset, imp, root, dir) {
 			t.Errorf("%s: InternalInvariant message carries an error's text; pass the error as the cause", violation)
 		}
+	}
+}
+
+// TestInternalInvariantIsTheOnlySpellingOfAnInternalInvariant fails when a
+// package other than xsderrors passes the constant
+// xsderrors.CodeInternalInvariant to a call. xsderrors.New accepts that code,
+// and the guards that read internal invariants find them by the name
+// xsderrors.InternalInvariant.
+func TestInternalInvariantIsTheOnlySpellingOfAnInternalInvariant(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	fset := token.NewFileSet()
+	imp := importer.ForCompiler(fset, "source", nil)
+	for _, dir := range internalInvariantCallerDirs(t, root) {
+		info, files := checkInvariantCallerPackage(t, fset, imp, root, dir)
+		for _, violation := range invariantCodeArguments(fset, info, files) {
+			t.Errorf("%s: call passes xsderrors.CodeInternalInvariant; build the diagnostic with xsderrors.InternalInvariant", violation)
+		}
+	}
+}
+
+func TestInternalInvariantSpellingLintFixtures(t *testing.T) {
+	t.Parallel()
+	const header = `package fixture
+
+import "github.com/jacoelho/xsd/xsderrors"
+
+func wrap(code xsderrors.Code, m string) error { return xsderrors.New(code, m, nil) }
+
+`
+	tests := []struct {
+		name string
+		body string
+		bad  bool
+	}{
+		{"InternalInvariant", `func f() error { return xsderrors.InternalInvariant("broken", nil) }`, false},
+		{"New with another code", `func f() error { return xsderrors.New(xsderrors.CodeSchemaRead, "read", nil) }`, false},
+		{"comparison", `func f(code xsderrors.Code) bool { return code == xsderrors.CodeInternalInvariant }`, false},
+		{"New with the invariant code", `func f() error { return xsderrors.New(xsderrors.CodeInternalInvariant, "broken", nil) }`, true},
+		{"New with the invariant code as a literal", `func f() error { return xsderrors.New("internal.invariant", "broken", nil) }`, true},
+		{"wrapper given the invariant code", `func f() error { return wrap(xsderrors.CodeInternalInvariant, "broken") }`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, "fixture.go", header+tt.body, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			info := newInvariantLintInfo()
+			conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+			if _, err := conf.Check("fixture", fset, []*ast.File{file}, info); err != nil {
+				t.Fatal(err)
+			}
+			got := invariantCodeArguments(fset, info, []*ast.File{file})
+			if tt.bad != (len(got) > 0) {
+				t.Fatalf("violations = %v, want bad = %v", got, tt.bad)
+			}
+		})
 	}
 }
 
@@ -143,6 +206,12 @@ func importsOrIs(file *ast.File, importPath string) bool {
 
 func internalInvariantErrorTextViolations(t *testing.T, fset *token.FileSet, imp types.Importer, root, dir string) []string {
 	t.Helper()
+	info, files := checkInvariantCallerPackage(t, fset, imp, root, dir)
+	return invariantLintFiles(fset, info, files)
+}
+
+func checkInvariantCallerPackage(t *testing.T, fset *token.FileSet, imp types.Importer, root, dir string) (*types.Info, []*ast.File) {
+	t.Helper()
 	pkg, err := build.ImportDir(dir, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +234,40 @@ func internalInvariantErrorTextViolations(t *testing.T, fset *token.FileSet, imp
 	if _, err := conf.Check(importPath, fset, files, info); err != nil {
 		t.Fatalf("type-check %s: %v", importPath, err)
 	}
-	return invariantLintFiles(fset, info, files)
+	return info, files
+}
+
+// invariantCodeArguments returns the call arguments, outside xsderrors, whose
+// constant value is xsderrors.CodeInternalInvariant.
+func invariantCodeArguments(fset *token.FileSet, info *types.Info, files []*ast.File) []string {
+	var violations []string
+	for _, file := range files {
+		if file.Name.Name == path.Base(xsderrorsImport) {
+			continue
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			for _, arg := range call.Args {
+				tv := info.Types[arg]
+				if tv.Value == nil || tv.Value.Kind() != constant.String || !isXSDErrorsCode(tv.Type) {
+					continue
+				}
+				if xsderrors.Code(constant.StringVal(tv.Value)) == xsderrors.CodeInternalInvariant {
+					violations = append(violations, fset.Position(arg.Pos()).String())
+				}
+			}
+			return true
+		})
+	}
+	return violations
+}
+
+func isXSDErrorsCode(t types.Type) bool {
+	named, ok := types.Unalias(t).(*types.Named)
+	return ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == xsderrorsImport && named.Obj().Name() == "Code"
 }
 
 func newInvariantLintInfo() *types.Info {

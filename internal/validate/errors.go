@@ -55,7 +55,7 @@ const (
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
-	return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, xsderrors.Validation(code, msg, nil))
+	return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, xsderrors.New(code, msg, nil))
 }
 
 // unlocated reports whether err is directly a non-internal diagnostic with
@@ -291,7 +291,7 @@ func simpleValueError(ctx startContext, code xsderrors.Code, message string, err
 }
 
 func optionError(msg string) error {
-	return xsderrors.Validation(xsderrors.CodeValidationOption, msg, nil)
+	return xsderrors.New(xsderrors.CodeValidationOption, msg, nil)
 }
 
 func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {

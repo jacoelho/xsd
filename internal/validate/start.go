@@ -136,7 +136,7 @@ func validateXSITypeOverride(
 ) error {
 	derivation, derived := rt.TypeDerivation(input.override, input.declared, scratch)
 	if !derived {
-		return xsderrors.Validation(xsderrors.CodeValidationType, xsiTypeDerivationMessage(rt, input.override, input.declared), nil)
+		return xsderrors.New(xsderrors.CodeValidationType, xsiTypeDerivationMessage(rt, input.override, input.declared), nil)
 	}
 	if !input.declaration.present || input.override == input.declared {
 		return nil
@@ -151,10 +151,10 @@ func validateXSITypeOverride(
 			continue
 		}
 		if input.declaration.block&method.mask != 0 {
-			return xsderrors.Validation(xsderrors.CodeValidationType, xsiTypeBlockedByDeclarationMessage(rt, input.override, method.name), nil)
+			return xsderrors.New(xsderrors.CodeValidationType, xsiTypeBlockedByDeclarationMessage(rt, input.override, method.name), nil)
 		}
 		if input.declaredBlock&method.mask != 0 {
-			return xsderrors.Validation(xsderrors.CodeValidationType, xsiTypeBlockedByTypeMessage(rt, input.override, input.declared, method.name), nil)
+			return xsderrors.New(xsderrors.CodeValidationType, xsiTypeBlockedByTypeMessage(rt, input.override, input.declared, method.name), nil)
 		}
 	}
 	return nil
@@ -167,14 +167,14 @@ func resolveXSIType(
 ) (schema.TypeID, error) {
 	name, ok := resolve(lexical)
 	if !ok {
-		return schema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(lexical), nil)
+		return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(lexical), nil)
 	}
 	if q, knownName := rt.LookupQName(name.Namespace, name.Local); knownName {
 		if typ, ok := rt.GlobalType(q); ok {
 			return typ, nil
 		}
 	}
-	return schema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
+	return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
 }
 
 type xsiStartAttributeFlags struct {

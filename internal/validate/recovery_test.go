@@ -15,7 +15,7 @@ func TestAssessmentFailure(t *testing.T) {
 	t.Parallel()
 
 	validation := func(code xsderrors.Code, cause error) error {
-		return xsderrors.WithLocation("/root", 1, 2, xsderrors.Validation(code, "diagnostic", cause))
+		return xsderrors.WithLocation("/root", 1, 2, xsderrors.New(code, "diagnostic", cause))
 	}
 	tests := []struct {
 		name string

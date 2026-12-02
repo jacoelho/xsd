@@ -130,7 +130,7 @@ func (s *substitutionCompilation) cycleError(member ElementID) error {
 		return err
 	}
 	name := s.elements[cycle].Name
-	return s.compiler.atGlobalElement(name, xsderrors.Schema(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
+	return s.compiler.atGlobalElement(name, xsderrors.New(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
 }
 
 // atGlobalElement locates diagnostic at the declaration of the global element
@@ -171,7 +171,7 @@ func (s *substitutionCompilation) finalizeElementConstraint(pending pendingEleme
 
 func (c *compiler) substitutionTableError(err error, elements []elementDecl) error {
 	if limitErr, ok := errors.AsType[substitutionClosureLimitError](err); ok {
-		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds MaxSubstitutionClosureEntries ("+strconv.Itoa(limitErr.Limit)+")", nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds MaxSubstitutionClosureEntries ("+strconv.Itoa(limitErr.Limit)+")", nil)
 	}
 	if membership, ok := errors.AsType[substitutionMembershipError](err); ok &&
 		validElementID(membership.Member, len(elements)) && validElementID(membership.Head, len(elements)) {

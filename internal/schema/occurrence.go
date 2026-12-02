@@ -126,9 +126,9 @@ func (s occurrenceScope) admitsMax(maximum maxOccursValue) bool {
 // checks within the inlining budget.
 func (s occurrenceScope) rangeError() error {
 	if s == occurrenceScopeAllGroup {
-		return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
+		return xsderrors.New(xsderrors.CodeSchemaOccurrence, allGroupOccurrenceMessage, nil)
 	}
-	return xsderrors.Schema(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
+	return xsderrors.New(xsderrors.CodeSchemaOccurrence, allMemberOccurrenceMessage, nil)
 }
 
 // deferred reports whether the start tag leaves its occurrence to
@@ -174,16 +174,16 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 		maximum = a.max
 	}
 	if !maximum.unbounded && maximum.count.less(minimum) {
-		return occurrence{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "maxOccurs is less than minOccurs", nil)
+		return occurrence{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "maxOccurs is less than minOccurs", nil)
 	}
 	if minimum.value > maxUint32Value {
-		return occurrence{}, xsderrors.Schema(xsderrors.CodeSchemaLimit, "minOccurs exceeds uint32 limit", nil)
+		return occurrence{}, xsderrors.New(xsderrors.CodeSchemaLimit, "minOccurs exceeds uint32 limit", nil)
 	}
 	if maximum.unbounded {
 		return occurrence{Min: uint32(minimum.value), Unbounded: true}, nil // #nosec G115 -- checked against the uint32 cap above.
 	}
 	if maxOccursLimitExceeded(maximum.count.value, a.limit) {
-		return occurrence{}, xsderrors.Schema(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
+		return occurrence{}, xsderrors.New(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
 	}
 	return occurrence{Min: uint32(minimum.value), Max: uint32(maximum.count.value)}, nil // #nosec G115 -- checked against the uint32 caps above.
 }
@@ -192,7 +192,7 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 func parseMinOccursLexical(value string) (occurrenceCount, error) {
 	count, err := parseOccurrenceCount(lex.TrimXMLWhitespaceString(value))
 	if err != nil {
-		return occurrenceCount{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "invalid minOccurs "+diagnostictext.Quote(value), nil)
+		return occurrenceCount{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid minOccurs "+diagnostictext.Quote(value), nil)
 	}
 	return count, nil
 }
@@ -246,7 +246,7 @@ func parseMaxOccursLexical(value string) (maxOccursValue, error) {
 	}
 	count, err := parseOccurrenceCount(trimmed)
 	if err != nil {
-		return maxOccursValue{}, xsderrors.Schema(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
+		return maxOccursValue{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
 	}
 	return maxOccursValue{count: count}, nil
 }

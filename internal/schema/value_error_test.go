@@ -13,8 +13,8 @@ import (
 func TestSchemaValueError(t *testing.T) {
 	t.Parallel()
 
-	unsupported := xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil)
-	located := xsderrors.WithLocation("constraint.xsd", 7, 11, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content work exhausted", nil))
+	unsupported := xsderrors.New(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil)
+	located := xsderrors.WithLocation("constraint.xsd", 7, 11, xsderrors.New(xsderrors.CodeSchemaLimit, "content work exhausted", nil))
 	wrappedUnsupported := fmt.Errorf("mixed content constraint: %w", unsupported)
 
 	tests := []struct {
@@ -76,7 +76,7 @@ func TestCompileRuleErrorReportsBuildDefectsAsInternalInvariants(t *testing.T) {
 
 	defect := newBuildDefect("attribute wildcard restriction references invalid wildcard")
 	metadata := fmt.Errorf("type 9: %w", value.ErrMetadata)
-	located := xsderrors.WithLocation("a.xsd", 3, 4, xsderrors.Schema(xsderrors.CodeSchemaReference, "missing type", nil))
+	located := xsderrors.WithLocation("a.xsd", 3, 4, xsderrors.New(xsderrors.CodeSchemaReference, "missing type", nil))
 	tests := []struct {
 		name        string
 		subject     string

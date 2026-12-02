@@ -28,21 +28,21 @@ func streamError(reader *xmlstream.Reader, err error, document pathSource, limit
 		if !known {
 			return xsderrors.InternalInvariant("unknown xmlstream limit", err)
 		}
-		return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationLimit, option+"="+strconv.FormatInt(configured, 10)+" exceeded", err))
+		return xsderrors.WithLocation(path, line, col, xsderrors.New(xsderrors.CodeValidationLimit, option+"="+strconv.FormatInt(configured, 10)+" exceeded", err))
 	}
 	if feature, ok := xmlstream.UnsupportedFeatureOf(err); ok {
 		return xsderrors.WithLocation(path, line, col, unsupportedInstanceFeature(feature, err))
 	}
 	if xmlstream.IsInputFailure(err) {
 		if errors.Is(err, xmlstream.ErrXMLInputNilReader) {
-			return xsderrors.Validation(xsderrors.CodeValidationRead, msgReaderNil, nil)
+			return xsderrors.New(xsderrors.CodeValidationRead, msgReaderNil, nil)
 		}
-		return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationRead, "read instance document", err))
+		return xsderrors.WithLocation(path, line, col, xsderrors.New(xsderrors.CodeValidationRead, "read instance document", err))
 	}
 	if failure, ok := xmlstream.DocumentFailureOf(err); ok {
 		return xsderrors.WithLocation(path, line, col, documentFailureDiagnostic(failure, err))
 	}
-	return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationXML, "", err))
+	return xsderrors.WithLocation(path, line, col, xsderrors.New(xsderrors.CodeValidationXML, "", err))
 }
 
 // documentFailureDiagnostic returns the diagnostic of a document-structure
@@ -51,17 +51,17 @@ func streamError(reader *xmlstream.Reader, err error, document pathSource, limit
 func documentFailureDiagnostic(failure xmlstream.DocumentFailure, err error) error {
 	switch failure {
 	case xmlstream.DocumentTextOutsideRoot:
-		return xsderrors.Validation(xsderrors.CodeValidationXML, msgTextOutsideRoot, err)
+		return xsderrors.New(xsderrors.CodeValidationXML, msgTextOutsideRoot, err)
 	case xmlstream.DocumentCDATAOutsideRoot:
-		return xsderrors.Validation(xsderrors.CodeValidationXML, msgCDATAOutsideRoot, err)
+		return xsderrors.New(xsderrors.CodeValidationXML, msgCDATAOutsideRoot, err)
 	case xmlstream.DocumentReferenceOutsideRoot:
-		return xsderrors.Validation(xsderrors.CodeValidationXML, msgReferenceOutsideRoot, err)
+		return xsderrors.New(xsderrors.CodeValidationXML, msgReferenceOutsideRoot, err)
 	case xmlstream.DocumentMultipleRoots:
-		return xsderrors.Validation(xsderrors.CodeValidationXML, msgMultipleRoots, nil)
+		return xsderrors.New(xsderrors.CodeValidationXML, msgMultipleRoots, nil)
 	case xmlstream.DocumentNoRoot:
-		return xsderrors.Validation(xsderrors.CodeValidationXML, msgNoRoot, nil)
+		return xsderrors.New(xsderrors.CodeValidationXML, msgNoRoot, nil)
 	case xmlstream.DocumentUnclosedElements:
-		return xsderrors.Validation(xsderrors.CodeValidationXML, msgUnclosedElement, nil)
+		return xsderrors.New(xsderrors.CodeValidationXML, msgUnclosedElement, nil)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream document failure", err)
 }
@@ -69,13 +69,13 @@ func documentFailureDiagnostic(failure xmlstream.DocumentFailure, err error) err
 func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error) error {
 	switch feature {
 	case xmlstream.UnsupportedDTD:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedDTD, "", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedDTD, "", err)
 	case xmlstream.UnsupportedNonUTF8:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedNonUTF8, msgInstanceUTF8, err)
+		return xsderrors.New(xsderrors.CodeUnsupportedNonUTF8, msgInstanceUTF8, err)
 	case xmlstream.UnsupportedXMLVersion:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
+		return xsderrors.New(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
 	case xmlstream.UnsupportedEntityReference:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedExternal, msgExternalEntity, err)
+		return xsderrors.New(xsderrors.CodeUnsupportedExternal, msgExternalEntity, err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
 }

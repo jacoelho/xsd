@@ -316,5 +316,5 @@ func (in *Input) digestSum() [sha256.Size]byte {
 }
 
 func invalidInputError() error {
-	return xsderrors.Schema(xsderrors.CodeSchemaRead, "schema input is invalid", nil)
+	return xsderrors.New(xsderrors.CodeSchemaRead, "schema input is invalid", nil)
 }

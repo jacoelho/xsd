@@ -2,10 +2,13 @@ package schema_test
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"sort"
 	"testing"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const (
@@ -20,6 +23,11 @@ const (
 // local variable whose every assignment is itself allowlisted. A function
 // parameter that feeds a message makes the function a sink, so its callers are
 // checked instead.
+//
+// A schema diagnostic is an xsderrors.New call unless its code is a constant
+// the catalog files under another category. A code parameter is read at the
+// function's callers, and only the messages built under that parameter depend
+// on it.
 //
 // The lint has known gaps: it follows only direct data flow, trusts
 // error.Error() and the allowlisted label renderers, and cannot see messages
@@ -57,7 +65,7 @@ type node struct{ name string; items []string }
 func (n node) label() string { return "" }
 
 func schemaParseAt(line, col int, code xsderrors.Code, msg string, cause error) error {
-	return xsderrors.Schema(code, msg, cause)
+	return xsderrors.New(code, msg, cause)
 }
 
 func formatName(s string) string { return diagnostictext.Quote(s) }
@@ -68,29 +76,47 @@ func formatName(s string) string { return diagnostictext.Quote(s) }
 		body string
 		bad  bool
 	}{
-		{"constant", `func f() error { return xsderrors.Schema("c", "fixed" + "text", nil) }`, false},
-		{"quoted", `func f(raw string) error { return xsderrors.Schema("c", "bad "+diagnostictext.Quote(raw), nil) }`, false},
-		{"int", `func f(n int) error { return xsderrors.Schema("c", "bad "+strconv.Itoa(n), nil) }`, false},
-		{"error text", `func f(err error) error { return xsderrors.Schema("c", err.Error(), nil) }`, false},
-		{"label method", `func f(n node) error { return xsderrors.Schema("c", "bad "+n.label(), nil) }`, false},
-		{"allowlisted local", `func f(raw string) error { l := formatName(raw); return xsderrors.Schema("c", "bad "+l, nil) }`, false},
-		{"allowlisted sprintf", `func f(raw string, n int) error { return xsderrors.Schema("c", fmt.Sprintf("bad %s %d", diagnostictext.Quote(raw), n), nil) }`, false},
-		{"parse sink quoted", `func f(raw string) error { return schemaParseAt(1, 1, "c", "bad "+diagnostictext.Quote(raw), nil) }`, false},
-		{"wrapper caller quoted", `func wrap(m string) error { return xsderrors.Schema("c", m, nil) }
+		{"constant", `func f() error { return xsderrors.New("schema.xml", "fixed" + "text", nil) }`, false},
+		{"quoted", `func f(raw string) error { return xsderrors.New("schema.xml", "bad "+diagnostictext.Quote(raw), nil) }`, false},
+		{"int", `func f(n int) error { return xsderrors.New("schema.xml", "bad "+strconv.Itoa(n), nil) }`, false},
+		{"error text", `func f(err error) error { return xsderrors.New("schema.xml", err.Error(), nil) }`, false},
+		{"label method", `func f(n node) error { return xsderrors.New("schema.xml", "bad "+n.label(), nil) }`, false},
+		{"allowlisted local", `func f(raw string) error { l := formatName(raw); return xsderrors.New("schema.xml", "bad "+l, nil) }`, false},
+		{"allowlisted sprintf", `func f(raw string, n int) error { return xsderrors.New("schema.xml", fmt.Sprintf("bad %s %d", diagnostictext.Quote(raw), n), nil) }`, false},
+		{"parse sink quoted", `func f(raw string) error { return schemaParseAt(1, 1, "schema.xml", "bad "+diagnostictext.Quote(raw), nil) }`, false},
+		{"wrapper caller quoted", `func wrap(m string) error { return xsderrors.New("schema.xml", m, nil) }
 func f(raw string) error { return wrap(diagnostictext.Quote(raw)) }`, false},
-		{"raw identifier", `func f(id string) error { return xsderrors.Schema("c", "a"+id, nil) }
+		{"raw identifier", `func f(id string) error { return xsderrors.New("schema.xml", "a"+id, nil) }
 func g(n node) error { return f(n.name) }`, true},
-		{"raw field", `func f(n node) error { return xsderrors.Schema("c", "a"+n.name, nil) }`, true},
-		{"raw sprintf", `func f(n node) error { return xsderrors.Schema("c", fmt.Sprintf("bad %s", n.name), nil) }`, true},
+		{"raw field", `func f(n node) error { return xsderrors.New("schema.xml", "a"+n.name, nil) }`, true},
+		{"raw sprintf", `func f(n node) error { return xsderrors.New("schema.xml", fmt.Sprintf("bad %s", n.name), nil) }`, true},
 		{"raw errorf", `func f(n node) error { return fmt.Errorf("bad %s", n.name) }`, true},
-		{"variable built", `func f(n node) error { msg := "bad " + n.name; return xsderrors.Schema("c", msg, nil) }`, true},
-		{"reassigned local", `func f(n node) error { l := formatName(n.name); l += n.name; return xsderrors.Schema("c", l, nil) }`, true},
-		{"trim bypass", `func f(n node) error { return xsderrors.Schema("c", "bad "+strings.TrimSpace(n.name), nil) }`, true},
-		{"conversion bypass", `func f(b []byte) error { return xsderrors.Schema("c", string(b), nil) }`, true},
-		{"wrapper caller raw", `func wrap(m string) error { return xsderrors.Schema("c", m, nil) }
+		{"variable built", `func f(n node) error { msg := "bad " + n.name; return xsderrors.New("schema.xml", msg, nil) }`, true},
+		{"reassigned local", `func f(n node) error { l := formatName(n.name); l += n.name; return xsderrors.New("schema.xml", l, nil) }`, true},
+		{"trim bypass", `func f(n node) error { return xsderrors.New("schema.xml", "bad "+strings.TrimSpace(n.name), nil) }`, true},
+		{"conversion bypass", `func f(b []byte) error { return xsderrors.New("schema.xml", string(b), nil) }`, true},
+		{"wrapper caller raw", `func wrap(m string) error { return xsderrors.New("schema.xml", m, nil) }
 func f(n node) error { return wrap("bad " + n.name) }`, true},
-		{"raw parse at", `func f(n node) error { return schemaParseAt(1, 1, "c", "bad "+n.name, nil) }`, true},
-		{"wrapper caller quoted by local", `func wrap(m string) error { return xsderrors.Schema("c", m, nil) }
+		{"raw parse at", `func f(n node) error { return schemaParseAt(1, 1, "schema.xml", "bad "+n.name, nil) }`, true},
+		{"unsupported code", `func f(n node) error { return xsderrors.New(xsderrors.CodeUnsupportedXSD11, "bad "+n.name, nil) }`, false},
+		{"wrapper given an unsupported code", `func wrap(code xsderrors.Code, m string) error { return xsderrors.New(code, m, nil) }
+func f(n node) error { return wrap(xsderrors.CodeUnsupportedXSD11, "bad " + n.name) }`, false},
+		{"wrapper given a schema code", `func wrap(code xsderrors.Code, m string) error { return xsderrors.New(code, m, nil) }
+func f(n node) error { return wrap(xsderrors.CodeSchemaXML, "bad " + n.name) }`, true},
+		{"nested wrapper given a schema code", `func wrap(code xsderrors.Code, m string) error { return xsderrors.New(code, m, nil) }
+func outer(m string, code xsderrors.Code) error { return wrap(code, m) }
+func f(n node) error { return outer("bad " + n.name, xsderrors.CodeSchemaXML) }`, true},
+		{"nested wrapper given an unsupported code", `func wrap(code xsderrors.Code, m string) error { return xsderrors.New(code, m, nil) }
+func outer(m string, code xsderrors.Code) error { return wrap(code, m) }
+func f(n node) error { return outer("bad " + n.name, xsderrors.CodeUnsupportedXSD11) }`, false},
+		{"unlisted code", `func f(n node) error { return xsderrors.New("schema.unlisted", "bad "+n.name, nil) }`, true},
+		{"wrapper that also builds a schema diagnostic, given an unsupported code", `func wrap(code xsderrors.Code, m string, limit bool) error {
+	if limit { return xsderrors.New(xsderrors.CodeSchemaLimit, m, nil) }
+	return xsderrors.New(code, m, nil)
+}
+func f(n node) error { return wrap(xsderrors.CodeUnsupportedXSD11, "bad " + n.name, false) }`, true},
+		{"code the lint cannot read", `func f(n node, codes []xsderrors.Code) error { return xsderrors.New(codes[0], "bad "+n.name, nil) }`, true},
+		{"wrapper caller quoted by local", `func wrap(m string) error { return xsderrors.New("schema.xml", m, nil) }
 func f(n node) error { q := diagnostictext.Quote(n.name); return wrap("bad " + q) }`, false},
 	}
 	for _, tt := range tests {
@@ -138,16 +164,24 @@ var schemaDiagnosticStrconv = map[string]bool{
 }
 
 type diagnosticLint struct {
-	fset     *token.FileSet
-	pkg      *types.Package
-	info     *types.Info
-	assigns  map[types.Object][]ast.Expr // nil entry: assignment the lint cannot follow
-	params   map[types.Object]paramSlot
-	decls    map[*types.Func]*ast.FuncDecl
-	sinks    map[*types.Func]map[int]bool
-	changed  bool
-	report   bool
-	problems map[string]bool
+	fset    *token.FileSet
+	pkg     *types.Package
+	info    *types.Info
+	assigns map[types.Object][]ast.Expr // nil entry: assignment the lint cannot follow
+	params  map[types.Object]paramSlot
+	decls   map[*types.Func]*ast.FuncDecl
+	sinks   map[*types.Func]map[int]bool
+	// codeParams holds, for a function that passes a parameter on as the
+	// diagnostic code, the index of that parameter.
+	codeParams map[*types.Func]int
+	// codeSinks holds the message parameters that reach only diagnostics built
+	// under the function's code parameter.
+	codeSinks map[*types.Func]map[int]bool
+	// underCodeParam is set while the operands of such a diagnostic are checked.
+	underCodeParam bool
+	changed        bool
+	report         bool
+	problems       map[string]bool
 	// used records the allowlist entries that admitted an operand.
 	used map[string]bool
 }
@@ -163,14 +197,17 @@ func lintSchemaDiagnostics(schema modulePackage) (violations, unused []string) {
 	files := schema.files
 	l := &diagnosticLint{
 		fset: schema.fset, pkg: schema.pkg, info: schema.info,
-		assigns:  make(map[types.Object][]ast.Expr),
-		params:   make(map[types.Object]paramSlot),
-		decls:    make(map[*types.Func]*ast.FuncDecl),
-		sinks:    make(map[*types.Func]map[int]bool),
-		problems: make(map[string]bool),
-		used:     make(map[string]bool),
+		assigns:    make(map[types.Object][]ast.Expr),
+		params:     make(map[types.Object]paramSlot),
+		decls:      make(map[*types.Func]*ast.FuncDecl),
+		sinks:      make(map[*types.Func]map[int]bool),
+		codeParams: make(map[*types.Func]int),
+		codeSinks:  make(map[*types.Func]map[int]bool),
+		problems:   make(map[string]bool),
+		used:       make(map[string]bool),
 	}
 	l.collect(files)
+	l.collectCodeParams(files)
 	// Parameters that feed messages turn their functions into sinks; iterate
 	// until the set is stable, then report.
 	for {
@@ -294,28 +331,106 @@ func (l *diagnosticLint) callee(call *ast.CallExpr) *types.Func {
 	return fn
 }
 
-// sinkArgs returns the argument indexes of call that carry message text.
-func (l *diagnosticLint) sinkArgs(call *ast.CallExpr) map[int]bool {
+// sinkArgs returns the argument indexes of call that carry message text:
+// always, and when the code argument of call may be a schema code.
+func (l *diagnosticLint) sinkArgs(call *ast.CallExpr) (always, underCode map[int]bool) {
 	fn := l.callee(call)
 	if fn == nil || fn.Pkg() == nil {
-		return nil
+		return nil, nil
 	}
 	path, name := fn.Pkg().Path(), fn.Name()
 	switch {
-	case path == xsderrorsImport && name == "Schema":
-		return map[int]bool{1: true}
+	case path == xsderrorsImport && name == "New":
+		return nil, map[int]bool{1: true}
 	case path == "fmt" && name == "Errorf":
 		out := make(map[int]bool)
 		for i := range call.Args {
 			out[i] = true
 		}
-		return out
+		return out, nil
 	case path == l.pkg.Path() && name == "schemaParseAt":
-		return map[int]bool{3: true}
+		return nil, map[int]bool{3: true}
 	case path == l.pkg.Path() && name == "schemaCompileAt":
-		return map[int]bool{2: true}
+		return nil, map[int]bool{2: true}
 	}
-	return l.sinks[fn]
+	return l.sinks[fn], l.codeSinks[fn]
+}
+
+// codeArg returns the index of the argument of call that carries the
+// diagnostic code, when call builds a diagnostic or passes a code on to one.
+func (l *diagnosticLint) codeArg(call *ast.CallExpr) (int, bool) {
+	fn := l.callee(call)
+	if fn == nil || fn.Pkg() == nil {
+		return 0, false
+	}
+	index, ok := l.codeParams[fn]
+	if fn.Pkg().Path() == xsderrorsImport && fn.Name() == "New" {
+		index, ok = 0, true
+	}
+	return index, ok && index < len(call.Args)
+}
+
+// collectCodeParams runs before the sinks are walked, so that no call is
+// judged before the lint knows which of its arguments is a code.
+func (l *diagnosticLint) collectCodeParams(files []*ast.File) {
+	for changed := true; changed; {
+		changed = false
+		for _, file := range files {
+			ast.Inspect(file, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				index, ok := l.codeArg(call)
+				if !ok {
+					return true
+				}
+				id, ok := ast.Unparen(call.Args[index]).(*ast.Ident)
+				if !ok {
+					return true
+				}
+				slot, ok := l.params[l.obj(id)]
+				if !ok {
+					return true
+				}
+				if _, known := l.codeParams[slot.fn]; !known {
+					l.codeParams[slot.fn] = slot.index
+					changed = true
+				}
+				return true
+			})
+		}
+	}
+}
+
+// schemaCode reports whether call may carry a schema-category code: only a
+// constant code the catalog files under another category rules it out.
+func (l *diagnosticLint) schemaCode(call *ast.CallExpr) bool {
+	index, ok := l.codeArg(call)
+	if !ok {
+		return true
+	}
+	value := l.info.Types[call.Args[index]].Value
+	if value == nil || value.Kind() != constant.String {
+		return true
+	}
+	category := xsderrors.Code(constant.StringVal(value)).Category()
+	return category == xsderrors.CategorySchema || category == ""
+}
+
+// forwardsCodeParam reports whether the code argument of call is a parameter
+// of the enclosing function.
+func (l *diagnosticLint) forwardsCodeParam(call *ast.CallExpr) bool {
+	index, ok := l.codeArg(call)
+	if !ok {
+		return false
+	}
+	id, ok := ast.Unparen(call.Args[index]).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	_, ok = l.params[l.obj(id)]
+	return ok
 }
 
 func (l *diagnosticLint) walk(files []*ast.File) {
@@ -325,13 +440,23 @@ func (l *diagnosticLint) walk(files []*ast.File) {
 			if !ok {
 				return true
 			}
-			for i := range l.sinkArgs(call) {
-				if i < len(call.Args) {
-					l.checkOperand(call.Args[i], 0)
-				}
+			always, underCode := l.sinkArgs(call)
+			l.checkArgs(call, always)
+			if l.schemaCode(call) {
+				l.underCodeParam = l.forwardsCodeParam(call)
+				l.checkArgs(call, underCode)
+				l.underCodeParam = false
 			}
 			return true
 		})
+	}
+}
+
+func (l *diagnosticLint) checkArgs(call *ast.CallExpr, indexes map[int]bool) {
+	for i := range indexes {
+		if i < len(call.Args) {
+			l.checkOperand(call.Args[i], 0)
+		}
 	}
 }
 
@@ -432,11 +557,15 @@ func (l *diagnosticLint) checkIdent(id *ast.Ident, depth int) {
 		return
 	}
 	if slot, ok := l.params[o]; ok {
-		if l.sinks[slot.fn] == nil {
-			l.sinks[slot.fn] = make(map[int]bool)
+		sinks := l.sinks
+		if l.underCodeParam {
+			sinks = l.codeSinks
 		}
-		if !l.sinks[slot.fn][slot.index] {
-			l.sinks[slot.fn][slot.index] = true
+		if sinks[slot.fn] == nil {
+			sinks[slot.fn] = make(map[int]bool)
+		}
+		if !sinks[slot.fn][slot.index] {
+			sinks[slot.fn][slot.index] = true
 			l.changed = true
 		}
 		return

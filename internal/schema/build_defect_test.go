@@ -166,7 +166,7 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 
 func TestContentRestrictionLookupsReturnTheWorkFailureWhenTheBudgetIsSpent(t *testing.T) {
 	t.Parallel()
-	limit := xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model work exhausted", nil)
+	limit := xsderrors.New(xsderrors.CodeSchemaLimit, "content model work exhausted", nil)
 	v := newContentRestrictionValidator(&schemaBuild{}, func(int) error { return limit }, nil)
 	for name, err := range map[string]error{
 		"content model": func() error { _, err := v.requireContentModel(0); return err }(),
@@ -194,7 +194,7 @@ func TestUntypedFailureBecomesInternalInvariantAndDiagnosticsPassThrough(t *test
 			t.Fatalf("untypedFailure(%v) = %v, want it as the cause", untyped, got)
 		}
 	}
-	limit := fmt.Errorf("located: %w", xsderrors.Schema(xsderrors.CodeSchemaLimit, "budget", nil))
+	limit := fmt.Errorf("located: %w", xsderrors.New(xsderrors.CodeSchemaLimit, "budget", nil))
 	if got := untypedFailure(limit); !errors.Is(got, limit) {
 		t.Fatalf("diagnostic = %v, want it unchanged", got)
 	}
@@ -220,14 +220,14 @@ func TestPublishReportsAPlainWorkFailureAsInternalInvariant(t *testing.T) {
 
 func TestAuditErrorKeepsLimitsAndInvariantsAndMakesEverythingElseAnInvariant(t *testing.T) {
 	t.Parallel()
-	limit := xsderrors.Schema(xsderrors.CodeSchemaLimit, "budget", nil)
+	limit := xsderrors.New(xsderrors.CodeSchemaLimit, "budget", nil)
 	invariant := xsderrors.InternalInvariant("broken", nil)
 	expectDiagnostic(t, auditError("", limit), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if got := auditError("", invariant); !errors.Is(got, invariant) || errors.Unwrap(got) != nil {
 		t.Fatalf("invariant = %v, want it unchanged", got)
 	}
 	for _, err := range []error{
-		xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations inconsistent", nil),
+		xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations inconsistent", nil),
 		errors.New("restriction is not a subset"),
 		newBuildDefect("invalid ID"),
 	} {

@@ -20,7 +20,7 @@ func upaViolation(rt *schemaBuild, typ complexTypeLabel, overlap particleOverlap
 	if err := checkUPAViolation(rt, typ, overlap); err != nil {
 		return err
 	}
-	return xsderrors.Schema(xsderrors.CodeSchemaContentModel, fmt.Sprintf("UPA violation in %s: %s overlap%s",
+	return xsderrors.New(xsderrors.CodeSchemaContentModel, fmt.Sprintf("UPA violation in %s: %s overlap%s",
 		typ.label(&rt.Names), upaPairText(rt, overlap), upaOverlapSuffix(rt, overlap)), nil)
 }
 

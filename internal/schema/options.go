@@ -197,5 +197,5 @@ func byteLimitOrDefault(name string, value, def int64) (int64, error) {
 }
 
 func limitError(msg string) error {
-	return xsderrors.Schema(xsderrors.CodeSchemaLimit, msg, nil)
+	return xsderrors.New(xsderrors.CodeSchemaLimit, msg, nil)
 }

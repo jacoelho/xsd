@@ -63,7 +63,7 @@ func (k schemaComponentKind) missingLabel() string {
 // addSchemaComponent inserts one named schema component and rejects duplicates.
 func addSchemaComponent[T any](components map[QName]T, name QName, component T, label string) error {
 	if _, exists := components[name]; exists {
-		return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate schema component "+label, nil)
+		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate schema component "+label, nil)
 	}
 	components[name] = component
 	return nil
@@ -72,7 +72,7 @@ func addSchemaComponent[T any](components map[QName]T, name QName, component T, 
 // schemaComponentCycleError reports recursive compilation of the type
 // definition component, a diagnostic label such as `simple type "T"`.
 func schemaComponentCycleError(component string) error {
-	return xsderrors.Schema(xsderrors.CodeSchemaReference, "cyclic "+component, nil)
+	return xsderrors.New(xsderrors.CodeSchemaReference, "cyclic "+component, nil)
 }
 
 // schemaComponentRecursionError reports a recursive reference to one named
@@ -80,27 +80,27 @@ func schemaComponentCycleError(component string) error {
 func schemaComponentRecursionError(kind schemaComponentKind, label string) error {
 	msg := "recursive " + kind.missingLabel()
 	if label == "" {
-		return xsderrors.Schema(xsderrors.CodeSchemaReference, msg, nil)
+		return xsderrors.New(xsderrors.CodeSchemaReference, msg, nil)
 	}
-	return xsderrors.Schema(xsderrors.CodeSchemaReference, msg+" "+label, nil)
+	return xsderrors.New(xsderrors.CodeSchemaReference, msg+" "+label, nil)
 }
 
 // schemaComponentMissingError reports an unknown named schema component.
 func schemaComponentMissingError(kind schemaComponentKind, label string) error {
-	return xsderrors.Schema(xsderrors.CodeSchemaReference, "unknown "+kind.missingLabel()+" "+label, nil)
+	return xsderrors.New(xsderrors.CodeSchemaReference, "unknown "+kind.missingLabel()+" "+label, nil)
 }
 
 // schemaTypeNameConflictError reports a name already present in the shared
 // simple/complex type symbol space.
 func schemaTypeNameConflictError(label string) error {
-	return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate type "+label, nil)
+	return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate type "+label, nil)
 }
 
 // addNotation inserts one top-level notation declaration and rejects
 // duplicate notation names.
 func addNotation(notations map[QName]struct{}, name QName, label string) error {
 	if _, declared := notations[name]; declared {
-		return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate notation "+label, nil)
+		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate notation "+label, nil)
 	}
 	notations[name] = struct{}{}
 	return nil

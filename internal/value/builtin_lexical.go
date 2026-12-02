@@ -72,4 +72,4 @@ func validateEntityLexical(normalized string) error {
 // errUnsupportedEntity is the only unsupported diagnostic that evaluation
 // creates. It reaches union member selection unwrapped, which recognises it
 // by identity; the terminal boundaries classify with xsderrors.IsUnsupported.
-var errUnsupportedEntity = xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "ENTITY requires DTD entity declarations, which are not supported", nil)
+var errUnsupportedEntity = xsderrors.New(xsderrors.CodeUnsupportedEntity, "ENTITY requires DTD entity declarations, which are not supported", nil)

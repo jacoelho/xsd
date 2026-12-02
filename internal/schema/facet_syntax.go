@@ -33,7 +33,7 @@ func validateFacetSource(source facetSource) (value.FacetMask, error) {
 		return 0, xsderrors.InternalInvariant("facet source is not a facet element", nil)
 	}
 	if !value.FacetAllowed(source.Variety, source.Primitive, mask) {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaFacet, "facet "+facetLabel(source.Local)+" is not allowed", nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "facet "+facetLabel(source.Local)+" is not allowed", nil)
 	}
 	return mask, nil
 }
@@ -84,7 +84,7 @@ func parseWhitespaceFacetValue(lexical string) (value.WhitespaceMode, error) {
 	case vocab.XSDWhitespaceCollapse:
 		mode = value.WhitespaceCollapse
 	default:
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaFacet, "invalid whiteSpace facet "+diagnostictext.Quote(lexical), nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "invalid whiteSpace facet "+diagnostictext.Quote(lexical), nil)
 	}
 	return mode, nil
 }

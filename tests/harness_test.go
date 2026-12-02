@@ -286,8 +286,8 @@ func inconclusive(code xsderrors.Code) bool {
 		return true
 	case code == xsderrors.CodeValidationXML:
 		return false
-	case xsderrors.ValidCategoryCode(xsderrors.CategoryValidation, code):
-		return !xsderrors.IsConclusiveValidation(xsderrors.Validation(code, "", nil))
+	case code.Category() == xsderrors.CategoryValidation:
+		return !xsderrors.IsConclusiveValidation(xsderrors.New(code, "", nil))
 	}
 	return false
 }

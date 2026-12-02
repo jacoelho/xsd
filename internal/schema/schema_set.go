@@ -191,11 +191,11 @@ func newSchemaTargetContexts(documents []schemaSetDocument, limit, nodeLimit int
 
 func (c *schemaTargetContexts) checkAddLimits(sourceIndex int) error {
 	if len(c.queue) >= c.limit {
-		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema target contexts exceed MaxSchemaTargetContexts", nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema target contexts exceed MaxSchemaTargetContexts", nil)
 	}
 	nodes := c.nodeCounts[sourceIndex]
 	if nodes > c.nodeLimit-c.nodes {
-		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema context nodes exceed MaxSchemaInstantiatedNodes", nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema context nodes exceed MaxSchemaInstantiatedNodes", nil)
 	}
 	return nil
 }
@@ -378,7 +378,7 @@ func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string
 	if input != nil && len(l.byKey) >= l.limits.MaxSchemaSources {
 		// Not-found is known only after the open, so an unavailable target is
 		// never counted. The over-limit document is closed unread.
-		limitErr := request.locate(xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil))
+		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil))
 		if closeErr := input.Discard(); closeErr != nil {
 			limitErr = errors.Join(limitErr, closeErr)
 		}
@@ -406,12 +406,12 @@ func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string
 // source's own open, read and close failures are joined to either.
 func (l *schemaSetLoader) admitSourceResult(request schemaSourceRequest, result source.ReadResult, readLimit, remaining int64) (bool, error) {
 	if result.Bytes > remaining || result.LimitExceeded && readLimit == remaining {
-		limitErr := request.locate(xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema sources exceed MaxSchemaTotalBytes", nil))
+		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema sources exceed MaxSchemaTotalBytes", nil))
 		return false, withAcquireCause(limitErr, result.Err)
 	}
 	l.totalBytes += result.Bytes
 	if result.LimitExceeded {
-		limitErr := request.locate(xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source "+diagnostictext.Quote(request.source.Name())+" exceeds MaxSchemaSourceBytes", nil))
+		limitErr := request.locate(xsderrors.New(xsderrors.CodeSchemaLimit, "schema source "+diagnostictext.Quote(request.source.Name())+" exceeds MaxSchemaSourceBytes", nil))
 		return false, withAcquireCause(limitErr, result.Err)
 	}
 	return classifySchemaAcquireResult(request, result)
@@ -434,7 +434,7 @@ func classifySchemaAcquireResult(request schemaSourceRequest, result source.Read
 	if !request.explicit() && result.OpenNotFound {
 		return true, nil
 	}
-	return false, request.locate(xsderrors.Schema(xsderrors.CodeSchemaRead, "read schema "+diagnostictext.Quote(request.source.Name()), result.Err))
+	return false, request.locate(xsderrors.New(xsderrors.CodeSchemaRead, "read schema "+diagnostictext.Quote(request.source.Name()), result.Err))
 }
 
 func (l *schemaSetLoader) registerDocument(request schemaSourceRequest, key string, doc *schemaDocument, content schemaContent, queue *[]schemaReferenceRequest) error {
@@ -530,14 +530,14 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 }
 
 func sourceIdentityError(request schemaSourceRequest, key string) error {
-	return request.locate(xsderrors.Schema(xsderrors.CodeSchemaReference, "schema source identity resolves to different document content: "+diagnostictext.Quote(key), nil))
+	return request.locate(xsderrors.New(xsderrors.CodeSchemaReference, "schema source identity resolves to different document content: "+diagnostictext.Quote(key), nil))
 }
 
 func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocument, queue *[]schemaReferenceRequest) error {
 	refs := doc.references
 	referenceCount := len(refs)
 	if referenceCount > l.limits.MaxSchemaReferences-l.references {
-		return withSchemaCompileLocation(doc.root, xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema references exceed MaxSchemaReferences", nil))
+		return withSchemaCompileLocation(doc.root, xsderrors.New(xsderrors.CodeSchemaLimit, "schema references exceed MaxSchemaReferences", nil))
 	}
 	l.references += referenceCount
 	for i := range refs {
@@ -583,7 +583,7 @@ func schemaResolutionError(request schemaReferenceRequest, err error) error {
 	if failure == nil {
 		return err
 	}
-	return request.locate(xsderrors.Schema(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), failure))
+	return request.locate(xsderrors.New(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), failure))
 }
 
 // bindUnopenedReference handles a resolver answer that names an identity but
@@ -606,7 +606,7 @@ func (l *schemaSetLoader) bindUnopenedReference(request schemaReferenceRequest, 
 }
 
 func schemaReferenceIdentityConflict() error {
-	return xsderrors.Schema(xsderrors.CodeSchemaReference, "schema reference resolves to different document identities across resolver contexts", nil)
+	return xsderrors.New(xsderrors.CodeSchemaReference, "schema reference resolves to different document identities across resolver contexts", nil)
 }
 
 func (l *schemaSetLoader) deferReferenceBinding(target string, ref *schemaReference) {

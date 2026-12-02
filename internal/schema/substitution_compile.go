@@ -20,14 +20,14 @@ func substitutionMembershipDiagnostic(err error, labels substitutionMembershipLa
 	case err == nil:
 		return nil
 	case errors.Is(err, errSubstitutionMemberTypeNotDerived):
-		return xsderrors.Schema(
+		return xsderrors.New(
 			xsderrors.CodeSchemaReference,
 			"substitution group member "+labels.MemberName+" "+labels.MemberType+
 				" is not derived from head "+labels.HeadName+" "+labels.HeadType,
 			nil,
 		)
 	case errors.Is(err, errSubstitutionMemberTypeExcludedDerivation):
-		return xsderrors.Schema(xsderrors.CodeSchemaReference, "substitution group member type uses excluded derivation", nil)
+		return xsderrors.New(xsderrors.CodeSchemaReference, "substitution group member type uses excluded derivation", nil)
 	default:
 		return compileRuleError(xsderrors.CodeSchemaReference, "", err)
 	}

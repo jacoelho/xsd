@@ -50,10 +50,10 @@ func initializeSession(s *session, rt *schema.Schema, limits Limits) {
 // reuse.
 func (s *Session) Validate(r io.Reader) error {
 	if s == nil {
-		return xsderrors.Validation(xsderrors.CodeValidationSession, msgSessionNotCreated, nil)
+		return xsderrors.New(xsderrors.CodeValidationSession, msgSessionNotCreated, nil)
 	}
 	if !s.inUse.CompareAndSwap(false, true) {
-		return xsderrors.Validation(xsderrors.CodeValidationSession, msgSessionInUse, nil)
+		return xsderrors.New(xsderrors.CodeValidationSession, msgSessionInUse, nil)
 	}
 	// Defers run in LIFO order: cleanup must finish before copies can enter.
 	defer s.inUse.Store(false)
@@ -410,7 +410,7 @@ func (s *session) assessXSIElementStart(
 		state.nil.value, nilValid = parseXSINil(nilValue)
 		state.nil.specified = true
 		if !nilValid {
-			err := xsderrors.Validation(xsderrors.CodeValidationNil, invalidNilMessage(nilValue), nil)
+			err := xsderrors.New(xsderrors.CodeValidationNil, invalidNilMessage(nilValue), nil)
 			if err = s.recoverElementStartAssessment(start, err); err != nil {
 				return false, err
 			}
@@ -509,7 +509,7 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	if !start.selected.Info.Unavailable {
 		if start.declaration.present && start.declaration.abstract {
 			// An abstract declaration still governs: its type assesses the content.
-			err := xsderrors.Validation(xsderrors.CodeValidationElement, abstractElementMessage(s.rt, start.element), nil)
+			err := xsderrors.New(xsderrors.CodeValidationElement, abstractElementMessage(s.rt, start.element), nil)
 			return s.recoverElementStartAssessment(start, err)
 		}
 		return nil
@@ -522,7 +522,7 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	// kept so a root xsi:type is not resolved again.
 	message := unavailableElementTypeMessage(s.rt, start.selected.Type)
 	*start = schemaStart{element: schema.NoElement, selected: s.rt.AnyTypeStart(), mode: elementAssessed, typeOrigin: start.typeOrigin}
-	err := xsderrors.Validation(xsderrors.CodeValidationElement, message, nil)
+	err := xsderrors.New(xsderrors.CodeValidationElement, message, nil)
 	return s.recoverElementStartAssessment(start, err)
 }
 
@@ -548,7 +548,7 @@ func (s *session) assessXSIType(start *schemaStart, assessment xsiTypeAssessment
 	}
 	if override.Info.Unavailable {
 		// Like any rejected override, the governing type remains selected.
-		err := xsderrors.Validation(xsderrors.CodeValidationElement, unavailableElementTypeMessage(s.rt, override.Type), nil)
+		err := xsderrors.New(xsderrors.CodeValidationElement, unavailableElementTypeMessage(s.rt, override.Type), nil)
 		return s.recoverXSITypeError(start, assessment.typeInfo, err)
 	}
 	if err := validateXSITypeOverride(s.rt, &s.derivationScratch, xsiTypeOverrideInput{

@@ -7,11 +7,10 @@
 // Errors from other packages, including wrappers, keep their identity and cause
 // chain; they are never unwrapped or replaced.
 //
-// Every constructor takes a message and a cause, and the diagnostic it returns
-// unwraps to that cause, so [errors.Is] and [errors.As] reach it. A code that
-// [ValidCategoryCode] does not admit for the constructor's category yields a
-// [CodeInternalInvariant] diagnostic whose message names the code and category
-// before the caller's message, and which keeps the caller's cause.
+// A code decides its category: [Code.Category] reads the public catalog, and
+// [New] builds a diagnostic of that category. Both constructors take a message
+// and a cause, and the diagnostic they return unwraps to that cause, so
+// [errors.Is] and [errors.As] reach it.
 package xsderrors
 
 import (
@@ -41,6 +40,13 @@ const (
 
 // Code is a stable machine-readable error code.
 type Code string
+
+// Category returns the category code belongs to in the public diagnostic
+// catalog, or "" for a code the catalog does not list. Every listed code
+// belongs to exactly one category.
+func (c Code) Category() Category {
+	return catalogEntry(c).category
+}
 
 // Error codes.
 const (
@@ -131,7 +137,7 @@ func (e *Error) Category() Category {
 	if e == nil {
 		return ""
 	}
-	return catalogEntry(e.code).category
+	return e.code.Category()
 }
 
 // Code returns the stable machine-readable diagnostic code.
@@ -388,8 +394,8 @@ func conclusiveDiagnosticCause(cause error) bool {
 	}
 }
 
-// isConclusiveValidationDiagnostic reads the disposition from the catalog;
-// constructors bind every code to its category, so the code alone decides.
+// isConclusiveValidationDiagnostic reads the disposition from the catalog,
+// which the code alone selects.
 func isConclusiveValidationDiagnostic(err *Error) bool {
 	return err != nil && catalogEntry(err.code).conclusive
 }
@@ -487,12 +493,6 @@ func isUnsupportedWrapper(err error) bool {
 	return false
 }
 
-// ValidCategoryCode reports whether code belongs to category in the public
-// diagnostic catalog. Every code belongs to exactly one category.
-func ValidCategoryCode(category Category, code Code) bool {
-	return category != "" && catalogEntry(code).category == category
-}
-
 // codeEntry is the catalog row of one code: its category and whether it is
 // semantic evidence of document invalidity.
 type codeEntry struct {
@@ -548,24 +548,27 @@ func catalogEntry(code Code) codeEntry {
 	return codeEntry{}
 }
 
-func newDiagnostic(category Category, code Code, msg string, cause error) error {
+// New returns a diagnostic with the given code, whose category is
+// [Code.Category] of that code. A code the catalog does not list yields a
+// [CodeInternalInvariant] diagnostic whose message names the code before the
+// caller's message, and which keeps the caller's cause.
+//
+// Rejected: one constructor per category, because the caller then states the
+// category twice, by the function and by the code, and a pair that disagrees
+// is found only when it runs. Rejected: one code type per category, because
+// [Error.Code] would no longer compare with a code constant of any category.
+func New(code Code, msg string, cause error) error {
 	if isNilDiagnostic(cause) {
 		cause = nil
 	}
-	if !ValidCategoryCode(category, code) {
-		mismatch := fmt.Sprintf("diagnostic code %q does not belong to category %q", code, category)
+	if code.Category() == "" {
+		unlisted := fmt.Sprintf("diagnostic code %q is not in the catalog", code)
 		if msg != "" {
-			mismatch += ": " + msg
+			unlisted += ": " + msg
 		}
-		return &Error{cause: cause, code: CodeInternalInvariant, message: mismatch}
+		return &Error{cause: cause, code: CodeInternalInvariant, message: unlisted}
 	}
 	return &Error{cause: cause, code: code, message: msg}
-}
-
-// Schema returns a diagnostic for a schema that cannot be read, parsed or
-// compiled.
-func Schema(code Code, msg string, cause error) error {
-	return newDiagnostic(CategorySchema, code, msg, cause)
 }
 
 // WithLocation attaches missing source location fields to a direct diagnostic.
@@ -596,18 +599,8 @@ func directDiagnostic(err error) (*Error, bool) {
 	return x, ok && x != nil
 }
 
-// Unsupported returns an unsupported-feature diagnostic.
-func Unsupported(code Code, msg string, cause error) error {
-	return newDiagnostic(CategoryUnsupported, code, msg, cause)
-}
-
-// Validation returns a document validation diagnostic.
-func Validation(code Code, msg string, cause error) error {
-	return newDiagnostic(CategoryValidation, code, msg, cause)
-}
-
-// InternalInvariant returns an internal invariant diagnostic, which reports a
-// defect of this module.
+// InternalInvariant returns a [CodeInternalInvariant] diagnostic, which
+// reports a defect of this module.
 func InternalInvariant(msg string, cause error) error {
-	return newDiagnostic(CategoryInternal, CodeInternalInvariant, msg, cause)
+	return New(CodeInternalInvariant, msg, cause)
 }

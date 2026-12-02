@@ -484,12 +484,12 @@ func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMet
 	case effective.variety == contentEmpty:
 		return effectiveContent{model: base.Content, variety: base.ContentKind}, nil
 	case base.SimpleContent():
-		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to simple content", nil))
+		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to simple content", nil))
 	case use == modelRoot:
 		return effective, nil
 	}
 	if base.Mixed() && !effective.variety.Mixed() {
-		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil))
+		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil))
 	}
 	if err := validateExtensionSequenceTerms(&c.rt, base.Content, effective); err != nil {
 		return effectiveContent{}, withSchemaCompileLocation(at, err)

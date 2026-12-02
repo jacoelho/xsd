@@ -11,11 +11,11 @@ import (
 
 var (
 	// errNameLimit reports that the configured total name limit was exceeded.
-	errNameLimit = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema name limit exceeded", nil)
+	errNameLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "schema name limit exceeded", nil)
 	// errNamespaceLimit reports that no namespace ID below nameIDLimit is left.
-	errNamespaceLimit = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema namespace limit exceeded", nil)
+	errNamespaceLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "schema namespace limit exceeded", nil)
 	// errLocalNameLimit reports that no local-name ID below nameIDLimit is left.
-	errLocalNameLimit = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema local-name limit exceeded", nil)
+	errLocalNameLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "schema local-name limit exceeded", nil)
 )
 
 // ExpandedName is a namespace URI and local-name pair.

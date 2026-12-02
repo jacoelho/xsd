@@ -28,16 +28,16 @@ func TestExpectedFailureRejectsInternalErrors(t *testing.T) {
 	}{
 		{
 			name:      "compile",
-			semantic:  xsderrors.Schema(xsderrors.CodeSchemaContentModel, "invalid model", nil),
+			semantic:  xsderrors.New(xsderrors.CodeSchemaContentModel, "invalid model", nil),
 			code:      xsderrors.CodeSchemaContentModel,
-			withCause: xsderrors.Schema(xsderrors.CodeSchemaXML, "schema error", invariant),
+			withCause: xsderrors.New(xsderrors.CodeSchemaXML, "schema error", invariant),
 			causeCode: xsderrors.CodeSchemaXML,
 		},
 		{
 			name:      "validation",
-			semantic:  xsderrors.Validation(xsderrors.CodeValidationContent, "invalid content", nil),
+			semantic:  xsderrors.New(xsderrors.CodeValidationContent, "invalid content", nil),
 			code:      xsderrors.CodeValidationContent,
-			withCause: xsderrors.Validation(xsderrors.CodeValidationContent, "content error", invariant),
+			withCause: xsderrors.New(xsderrors.CodeValidationContent, "content error", invariant),
 			causeCode: xsderrors.CodeValidationContent,
 		},
 	} {
@@ -53,8 +53,8 @@ func TestExpectedFailureRejectsInternalErrors(t *testing.T) {
 				{"structured cause", phase.withCause, phase.causeCode},
 				{"diagnostic aggregate", xsderrors.NewErrors(phase.semantic, invariant), phase.code},
 				{"joined errors", errors.Join(phase.semantic, invariant), phase.code},
-				{"unsupported cause", xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", invariant), xsderrors.CodeUnsupportedEntity},
-				{"unsupported sibling", errors.Join(xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil), invariant), xsderrors.CodeUnsupportedEntity},
+				{"unsupported cause", xsderrors.New(xsderrors.CodeUnsupportedEntity, "unsupported entity", invariant), xsderrors.CodeUnsupportedEntity},
+				{"unsupported sibling", errors.Join(xsderrors.New(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil), invariant), xsderrors.CodeUnsupportedEntity},
 			} {
 				t.Run(failure.name, func(t *testing.T) {
 					for _, code := range []string{"", string(failure.code)} {
@@ -74,11 +74,11 @@ func TestExpectedFailurePreservesCorpusOutcomes(t *testing.T) {
 		err  error
 		code xsderrors.Code
 	}{
-		{"invalid schema", xsderrors.Schema(xsderrors.CodeSchemaContentModel, "invalid model", nil), xsderrors.CodeSchemaContentModel},
-		{"invalid instance", xsderrors.Validation(xsderrors.CodeValidationContent, "invalid content", nil), xsderrors.CodeValidationContent},
-		{"malformed schema", xsderrors.Schema(xsderrors.CodeSchemaXML, "malformed schema", errors.New("unexpected end")), xsderrors.CodeSchemaXML},
-		{"malformed XML", xsderrors.Validation(xsderrors.CodeValidationXML, "malformed XML", errors.New("unexpected end")), xsderrors.CodeValidationXML},
-		{"unsupported", xsderrors.Unsupported(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil), xsderrors.CodeUnsupportedEntity},
+		{"invalid schema", xsderrors.New(xsderrors.CodeSchemaContentModel, "invalid model", nil), xsderrors.CodeSchemaContentModel},
+		{"invalid instance", xsderrors.New(xsderrors.CodeValidationContent, "invalid content", nil), xsderrors.CodeValidationContent},
+		{"malformed schema", xsderrors.New(xsderrors.CodeSchemaXML, "malformed schema", errors.New("unexpected end")), xsderrors.CodeSchemaXML},
+		{"malformed XML", xsderrors.New(xsderrors.CodeValidationXML, "malformed XML", errors.New("unexpected end")), xsderrors.CodeValidationXML},
+		{"unsupported", xsderrors.New(xsderrors.CodeUnsupportedEntity, "unsupported entity", nil), xsderrors.CodeUnsupportedEntity},
 	} {
 		t.Run(outcome.name, func(t *testing.T) {
 			for _, code := range []string{"", string(outcome.code)} {
@@ -102,14 +102,14 @@ func TestExpectedFailureAcceptsAnInconclusiveCodeOnlyAsItsDeclaredErrorCode(t *t
 		err  error
 		code xsderrors.Code
 	}{
-		{"schema limit", xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema limit", nil), xsderrors.CodeSchemaLimit},
-		{"validation limit", xsderrors.Validation(xsderrors.CodeValidationLimit, "validation limit", nil), xsderrors.CodeValidationLimit},
-		{"wrapped limit", fmt.Errorf("compile: %w", xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema limit", nil)), xsderrors.CodeSchemaLimit},
-		{"read failure", xsderrors.Validation(xsderrors.CodeValidationRead, "read failed", errors.New("disk")), xsderrors.CodeValidationRead},
-		{"option error", xsderrors.Validation(xsderrors.CodeValidationOption, "bad option", nil), xsderrors.CodeValidationOption},
-		{"session misuse", xsderrors.Validation(xsderrors.CodeValidationSession, "session reused", nil), xsderrors.CodeValidationSession},
-		{"schema read failure at a reference", xsderrors.WithLocation("a.xsd", 1, 56, xsderrors.Schema(xsderrors.CodeSchemaRead, "read schema", errors.New("is a directory"))), xsderrors.CodeSchemaRead},
-		{"no schema source", xsderrors.Schema(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil), xsderrors.CodeSchemaNoSources},
+		{"schema limit", xsderrors.New(xsderrors.CodeSchemaLimit, "schema limit", nil), xsderrors.CodeSchemaLimit},
+		{"validation limit", xsderrors.New(xsderrors.CodeValidationLimit, "validation limit", nil), xsderrors.CodeValidationLimit},
+		{"wrapped limit", fmt.Errorf("compile: %w", xsderrors.New(xsderrors.CodeSchemaLimit, "schema limit", nil)), xsderrors.CodeSchemaLimit},
+		{"read failure", xsderrors.New(xsderrors.CodeValidationRead, "read failed", errors.New("disk")), xsderrors.CodeValidationRead},
+		{"option error", xsderrors.New(xsderrors.CodeValidationOption, "bad option", nil), xsderrors.CodeValidationOption},
+		{"session misuse", xsderrors.New(xsderrors.CodeValidationSession, "session reused", nil), xsderrors.CodeValidationSession},
+		{"schema read failure at a reference", xsderrors.WithLocation("a.xsd", 1, 56, xsderrors.New(xsderrors.CodeSchemaRead, "read schema", errors.New("is a directory"))), xsderrors.CodeSchemaRead},
+		{"no schema source", xsderrors.New(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil), xsderrors.CodeSchemaNoSources},
 	} {
 		t.Run(failure.name, func(t *testing.T) {
 			if err := checkExpectedFailure(failure.err, string(failure.code)); err != nil {
@@ -208,10 +208,10 @@ func TestInconclusiveCodesAreNoEvidenceOfInvalidity(t *testing.T) {
 
 func TestDiagnosticLocationsRejectUnlocatedDiagnostics(t *testing.T) {
 	located := func(err error) error { return xsderrors.WithLocation("a.xsd", 3, 7, err) }
-	compileDiagnostic := xsderrors.Schema(xsderrors.CodeSchemaContentModel, "UPA violation", nil)
-	parseDiagnostic := xsderrors.Schema(xsderrors.CodeSchemaXML, "invalid schema XML", nil)
-	unsupported := xsderrors.Unsupported(xsderrors.CodeUnsupportedDTD, "", nil)
-	validation := xsderrors.Validation(xsderrors.CodeValidationContent, "invalid content", nil)
+	compileDiagnostic := xsderrors.New(xsderrors.CodeSchemaContentModel, "UPA violation", nil)
+	parseDiagnostic := xsderrors.New(xsderrors.CodeSchemaXML, "invalid schema XML", nil)
+	unsupported := xsderrors.New(xsderrors.CodeUnsupportedDTD, "", nil)
+	validation := xsderrors.New(xsderrors.CodeValidationContent, "invalid content", nil)
 	for _, test := range []struct {
 		name       string
 		err        error

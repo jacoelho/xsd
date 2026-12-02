@@ -215,13 +215,13 @@ func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, lim
 func unsupportedSchemaFeature(feature xmlstream.UnsupportedFeature, err error) error {
 	switch feature {
 	case xmlstream.UnsupportedDTD:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedDTD, "", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedDTD, "", err)
 	case xmlstream.UnsupportedNonUTF8:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedNonUTF8, "schema documents must be UTF-8", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedNonUTF8, "schema documents must be UTF-8", err)
 	case xmlstream.UnsupportedXMLVersion:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
+		return xsderrors.New(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
 	case xmlstream.UnsupportedEntityReference:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedExternal, "schema documents cannot reference undeclared entities", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedExternal, "schema documents cannot reference undeclared entities", err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
 }

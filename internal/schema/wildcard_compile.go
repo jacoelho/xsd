@@ -94,10 +94,10 @@ func checkWildcardNamespaceMember(part string) error {
 		return nil
 	}
 	if strings.HasPrefix(part, "##") {
-		return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
+		return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
 	}
 	if _, err := uriref.Check(part); err != nil {
-		return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
+		return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
 	}
 	return nil
 }
@@ -113,6 +113,6 @@ func parseWildcardProcessContents(process string) (ProcessContents, error) {
 	case "strict":
 		return processStrict, nil
 	default:
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid processContents", nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "invalid processContents", nil)
 	}
 }

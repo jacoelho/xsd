@@ -11,7 +11,7 @@ const dfaEndPos = -1
 
 func checkedSchemaUint32(n int, msg string) (uint32, error) {
 	if n < 0 || uint64(n) > math.MaxUint32 {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, msg, nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, msg, nil)
 	}
 	return uint32(n), nil
 }
@@ -440,14 +440,14 @@ func (c *elementDeclarationConsistencyChecker) addElementDeclaration(
 		return xsderrors.InternalInvariant("element declaration consistency check references missing element type", nil)
 	}
 	if previousType != typ {
-		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
 	}
 	named, err := c.hasNamedType(typ)
 	if err != nil {
 		return err
 	}
 	if !named {
-		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
 	}
 	return nil
 }
@@ -1029,7 +1029,7 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		return true, nil
 	}
 	if a.rows >= c.maxContentModelStates {
-		return false, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return false, xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	a.rows++
 	return true, nil
@@ -1818,7 +1818,7 @@ func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 		return id, nil
 	}
 	if len(b.states) >= b.limit {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	id, err := checkedSchemaUint32(len(b.states), "content model DFA state limit exceeded")
 	if err != nil {
