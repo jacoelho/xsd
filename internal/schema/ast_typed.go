@@ -101,6 +101,7 @@ type typedSchemaParseState struct {
 	doc      *schemaDocument
 	patterns *schemaPatterns
 	ids      schemaIDs
+	scopes   valueScopeRetention
 	stack    []typedSchemaParseFrame
 	// syntax is the start tag under admission, read only until start
 	// returns. It lives here because admission lets its address escape.
@@ -237,7 +238,7 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame) e
 	node := s.admitTypedNode(frame.name, parent, syntax.Line, syntax.Column)
 	frame.node = node
 	syntax.buildSemanticSource(node, &values)
-	node.valueNamespaces = s.doc.retainValueNamespaces(s.parser, node.local, syntax.Attrs)
+	node.valueNamespaces = s.scopes.retain(s.doc, s.parser, node.local, syntax.Attrs)
 	return nil
 }
 

@@ -10,10 +10,13 @@ import (
 func TestListOfNamesAllocatesEachNamespaceOnce(t *testing.T) {
 	// docs/RESOURCE_LIMITS.md, Validation: the bytes a list of QName items
 	// may allocate for each byte of its text and of its distinct namespace
-	// names.
+	// names. Compilation: the bytes admitting a list literal may allocate
+	// for each byte of its text, and a copy and an index entry for each
+	// distinct namespace name.
 	const (
-		bytesPerByte = 16
-		items        = 1_000
+		bytesPerByte         = 16
+		admittedBytesPerByte = 40
+		items                = 1_000
 	)
 	long := strings.Repeat("n", 64<<10)
 	for _, shape := range []struct {
@@ -37,12 +40,14 @@ func TestListOfNamesAllocatesEachNamespaceOnce(t *testing.T) {
 	} {
 		t.Run(shape.name, func(t *testing.T) {
 			bound := make(map[string]string, shape.distinct)
+			ids := make(map[string]uint32, shape.distinct)
 			var text strings.Builder
 			namespaceBytes := 0
 			for i := range items {
 				prefix := shape.prefix(i)
 				if _, seen := bound[prefix]; !seen {
 					bound[prefix] = shape.namespace(prefix)
+					ids[prefix] = NamespaceIDForTest(bound[prefix])
 					namespaceBytes += len(bound[prefix])
 				}
 				if i != 0 {
@@ -53,7 +58,7 @@ func TestListOfNamesAllocatesEachNamespaceOnce(t *testing.T) {
 			lexical := text.String()
 			resolver := Resolver{QName: func(lexical string) (ExpandedName, bool) {
 				prefix, local, _ := strings.Cut(lexical, ":")
-				return ExpandedName{Namespace: bound[prefix], Local: local}, true
+				return ExpandedName{Namespace: bound[prefix], Local: local, NamespaceID: ids[prefix]}, true
 			}}
 			limit := uint64(bytesPerByte * (len(lexical) + namespaceBytes))
 
@@ -72,8 +77,8 @@ func TestListOfNamesAllocatesEachNamespaceOnce(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if admitted > limit {
-				t.Errorf("admitting the literal allocated %d bytes, want at most %d", admitted, limit)
+			if admittedLimit := uint64(admittedBytesPerByte*len(lexical) + 2*namespaceBytes); admitted > admittedLimit {
+				t.Errorf("admitting the literal allocated %d bytes, want at most %d", admitted, admittedLimit)
 			}
 			enumerated, err := builder.Reserve()
 			if err != nil {
@@ -121,7 +126,7 @@ func nameListResolver() Resolver {
 			prefix, local = "", lexical
 		}
 		namespace, bound := bindings[prefix]
-		return ExpandedName{Namespace: namespace, Local: local}, bound
+		return ExpandedName{Namespace: namespace, Local: local, NamespaceID: NamespaceIDForTest(namespace)}, bound
 	}}
 }
 

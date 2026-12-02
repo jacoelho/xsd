@@ -119,13 +119,86 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 	return nil
 }
 
-// valueResolver is the name context of a schema literal: resolve reads the
-// namespace scope of the literal, and a notation is one the schema declares.
-func (c *compiler) valueResolver(resolve value.QNameResolver) value.Resolver {
-	return value.Resolver{QName: resolve, Notation: func(name value.ExpandedName) bool {
-		q, ok := c.rt.lookupQName(name.Namespace, name.Local)
-		return ok && c.rt.notationDeclared(q)
-	}}
+// literalNames is the name context of the schema literal a compiler is
+// evaluating: a QName resolves in the namespace scope the node of the literal
+// retained, and a notation is one the schema declares. It identifies every
+// namespace it returns by the symbol of the name
+// (value.ExpandedName.NamespaceID), which is the ID a validation's resolver
+// returns for it, so value finds the namespace of a literal without reading
+// its name. The name is interned when a literal first names its declaration,
+// once for each declaration, and counts toward MaxSchemaNames.
+//
+// A compiler holds one and evaluates one literal at a time: of names the
+// node of the literal, and failure reports what kept its names from being
+// identified.
+type literalNames struct {
+	build *schemaBuild
+	// symbols holds, for each document, the symbol of each namespace
+	// declaration its deferred values can name, by the number of the
+	// declaration less one (valueBinding); a symbol is zero until a literal
+	// names the declaration.
+	symbols map[*schemaDocument][]uint32
+	node    *schemaNode
+	err     error
+}
+
+// of returns the resolver of the literals n carries, which is valid until
+// the next call.
+func (l *literalNames) of(n *schemaNode) value.Resolver {
+	l.node, l.err = n, nil
+	return value.Resolver{QName: l.resolve, Notation: l.notation}
+}
+
+// failure returns the refusal of the name table to intern a namespace of the
+// literal, which a value.QNameResolver cannot return. The literal then failed
+// to resolve the name, so the failure comes before whatever value made of
+// the literal.
+func (l *literalNames) failure() error { return l.err }
+
+func (l *literalNames) resolve(lexical string) (value.ExpandedName, bool) {
+	namespace, local, ok := l.node.resolveQName(lexical)
+	if !ok {
+		return value.ExpandedName{}, false
+	}
+	if namespace.declaration == 0 {
+		return value.ExpandedName{Local: local}, true
+	}
+	symbol := &l.declaredNamespaces(l.node.doc)[namespace.declaration-1]
+	if *symbol == 0 {
+		id, err := newNameInterner(&l.build.Names).InternNamespace(namespace.uri)
+		if err != nil {
+			l.err = err
+			return value.ExpandedName{}, false
+		}
+		*symbol = namespaceSymbol(id)
+	}
+	return value.ExpandedName{Namespace: namespace.uri, Local: local, NamespaceID: *symbol}, true
+}
+
+func (l *literalNames) declaredNamespaces(doc *schemaDocument) []uint32 {
+	declared, ok := l.symbols[doc]
+	if !ok {
+		if l.symbols == nil {
+			l.symbols = make(map[*schemaDocument][]uint32)
+		}
+		declared = make([]uint32, doc.valueDeclarations)
+		l.symbols[doc] = declared
+	}
+	return declared
+}
+
+// notation reports whether name, which resolve returned, is a notation the
+// schema declares.
+func (l *literalNames) notation(name value.ExpandedName) bool {
+	local, ok := l.build.Names.LookupLocal(name.Local)
+	if !ok {
+		return false
+	}
+	namespace := emptyNamespaceID
+	if name.Namespace != "" {
+		namespace = namespaceID(name.NamespaceID - 1)
+	}
+	return l.build.notationDeclared(QName{namespace: namespace, local: local})
 }
 
 // ValueProgram returns the immutable value program used by validation.

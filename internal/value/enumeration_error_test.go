@@ -48,7 +48,7 @@ func TestEnumerationDiagnostic(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			resolver := value.Resolver{QName: func(lexical string) (value.ExpandedName, bool) {
-				return value.ExpandedName{Namespace: "urn:test", Local: strings.TrimPrefix(lexical, "p:")}, true
+				return value.ExpandedName{Namespace: "urn:test", Local: strings.TrimPrefix(lexical, "p:"), NamespaceID: value.NamespaceIDForTest("urn:test")}, true
 			}}
 			spec := atomicFacetType(test.primitive, value.FacetText{})
 			switch {

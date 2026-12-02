@@ -32,10 +32,6 @@ func (rt *schemaBuild) formatName(q QName) string {
 	return rt.Names.Format(q)
 }
 
-func (rt *schemaBuild) lookupQName(ns, local string) (QName, bool) {
-	return rt.Names.LookupQName(ns, local)
-}
-
 func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
 }
@@ -513,25 +509,9 @@ func (c *compiler) publishSchema() (*Schema, error) {
 	if len(c.pendingElementConstraints) != 0 {
 		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
 	}
-	if err := c.identifyEnumerationNamespaces(); err != nil {
-		return nil, err
-	}
 	published, err := publishSchema(&c.rt, c.contentWork.spend)
 	if err != nil {
 		return nil, err
 	}
 	return published, nil
-}
-
-// identifyEnumerationNamespaces interns the namespace of every QName and
-// NOTATION among the enumeration literals and gives the value program the
-// symbol of each, which is the NamespaceID the resolver of a validation
-// returns for the namespace. A value is then found among the literals by
-// that ID, and its namespace name is not read.
-func (c *compiler) identifyEnumerationNamespaces() error {
-	interner := newNameInterner(&c.rt.Names)
-	return c.rt.valueBuilder.IdentifyNamespaces(func(namespace string) (uint32, error) {
-		id, err := interner.InternNamespace(namespace)
-		return namespaceSymbol(id), err
-	})
 }

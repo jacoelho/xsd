@@ -14,7 +14,7 @@ func prefixResolver(namespaces map[string]string) Resolver {
 			prefix, local = "", lexical
 		}
 		namespace, bound := namespaces[prefix]
-		return ExpandedName{Namespace: namespace, Local: local}, bound
+		return ExpandedName{Namespace: namespace, Local: local, NamespaceID: NamespaceIDForTest(namespace)}, bound
 	}}
 }
 

@@ -9,7 +9,7 @@ import (
 func enumerationQNameResolver() Resolver {
 	return Resolver{QName: func(lexical string) (ExpandedName, bool) {
 		if lexical == "p:item" {
-			return ExpandedName{Namespace: "urn:test", Local: "item"}, true
+			return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
 		}
 		return ExpandedName{}, false
 	}}

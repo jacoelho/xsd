@@ -105,13 +105,16 @@ func (c *compiler) validateAttributeValueConstraint(
 	if constraint == nil {
 		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
 	}
-	return c.validateValueConstraint(typ, constraint, schemaQNameResolver(n), name, "attribute")
+	return c.validateValueConstraint(typ, constraint, n, name, "attribute")
 }
 
-// validateValueConstraint validates constraint, which the component kind
-// names for owner, against id.
-func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, resolve value.QNameResolver, owner QName, kind string) (*valueConstraint, error) {
-	validated, err := c.rt.valueBuilder.Validate(id, constraint.Lexical, c.valueResolver(resolve), value.NeedCanonical|value.NeedIdentity)
+// validateValueConstraint validates constraint, which n carries and the
+// component kind names for owner, against id.
+func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, n *schemaNode, owner QName, kind string) (*valueConstraint, error) {
+	validated, err := c.rt.valueBuilder.Validate(id, constraint.Lexical, c.literalNames.of(n), value.NeedCanonical|value.NeedIdentity)
+	if failure := c.literalNames.failure(); failure != nil {
+		return nil, failure
+	}
 	if err != nil {
 		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
 	}
@@ -120,13 +123,6 @@ func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueCon
 		Value:   validated,
 		Fixed:   constraint.Fixed,
 	}, nil
-}
-
-func schemaQNameResolver(n *schemaNode) value.QNameResolver {
-	return func(lexical string) (value.ExpandedName, bool) {
-		name, ok := n.resolveQName(lexical)
-		return value.ExpandedName{Namespace: name.Space, Local: name.Local}, ok
-	}
 }
 
 // compileAttributeUses returns the attribute-use set of parent, which derives

@@ -22,6 +22,9 @@ type schemaDocument struct {
 	defaults        schemaDefaults
 	references      []schemaReference
 	nodes           int
+	// valueDeclarations counts the namespace declarations that
+	// valueNamespaces numbers (valueBinding).
+	valueDeclarations int
 }
 
 // schemaNodeKey identifies a source node in one target-context view. Views

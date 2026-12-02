@@ -111,7 +111,7 @@ func (c *compiler) compileFacetValue(child *schemaNode, st *simpleTypeDraft, bas
 }
 
 func (c *compiler) compileEnumerationFacet(child *schemaNode, literalType SimpleTypeID, lexical string, state *compiledFacetState) error {
-	literal, err := c.compileLiteral(literalType, lexical, schemaQNameResolver(child))
+	literal, err := c.compileLiteral(literalType, lexical, child)
 	if err != nil {
 		return withSchemaCompileLocation(child, err)
 	}
@@ -225,8 +225,11 @@ func setValueBoundFacet(f *value.FacetSpec, facet facetInput, bound value.BoundL
 	}
 }
 
-func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, resolve value.QNameResolver) (value.EnumerationLiteral, error) {
-	literal, err := c.rt.valueBuilder.AdmitEnumeration(base, lexical, c.valueResolver(resolve))
+func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, n *schemaNode) (value.EnumerationLiteral, error) {
+	literal, err := c.rt.valueBuilder.AdmitEnumeration(base, lexical, c.literalNames.of(n))
+	if failure := c.literalNames.failure(); failure != nil {
+		return value.EnumerationLiteral{}, failure
+	}
 	if err != nil {
 		return value.EnumerationLiteral{}, c.facetValueError(lexical, err)
 	}

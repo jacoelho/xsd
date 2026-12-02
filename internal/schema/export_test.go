@@ -133,7 +133,8 @@ func (n *schemaNode) NamespaceLookupForTest(prefix string) (string, bool) {
 	if n == nil || n.valueNamespaces == 0 {
 		return "", false
 	}
-	return n.lookupValuePrefix(prefix)
+	binding, ok := n.lookupValuePrefix(prefix)
+	return binding.uri, ok
 }
 
 // PublishCompilerRuntimeForTest publishes a compiler runtime for white-box tests.

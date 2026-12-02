@@ -180,8 +180,9 @@ type ExpandedName struct {
 	// with equal non-zero IDs are in one namespace and names with different
 	// non-zero IDs are in different ones, so value compares the IDs and
 	// reads neither name. A resolver gives one namespace the same ID, or
-	// none, throughout a value. Builder.IdentifyNamespaces gives a program
-	// the IDs of the namespaces of its enumeration literals.
+	// none, throughout a value. Builder.AdmitEnumeration requires the ID of
+	// every namespace of a literal, so a program finds an identified
+	// namespace among its literals by ID.
 	NamespaceID uint32
 }
 

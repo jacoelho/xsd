@@ -215,7 +215,7 @@ func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 	bare := value.BuiltinNotation
 	item, err := b.AdmitEnumeration(bare, "p:item", value.Resolver{
 		QName: func(string) (value.ExpandedName, bool) {
-			return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
+			return value.ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: 1}, true
 		},
 		Notation: func(value.ExpandedName) bool { return true },
 	})

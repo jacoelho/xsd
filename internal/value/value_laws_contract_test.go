@@ -268,7 +268,7 @@ func lawResolver() value.Resolver {
 			for i := range len(lexical) {
 				if lexical[i] == ':' {
 					namespace, ok := lawNamespaces[lexical[:i]]
-					return value.ExpandedName{Namespace: namespace, Local: lexical[i+1:]}, ok
+					return value.ExpandedName{Namespace: namespace, Local: lexical[i+1:], NamespaceID: value.NamespaceIDForTest(namespace)}, ok
 				}
 			}
 			return value.ExpandedName{Local: lexical}, true

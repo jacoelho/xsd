@@ -181,6 +181,7 @@ type compiler struct {
 	patterns schemaPatterns
 
 	plan           schemaPlan
+	literalNames   literalNames
 	rt             schemaBuild
 	contentWork    workBudget
 	dependencyWork workBudget
@@ -302,6 +303,7 @@ func newCompiler(limits Limits) (*compiler, error) {
 		patterns:                 newSchemaPatterns(limits),
 	}
 	c.rt = newSchemaBuild(names, &c.dependencyWork, newSchemaValueBuilder(limits))
+	c.literalNames.build = &c.rt
 	// The builtin components are a fixed set, not admitted from the caller's
 	// sources, so seeding them spends no MaxSchemaDependencySteps work and a
 	// limit failure always has a schema document to locate it.

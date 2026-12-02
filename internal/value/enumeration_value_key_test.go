@@ -29,9 +29,9 @@ var valueSpaceResolver = Resolver{
 		}
 		switch prefix {
 		case "a", "b":
-			return ExpandedName{Namespace: "urn:x", Local: local}, true
+			return ExpandedName{Namespace: "urn:x", Local: local, NamespaceID: NamespaceIDForTest("urn:x")}, true
 		case "c":
-			return ExpandedName{Namespace: "urn:y", Local: local}, true
+			return ExpandedName{Namespace: "urn:y", Local: local, NamespaceID: NamespaceIDForTest("urn:y")}, true
 		}
 		return ExpandedName{}, false
 	},
@@ -300,7 +300,7 @@ func TestEnumerationValueKeyLookupAllocatesNothingForLongKeys(t *testing.T) {
 		if !ok || prefix != "a" {
 			return ExpandedName{}, false
 		}
-		return ExpandedName{Namespace: namespace, Local: local}, true
+		return ExpandedName{Namespace: namespace, Local: local, NamespaceID: NamespaceIDForTest(namespace)}, true
 	}}
 	specs := builtinRestriction("QName")(t)
 	literals := make([]LiteralText, enumerationIndexMinLiterals+1)

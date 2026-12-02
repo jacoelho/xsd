@@ -68,7 +68,7 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 								if text != "p:item" {
 									t.Errorf("QName callback input = %q, want p:item", text)
 								}
-								return ExpandedName{Namespace: "urn:test", Local: "item"}, true
+								return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
 							},
 							Notation: func(name ExpandedName) bool {
 								namespace, local := name.Namespace, name.Local
@@ -149,7 +149,7 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 		calls := 0
 		resolver := Resolver{QName: func(string) (ExpandedName, bool) {
 			calls++
-			return ExpandedName{Namespace: "urn:test", Local: "item"}, true
+			return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
 		}}
 		for range 2 {
 			got, err := builder.Validate(BuiltinQName, "p:item", resolver, 0)

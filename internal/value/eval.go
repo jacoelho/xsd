@@ -266,6 +266,9 @@ func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs N
 // name of a QName or NOTATION in the literal that no literal admitted before
 // had, which the builder keeps whether or not a restriction is completed with
 // the literal, and fails with ErrStorageLimit when that storage is exceeded.
+// resolver must identify every namespace it returns
+// (ExpandedName.NamespaceID); a literal with a namespace it does not fails
+// with ErrMetadata.
 func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolver) (EnumerationLiteral, error) {
 	budget, err := b.literalBudget()
 	if err != nil {
@@ -284,14 +287,14 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 	}, &v)
 	text := v.canonical
 	if err == nil && !v.isList && v.hasQualifiedNames() {
-		text = nameReferenceText(namespaces.intern(v.atom.expandedName.Namespace), v.atom.expandedName.Local)
+		text = nameReferenceText(namespaces.intern(v.atom.expandedName.Namespace, v.atom.namespaceID), v.atom.expandedName.Local)
 	}
-	exceeded := b.chargeNamespaces(namespaces)
+	refused := b.chargeNamespaces(namespaces)
 	if err != nil {
 		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &v, err)
 	}
-	if exceeded {
-		return EnumerationLiteral{}, ErrStorageLimit
+	if refused != nil {
+		return EnumerationLiteral{}, refused
 	}
 	literal := EnumerationLiteral{
 		canonical:      text,
@@ -333,28 +336,21 @@ func (b *Builder) admissionNamespaces(base TypeID) *namespaceTable {
 	return p.namespaces
 }
 
-// IdentifyNamespaces gives the program the ID its resolvers return for the
-// namespace of each QName and NOTATION among the enumeration literals
-// admitted so far (ExpandedName.NamespaceID); id returns it for a namespace
-// name. A value whose resolver identifies its namespace is then found among
-// the literals without reading the name. An ID of zero, an ID two names
-// share, or a literal admitted afterwards leaves the namespaces found by
-// name.
-func (b *Builder) IdentifyNamespaces(id func(namespace string) (uint32, error)) error {
-	if b.program.namespaces == nil {
+// chargeNamespaces charges the names an admission interned into t. It
+// returns ErrStorageLimit when the storage left refused a name, and
+// ErrMetadata when the resolver gave a name no ID.
+func (b *Builder) chargeNamespaces(t *namespaceTable) error {
+	if t == nil {
 		return nil
 	}
-	return b.program.namespaces.identify(id)
-}
-
-// chargeNamespaces charges the names an admission interned into t and
-// reports whether the storage left refused one.
-func (b *Builder) chargeNamespaces(t *namespaceTable) (exceeded bool) {
-	if t == nil {
-		return false
-	}
 	b.storageUsed += t.spent
-	return t.exceeded
+	switch {
+	case t.exceeded:
+		return ErrStorageLimit
+	case t.unidentified:
+		return ErrMetadata
+	}
+	return nil
 }
 
 // AdmitBound returns lexical as the {value} of the ordered-bound facet named
@@ -1444,7 +1440,7 @@ func (b *listValueBuilder) append(item *parsedValue) {
 func (b *listValueBuilder) appendName(atom *atomicValue) {
 	kind, name := atom.kind, &atom.expandedName
 	if b.admitting {
-		b.appendAdmittedName(kind, name)
+		b.appendAdmittedName(atom)
 		return
 	}
 	if b.value.listKey != nil {
@@ -1483,9 +1479,10 @@ func (b *listValueBuilder) appendName(atom *atomicValue) {
 // admitted, which has a key and asks for canonical text alone
 // (Builder.AdmitEnumeration). It interns the item's namespace and writes the
 // item by reference.
-func (b *listValueBuilder) appendAdmittedName(kind primitiveKind, name *atomName) {
-	number := b.enumerated.intern(name.Namespace)
-	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(kind)), number, name.Local)
+func (b *listValueBuilder) appendAdmittedName(atom *atomicValue) {
+	name := &atom.expandedName
+	number := b.enumerated.intern(name.Namespace, atom.namespaceID)
+	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(atom.kind)), number, name.Local)
 	b.separateCanonical()
 	writeNameReference(&b.canonical, number, name.Local)
 }
