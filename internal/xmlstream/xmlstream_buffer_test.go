@@ -316,11 +316,11 @@ func TestReaderSkippedProcessingInstructionErrors(t *testing.T) {
 	}
 }
 
-func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
+func TestReaderProcessingInstructionLimits(t *testing.T) {
 	input := "<r><?p " + strings.Repeat("?xé", 20000) + "?></r>"
-	for _, mode := range []CommentPIMode{CommentPISkip, CommentPICharge, CommentPIEmit} {
+	for _, emit := range []bool{false, true} {
 		var reader Reader
-		if err := reader.Reset(strings.NewReader(input), Config{CommentPI: mode, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
+		if err := reader.Reset(strings.NewReader(input), Config{EmitCommentPI: emit, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
 			t.Fatal(err)
 		}
 		_ = mustNextToken(t, &reader)
@@ -329,14 +329,14 @@ func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		token, err := reader.Next()
-		if mode != CommentPISkip {
-			if token != nil || !isLimit(err, LimitTokenBytes) {
-				t.Fatalf("charged PI = %v, %v, want token limit", token, err)
+		if emit {
+			if err != nil || token.Kind != KindPI {
+				t.Fatalf("emitted PI = %v, %v, want a processing instruction token", token, err)
 			}
-			continue
+			token, err = reader.Next()
 		}
 		if err != nil || token.Kind != KindEnd || token.end.name.Local != "r" {
-			t.Fatalf("skipped PI = %v, %v, want root end", token, err)
+			t.Fatalf("token after the PI (emit=%t) = %v, %v, want root end", emit, token, err)
 		}
 		if err := reader.endForTest(frame); err != nil {
 			t.Fatal(err)

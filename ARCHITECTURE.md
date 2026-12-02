@@ -929,7 +929,7 @@ instance validation, and formatting share one `Reader` contract:
   tag past it reports the limit that set it, `LimitAttrs` for the
   consumer's count and `LimitTokenBytes` otherwise, so a consumer that
   sets no attribute limit, as `internal/format` does, still holds bounded
-  records. Negative limits and an unknown comment mode are configuration
+  records. Negative limits are configuration
   misuse (`IsMisuse`), checked once when the reader is reset, not
   exceeded limits or document syntax. Schema, instance, and format consumers map every `Limit` to
   their own option name in one exhaustive switch (`schemaReaderLimitError`,
@@ -1014,12 +1014,14 @@ instance validation, and formatting share one `Reader` contract:
   `tests/stream_boundary_test.go`. An `Attr` holds its raw value as two
   32-bit offsets into the tokenizer's value buffer, so the decoded attribute
   values of one start tag are bounded at 4 GiB whatever the token limit.
-- One mode, `CommentPIMode`, decides what a reader does with comments and
-  processing instructions, chosen per consumer: validation uses
-  `CommentPISkip`, schema parsing `CommentPICharge`, formatting
-  `CommentPIEmit`. A comment or processing instruction token carries its
-  kind, position and source span and no payload; the formatter renders it
-  from the span.
+- Every reader checks the syntax and characters of comments and processing
+  instructions and holds none of their text, so the token limit counts only
+  what the reader holds of them: the target of a processing instruction.
+  `MaxInputBytes`, or the source limits of a schema, bound their length.
+  One switch, `Config.EmitCommentPI`, decides whether the reader returns a
+  token for each: formatting sets it, validation and schema parsing do not.
+  The token carries its kind, position and source span and no payload; the
+  formatter renders it from the span.
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
   owns and once for each namespace binding, keeps it beside the spelling or
@@ -2238,6 +2240,13 @@ graph preserves these ownership rules:
 - Rejecting relative namespace names, and keeping lexical `xmlns` sentinels
   after expansion, were rejected; expanded declarations use the reserved XMLNS
   URI, which ordinary bindings cannot claim.
+- Charging the text of a comment or a processing instruction to the token
+  limit was rejected: the reader holds none of it, so a limit defined by held
+  bytes refused a schema or a formatter input for a long comment, while
+  validation, which never charged, accepted the same markup. Keeping the
+  charge behind a consumer mode and defining the limit to cover scanned
+  length as well was rejected with it: the input limits already bound the
+  scan, and compilation and validation would still disagree.
 
 ### Validation, Sessions And Identity
 

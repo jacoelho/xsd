@@ -307,8 +307,7 @@ func (p *parser) readPastSpace() (byte, bool, error) {
 
 // appendTokenByte and appendTokenBytes charge the token limit before
 // appending. A nil dst discards the payload but still charges it, so skipped
-// values keep the same limit outcome; CommentPISkip, which must not charge,
-// bypasses these helpers.
+// values keep the same limit outcome.
 func (p *parser) appendTokenByte(dst *[]byte, b byte) error {
 	if p.maxTokenBytes <= 0 {
 		if dst != nil {

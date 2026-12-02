@@ -60,7 +60,7 @@ func BenchmarkParserCharacterData(b *testing.B) {
 }
 
 // BenchmarkParserSkippedMarkup reads a comment and a processing instruction
-// in CommentPISkip mode, the mode of instance validation.
+// without returning a token for either, as instance validation reads them.
 func BenchmarkParserSkippedMarkup(b *testing.B) {
 	content := strings.Repeat("abcdefgh", 8<<10)
 	digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}

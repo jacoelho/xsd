@@ -121,7 +121,6 @@ func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits Li
 			MaxAttrs:      limits.MaxSchemaAttributes,
 			MaxDepth:      limits.MaxSchemaDepth,
 		},
-		CommentPI: xmlstream.CommentPICharge,
 	}); err != nil {
 		return nil, xsderrors.WithLocation(name, 0, 0, schemaStreamError(parser, err, limits))
 	}

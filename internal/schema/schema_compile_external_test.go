@@ -3441,8 +3441,8 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 			"element text": func(n int) string {
 				return head + `><xs:annotation><xs:documentation>` + pad(n) + `</xs:documentation></xs:annotation></xs:schema>`
 			},
-			"processing instruction": func(n int) string {
-				return head + `><?t ` + pad(n) + `?></xs:schema>`
+			"processing instruction target": func(n int) string {
+				return head + `><?` + pad(n) + ` t?></xs:schema>`
 			},
 		}
 		for name, build := range forms {

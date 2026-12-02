@@ -28,23 +28,23 @@ func TestReaderRejectsColonInPITargets(t *testing.T) {
 	} {
 		for _, position := range positions {
 			for _, pi := range []string{`<?` + target.name + `?>`, `<?` + target.name + ` data?>`} {
-				for _, mode := range []CommentPIMode{CommentPISkip, CommentPICharge, CommentPIEmit} {
+				for _, emit := range []bool{false, true} {
 					t.Run(target.name+"/"+position.name+"/"+pi, func(t *testing.T) {
 						t.Parallel()
 						var reader Reader
-						if err := reader.Reset(strings.NewReader(position.layout(pi)), Config{CommentPI: mode}); err != nil {
+						if err := reader.Reset(strings.NewReader(position.layout(pi)), Config{EmitCommentPI: emit}); err != nil {
 							t.Fatal(err)
 						}
 						err := drainReader(&reader)
 						if target.valid {
 							if err != nil {
-								t.Fatalf("drain(CommentPI=%v) error = %v", mode, err)
+								t.Fatalf("drain(EmitCommentPI=%t) error = %v", emit, err)
 							}
 							return
 						}
 						var xmlErr *boundaryError
 						if !errors.As(err, &xmlErr) || classOf(xmlErr) != failureDocument {
-							t.Fatalf("drain(CommentPI=%v) error = %v, want syntax error", mode, err)
+							t.Fatalf("drain(EmitCommentPI=%t) error = %v, want syntax error", emit, err)
 						}
 					})
 				}

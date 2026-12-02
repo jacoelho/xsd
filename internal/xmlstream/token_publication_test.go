@@ -105,7 +105,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 	for _, mode := range []struct {
 		name   string
 		config Config
-	}{{name: "emit", config: Config{CommentPI: CommentPIEmit}}, {name: "skip", config: Config{}}} {
+	}{{name: "emit", config: Config{EmitCommentPI: true}}, {name: "skip", config: Config{}}} {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()
 			var reader Reader
@@ -178,7 +178,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 		t.Parallel()
 		var reader Reader
 		defer reader.Detach()
-		if err := reader.resetParser(strings.NewReader(`<?p body?><!DOCTYPE r>`), Config{CommentPI: CommentPIEmit}); err != nil {
+		if err := reader.resetParser(strings.NewReader(`<?p body?><!DOCTYPE r>`), Config{EmitCommentPI: true}); err != nil {
 			t.Fatal(err)
 		}
 		var token Token
@@ -213,7 +213,7 @@ func TestReaderTokenPublicationFailureClearsHeldToken(t *testing.T) {
 			t.Parallel()
 			var reader Reader
 			defer reader.Detach()
-			if err := reader.Reset(strings.NewReader(test.input), Config{CommentPI: CommentPIEmit}); err != nil {
+			if err := reader.Reset(strings.NewReader(test.input), Config{EmitCommentPI: true}); err != nil {
 				t.Fatal(err)
 			}
 			held := mustNextToken(t, &reader)

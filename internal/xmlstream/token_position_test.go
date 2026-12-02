@@ -16,7 +16,7 @@ type tokenPosition struct {
 func TestTokenPositionIsFirstBytePosition(t *testing.T) {
 	t.Parallel()
 
-	config := Config{CommentPI: CommentPIEmit}
+	config := Config{EmitCommentPI: true}
 	for _, test := range []struct {
 		name  string
 		input string

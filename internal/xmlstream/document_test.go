@@ -236,12 +236,12 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 }
 
 func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
-	for _, config := range []Config{{}, {CommentPI: CommentPIEmit}} {
+	for _, config := range []Config{{}, {EmitCommentPI: true}} {
 		var reader Reader
 		if err := reader.Reset(strings.NewReader(`<!--comment--><?xml version="1.0"?><root/>`), config); err != nil {
 			t.Fatal(err)
 		}
-		if config.CommentPI == CommentPIEmit {
+		if config.EmitCommentPI {
 			tok, err := reader.Next()
 			if err != nil {
 				t.Fatal(err)
@@ -261,38 +261,7 @@ func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
 	}
 }
 
-func TestReaderChargeModeChargesCommentPayloadWithoutRetainingIt(t *testing.T) {
-	for _, test := range []struct {
-		name  string
-		input string
-		limit int64
-	}{
-		{name: "plain", input: `<r><!--12345--></r>`, limit: 4},
-		{name: "normalized line ending", input: "<r><!--\r\n123--></r>", limit: 3},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			var reader Reader
-			if err := reader.Reset(strings.NewReader(test.input), Config{
-				CommentPI: CommentPICharge,
-				Limits:    Limits{MaxTokenBytes: test.limit},
-			}); err != nil {
-				t.Fatal(err)
-			}
-			_ = mustNextToken(t, &reader)
-			if _, _, err := reader.Start(); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := reader.Next(); err == nil || !isLimit(err, LimitTokenBytes) {
-				t.Fatalf("Next() = %v, want comment token limit", err)
-			}
-			if cap(reader.parser.directive) != 0 {
-				t.Fatalf("bounded discarded comment retained directive capacity %d", cap(reader.parser.directive))
-			}
-		})
-	}
-}
-
-func TestReaderSkipModeDoesNotRetainOrChargeCommentPayload(t *testing.T) {
+func TestReaderDoesNotRetainOrChargeDiscardedCommentPayload(t *testing.T) {
 	var reader Reader
 	if err := reader.Reset(strings.NewReader(`<r><!--12345--></r>`), Config{Limits: Limits{MaxTokenBytes: 4}}); err != nil {
 		t.Fatal(err)
@@ -314,11 +283,34 @@ func TestReaderSkipModeDoesNotRetainOrChargeCommentPayload(t *testing.T) {
 	}
 }
 
-func TestReaderRejectsUnknownCommentPIModeAsMisuse(t *testing.T) {
+func TestCommentAndProcessingInstructionTextIsNotChargedToTheTokenLimit(t *testing.T) {
+	const input = `<r><!--123456789--><?p 123456789?></r>`
 	var reader Reader
-	err := reader.Reset(strings.NewReader(`<r/>`), Config{CommentPI: CommentPIEmit + 1})
-	if !IsMisuse(err) {
-		t.Fatalf("Reset() error = %v, want misuse", err)
+	if err := reader.Reset(strings.NewReader(input), Config{EmitCommentPI: true, Limits: Limits{MaxTokenBytes: 8}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	frame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		kind   TokenKind
+		source string
+	}{{KindComment, `<!--123456789-->`}, {KindPI, `<?p 123456789?>`}} {
+		tok, err := reader.Next()
+		if err != nil {
+			t.Fatalf("Next() error = %v, want the token of %s", err, want.source)
+		}
+		if got := input[tok.StartOffset:tok.EndOffset]; tok.Kind != want.kind || got != want.source {
+			t.Fatalf("token = kind %v spanning %q, want kind %v spanning %q", tok.Kind, got, want.kind, want.source)
+		}
+	}
+	if end := mustNextToken(t, &reader); end.Kind != KindEnd {
+		t.Fatalf("token kind = %v, want end", end.Kind)
+	}
+	if err := reader.endForTest(frame); err != nil {
+		t.Fatal(err)
 	}
 }
 

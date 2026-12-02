@@ -91,7 +91,7 @@ func resetReader(reader *xmlstream.Reader, input string, limits Options) error {
 			MaxTokenBytes: limits.maxTokenBytes,
 			MaxDepth:      limits.maxDepth,
 		},
-		CommentPI: xmlstream.CommentPIEmit,
+		EmitCommentPI: true,
 		// Ordinary attribute values are decoded from their source spans only
 		// during rendering. Namespace declarations and xml:space remain retained
 		// for namespace admission and layout decisions.

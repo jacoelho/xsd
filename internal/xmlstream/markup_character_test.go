@@ -39,14 +39,14 @@ func TestMarkupContentAdmitsXMLCharactersInEveryMode(t *testing.T) {
 		} {
 			for _, mode := range []struct {
 				name string
-				mode CommentPIMode
-			}{{"skip", CommentPISkip}, {"charge", CommentPICharge}, {"emit", CommentPIEmit}} {
+				emit bool
+			}{{"discard", false}, {"emit", true}} {
 				t.Run(content.name+"/"+markup.name+"/"+mode.name, func(t *testing.T) {
 					t.Parallel()
 					var reader Reader
 					defer reader.Detach()
 					input := "<r>" + markup.open + "x" + content.text + "y" + markup.close + "</r>"
-					if err := reader.Reset(strings.NewReader(input), Config{CommentPI: mode.mode}); err != nil {
+					if err := reader.Reset(strings.NewReader(input), Config{EmitCommentPI: mode.emit}); err != nil {
 						t.Fatal(err)
 					}
 					_ = mustNextToken(t, &reader)
@@ -54,7 +54,7 @@ func TestMarkupContentAdmitsXMLCharactersInEveryMode(t *testing.T) {
 						t.Fatal(err)
 					}
 					token, err := reader.Next()
-					if err == nil && mode.mode == CommentPIEmit {
+					if err == nil && mode.emit {
 						token, err = reader.Next()
 					}
 					if !content.valid {

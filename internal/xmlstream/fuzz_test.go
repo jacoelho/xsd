@@ -50,7 +50,7 @@ func FuzzReader(f *testing.F) {
 		for i, size := range chunks {
 			sizes[i] = int(size)
 		}
-		for _, config := range []Config{{}, {CommentPI: CommentPIEmit}} {
+		for _, config := range []Config{{}, {EmitCommentPI: true}} {
 			whole, wholeErr := recordReader(strings.NewReader(input), config, 4096)
 			chunked, chunkedErr := recordReader(newChunkedReader(strings.NewReader(input), sizes...), config, 4096)
 			scratched, scratchedErr := recordReader(scratchInput.open(input), config, 4096)

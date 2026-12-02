@@ -230,7 +230,7 @@ func retirementPublicationFixture() retirementBenchFixture {
 	return retirementBenchFixture{
 		document: `<?pre p?><p:r xmlns:p="urn:p" a="v"><p:c b="w"/>text<?target body?><?empty?><!--note--><![CDATA[cdata]]>ref&amp;<empty/></p:r>`,
 		text:     "textcdataref&",
-		config:   Config{CommentPI: CommentPIEmit},
+		config:   Config{EmitCommentPI: true},
 		want:     retirementBenchSample{starts: 3, ends: 3, pis: 3, comments: 1, textBytes: 13, attributes: 3},
 		events: []retirementBenchEvent{
 			{kind: KindPI},
@@ -294,13 +294,13 @@ func BenchmarkReaderTokenRetirement(b *testing.B) {
 	})
 	b.Run("syntax_reset", func(b *testing.B) {
 		benchmarkRetirementReader(b, retirementBenchFixture{
-			document: `<?p body?><r a="`, config: Config{CommentPI: CommentPIEmit}, scenario: retirementBenchFailure, failure: failureDocument,
+			document: `<?p body?><r a="`, config: Config{EmitCommentPI: true}, scenario: retirementBenchFailure, failure: failureDocument,
 			want: retirementBenchSample{starts: 1, ends: 1, pis: 1},
 		})
 	})
 	b.Run("token_limit_reset", func(b *testing.B) {
 		benchmarkRetirementReader(b, retirementBenchFixture{
-			document: `<?p body?><r>123456789</r>`, config: Config{CommentPI: CommentPIEmit, Limits: Limits{MaxTokenBytes: 8}},
+			document: `<?p body?><r>123456789</r>`, config: Config{EmitCommentPI: true, Limits: Limits{MaxTokenBytes: 8}},
 			scenario: retirementBenchFailure, failure: failureLimit,
 			want: retirementBenchSample{starts: 2, ends: 1, pis: 1},
 		})
@@ -315,7 +315,7 @@ func BenchmarkParserTokenRetirement(b *testing.B) {
 		defer reader.Detach()
 		operation := func() error {
 			input.Reset(`<?p body?><!DOCTYPE r>`)
-			if err := reader.resetParser(&input, Config{CommentPI: CommentPIEmit}); err != nil {
+			if err := reader.resetParser(&input, Config{EmitCommentPI: true}); err != nil {
 				return err
 			}
 			if err := reader.parser.next(&token); err != nil {

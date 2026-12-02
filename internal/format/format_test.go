@@ -867,11 +867,11 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 
 func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<?pi abc?><r/>`, Options{maxTokenBytes: 5})
+	err := XMLWithOptions(&out, `<r>abcde</r>`, Options{maxTokenBytes: 5})
 	if err != nil {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
-	if out.String() != "<?pi abc?>\n<r></r>" {
+	if out.String() != "<r>abcde</r>" {
 		t.Fatalf("XMLWithOptions() = %q", out.String())
 	}
 }

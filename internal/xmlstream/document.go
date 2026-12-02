@@ -218,9 +218,6 @@ func validateConfig(config Config) error {
 	if limits.MaxInputBytes < 0 || limits.MaxTokenBytes < 0 || limits.MaxAttrs < 0 || limits.MaxDepth < 0 {
 		return &boundaryError{misuse: true, cause: errXMLNegativeLimit}
 	}
-	if config.CommentPI > CommentPIEmit {
-		return &boundaryError{misuse: true, cause: errXMLCommentPIMode}
-	}
 	return nil
 }
 
