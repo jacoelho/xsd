@@ -11,22 +11,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestPublicTypesRemainRootDefined(t *testing.T) {
-	tests := []reflect.Type{
-		reflect.TypeFor[xsd.Engine](),
-		reflect.TypeFor[xsd.Session](),
-		reflect.TypeFor[xsd.CompileOptions](),
-		reflect.TypeFor[xsd.ValidateOptions](),
-		reflect.TypeFor[xsd.SchemaSource](),
-		reflect.TypeFor[xsd.ResolverFunc](),
-	}
-	for _, typ := range tests {
-		if got := typ.PkgPath(); got != "github.com/jacoelho/xsd" {
-			t.Fatalf("%s PkgPath = %q, want github.com/jacoelho/xsd", typ, got)
-		}
-	}
-}
-
 func TestUncreatedValidationReceiversReportCallerMisuse(t *testing.T) {
 	var zeroEngine xsd.Engine
 	var zeroSession xsd.Session

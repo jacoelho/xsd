@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -72,33 +73,6 @@ func TestValidationFacadeOwnsSessionConstruction(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
 	fset := token.NewFileSet()
-	internal := make([]*ast.File, 0)
-	for _, file := range productionGoFiles(t, filepath.Join(root, "internal/validate")) {
-		parsed, err := parser.ParseFile(fset, file, nil, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", file, err)
-		}
-		internal = append(internal, parsed)
-	}
-	if !slices.ContainsFunc(internal, func(file *ast.File) bool { return declaresFunction(file, "NewSessionPool") }) {
-		t.Fatal("internal validation facade does not declare NewSessionPool")
-	}
-	for _, name := range []string{"NewSession", "Validate"} {
-		if !slices.ContainsFunc(internal, func(file *ast.File) bool {
-			return declaresMethod(file, "SessionPool", name)
-		}) {
-			t.Fatalf("internal validation facade does not declare SessionPool.%s", name)
-		}
-	}
-	for _, file := range internal {
-		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if ok && fn.Name.Name == "Init" && receiverTypeName(fn) == "Session" {
-				t.Fatal("validation Session exposes two-phase Init lifecycle")
-			}
-		}
-	}
-
 	var publicFiles []*ast.File
 	var public *ast.File
 	for _, path := range productionRootFiles(t, root) {
@@ -126,6 +100,10 @@ func TestValidationFacadeOwnsSessionConstruction(t *testing.T) {
 	if validatePkg == nil {
 		t.Fatal("public validation facade does not import internal/validate")
 	}
+	wantUsed := []string{"NewSessionPool", "Session.Validate", "SessionPool.NewSession", "SessionPool.Validate"}
+	if used := usedFuncs(info, validatePkg); !slices.Equal(used, wantUsed) {
+		t.Fatalf("root facade uses the internal/validate functions %q, want %q: a session validates as soon as SessionPool.NewSession returns it", used, wantUsed)
+	}
 	sessionPoolType := validatePkg.Scope().Lookup("SessionPool")
 	if sessionPoolType == nil {
 		t.Fatal("validation facade does not expose SessionPool")
@@ -144,6 +122,30 @@ func TestValidationFacadeOwnsSessionConstruction(t *testing.T) {
 	if newSession == nil || !callsObject(info, newSession.Body, newSessionCall.Obj()) {
 		t.Fatal("Engine.NewSession does not call internal/validate.SessionPool.NewSession")
 	}
+}
+
+// usedFuncs returns the functions and methods of pkg that info records a use
+// of, each once and sorted, a method qualified by its receiver type.
+func usedFuncs(info *types.Info, pkg *types.Package) []string {
+	used := map[string]bool{}
+	for _, object := range info.Uses {
+		fn, ok := object.(*types.Func)
+		if !ok || fn.Pkg() != pkg {
+			continue
+		}
+		name := fn.Name()
+		if recv := fn.Signature().Recv(); recv != nil {
+			typ := recv.Type()
+			if pointer, ok := typ.(*types.Pointer); ok {
+				typ = pointer.Elem()
+			}
+			if named, ok := typ.(*types.Named); ok {
+				name = named.Obj().Name() + "." + name
+			}
+		}
+		used[name] = true
+	}
+	return slices.Sorted(maps.Keys(used))
 }
 
 func importedPackage(pkg *types.Package, path string) *types.Package {
@@ -553,24 +555,4 @@ func engineMethodDeclaration(file *ast.File, name string) *ast.FuncDecl {
 		}
 	}
 	return nil
-}
-
-func declaresFunction(file *ast.File, name string) bool {
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if ok && fn.Recv == nil && fn.Name.Name == name {
-			return true
-		}
-	}
-	return false
-}
-
-func declaresMethod(file *ast.File, receiver, name string) bool {
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if ok && fn.Name.Name == name && receiverTypeName(fn) == receiver {
-			return true
-		}
-	}
-	return false
 }
