@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +15,7 @@ import (
 )
 
 func TestHarness(t *testing.T) {
-	dir := testDir(t)
+	dir := harnessDir(t)
 	m := loadInventory(t, dir)
 	unsupported := readUnsupportedAllowlist(t, filepath.Join(dir, "unsupported.txt"))
 	var run harnessRunCoverage
@@ -38,7 +37,7 @@ func TestHarness(t *testing.T) {
 }
 
 func TestUpstreamPhasesDeclareNoInconclusiveErrorCode(t *testing.T) {
-	for _, pin := range upstreamInconclusivePins(loadInventory(t, testDir(t))) {
+	for _, pin := range upstreamInconclusivePins(loadInventory(t, harnessDir(t))) {
 		t.Error(pin)
 	}
 }
@@ -95,16 +94,9 @@ func manifestRunCounts(m corpus.Inventory) (schemaCases, schemaLessCases, instan
 	return schemaCases, schemaLessCases, instanceRuns
 }
 
-func testDir(t *testing.T) string {
+func harnessDir(t *testing.T) string {
 	t.Helper()
-	pc, file, line, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller() failed")
-	}
-	if pc == 0 || line == 0 {
-		t.Fatalf("runtime.Caller() = pc %v, line %d", pc, line)
-	}
-	return filepath.Dir(file)
+	return filepath.Join(repoRoot(t), "tests")
 }
 
 func loadInventory(t *testing.T, dir string) corpus.Inventory {

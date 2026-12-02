@@ -40,8 +40,8 @@ var architectureNonGoNames = []string{
 var architectureNamePattern = regexp.MustCompile("`([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)`")
 
 func TestArchitectureNamesOnlyDeclaredGoIdentifiers(t *testing.T) {
-	root := ".."
-	doc, err := os.ReadFile(filepath.Join(root, "ARCHITECTURE.md"))
+	root := repoRoot(t)
+	doc, err := fs.ReadFile(os.DirFS(root), "ARCHITECTURE.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestArchitectureNamesOnlyDeclaredGoIdentifiers(t *testing.T) {
 // of names the module does not declare: documents on XSD and the corpus use
 // many unqualified code spans that are not Go names.
 func TestDocumentsNameOnlyDeclaredGoIdentifiers(t *testing.T) {
-	root := ".."
+	root := repoRoot(t)
 	module := moduleDeclarations(t, root)
 	documents := 0
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
