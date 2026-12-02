@@ -36,7 +36,8 @@
 // measurement is not told apart: an error verdict it causes in a run alone is
 // recorded and cached, and an empty -cache directory measures again. Every run
 // has run.sh's default time limit, which is an image input and so part of the
-// digest; the measurement ignores XSD_ORACLE_TIMEOUT.
+// digest; the measurement passes run.sh no setting from its caller's
+// environment.
 package main
 
 import (
@@ -77,9 +78,9 @@ const dockerCleanupTimeout = 30 * time.Second
 // a tag whose image a container still uses.
 const dockerForce = "--force"
 
-// timeLimitEnv names the variable with which run.sh's caller replaces its
-// per-validator time limit.
-const timeLimitEnv = "XSD_ORACLE_TIMEOUT"
+// oracleSettingPrefix begins the name of every variable run.sh reads from its
+// environment.
+const oracleSettingPrefix = "XSD_ORACLE"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -761,13 +762,13 @@ func writeField(h hash.Hash, s string) {
 // has exited means the CLI cannot create a container after the removal looked.
 // A run that never started has no container to remove.
 //
-// run.sh does not inherit the caller's time limit: a verdict must depend on
+// run.sh inherits none of the caller's settings: a verdict must depend on
 // nothing the cache key leaves out.
 func runOracles(ctx context.Context, slot string, args []string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "tools/oracles/run.sh", args...) //nolint:gosec // Arguments are inventory paths.
-	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, timeLimitEnv+"=") })
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, oracleSettingPrefix) })
 	cmd.Env = append(cmd.Env, "XSD_ORACLES_IMAGE="+slot)
 	cmd.WaitDelay = dockerCleanupTimeout
 	var stderr bytes.Buffer

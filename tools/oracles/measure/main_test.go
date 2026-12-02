@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -981,14 +983,69 @@ func TestErrorBesideOtherSlotsIsMeasuredAgainAlone(t *testing.T) {
 	}
 }
 
-func TestRunOraclesIgnoresTheCallersTimeLimit(t *testing.T) {
-	installFakeDocker(t, "#!/bin/sh\nprintf '%s' \"${XSD_ORACLE_TIMEOUT-unset}\"\n")
-	t.Setenv("XSD_ORACLE_TIMEOUT", "7")
+// runScriptSettings returns the name of every variable the real run.sh
+// expands from its environment. run.sh names the variables it assigns in lower
+// case, so an upper-case name it expands is one its caller sets.
+func runScriptSettings(t *testing.T) []string {
+	t.Helper()
+	script, err := os.ReadFile(filepath.Join("..", "run.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, match := range regexp.MustCompile(`\$\{?([A-Z][A-Z0-9_]*)`).FindAllSubmatch(script, -1) {
+		names = append(names, string(match[1]))
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	if len(names) == 0 {
+		t.Fatal("run.sh expands no variable of its environment")
+	}
+	return names
+}
 
-	out, err := runOracles(context.Background(), "slot", []string{"a.xsd"})
+// settingsRunShSees runs runOracles on slot, with every variable of names set
+// to callerValue in the caller's environment, against a fake run.sh that
+// prints the variables of names it finds set. It returns what the fake saw.
+func settingsRunShSees(t *testing.T, names []string, callerValue, slot string) map[string]string {
+	t.Helper()
+	var fake strings.Builder
+	fake.WriteString("#!/bin/sh\n")
+	for _, name := range names {
+		fmt.Fprintf(&fake, "[ -z \"${%[1]s+set}\" ] || printf '%%s=%%s\\n' %[1]s \"$%[1]s\"\n", name)
+		t.Setenv(name, callerValue)
+	}
+	installFakeDocker(t, fake.String())
 
-	if err != nil || string(out) != "unset" {
-		t.Fatalf("runOracles() = %q, %v; want run.sh to see no XSD_ORACLE_TIMEOUT", out, err)
+	out, err := runOracles(context.Background(), slot, []string{"a.xsd"})
+	if err != nil {
+		t.Fatalf("runOracles() error = %v", err)
+	}
+	seen := make(map[string]string)
+	for line := range strings.Lines(string(out)) {
+		name, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		seen[name] = value
+	}
+	return seen
+}
+
+func TestRunOraclesPassesNoCallerVariableThatRunShReads(t *testing.T) {
+	const callerValue, slot = "from-the-caller", "measured-slot"
+
+	for name, value := range settingsRunShSees(t, runScriptSettings(t), callerValue, slot) {
+		if value != slot {
+			t.Errorf("run.sh reads %s and saw %q; want it unset or the slot image, never the caller's value", name, value)
+		}
+	}
+}
+
+func TestRunOraclesNamesTheSlotImageInAVariableRunShReads(t *testing.T) {
+	const callerValue, slot = "from-the-caller", "measured-slot"
+
+	seen := settingsRunShSees(t, runScriptSettings(t), callerValue, slot)
+
+	if !slices.Contains(slices.Collect(maps.Values(seen)), slot) {
+		t.Fatalf("run.sh saw %v; want one variable it reads to hold the slot image %q", seen, slot)
 	}
 }
 
