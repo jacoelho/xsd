@@ -27,6 +27,10 @@ type contentModelAnalysis struct {
 	termless map[contentModelID]termlessFact
 
 	wildcards map[contentModelID]modelWildcards
+
+	// heads holds, by element, the charged name of each element without
+	// substitution members; such elements get no names entry.
+	heads []acceptedHead
 }
 
 func (a *contentModelAnalysis) contentModel(id contentModelID) (contentModelNode, bool) {
@@ -42,12 +46,37 @@ func (a *contentModelAnalysis) contentModel(id contentModelID) (contentModelNode
 }
 
 // particleAcceptedNames holds the names an element particle accepts: its own
-// and those of its effective substitution members. ordered is sorted by
-// expanded name, so the name a Unique Particle Attribution diagnostic reports
-// is the first overlapping name in that order.
+// and those of its effective substitution members. An element without
+// substitution members accepts head alone and holds no set. ordered is sorted
+// by expanded name, so the name a Unique Particle Attribution diagnostic
+// reports is the first overlapping name in that order.
 type particleAcceptedNames struct {
-	byName  map[QName]ElementID
+	byName  map[QName]struct{}
 	ordered []QName
+	head    QName
+}
+
+type acceptedHead struct {
+	name    QName
+	charged bool
+}
+
+func (n *particleAcceptedNames) accepts(name QName) bool {
+	if n.byName == nil {
+		return name == n.head
+	}
+	_, ok := n.byName[name]
+	return ok
+}
+
+// list returns the accepted names in order, using one for an element that
+// accepts head alone.
+func (n *particleAcceptedNames) list(one *[1]QName) []QName {
+	if n.byName == nil {
+		one[0] = n.head
+		return one[:]
+	}
+	return n.ordered
 }
 
 // newContentModelAnalysis creates a reusable bounded analysis context.
@@ -277,8 +306,8 @@ func (a *contentModelAnalysis) declaredNameOverlap(overlap particleOverlap) part
 func (a *contentModelAnalysis) cachedParticleAccepts(particle contentParticle, name QName) bool {
 	switch particle.Kind {
 	case particleElement:
-		_, ok := a.names[particle.Element].byName[name]
-		return ok
+		accepted, ok := a.cachedAcceptedNames(particle.Element)
+		return ok && accepted.accepts(name)
 	case particleWildcard:
 		wildcard, ok := wildcardByID(a.rt.Wildcards, particle.Wildcard)
 		return ok && wildcardAllowsNamespace(wildcard, name.namespace)
@@ -355,11 +384,12 @@ func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedN
 	if err != nil {
 		return QName{}, false, err
 	}
-	for _, name := range accepted.ordered {
+	var one [1]QName
+	for _, name := range accepted.list(&one) {
 		if err := a.work(1); err != nil {
 			return QName{}, false, err
 		}
-		if _, exists := other.byName[name]; exists {
+		if other.accepts(name) {
 			return name, true, nil
 		}
 	}
@@ -371,7 +401,8 @@ func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAccepted
 	if !ok {
 		return QName{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
 	}
-	for _, name := range accepted.ordered {
+	var one [1]QName
+	for _, name := range accepted.list(&one) {
 		if err := a.work(1); err != nil {
 			return QName{}, false, err
 		}
@@ -383,19 +414,23 @@ func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAccepted
 }
 
 func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedNames, error) {
-	if accepted, ok := a.names[id]; ok {
+	if accepted, ok := a.cachedAcceptedNames(id); ok {
 		return accepted, nil
 	}
 	name, ok := a.rt.ElementName(id)
 	if !ok {
 		return particleAcceptedNames{}, newBuildDefect("content model overlap analysis references missing element")
 	}
+	if !a.rt.Substitutions.HasMembers(id) {
+		return a.headAcceptedNames(id, name)
+	}
 	if err := a.work(1); err != nil {
 		return particleAcceptedNames{}, err
 	}
 	accepted := particleAcceptedNames{
+		head:    name,
 		ordered: []QName{name},
-		byName:  map[QName]ElementID{name: id},
+		byName:  map[QName]struct{}{name: {}},
 	}
 	collector := particleAcceptedNameCollector{analysis: a, accepted: &accepted}
 	a.rt.Substitutions.forEachEntryByName(id, collector.collect)
@@ -410,6 +445,29 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 	accepted.ordered[at] = name
 	a.names[id] = accepted
 	return accepted, nil
+}
+
+// headAcceptedNames returns the names of an element without substitution
+// members, charging its one name on first use as a cached entry would be.
+func (a *contentModelAnalysis) headAcceptedNames(id ElementID, name QName) (particleAcceptedNames, error) {
+	if int(id) >= len(a.heads) {
+		a.heads = append(a.heads, make([]acceptedHead, int(id)+1-len(a.heads))...)
+	}
+	if err := a.work(1); err != nil {
+		return particleAcceptedNames{}, err
+	}
+	a.heads[id] = acceptedHead{name: name, charged: true}
+	return particleAcceptedNames{head: name}, nil
+}
+
+// cachedAcceptedNames returns the accepted names of an element that
+// acceptedNames has already resolved, without charging work.
+func (a *contentModelAnalysis) cachedAcceptedNames(id ElementID) (particleAcceptedNames, bool) {
+	if int(id) < len(a.heads) && a.heads[id].charged {
+		return particleAcceptedNames{head: a.heads[id].name}, true
+	}
+	accepted, ok := a.names[id]
+	return accepted, ok
 }
 
 type particleAcceptedNameCollector struct {
@@ -428,7 +486,7 @@ func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
 	}
 	if _, exists := c.accepted.byName[entry.name]; !exists {
 		c.accepted.ordered = append(c.accepted.ordered, entry.name)
-		c.accepted.byName[entry.name] = entry.member
+		c.accepted.byName[entry.name] = struct{}{}
 	}
 	return true
 }
