@@ -1865,6 +1865,24 @@ func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
 	mustValidate(t, engine, `<local/>`)
 }
 
+func TestFileURIIncludeOpensTheLocalFileItsNormalFormNames(t *testing.T) {
+	dir := t.TempDir()
+	rootPath := filepath.Join(dir, "root.xsd")
+	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="file://` + filepath.ToSlash(dir) + `/x%2Fy/../child.xsd"/><xs:element name="root" type="included"/></xs:schema>`
+	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="included"><xs:restriction base="xs:int"/></xs:simpleType></xs:schema>`
+	if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := schema.Compile(schema.Options{}, []source.Source{source.File(rootPath)})
+	if err != nil {
+		t.Fatalf("Compile() error = %v", err)
+	}
+	mustValidate(t, engine, `<root>1</root>`)
+}
+
 func TestFileSourceResolvesFromRelativePathContainingColon(t *testing.T) {
 	//nolint:usetesting // The path must be relative to the package working directory.
 	dir, err := os.MkdirTemp(".", "schema:relative-")

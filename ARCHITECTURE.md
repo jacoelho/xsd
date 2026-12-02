@@ -187,7 +187,7 @@ owns no XSD vocabulary or graph policy.
   base in scope, its base spelling is empty and the call is still made
   (`TestResolverIsConsultedWhenXMLBaseCannotBeComposed`). The built-in
   fallback has two outcomes for an admitted reference, an identity or
-  unavailable (the empty string), and never rejects; `canonicalURI` states
+  unavailable (the empty string), and never rejects; `uriIdentity` states
   which authorities it represents. `ReferenceBase.WithXMLBase` fails
   only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
 - A composition costs time and memory linear in the bytes of the base and the
@@ -210,7 +210,9 @@ owns no XSD vocabulary or graph policy.
   (`TestACompositionAllocatesInProportionToItsCharge`). `ResolveFrom` hands
   the custom resolver the base and the location as they are and composes only
   the built-in spelling of the location, which is the key of the document it
-  names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`).
+  names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`;
+  `FuzzResolveFromAdmittedReferences` holds it, and that a key is its own
+  key, for the names and references it generates).
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
   (`ResolverFailure`): the error the resolver returned, or its answer of a
   source without a name. The schema loader reports a marked failure as
@@ -226,7 +228,7 @@ owns no XSD vocabulary or graph policy.
   `MaxSchemaTotalBytes`, names and locates the limit and joins the source's
   errors to it.
 - `Key` and the built-in fallback give a URI one identity spelling
-  (`canonicalURI`): its XLink-escaped spelling in the normal form of RFC 3986
+  (`uriIdentity`): its XLink-escaped spelling in the normal form of RFC 3986
   section 6.2.2, which this module writes from the components `uriref`
   parsed. A source named `urn:doc:é` is therefore the document a
   `schemaLocation="urn:doc:é"` resolves to
@@ -239,6 +241,13 @@ owns no XSD vocabulary or graph policy.
   decimal digits, or whose host holds a colon outside an IP literal or an
   escaped ASCII character
   ([I-053](docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
+- A file URI names a local file when its normal form has no host or the host
+  `localhost`, no query or fragment, and no escaped `/` or NUL in its path.
+  Its identity is then that file's path, which `uriIdentity` decodes from the
+  normal form. The normal form decides it and the spelling never does, so
+  `file:///d/x%2Fy/../b.xsd` is `/d/b.xsd`, the file an include of it opens
+  (`TestAFileURINamesALocalFileByItsNormalForm`,
+  `TestFileURIIncludeOpensTheLocalFileItsNormalFormNames`).
 
 ### `internal/uriref`
 
@@ -1966,6 +1975,15 @@ condition on a job or step and no path filter on a trigger.
   ([I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
   and identity removes it, as RFC 3986 section 5.2.4 does, so the two are
   different rules that share only how they hold their segments.
+- Deciding from the spelling of a file URI whether it names a local file,
+  and canonicalizing only what stays a URI, was rejected: removing a dot
+  segment can remove the escaped separator that kept the URI from naming a
+  file, so a reference resolved to a target that was not its own key, no
+  loaded document matched it and the file was not opened. Reading an empty
+  segment before a parent segment as a local path does, where
+  `file:///a//../b` is `/b`, was rejected for the same reason: it projects a
+  file URI before its normal form, in which the empty segment is the segment
+  removed and the file is `/a/b`.
 - Canonicalizing identities through `net/url` was rejected: it escapes and
   unescapes a URL on each of its passes, so a composition allocated up to 72
   bytes for each byte the reference text budget charged, 5.4 GiB for a 310 KB

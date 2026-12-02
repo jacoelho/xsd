@@ -1673,24 +1673,26 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 	}
 }
 
-func TestLocalFileURIPath(t *testing.T) {
+func TestOnlyAFileURIOfThisHostWithoutQueryOrFragmentNamesALocalFile(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{
 		"file://remotehost/tmp/schema.xsd",
 		"file://user@localhost/tmp/schema.xsd",
+		"file://localhost:80/tmp/schema.xsd",
 		"file:///tmp/schema.xsd?",
 		"file:///tmp/schema.xsd?v=1",
 		"file:///tmp/schema.xsd#",
 		"file:///tmp/schema.xsd#fragment",
+		"file:tmp/schema.xsd",
+		"file://localhost",
 		"https://example.test/schema.xsd",
 	} {
-		if _, ok := localFileURIPath(mustURIReference(t, raw).Parts()); ok {
-			t.Fatalf("localFileURIPath(%q) succeeded", raw)
+		if got := Key(raw); got != raw {
+			t.Errorf("Key(%q) = %q, want the URI itself", raw, got)
 		}
 	}
-	const want = "/tmp/a%20schema.xsd"
-	if got, ok := localFileURIPath(mustURIReference(t, "file:///tmp/a%2520schema.xsd").Parts()); !ok || got != want {
-		t.Fatalf("localFileURIPath(literal percent) = %q/%v, want %q/true", got, ok, want)
+	if got, want := Key("file:///tmp/a%2520schema.xsd"), filepath.FromSlash("/tmp/a%20schema.xsd"); got != want {
+		t.Errorf("Key(literal percent) = %q, want %q", got, want)
 	}
 }
 
@@ -1892,9 +1894,13 @@ func TestResolveFromFileBaseProjectsAdmittedReferences(t *testing.T) {
 }
 
 func FuzzResolveFromAdmittedReferences(f *testing.F) {
-	for _, reference := range []string{"http://h:abc/x.xsd", "http://a%41b/x.xsd", "http://h:abc/", "b.xsd", "../c.xsd", "?q", "file:///x.xsd"} {
+	for _, reference := range []string{
+		"http://h:abc/x.xsd", "http://a%41b/x.xsd", "http://h:abc/", "b.xsd", "../c.xsd", "?q", "file:///x.xsd",
+		"file:///tmp/a%2Fb/../c.xsd", "file://localhost/tmp/%00/../c.xsd", "%2E%2E/c.xsd",
+	} {
 		f.Add("a/b.xsd", reference)
 		f.Add("http://h/a/b.xsd", reference)
+		f.Add("file:///tmp/x%2Fy/root.xsd", reference)
 	}
 	f.Fuzz(func(t *testing.T, rawBase, rawReference string) {
 		reference, err := uriref.Parse(rawReference)
@@ -1909,8 +1915,17 @@ func FuzzResolveFromAdmittedReferences(f *testing.F) {
 		if err != nil {
 			t.Fatalf("WithXMLBase(%q) error = %v", rawBase, err)
 		}
-		if _, err := Bytes("a.xsd", nil).ResolveFrom(base, reference); err != nil {
+		resolution, err := Bytes("a.xsd", nil).ResolveFrom(base, reference)
+		if err != nil {
 			t.Fatalf("ResolveFrom(%q, %q) error = %v", rawBase, rawReference, err)
+		}
+		if target := resolution.Target(); target != "" && Key(target) != target {
+			t.Fatalf("ResolveFrom(%q, %q) = target %q, whose key is %q", rawBase, rawReference, target, Key(target))
+		}
+		for _, name := range []string{rawBase, rawReference} {
+			if key := Key(name); Key(key) != key {
+				t.Fatalf("Key(%q) = %q, whose key is %q", name, key, Key(key))
+			}
 		}
 	})
 }

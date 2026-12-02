@@ -189,10 +189,17 @@ func (b ReferenceBase) builtinTarget(location uriref.Reference) (string, error) 
 	if err != nil || fallback == "" {
 		return "", err
 	}
-	if isLocalName(fallback) {
-		return canonicalLocalPath(fallback), nil
+	return documentKey(fallback), nil
+}
+
+// documentKey returns the key of the document that identity names, the
+// identity spelling of a reference: a local path loses the separator it keeps
+// as a directory, and a URI is its own key.
+func documentKey(identity string) string {
+	if isLocalName(identity) {
+		return canonicalLocalPath(identity)
 	}
-	return fallback, nil
+	return identity
 }
 
 // resolveFallbackBase receives a nonempty, fragmentless admitted reference
@@ -202,7 +209,7 @@ func (b ReferenceBase) builtinTarget(location uriref.Reference) (string, error) 
 func resolveFallbackBase(base ReferenceBase, reference uriref.Reference) (string, error) {
 	parts := reference.Parts()
 	if parts.HasScheme {
-		return uriFallback(reference), nil
+		return uriIdentity(reference), nil
 	}
 	builtinBase := base.builtinBase(parts)
 	switch {
@@ -222,7 +229,7 @@ func resolveFallbackBase(base ReferenceBase, reference uriref.Reference) (string
 	if err != nil {
 		return "", uriResolveInvariant(err)
 	}
-	return uriFallback(resolved), nil
+	return uriIdentity(resolved), nil
 }
 
 func uriResolveInvariant(err error) error {
@@ -490,9 +497,9 @@ const maxConsecutiveEmptySchemaReads = 100
 // I-019 in docs/spec/INTERPRETATIONS.md). Scheme-less names are canonicalized
 // as local paths without URI parsing. A name that is a URI reference has the
 // key a reference spelled like it resolves to, so a name and a schemaLocation
-// spelled alike give one key: the local path of a file URI that names one,
-// and otherwise the spelling canonicalURI states. Any other name is its own
-// key, and so is one whose authority the built-in backends do not represent.
+// spelled alike give one key, the identity uriIdentity states. Any other name
+// is its own key, and so is one whose authority the built-in backends do not
+// represent. A key is its own key.
 func Key(name string) string {
 	if isLocalName(name) {
 		return canonicalLocalPath(name)
@@ -501,13 +508,11 @@ func Key(name string) string {
 	if err != nil {
 		return name
 	}
-	if path, ok := localFileURIPath(reference.Parts()); ok {
-		return filepath.Clean(filepath.FromSlash(path))
+	identity := uriIdentity(reference)
+	if identity == "" {
+		return name
 	}
-	if canonical, ok := canonicalURI(reference); ok {
-		return canonical
-	}
-	return name
+	return documentKey(identity)
 }
 
 func resolveResolverBase(base ReferenceBase, reference uriref.Reference) (resolverBase, error) {
@@ -579,17 +584,6 @@ func localResolverBase(path string, query resolverQuery) resolverBase {
 	return resolverBase{
 		value: value, localPath: path, kind: resolverBaseLocal,
 	}
-}
-
-// uriFallback returns the identity spelling the built-in backends give
-// reference, which has a scheme, or the empty string when they cannot
-// represent it.
-func uriFallback(reference uriref.Reference) string {
-	if path, ok := localFileURIPath(reference.Parts()); ok {
-		return canonicalLocalReference(filepath.FromSlash(path), path)
-	}
-	canonical, _ := canonicalURI(reference)
-	return canonical
 }
 
 // resolveLocalReference returns the local path that ref, the parts of a
@@ -664,48 +658,54 @@ func canonicalJoinedReference(joined string, start int) string {
 	return canonicalLocalReference(joined, joined[start:])
 }
 
-// localFileURIPath returns the path of the local file that uri, the parts of
-// a reference, names, with its escapes decoded: the path of a file URI that
-// has no query or fragment, not even an empty one, and no host but localhost.
-func localFileURIPath(uri uriref.Parts) (string, bool) {
-	if !strings.EqualFold(uri.Scheme, "file") || uri.HasQuery || uri.HasFragment {
-		return "", false
-	}
-	if uri.Authority != "" && !strings.EqualFold(uri.Authority, "localhost") {
-		return "", false
-	}
-	if !strings.HasPrefix(uri.Path, "/") || hasEncodedPathSeparator(uri.Path) {
-		return "", false
-	}
-	return percentDecoded(uri.Path), true
-}
+// identityBufferBytes is the longest identity that uriIdentity writes without
+// an allocation: PATH_MAX of Linux, the longest path a file URI can open.
+const identityBufferBytes = 4096
 
-// canonicalURI returns the identity spelling of reference, which has a scheme:
-// its XLink-escaped spelling in the normal form of RFC 3986 section 6.2.2.
-// The scheme and the host are in lower case, an escape is in upper case or,
-// when it spells an unreserved character, decoded, and a path that starts
-// with "/" has no dot segments. An authority, query or fragment that is
-// empty keeps its delimiter, which can name a distinct resource. It reports
-// false for an authority the built-in backends do not represent (I-053 in
-// docs/spec/INTERPRETATIONS.md).
+// uriIdentity returns the identity spelling of reference, which has a scheme,
+// or the empty string for an authority the built-in backends do not represent
+// (I-053 in docs/spec/INTERPRETATIONS.md). It is the one writer of that
+// spelling, for a source name and for a reference.
+//
+// The identity is the XLink-escaped spelling of reference in the normal form
+// of RFC 3986 section 6.2.2. The scheme and the host are in lower case, an
+// escape is in upper case or, when it spells an unreserved character,
+// decoded, and a path that starts with "/" has no dot segments. An authority,
+// query or fragment that is empty keeps its delimiter, which can name a
+// distinct resource. A file URI whose normal form names a local file has
+// that file's path as its identity (localFilePath), so which file a URI
+// names is decided from its normal form and never from its spelling.
 //
 // It costs time and memory in proportion to the bytes of that escaped
 // spelling: it writes the identity once, into the buffer it removes the dot
-// segments in, and returns reference's own spelling when that is the
-// identity.
-func canonicalURI(reference uriref.Reference) (string, bool) {
+// segments and decodes the local path in, and returns reference's own
+// spelling when that is the identity.
+func uriIdentity(reference uriref.Reference) string {
 	uri := reference.Parts()
-	canonical := make([]byte, 0, reference.EscapedLen()+len("/."))
+	var short [identityBufferBytes]byte
+	canonical := short[:0]
+	if size := reference.EscapedLen() + len("/."); size > len(short) {
+		canonical = make([]byte, 0, size)
+	}
 	canonical = appendLowerASCII(canonical, uri.Scheme)
 	canonical = append(canonical, ':')
 	if uri.HasAuthority {
 		var representable bool
 		canonical = append(canonical, "//"...)
 		if canonical, representable = appendCanonicalAuthority(canonical, uri.Authority); !representable {
-			return "", false
+			return ""
 		}
 	}
-	canonical = appendCanonicalPath(canonical, uri)
+	path := len(canonical)
+	canonical = appendCanonicalPath(canonical, uri.Path)
+	if local, ok := localFilePath(canonical[:path], canonical[path:], uri); ok {
+		return local
+	}
+	if !uri.HasAuthority && bytes.HasPrefix(canonical[path:], []byte("//")) {
+		// RFC 3986 section 3.3: a path cannot begin with "//" when there is
+		// no authority.
+		canonical = slices.Insert(canonical, path, '/', '.')
+	}
 	if uri.HasQuery {
 		canonical = append(canonical, '?')
 		canonical = appendCanonicalComponent(canonical, uri.Query)
@@ -715,9 +715,64 @@ func canonicalURI(reference uriref.Reference) (string, bool) {
 		canonical = appendCanonicalComponent(canonical, uri.Fragment)
 	}
 	if string(canonical) == reference.Raw() {
-		return reference.Raw(), true
+		return reference.Raw()
 	}
-	return string(canonical), true
+	return string(canonical)
+}
+
+// appendCanonicalPath appends path in its normal form, except that a path
+// without dot segments may begin with "//".
+func appendCanonicalPath(dst []byte, path string) []byte {
+	start := len(dst)
+	dst = appendCanonicalComponent(dst, path)
+	if !strings.HasPrefix(path, "/") {
+		return dst
+	}
+	return dst[:start+len(removeURLDotSegments(dst[start:]))]
+}
+
+// namesLocalHost reports whether prefix, the scheme and the authority of an
+// identity, is that of a file on this host: no host, or localhost.
+func namesLocalHost(prefix []byte) bool {
+	switch string(prefix) {
+	case "file:", "file://", "file://localhost":
+		return true
+	}
+	return false
+}
+
+// localFilePath returns the canonical local path of the file that an
+// identity names, and false when it names none. prefix and path are the
+// identity in its normal form, up to its path and that path, and uri is the
+// reference as spelled. A local file has the scheme file, no host but
+// localhost, no query or fragment, not even an empty one, and an absolute
+// path in which no escape spells a "/" or a NUL, which separate none of its
+// segments. It decodes path in place, without the empty segments a local
+// path does not have, and returns the path uri spells when that is the path.
+func localFilePath(prefix, path []byte, uri uriref.Parts) (string, bool) {
+	if !namesLocalHost(prefix) || uri.HasQuery || uri.HasFragment {
+		return "", false
+	}
+	if !bytes.HasPrefix(path, []byte("/")) || hasEncodedPathSeparator(path) {
+		return "", false
+	}
+	local := path[:0]
+	for i := 0; i < len(path); i++ {
+		b := path[i]
+		switch {
+		case b == '%':
+			b = hexValue(path[i+1])<<4 | hexValue(path[i+2])
+			i += 2
+		case b == '/' && len(local) > 0 && local[len(local)-1] == '/':
+			continue
+		}
+		local = append(local, b)
+	}
+	name := uri.Path
+	if string(local) != name {
+		name = string(local)
+	}
+	return canonicalJoinedReference(name, 0), true
 }
 
 // appendCanonicalAuthority appends authority with its user information
@@ -778,21 +833,6 @@ func canonicalizeHost(host []byte) bool {
 		}
 	}
 	return true
-}
-
-func appendCanonicalPath(dst []byte, uri uriref.Parts) []byte {
-	start := len(dst)
-	dst = appendCanonicalComponent(dst, uri.Path)
-	if !strings.HasPrefix(uri.Path, "/") {
-		return dst
-	}
-	dst = dst[:start+len(removeURLDotSegments(dst[start:]))]
-	if !uri.HasAuthority && bytes.HasPrefix(dst[start:], []byte("//")) {
-		// RFC 3986 section 3.3: a path cannot begin with "//" when there is
-		// no authority.
-		dst = slices.Insert(dst, start, '/', '.')
-	}
-	return dst
 }
 
 // removeURLDotSegments applies RFC 3986 path resolution to path in place
@@ -911,7 +951,7 @@ func appendLowerASCII(dst []byte, text string) []byte {
 // hasEncodedPathSeparator reports whether path, a part of a Reference, spells
 // a "/" or a NUL that separates none of its segments: as an escape or, for a
 // NUL, as itself.
-func hasEncodedPathSeparator(path string) bool {
+func hasEncodedPathSeparator[T string | []byte](path T) bool {
 	for i := 0; i < len(path); i++ {
 		switch path[i] {
 		case 0:
@@ -926,18 +966,8 @@ func hasEncodedPathSeparator(path string) bool {
 	return false
 }
 
-// percentDecoded returns text, a part of a Reference, with each escape
+// writePercentDecoded writes text, a part of a Reference, with each escape
 // replaced by the byte it spells.
-func percentDecoded(text string) string {
-	if strings.IndexByte(text, '%') < 0 {
-		return text
-	}
-	var decoded strings.Builder
-	decoded.Grow(len(text))
-	writePercentDecoded(&decoded, text)
-	return decoded.String()
-}
-
 func writePercentDecoded(dst *strings.Builder, text string) {
 	for i := 0; i < len(text); i++ {
 		if text[i] != '%' {
@@ -966,12 +996,18 @@ func localNamePrefix(cleaned string) string {
 // canonicalLocalReference canonicalizes name, the path a reference spelled
 // spelling resolved to. A spelling that names a directory keeps a trailing
 // separator, which filepath.Clean removes, so a later relative reference
-// resolves inside it. What it adds to the cleaned path it adds in one copy.
+// resolves inside it. It copies nothing to keep a separator that follows the
+// cleaned path in name, and what it adds to the cleaned path it adds in one
+// copy.
 func canonicalLocalReference(name, spelling string) string {
 	cleaned := filepath.Clean(name)
 	directory := ""
 	if localPathNamesDirectory(spelling) && !os.IsPathSeparator(cleaned[len(cleaned)-1]) {
-		directory = string(filepath.Separator)
+		if end := len(cleaned); len(name) > end && os.IsPathSeparator(name[end]) && name[:end] == cleaned {
+			cleaned = name[:end+1]
+		} else {
+			directory = string(filepath.Separator)
+		}
 	}
 	return localNamePrefix(cleaned) + cleaned + directory
 }
