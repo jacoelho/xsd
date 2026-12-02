@@ -1,6 +1,7 @@
 package xsdregex
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -97,12 +98,14 @@ func TestScratchResetReleasesInputSizedStorageAboveItsBound(t *testing.T) {
 			if err != nil || unused == 0 {
 				t.Fatalf("%s %s: precondition: %v allocations on an unused Scratch, %v; want some", c.name, entry, unused, err)
 			}
-			kept := testing.AllocsPerRun(20, func() {
-				scratch.Reset(1 << 20)
-				err = match()
-			})
-			if err != nil || kept != 0 {
-				t.Errorf("%s %s: %v allocations after Reset above the storage in use, %v; want 0", c.name, entry, kept, err)
+			for _, bound := range []int{1 << 20, math.MaxInt} {
+				kept := testing.AllocsPerRun(20, func() {
+					scratch.Reset(bound)
+					err = match()
+				})
+				if err != nil || kept != 0 {
+					t.Errorf("%s %s: %v allocations after Reset(%d), above the storage in use, %v; want 0", c.name, entry, kept, bound, err)
+				}
 			}
 			for _, bound := range []int{0, -1} {
 				released := testing.AllocsPerRun(20, func() {
