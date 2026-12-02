@@ -549,8 +549,8 @@ Contracts `internal/validate` relies on:
   accepted a child and the required ones among them, which the step adds as
   it marks a term. The term marks are read by the step, which refuses a term
   twice, and by `ExpectedContent` on the failure path.
-- `AttributeUseSetRead`: ordered required and value-constraint slots and
-  `HasIDUse`; XSI value constraints are omitted ([I-007](docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions)).
+- `AttributeUseSetRead`: ordered required slots, the absent-value slots of
+  the bullet above, and `HasIDUse`; XSI value constraints are omitted ([I-007](docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions)).
   `DeclaredUse` answers a name with the slot of its use and a
   `DeclaredAttributeUse`: the type, whether it is unavailable, its
   `value.InputRequirements`, and whether the use fixes a value. Publication
