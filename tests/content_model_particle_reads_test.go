@@ -63,7 +63,7 @@ var particleListReaders = map[string]string{
 	"contentModelAnalysis.modelEmptiableValue": "callees allParticlesEmptiable and anyParticleEmptiable charge each particle through ParticleEmptiable, once per model",
 	"contentModelAnalysis.modelTermCountRange": "callees sequenceCountRange and choiceCountRange charge each particle through ParticleCountRange",
 
-	"contentModelCompiler.particlesNeedUPACheck":                    "callee particleSetNeedsUPACheck charges each pair it reads",
+	"contentModelCompiler.particlesNeedUPACheck":                    "callee particleSetNeedsUPACheck charges the set it reads",
 	"contentModelCompiler.checkPairwiseUPA":                         "charges each choice without branches it skips; particlesNeedUPACheck and checkParticleAgainstFollowingUPA charge each pair",
 	"contentModelCompiler.checkParticleAgainstFollowingUPA":         "charges each following particle it reads",
 	"contentModelCompiler.wildcardCandidateOverlaps":                "charges each following member it reads",

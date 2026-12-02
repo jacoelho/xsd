@@ -173,7 +173,9 @@ func TestOnlyExtensionsWithEffectiveContentChargeTheirOwnContentModel(t *testing
 		}
 		return s + `</xs:schema>`
 	}
-	opts := schema.Options{MaxContentModelAnalysisSteps: 50_000}
+	// A model of the base's 30 optional elements compares their 435 pairs, so
+	// 50 extensions with models of their own need more than 21,750 steps.
+	opts := schema.Options{MaxContentModelAnalysisSteps: 20_000}
 	for _, test := range []struct {
 		name      string
 		baseMixed bool

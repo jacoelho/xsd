@@ -99,12 +99,14 @@ type cachedID struct {
 // its rows and edges all the same: its Unique Particle Attribution check and
 // determinization read them while it compiles, so this over-count is intended.
 // typeLabel names the complex type a Unique Particle Attribution violation is
-// reported against; forType sets it on a copy made for one model.
+// reported against; one compiler serves the models of a compilation in turn,
+// and its caller sets typeLabel for each.
 type contentModelCompiler struct {
 	rt                    *schemaBuild
 	work                  *workBudget
 	retained              *workBudget
 	analysis              *contentModelAnalysis
+	names                 particleNameSet
 	typeLabel             complexTypeLabel
 	maxContentModelStates int
 }
@@ -182,16 +184,8 @@ func newContentModelUPACheck(
 
 // checkModel checks the model id, naming typ in a violation.
 func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabel) error {
-	compiler := u.compiler.forType(typ)
-	return compiler.checkContentModelUPA(id, u.seen, uint64(id)+1)
-}
-
-// forType returns a copy of c that names typ in a Unique Particle Attribution
-// violation.
-func (c *contentModelCompiler) forType(typ complexTypeLabel) contentModelCompiler {
-	typed := *c
-	typed.typeLabel = typ
-	return typed
+	u.compiler.typeLabel = typ
+	return u.compiler.checkContentModelUPA(id, u.seen, uint64(id)+1)
 }
 
 // checkContentModelUPA checks the Unique Particle Attribution of the model id
@@ -1065,7 +1059,7 @@ func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode
 		return compiledModel{}, err
 	}
 	rows := compilation.table()
-	if err := c.checkCompiledRowsUPA(rows); err != nil {
+	if err := compilation.checkRowsUPA(rows); err != nil {
 		return compiledModel{}, err
 	}
 	rows, run := compilation.reachable(rows)
@@ -1198,6 +1192,20 @@ func (b *directSequenceCompilation) table() []compiledModelRow {
 	return b.rows
 }
 
+// checkRowsUPA runs the row checks of the table. Every row's edges are a
+// window of the edge run, so a run that needs no check leaves none to its
+// rows, and the run is read only when some row holds a pair.
+func (b *directSequenceCompilation) checkRowsUPA(rows []compiledModelRow) error {
+	if !slices.ContainsFunc(rows, func(row compiledModelRow) bool { return len(row.Edges) > 1 }) {
+		return nil
+	}
+	needsCheck, err := b.compiler.compiledEdgesNeedUPACheck(b.edges)
+	if err != nil || !needsCheck {
+		return err
+	}
+	return b.compiler.checkCompiledRowsUPA(rows)
+}
+
 func (c *contentModelCompiler) compileDirectChoiceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
 	if err := c.retained.spend(1); err != nil {
 		return compiledModel{}, err
@@ -1300,7 +1308,7 @@ func compiledParticleRow(p contentParticle, occurs occurrence, accept compiledRo
 
 func (c *contentModelCompiler) checkCompiledRowsUPA(rows []compiledModelRow) error {
 	for state, row := range rows {
-		needsCheck, err := c.compiledRowNeedsUPACheck(row)
+		needsCheck, err := c.compiledEdgesNeedUPACheck(row.Edges)
 		if err != nil {
 			return err
 		}
@@ -1343,9 +1351,9 @@ func (c *contentModelCompiler) checkCompiledEdgePairUPA(state uint32, row compil
 	return c.upaError(particles)
 }
 
-func (c *contentModelCompiler) compiledRowNeedsUPACheck(row compiledModelRow) (bool, error) {
-	return c.particleSetNeedsUPACheck(len(row.Edges), func(index int) contentParticle {
-		return row.Edges[index].Particle
+func (c *contentModelCompiler) compiledEdgesNeedUPACheck(edges []compiledModelEdge) (bool, error) {
+	return c.particleSetNeedsUPACheck(len(edges), func(index int) contentParticle {
+		return edges[index].Particle
 	})
 }
 
@@ -1355,23 +1363,82 @@ func (c *contentModelCompiler) particlesNeedUPACheck(particles []contentParticle
 	})
 }
 
+// particleSetNeedsUPACheck reports whether the count particles particleAt
+// returns hold a pair and, among them, one that needs the pairwise check or
+// two that are compared by one name: no two particles of any other set
+// overlap. It charges one step for each particle after the first.
 func (c *contentModelCompiler) particleSetNeedsUPACheck(
 	count int,
 	particleAt func(index int) contentParticle,
 ) (bool, error) {
+	if count < 2 {
+		return false, nil
+	}
+	if err := c.work.spend(count - 1); err != nil {
+		return false, err
+	}
+	wide := count > upaNameScanLimit
+	if wide {
+		c.names.reserve(count)
+		defer c.names.reset()
+	}
+	var scanned [upaNameScanLimit]QName
+	narrow := scanned[:0]
 	for i := range count {
 		name, comparison, err := c.particleUPAComparison(particleAt(i))
-		if err != nil || comparison == upaPairwise {
+		switch {
+		case err != nil || comparison == upaPairwise:
 			return comparison == upaPairwise, err
-		}
-		for j := i + 1; j < count; j++ {
-			needsCheck, err := c.particlePairNeedsUPACheck(name, particleAt(j))
-			if err != nil || needsCheck {
-				return needsCheck, err
+		case comparison == upaUncompared:
+		case wide:
+			if c.names.add(name) {
+				return true, nil
 			}
+		case slices.Contains(narrow, name):
+			return true, nil
+		default:
+			narrow = append(narrow, name)
 		}
 	}
 	return false, nil
+}
+
+// upaNameScanLimit is the widest particle set whose names the needs-check
+// compares pairwise. A wider set records them in the compiler's
+// particleNameSet.
+const upaNameScanLimit = 16
+
+// particleNameSet holds the names of one particle set wider than
+// upaNameScanLimit while the needs-check reads it. reset deletes the names
+// that set added, so reading a set costs its own width, however wide an
+// earlier set was.
+type particleNameSet struct {
+	held  map[QName]struct{}
+	added []QName
+}
+
+func (s *particleNameSet) reserve(count int) {
+	if s.held == nil {
+		s.held = make(map[QName]struct{}, count)
+	}
+	s.added = slices.Grow(s.added, count)
+}
+
+// add records name and reports whether the set already held it.
+func (s *particleNameSet) add(name QName) bool {
+	if _, held := s.held[name]; held {
+		return true
+	}
+	s.held[name] = struct{}{}
+	s.added = append(s.added, name)
+	return false
+}
+
+func (s *particleNameSet) reset() {
+	for _, name := range s.added {
+		delete(s.held, name)
+	}
+	s.added = s.added[:0]
 }
 
 // matchesNoItem reports whether p is a choice without branches, which matches
@@ -1451,14 +1518,6 @@ func (c *contentModelCompiler) particleUPAComparison(particle contentParticle) (
 		return QName{}, upaUncompared, err
 	}
 	return QName{}, upaPairwise, nil
-}
-
-func (c *contentModelCompiler) particlePairNeedsUPACheck(name QName, next contentParticle) (bool, error) {
-	if err := c.work.spend(1); err != nil {
-		return false, err
-	}
-	nextName, comparison, err := c.particleUPAComparison(next)
-	return comparison == upaPairwise || (comparison == upaByName && nextName == name), err
 }
 
 func singleParticle(p contentParticle) contentParticle {

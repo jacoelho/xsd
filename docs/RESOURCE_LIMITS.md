@@ -171,7 +171,7 @@ every later one:
 | A choice of 2,048 elements with `maxOccurs="unbounded"` | about 2 MiB | about 4 MiB |
 | A choice of 120 elements with `maxOccurs="16000"` | about 65 MiB | about 66 MiB |
 | A sequence of 1,060 optional elements with `maxOccurs="2"` | about 16 MiB | about 17 MiB |
-| A sequence of 2,060 optional elements, compiled directly to a table | about 3 MiB | about 5 MiB |
+| A sequence of 2,400 optional elements, compiled directly to a table | about 4 MiB | about 5 MiB |
 | A sequence of one required and 1,720 optional elements with `maxOccurs="unbounded"` | about 30 MiB | about 32 MiB |
 | A sequence of one required element and 1,900 optional wildcards, each of its own namespace, with `maxOccurs="unbounded"` | about 35 MiB | about 92 MiB |
 
