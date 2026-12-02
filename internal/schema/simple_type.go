@@ -21,6 +21,12 @@ type simpleType struct {
 
 	// Union admission derives this from completed members; restrictions preserve it.
 	unionContainsList bool
+
+	// dependencyDepth is the number of components on the longest dependency
+	// chain that starts at a named type, the type included. compileSimpleByQName
+	// sets it; see componentScope. An anonymous type is compiled once, where
+	// it is declared, and has none.
+	dependencyDepth uint16
 }
 
 // simpleTypeDraft is a simple type under construction: its declaration and

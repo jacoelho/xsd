@@ -116,7 +116,7 @@ type TypeSpec struct {
 type BuilderOptions struct {
 	// MaxDepth bounds the dependency depth of a type: the number of user
 	// types on the longest chain below it through base, list item and union
-	// members. Complete returns ErrLimit for a type whose depth reaches it.
+	// members. Complete returns ErrDepthLimit for a type whose depth reaches it.
 	// Evaluation of a committed type therefore nests at most MaxDepth user
 	// types and two builtin types below them, a list and its item, and checks
 	// no depth of its own.
@@ -509,7 +509,7 @@ func (b *Builder) admitCoreDependencies(spec TypeSpec) (uint16, error) {
 		depth = max(depth, memberDepth)
 	}
 	if depth >= b.maxDepth {
-		return 0, ErrLimit
+		return 0, ErrDepthLimit
 	}
 	return depth, nil
 }

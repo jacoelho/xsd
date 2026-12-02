@@ -26,6 +26,8 @@ type complexTypeDefinition struct {
 	source schemaComponent
 	label  complexTypeLabel
 	state  complexTypeCompletion
+	// dependencyDepth is set with complexTypeComplete; see componentScope.
+	dependencyDepth uint16
 }
 
 func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (complexTypeID, error) {
@@ -154,7 +156,7 @@ func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
 	definition := c.complexDefinitions[id]
 	switch definition.state {
 	case complexTypeComplete:
-		return nil
+		return c.reuseComponent(definition.dependencyDepth)
 	case complexTypeCompleting:
 		return c.complexTypeCycleError(id, nil)
 	case complexTypeReserved:
@@ -188,6 +190,7 @@ func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
 	}
 	c.completeComplexType(id, ct)
 	c.complexDefinitions[id].state = complexTypeComplete
+	c.complexDefinitions[id].dependencyDepth = scope.dependencyDepth()
 	return nil
 }
 

@@ -29297,6 +29297,486 @@
           "role": "principal"
         }
       ]
+    },
+    {
+      "id": "project/dependency-depth-restriction-chain-1024-referrer-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,024 named simple types, each a restriction of the next and the last a restriction of xs:string. Each type is named so that it sorts before the type it refers to. The chain holds exactly the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-restriction-chain-1024-referrer-names-sort-first"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-restriction-chain-1024-referrer-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts",
+          "clause": "cos-st-restricts clause 1.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-restriction-chain-1024-referrer-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-restriction-chain-1024-base-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,024 named simple types, each a restriction of the next and the last a restriction of xs:string. Each type is named so that it sorts after the type it refers to. The chain holds exactly the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-restriction-chain-1024-base-names-sort-first"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-restriction-chain-1024-base-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts",
+          "clause": "cos-st-restricts clause 1.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-restriction-chain-1024-base-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-restriction-chain-1025-referrer-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,025 named simple types, each a restriction of the next and the last a restriction of xs:string. Each type is named so that it sorts before the type it refers to. The chain is one component over the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-restriction-chain-1025-referrer-names-sort-first"
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.limit",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-restriction-chain-1025-referrer-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/RESOURCE_LIMITS.md",
+          "clause": "the component dependency depth in docs/RESOURCE_LIMITS.md"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "dotnet": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-restriction-chain-1025-referrer-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-restriction-chain-1025-base-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,025 named simple types, each a restriction of the next and the last a restriction of xs:string. Each type is named so that it sorts after the type it refers to. The chain is one component over the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-restriction-chain-1025-base-names-sort-first"
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.limit",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-restriction-chain-1025-base-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/RESOURCE_LIMITS.md",
+          "clause": "the component dependency depth in docs/RESOURCE_LIMITS.md"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "dotnet": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-restriction-chain-1025-base-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-list-chain-1024-referrer-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,024 named simple types, a list whose item type heads a chain of restrictions that ends at a restriction of xs:string. Each type is named so that it sorts before the type it refers to. The chain holds exactly the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-list-chain-1024-referrer-names-sort-first"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-list-chain-1024-referrer-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts",
+          "clause": "cos-st-restricts clause 2.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-list-chain-1024-referrer-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-list-chain-1024-base-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,024 named simple types, a list whose item type heads a chain of restrictions that ends at a restriction of xs:string. Each type is named so that it sorts after the type it refers to. The chain holds exactly the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-list-chain-1024-base-names-sort-first"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-list-chain-1024-base-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts",
+          "clause": "cos-st-restricts clause 2.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-list-chain-1024-base-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-list-chain-1025-referrer-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,025 named simple types, a list whose item type heads a chain of restrictions that ends at a restriction of xs:string. Each type is named so that it sorts before the type it refers to. The chain is one component over the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-list-chain-1025-referrer-names-sort-first"
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.limit",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-list-chain-1025-referrer-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/RESOURCE_LIMITS.md",
+          "clause": "the component dependency depth in docs/RESOURCE_LIMITS.md"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "dotnet": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-list-chain-1025-referrer-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-list-chain-1025-base-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,025 named simple types, a list whose item type heads a chain of restrictions that ends at a restriction of xs:string. Each type is named so that it sorts after the type it refers to. The chain is one component over the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-list-chain-1025-base-names-sort-first"
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.limit",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-list-chain-1025-base-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/RESOURCE_LIMITS.md",
+          "clause": "the component dependency depth in docs/RESOURCE_LIMITS.md"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "dotnet": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-list-chain-1025-base-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-union-chain-1024-referrer-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,024 named simple types, each a union whose one member is the next and the last a union of xs:string. Each type is named so that it sorts before the type it refers to. The chain holds exactly the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-union-chain-1024-referrer-names-sort-first"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-union-chain-1024-referrer-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts",
+          "clause": "cos-st-restricts clause 3.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-union-chain-1024-referrer-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-union-chain-1024-base-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,024 named simple types, each a union whose one member is the next and the last a union of xs:string. Each type is named so that it sorts after the type it refers to. The chain holds exactly the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-union-chain-1024-base-names-sort-first"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-union-chain-1024-base-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts",
+          "clause": "cos-st-restricts clause 3.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-union-chain-1024-base-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-union-chain-1025-referrer-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,025 named simple types, each a union whose one member is the next and the last a union of xs:string. Each type is named so that it sorts before the type it refers to. The chain is one component over the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-union-chain-1025-referrer-names-sort-first"
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.limit",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-union-chain-1025-referrer-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/RESOURCE_LIMITS.md",
+          "clause": "the component dependency depth in docs/RESOURCE_LIMITS.md"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "dotnet": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-union-chain-1025-referrer-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/dependency-depth-union-chain-1025-base-names-sort-first",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "function": "ComponentDependencyDepthRejectsDeepAcyclicChains",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-restricts"
+        ],
+        "description": "1,025 named simple types, each a union whose one member is the next and the last a union of xs:string. Each type is named so that it sorts after the type it refers to. The chain is one component over the fixed component dependency depth of 1,024.",
+        "sourceFile": "tests/corpus/project/limits/dependency-depth-union-chain-1025-base-names-sort-first"
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.limit",
+        "documents": [
+          {
+            "file": "corpus/project/limits/dependency-depth-union-chain-1025-base-names-sort-first/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/RESOURCE_LIMITS.md",
+          "clause": "the component dependency depth in docs/RESOURCE_LIMITS.md"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "dotnet": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/limits/dependency-depth-union-chain-1025-base-names-sort-first/schema.xsd",
+          "role": "principal"
+        }
+      ]
     }
   ]
 }

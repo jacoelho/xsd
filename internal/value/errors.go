@@ -26,6 +26,10 @@ var ErrPatternLimit = fmt.Errorf("pattern match work limit exceeded: %w", ErrLim
 // exceeded BuilderOptions.MaxStorageBytes. It wraps ErrLimit.
 var ErrStorageLimit = fmt.Errorf("value program storage limit exceeded: %w", ErrLimit)
 
+// ErrDepthLimit reports that the dependency depth of a type reached
+// BuilderOptions.MaxDepth. It wraps ErrLimit.
+var ErrDepthLimit = fmt.Errorf("value type dependency depth limit exceeded: %w", ErrLimit)
+
 // ErrPatternTotalLimit reports that the caller-owned PatternAccount shared
 // across evaluations was exhausted. It wraps ErrLimit and is distinct from
 // ErrPatternLimit.

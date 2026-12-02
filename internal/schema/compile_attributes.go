@@ -14,6 +14,9 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 		return 0, err
 	}
 	if id, ok := c.rt.GlobalAttributes[q]; ok {
+		if err = c.reuseComponent(c.rt.Attributes[id].dependencyDepth); err != nil {
+			return 0, err
+		}
 		return id, nil
 	}
 	label := c.rt.formatName(q)
@@ -33,6 +36,7 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 	if err != nil {
 		return 0, err
 	}
+	c.rt.Attributes[id].dependencyDepth = scope.dependencyDepth()
 	return id, nil
 }
 
@@ -630,6 +634,15 @@ func (c *compiler) compileAttributeGroupByQName(q QName) ([]attributeUse, Wildca
 	return uses, wildcard, nil
 }
 
+// compiledAttributeGroup is the attribute-use set a named attribute group
+// compiled to, with the group's dependency depth. A group whose only child
+// references another group shares that group's set, so the depth belongs to
+// the group, not to the set.
+type compiledAttributeGroup struct {
+	uses            attributeUseSetID
+	dependencyDepth uint16
+}
+
 func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseSetID, err error) {
 	label := c.rt.formatName(q)
 	raw, exists := c.attributeGroupComponents[q]
@@ -640,8 +653,11 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return noAttributeUseSet, err
 	}
-	if id, ok := c.attrGroupDone[q]; ok {
-		return id, nil
+	if done, ok := c.attrGroupDone[q]; ok {
+		if err = c.reuseComponent(done.dependencyDepth); err != nil {
+			return noAttributeUseSet, err
+		}
+		return done.uses, nil
 	}
 	if !exists {
 		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, label)
@@ -657,6 +673,6 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	if err != nil {
 		return noAttributeUseSet, err
 	}
-	c.attrGroupDone[q] = id
+	c.attrGroupDone[q] = compiledAttributeGroup{uses: id, dependencyDepth: scope.dependencyDepth()}
 	return id, nil
 }

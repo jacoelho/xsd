@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"strconv"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/value"
@@ -12,12 +13,18 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// maxComponentDependencyDepth caps nested active component compilation
-// (derivation bases, group and declaration references), restriction
-// normalization and value dependency chains,
-// independently of XML nesting depth. Dependency work bounds total effort;
-// this bounds stack depth.
+// maxComponentDependencyDepth is the most components one chain of component
+// dependencies may hold, independently of XML nesting depth: a component, a
+// component it derives from, references or declares inline, and so on down.
+// It bounds the stack of component compilation, restriction normalization and
+// the walks along value dependency chains; dependency work bounds total
+// effort. componentScope counts a chain the same in whatever order its
+// components compile.
 const maxComponentDependencyDepth = 1024
+
+// errComponentDependencyDepth is the one diagnostic of
+// maxComponentDependencyDepth.
+var errComponentDependencyDepth = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema component dependency depth exceeds the fixed limit of "+strconv.Itoa(maxComponentDependencyDepth), nil)
 
 // Compile compiles the schema set rooted at sources under opts. It takes
 // ownership of sources and reorders the slice.
@@ -124,7 +131,7 @@ type compilerIndexState struct {
 }
 
 type compilerBuildState struct {
-	attrGroupDone    map[QName]attributeUseSetID
+	attrGroupDone    map[QName]compiledAttributeGroup
 	localDone        map[schemaNodeKey]ElementID
 	identityDeclared map[schemaNodeKey]IdentityConstraintID
 	identitySources  []*schemaNode
@@ -176,9 +183,13 @@ type compiler struct {
 	rt             schemaBuild
 	contentWork    workBudget
 	dependencyWork workBudget
-	componentDepth int
 	limits         Limits
 	missingSimple  SimpleTypeID
+	// componentDepth counts the open component scopes. componentReach is the
+	// deepest position, counted like componentDepth, that the dependencies of
+	// the innermost open component extend to. componentScope writes both.
+	componentDepth uint16
+	componentReach uint16
 }
 
 // spendComponentDependency charges one component reference. Callers spend
@@ -206,9 +217,20 @@ func (c *compiler) spendComponentDependency(n *schemaNode) error {
 // component or a reference node) is not overwritten, so the innermost
 // enclosing component wins over the referring site. A scope with no node is
 // set-wide work; locateSetWideLimit locates its limit failures.
+//
+// The scopes also enforce maxComponentDependencyDepth. A dependency that
+// compiles inside the scope opens a scope of its own, and one that compiled
+// earlier extends the scope by the depth it recorded then (reuseComponent),
+// so a chain counts the same components whichever of them compiled first. A
+// component a later reference can find compiled records dependencyDepth in
+// the record that reference reads: its declaration, model or definition
+// record, or its compiledAttributeGroup. The failure carries no location: the
+// reference that reached for the dependency locates it, or else the component
+// holding that reference.
 type componentScope struct {
-	compiler *compiler
-	node     *schemaNode
+	compiler   *compiler
+	node       *schemaNode
+	outerReach uint16
 }
 
 // enterComponent opens the compile scope of the component at n. The caller
@@ -216,20 +238,38 @@ type componentScope struct {
 // function, so the depth is restored when the component's work returns.
 func (c *compiler) enterComponent(n *schemaNode) (componentScope, error) {
 	if c.componentDepth >= maxComponentDependencyDepth {
-		err := xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema component dependency depth limit exceeded", nil)
-		if n != nil {
-			err = withSchemaCompileLocation(n, err)
-		}
-		return componentScope{}, err
+		return componentScope{}, errComponentDependencyDepth
 	}
+	scope := componentScope{compiler: c, node: n, outerReach: c.componentReach}
 	c.componentDepth++
-	return componentScope{compiler: c, node: n}, nil
+	c.componentReach = c.componentDepth
+	return scope, nil
+}
+
+// reuseComponent counts, in the open scope, a dependency on a component that
+// compiled earlier with dependency depth depth.
+func (c *compiler) reuseComponent(depth uint16) error {
+	depth += c.componentDepth
+	if depth > maxComponentDependencyDepth {
+		return errComponentDependencyDepth
+	}
+	c.componentReach = max(c.componentReach, depth)
+	return nil
+}
+
+// dependencyDepth returns the dependency depth of the scope's component. It
+// is complete once the component's dependencies have compiled, and read from
+// the scope itself, not from a scope opened inside it.
+func (s componentScope) dependencyDepth() uint16 {
+	return s.compiler.componentReach - s.compiler.componentDepth + 1
 }
 
 // leave closes the scope and locates *errp at the scope's node when *errp
 // carries no location yet.
 func (s componentScope) leave(errp *error) {
-	s.compiler.componentDepth--
+	c := s.compiler
+	c.componentReach = max(c.componentReach, s.outerReach)
+	c.componentDepth--
 	if s.node != nil && *errp != nil {
 		*errp = withSchemaCompileLocation(s.node, *errp)
 	}
@@ -247,7 +287,7 @@ func newCompiler(limits Limits) (*compiler, error) {
 		attributeComponents:      make(map[QName]schemaComponent),
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
-		attrGroupDone:            make(map[QName]attributeUseSetID),
+		attrGroupDone:            make(map[QName]compiledAttributeGroup),
 		localDone:                make(map[schemaNodeKey]ElementID),
 		identityDeclared:         make(map[schemaNodeKey]IdentityConstraintID),
 		compilingSimple:          make(map[QName]bool),
@@ -537,6 +577,9 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 		return NoSimpleType, err
 	}
 	if id, ok := c.rt.GlobalTypes[q].simpleID(); ok {
+		if err = c.reuseComponent(c.rt.SimpleTypes[id].dependencyDepth); err != nil {
+			return NoSimpleType, err
+		}
 		return id, nil
 	}
 	if !exists {
@@ -560,6 +603,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	if err := c.completeGlobalSimpleType(raw, q, id, &st); err != nil {
 		return NoSimpleType, err
 	}
+	c.rt.SimpleTypes[id].dependencyDepth = scope.dependencyDepth()
 	return id, nil
 }
 

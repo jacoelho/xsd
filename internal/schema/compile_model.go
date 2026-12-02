@@ -105,6 +105,7 @@ func (c *compiler) compileModelComponent(ctx *schemaSetDocument, n *schemaNode, 
 		return noContentModel, err
 	}
 	c.completeModel(id, m)
+	c.rt.Models[id].dependencyDepth = scope.dependencyDepth()
 	return id, nil
 }
 
@@ -117,6 +118,12 @@ func (c *compiler) existingModel(ctx *schemaSetDocument, n *schemaNode, use mode
 		return noContentModel, true, withSchemaCompileLocation(n, xsderrors.InternalInvariant("model group compiled for another use", nil))
 	}
 	if !c.compilingModel[nodeKey(ctx, n)] {
+		if done.id == noContentModel {
+			return noContentModel, true, nil
+		}
+		if err := c.reuseComponent(c.rt.Models[done.id].dependencyDepth); err != nil {
+			return noContentModel, true, err
+		}
 		return done.id, true, nil
 	}
 	err := schemaComponentRecursionError(schemaComponentModelGroup, "")

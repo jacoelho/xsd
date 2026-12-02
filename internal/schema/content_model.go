@@ -77,6 +77,9 @@ type contentModelNode struct {
 	// the table leaves it unset, so the check reads it only from a record it
 	// looks up by contentModelID (modelNeedsRuntimeSplitSeen).
 	NonUnitParticle bool
+	// dependencyDepth is set on the record a model group node compiles to;
+	// see componentScope.
+	dependencyDepth uint16
 }
 
 // chargedParticles returns the particles of model after charging work one

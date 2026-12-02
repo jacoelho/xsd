@@ -48,6 +48,21 @@ Finite `minOccurs` and `maxOccurs` values cannot exceed `4294967295`.
 `MaxFiniteOccurs` can lower the finite `maxOccurs` cap;
 `maxOccurs="unbounded"` is unaffected.
 
+One bound on schema structure is fixed and is not an option: a chain of
+component dependencies holds at most 1,024 components. A simple type depends
+on its base, list item and union member types; an element or attribute
+declaration on its simple type; a complex type on its base type, on the model
+groups and element declarations of its content and on its attribute
+declarations and attribute groups; a model group on the groups and element
+declarations it holds; and an attribute group on the attribute declarations
+and attribute groups it names. A component declared inline counts like a named
+one. An element declaration does not depend on its complex type, so recursive
+content is not a chain. A longer chain reports `schema.limit` with the message
+`schema component dependency depth exceeds the fixed limit of 1024`, located
+at the reference that extends the chain past the bound, or at the component
+that declares the next one inline, whatever the names and the order of the
+declarations.
+
 `MaxContentModelAnalysisSteps` also bounds the heap that compiling a content
 model to its automaton uses, because each step admits a bounded amount of
 automaton state. A model group referenced many times is not copied: each

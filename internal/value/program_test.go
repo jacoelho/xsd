@@ -367,7 +367,7 @@ func TestBuilderMaxDepthBoundsDependencyDepthAtComplete(t *testing.T) {
 		maxDepth uint16
 		outer    error
 	}{
-		{name: "a union of a user union reaches depth one", maxDepth: 1, outer: ErrLimit},
+		{name: "a union of a user union reaches depth one", maxDepth: 1, outer: ErrDepthLimit},
 		{name: "a union of a user union is below depth two", maxDepth: 2},
 	} {
 		t.Run(test.name, func(t *testing.T) {

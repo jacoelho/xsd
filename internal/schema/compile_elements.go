@@ -81,6 +81,9 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		return 0, err
 	}
 	if id, ok := c.rt.GlobalElements[q]; ok {
+		if err = c.reuseComponent(c.rt.Elements[id].dependencyDepth); err != nil {
+			return NoElement, err
+		}
 		return id, nil
 	}
 	label := c.rt.formatName(q)
@@ -101,12 +104,16 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		return 0, err
 	}
 	c.completeElement(id, decl)
+	c.rt.Elements[id].dependencyDepth = scope.dependencyDepth()
 	c.addPendingElementConstraint(id, raw.sourceNode(), pending)
 	return id, nil
 }
 
 func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (result ElementID, err error) {
 	if id, ok := c.localDone[nodeKey(ctx, n)]; ok {
+		if err = c.reuseComponent(c.rt.Elements[id].dependencyDepth); err != nil {
+			return NoElement, err
+		}
 		return id, nil
 	}
 	if err = c.spendComponentDependency(n); err != nil {
@@ -135,6 +142,7 @@ func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (r
 		return 0, err
 	}
 	c.completeElement(id, decl)
+	c.rt.Elements[id].dependencyDepth = scope.dependencyDepth()
 	c.addPendingElementConstraint(id, n, pending)
 	return id, nil
 }

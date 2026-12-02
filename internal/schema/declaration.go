@@ -44,6 +44,8 @@ type elementDecl struct {
 	Block                        DerivationMask
 	Final                        DerivationMask
 	Scope                        declarationScope
+	// dependencyDepth is set when the declaration compiles; see componentScope.
+	dependencyDepth uint16
 }
 
 // elementDeclByID resolves an element declaration ID against an element table.
@@ -69,6 +71,9 @@ type attributeDecl struct {
 	ValueConstraint *valueConstraint
 	Name            QName
 	Type            SimpleTypeID
+	// dependencyDepth is set when a global declaration compiles; see
+	// componentScope.
+	dependencyDepth uint16
 }
 
 // validateElementDeclRuntime validates element declaration metadata that can be

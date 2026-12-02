@@ -1111,6 +1111,54 @@ project/decimal-total-digits-fraction-leading-zeros	thousandths	dotnet	invalid	t
 project/decimal-total-digits-fraction-leading-zeros	thousandths	libxml2	invalid	thousandths.xml:1: element root: Schemas validity error : Element 'root': [facet 'totalDigits'] The value '0.005' has more digits than are allowed ('1').
 project/decimal-total-digits-fraction-leading-zeros	thousandths	xerces	invalid	thousandths.xml:1:19: cvc-totalDigits-valid: Value '0.005' has 3 total digits, but the number of total digits has been limited to 1.
 project/decimal-total-digits-fraction-leading-zeros	thousandths	xmlschema	invalid	line None: the number of digits has to be lesser or equal than 1 (path /root)
+project/dependency-depth-list-chain-1024-base-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-list-chain-1024-base-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-list-chain-1024-base-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-list-chain-1024-base-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-list-chain-1024-referrer-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-list-chain-1024-referrer-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-list-chain-1024-referrer-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-list-chain-1024-referrer-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-list-chain-1025-base-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-list-chain-1025-base-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-list-chain-1025-base-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-list-chain-1025-base-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-list-chain-1025-referrer-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-list-chain-1025-referrer-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-list-chain-1025-referrer-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-list-chain-1025-referrer-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-restriction-chain-1024-base-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-restriction-chain-1024-base-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-restriction-chain-1024-base-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-restriction-chain-1024-base-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-restriction-chain-1024-referrer-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-restriction-chain-1024-referrer-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-restriction-chain-1024-referrer-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-restriction-chain-1024-referrer-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-restriction-chain-1025-base-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-restriction-chain-1025-base-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-restriction-chain-1025-base-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-restriction-chain-1025-base-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-restriction-chain-1025-referrer-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-restriction-chain-1025-referrer-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-restriction-chain-1025-referrer-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-restriction-chain-1025-referrer-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-union-chain-1024-base-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-union-chain-1024-base-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-union-chain-1024-base-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-union-chain-1024-base-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-union-chain-1024-referrer-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-union-chain-1024-referrer-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-union-chain-1024-referrer-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-union-chain-1024-referrer-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-union-chain-1025-base-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-union-chain-1025-base-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-union-chain-1025-base-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-union-chain-1025-base-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
+project/dependency-depth-union-chain-1025-referrer-names-sort-first	schema	dotnet	schema-valid	
+project/dependency-depth-union-chain-1025-referrer-names-sort-first	schema	libxml2	schema-valid	
+project/dependency-depth-union-chain-1025-referrer-names-sort-first	schema	xerces	schema-valid	
+project/dependency-depth-union-chain-1025-referrer-names-sort-first	schema	xmlschema	error	RecursionError: maximum recursion depth exceeded in comparison
 project/double-bounds-nan-equal	nan	dotnet	valid	
 project/double-bounds-nan-equal	nan	libxml2	valid	
 project/double-bounds-nan-equal	nan	xerces	valid	

@@ -84,8 +84,9 @@ func multiplyBounded(a, b uint64) uint64 {
 // schemaValueError is the single translation of value-owned evaluation
 // failures into compile diagnostics. Precedence follows the validate-side
 // model: metadata, then limits (aggregate pattern work, per-literal pattern
-// work, any other limit), then compileRuleError. Unclassified failures keep
-// their reason under code, so no raw error escapes compilation.
+// work, storage, dependency depth, any other limit), then compileRuleError.
+// Unclassified failures keep their reason under code, so no raw error escapes
+// compilation.
 func schemaValueError(limits Limits, code xsderrors.Code, subject string, err error) error {
 	switch {
 	case err == nil:
@@ -98,6 +99,8 @@ func schemaValueError(limits Limits, code xsderrors.Code, subject string, err er
 		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": MaxSchemaPatternWork="+strconv.FormatUint(limits.MaxSchemaPatternWork, 10)+" exceeded", nil)
 	case errors.Is(err, value.ErrStorageLimit):
 		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": value storage budget from MaxSchemaTotalBytes="+strconv.FormatInt(limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaInstantiatedNodes="+strconv.FormatInt(int64(limits.MaxSchemaInstantiatedNodes), 10)+" exceeded", nil)
+	case errors.Is(err, value.ErrDepthLimit):
+		return errComponentDependencyDepth
 	case errors.Is(err, value.ErrLimit):
 		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": "+err.Error(), nil)
 	}
