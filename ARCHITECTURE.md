@@ -167,8 +167,9 @@ remain below schema and validation packages.
 ### `internal/source`
 
 `internal/source` owns schema source primitives (bytes, opener, file), bounded
-acquisition, resolver adaptation, built-in local/generic fallback, resolution
-context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
+acquisition, consulting the custom resolver and its miss rule, built-in
+local/generic fallback, resolution context, and source identity (`Key`). It
+owns no XSD vocabulary or graph policy.
 
 - `Source.OpenInput` is the only opening path and `Source.ResolveFrom` the only
   reference-resolution path. `internal/schema` has one source-loading path that
