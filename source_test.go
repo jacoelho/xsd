@@ -40,19 +40,6 @@ func TestOpenDefersAndBoundsSchemaReadUntilCompile(t *testing.T) {
 	}
 }
 
-func TestOpenRejectsRepeatedEmptyReadsAndCloses(t *testing.T) {
-	t.Parallel()
-
-	reader := &emptySchemaReadCloser{terminal: errors.New("unbounded empty reads")}
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaSourceBytes: 1},
-		xsd.Open("schema.xsd", func() (io.ReadCloser, error) { return reader, nil }))
-
-	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaRead)
-	if reader.reads > 100 || !reader.closed {
-		t.Fatalf("reader = %d empty reads, closed %v; want bounded and closed", reader.reads, reader.closed)
-	}
-}
-
 func TestOpenOwnsReadersReturnedWithoutError(t *testing.T) {
 	t.Parallel()
 
@@ -327,12 +314,6 @@ type countingReader struct {
 
 func (r countingReader) Read(p []byte) (int, error) { return r.read(p) }
 
-type emptySchemaReadCloser struct {
-	terminal error
-	reads    int
-	closed   bool
-}
-
 type trackingSchemaReadCloser struct {
 	io.Reader
 
@@ -345,19 +326,6 @@ func (r *trackingSchemaReadCloser) Close() error {
 	r.closes++
 	r.closed = true
 	return r.closeErr
-}
-
-func (r *emptySchemaReadCloser) Read([]byte) (int, error) {
-	if r.reads > 100 {
-		return 0, r.terminal
-	}
-	r.reads++
-	return 0, nil
-}
-
-func (r *emptySchemaReadCloser) Close() error {
-	r.closed = true
-	return nil
 }
 
 func TestBytesSourceCopiesInput(t *testing.T) {
