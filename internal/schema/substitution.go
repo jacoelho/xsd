@@ -35,9 +35,9 @@ var (
 // Compilation reads it over build element IDs, and publication copies it over
 // published element IDs (published). Its slices are intentionally private.
 // Each head's span of entries holds its effective members first and its
-// abstract and blocked members after them, each part in name-ID order, so a
-// lookup searches the effective part and no reader of it meets a member it
-// must skip. byName holds the same span's entry positions in expanded-name
+// abstract and blocked members after them, the effective part in name-ID
+// order, so a lookup searches the effective part and no reader of it meets a
+// member it must skip. byName holds the same span's entry positions in expanded-name
 // order (namespace URI, then local name), the order of every check that stops
 // at its first failure and of every diagnostic that lists members.
 type substitutionTable struct {
@@ -156,7 +156,7 @@ func populateSubstitutionEntries(
 
 // newSubstitutionTable is the only constructor of a non-empty table. It takes
 // ownership of entries, whose spans hold their effective members first, sorts
-// each part of each span by name ID, and records the span's order under
+// each span's effective part by name ID, and records the span's order under
 // compareNames, the expanded-name order, in byName. Sorting is bounded by
 // MaxSubstitutionClosureEntries, which buildSubstitutionTable checks before
 // any entry exists; it is not charged to derivation work, which is bounded by
@@ -171,7 +171,6 @@ func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry,
 	for _, span := range spans {
 		spanEntries := entries[span.start : span.start+span.count]
 		slices.SortFunc(spanEntries[:span.effective], compareSubstitutionEntry)
-		slices.SortFunc(spanEntries[span.effective:], compareSubstitutionEntry)
 		spanByName := byName[span.start : span.start+span.count]
 		for i, entry := range spanEntries {
 			position[entry.member] = spanByName[i]
@@ -215,8 +214,8 @@ func rankSubstitutionMembers(entries []substitutionEntry, compareNames func(a, b
 // published returns the table over published element IDs, with its own
 // spans and entries and sharing byName with t. Every head and member is a
 // global declaration, which is reached, so each has a published ID unless the
-// build is corrupt. The numbering is monotone, so each part of a span keeps
-// its order.
+// build is corrupt. The numbering is monotone, so a span's effective part
+// keeps its order.
 func (t substitutionTable) published(elements publishedElements) (substitutionTable, error) {
 	entries := make([]substitutionEntry, len(t.entries))
 	for i, entry := range t.entries {

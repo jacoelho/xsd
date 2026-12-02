@@ -617,6 +617,7 @@ func TestSchemaPublicationRejectsASubstitutionNameOrderThatIsNotAPermutationOfEa
 		{name: "position of another span", spans: spans, byName: []uint32{2, 0, 3, 4, 1}},
 		{name: "position past the entries", spans: spans, byName: []uint32{2, 0, 1, 4, 5}},
 		{name: "span past the entries", spans: []substitutionSpan{{start: 3, count: 3}}, byName: []uint32{0, 1, 2, 3, 4}},
+		{name: "effective part past the span", spans: []substitutionSpan{{start: 0, effective: 3, count: 2}, {start: 2, count: 3}}, byName: []uint32{1, 0, 4, 2, 3}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

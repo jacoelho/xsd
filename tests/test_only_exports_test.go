@@ -71,8 +71,8 @@ var testPackageConsumers = map[string]string{
 // code converts the receiver type to any interface: that is how fmt reaches
 // String and errors reaches Unwrap. The asserting code is production code of
 // the module or a standard-library package it imports, whose function bodies
-// are type-checked for this. A use inside the method's package alone consumes
-// nothing. A method of an interface is consumed when production code of
+// are type-checked for this. For an exported receiver type, a use inside the
+// method's package alone consumes nothing. A method of an interface is consumed when production code of
 // another package calls it, or converts a type declared outside the
 // interface's package to the interface.
 //

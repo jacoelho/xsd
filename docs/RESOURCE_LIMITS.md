@@ -155,7 +155,8 @@ model compiles, the heap also holds that model's construction state, which
 `MaxContentModelAnalysisSteps` bounds as above, and its transient name indexes, so the peak is the retained tables
 plus one model's construction. The tables are built over published element
 IDs, so publication copies none of them. Name indexing keeps no copy of
-substitution members: each time an indexed edge names a substitution head, it
+substitution members: each time an indexed edge or `xs:all` term names a
+substitution head, it
 reads the head's effective members from the substitution table, one
 `MaxContentModelAnalysisSteps` step for each, and none of its abstract or
 blocked members. The dense dispatch indexes that publication adds to rows of

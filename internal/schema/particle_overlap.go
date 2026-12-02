@@ -434,7 +434,6 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 		return particleAcceptedNames{}, err
 	}
 	accepted := particleAcceptedNames{
-		head:    name,
 		ordered: []QName{name},
 		byName:  map[QName]struct{}{name: {}},
 	}
