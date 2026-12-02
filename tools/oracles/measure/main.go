@@ -26,9 +26,17 @@
 // directory containing every file the case declares. Each run's output is
 // cached under a key covering that digest, the run arguments and the bytes of
 // every file under the mounted directory, so an interrupted measurement
-// resumes where it stopped. Runs
-// that report an error verdict are not cached and are retried once, serially,
-// after the parallel pass.
+// resumes where it stopped and a measurement of unchanged inputs starts no
+// container.
+//
+// An error verdict is a phase's observation, cached like any other, once a run
+// reported it while no other slot ran a case. A run beside other slots can
+// owe its error verdict to their load, so that output is not cached and its
+// case is measured again, alone, after the others. Load from outside the
+// measurement is not told apart: an error verdict it causes in a run alone is
+// recorded and cached, and an empty -cache directory measures again. Every run
+// has run.sh's default time limit, which is an image input and so part of the
+// digest; the measurement ignores XSD_ORACLE_TIMEOUT.
 package main
 
 import (
@@ -68,6 +76,10 @@ const dockerCleanupTimeout = 30 * time.Second
 // dockerForce makes docker rm remove a running container and docker rmi remove
 // a tag whose image a container still uses.
 const dockerForce = "--force"
+
+// timeLimitEnv names the variable with which run.sh's caller replaces its
+// per-validator time limit.
+const timeLimitEnv = "XSD_ORACLE_TIMEOUT"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -404,9 +416,10 @@ func (m *measurer) measureAll(ctx context.Context, slots []string, cases []*corp
 	queue := make(chan *corpus.Case)
 	var wg sync.WaitGroup
 	for _, slot := range slots {
+		t := turn{slot: slot, alone: len(slots) == 1}
 		wg.Go(func() {
 			for c := range queue {
-				m.measureScheduled(ctx, scheduling, stopScheduling, slot, c, col)
+				m.measureScheduled(ctx, scheduling, stopScheduling, t, c, col)
 			}
 		})
 	}
@@ -417,16 +430,30 @@ func (m *measurer) measureAll(ctx context.Context, slots []string, cases []*corp
 	if err := errors.Join(append(col.failures, ctx.Err())...); err != nil {
 		return nil, err
 	}
-	return m.retryErrors(ctx, slots[0], cases, col.results)
+	return m.retryErrors(ctx, turn{slot: slots[0], alone: true}, cases, col.results)
+}
+
+// turn is one case's use of a slot. alone reports that no other slot runs a
+// case meanwhile, so the measurement's own load cannot make a provider fail.
+type turn struct {
+	slot  string
+	alone bool
+}
+
+// observes reports whether run is its phase's observation, which the cache
+// keeps: it holds no error verdict, or none the load of another slot can have
+// caused.
+func (t turn) observes(run phaseRun) bool {
+	return t.alone || !run.errored
 }
 
 // measureScheduled measures c unless scheduling has stopped, and stops it if
 // c fails. A case queued as scheduling stopped is skipped.
-func (m *measurer) measureScheduled(ctx, scheduling context.Context, stopScheduling context.CancelFunc, slot string, c *corpus.Case, col *collector) {
+func (m *measurer) measureScheduled(ctx, scheduling context.Context, stopScheduling context.CancelFunc, t turn, c *corpus.Case, col *collector) {
 	if scheduling.Err() != nil {
 		return
 	}
-	res, err := m.measureCase(ctx, slot, c)
+	res, err := m.measureCase(ctx, t, c)
 	if err != nil {
 		stopScheduling()
 	}
@@ -485,13 +512,14 @@ func (col *collector) printProgress(done int) {
 }
 
 // retryErrors measures again, one at a time, every case with an error
-// verdict, since concurrent load can make a provider time out.
-func (m *measurer) retryErrors(ctx context.Context, slot string, cases []*corpus.Case, results map[string]caseResult) (map[string]caseResult, error) {
+// verdict. It runs the phases whose error verdict a run beside other slots
+// reported and reads every other phase from the cache.
+func (m *measurer) retryErrors(ctx context.Context, t turn, cases []*corpus.Case, results map[string]caseResult) (map[string]caseResult, error) {
 	for _, c := range cases {
 		if !results[c.ID].errored {
 			continue
 		}
-		res, err := m.measureCase(ctx, slot, c)
+		res, err := m.measureCase(ctx, t, c)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", c.ID, err)
 		}
@@ -503,12 +531,12 @@ func (m *measurer) retryErrors(ctx context.Context, slot string, cases []*corpus
 // measureCase runs the schema phase and then, if any provider accepted the
 // schema, every instance phase, measured with the providers that accepted the
 // schema.
-func (m *measurer) measureCase(ctx context.Context, slot string, c *corpus.Case) (caseResult, error) {
+func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (caseResult, error) {
 	res := caseResult{versions: make(map[corpus.Provider]string)}
 	if c.Schema == nil {
 		return res, nil
 	}
-	schema, err := m.measurePhase(ctx, slot, c, corpus.SchemaPhase, "", corpus.Providers())
+	schema, err := m.measurePhase(ctx, t, c, corpus.SchemaPhase, "", corpus.Providers())
 	if err != nil {
 		return caseResult{}, err
 	}
@@ -518,7 +546,7 @@ func (m *measurer) measureCase(ctx context.Context, slot string, c *corpus.Case)
 		return res, nil
 	}
 	for _, inst := range c.Instances {
-		run, err := m.measurePhase(ctx, slot, c, inst.TestName, inst.File, accepted)
+		run, err := m.measurePhase(ctx, t, c, inst.TestName, inst.File, accepted)
 		if err != nil {
 			return caseResult{}, err
 		}
@@ -534,8 +562,8 @@ func (r *caseResult) add(run phaseRun) {
 }
 
 // measurePhase returns one phase of c measured with providers, from the cache
-// or a run. A run in which a provider failed is not cached.
-func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case, phase, instance string, providers []corpus.Provider) (phaseRun, error) {
+// or a run, and caches the output of a run that t observes.
+func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, phase, instance string, providers []corpus.Provider) (phaseRun, error) {
 	in, err := phaseInputs(c, instance)
 	if err != nil {
 		return phaseRun{}, err
@@ -550,7 +578,7 @@ func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case
 	fresh := errors.Is(err, fs.ErrNotExist)
 	switch {
 	case fresh:
-		out, err = runOracles(ctx, slot, args)
+		out, err = runOracles(ctx, t.slot, args)
 		if err != nil {
 			return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
 		}
@@ -561,7 +589,7 @@ func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case
 	if err != nil {
 		return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
 	}
-	if fresh && !run.errored {
+	if fresh && t.observes(run) {
 		if err := writeFile(cached, out); err != nil {
 			return phaseRun{}, err
 		}
@@ -732,11 +760,15 @@ func writeField(h hash.Hash, s string) {
 // init process ignores the signals the CLI forwards. Removing it once the CLI
 // has exited means the CLI cannot create a container after the removal looked.
 // A run that never started has no container to remove.
+//
+// run.sh does not inherit the caller's time limit: a verdict must depend on
+// nothing the cache key leaves out.
 func runOracles(ctx context.Context, slot string, args []string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "tools/oracles/run.sh", args...) //nolint:gosec // Arguments are inventory paths.
-	cmd.Env = append(os.Environ(), "XSD_ORACLES_IMAGE="+slot)
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, timeLimitEnv+"=") })
+	cmd.Env = append(cmd.Env, "XSD_ORACLES_IMAGE="+slot)
 	cmd.WaitDelay = dockerCleanupTimeout
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
