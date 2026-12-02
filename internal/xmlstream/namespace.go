@@ -39,9 +39,11 @@ type stack struct {
 	// admitted when it has more than linearDuplicateLimit attributes, and is
 	// empty between start tags. A narrower tag compares its names pairwise
 	// and never reads it, so its cost does not depend on earlier tags.
-	wideNames map[xml.Name]struct{}
-	// scoped is nil until a caller asks for a scoped number, which no
-	// reader of a schema or of a document without QName values does.
+	wideNames map[wideAttribute]struct{}
+	// scoped is nil until something needs a scoped number: a caller that
+	// asks for one, as a document with QName values makes its reader do, or
+	// the admission of a start tag that cannot tell two of its attributes
+	// apart by their bindings (sameNamespace, resolveWideAttributes).
 	scoped *scopedNamespaces
 	// declared is nil until a caller asks for the number of a declaration
 	// below the root element, which only a reader of a schema does.
@@ -61,7 +63,7 @@ type stack struct {
 }
 
 // scopedNamespaces numbers, from 1, the namespace names of the bindings in
-// scope that a caller asked to tell apart (stack.scopedNamespace): bindings
+// scope that something asked to tell apart (stack.scopedNumber): bindings
 // with equal names share a number, and a number is free for another name
 // once the last binding that has it is popped. Numbering a binding reads its
 // name once, and popping it once more, so the work is in proportion to the
@@ -272,24 +274,75 @@ func (s *stack) StartStream(start *StartElement, values *cache, raw []byte) (fra
 }
 
 // resolveAttributes expands the names of attrs in place and rejects two
-// attributes with one expanded name.
+// attributes with one expanded name. It compares local names and tells the
+// namespaces apart without reading a namespace name (sameNamespace).
 func (s *stack) resolveAttributes(attrs []Attr) error {
 	if len(attrs) > linearDuplicateLimit {
 		return s.resolveWideAttributes(attrs)
 	}
+	var namespaces [linearDuplicateLimit]attributeNamespace
 	for i := range attrs {
-		name, symbol, err := s.resolveAttribute(attrs[i].Name)
+		name, symbol, namespace, err := s.resolveAttribute(attrs[i].Name)
 		if err != nil {
 			return err
 		}
 		for j := range attrs[:i] {
-			if attrs[j].Name == name {
+			if attrs[j].Name.Local == name.Local && s.sameNamespace(namespaces[j], namespace) {
 				return duplicateAttributeError(name)
 			}
 		}
+		namespaces[i] = namespace
 		attrs[i].Name, attrs[i].namespaceSymbol = name, symbol
 	}
 	return nil
+}
+
+// attributeNamespace tells the namespace of an attribute from those of the
+// other attributes of its start tag without holding its name: binding is the
+// binding that supplies the namespace, counted from one, and is zero for a
+// namespace no binding supplies, which reserved then names.
+type attributeNamespace struct {
+	binding  uint32
+	reserved reservedNamespace
+}
+
+// reservedNamespace is a namespace of an attribute that no binding supplies.
+// A binding supplies none of them: validateNamespaceBinding admits no
+// prefixed binding of the empty name or of the xmlns namespace, and one of
+// the xml namespace only for the xml prefix, which resolves without it.
+type reservedNamespace uint8
+
+const (
+	// reservedNoNamespace is the namespace of an unprefixed attribute.
+	reservedNoNamespace reservedNamespace = iota
+	// reservedXMLNSNamespace is the namespace of a namespace declaration.
+	reservedXMLNSNamespace
+	// reservedXMLNamespace is the namespace of the xml prefix.
+	reservedXMLNamespace
+)
+
+// sameNamespace reports whether two attributes of the start tag being
+// admitted are in one namespace. Two bindings supply one namespace when their
+// names are equal, which their scoped numbers tell: a name is read when its
+// binding is first numbered and not for each comparison.
+func (s *stack) sameNamespace(a, b attributeNamespace) bool {
+	if a == b {
+		return true
+	}
+	if a.binding == 0 || b.binding == 0 {
+		return false
+	}
+	return s.scopedNumber(a.binding) == s.scopedNumber(b.binding)
+}
+
+// wideAttribute is the expanded name of an attribute of a start tag with
+// more than linearDuplicateLimit attributes, its namespace held as
+// attributeNamespace holds it except that scoped is the scoped number of the
+// binding, so that equal names under two bindings make one key.
+type wideAttribute struct {
+	local    string
+	scoped   uint32
+	reserved reservedNamespace
 }
 
 // appendStreamBindings appends the bindings that attrs declare. It holds the
@@ -316,20 +369,25 @@ func (s *stack) appendStreamBindings(attrs []Attr, values *cache, raw []byte) er
 // wideNames, which it leaves empty.
 func (s *stack) resolveWideAttributes(attrs []Attr) (err error) {
 	if s.wideNames == nil {
-		s.wideNames = make(map[xml.Name]struct{}, len(attrs))
+		s.wideNames = make(map[wideAttribute]struct{}, len(attrs))
 	}
 	s.widePeak = max(s.widePeak, len(attrs))
 	for i := range attrs {
 		var name xml.Name
 		var symbol uint32
-		if name, symbol, err = s.resolveAttribute(attrs[i].Name); err != nil {
+		var namespace attributeNamespace
+		if name, symbol, namespace, err = s.resolveAttribute(attrs[i].Name); err != nil {
 			break
 		}
-		if _, duplicate := s.wideNames[name]; duplicate {
+		key := wideAttribute{local: name.Local, reserved: namespace.reserved}
+		if namespace.binding != 0 {
+			key.scoped = s.scopedNumber(namespace.binding)
+		}
+		if _, duplicate := s.wideNames[key]; duplicate {
 			err = duplicateAttributeError(name)
 			break
 		}
-		s.wideNames[name] = struct{}{}
+		s.wideNames[key] = struct{}{}
 		attrs[i].Name, attrs[i].namespaceSymbol = name, symbol
 	}
 	clear(s.wideNames)
@@ -429,24 +487,29 @@ func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
 }
 
 // resolveAttribute expands the lexical name of an attribute and returns the
-// symbol of its namespace: that of no namespace for an unprefixed name,
-// whatever default namespace is in scope, and zero for a namespace
-// declaration.
-func (s *stack) resolveAttribute(name xml.Name) (xml.Name, uint32, error) {
+// symbol of its namespace, with what tells that namespace from those of the
+// other attributes of the start tag. The symbol is that of no namespace for
+// an unprefixed name, whatever default namespace is in scope, and zero for a
+// namespace declaration and for the xml prefix, which no binding supplies.
+func (s *stack) resolveAttribute(name xml.Name) (xml.Name, uint32, attributeNamespace, error) {
 	if name.Space == "" {
 		if name.Local == vocab.XMLNSPrefix {
-			return expandedNamespaceName(name), 0, nil
+			return expandedNamespaceName(name), 0, attributeNamespace{reserved: reservedXMLNSNamespace}, nil
 		}
-		return name, s.noNamespace, nil
+		return name, s.noNamespace, attributeNamespace{reserved: reservedNoNamespace}, nil
 	}
 	if name.Space == vocab.XMLNSPrefix {
-		return expandedNamespaceName(name), 0, nil
+		return expandedNamespaceName(name), 0, attributeNamespace{reserved: reservedXMLNSNamespace}, nil
 	}
-	uri, symbol, ok := s.resolvePrefix(name.Space)
+	if name.Space == vocab.XMLPrefix {
+		return xml.Name{Space: vocab.XMLNamespaceURI, Local: name.Local}, 0, attributeNamespace{reserved: reservedXMLNamespace}, nil
+	}
+	head, ok := s.active[name.Space]
 	if !ok {
-		return xml.Name{}, 0, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
+		return xml.Name{}, 0, attributeNamespace{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
 	}
-	return xml.Name{Space: uri, Local: name.Local}, symbol, nil
+	b := &s.bindings[head-1]
+	return xml.Name{Space: b.URI, Local: name.Local}, b.Symbol, attributeNamespace{binding: head}, nil
 }
 
 // quoteLexical quotes prefix:local without allocating the full name first.
@@ -574,6 +637,12 @@ func (s *stack) scopedNamespace(prefix string) uint32 {
 	if head == 0 {
 		return 0
 	}
+	return s.scopedNumber(head)
+}
+
+// scopedNumber returns the scoped number of the binding head, counted from
+// one.
+func (s *stack) scopedNumber(head uint32) uint32 {
 	if s.scoped == nil {
 		s.scoped = new(scopedNamespaces)
 	}

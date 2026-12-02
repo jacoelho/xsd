@@ -653,7 +653,10 @@ schema does not, and once when that declaration goes out of scope.
 holds 200,000 such values in 512 KiB namespaces to the time they take in
 16-byte ones. A session allocates about 400 bytes the first time a value
 names a namespace the schema does not, and an entry for each such namespace
-in scope. Comparing a value with a default or fixed value of names still
+in scope. It allocates the same the first time a start tag has two
+attributes of one local name under different prefixes, or more than 16
+attributes of which one has a prefix, and an entry for each namespace such
+attributes name. Comparing a value with a default or fixed value of names still
 reads the namespace names of that constraint, which the schema sets.
 
 The time to resolve the name of an element or of an attribute does not grow
@@ -668,7 +671,11 @@ hold 100,000 elements, and 100,000 with two attributes, in 512 KiB
 namespaces to the time they take in 16-byte ones. A local name of more than
 256 bytes, which the reader keeps no number for, is looked up by its own
 text and its namespace still by number
-(`TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength`).
+(`TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength`). Finding two attributes with one
+expanded name compares local names and tells their namespaces apart by the
+declarations that bind their prefixes, reading a namespace name once for a
+declaration and not for each attribute; the same test holds start tags of
+two attributes of one local name in two namespaces and of 17 attributes.
 
 The time to compile a default, fixed or enumeration value of QName or
 NOTATION items does not grow with the length of its namespace names for each

@@ -1,7 +1,6 @@
 package xmlstream
 
 import (
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -107,7 +106,7 @@ func TestReaderBoundsAttributeRecordsByTokenBytes(t *testing.T) {
 }
 
 func TestAttrRecordBytesCoversTheRecordsOfOneAttribute(t *testing.T) {
-	held := unsafe.Sizeof(Attr{}) + unsafe.Sizeof(xml.Name{})
+	held := unsafe.Sizeof(Attr{}) + unsafe.Sizeof(wideAttribute{})
 	if attrRecordBytes < held {
 		t.Fatalf("attrRecordBytes = %d, below the %d bytes of records one attribute holds", attrRecordBytes, held)
 	}

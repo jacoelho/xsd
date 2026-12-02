@@ -1,6 +1,7 @@
 package validate_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -114,6 +115,15 @@ func TestAttributeNameWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 		namespaceTests.WriteString(` xmlns:o` + string(rune('0'+i)) + `="urn:o` + string(rune('0'+i)) + `"`)
 	}
 	namespaceTests.WriteString(` xpath="@o0:*|@o1:*|@o2:*|@o3:*|@o4:*|@o5:*|@o6:*|@o7:*|@o8:*"/></xs:unique>`)
+	// wide returns seventeen attributes, one more than the reader compares
+	// pairwise for duplicates, under the two prefixes in turn.
+	wide := func(first, second string) string {
+		var b strings.Builder
+		for i := range 17 {
+			fmt.Fprintf(&b, ` %s:w%d="1"`, []string{first, second}[i%2], i)
+		}
+		return b.String()
+	}
 	tests := []struct {
 		name     string
 		wildcard string
@@ -124,12 +134,16 @@ func TestAttributeNameWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 		{name: "declared attributes under a field of nine namespace tests", identity: namespaceTests.String(), row: `<row t:a="1" t:b="2"/>`},
 		{name: "attributes the schema does not name", wildcard: `<xs:anyAttribute namespace="##any" processContents="lax"/>`, row: `<row t:x="1" t:y="2"/>`},
 		{name: "attributes the schema does not name under a field of nine namespace tests", wildcard: `<xs:anyAttribute namespace="##any" processContents="lax"/>`, identity: namespaceTests.String(), row: `<row t:x="1" t:y="2"/>`},
+		{name: "attributes of one local name in two namespaces", wildcard: `<xs:anyAttribute namespace="##any" processContents="lax"/>`, row: `<row t:x="1" o:x="2"/>`},
+		{name: "attributes of one local name under two prefixes of one namespace and a third of another", wildcard: `<xs:anyAttribute namespace="##any" processContents="lax"/>`, row: `<row t:x="1" o:x="2" p:y="3"/>`},
+		{name: "seventeen attributes of one namespace", wildcard: `<xs:anyAttribute namespace="##any" processContents="lax"/>`, row: "<row" + wide("t", "t") + "/>"},
+		{name: "seventeen attributes that alternate between two namespaces", wildcard: `<xs:anyAttribute namespace="##any" processContents="lax"/>`, row: "<row" + wide("t", "o") + "/>"},
 	}
 	elapsed := func(t *testing.T, length int, wildcard, identity, row string) time.Duration {
 		t.Helper()
-		target := namespaceOfLength('t', length)
+		target, other := namespaceOfLength('t', length), namespaceOfLength('o', length)
 		pool := validate.NewSessionPool(compileSchema(t, attributeNameWorkSchema(target, wildcard, identity)))
-		document := `<root xmlns="` + target + `" xmlns:t="` + target + `">` + strings.Repeat(row, rows) + "</root>"
+		document := `<root xmlns="` + target + `" xmlns:t="` + target + `" xmlns:o="` + other + `" xmlns:p="` + other + `">` + strings.Repeat(row, rows) + "</root>"
 		best := time.Duration(-1)
 		for range 3 {
 			start := time.Now()
