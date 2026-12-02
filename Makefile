@@ -32,7 +32,7 @@ JS_WASM_PACKAGE := ./cmd/wasmxsd
 
 .PHONY: wasm-test
 wasm-test:
-	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" $(JS_WASM_PACKAGE)
+	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" . ./xsderrors $(JS_WASM_PACKAGE)
 
 .PHONY: fuzz-smoke
 fuzz-smoke:
