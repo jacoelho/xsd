@@ -10,12 +10,24 @@ import (
 
 type Compiler = compiler
 
+type ComplexTypeID = complexTypeID
+
+func (t TypeID) Complex() (ComplexTypeID, bool) { return t.complexID() }
+
+func (t TypeID) Simple() (SimpleTypeID, bool) { return t.simpleID() }
+
 type SchemaBuild = schemaBuild
 
 var PublishSchema = publishSchema
 
-func compileSources(opts Options, sources []source.Source) (*Schema, error) {
-	return CompileMappedSources(opts, sources, func(src source.Source) source.Source { return src })
+// newTestSchemaBuild returns an empty build over names with an unlimited
+// dependency budget and a value builder at the default limits.
+func newTestSchemaBuild(names nameTable) schemaBuild {
+	limits, err := NormalizeOptions(Options{})
+	if err != nil {
+		panic(err)
+	}
+	return newSchemaBuild(names, testDependencyWork(), newSchemaValueBuilder(limits))
 }
 
 // ValidateBuildForTest checks construction invariants without consuming the
@@ -88,28 +100,30 @@ func ParseSchemaRootForTest(data []byte, limits Limits) (*SchemaNode, error) {
 	return doc.root, nil
 }
 
+func retainedNodeCount(n *schemaNode) int {
+	count := 1
+	for _, child := range n.children {
+		count += retainedNodeCount(child)
+	}
+	return count
+}
+
 // ChildForTest returns a semantic child by document order for package-boundary
-// parser tests without exposing the source arena representation.
+// parser tests.
 func (n *schemaNode) ChildForTest(index int) *schemaNode {
-	if n == nil || index < 0 || index >= len(n.children) || n.doc == nil {
+	if n == nil || index < 0 || index >= len(n.children) {
 		return nil
 	}
-	return n.doc.node(n.children[index])
+	return n.children[index]
 }
 
 // ChildrenForTest returns semantic children in document order for parser
 // tests. The returned slice is a read-only snapshot.
 func (n *schemaNode) ChildrenForTest() []*schemaNode {
-	if n == nil || n.doc == nil {
+	if n == nil {
 		return nil
 	}
-	children := make([]*schemaNode, 0, len(n.children))
-	for _, id := range n.children {
-		if child := n.doc.node(id); child != nil {
-			children = append(children, child)
-		}
-	}
-	return children
+	return slices.Clone(n.children)
 }
 
 // NamespaceLookupForTest exposes one retained namespace lookup for parser
@@ -122,9 +136,24 @@ func (n *schemaNode) NamespaceLookupForTest(prefix string) (string, bool) {
 	return n.lookupValuePrefix(prefix)
 }
 
-// FreezeCompilerRuntimeForTest freezes a compiler runtime for white-box tests.
-func FreezeCompilerRuntimeForTest(c *Compiler) (*Schema, error) {
+// PublishCompilerRuntimeForTest publishes a compiler runtime for white-box tests.
+func PublishCompilerRuntimeForTest(c *Compiler) (*Schema, error) {
 	return c.publishSchema()
+}
+
+// StepNamesForTest returns the names of the path's element steps in order.
+func (p IdentityPathProgramRead) StepNamesForTest() []QName {
+	names := make([]QName, len(p.steps))
+	for i, step := range p.steps {
+		names[i] = step.Name
+	}
+	return names
+}
+
+// DescendantForTest reports whether the path matches below its base at any
+// depth.
+func (p IdentityPathProgramRead) DescendantForTest() bool {
+	return p.descendant
 }
 
 // PublishedContentModelCountForTest reports how many content models
@@ -164,6 +193,7 @@ type (
 	ElementDecl       = elementDecl
 	IdentityField     = identityField
 	IdentityFieldPath = identityFieldPath
+	IdentityStep      = identityStep
 	ModelKind         = modelKind
 	NameTable         = nameTable
 	NamespaceID       = namespaceID
@@ -172,7 +202,7 @@ type (
 	ResolvedValueName = resolvedValueName
 	SimpleType        = simpleType
 	ValueConstraint   = valueConstraint
-	Wildcard          = wildcardRuntime
+	Wildcard          = wildcardComponent
 	WildcardMode      = wildcardMode
 )
 
@@ -180,7 +210,6 @@ var (
 	ComplexRef                 = complexRef
 	SimpleRef                  = simpleRef
 	ModelParticle              = modelParticle
-	NewNameInterner            = newNameInterner
 	NewValueConstraintIdentity = newValueConstraintIdentity
 )
 

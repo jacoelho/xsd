@@ -12,7 +12,7 @@ import (
 
 func compileRuntimeNameFixture(t *testing.T) *Schema {
 	t.Helper()
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("names.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns:a="urn:a">
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("names.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns:a="urn:a">
 <xs:element name="r"><xs:complexType>
 <xs:attribute name="x" form="qualified" type="xs:string"/>
 <xs:attribute name="y" type="xs:string"/>
@@ -86,7 +86,7 @@ func TestTypedIDValidators(t *testing.T) {
 		},
 		{
 			name:   "complex type",
-			valid:  func(id uint32, n int) bool { return validComplexTypeID(ComplexTypeID(id), n) },
+			valid:  func(id uint32, n int) bool { return validComplexTypeID(complexTypeID(id), n) },
 			absent: func(n int) bool { return validComplexTypeID(noComplexType, n) },
 		},
 		{
@@ -192,31 +192,31 @@ func TestTypeID(t *testing.T) {
 	t.Parallel()
 
 	simple := SimpleTypeID(7)
-	if !simpleRef(simple).IsSimple() || simpleRef(simple).IsComplex() {
+	if !simpleRef(simple).isSimple() || simpleRef(simple).IsComplex() {
 		t.Fatalf("simpleRef(%d) has wrong classification", simple)
 	}
-	if got, ok := simpleRef(simple).Simple(); !ok || got != simple {
+	if got, ok := simpleRef(simple).simpleID(); !ok || got != simple {
 		t.Fatalf("simpleRef(%d).Simple() = %d, %v; want %d, true", simple, got, ok, simple)
 	}
-	if got, ok := simpleRef(simple).Complex(); ok || got != noComplexType {
+	if got, ok := simpleRef(simple).complexID(); ok || got != noComplexType {
 		t.Fatalf("simpleRef(%d).Complex() = %d, %v; want NoComplexType, false", simple, got, ok)
 	}
 
-	complexID := ComplexTypeID(11)
-	if !complexRef(complexID).IsComplex() || complexRef(complexID).IsSimple() {
+	complexID := complexTypeID(11)
+	if !complexRef(complexID).IsComplex() || complexRef(complexID).isSimple() {
 		t.Fatalf("complexRef(%d) has wrong classification", complexID)
 	}
-	if got, ok := complexRef(complexID).Complex(); !ok || got != complexID {
+	if got, ok := complexRef(complexID).complexID(); !ok || got != complexID {
 		t.Fatalf("complexRef(%d).Complex() = %d, %v; want %d, true", complexID, got, ok, complexID)
 	}
-	if got, ok := complexRef(complexID).Simple(); ok || got != NoSimpleType {
+	if got, ok := complexRef(complexID).simpleID(); ok || got != NoSimpleType {
 		t.Fatalf("complexRef(%d).Simple() = %d, %v; want NoSimpleType, false", complexID, got, ok)
 	}
-	if (TypeID{}).IsSimple() || (TypeID{}).IsComplex() {
+	if (TypeID{}).isSimple() || (TypeID{}).IsComplex() {
 		t.Fatal("zero TypeID has a concrete classification")
 	}
 	invalid := TypeID{kind: typeKind(255), id: 1}
-	if invalid.IsSimple() || invalid.IsComplex() {
+	if invalid.isSimple() || invalid.IsComplex() {
 		t.Fatal("invalid TypeID tag has a concrete classification")
 	}
 }
@@ -255,12 +255,12 @@ func TestValidTypeID(t *testing.T) {
 
 func TestNoQNameReturnsIndependentValue(t *testing.T) {
 	first := noQName()
-	first.Namespace = emptyNamespaceID
-	first.Local = 0
+	first.namespace = emptyNamespaceID
+	first.local = 0
 	if first == noQName() {
 		t.Fatal("mutating returned QName did not change the caller-owned value")
 	}
-	if second := noQName(); second.Namespace != namespaceID(invalidID) || second.Local != localNameID(invalidID) {
+	if second := noQName(); second.namespace != namespaceID(invalidID) || second.local != localNameID(invalidID) {
 		t.Fatalf("NoQName() after caller mutation = %+v", second)
 	}
 }

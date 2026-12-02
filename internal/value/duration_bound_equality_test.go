@@ -47,15 +47,15 @@ func TestDurationExclusiveRestatementRequiresIdenticalValue(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err = builder.Complete(base, atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.base, false))); err != nil {
+				if err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.base, false))); err != nil {
 					t.Fatal(err)
 				}
-				err = builder.AdmitBoundLiteral(base, facet, tc.derived)
+				_, err = builder.AdmitBound(base, facet, tc.derived)
 				if tc.equal && err != nil {
-					t.Fatalf("AdmitBoundLiteral(%q) restating %q = %v, want nil", tc.derived, tc.base, err)
+					t.Fatalf("AdmitBound(%q) restating %q = %v, want nil", tc.derived, tc.base, err)
 				}
 				if !tc.equal && !errors.Is(err, value.ErrFacet) {
-					t.Fatalf("AdmitBoundLiteral(%q) against %q = %v, want ErrFacet", tc.derived, tc.base, err)
+					t.Fatalf("AdmitBound(%q) against %q = %v, want ErrFacet", tc.derived, tc.base, err)
 				}
 			})
 		}
@@ -74,7 +74,7 @@ func TestDurationFixedBoundRequiresIdenticalValue(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err = builder.Complete(base, atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.base, true))); err != nil {
+				if err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.base, true))); err != nil {
 					t.Fatal(err)
 				}
 				id, err := builder.Reserve()
@@ -83,7 +83,7 @@ func TestDurationFixedBoundRequiresIdenticalValue(t *testing.T) {
 				}
 				spec := atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.derived, false))
 				spec.Base = base
-				err = builder.Complete(id, spec)
+				err = value.CompleteText(builder, id, spec)
 				if tc.equal {
 					if err != nil {
 						t.Fatalf("Complete restating fixed %s with %s = %v, want nil", tc.base, tc.derived, err)

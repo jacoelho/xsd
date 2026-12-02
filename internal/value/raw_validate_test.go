@@ -9,7 +9,7 @@ import (
 )
 
 func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,9 +22,9 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(patternID, TypeSpec{
+	err = CompleteText(b, patternID, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -33,14 +33,14 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(lengthID, TypeSpec{
+	err = CompleteText(b, lengthID, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Length: CardinalityFacet{Value: 64, Present: true}},
+		Facets: FacetText{Length: CardinalityFacet{Value: 64, Present: true}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	patternProgram, err := sealAll(b)
+	patternProgram, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,22 +50,23 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		p    *Program
 		id   TypeID
 		raw  []byte
-		s    *Scratch
 	}{
 		{name: "boolean", p: p, id: builtinBoolean, raw: []byte("true")},
 		{name: "integer", p: p, id: builtinInt, raw: []byte("2147483647")},
+		{name: "double longer than a stack string", p: p, id: BuiltinType(PrimitiveDouble), raw: []byte("1234567890123456789.12345678901234567")},
+		{name: "float longer than a stack string", p: p, id: BuiltinType(PrimitiveFloat), raw: []byte("1234567890123456789.12345678901234567")},
 		{name: "short string", p: p, id: builtinString, raw: []byte("value")},
 		{name: "long string", p: p, id: builtinString, raw: []byte("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz")},
-		{name: "pattern", p: patternProgram, id: patternID, raw: []byte("aaaa"), s: &scratch},
+		{name: "pattern", p: patternProgram, id: patternID, raw: []byte("aaaa")},
 		{name: "unicode length", p: patternProgram, id: lengthID, raw: []byte(strings.Repeat("é", 64))},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, tc.s); err != nil {
+			if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, &scratch); err != nil {
 				t.Fatal(err)
 			}
 			allocs := testing.AllocsPerRun(100, func() {
-				if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, tc.s); err != nil {
+				if _, err := tc.p.ValidateBytes(tc.id, tc.raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, &scratch); err != nil {
 					t.Fatal(err)
 				}
 			})
@@ -76,42 +77,20 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 	}
 }
 
-func TestValidateAdmittedSkipsXMLAdmissionForOwnedString(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lexical := "accepted\x01owned"
-	_, err = p.Validate(builtinString, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
-	if err == nil {
-		t.Fatal("Validate accepted a non-XML character")
-	}
-	got, err := p.ValidateAdmitted(builtinString, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: uint64(len(lexical)) + 1, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
-	if err != nil {
-		t.Fatalf("ValidateAdmitted error = %v", err)
-	}
-	if got.CanonicalText() != lexical {
-		t.Fatalf("ValidateAdmitted canonical = %q, want %q", got.CanonicalText(), lexical)
-	}
-	if _, err := p.ValidateAdmitted(builtinString, lexical, Resolver{}, 0, EvaluationLimits{Work: uint64(len(lexical)), PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); !errors.Is(err, ErrLimit) {
-		t.Fatalf("ValidateAdmitted budget error = %v, want ErrLimit", err)
-	}
-}
-
 func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := b.Reserve()
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "ready"}, {Lexical: ""}}},
+		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "ready"}, {Lexical: ""}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +104,7 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 		{raw: []byte("other"), valid: false},
 	} {
 		raw := append([]byte(nil), tc.raw...)
-		got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+		got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		if (err == nil) != tc.valid {
 			t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", raw, err, tc.valid)
 		}
@@ -136,7 +115,7 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 	}
 	raw := []byte("ready")
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -146,11 +125,11 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 }
 
 func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, ok := builtinTypeID("NMTOKENS")
+	id, ok := BuiltinTypeByName("NMTOKENS")
 	if !ok {
 		t.Fatal("missing NMTOKENS builtin")
 	}
@@ -169,7 +148,7 @@ func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := []byte(tc.input)
-			got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: tc.limit, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			got, err := p.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: tc.limit, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if (err == nil) != tc.valid {
 				t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", tc.input, err, tc.valid)
 			}
@@ -182,7 +161,7 @@ func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
 		})
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(id, []byte("one two three"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, []byte("one two three"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -191,33 +170,30 @@ func TestValidateBytesNMTokensListChargesEveryItem(t *testing.T) {
 	}
 }
 
-func TestValidateNMTokensListItemDepth(t *testing.T) {
+func TestNMTokensListValidatesItemsAtTheLowestDepthLimit(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		input    string
-		maxDepth uint16
-		builtin  error
-		custom   error
+		name    string
+		input   string
+		builtin error
+		custom  error
 	}{
-		{name: "empty", maxDepth: 1, builtin: ErrFacet},
-		{name: "XML whitespace", input: " \t\r\n", maxDepth: 1, builtin: ErrFacet},
-		{name: "item depth excluded", input: "one two", maxDepth: 1, builtin: ErrLimit, custom: ErrLimit},
-		{name: "depth precedes item lexical validation", input: "@", maxDepth: 1, builtin: ErrLimit, custom: ErrLimit},
-		{name: "item depth admitted", input: "one two", maxDepth: 2},
+		{name: "empty", builtin: ErrFacet},
+		{name: "XML whitespace", input: " \t\r\n", builtin: ErrFacet},
+		{name: "items", input: "one two"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: tc.maxDepth})
+			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
 			custom, err := b.Reserve()
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = b.Complete(custom, TypeSpec{
+			err = CompleteText(b, custom, TypeText{
 				ListItem: builtinNMTOKEN, Base: NoType,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			p, err := sealAll(b)
+			p, err := SealAll(b)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -237,7 +213,7 @@ func TestValidateNMTokensListItemDepth(t *testing.T) {
 	}
 }
 
-func TestValidateNMTokensUnionItemDepth(t *testing.T) {
+func TestNMTokensUnionSelectsMembersAtTheLowestDepthLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		input      string
@@ -247,12 +223,11 @@ func TestValidateNMTokensUnionItemDepth(t *testing.T) {
 		wantList   bool
 		want       error
 	}{
-		{name: "empty builtin falls through", maxDepth: 2, work: 3},
+		{name: "empty builtin list falls through", maxDepth: 1, work: 3},
 		{name: "empty custom list selected", maxDepth: 2, work: 2, customList: true, wantList: true},
-		{name: "empty member depth excluded", maxDepth: 1, work: 3, want: ErrLimit},
-		{name: "empty fallback budget exhausted", maxDepth: 2, work: 2, want: ErrLimit},
-		{name: "item depth blocks fallback", input: "one", maxDepth: 2, work: 16 << 20, want: ErrLimit},
-		{name: "item depth admitted", input: "one", maxDepth: 3, work: 16 << 20, wantList: true},
+		{name: "empty fallback budget exhausted", maxDepth: 1, work: 2, want: ErrLimit},
+		{name: "item selects the builtin list", input: "one", maxDepth: 1, work: 16 << 20, wantList: true},
+		{name: "item selects the custom list", input: "one", maxDepth: 2, work: 16 << 20, customList: true, wantList: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: tc.maxDepth})
@@ -263,7 +238,7 @@ func TestValidateNMTokensUnionItemDepth(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Reserve() error = %v", err)
 				}
-				err = b.Complete(list, TypeSpec{
+				err = CompleteText(b, list, TypeText{
 					ListItem: builtinNMTOKEN, Base: NoType,
 				})
 				if err != nil {
@@ -274,14 +249,14 @@ func TestValidateNMTokensUnionItemDepth(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = b.Complete(id, TypeSpec{
+			err = CompleteText(b, id, TypeText{
 				Union: []TypeID{list, builtinString},
 				Base:  NoType, ListItem: NoType,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			p, err := sealAll(b)
+			p, err := SealAll(b)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -308,19 +283,16 @@ func assertListDepthValidation(t *testing.T, p *Program, id TypeID, input string
 		validate func() (Value, error)
 	}{
 		{name: "string", validate: func() (Value, error) {
-			return p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
-		}},
-		{name: "admitted", validate: func() (Value, error) {
-			return p.ValidateAdmitted(id, input, Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 		{name: "bytes", validate: func() (Value, error) {
-			return p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 		{name: "projected bytes", validate: func() (Value, error) {
-			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 		{name: "identity bytes", validate: func() (Value, error) {
-			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedIdentity, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			return p.ValidateBytes(id, []byte(input), Resolver{}, NeedIdentity, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		}},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
@@ -337,7 +309,7 @@ func assertListDepthValidation(t *testing.T, p *Program, id TypeID, input string
 			if want.member == NoType || !got.HasIdentity() {
 				return
 			}
-			member, memberErr := p.Validate(want.member, input, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			member, memberErr := p.Validate(want.member, input, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if memberErr != nil || got.IdentityKey() != member.IdentityKey() {
 				t.Fatalf("union identity = %q; want member %d identity %q, %v", got.IdentityKey(), want.member, member.IdentityKey(), memberErr)
 			}
@@ -351,17 +323,17 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(boundedID, TypeSpec{
+	err = CompleteText(b, boundedID, TypeText{
 		Base: builtinInteger, ListItem: NoType,
-		Facets: FacetSpec{
-			MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "-100", Type: NoType}, Present: true},
-			MaxInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "100", Type: NoType}, Present: true},
+		Facets: FacetText{
+			MinInclusive: BoundText{Lexical: "-100", Present: true},
+			MaxInclusive: BoundText{Lexical: "100", Present: true},
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,14 +368,14 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := p.ValidateBytes(tc.id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			_, err := p.ValidateBytes(tc.id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if (err == nil) != tc.valid {
 				t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", tc.input, err, tc.valid)
 			}
 		})
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(builtinInt, []byte("2147483647"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(builtinInt, []byte("2147483647"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -418,10 +390,10 @@ func TestValidateBytesInheritedStringEnumerationUsesEveryGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(base, TypeSpec{
+	err = CompleteText(b, base, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{
-			{Lexical: "a", Type: NoType}, {Lexical: "b", Type: NoType},
+		Facets: FacetText{Enumeration: []LiteralText{
+			{Lexical: "a"}, {Lexical: "b"},
 		}},
 	})
 	if err != nil {
@@ -431,21 +403,21 @@ func TestValidateBytesInheritedStringEnumerationUsesEveryGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(derived, TypeSpec{
+	err = CompleteText(b, derived, TypeText{
 		Base: base, ListItem: NoType,
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, Enumeration: []LiteralSpec{{Lexical: "b", Type: NoType}}},
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, Enumeration: []LiteralText{{Lexical: "b"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.ValidateBytes(derived, []byte("b"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+	if _, err := p.ValidateBytes(derived, []byte("b"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 		t.Fatalf("inherited enumeration rejected b: %v", err)
 	}
-	if _, err := p.ValidateBytes(derived, []byte("a"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err == nil {
+	if _, err := p.ValidateBytes(derived, []byte("a"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err == nil {
 		t.Fatal("inherited enumeration accepted a")
 	}
 }
@@ -456,14 +428,14 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-		Facets: FacetSpec{FractionDigits: CardinalityFacet{Value: 0, Present: true}},
+		Facets: FacetText{FractionDigits: CardinalityFacet{Value: 0, Present: true}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -475,7 +447,7 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 		{lexical: "1.00", valid: true},
 		{lexical: "1.1", valid: false},
 	} {
-		_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+		_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		if (err == nil) != tc.valid {
 			t.Fatalf("ValidateBytes(%q) error = %v, valid = %v", tc.lexical, err, tc.valid)
 		}
@@ -483,11 +455,11 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 }
 
 func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = p.ValidateBytes(builtinString, []byte("value"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+	if _, err = p.ValidateBytes(builtinString, []byte("value"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -496,7 +468,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(item, TypeSpec{Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: BuiltinType(PrimitiveString), ListItem: NoType})
+	err = CompleteText(b, item, TypeText{Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: BuiltinType(PrimitiveString), ListItem: NoType})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,15 +476,15 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(list, TypeSpec{Base: NoType, ListItem: item})
+	err = CompleteText(b, list, TypeText{Base: NoType, ListItem: item})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err = sealAll(b)
+	p, err = SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.ValidateBytes(list, []byte("one two"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+	v, err := p.ValidateBytes(list, []byte("one two"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 	if err != nil || v.CanonicalText() != "one two" {
 		t.Fatalf("list raw validation = %q, %v", v.CanonicalText(), err)
 	}
@@ -524,37 +496,31 @@ func TestValidateBytesDecimalInclusiveBoundsAvoidStringMaterialization(t *testin
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
-		Facets: FacetSpec{
-			MinInclusive: BoundFacet{
-				LiteralSpec: LiteralSpec{Lexical: "0", Type: NoType},
-				Present:     true,
-			},
-			MaxInclusive: BoundFacet{
-				LiteralSpec: LiteralSpec{Lexical: "999999", Type: NoType},
-				Present:     true,
-			},
+		Facets: FacetText{
+			MinInclusive: BoundText{Lexical: "0", Present: true},
+			MaxInclusive: BoundText{Lexical: "999999", Present: true},
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, lexical := range []string{"42.50", "0", "999999", "-0.0", " 42.50 ", "\t0\n", " -0.0 "} {
-		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatalf("ValidateBytes(%q) error = %v", lexical, err)
 		}
 	}
-	if _, err := p.ValidateBytes(id, []byte("1000000"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err == nil {
+	if _, err := p.ValidateBytes(id, []byte("1000000"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err == nil {
 		t.Fatal("ValidateBytes accepted a value above maxInclusive")
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(id, []byte("42.50"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+		if _, err := p.ValidateBytes(id, []byte("42.50"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -569,14 +535,14 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Union: []TypeID{builtinBoolean, builtinID, builtinString},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -593,7 +559,7 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 		t.Run(tc.lexical, func(t *testing.T) {
 			for _, needs := range []Needs{0, NeedIdentity} {
 				raw := []byte(tc.lexical)
-				v, err := p.ValidateBytes(id, raw, Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+				v, err := p.ValidateBytes(id, raw, Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -617,18 +583,18 @@ func TestValidateBytesUnionChargesFailedAttempts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Reserve() error = %v", err)
 		}
-		err = b.Complete(id, TypeSpec{
+		err = CompleteText(b, id, TypeText{
 			Union: []TypeID{builtinBoolean, builtinString},
 			Base:  NoType, ListItem: NoType,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := sealAll(b)
+		p, err := SealAll(b)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: budget, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+		_, err = p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: budget, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 		if budget == 4 && !errors.Is(err, ErrLimit) || budget == 6 && err != nil {
 			t.Fatalf("work budget %d: %v", budget, err)
 		}
@@ -641,18 +607,18 @@ func TestValidateBytesFallbackRetainsRawWork(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Union: []TypeID{builtinBoolean, builtinQName},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: 6, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); !errors.Is(err, ErrLimit) {
+	if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, EvaluationLimits{Work: 6, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); !errors.Is(err, ErrLimit) {
 		t.Fatalf("fallback work was not retained: %v", err)
 	}
 }
@@ -668,9 +634,9 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Reserve() error = %v", err)
 		}
-		err = b.Complete(id, TypeSpec{
+		err = CompleteText(b, id, TypeText{
 			Base: BuiltinType(PrimitiveString), ListItem: NoType,
-			Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: whitespace, Present: true},
+			Facets: FacetText{Whitespace: WhitespaceFacet{Mode: whitespace, Present: true},
 				Length:   CardinalityFacet{Value: 2, Present: true},
 				Patterns: [][]*Pattern{{pattern}},
 			},
@@ -678,7 +644,7 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := sealAll(b)
+		p, err := SealAll(b)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -692,7 +658,7 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 			{lexical: "xx", valid: false},
 			{lexical: "  éx ", valid: whitespace == WhitespaceCollapse},
 		} {
-			_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			_, err := p.ValidateBytes(id, []byte(tc.lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if (err == nil) != tc.valid {
 				t.Fatalf("whitespace %d, value %q: %v, want valid %v", whitespace, tc.lexical, err, tc.valid)
 			}
@@ -706,22 +672,22 @@ func TestValidateBytesChecksCustomIntegerLexicalSpace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base: builtinInteger, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, lexical := range []string{"1.0", "1.5", ".0"} {
-		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err == nil {
+		if _, err := p.ValidateBytes(id, []byte(lexical), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err == nil {
 			t.Fatalf("integer accepted %q", lexical)
 		}
 	}
-	if _, err := p.ValidateBytes(id, []byte("123"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+	if _, err := p.ValidateBytes(id, []byte("123"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -732,18 +698,18 @@ func TestValidateBytesUnionProjectsSelectedIDMember(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Union: []TypeID{builtinID},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.ValidateBytes(id, []byte("item"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+	v, err := p.ValidateBytes(id, []byte("item"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 	if err != nil || v.IDs() != "item" {
 		t.Fatalf("union identity = %q, %v", v.IDs(), err)
 	}
@@ -755,18 +721,18 @@ func TestValidateBytesUnionRetainsIDREFSelectionAndProjection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Union: []TypeID{builtinIDREF, builtinString},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.ValidateBytes(id, []byte("ref"), Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+	v, err := p.ValidateBytes(id, []byte("ref"), Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -783,13 +749,13 @@ type numericByteCase struct {
 func TestAdmittedNumericBoundNormalization(t *testing.T) {
 	for _, test := range []struct {
 		name, lower, upper string
-		builtin            BuiltinKind
+		builtin            builtinKind
 		cases              []numericByteCase
 	}{
-		{name: "padded-negative-integer", lower: "-00012347", upper: "-00012345", builtin: BuiltinInteger,
+		{name: "padded-negative-integer", lower: "-00012347", upper: "-00012345", builtin: builtinIntegerLexical,
 			cases: []numericByteCase{{input: "-12347"}, {input: "-00012346"}, {input: "-12345"},
 				{input: "-12348", message: "minInclusive"}, {input: "-12344", message: "maxInclusive"}, {input: "-12346"}}},
-		{name: "signed-zero-integer", lower: "-0000", upper: "+0001", builtin: BuiltinInteger,
+		{name: "signed-zero-integer", lower: "-0000", upper: "+0001", builtin: builtinIntegerLexical,
 			cases: []numericByteCase{{input: "-0000"}, {input: "+0001"}, {input: "-1", message: "minInclusive"},
 				{input: "2", message: "maxInclusive"}, {input: "1.0", message: "invalid integer"}, {input: "0"}}},
 		{name: "padded-decimal", lower: "0", upper: "+" + strings.Repeat("0", 1024) + "1.5000",
@@ -802,19 +768,19 @@ func TestAdmittedNumericBoundNormalization(t *testing.T) {
 				t.Fatal(err)
 			}
 			base := BuiltinType(PrimitiveDecimal)
-			if test.builtin == BuiltinInteger {
+			if test.builtin == builtinIntegerLexical {
 				base = builtinInteger
 			}
-			if completeErr := builder.Complete(id, TypeSpec{
+			if completeErr := CompleteText(builder, id, TypeText{
 				Base: base, ListItem: NoType,
-				Facets: FacetSpec{
-					MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: test.lower, Type: NoType}, Present: true},
-					MaxInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: test.upper, Type: NoType}, Present: true},
+				Facets: FacetText{
+					MinInclusive: BoundText{Lexical: test.lower, Present: true},
+					MaxInclusive: BoundText{Lexical: test.upper, Present: true},
 				},
 			}); completeErr != nil {
 				t.Fatal(completeErr)
 			}
-			program, err := sealAll(builder)
+			program, err := SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -829,14 +795,14 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec := TypeSpec{
+	spec := TypeText{
 		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-		Facets: FacetSpec{
-			MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType}, Present: true},
-			MaxInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "10", Type: NoType}, Present: true},
+		Facets: FacetText{
+			MinInclusive: BoundText{Lexical: "1", Present: true},
+			MaxInclusive: BoundText{Lexical: "10", Present: true},
 		},
 	}
-	if completeErr := builder.Complete(base, spec); completeErr != nil {
+	if completeErr := CompleteText(builder, base, spec); completeErr != nil {
 		t.Fatal(completeErr)
 	}
 	derived, err := builder.Reserve()
@@ -846,7 +812,7 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 	spec.Base = base
 	spec.Facets.MinInclusive.Lexical = "2"
 	spec.Facets.MaxInclusive.Lexical = "8"
-	if completeErr := builder.Complete(derived, spec); completeErr != nil {
+	if completeErr := CompleteText(builder, derived, spec); completeErr != nil {
 		t.Fatal(completeErr)
 	}
 	exclusive, err := builder.Reserve()
@@ -854,11 +820,11 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec.Base = BuiltinType(PrimitiveDecimal)
-	spec.Facets = FacetSpec{MinExclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType}, Present: true}}
-	if completeErr := builder.Complete(exclusive, spec); completeErr != nil {
+	spec.Facets = FacetText{MinExclusive: BoundText{Lexical: "1", Present: true}}
+	if completeErr := CompleteText(builder, exclusive, spec); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -893,27 +859,27 @@ func assertNumericByteCases(t *testing.T, program *Program, id TypeID, cases []n
 
 func TestPresentZeroNumericBoundAndRecovery(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	spec := TypeSpec{
+	spec := TypeText{
 		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 	}
 	unbounded, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = builder.Complete(unbounded, spec); err != nil {
+	if err = CompleteText(builder, unbounded, spec); err != nil {
 		t.Fatal(err)
 	}
 	bounded, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec.Facets.MaxInclusive = BoundFacet{
-		Lexical: "-000.000", Type: NoType, Present: true,
+	spec.Facets.MaxInclusive = BoundText{
+		Lexical: "-000.000", Present: true,
 	}
-	if err = builder.Complete(bounded, spec); err != nil {
+	if err = CompleteText(builder, bounded, spec); err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -948,14 +914,14 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			facets := FacetSpec{
-				MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: test.min, Type: NoType}, Present: true},
-				MaxInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: test.max, Type: NoType}, Present: true},
+			facets := FacetText{
+				MinInclusive: BoundText{Lexical: test.min, Present: true},
+				MaxInclusive: BoundText{Lexical: test.max, Present: true},
 			}
 			if test.fraction {
 				facets.FractionDigits = CardinalityFacet{Value: 1, Present: true}
 			}
-			if completeErr := builder.Complete(id, TypeSpec{
+			if completeErr := CompleteText(builder, id, TypeText{
 				Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: facets,
 			}); completeErr != nil {
 				t.Fatal(completeErr)
@@ -964,19 +930,19 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if completeErr := builder.Complete(union, TypeSpec{
+			if completeErr := CompleteText(builder, union, TypeText{
 				Union: []TypeID{id, BuiltinType(PrimitiveString)},
 				Base:  NoType, ListItem: NoType,
 			}); completeErr != nil {
 				t.Fatal(completeErr)
 			}
-			program, err := sealAll(builder)
+			program, err := SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var scratch Scratch
 			for _, tc := range test.cases {
-				got, err := program.ValidateBytes(id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				got, err := program.ValidateBytes(id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 				if tc.message == "" {
 					if err != nil || got.Type() != id || got.CanonicalText() != "" || got.IdentityKey() != "" {
 						t.Fatalf("ValidateBytes(%q) = %#v, %v", tc.input, got, err)
@@ -989,7 +955,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 						t.Fatalf("ValidateBytes(%q) error %v lacks facet classification", tc.input, err)
 					}
 				}
-				unprojected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				unprojected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 				if unionErr != nil || unprojected.Type() != union {
 					t.Fatalf("union ValidateBytes(%q) type=%d, error=%v; want %d", tc.input, unprojected.Type(), unionErr, union)
 				}
@@ -997,8 +963,8 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 				if tc.message != "" {
 					member = BuiltinType(PrimitiveString)
 				}
-				want, memberErr := program.ValidateBytes(member, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-				projected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				want, memberErr := program.ValidateBytes(member, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
+				projected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 				if memberErr != nil || unionErr != nil || projected.IdentityKey() != want.IdentityKey() {
 					t.Fatalf("union ValidateBytes(%q) identity=%q, error=%v; want member %d identity %q, %v", tc.input, projected.IdentityKey(), unionErr, member, want.IdentityKey(), memberErr)
 				}
@@ -1008,7 +974,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 }
 
 func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1032,7 +998,7 @@ func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
 		{builtinGMonth, "--12", "--12"},
 	} {
 		t.Run(tc.lexical, func(t *testing.T) {
-			got, err := p.Validate(tc.id, tc.lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			got, err := p.Validate(tc.id, tc.lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1040,7 +1006,7 @@ func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
 				t.Fatalf("canonical = %q, want %q", got.CanonicalText(), tc.want)
 			}
 			raw := []byte(tc.lexical)
-			got, err = p.ValidateBytes(tc.id, raw, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil)
+			got, err = p.ValidateBytes(tc.id, raw, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1053,7 +1019,7 @@ func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
 }
 
 func TestRawPrimitiveTokenValidationReuse(t *testing.T) {
-	program, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1079,7 +1045,7 @@ func TestRawPrimitiveTokenValidationReuse(t *testing.T) {
 }
 
 func TestUnprojectedStringByteResultAndWorkContract(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}

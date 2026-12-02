@@ -11,7 +11,7 @@ import (
 func TestAddSchemaComponentRejectsDuplicate(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 2}
+	name := QName{namespace: 1, local: 2}
 	components := map[QName]string{}
 	if err := addSchemaComponent(components, name, "first", "p:thing"); err != nil {
 		t.Fatalf("AddSchemaComponent(first) error = %v", err)
@@ -25,7 +25,7 @@ func TestAddSchemaComponentRejectsDuplicate(t *testing.T) {
 	if !ok {
 		t.Fatalf("AddSchemaComponent(duplicate) error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaDuplicate {
+	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaDuplicate {
 		t.Fatalf("diagnostic = %s/%s, want schema compile duplicate", xerr.Category(), xerr.Code())
 	}
 	if !strings.Contains(xerr.Message(), "duplicate schema component p:thing") {
@@ -44,7 +44,7 @@ func TestSchemaTypeNameConflictError(t *testing.T) {
 	if !ok {
 		t.Fatalf("SchemaTypeNameConflictError() error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaDuplicate {
+	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaDuplicate {
 		t.Fatalf("diagnostic = %s/%s, want schema compile duplicate", xerr.Category(), xerr.Code())
 	}
 	if !strings.Contains(xerr.Message(), "duplicate type p:Thing") {
@@ -60,7 +60,7 @@ func TestSchemaComponentRecursionError(t *testing.T) {
 	if !ok {
 		t.Fatalf("SchemaComponentRecursionError() error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaReference {
+	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaReference {
 		t.Fatalf("diagnostic = %s/%s, want schema compile reference", xerr.Category(), xerr.Code())
 	}
 	if xerr.Message() != "recursive model group p:g" {
@@ -85,7 +85,7 @@ func TestSchemaComponentMissingError(t *testing.T) {
 	if !ok {
 		t.Fatalf("SchemaComponentMissingError() error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaReference {
+	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaReference {
 		t.Fatalf("diagnostic = %s/%s, want schema compile reference", xerr.Category(), xerr.Code())
 	}
 	if xerr.Message() != "unknown element p:missing" {
@@ -114,12 +114,12 @@ func TestSchemaComponentMissingError(t *testing.T) {
 func TestAddNotationRejectsDuplicate(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 2, Local: 3}
-	notations := map[QName]bool{}
+	name := QName{namespace: 2, local: 3}
+	notations := map[QName]struct{}{}
 	if err := addNotation(notations, name, "p:notation"); err != nil {
 		t.Fatalf("AddNotation(first) error = %v", err)
 	}
-	if !notations[name] {
+	if _, stored := notations[name]; !stored {
 		t.Fatal("AddNotation(first) did not store notation")
 	}
 
@@ -128,7 +128,7 @@ func TestAddNotationRejectsDuplicate(t *testing.T) {
 	if !ok {
 		t.Fatalf("AddNotation(duplicate) error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaDuplicate {
+	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaDuplicate {
 		t.Fatalf("diagnostic = %s/%s, want schema compile duplicate", xerr.Category(), xerr.Code())
 	}
 	if !strings.Contains(xerr.Message(), "duplicate notation p:notation") {

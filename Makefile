@@ -27,9 +27,12 @@ endif
 race:
 	go test -race -timeout=20m ./...
 
+# The one package with files that only the js/wasm build compiles.
+JS_WASM_PACKAGE := ./cmd/wasmxsd
+
 .PHONY: wasm-test
 wasm-test:
-	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/wasmxsd
+	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" $(JS_WASM_PACKAGE)
 
 .PHONY: fuzz-smoke
 fuzz-smoke:
@@ -78,6 +81,12 @@ wasm:
 web: wasm
 	go run ./cmd/xsdweb
 
+.PHONY: site
+site: wasm | $(BIN)
+	tmp=$$(mktemp -d "$(BIN)/site.XXXXXX") && trap 'rm -rf "$$tmp"' EXIT && \
+	go run ./cmd/xsdweb -publish "$$tmp/site" && \
+	rm -rf "$(BIN)/site" && mv "$$tmp/site" "$(BIN)/site"
+
 .PHONY: web-test
 web-test:
 	node --test web/js/*.test.js
@@ -85,10 +94,6 @@ web-test:
 .PHONY: browser-test
 browser-test:
 	npm --prefix web/js run test:browser
-
-.PHONY: oracles
-oracles:
-	docker build --tag xsd-oracles:local tools/oracles
 
 ORACLE_JOBS ?= 6
 ORACLE_CASES ?=
@@ -109,16 +114,19 @@ $(BIN)/staticcheck: go.mod Makefile | $(BIN)
 lint-config: $(BIN)/golangci-lint
 	$(BIN)/golangci-lint config verify
 
+# The host pass cannot see the js/wasm files of $(JS_WASM_PACKAGE), source or
+# tests, so the linter policy also runs on that build of the package.
 .PHONY: lint
 lint: lint-config lint-workflows lint-test-only-code
 	$(BIN)/golangci-lint run
+	GOOS=js GOARCH=wasm $(BIN)/golangci-lint run $(JS_WASM_PACKAGE)/...
 
 # Unexported production code reached only by tests is unused once tests are
-# excluded. The host build cannot see cmd/wasmxsd's js/wasm callers, so that
-# package is checked by the js/wasm pass.
+# excluded. The host build cannot see the js/wasm callers of
+# $(JS_WASM_PACKAGE), so that package is checked by the js/wasm pass.
 .PHONY: lint-test-only-code
 lint-test-only-code: $(BIN)/golangci-lint
-	$(BIN)/golangci-lint run --tests=false --enable-only unused $(shell go list -f '{{.Dir}}' ./... | grep -v '/cmd/wasmxsd$$' | sed 's|^$(CURDIR)|.|')
+	$(BIN)/golangci-lint run --tests=false --enable-only unused $(shell go list -f '{{.Dir}}' ./... | grep -v '$(JS_WASM_PACKAGE:.%=%)$$' | sed 's|^$(CURDIR)|.|')
 	GOOS=js GOARCH=wasm $(BIN)/golangci-lint run --tests=false --enable-only unused ./...
 
 .PHONY: lint-workflows

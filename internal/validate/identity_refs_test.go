@@ -2,8 +2,6 @@ package validate
 
 import (
 	"testing"
-
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
 )
 
 func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
@@ -12,7 +10,7 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 		refs := make([]identityTupleRef, capacity)
 		refs[capacity-1] = identityTupleRef{key: "old", path: explicitRetainedPath("/old"), line: 2, col: 3, refer: 4}
 		var state identityState
-		state.retainScopeRefs(refs, 4096)
+		state.retainScopeRefs(refs)
 		if capacity == 4097 {
 			if state.idleRefs != nil {
 				t.Fatal("oversized reference storage retained")
@@ -29,18 +27,18 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 		}
 		var scope identityScope
 		ctx := identityTestContext("/new", 5, 6)
-		if err := state.publishIdentityKeyRef(ctx, &scope, 7, identitySelection{depth: 1}, "new", testIdentityLimits); err != nil {
+		if err := state.appendIdentityKeyRef(ctx, &scope, identityTupleRef{refer: 7, key: "new"}, identitySelection{depth: 1}, testIdentityLimits); err != nil {
 			t.Fatal(err)
 		}
 		if state.idleRefs != nil || len(scope.refs) != 1 || &scope.refs[0] != &refs[0] {
 			t.Fatal("borrow did not transfer the one idle backing to the active scope")
 		}
 		state.scopes = []identityScope{scope}
-		state = state.recycled(4096, 4096)
+		state = state.recycled()
 		if len(state.scopes) != 0 || len(state.idleRefs) != 0 || cap(state.idleRefs) != 4096 || refs[0] != (identityTupleRef{}) {
 			t.Fatal("reset did not reclaim and clear the active reference storage")
 		}
-		evaluation := identityEvaluation{identityState: state}
+		evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: state}
 		evaluation.discard()
 		if evaluation.idleRefs != nil {
 			t.Fatal("semantic discard retained idle reference storage")
@@ -53,15 +51,15 @@ func TestIdentityTupleRefIdleStoragePrefersLargerAndPreservesAdmission(t *testin
 	var state identityState
 	larger := make([]identityTupleRef, 1, 8)
 	larger[0] = identityTupleRef{key: "outer"}
-	state.retainScopeRefs(make([]identityTupleRef, 1, 2), 4096)
-	state.retainScopeRefs(larger, 4096)
-	state.retainScopeRefs(make([]identityTupleRef, 1, 4), 4096)
+	state.retainScopeRefs(make([]identityTupleRef, 1, 2))
+	state.retainScopeRefs(larger)
+	state.retainScopeRefs(make([]identityTupleRef, 1, 4))
 	if cap(state.idleRefs) != 8 || &state.idleRefs[:8][0] != &larger[0] {
 		t.Fatal("smaller closed scope displaced larger idle backing")
 	}
 	state.entries = 1
 	var scope identityScope
-	if err := state.publishIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, xsdSchema.IdentityConstraintID(1), identitySelection{}, "rejected", identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
+	if err := state.appendIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, identityTupleRef{refer: 1, key: "rejected"}, identitySelection{}, identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 		t.Fatal("identity admission exceeded configured limit")
 	}
 	if scope.refs != nil || cap(state.idleRefs) != 8 {

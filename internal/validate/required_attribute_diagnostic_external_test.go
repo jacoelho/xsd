@@ -1,0 +1,32 @@
+package validate_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jacoelho/xsd/internal/validate"
+	"github.com/jacoelho/xsd/xsderrors"
+)
+
+func TestMissingRequiredAttributeDiagnosticQuotesNameOnce(t *testing.T) {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">
+  <xs:attribute name="b"/>
+  <xs:element name="r"><xs:complexType>
+    <xs:attribute name="a" use="required"/>
+    <xs:attribute ref="t:b" use="required"/>
+  </xs:complexType></xs:element>
+</xs:schema>`
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
+	for _, test := range []struct{ name, document, message string }{
+		{"unqualified", `<t:r xmlns:t="urn:t" t:b="1"/>`, `missing required attribute "a"`},
+		{"qualified", `<t:r xmlns:t="urn:t" a="1"/>`, `missing required attribute "{urn:t}b"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := pool.Validate(strings.NewReader(test.document), validate.Options{})
+			expectValidationCode(t, err, xsderrors.CodeValidationAttribute)
+			if got := err.Error(); !strings.HasSuffix(got, test.message) {
+				t.Fatalf("diagnostic = %q, want suffix %q", got, test.message)
+			}
+		})
+	}
+}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -48,7 +48,7 @@ func TestSchemaXMLNamespaceWellFormedness(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("malformed.xsd", []byte(test.schema))})
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("malformed.xsd", []byte(test.schema))})
 			var schemaErr *xsderrors.Error
 			if !errors.As(err, &schemaErr) {
 				t.Fatalf("Compile() error = %v, want structured schema error", err)
@@ -65,12 +65,12 @@ func TestSchemaXMLNamespaceWellFormedness(t *testing.T) {
 
 func TestCompileRejectsTruncatedTrailingMarkup(t *testing.T) {
 	t.Parallel()
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
 	for _, suffix := range []string{`</`, `</xs:schema `, `<next `} {
 		t.Run(suffix, func(t *testing.T) {
 			t.Parallel()
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{
-				source.Bytes("malformed.xsd", []byte(schema+suffix)),
+			_, err := schema.Compile(schema.Options{}, []source.Source{
+				source.Bytes("malformed.xsd", []byte(xsdText+suffix)),
 			})
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok || diagnostic.Code() != xsderrors.CodeSchemaXML {
@@ -82,8 +82,8 @@ func TestCompileRejectsTruncatedTrailingMarkup(t *testing.T) {
 
 func TestSchemaXMLUsesBufferedCharacterFailurePosition(t *testing.T) {
 	t.Parallel()
-	schema := "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\nabcdefgh\x01</xs:schema>"
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("malformed.xsd", []byte(schema))})
+	xsdText := "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\nabcdefgh\x01</xs:schema>"
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("malformed.xsd", []byte(xsdText))})
 	var xerr *xsderrors.Error
 	if !errors.As(err, &xerr) {
 		t.Fatalf("Compile() error = %T %v, want *xsderrors.Error", err, err)
@@ -106,8 +106,8 @@ func TestSchemaXMLDeclarationClassificationDoesNotDependOnPreviewLength(t *testi
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			schema := `<?xml` + strings.Repeat(" ", 70<<10) + test.content + `?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+			xsdText := `<?xml` + strings.Repeat(" ", 70<<10) + test.content + `?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 			var schemaErr *xsderrors.Error
 			if !errors.As(err, &schemaErr) || schemaErr.Code() != test.code {
 				t.Fatalf("Compile() error = %v, want %q", err, test.code)
@@ -120,15 +120,15 @@ func TestSchemaXMLDeclarationClassificationDoesNotDependOnPreviewLength(t *testi
 }
 
 func TestSchemaAttributeDatatypeWhitespaceIsCollapsed(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 	  <xs:complexType name="T"><xs:sequence><xs:any processContents=" lax "/><xs:element name="child" form=" unqualified "/></xs:sequence><xs:attribute name="a" use=" required "/></xs:complexType>
 	  <xs:element name="root" type="T"/>
 	</xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace=" "/>`))})
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace=" "/>`))})
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeSchemaInvalidAttribute {
 		t.Fatalf("Compile(whitespace targetNamespace) error = %v, want %q", err, xsderrors.CodeSchemaInvalidAttribute)
@@ -136,18 +136,18 @@ func TestSchemaAttributeDatatypeWhitespaceIsCollapsed(t *testing.T) {
 }
 
 func TestSchemaFacetControlValuesApplyDatatypeWhitespace(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Sized"><xs:restriction base="xs:string"><xs:length value=" 2 "/></xs:restriction></xs:simpleType>
   <xs:simpleType name="Decimal"><xs:restriction base="xs:decimal"><xs:fractionDigits value="&#x9;2&#xA;"/></xs:restriction></xs:simpleType>
   <xs:simpleType name="Collapsed"><xs:restriction base="xs:string"><xs:whiteSpace value=" collapse "/></xs:restriction></xs:simpleType>
 </xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 }
 
 func TestSchemaLexicalAttributesPreserveCharacterReferenceWhitespace(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="EnumTab"><xs:restriction base="xs:string"><xs:enumeration value="a&#x9;b"/></xs:restriction></xs:simpleType>
   <xs:simpleType name="LiteralTab"><xs:restriction base="xs:string"><xs:enumeration value="a	b"/></xs:restriction></xs:simpleType>
   <xs:simpleType name="PatternTab"><xs:restriction base="xs:string"><xs:pattern value="a&#x9;b"/></xs:restriction></xs:simpleType>
@@ -156,7 +156,7 @@ func TestSchemaLexicalAttributesPreserveCharacterReferenceWhitespace(t *testing.
   <xs:element name="default" type="PatternTab" default="a&#x9;b"/>
   <xs:element name="fixed" type="PatternTab" fixed="a&#x9;b"/>
 </xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	engine, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -170,10 +170,10 @@ func TestSchemaLexicalAttributesPreserveCharacterReferenceWhitespace(t *testing.
 }
 
 func TestSchemaDocumentationLanguageAppliesDatatypeWhitespace(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:annotation><xs:documentation xml:lang=" en-US ">text</xs:documentation></xs:annotation>
 </xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 }
@@ -191,7 +191,7 @@ func TestSchemaGraphAnyURIsAreCollapsed(t *testing.T) {
 		return source.Bytes(location, []byte(doc)).WithResolver(resolver), nil
 	}
 	root := source.Bytes("root.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:import namespace=" urn:b " schemaLocation=" imported.xsd "/></xs:schema>`)).WithResolver(resolver)
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{root}); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{root}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 }
@@ -236,7 +236,7 @@ func TestSchemaGraphAnyURIsFailBeforeResolution(t *testing.T) {
 				return source.Bytes("child.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)), nil
 			})
 			root := source.Bytes("root.xsd", []byte(test.schema)).WithResolver(resolver)
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{root})
+			_, err := schema.Compile(schema.Options{}, []source.Source{root})
 			if called {
 				t.Fatal("resolver called before URI lexical validation")
 			}
@@ -258,7 +258,7 @@ func TestResolvedSchemaTargetNamespaceAnyURIIsValidated(t *testing.T) {
 		return source.Bytes(location, []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="%zz"/>`)), nil
 	})
 	root := source.Bytes("root.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:import namespace="urn:child" schemaLocation="child.xsd"/></xs:schema>`)).WithResolver(resolver)
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{root})
+	_, err := schema.Compile(schema.Options{}, []source.Source{root})
 	if called != 1 {
 		t.Fatalf("resolver calls = %d, want 1", called)
 	}
@@ -276,7 +276,7 @@ func TestSchemaAnyURIAttributesAreValidated(t *testing.T) {
 		`<xs:complexType name="t"><xs:anyAttribute namespace="urn:a %zz"/></xs:complexType>`,
 	}
 	for _, body := range tests {
-		_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+body+`</xs:schema>`))})
+		_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+body+`</xs:schema>`))})
 		var schemaErr *xsderrors.Error
 		if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeSchemaInvalidAttribute {
 			t.Fatalf("Compile(%s) error = %v, want %q", body, err, xsderrors.CodeSchemaInvalidAttribute)
@@ -286,12 +286,12 @@ func TestSchemaAnyURIAttributesAreValidated(t *testing.T) {
 
 func TestSchemaExtendedAnyURIAttributesAreAccepted(t *testing.T) {
 	t.Parallel()
-	schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a^b">
+	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a^b">
 		<xs:annotation><xs:documentation source="a\b"/></xs:annotation>
 		<xs:complexType name="t"><xs:anyAttribute namespace="urn:a^b"/></xs:complexType>
 		<xs:element name="e" xml:base="a^b"/>
 	</xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 }
@@ -306,7 +306,7 @@ func TestResolverReceivesExtendedSchemaReferences(t *testing.T) {
 		}
 		return source.Bytes("child.xsd", []byte(child)), nil
 	})
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{
+	engine, err := schema.Compile(schema.Options{}, []source.Source{
 		source.Bytes("root.xsd", []byte(root)).WithResolver(resolver),
 	})
 
@@ -345,7 +345,7 @@ func TestSchemaGraphXMLBaseAppliesAnyURIWhitespace(t *testing.T) {
 				return source.Bytes("child.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)), nil
 			})
 			root := source.Bytes(test.parent, []byte(test.root)).WithResolver(resolver)
-			if _, err := compileSources(xsdSchema.Options{}, []source.Source{root}); err != nil {
+			if _, err := schema.Compile(schema.Options{}, []source.Source{root}); err != nil {
 				t.Fatalf("Compile() error = %v", err)
 			}
 			if gotBase != wantBase {
@@ -357,7 +357,7 @@ func TestSchemaGraphXMLBaseAppliesAnyURIWhitespace(t *testing.T) {
 
 func TestSchemaGraphAllowsUnavailableXMLBaseWithoutReferences(t *testing.T) {
 	root := source.Bytes("urn:opaque:root", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="relative/"/>`))
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{root}); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{root}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 }
@@ -485,7 +485,7 @@ func TestChameleonReferenceChecksUseEachTargetContext(t *testing.T) {
 				}
 				roots[i] = source.Bytes(name, []byte(root)).WithResolver(resolver)
 			}
-			rt, err := compileSources(xsdSchema.Options{}, roots)
+			rt, err := schema.Compile(schema.Options{}, roots)
 			if test.failsAt == "" {
 				if err != nil {
 					t.Fatalf("Compile() error = %v", err)

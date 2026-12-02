@@ -3,7 +3,6 @@ package value
 import (
 	"cmp"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -80,10 +79,10 @@ func validateTemporalLexical[T byteText](kind PrimitiveKind, raw T) error {
 		return validateGMonthLexical(raw)
 	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
 		PrimitiveHexBinary, PrimitiveBase64Binary, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
-		return errors.New(msgInvalidTemporalPrimitive)
+		return errInvalidTemporalPrimitive
 	default:
 	}
-	return errors.New(msgInvalidTemporalPrimitive)
+	return errInvalidTemporalPrimitive
 }
 
 // parseDateValue parses s as an XML Schema xs:date value.
@@ -92,7 +91,7 @@ func parseDateValue(s string) (dateValue, error) {
 	if err != nil {
 		return dateValue{}, err
 	}
-	tz, err := parseXSDTimezoneToEnd(s, next, "date")
+	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidDate)
 	if err != nil {
 		return dateValue{}, err
 	}
@@ -107,13 +106,13 @@ func parseDateValue(s string) (dateValue, error) {
 	return dateValue{point: point, hasTZ: tz.present}, nil
 }
 
-// Temporal returns the ordered facet value for v.
-func (v dateValue) Temporal() temporalValue {
+// temporal returns the ordered facet value for v.
+func (v dateValue) temporal() temporalValue {
 	return temporalValue{instant: v.point, hasTZ: v.hasTZ}
 }
 
-// CanonicalText returns the XML Schema canonical lexical form for v.
-func (v dateValue) CanonicalText() string {
+// canonicalText returns the XML Schema canonical lexical form for v.
+func (v dateValue) canonicalText() string {
 	if !v.hasTZ {
 		return fmt.Sprintf("%s-%02d-%02d", formatYear(v.point.year), v.point.month, v.point.day)
 	}
@@ -130,11 +129,11 @@ func parseDateTimeValue(s string) (dateTimeValue, error) {
 		return dateTimeValue{}, err
 	}
 	if next >= len(s) || s[next] != 'T' {
-		return dateTimeValue{}, errors.New(msgInvalidDateTime)
+		return dateTimeValue{}, errInvalidDateTime
 	}
 	tm, err := parseXSDTimeParts(s[next+1:])
 	if err != nil {
-		return dateTimeValue{}, errors.New(msgInvalidDateTime)
+		return dateTimeValue{}, errInvalidDateTime
 	}
 	dayOffset, second := divModDay(tm.rawSecond())
 	point := xsdDateTimePoint{
@@ -148,13 +147,13 @@ func parseDateTimeValue(s string) (dateTimeValue, error) {
 	return dateTimeValue{instant: point, hasTZ: tm.tz.present}, nil
 }
 
-// Temporal returns the ordered facet value for v.
-func (v dateTimeValue) Temporal() temporalValue {
+// temporal returns the ordered facet value for v.
+func (v dateTimeValue) temporal() temporalValue {
 	return temporalValue(v)
 }
 
-// CanonicalText returns the XML Schema canonical lexical form for v.
-func (v dateTimeValue) CanonicalText() string {
+// canonicalText returns the XML Schema canonical lexical form for v.
+func (v dateTimeValue) canonicalText() string {
 	out := formatXSDDateTimePoint(v.instant)
 	if v.hasTZ {
 		out += "Z"
@@ -222,8 +221,8 @@ func parseTimeOnDay(s string) (timeValue, int, error) {
 	return timeValue{second: second, frac: tm.frac, hasTZ: tm.tz.present}, days, nil
 }
 
-// CanonicalText returns the XML Schema canonical lexical form for v.
-func (v timeValue) CanonicalText() string {
+// canonicalText returns the XML Schema canonical lexical form for v.
+func (v timeValue) canonicalText() string {
 	hour := v.second / 3600
 	minute := v.second / 60 % 60
 	second := v.second % 60
@@ -276,15 +275,15 @@ func parseXSDDatePart(s string) (xsdDatePart, int, error) {
 		return xsdDatePart{}, 0, err
 	}
 	if next >= len(s) || s[next] != '-' {
-		return xsdDatePart{}, 0, errors.New(msgInvalidDatePart)
+		return xsdDatePart{}, 0, errInvalidDatePart
 	}
 	month, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || next >= len(s) || s[next] != '-' {
-		return xsdDatePart{}, 0, errors.New(msgInvalidDatePart)
+		return xsdDatePart{}, 0, errInvalidDatePart
 	}
 	day, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month) {
-		return xsdDatePart{}, 0, errors.New(msgInvalidDatePart)
+		return xsdDatePart{}, 0, errInvalidDatePart
 	}
 	return xsdDatePart{year: year, month: month, day: day}, next, nil
 }
@@ -417,15 +416,15 @@ func parseXSDTimezone(s string, i int) (xsdTimezone, int, error) {
 		return xsdTimezone{present: true}, i + 1, nil
 	}
 	if s[i] != '+' && s[i] != '-' {
-		return xsdTimezone{}, i, errors.New(msgInvalidTimezone)
+		return xsdTimezone{}, i, errInvalidTimezone
 	}
 	if i+6 > len(s) || s[i+3] != ':' {
-		return xsdTimezone{}, i, errors.New(msgInvalidTimezone)
+		return xsdTimezone{}, i, errInvalidTimezone
 	}
 	hour, _, ok1 := parseTwoDateDigits(s, i+1)
 	minute, _, ok2 := parseTwoDateDigits(s, i+4)
 	if !ok1 || !ok2 || !validTimezoneFields(hour, minute) {
-		return xsdTimezone{}, i, errors.New(msgInvalidTimezone)
+		return xsdTimezone{}, i, errInvalidTimezone
 	}
 	offset := hour*60 + minute
 	if s[i] == '-' {
@@ -434,13 +433,13 @@ func parseXSDTimezone(s string, i int) (xsdTimezone, int, error) {
 	return xsdTimezone{minutes: offset, present: true}, i + 6, nil
 }
 
-func parseXSDTimezoneToEnd(s string, i int, label string) (xsdTimezone, error) {
+func parseXSDTimezoneToEnd(s string, i int, trailing error) (xsdTimezone, error) {
 	tz, next, err := parseXSDTimezone(s, i)
 	if err != nil {
 		return xsdTimezone{}, err
 	}
 	if next != len(s) {
-		return xsdTimezone{}, invalidTypeError(label)
+		return xsdTimezone{}, trailing
 	}
 	return tz, nil
 }
@@ -595,12 +594,12 @@ func parseXSDTimeParts(s string) (xsdTimeParts, error) {
 	if err != nil {
 		return xsdTimeParts{}, err
 	}
-	tz, err := parseXSDTimezoneToEnd(s, next, "time")
+	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidTime)
 	if err != nil {
 		return xsdTimeParts{}, err
 	}
 	if !validTimeClock(clock.hour, clock.minute, clock.second, frac != "") {
-		return xsdTimeParts{}, errors.New(msgInvalidTime)
+		return xsdTimeParts{}, errInvalidTime
 	}
 	return xsdTimeParts{tz: tz, frac: frac, hour: clock.hour, minute: clock.minute, second: clock.second}, nil
 }
@@ -619,7 +618,7 @@ func parseFraction(s string, i int) (string, int, error) {
 		i++
 	}
 	if i == start {
-		return "", 0, errors.New(msgInvalidTime)
+		return "", 0, errInvalidTime
 	}
 	frac := strings.TrimRight(s[start:i], "0")
 	if frac == "" {
@@ -654,10 +653,10 @@ func validateDateTimeLexical[T byteText](raw T) error {
 		return err
 	}
 	if next >= len(raw) || raw[next] != 'T' {
-		return errors.New(msgInvalidDateTime)
+		return errInvalidDateTime
 	}
 	if err := validateTimeLexical(raw[next+1:]); err != nil {
-		return errors.New(msgInvalidDateTime)
+		return errInvalidDateTime
 	}
 	return nil
 }
@@ -671,11 +670,11 @@ func validateTimeLexical[T byteText](raw T) error {
 	if err != nil {
 		return err
 	}
-	if err := validateTimezoneToEnd(raw, next, "time"); err != nil {
+	if err := validateTimezoneToEnd(raw, next, errInvalidTime); err != nil {
 		return err
 	}
 	if !validTimeClock(clock.hour, clock.minute, clock.second, nonZeroFraction) {
-		return errors.New(msgInvalidTime)
+		return errInvalidTime
 	}
 	return nil
 }
@@ -690,15 +689,15 @@ type timeClock struct {
 func parseTimeClock[T byteText](raw T) (timeClock, error) {
 	hour, next, ok := parseTwoDateDigits(raw, 0)
 	if !ok || next >= len(raw) || raw[next] != ':' {
-		return timeClock{}, errors.New(msgInvalidTime)
+		return timeClock{}, errInvalidTime
 	}
 	minute, next, ok := parseTwoDateDigits(raw, next+1)
 	if !ok || next >= len(raw) || raw[next] != ':' {
-		return timeClock{}, errors.New(msgInvalidTime)
+		return timeClock{}, errInvalidTime
 	}
 	second, next, ok := parseTwoDateDigits(raw, next+1)
 	if !ok {
-		return timeClock{}, errors.New(msgInvalidTime)
+		return timeClock{}, errInvalidTime
 	}
 	return timeClock{hour: hour, minute: minute, second: second, next: next}, nil
 }
@@ -727,7 +726,7 @@ func parseTimeFraction[T byteText](raw T, i int) (bool, int, error) {
 		i++
 	}
 	if i == start {
-		return false, 0, errors.New(msgInvalidTime)
+		return false, 0, errInvalidTime
 	}
 	return nonZero, i, nil
 }
@@ -738,13 +737,13 @@ func validateGYearMonthLexical[T byteText](raw T) error {
 		return err
 	}
 	if next >= len(raw) || raw[next] != '-' {
-		return errors.New(msgInvalidGYearMonth)
+		return errInvalidGYearMonth
 	}
 	month, next, ok := parseTwoDateDigits(raw, next+1)
 	if !ok || month < 1 || month > 12 {
-		return errors.New(msgInvalidGYearMonth)
+		return errInvalidGYearMonth
 	}
-	return validateTimezoneToEnd(raw, next, "gYearMonth")
+	return validateTimezoneToEnd(raw, next, errInvalidGYearMonth)
 }
 
 func validateGYearLexical[T byteText](raw T) error {
@@ -752,44 +751,44 @@ func validateGYearLexical[T byteText](raw T) error {
 	if err != nil {
 		return err
 	}
-	return validateTimezoneToEnd(raw, next, "gYear")
+	return validateTimezoneToEnd(raw, next, errInvalidGYear)
 }
 
 func validateGMonthDayLexical[T byteText](raw T) error {
 	if !hasTemporalPrefix(raw, "--") {
-		return errors.New(msgInvalidGMonthDay)
+		return errInvalidGMonthDay
 	}
 	month, next, ok := parseTwoDateDigits(raw, 2)
 	if !ok || next >= len(raw) || raw[next] != '-' {
-		return errors.New(msgInvalidGMonthDay)
+		return errInvalidGMonthDay
 	}
 	day, next, ok := parseTwoDateDigits(raw, next+1)
 	if !ok || month < 1 || month > 12 || day < 1 || day > daysInMonthForLeap(month, true) {
-		return errors.New(msgInvalidGMonthDay)
+		return errInvalidGMonthDay
 	}
-	return validateTimezoneToEnd(raw, next, "gMonthDay")
+	return validateTimezoneToEnd(raw, next, errInvalidGMonthDay)
 }
 
 func validateGDayLexical[T byteText](raw T) error {
 	if !hasTemporalPrefix(raw, "---") {
-		return errors.New(msgInvalidGDay)
+		return errInvalidGDay
 	}
 	day, next, ok := parseTwoDateDigits(raw, 3)
 	if !ok || day < 1 || day > 31 {
-		return errors.New(msgInvalidGDay)
+		return errInvalidGDay
 	}
-	return validateTimezoneToEnd(raw, next, "gDay")
+	return validateTimezoneToEnd(raw, next, errInvalidGDay)
 }
 
 func validateGMonthLexical[T byteText](raw T) error {
 	if !hasTemporalPrefix(raw, "--") {
-		return errors.New(msgInvalidGMonth)
+		return errInvalidGMonth
 	}
 	month, next, ok := parseTwoDateDigits(raw, 2)
 	if !ok || month < 1 || month > 12 {
-		return errors.New(msgInvalidGMonth)
+		return errInvalidGMonth
 	}
-	return validateTimezoneToEnd(raw, next, "gMonth")
+	return validateTimezoneToEnd(raw, next, errInvalidGMonth)
 }
 
 func hasTemporalPrefix[T byteText](raw T, prefix string) bool {

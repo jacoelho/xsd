@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -41,7 +42,7 @@ func TestLoadInventoryConcatenatesShardsInIndexOrder(t *testing.T) {
 	if got := phases[0].Differences[Xerces].Record; got != "I-001" {
 		t.Fatalf("schema difference for xerces = %q, want I-001", got)
 	}
-	if got := phases[0].Rule.Clause; got != "r clause 1" {
+	if got := phases[0].rule.Clause; got != "r clause 1" {
 		t.Fatalf("schema rule clause = %q, want %q", got, "r clause 1")
 	}
 }
@@ -73,6 +74,8 @@ func TestLoadInventoryRejectsInvalidCases(t *testing.T) {
 		{name: "empty difference", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","differences":{"dotnet":{}}}}`, want: "difference for dotnet has no record"},
 		{name: "schema without documents", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[]}}`, want: `case "project/a" has a schema phase without documents`},
 		{name: "schema document without file", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":""}]}}`, want: `case "project/a" has a schema document without a file`},
+		{name: "error code on a schema expected valid", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","errorCode":"schema.facet"}}`, want: `phase "schema": errorCode "schema.facet" on a phase expected valid`},
+		{name: "error code on an instance expected valid", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"i.xml","testName":"i","expected":"valid","errorCode":"validation.content"}]}`, want: `phase "i": errorCode "validation.content" on a phase expected valid`},
 		{name: "instance without file", project: `{"id":"project/a","expectedSource":"project","instances":[{"testName":"i","expected":"valid"}]}`, want: `case "project/a" instance "i" has no file`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -137,6 +140,26 @@ func TestCaseMeasured(t *testing.T) {
 				t.Fatalf("Measured() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestCaseDeclaredFilesListsSchemaRootsInstancesAndFilesEntries(t *testing.T) {
+	inv, err := LoadInventory(inventoryFS(`{"id":"project/a","expectedSource":"project",
+		"schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"},{"file":"corpus/b.xsd"}]},
+		"instances":[{"testName":"i","file":"corpus/i.xml","expected":"valid"}],
+		"files":[{"file":"corpus/shared/dep.xsd","role":"dependency"},{"file":"corpus/a.xsd","role":"schema"}]}`,
+		`{"id":"w3c/msMeta/Regex_w3c.xml/g","expectedSource":"w3c","instances":[{"testName":"i","file":"corpus/w.xml","expected":"valid"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{"corpus/a.xsd", "corpus/b.xsd", "corpus/i.xml", "corpus/shared/dep.xsd", "corpus/a.xsd"},
+		{"corpus/w.xml"},
+	}
+	for i := range inv.Cases {
+		if got := inv.Cases[i].DeclaredFiles(); !slices.Equal(got, want[i]) {
+			t.Errorf("%s: DeclaredFiles() = %q, want %q", inv.Cases[i].ID, got, want[i])
+		}
 	}
 }
 
@@ -251,6 +274,28 @@ func TestFormatRowsRejectsRowsThatDoNotLoad(t *testing.T) {
 	}
 }
 
+func TestRowValidatePairsEachVerdictWithThePhasesRunShPrintsItFor(t *testing.T) {
+	for _, tt := range []struct {
+		verdict          Verdict
+		schema, instance bool
+	}{
+		{SchemaValid, true, false},
+		{SchemaInvalid, true, false},
+		{Valid, false, true},
+		{Invalid, false, true},
+		{Unassessed, false, true},
+		{Blocked, true, true},
+		{Error, true, true},
+	} {
+		for phase, want := range map[string]bool{SchemaPhase: tt.schema, "i": tt.instance} {
+			r := Row{CaseID: "project/a", Phase: phase, Provider: Xerces, Verdict: tt.verdict}
+			if err := r.Validate(); (err == nil) != want {
+				t.Errorf("%s in phase %q: Validate() = %v, want accepted %t", tt.verdict, phase, err, want)
+			}
+		}
+	}
+}
+
 func TestFormatProfileLoadsBack(t *testing.T) {
 	p := Profile{
 		Providers: map[Provider]string{Xerces: "Xerces-J 2.12.2", DotNet: ".NET 10.0.14", XMLSchema: "xmlschema 4.3.2", LibXML2: "libxml2 2.9.13"},
@@ -319,6 +364,8 @@ func TestLoadObservationsRejectsBadRows(t *testing.T) {
 		{name: "Xerces-J case", rows: "xerces-j/a\tschema\txerces\tschema-valid\t\n", want: `case "xerces-j/a" has no observation file: case "xerces-j/a" is neither a project nor a W3C case`},
 		{name: "unknown verdict", rows: "project/a\tschema\txerces\taccepted\t\n", want: `unknown verdict "accepted"`},
 		{name: "unknown provider", rows: "project/a\tschema\tsaxon\tvalid\t\n", want: `unknown provider "saxon"`},
+		{name: "instance verdict in the schema phase", rows: "project/a\tschema\txerces\tvalid\t\n", want: `instance verdict "valid" in the schema phase`},
+		{name: "schema verdict in an instance phase", rows: "project/a\ti\txerces\tschema-invalid\t\n", want: `schema verdict "schema-invalid" in instance phase "i"`},
 		{name: "field count", rows: "project/a\tschema\txerces\tvalid\n", want: "row has 4 fields, want 5"},
 		{name: "encoded file URI", rows: "project/a\tschema\txmlschema\tschema-invalid\tSchema URL: file:///home/u/xsd/tests/corpus/project/a%23b/schema.xsd\n", want: "an absolute path in its message"},
 		{name: "absolute corpus path", rows: "project/a\tschema\txerces\tschema-invalid\tC:\\src\\xsd/tests/corpus/project/a/schema.xsd: bad\n", want: "an absolute path in its message"},
@@ -363,24 +410,22 @@ func TestLoadObservationsRejectsInvalidProfile(t *testing.T) {
 	}
 }
 
-func TestVerdictOutcome(t *testing.T) {
+func TestVerdictExpectationIsItsValidityAndNoneForAVerdictThatMeasuredNone(t *testing.T) {
 	for _, tt := range []struct {
-		verdict Verdict
-		want    Outcome
+		verdict  Verdict
+		want     Expectation
+		validity bool
 	}{
-		{SchemaValid, OutcomeValid},
-		{Valid, OutcomeValid},
-		{SchemaInvalid, OutcomeInvalid},
-		{Invalid, OutcomeInvalid},
-		{Unassessed, OutcomeUnassessed},
-		{Blocked, OutcomeBlocked},
-		{Error, OutcomeBlocked},
+		{SchemaValid, ExpectedValid, true},
+		{Valid, ExpectedValid, true},
+		{SchemaInvalid, ExpectedInvalid, true},
+		{Invalid, ExpectedInvalid, true},
+		{Unassessed, "", false},
+		{Blocked, "", false},
+		{Error, "", false},
 	} {
-		if got, ok := tt.verdict.Outcome(); !ok || got != tt.want {
-			t.Errorf("%s.Outcome() = %d, %v; want %d", tt.verdict, got, ok, tt.want)
+		if got, ok := tt.verdict.Expectation(); got != tt.want || ok != tt.validity {
+			t.Errorf("%s.Expectation() = %q, %t; want %q, %t", tt.verdict, got, ok, tt.want, tt.validity)
 		}
-	}
-	if _, ok := Verdict("warning").Outcome(); ok {
-		t.Error(`Verdict("warning").Outcome() ok = true, want false`)
 	}
 }

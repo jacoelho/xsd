@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"strconv"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/value"
@@ -12,56 +13,49 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// maxComponentDependencyDepth caps nested active component compilation
-// (derivation bases, group and declaration references), restriction
-// normalization and value dependency chains,
-// independently of XML nesting depth. Dependency work bounds total effort;
-// this bounds stack depth.
+// maxComponentDependencyDepth is the most components one chain of component
+// dependencies may hold, independently of XML nesting depth: a component, a
+// component it derives from, references or declares inline, and so on down.
+// It bounds the stack of component compilation, restriction normalization and
+// the walks along value dependency chains; dependency work bounds total
+// effort. componentScope counts a chain the same in whatever order its
+// components compile.
 const maxComponentDependencyDepth = 1024
 
-// CompileMappedSources compiles a caller-owned source slice without converting
-// it until the normalized explicit-source bound has been enforced.
-func CompileMappedSources[T any](opts Options, sources []T, sourceOf func(T) source.Source) (*Schema, error) {
+// errComponentDependencyDepth is the one diagnostic of
+// maxComponentDependencyDepth.
+var errComponentDependencyDepth = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema component dependency depth exceeds the fixed limit of "+strconv.Itoa(maxComponentDependencyDepth), nil)
+
+// Compile compiles the schema set rooted at sources under opts. It takes
+// ownership of sources and reorders the slice.
+func Compile(opts Options, sources []source.Source) (*Schema, error) {
 	limits, err := NormalizeOptions(opts)
 	if err != nil {
 		return nil, err
 	}
 	if len(sources) == 0 {
-		return nil, xsderrors.SchemaCompile(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil)
+		return nil, xsderrors.Schema(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil)
 	}
 	// Bounds the caller's explicit list; documents, explicit and
 	// resolver-loaded, are counted when the loader registers them.
 	if len(sources) > limits.MaxSchemaSources {
-		return nil, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil)
-	}
-	if sourceOf == nil {
-		return nil, xsderrors.InternalInvariant("schema source mapper is nil", nil)
+		return nil, xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil)
 	}
 	c, err := newCompiler(limits)
 	if err != nil {
 		return nil, err
 	}
-	owned, err := mapSchemaSources(sources, sourceOf)
-	if err != nil {
-		return nil, err
-	}
-	return c.compileMappedSources(owned)
-}
-
-func mapSchemaSources[T any](sources []T, sourceOf func(T) source.Source) ([]source.Source, error) {
-	owned := make([]source.Source, len(sources))
-	for i, input := range sources {
-		owned[i] = sourceOf(input)
-		if owned[i].Name() == "" {
-			return nil, xsderrors.SchemaCompile(xsderrors.CodeSchemaRead, "schema source name is required", nil)
+	for _, src := range sources {
+		if src.Name() == "" {
+			return nil, xsderrors.Schema(xsderrors.CodeSchemaRead, "schema source name is required", nil)
 		}
 	}
-	return owned, nil
+	return c.compileSources(sources)
 }
 
-// compileMappedSources indexes only after loading has planned every effective
+// compileSources indexes only after loading has planned every effective
 // target namespace, because chameleon documents are indexed once per context.
-func (c *compiler) compileMappedSources(owned []source.Source) (*Schema, error) {
+func (c *compiler) compileSources(owned []source.Source) (*Schema, error) {
 	if err := c.loadOwned(owned); err != nil {
 		return nil, untypedFailure(err)
 	}
@@ -91,8 +85,7 @@ func (c *compiler) compileLoaded() (*Schema, error) {
 // set, so locateSetWide places their limit failures.
 // Other diagnostics are returned unchanged.
 func (c *compiler) locateSetWideLimit(err error) error {
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic == nil || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+	if !isSchemaLimit(err) {
 		return err
 	}
 	return locateSetWide(c.plan.documents, err)
@@ -106,7 +99,7 @@ func (c *compiler) reserveIndexedComponentStorage() error {
 	c.rt.simpleTypeUnavailable = slices.Grow(c.rt.simpleTypeUnavailable, len(c.simpleComponents))
 	// Value capacity counts total nonbuiltin slots, including existing intrinsics.
 	valueTypes := len(c.rt.SimpleTypes) - int(value.BuiltinTypeCount) + len(c.simpleComponents)
-	if err := c.ensureValueBuilder().ReserveCapacity(valueTypes); err != nil {
+	if err := c.rt.valueBuilder.ReserveCapacity(valueTypes); err != nil {
 		return schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", err)
 	}
 	return nil
@@ -138,7 +131,7 @@ type compilerIndexState struct {
 }
 
 type compilerBuildState struct {
-	attrGroupDone    map[QName]attributeUseSetID
+	attrGroupDone    map[QName]compiledAttributeGroup
 	localDone        map[schemaNodeKey]ElementID
 	identityDeclared map[schemaNodeKey]IdentityConstraintID
 	identitySources  []*schemaNode
@@ -170,7 +163,7 @@ type compilerCycleState struct {
 type compilerModelState struct {
 	modelDone             map[schemaNodeKey]compiledModelGroup
 	modelSources          []*schemaNode
-	modelDefiners         []ComplexTypeID
+	modelDefiners         []complexTypeID
 	deferredModelChildren []schemaComponent
 }
 
@@ -190,9 +183,13 @@ type compiler struct {
 	rt             schemaBuild
 	contentWork    workBudget
 	dependencyWork workBudget
-	componentDepth int
 	limits         Limits
 	missingSimple  SimpleTypeID
+	// componentDepth counts the open component scopes. componentReach is the
+	// deepest position, counted like componentDepth, that the dependencies of
+	// the innermost open component extend to. componentScope writes both.
+	componentDepth uint16
+	componentReach uint16
 }
 
 // spendComponentDependency charges one component reference. Callers spend
@@ -220,9 +217,20 @@ func (c *compiler) spendComponentDependency(n *schemaNode) error {
 // component or a reference node) is not overwritten, so the innermost
 // enclosing component wins over the referring site. A scope with no node is
 // set-wide work; locateSetWideLimit locates its limit failures.
+//
+// The scopes also enforce maxComponentDependencyDepth. A dependency that
+// compiles inside the scope opens a scope of its own, and one that compiled
+// earlier extends the scope by the depth it recorded then (reuseComponent),
+// so a chain counts the same components whichever of them compiled first. A
+// component a later reference can find compiled records dependencyDepth in
+// the record that reference reads: its declaration, model or definition
+// record, or its compiledAttributeGroup. The failure carries no location: the
+// reference that reached for the dependency locates it, or else the component
+// holding that reference.
 type componentScope struct {
-	compiler *compiler
-	node     *schemaNode
+	compiler   *compiler
+	node       *schemaNode
+	outerReach uint16
 }
 
 // enterComponent opens the compile scope of the component at n. The caller
@@ -230,20 +238,38 @@ type componentScope struct {
 // function, so the depth is restored when the component's work returns.
 func (c *compiler) enterComponent(n *schemaNode) (componentScope, error) {
 	if c.componentDepth >= maxComponentDependencyDepth {
-		err := xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema component dependency depth limit exceeded", nil)
-		if n != nil {
-			err = withSchemaCompileLocation(n, err)
-		}
-		return componentScope{}, err
+		return componentScope{}, errComponentDependencyDepth
 	}
+	scope := componentScope{compiler: c, node: n, outerReach: c.componentReach}
 	c.componentDepth++
-	return componentScope{compiler: c, node: n}, nil
+	c.componentReach = c.componentDepth
+	return scope, nil
+}
+
+// reuseComponent counts, in the open scope, a dependency on a component that
+// compiled earlier with dependency depth depth.
+func (c *compiler) reuseComponent(depth uint16) error {
+	depth += c.componentDepth
+	if depth > maxComponentDependencyDepth {
+		return errComponentDependencyDepth
+	}
+	c.componentReach = max(c.componentReach, depth)
+	return nil
+}
+
+// dependencyDepth returns the dependency depth of the scope's component. It
+// is complete once the component's dependencies have compiled, and read from
+// the scope itself, not from a scope opened inside it.
+func (s componentScope) dependencyDepth() uint16 {
+	return s.compiler.componentReach - s.compiler.componentDepth + 1
 }
 
 // leave closes the scope and locates *errp at the scope's node when *errp
 // carries no location yet.
 func (s componentScope) leave(errp *error) {
-	s.compiler.componentDepth--
+	c := s.compiler
+	c.componentReach = max(c.componentReach, s.outerReach)
+	c.componentDepth--
 	if s.node != nil && *errp != nil {
 		*errp = withSchemaCompileLocation(s.node, *errp)
 	}
@@ -254,8 +280,6 @@ func newCompiler(limits Limits) (*compiler, error) {
 	if err != nil {
 		return nil, err
 	}
-	rt := newSchemaBuild(names)
-	rt.valueBuilder = newSchemaValueBuilder(limits)
 	c := &compiler{
 		simpleComponents:         make(map[QName]schemaComponent),
 		complexComponents:        make(map[QName]schemaComponent),
@@ -263,21 +287,20 @@ func newCompiler(limits Limits) (*compiler, error) {
 		attributeComponents:      make(map[QName]schemaComponent),
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
-		attrGroupDone:            make(map[QName]attributeUseSetID),
+		attrGroupDone:            make(map[QName]compiledAttributeGroup),
 		localDone:                make(map[schemaNodeKey]ElementID),
 		identityDeclared:         make(map[schemaNodeKey]IdentityConstraintID),
 		compilingSimple:          make(map[QName]bool),
 		compilingAttrGrp:         make(map[QName]bool),
 		compilingModel:           make(map[schemaNodeKey]bool),
 		modelDone:                make(map[schemaNodeKey]compiledModelGroup),
-		rt:                       rt,
 		missingSimple:            NoSimpleType,
 		limits:                   limits,
 		contentWork:              newWorkBudget(contentModelWorkBudget, limits.MaxContentModelAnalysisSteps),
 		dependencyWork:           newWorkBudget(dependencyWorkBudget, math.MaxInt),
 		patterns:                 newSchemaPatterns(limits),
 	}
-	c.rt.typeWork = &c.dependencyWork
+	c.rt = newSchemaBuild(names, &c.dependencyWork, newSchemaValueBuilder(limits))
 	// The builtin components are a fixed set, not admitted from the caller's
 	// sources, so seeding them spends no MaxSchemaDependencySteps work and a
 	// limit failure always has a schema document to locate it.
@@ -285,10 +308,7 @@ func newCompiler(limits Limits) (*compiler, error) {
 		return nil, err
 	}
 	c.dependencyWork = newWorkBudget(dependencyWorkBudget, limits.MaxSchemaDependencySteps)
-	c.contentAnalysis, err = newContentModelAnalysis(&c.rt, c.contentWork.spend)
-	if err != nil {
-		return nil, err
-	}
+	c.contentAnalysis = newContentModelAnalysis(&c.rt, c.contentWork.spend)
 	return c, nil
 }
 
@@ -377,7 +397,7 @@ func (c *compiler) completeComponentDefinitions() error {
 	var complexNext, modelNext int
 	for complexNext < len(c.complexDefinitions) || modelNext < len(c.deferredModelChildren) {
 		if complexNext < len(c.complexDefinitions) {
-			if err := c.completeComplexDefinition(ComplexTypeID(complexNext)); err != nil {
+			if err := c.completeComplexDefinition(complexTypeID(complexNext)); err != nil {
 				return err
 			}
 			complexNext++
@@ -440,19 +460,19 @@ func (c *compiler) compileGlobalModelGroup(raw schemaComponent) error {
 // a model, names the violation.
 func (c *compiler) validateComplexRestrictionModels() error {
 	for id := range len(c.rt.ComplexTypes) {
-		if err := c.validateComplexRestrictionModel(ComplexTypeID(id)); err != nil {
+		if err := c.validateComplexRestrictionModel(complexTypeID(id)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (c *compiler) validateComplexRestrictionModel(id ComplexTypeID) (err error) {
+func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error) {
 	ct := c.rt.complexType(id)
 	if ct.Derivation != derivationKindRestriction || baseIsUrType(&c.rt, ct) {
 		return nil
 	}
-	baseID, ok := ct.Base.Complex()
+	baseID, ok := ct.Base.complexID()
 	if !ok {
 		return nil
 	}
@@ -481,7 +501,7 @@ func contentRestrictionCompileError(err error) error {
 	case err == nil:
 		return nil
 	case isContentRestrictionMismatch(err):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, err.Error(), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, err.Error(), nil)
 	case errors.As(err, &diagnostic):
 		return err
 	default:
@@ -490,9 +510,9 @@ func contentRestrictionCompileError(err error) error {
 }
 
 func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (DerivationMask, error) {
-	typedSource, ok := n.semantic.kind.(*schemaSimpleTypeSource)
-	if !ok || typedSource == nil {
-		return 0, withSchemaCompileLocation(n, xsderrors.InternalInvariant("simpleType node has no typed simpleType source", nil))
+	typedSource, err := requiredSemanticSource[*schemaSimpleTypeSource](n)
+	if err != nil {
+		return 0, err
 	}
 	return typedSource.Final.or(def, simpleTypeFinalDerivation().Allowed), nil
 }
@@ -508,7 +528,7 @@ func (c *compiler) referenceQName(ctx *schemaSetDocument, n *schemaNode, name xm
 }
 
 func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {
-	if err := c.validateAttributeDeclNameBuild(q); err != nil {
+	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
 		return withSchemaCompileLocation(n, invalidAttributeError(err))
 	}
 	return nil
@@ -538,7 +558,7 @@ func validateAttributeUseFixedValueAtNode(
 }
 
 func (c *compiler) validateAttributeUseSet(set attributeUseSet) error {
-	if err := c.validateAttributeUseSetBuild(set); err != nil {
+	if err := checkAttributeUseSetIdentity(&c.rt, set); err != nil {
 		return invalidAttributeError(err)
 	}
 	return nil
@@ -553,7 +573,10 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return NoSimpleType, err
 	}
-	if id, ok := c.rt.GlobalTypes[q].Simple(); ok {
+	if id, ok := c.rt.GlobalTypes[q].simpleID(); ok {
+		if err = c.reuseComponent(c.rt.SimpleTypes[id].dependencyDepth); err != nil {
+			return NoSimpleType, err
+		}
 		return id, nil
 	}
 	if !exists {
@@ -577,6 +600,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	if err := c.completeGlobalSimpleType(raw, q, id, &st); err != nil {
 		return NoSimpleType, err
 	}
+	c.rt.SimpleTypes[id].dependencyDepth = scope.dependencyDepth()
 	return id, nil
 }
 
@@ -664,21 +688,28 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 	if err != nil {
 		return simpleTypeDraft{}, err
 	}
-	if err = checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
-		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
+	return c.restrictSimpleType(n, n, baseID, name)
+}
+
+// restrictSimpleType derives a restriction step of baseID named name with the
+// facet children of parent, and charges the union members it carries. Errors
+// are located at at.
+func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
+	if err := checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
-	if err = checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
-		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
+	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	st, err := c.rt.derivedSimpleType(baseID, name)
 	if err != nil {
-		return simpleTypeDraft{}, withSchemaCompileLocation(n, err)
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
-	if err = withSchemaCompileLocation(n, c.compileFacetChildren(n, &st, baseID)); err != nil {
-		return simpleTypeDraft{}, err
+	if err = c.compileFacetChildren(parent, &st, baseID); err != nil {
+		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	if st.restricted.Variety == value.Union {
-		if err = c.chargeSimpleUnionMemberEntries(n, len(st.restricted.Union)); err != nil {
+		if err = c.chargeSimpleUnionMemberEntries(at, st.restrictedUnionMembers); err != nil {
 			return simpleTypeDraft{}, err
 		}
 	}
@@ -853,14 +884,12 @@ func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {
 		return err
 	}
-	remaining := c.compiler.limits.MaxSimpleUnionMemberEntries - c.compiler.unionMemberEntries
-	added, ok, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.seen, remaining)
+	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.seen)
 	if err != nil {
 		return withSchemaCompileLocation(node, xsderrors.InternalInvariant("union member type has no derivation", err))
 	}
-	c.compiler.unionMemberEntries += added
-	if !ok {
-		return withSchemaCompileLocation(node, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
+	if err = c.compiler.chargeSimpleUnionMemberEntries(node, added); err != nil {
+		return err
 	}
 	reachesList, err := c.compiler.simpleListItemReachesList(id)
 	if err != nil {
@@ -872,7 +901,7 @@ func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
 
 func (c *compiler) chargeSimpleUnionMemberEntries(node *schemaNode, count int) error {
 	if count > c.limits.MaxSimpleUnionMemberEntries-c.unionMemberEntries {
-		return withSchemaCompileLocation(node, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
+		return withSchemaCompileLocation(node, xsderrors.Schema(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
 	}
 	c.unionMemberEntries += count
 	return nil

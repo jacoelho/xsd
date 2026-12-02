@@ -2,7 +2,6 @@ package schema
 
 import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -27,10 +26,12 @@ type complexTypeDefinition struct {
 	source schemaComponent
 	label  complexTypeLabel
 	state  complexTypeCompletion
+	// dependencyDepth is set with complexTypeComplete; see componentScope.
+	dependencyDepth uint16
 }
 
-func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (ComplexTypeID, error) {
-	if id, ok := c.rt.GlobalTypes[q].Complex(); ok && c.complexDefinitions[id].state == complexTypeCompleting {
+func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (complexTypeID, error) {
+	if id, ok := c.rt.GlobalTypes[q].complexID(); ok && c.complexDefinitions[id].state == complexTypeCompleting {
 		return noComplexType, c.complexTypeCycleError(id, use)
 	}
 	id, err := c.reserveNamedComplexType(q)
@@ -43,12 +44,12 @@ func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (ComplexTypeI
 	return id, nil
 }
 
-func (c *compiler) reserveNamedComplexType(q QName) (ComplexTypeID, error) {
+func (c *compiler) reserveNamedComplexType(q QName) (complexTypeID, error) {
 	raw, exists := c.complexComponents[q]
 	if err := c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return noComplexType, err
 	}
-	if id, ok := c.rt.GlobalTypes[q].Complex(); ok {
+	if id, ok := c.rt.GlobalTypes[q].complexID(); ok {
 		return id, nil
 	}
 	if !exists {
@@ -62,7 +63,7 @@ func (c *compiler) reserveNamedComplexType(q QName) (ComplexTypeID, error) {
 	return id, nil
 }
 
-func (c *compiler) reserveAnonymousComplexType(ctx *schemaSetDocument, n *schemaNode, label complexTypeLabel) (ComplexTypeID, error) {
+func (c *compiler) reserveAnonymousComplexType(ctx *schemaSetDocument, n *schemaNode, label complexTypeLabel) (complexTypeID, error) {
 	if err := c.spendComponentDependency(n); err != nil {
 		return noComplexType, err
 	}
@@ -80,7 +81,7 @@ func (c *compiler) reserveAnonymousComplexType(ctx *schemaSetDocument, n *schema
 // its source.
 type complexTypeOwner struct {
 	node *schemaNode
-	id   ComplexTypeID
+	id   complexTypeID
 }
 
 type complexTypeLabelKind uint8
@@ -131,7 +132,7 @@ func (l complexTypeLabel) label(names *nameTable) string {
 }
 
 // complexTypeLabel returns the diagnostic label of the complex type id.
-func (c *compiler) complexTypeLabel(id ComplexTypeID) complexTypeLabel {
+func (c *compiler) complexTypeLabel(id complexTypeID) complexTypeLabel {
 	typ := c.rt.ComplexTypes[id]
 	if typ.Scope == declarationScopeGlobal {
 		return namedComplexTypeLabel(typ.Name)
@@ -143,7 +144,7 @@ func (c *compiler) complexTypePlaceholder(q QName) complexTypeMetadata {
 	return complexTypeMetadata{Name: q, Content: noContentModel, Attrs: noAttributeUseSet, TextType: NoSimpleType, Base: complexRef(c.rt.AnyType)}
 }
 
-func (c *compiler) complexTypeCycleError(id ComplexTypeID, use *schemaNode) error {
+func (c *compiler) complexTypeCycleError(id complexTypeID, use *schemaNode) error {
 	err := schemaComponentCycleError(c.complexTypeLabel(id).label(&c.rt.Names))
 	if use == nil {
 		use = c.complexDefinitions[id].source.sourceNode()
@@ -151,11 +152,11 @@ func (c *compiler) complexTypeCycleError(id ComplexTypeID, use *schemaNode) erro
 	return withSchemaCompileLocation(use, err)
 }
 
-func (c *compiler) completeComplexDefinition(id ComplexTypeID) (err error) {
+func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
 	definition := c.complexDefinitions[id]
 	switch definition.state {
 	case complexTypeComplete:
-		return nil
+		return c.reuseComponent(definition.dependencyDepth)
 	case complexTypeCompleting:
 		return c.complexTypeCycleError(id, nil)
 	case complexTypeReserved:
@@ -189,6 +190,7 @@ func (c *compiler) completeComplexDefinition(id ComplexTypeID) (err error) {
 	}
 	c.completeComplexType(id, ct)
 	c.complexDefinitions[id].state = complexTypeComplete
+	c.complexDefinitions[id].dependencyDepth = scope.dependencyDepth()
 	return nil
 }
 
@@ -222,15 +224,15 @@ func explicitContentEmpty(modelNode *schemaNode) (bool, error) {
 	if modelNode == nil {
 		return true, nil
 	}
+	if modelNode.local == vocab.XSDElemGroup {
+		return modelGroupRefReferencesNothing(modelNode)
+	}
 	occurs, err := particleOccurrence(modelNode)
 	if err != nil {
 		return false, err
 	}
 	if occurs.IsAbsent() {
 		return true, nil
-	}
-	if modelNode.local == vocab.XSDElemGroup {
-		return false, nil
 	}
 	kind, ok := schemaModelKind(modelNode)
 	if !ok {
@@ -252,7 +254,7 @@ func explicitContentEmpty(modelNode *schemaNode) (bool, error) {
 // the occurrence of the model's particle, which a term's record does not
 // carry. It is the one compilation of explicit content that the direct,
 // restriction and extension paths call.
-func (c *compiler) compileExplicitContent(ctx *schemaSetDocument, owner ComplexTypeID, modelNode *schemaNode, mixedKind complexContentVariety, use modelUse) (effectiveContent, occurrence, error) {
+func (c *compiler) compileExplicitContent(ctx *schemaSetDocument, owner complexTypeID, modelNode *schemaNode, mixedKind complexContentVariety, use modelUse) (effectiveContent, occurrence, error) {
 	content := effectiveContent{model: noContentModel, variety: contentElementOnly}
 	var occurs occurrence
 	if modelNode != nil {
@@ -358,13 +360,13 @@ func (c *compiler) compileDirectComplexType(ctx *schemaSetDocument, owner comple
 }
 
 func (c *compiler) compileComplexContent(ctx *schemaSetDocument, owner complexTypeOwner, n *schemaNode, ct complexTypeMetadata) (complexTypeMetadata, error) {
-	source, err := contentDerivationOf(n, complexContent)
+	source, err := contentDerivationOf(n, vocab.XSDElemComplexContent)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	mixedSource, ok := n.semantic.kind.(*schemaComplexContentSource)
-	if !ok || mixedSource == nil {
-		return complexTypeMetadata{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("complexContent node has no typed complexContent source", nil))
+	mixedSource, err := requiredSemanticSource[*schemaComplexContentSource](n)
+	if err != nil {
+		return complexTypeMetadata{}, err
 	}
 	mixedKind, err := schemaComplexContentKind(mixedSource.Mixed, ct.ContentKind)
 	if err != nil {
@@ -389,7 +391,7 @@ func (c *compiler) compileComplexContentDerivation(ctx *schemaSetDocument, owner
 	return c.compileComplexContentRestriction(ctx, owner, child, ct, base, mixedKind)
 }
 
-func (c *compiler) complexContentBase(ctx *schemaSetDocument, child *schemaNode) (ComplexTypeID, complexTypeMetadata, error) {
+func (c *compiler) complexContentBase(ctx *schemaSetDocument, child *schemaNode) (complexTypeID, complexTypeMetadata, error) {
 	baseQName, err := c.contentDerivationBaseQName(ctx, child)
 	if err != nil {
 		return noComplexType, complexTypeMetadata{}, err
@@ -410,7 +412,7 @@ func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *sch
 	return c.referenceQName(ctx, child, baseSource.Name)
 }
 
-func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID ComplexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
+func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID complexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
 	base := c.rt.complexType(baseID)
 	if err := checkComplexTypeFinalAllows(base.Final, derivationKindExtension); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
@@ -477,17 +479,17 @@ func extensionExplicitUse(base complexTypeMetadata) modelUse {
 // use is extensionExplicitUse(base), what effective's model was compiled as,
 // and occurs the occurrence of its particle. The models it creates belong to
 // owner, and at locates the diagnostics of clause 3.2.3.
-func (c *compiler) extensionContentType(owner ComplexTypeID, base complexTypeMetadata, effective effectiveContent, use modelUse, occurs occurrence, at *schemaNode) (effectiveContent, error) {
+func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMetadata, effective effectiveContent, use modelUse, occurs occurrence, at *schemaNode) (effectiveContent, error) {
 	switch {
 	case effective.variety == contentEmpty:
 		return effectiveContent{model: base.Content, variety: base.ContentKind}, nil
 	case base.SimpleContent():
-		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to simple content", nil))
+		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to simple content", nil))
 	case use == modelRoot:
 		return effective, nil
 	}
 	if base.Mixed() && !effective.variety.Mixed() {
-		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil))
+		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil))
 	}
 	if err := validateExtensionSequenceTerms(&c.rt, base.Content, effective); err != nil {
 		return effectiveContent{}, withSchemaCompileLocation(at, err)
@@ -608,7 +610,7 @@ type simpleContentDerivation struct {
 }
 
 func (c *compiler) resolveSimpleContentSource(ctx *schemaSetDocument, n *schemaNode) (simpleContentSource, error) {
-	syntax, err := contentDerivationOf(n, simpleContent)
+	syntax, err := contentDerivationOf(n, vocab.XSDElemSimpleContent)
 	if err != nil {
 		return simpleContentSource{}, err
 	}
@@ -695,23 +697,9 @@ func (c *compiler) compileSimpleContentFacetRestriction(parent *schemaNode, base
 	if first == nil {
 		return baseID, nil
 	}
-	if err := checkSimpleRestrictionBase(baseID, valuepkg.AnySimpleTypeID); err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	st, err := c.rt.derivedSimpleType(baseID, noQName())
+	st, err := c.restrictSimpleType(parent, first, baseID, noQName())
 	if err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	if err = c.compileFacetChildren(parent, &st, baseID); err != nil {
-		return NoSimpleType, withSchemaCompileLocation(first, err)
-	}
-	if st.restricted.Variety == valuepkg.Union {
-		if chargeErr := c.chargeSimpleUnionMemberEntries(first, len(st.restricted.Union)); chargeErr != nil {
-			return NoSimpleType, chargeErr
-		}
+		return NoSimpleType, err
 	}
 	id, err := c.addSimpleType(st.decl)
 	if err != nil {

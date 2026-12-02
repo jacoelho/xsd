@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:group name="s0"><xs:sequence></xs:sequence></xs:group>
+  <xs:group name="s1"><xs:choice><xs:group ref="s0"/><xs:group ref="s0"/></xs:choice></xs:group>
+  <xs:group name="s2"><xs:choice><xs:group ref="s1"/><xs:group ref="s1"/></xs:choice></xs:group>
+  <xs:group name="s3"><xs:choice><xs:group ref="s2"/><xs:group ref="s2"/></xs:choice></xs:group>
+  <xs:group name="s4"><xs:choice><xs:group ref="s3"/><xs:group ref="s3"/></xs:choice></xs:group>
+  <xs:group name="s5"><xs:choice><xs:group ref="s4"/><xs:group ref="s4"/></xs:choice></xs:group>
+  <xs:group name="s6"><xs:choice><xs:group ref="s5"/><xs:group ref="s5"/></xs:choice></xs:group>
+  <xs:group name="s7"><xs:choice><xs:group ref="s6"/><xs:group ref="s6"/></xs:choice></xs:group>
+  <xs:group name="s8"><xs:choice><xs:group ref="s7"/><xs:group ref="s7"/></xs:choice></xs:group>
+  <xs:group name="s9"><xs:choice><xs:group ref="s8"/><xs:group ref="s8"/></xs:choice></xs:group>
+  <xs:group name="s10"><xs:choice><xs:group ref="s9"/><xs:group ref="s9"/></xs:choice></xs:group>
+  <xs:group name="s11"><xs:choice><xs:group ref="s10"/><xs:group ref="s10"/></xs:choice></xs:group>
+  <xs:group name="s12"><xs:choice><xs:group ref="s11"/><xs:group ref="s11"/></xs:choice></xs:group>
+  <xs:group name="s13"><xs:choice><xs:group ref="s12"/><xs:group ref="s12"/></xs:choice></xs:group>
+  <xs:group name="s14"><xs:choice><xs:group ref="s13"/><xs:group ref="s13"/></xs:choice></xs:group>
+  <xs:group name="s15"><xs:choice><xs:group ref="s14"/><xs:group ref="s14"/></xs:choice></xs:group>
+  <xs:group name="s16"><xs:choice><xs:group ref="s15"/><xs:group ref="s15"/></xs:choice></xs:group>
+  <xs:group name="s17"><xs:choice><xs:group ref="s16"/><xs:group ref="s16"/></xs:choice></xs:group>
+  <xs:group name="s18"><xs:choice><xs:group ref="s17"/><xs:group ref="s17"/></xs:choice></xs:group>
+  <xs:group name="s19"><xs:choice><xs:group ref="s18"/><xs:group ref="s18"/></xs:choice></xs:group>
+  <xs:group name="s20"><xs:choice><xs:group ref="s19"/><xs:group ref="s19"/></xs:choice></xs:group>
+  <xs:group name="s21"><xs:choice><xs:group ref="s20"/><xs:group ref="s20"/></xs:choice></xs:group>
+  <xs:group name="s22"><xs:choice><xs:group ref="s21"/><xs:group ref="s21"/></xs:choice></xs:group>
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="x" maxOccurs="unbounded"/>
+        <xs:group ref="s22"/>
+        <xs:element name="y"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

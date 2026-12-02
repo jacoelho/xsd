@@ -13,7 +13,7 @@ import (
 )
 
 func TestSchemaDTDDiagnosticPreservesCause(t *testing.T) {
-	_, err := compileSources(Options{}, []source.Source{source.Bytes("dtd.xsd", []byte("\n<!DOCTYPE xs:schema>"+`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`))})
+	_, err := Compile(Options{}, []source.Source{source.Bytes("dtd.xsd", []byte("\n<!DOCTYPE xs:schema>"+`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`))})
 	if feature, ok := xmlstream.UnsupportedFeatureOf(err); !ok || feature != xmlstream.UnsupportedDTD {
 		t.Fatalf("DTD cause lost: %v", err)
 	}
@@ -25,7 +25,7 @@ func TestSchemaDTDDiagnosticPreservesCause(t *testing.T) {
 
 func TestContentExpectationsDoNotConsumeState(t *testing.T) {
 	for _, model := range []string{`<xs:sequence><xs:element name="a"/><xs:element name="b"/></xs:sequence>`, `<xs:all><xs:element name="a"/><xs:element name="b"/></xs:all>`} {
-		rt, err := compileSources(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType>`+model+`</xs:complexType></xs:element></xs:schema>`))})
+		rt, err := Compile(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType>`+model+`</xs:complexType></xs:element></xs:schema>`))})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -44,8 +44,7 @@ func TestContentExpectationsDoNotConsumeState(t *testing.T) {
 			}
 		}
 		first, _ := rt.LookupQName("", "a")
-		transition, status := rt.NextContent(state, ContentInput{Name: RuntimeName{known: true, name: first, local: "a"}}, &scratch)
-		if status != contentTransitionMatched || !transition.Commit(&state, &scratch) {
+		if kind, _ := rt.NextContent(&state, ContentInput{Name: RuntimeName{known: true, name: first, local: "a"}}, &scratch); kind != ContentMatchDeclared {
 			t.Fatal("diagnostic changed child admission")
 		}
 		after, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
@@ -68,7 +67,7 @@ func TestContentExpectationsBoundAlternativesAndTraversal(t *testing.T) {
 		model.WriteString(`"/>`)
 	}
 	model.WriteString(`</xs:choice>`)
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType>`+model.String()+`</xs:complexType></xs:element></xs:schema>`))})
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType>`+model.String()+`</xs:complexType></xs:element></xs:schema>`))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +93,7 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 		model.WriteString(`"/>`)
 	}
 	model.WriteString(`</xs:all>`)
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType>`+model.String()+`</xs:complexType></xs:element></xs:schema>`))})
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType>`+model.String()+`</xs:complexType></xs:element></xs:schema>`))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,27 +103,28 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 	bits := make([]uint64, frame.Content.AllBitLen())
 	scratch := NewContentScratch(bits, 0, len(bits))
 	for i := range 299 {
-		if !scratch.SetAllSeen(i) {
-			t.Fatal("test all-group bit unavailable")
+		child, _ := rt.LookupQName("", "child"+strconv.Itoa(i))
+		if kind, _ := rt.NextContent(&state, ContentInput{Name: RuntimeName{known: true, name: child}}, &scratch); kind != ContentMatchDeclared {
+			t.Fatalf("child%d was not accepted", i)
 		}
 	}
 	expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
 	if !valid || expected.Len() != 0 || !expected.More {
 		t.Fatalf("traversal was not bounded before the 300th term: len=%d more=%v valid=%v", expected.Len(), expected.More, valid)
 	}
-	if seen, valid := scratch.AllSeen(299); !valid || seen {
+	if seen, valid := scratch.allSeen(299); !valid || seen {
 		t.Fatal("projection changed the unseen child")
 	}
 }
 
-func TestContentExpectationsCopyOnlyTheDisplayedWildcardNamespaces(t *testing.T) {
+func TestContentExpectationsShowTheFirstWildcardNamespacesWithoutAllocating(t *testing.T) {
 	const count = 5000
 	var namespaces strings.Builder
 	for i := count - 1; i >= 0; i-- {
 		namespaces.WriteString(" urn:")
 		namespaces.WriteString(strconv.Itoa(100000 + i))
 	}
-	rt, err := compileSources(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:any namespace="`+namespaces.String()+`"/></xs:sequence></xs:complexType></xs:element></xs:schema>`))})
+	rt, err := Compile(Options{}, []source.Source{source.Bytes("test.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:any namespace="`+namespaces.String()+`"/></xs:sequence></xs:complexType></xs:element></xs:schema>`))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,15 +135,15 @@ func TestContentExpectationsCopyOnlyTheDisplayedWildcardNamespaces(t *testing.T)
 
 	expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
 	wildcard, ok := expected.At(0)
-	if !valid || expected.Len() != 1 || !ok || !wildcard.IsWildcard || !wildcard.MoreNamespaces {
+	if !valid || expected.Len() != 1 || !ok || !wildcard.IsWildcard || !wildcard.moreNamespaces {
 		t.Fatalf("ExpectedContent() = %+v, valid %v; want one truncated wildcard", expected, valid)
 	}
 	want := []string{"urn:100000", "urn:100001", "urn:100002", "urn:100003", "urn:100004", "urn:100005", "urn:100006", "urn:100007"}
-	if !slices.Equal(wildcard.Namespaces, want) || cap(wildcard.Namespaces) != len(want) {
-		t.Fatalf("wildcard namespaces = %q (cap %d), want %q with no spare capacity", wildcard.Namespaces, cap(wildcard.Namespaces), want)
+	if !slices.Equal(wildcard.namespaces, want) || cap(wildcard.namespaces) != len(want) {
+		t.Fatalf("wildcard namespaces = %q (cap %d), want %q with no spare capacity", wildcard.namespaces, cap(wildcard.namespaces), want)
 	}
-	if allocs := testing.AllocsPerRun(10, func() { rt.ExpectedContent(state, &scratch, ExpectedNextChild) }); allocs != 1 {
-		t.Fatalf("ExpectedContent() over %d namespaces allocated %v times, want 1 copy of the displayed namespaces", count, allocs)
+	if allocs := testing.AllocsPerRun(10, func() { rt.ExpectedContent(state, &scratch, ExpectedNextChild) }); allocs != 0 {
+		t.Fatalf("ExpectedContent() over %d namespaces allocated %v times, want none", count, allocs)
 	}
 }
 
@@ -152,10 +152,10 @@ func TestContentExpectationsListAnAlternativeOnceHoweverManyParticlesRenderIt(t 
 
 	var projection contentExpectationProjection
 	for range 8 {
-		projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardAny})
+		projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardAny})
 	}
-	projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardList, Namespaces: []string{"urn:t"}})
-	projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardList, Namespaces: []string{"urn:t"}})
+	projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardList, namespaces: []string{"urn:t"}})
+	projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardList, namespaces: []string{"urn:t"}})
 	projection.add(ContentExpectation{Name: ExpandedName{Local: "last"}})
 	projection.add(ContentExpectation{Name: ExpandedName{Local: "last"}})
 
@@ -163,10 +163,10 @@ func TestContentExpectationsListAnAlternativeOnceHoweverManyParticlesRenderIt(t 
 	if got.Len() != 3 || got.More {
 		t.Fatalf("result = %+v, want the any wildcard, the urn:t wildcard and last, each once, with nothing more", got)
 	}
-	if first, _ := got.At(0); !first.IsWildcard || first.WildcardMode != wildcardAny {
+	if first, _ := got.At(0); !first.IsWildcard || first.wildcardMode != wildcardAny {
 		t.Fatalf("first alternative = %+v, want the any wildcard", first)
 	}
-	if second, _ := got.At(1); !second.IsWildcard || !slices.Equal(second.Namespaces, []string{"urn:t"}) {
+	if second, _ := got.At(1); !second.IsWildcard || !slices.Equal(second.namespaces, []string{"urn:t"}) {
 		t.Fatalf("second alternative = %+v, want the urn:t wildcard", second)
 	}
 	if third, _ := got.At(2); third.IsWildcard || third.Name.Local != "last" {

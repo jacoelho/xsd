@@ -48,16 +48,20 @@ func compilations(tb testing.TB, source string) map[string]*Pattern {
 }
 
 // matchAgreed matches input against each of patterns, which are compilations
-// of source, through both entry points, without scratch and with one it
+// of source, through both entry points, with a fresh scratch and with one it
 // reuses. It fails the test unless all agree, and returns their answer.
 func matchAgreed(tb testing.TB, source, input string, patterns map[string]*Pattern) bool {
 	tb.Helper()
 	answers := map[bool][]string{}
-	scratches := map[string]*Scratch{"no scratch": nil, "reused scratch": {}}
+	reused := new(Scratch)
+	scratches := map[string]func() *Scratch{
+		"fresh scratch":  func() *Scratch { return new(Scratch) },
+		"reused scratch": func() *Scratch { return reused },
+	}
 	for label, pattern := range patterns {
 		for name, match := range matchers() {
 			for scratchName, scratch := range scratches {
-				matched, _, err := match(pattern, input, unlimitedWork, scratch)
+				matched, _, err := match(pattern, input, unlimitedWork, scratch())
 				if err != nil {
 					tb.Fatalf("%q on %+q (%s, %s, %s, runner %s): %v", source, input, label, name, scratchName, modeName(pattern), err)
 				}
@@ -120,6 +124,8 @@ func TestEscapesAndShorthands(t *testing.T) {
 		{`\s+`, "\u00a0", false},
 		{`\i\c*`, "Name_2", true},
 		{`\i\c*`, "2Name", false},
+		{`\i\c*`, "éclair", true},
+		{`\i\c*`, "", false},
 		{`\c+`, "a-b.c", true},
 		{`\c+`, "a b", false},
 		{`\w+`, "abc123", true},
@@ -178,11 +184,7 @@ func TestBlocksAndSubtraction(t *testing.T) {
 		input   string
 		want    bool
 	}{
-		{`\p{IsBasicLatin}+`, "abc123", true},
-		{`\p{IsBasicLatin}+`, "é", false},
 		{`\p{IsGreek}+`, "Ωλ", true},
-		{`[a-z-[aeiou]]+`, "rhythm", true},
-		{`[a-z-[aeiou]]+`, "reader", false},
 		{`[\d-[357]]+`, "124689", true},
 		{`[\d-[357]]+`, "123", false},
 		{`[^a-z-[aeiou]]+`, "123!", true},
@@ -228,6 +230,43 @@ func TestUnicodeBlocksAndXMLNameBoundaries(t *testing.T) {
 	}
 }
 
+// The selector and field XPath patterns are those of the schema for schemas
+// (XSD 1.0 Part 1, section 3.11.6).
+func TestIdentityConstraintXPathPatternsCompileWithinFixedLimits(t *testing.T) {
+	t.Parallel()
+	const (
+		step         = `(((child::)?((\i\c*:)?(\i\c*|\*)))|\.)`
+		attribute    = `((attribute::|@)((\i\c*:)?(\i\c*|\*)))`
+		selectorPath = `(\.//)?` + step + `(/` + step + `)*`
+		fieldPath    = `(\.//)?(` + step + `/)*(` + step + `|` + attribute + `)`
+		selector     = selectorPath + `(\|` + selectorPath + `)*`
+		field        = fieldPath + `(\|` + fieldPath + `)*`
+	)
+	tests := []struct {
+		name    string
+		pattern string
+		input   string
+		want    bool
+	}{
+		{"selector", selector, ".//child::a:b/*|c", true},
+		{"selector", selector, ".", true},
+		{"selector", selector, "a//b", false},
+		{"selector", selector, "a/@b", false},
+		{"selector", selector, "", false},
+		{"field", field, ".//a/@b:c|attribute::d", true},
+		{"field", field, "@a/b", false},
+		{"field", field, "a/", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name+"/"+test.input, func(t *testing.T) {
+			t.Parallel()
+			if got := matchEvery(t, test.pattern, test.input); got != test.want {
+				t.Fatalf("%s matches %q = %v, want %v", test.name, test.input, got, test.want)
+			}
+		})
+	}
+}
+
 func TestCountedRepeatsBeyondGoLimit(t *testing.T) {
 	t.Parallel()
 	if !matchEvery(t, `0{1001}`, strings.Repeat("0", 1001)) {
@@ -264,7 +303,7 @@ func TestCountedRepeatIsNotExpanded(t *testing.T) {
 	if got := pattern.RetainedBytes(); got > 1024 {
 		t.Fatalf("huge exact repeat retains %d bytes, want at most 1024", got)
 	}
-	if matched, _, err := pattern.MatchStringWithScratch("aaa", MatchOptions{MaxWork: 1 << 20}, nil); err != nil || matched {
+	if matched, _, err := pattern.MatchStringWithScratch("aaa", MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
 		t.Fatalf("huge exact repeat matched three characters = %t, %v", matched, err)
 	}
 	if _, err := Compile(`a{18446744073709551616}`); !IsLimit(err) {
@@ -446,11 +485,11 @@ func TestSurrogateBlockEscapesAreExcluded(t *testing.T) {
 
 func TestMatchLimits(t *testing.T) {
 	t.Parallel()
-	if _, _, err := mustCompile(t, `abc`).MatchStringWithScratch("abc", MatchOptions{MaxWork: 2}, nil); !IsLimit(err) {
+	if _, _, err := mustCompile(t, `abc`).MatchStringWithScratch("abc", MatchOptions{MaxWork: 2}, new(Scratch)); !IsLimit(err) {
 		t.Fatalf("literal work limit error = %v, want limit", err)
 	}
 	for label, p := range compilations(t, `(a|aa)*b`) {
-		if _, _, err := p.MatchStringWithScratch(strings.Repeat("a", 2_000)+"b", MatchOptions{MaxWork: 10}, nil); !IsLimit(err) {
+		if _, _, err := p.MatchStringWithScratch(strings.Repeat("a", 2_000)+"b", MatchOptions{MaxWork: 10}, new(Scratch)); !IsLimit(err) {
 			t.Fatalf("%s: bounded match error = %v, want limit", label, err)
 		}
 	}
@@ -552,7 +591,7 @@ func TestMatchLimitsBoundScratchAndAdversarialClosure(t *testing.T) {
 	}
 }
 
-func TestScratchResetClearsNFAGenerationMarkers(t *testing.T) {
+func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 	p := mustCompileWithoutDFA(t, `\d{1,5}\s([A-Z][a-z]{1,20}\s){4}Street\n([A-Z][a-z]{1,20}\s){2},\s[A-Z]{2}\s12848`)
 	if p.counted == nil {
 		t.Fatal("precondition: a counted machine")

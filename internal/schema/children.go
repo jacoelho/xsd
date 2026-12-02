@@ -1,41 +1,13 @@
 package schema
 
 import (
-	"encoding/xml"
 	"slices"
 	"strconv"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
-)
-
-const (
-	annotationChild  = vocab.XSDElemAnnotation
-	allChild         = vocab.XSDElemAll
-	anyChild         = vocab.XSDElemAny
-	anyAttribute     = vocab.XSDElemAnyAttribute
-	attributeChild   = vocab.XSDElemAttribute
-	attributeGroup   = vocab.XSDElemAttributeGroup
-	choiceChild      = vocab.XSDElemChoice
-	complexContent   = vocab.XSDElemComplexContent
-	complexTypeChild = vocab.XSDElemComplexType
-	elementChild     = vocab.XSDElemElement
-	extensionChild   = vocab.XSDElemExtension
-	groupChild       = vocab.XSDElemGroup
-	importChild      = vocab.XSDElemImport
-	includeChild     = vocab.XSDElemInclude
-	keyChild         = vocab.XSDElemKey
-	keyrefChild      = vocab.XSDElemKeyref
-	restrictionChild = vocab.XSDElemRestriction
-	listChild        = vocab.XSDElemList
-	notationChild    = vocab.XSDElemNotation
-	sequenceChild    = vocab.XSDElemSequence
-	simpleContent    = vocab.XSDElemSimpleContent
-	simpleTypeChild  = vocab.XSDElemSimpleType
-	unionChild       = vocab.XSDElemUnion
-	uniqueChild      = vocab.XSDElemUnique
 )
 
 const (
@@ -106,7 +78,7 @@ func checkedChildOrder(order childOrder) childOrder {
 var simpleTypeChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:       matchChildLocal(restrictionChild, listChild, unionChild),
+			Match:       matchChildLocal(vocab.XSDElemRestriction, vocab.XSDElemList, vocab.XSDElemUnion),
 			MaxOne:      true,
 			DupMsg:      "simpleType can contain one restriction, list, or union",
 			MissingMsg:  "simpleType must contain one restriction, list, or union",
@@ -119,8 +91,7 @@ var simpleTypeChildOrder = checkedChildOrder(childOrder{
 type simpleDerivationKind uint8
 
 const (
-	simpleDerivationInvalid simpleDerivationKind = iota
-	simpleDerivationRestriction
+	simpleDerivationRestriction simpleDerivationKind = iota
 	simpleDerivationList
 	simpleDerivationUnion
 )
@@ -136,25 +107,25 @@ var simpleUnionChildOrder = simpleDerivationOrder(simpleDerivationUnion)
 var complexTypeChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:    matchChildLocal(simpleContent, complexContent),
+			Match:    matchChildLocal(vocab.XSDElemSimpleContent, vocab.XSDElemComplexContent),
 			Level:    0,
 			Terminal: true,
 			OrderMsg: "complexType content model is out of order",
 		},
 		{
-			Match:    matchChildLocal(sequenceChild, choiceChild, allChild, groupChild),
+			Match:    matchChildLocal(vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup),
 			Level:    1,
 			MaxOne:   true,
 			OrderMsg: complexTypeModelGroupOutOfOrder,
 			DupMsg:   complexTypeModelGroupOutOfOrder,
 		},
 		{
-			Match:    matchChildLocal(attributeChild, attributeGroup),
+			Match:    matchChildLocal(vocab.XSDElemAttribute, vocab.XSDElemAttributeGroup),
 			Level:    2,
 			OrderMsg: "complexType" + attributeOutOfOrderSuffix,
 		},
 		{
-			Match:  matchChildLocal(anyAttribute),
+			Match:  matchChildLocal(vocab.XSDElemAnyAttribute),
 			Level:  3,
 			MaxOne: true,
 			DupMsg: "complexType" + oneAnyAttributeSuffix,
@@ -163,21 +134,21 @@ var complexTypeChildOrder = checkedChildOrder(childOrder{
 	Label: "complexType",
 })
 
-var complexContentChildOrder = derivationContainerOrder(complexContent)
-var simpleContentChildOrder = derivationContainerOrder(simpleContent)
-var simpleContentRestrictionChildOrder = simpleContentDerivationOrder(restrictionChild)
-var simpleContentExtensionChildOrder = simpleContentDerivationOrder(extensionChild)
-var complexContentRestrictionChildOrder = complexContentDerivationOrder(restrictionChild)
-var complexContentExtensionChildOrder = complexContentDerivationOrder(extensionChild)
+var complexContentChildOrder = derivationContainerOrder(vocab.XSDElemComplexContent)
+var simpleContentChildOrder = derivationContainerOrder(vocab.XSDElemSimpleContent)
+var simpleContentRestrictionChildOrder = simpleContentDerivationOrder(vocab.XSDElemRestriction)
+var simpleContentExtensionChildOrder = simpleContentDerivationOrder(vocab.XSDElemExtension)
+var complexContentRestrictionChildOrder = complexContentDerivationOrder(vocab.XSDElemRestriction)
+var complexContentExtensionChildOrder = complexContentDerivationOrder(vocab.XSDElemExtension)
 var attributeGroupDeclarationChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:    matchChildLocal(attributeChild, attributeGroup),
+			Match:    matchChildLocal(vocab.XSDElemAttribute, vocab.XSDElemAttributeGroup),
 			Level:    0,
 			OrderMsg: "attributeGroup attribute is out of order",
 		},
 		{
-			Match:  matchChildLocal(anyAttribute),
+			Match:  matchChildLocal(vocab.XSDElemAnyAttribute),
 			Level:  1,
 			MaxOne: true,
 			DupMsg: "attributeGroup can contain at most one anyAttribute",
@@ -188,7 +159,7 @@ var attributeGroupDeclarationChildOrder = checkedChildOrder(childOrder{
 var attributeDeclarationChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:        matchChildLocal(simpleTypeChild),
+			Match:        matchChildLocal(vocab.XSDElemSimpleType),
 			MaxOne:       true,
 			DupMsg:       "attribute can contain at most one simpleType",
 			Supplied:     attributeTypeSupplied,
@@ -201,7 +172,7 @@ var attributeDeclarationChildOrder = checkedChildOrder(childOrder{
 var elementDeclarationChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:        matchChildLocal(simpleTypeChild, complexTypeChild),
+			Match:        matchChildLocal(vocab.XSDElemSimpleType, vocab.XSDElemComplexType),
 			Level:        0,
 			MaxOne:       true,
 			OrderMsg:     "element anonymous type must precede identity constraints",
@@ -211,7 +182,7 @@ var elementDeclarationChildOrder = checkedChildOrder(childOrder{
 			ConflictCode: xsderrors.CodeSchemaInvalidAttribute,
 		},
 		{
-			Match: matchChildLocal(uniqueChild, keyChild, keyrefChild),
+			Match: matchChildLocal(vocab.XSDElemUnique, vocab.XSDElemKey, vocab.XSDElemKeyref),
 			Level: 1,
 		},
 	},
@@ -226,15 +197,15 @@ var elementDeclarationChildOrder = checkedChildOrder(childOrder{
 var (
 	nestedModelGroupChildOrder = checkedChildOrder(childOrder{
 		Rules: []childRule{
-			{Match: matchChildLocal(elementChild, sequenceChild, choiceChild, groupChild, anyChild)},
-			{Match: matchChildLocal(allChild), ForbiddenMsg: "xs:all cannot be nested in model groups"},
+			{Match: matchChildLocal(vocab.XSDElemElement, vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemGroup, vocab.XSDElemAny)},
+			{Match: matchChildLocal(vocab.XSDElemAll), ForbiddenMsg: "xs:all cannot be nested in model groups"},
 		},
 		Label: schemaComponentModelGroupLabel,
 	})
 	allModelGroupChildOrder = checkedChildOrder(childOrder{
 		Rules: []childRule{
-			{Match: matchChildLocal(elementChild)},
-			{Match: matchChildLocal(sequenceChild, choiceChild, allChild, groupChild, anyChild), ForbiddenMsg: "xs:all can contain only element particles"},
+			{Match: matchChildLocal(vocab.XSDElemElement)},
+			{Match: matchChildLocal(vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup, vocab.XSDElemAny), ForbiddenMsg: "xs:all can contain only element particles"},
 		},
 		Label: schemaComponentModelGroupLabel,
 	})
@@ -243,14 +214,14 @@ var (
 var topLevelGroupChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:       matchChildLocal(sequenceChild, choiceChild, allChild),
+			Match:       matchChildLocal(vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll),
 			MaxOne:      true,
 			DupMsg:      topLevelGroupModelGroupCount,
 			MissingMsg:  topLevelGroupModelGroupCount,
 			MissingCode: xsderrors.CodeSchemaContentModel,
 		},
 		{
-			Match:        matchChildLocal(groupChild),
+			Match:        matchChildLocal(vocab.XSDElemGroup),
 			ForbiddenMsg: "top-level group cannot contain group ref",
 		},
 	},
@@ -260,7 +231,7 @@ var topLevelGroupChildOrder = checkedChildOrder(childOrder{
 var identityConstraintChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:       matchChildLocal(selectorChild),
+			Match:       matchChildLocal(vocab.XSDElemSelector),
 			Level:       0,
 			MaxOne:      true,
 			OrderMsg:    identityConstraintOneSelector,
@@ -269,7 +240,7 @@ var identityConstraintChildOrder = checkedChildOrder(childOrder{
 			MissingCode: xsderrors.CodeSchemaIdentity,
 		},
 		{
-			Match:        matchChildLocal(fieldChild),
+			Match:        matchChildLocal(vocab.XSDElemField),
 			Level:        1,
 			PrecedingMsg: "identity constraint field requires selector",
 			MissingMsg:   "identity constraint missing fields",
@@ -284,73 +255,72 @@ var identityConstraintChildOrder = checkedChildOrder(childOrder{
 var schemaChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
 		{
-			Match:    matchChildLocal(includeChild),
+			Match:    matchChildLocal(vocab.XSDElemInclude),
 			Level:    0,
 			OrderMsg: `xs:"include" must precede global declarations`,
 		},
 		{
-			Match:    matchChildLocal(importChild),
+			Match:    matchChildLocal(vocab.XSDElemImport),
 			Level:    0,
 			OrderMsg: `xs:"import" must precede global declarations`,
 		},
 		{
-			Match: matchChildLocal(simpleTypeChild, complexTypeChild, groupChild, attributeGroup, elementChild, attributeChild, notationChild),
+			Match: matchChildLocal(vocab.XSDElemSimpleType, vocab.XSDElemComplexType, vocab.XSDElemGroup, vocab.XSDElemAttributeGroup, vocab.XSDElemElement, vocab.XSDElemAttribute, vocab.XSDElemNotation),
 			Level: 1,
 		},
 		{
-			Match:        matchChildLocal(uniqueChild, keyChild, keyrefChild, selectorChild, fieldChild),
+			Match:        matchChildLocal(vocab.XSDElemUnique, vocab.XSDElemKey, vocab.XSDElemKeyref, vocab.XSDElemSelector, vocab.XSDElemField),
 			ForbiddenMsg: "identity constraint must be inside element",
 		},
 	},
 	Label: "top-level schema",
 })
 
-// childOrderFor returns the content model of the XSD element named local,
-// other than xs:schema, whose parent is named parent, or nil when the element
-// admits only xs:annotation or is never admitted as a parent; childContentFor
-// selects the content model of xs:schema. An element whose parent's
-// content model does not admit it never starts, so parent here is one that
-// admits local.
-func childOrderFor(local string, parent xml.Name) *childOrder {
+// childOrderFor returns the content model of the XSD element named local in
+// placement, other than xs:schema, or nil when the element admits only
+// xs:annotation or is never admitted as a parent; childContentFor selects the
+// content model of xs:schema. An element whose parent's content model does not
+// admit it never starts, so the placement here is one its parent admits.
+func childOrderFor(local string, placement schemaElementPlacement) *childOrder {
 	switch local {
-	case simpleTypeChild:
+	case vocab.XSDElemSimpleType:
 		return &simpleTypeChildOrder
-	case restrictionChild:
-		switch parent.Local {
-		case simpleContent:
+	case vocab.XSDElemRestriction:
+		if placement == schemaPlacementSimpleContentDerivation {
 			return &simpleContentRestrictionChildOrder
-		case complexContent:
+		}
+		if placement == schemaPlacementComplexContentDerivation {
 			return &complexContentRestrictionChildOrder
 		}
 		return &simpleRestrictionChildOrder
-	case extensionChild:
-		if parent.Local == simpleContent {
+	case vocab.XSDElemExtension:
+		if placement == schemaPlacementSimpleContentDerivation {
 			return &simpleContentExtensionChildOrder
 		}
 		return &complexContentExtensionChildOrder
-	case listChild:
+	case vocab.XSDElemList:
 		return &simpleListChildOrder
-	case unionChild:
+	case vocab.XSDElemUnion:
 		return &simpleUnionChildOrder
-	case complexTypeChild:
+	case vocab.XSDElemComplexType:
 		return &complexTypeChildOrder
-	case simpleContent:
+	case vocab.XSDElemSimpleContent:
 		return &simpleContentChildOrder
-	case complexContent:
+	case vocab.XSDElemComplexContent:
 		return &complexContentChildOrder
-	case sequenceChild, choiceChild:
+	case vocab.XSDElemSequence, vocab.XSDElemChoice:
 		return &nestedModelGroupChildOrder
-	case allChild:
+	case vocab.XSDElemAll:
 		return &allModelGroupChildOrder
-	case groupChild:
+	case vocab.XSDElemGroup:
 		return &topLevelGroupChildOrder
-	case attributeGroup:
+	case vocab.XSDElemAttributeGroup:
 		return &attributeGroupDeclarationChildOrder
-	case attributeChild:
+	case vocab.XSDElemAttribute:
 		return &attributeDeclarationChildOrder
-	case elementChild:
+	case vocab.XSDElemElement:
 		return &elementDeclarationChildOrder
-	case uniqueChild, keyChild, keyrefChild:
+	case vocab.XSDElemUnique, vocab.XSDElemKey, vocab.XSDElemKeyref:
 		return &identityConstraintChildOrder
 	}
 	return nil
@@ -363,7 +333,7 @@ type childOrderState struct {
 	levelSeen int
 	// facets records the facets a restriction has specified, so a second one
 	// of a kind is rejected at its own start tag (src-single-facet-value).
-	facets       valuepkg.FacetMask
+	facets       value.FacetMask
 	terminalSeen bool
 }
 
@@ -375,7 +345,7 @@ func (s *childOrderState) accept(n *schemaSyntaxNode, order *childOrder, parent 
 	if s.terminalSeen {
 		return schemaCompileAt(n, xsderrors.CodeSchemaContentModel, "invalid "+order.Label+" child "+diagnostictext.Quote(child))
 	}
-	if child == annotationChild {
+	if child == vocab.XSDElemAnnotation {
 		return nil
 	}
 	ruleIndex := childRuleIndex(child, order.Rules)
@@ -413,7 +383,7 @@ func (s *childOrderState) accept(n *schemaSyntaxNode, order *childOrder, parent 
 // (src-single-facet-value).
 func (s *childOrderState) acceptFacet(n *schemaSyntaxNode) error {
 	mask, ok := facetMaskForLocal(n.Name.Local)
-	if !ok || mask == valuepkg.FacetPattern || mask == valuepkg.FacetEnumeration {
+	if !ok || mask == value.FacetPattern || mask == value.FacetEnumeration {
 		return nil
 	}
 	if s.facets&mask != 0 {
@@ -486,30 +456,28 @@ func simpleDerivationOrder(kind simpleDerivationKind) childOrder {
 	var missing, conflict string
 	switch kind {
 	case simpleDerivationRestriction:
-		derivation = restrictionChild
+		derivation = vocab.XSDElemRestriction
 		singleChild = true
 		allowFacets = true
 		supplied = restrictionBaseSupplied
 		missing = "simple restriction missing base"
 		conflict = "restriction cannot have both base and simpleType"
 	case simpleDerivationList:
-		derivation = listChild
+		derivation = vocab.XSDElemList
 		singleChild = true
 		supplied = listItemTypeSupplied
 		missing = "list missing item type"
 		conflict = "list cannot have both itemType and simpleType"
 	case simpleDerivationUnion:
-		derivation = unionChild
+		derivation = vocab.XSDElemUnion
 		supplied = unionMemberTypesSupplied
 		missing = "union missing member types"
-	case simpleDerivationInvalid:
-		panic("invalid simple derivation kind")
 	default:
 		panic("unknown simple derivation kind")
 	}
 	rules := []childRule{
 		{
-			Match:        matchChildLocal(simpleTypeChild),
+			Match:        matchChildLocal(vocab.XSDElemSimpleType),
 			Level:        0,
 			MaxOne:       singleChild,
 			OrderMsg:     derivation + " simpleType must precede facets",
@@ -572,7 +540,7 @@ func derivationContainerOrder(label string) childOrder {
 	return checkedChildOrder(childOrder{
 		Rules: []childRule{
 			{
-				Match:       matchChildLocal(extensionChild, restrictionChild),
+				Match:       matchChildLocal(vocab.XSDElemExtension, vocab.XSDElemRestriction),
 				MaxOne:      true,
 				DupMsg:      label + " can contain one derivation",
 				MissingMsg:  label + " missing extension or restriction",
@@ -586,25 +554,25 @@ func derivationContainerOrder(label string) childOrder {
 func simpleContentDerivationOrder(derivation string) childOrder {
 	rules := []childRule{
 		{
-			Match:    matchChildLocal(simpleTypeChild),
+			Match:    matchChildLocal(vocab.XSDElemSimpleType),
 			Level:    0,
 			MaxOne:   true,
 			OrderMsg: simpleContentSimpleTypeOutOfOrder,
 			DupMsg:   simpleContentSimpleTypeOutOfOrder,
 		},
 		{
-			Match:    matchChildLocal(attributeChild, attributeGroup),
+			Match:    matchChildLocal(vocab.XSDElemAttribute, vocab.XSDElemAttributeGroup),
 			Level:    2,
 			OrderMsg: "simpleContent" + attributeOutOfOrderSuffix,
 		},
 		{
-			Match:  matchChildLocal(anyAttribute),
+			Match:  matchChildLocal(vocab.XSDElemAnyAttribute),
 			Level:  3,
 			MaxOne: true,
 			DupMsg: "simpleContent" + oneAnyAttributeSuffix,
 		},
 	}
-	if derivation == restrictionChild {
+	if derivation == vocab.XSDElemRestriction {
 		rules = append(rules, childRule{
 			Match:    isFacetLocal,
 			Level:    1,
@@ -623,25 +591,25 @@ func complexContentDerivationOrder(derivation string) childOrder {
 	return checkedChildOrder(childOrder{
 		Rules: []childRule{
 			{
-				Match:    matchChildLocal(sequenceChild, choiceChild, allChild, groupChild),
+				Match:    matchChildLocal(vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup),
 				Level:    0,
 				MaxOne:   true,
 				OrderMsg: derivation + modelGroupOutOfOrderSuffix,
 				DupMsg:   derivation + modelGroupOutOfOrderSuffix,
 			},
 			{
-				Match:    matchChildLocal(attributeChild, attributeGroup),
+				Match:    matchChildLocal(vocab.XSDElemAttribute, vocab.XSDElemAttributeGroup),
 				Level:    1,
 				OrderMsg: derivation + attributeOutOfOrderSuffix,
 			},
 			{
-				Match:  matchChildLocal(anyAttribute),
+				Match:  matchChildLocal(vocab.XSDElemAnyAttribute),
 				Level:  2,
 				MaxOne: true,
 				DupMsg: derivation + oneAnyAttributeSuffix,
 			},
 		},
-		Label: complexContent,
+		Label: vocab.XSDElemComplexContent,
 	})
 }
 

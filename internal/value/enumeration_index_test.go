@@ -12,26 +12,26 @@ import (
 // the same program exercises both the raw and the typed membership paths.
 type enumerationSubject struct {
 	name string
-	spec func(literals []LiteralSpec) TypeSpec
+	spec func(literals []LiteralText) TypeText
 	raw  bool
 }
 
 func enumerationSubjects() []enumerationSubject {
-	derived := func(base TypeID) func([]LiteralSpec) TypeSpec {
-		return func(literals []LiteralSpec) TypeSpec {
-			return TypeSpec{
+	derived := func(base TypeID) func([]LiteralText) TypeText {
+		return func(literals []LiteralText) TypeText {
+			return TypeText{
 				Base: base, ListItem: NoType,
-				Facets: FacetSpec{Enumeration: literals},
+				Facets: FacetText{Enumeration: literals},
 			}
 		}
 	}
-	anyURI, _ := builtinTypeID("anyURI")
+	anyURI, _ := BuiltinTypeByName("anyURI")
 	return []enumerationSubject{
 		{name: "string_preserve", spec: testPreservedStringEnumeration, raw: true},
 		{name: "token", spec: derived(builtinToken)},
 		{name: "normalizedString", spec: derived(builtinNormalizedString)},
 		{name: "anyURI", spec: derived(anyURI)},
-		{name: "string_maxlen", spec: func(literals []LiteralSpec) TypeSpec {
+		{name: "string_maxlen", spec: func(literals []LiteralText) TypeText {
 			spec := testPreservedStringEnumeration(literals)
 			spec.Facets.MaxLength = CardinalityFacet{Value: 64, Present: true}
 			return spec
@@ -39,16 +39,16 @@ func enumerationSubjects() []enumerationSubject {
 	}
 }
 
-func testPreservedStringEnumeration(literals []LiteralSpec) TypeSpec {
-	return TypeSpec{
+func testPreservedStringEnumeration(literals []LiteralText) TypeText {
+	return TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: literals},
+		Facets: FacetText{Enumeration: literals},
 	}
 }
 
 // testEnumerationChain completes specs in order, each restricting the one
 // before it, and seals the program.
-func testEnumerationChain(t *testing.T, specs ...TypeSpec) (*Program, []TypeID) {
+func testEnumerationChain(t *testing.T, specs ...TypeText) (*Program, []TypeID) {
 	t.Helper()
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	ids := make([]TypeID, len(specs))
@@ -58,14 +58,14 @@ func testEnumerationChain(t *testing.T, specs ...TypeSpec) (*Program, []TypeID) 
 			t.Fatalf("Reserve() error = %v", err)
 		}
 		if i > 0 {
-			spec = TypeSpec{Base: ids[i-1], ListItem: NoType, Facets: spec.Facets}
+			spec = TypeText{Base: ids[i-1], ListItem: NoType, Facets: spec.Facets}
 		}
-		if err := builder.Complete(id, spec); err != nil {
+		if err := CompleteText(builder, id, spec); err != nil {
 			t.Fatalf("Complete(type %d) error = %v", i, err)
 		}
 		ids[i] = id
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +77,8 @@ func testEnumerationChain(t *testing.T, specs ...TypeSpec) (*Program, []TypeID) 
 // plus one, and a typed fallback would charge a second visit.
 func requireBorrowedDecision(t *testing.T, program *Program, id TypeID, member string) {
 	t.Helper()
-	limits := EvaluationLimits{Work: uint64(len(member)) + 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
-	if _, err := program.ValidateBytes(id, []byte(member), Resolver{}, 0, limits, nil); err != nil {
+	limits := EvaluationLimits{Work: uint64(len(member)) + 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
+	if _, err := program.ValidateBytes(id, []byte(member), Resolver{}, 0, limits, new(Scratch)); err != nil {
 		t.Fatalf("ValidateBytes(%q) with the work of one visit = %v, want it decided from the borrowed bytes", member, err)
 	}
 }
@@ -90,15 +90,11 @@ var enumerationValidators = []struct {
 	validate func(p *Program, id TypeID, input string) error
 }{
 	{name: "string", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-		return err
-	}},
-	{name: "admitted", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.ValidateAdmitted(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := p.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		return err
 	}},
 	{name: "bytes", validate: func(p *Program, id TypeID, input string) error {
-		_, err := p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := p.ValidateBytes(id, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		return err
 	}},
 }
@@ -153,7 +149,7 @@ func TestEnumerationMembershipAcrossSizes(t *testing.T) {
 					values = append(values, fmt.Sprintf("v%04d", i))
 				}
 				values = append(values, values[0])
-				program, ids := testEnumerationChain(t, subject.spec(testStringLiteralSpecs(values)))
+				program, ids := testEnumerationChain(t, subject.spec(testStringLiteralTexts(values)))
 				id := ids[0]
 				if subject.raw {
 					requireBorrowedDecision(t, program, id, values[0])
@@ -244,7 +240,7 @@ func TestEnumerationStringFamilyKeys(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			subject := subjects[test.subject]
-			program, ids := testEnumerationChain(t, subject.spec(testStringLiteralSpecs(test.literals)))
+			program, ids := testEnumerationChain(t, subject.spec(testStringLiteralTexts(test.literals)))
 			if subject.raw {
 				requireBorrowedDecision(t, program, ids[0], test.literals[0])
 			}
@@ -255,9 +251,9 @@ func TestEnumerationStringFamilyKeys(t *testing.T) {
 
 func TestEnumerationMixedKindUnionGroups(t *testing.T) {
 	t.Parallel()
-	nmtokens, _ := builtinTypeID("NMTOKENS")
-	union := func(members ...TypeID) TypeSpec {
-		return TypeSpec{
+	nmtokens, _ := BuiltinTypeByName("NMTOKENS")
+	union := func(members ...TypeID) TypeText {
+		return TypeText{
 			Union: members,
 			Base:  NoType, ListItem: NoType,
 		}
@@ -293,14 +289,14 @@ func TestEnumerationMixedKindUnionGroups(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			restricted := union(test.members...)
-			restricted.Facets.Enumeration = testStringLiteralSpecs(test.literals)
+			restricted.Facets.Enumeration = testStringLiteralTexts(test.literals)
 			program, ids := testEnumerationChain(t, union(test.members...), restricted)
 			requireEnumerationCases(t, program, ids[1], test.cases)
 		})
 	}
 }
 
-func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
+func TestEnumerationChainDiagnosticListsTheNearestEnumeration(t *testing.T) {
 	t.Parallel()
 	names := func(indexes ...int) []string {
 		values := make([]string, len(indexes))
@@ -328,9 +324,9 @@ func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
 	b := names(span(3, 12)...)
 	c := names(span(12, 4)...)
 	program, ids := testEnumerationChain(t,
-		testPreservedStringEnumeration(testStringLiteralSpecs(a)),
-		testPreservedStringEnumeration(testStringLiteralSpecs(b)),
-		testPreservedStringEnumeration(testStringLiteralSpecs(c)),
+		testPreservedStringEnumeration(testStringLiteralTexts(a)),
+		testPreservedStringEnumeration(testStringLiteralTexts(b)),
+		testPreservedStringEnumeration(testStringLiteralTexts(c)),
 	)
 	for _, id := range ids {
 		requireBorrowedDecision(t, program, id, "x04")
@@ -340,9 +336,9 @@ func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
 		requireEnumerationMatch(t, program, leaf, input)
 	}
 	for _, test := range []struct{ input, want string }{
-		{"x01", `value "x01" is not one of ["x03", "x04", "x05", "x06", "x07", "x08", "x09", "x10", ...]`},
+		{"x01", `value "x01" is not one of ["x12", "x11", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
 		{"x03", `value "x03" is not one of ["x12", "x11", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
-		{"x13", `value "x13" is not one of ["x11", "x12", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
+		{"x13", `value "x13" is not one of ["x12", "x11", "x10", "x09", "x08", "x07", "x06", "x05", ...]`},
 	} {
 		for _, validator := range enumerationValidators {
 			err := validator.validate(program, leaf, test.input)
@@ -369,11 +365,11 @@ func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Reserve() error = %v", err)
 				}
-				spec := testPreservedStringEnumeration(testStringLiteralSpecs(literals))
+				spec := testPreservedStringEnumeration(testStringLiteralTexts(literals))
 				if base != NoType {
 					spec.Base = base
 				}
-				if err := builder.Complete(id, spec); err != nil {
+				if err := CompleteText(builder, id, spec); err != nil {
 					t.Fatal(err)
 				}
 				base = id
@@ -382,9 +378,9 @@ func TestEnumerationChainGroupsEachEnforced(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			spec := testPreservedStringEnumeration(testStringLiteralSpecs(test.literals))
+			spec := testPreservedStringEnumeration(testStringLiteralTexts(test.literals))
 			spec.Base = base
-			if err := builder.Complete(id, spec); (err == nil) != test.valid {
+			if err := CompleteText(builder, id, spec); (err == nil) != test.valid {
 				t.Fatalf("%s: Complete() error = %v, valid = %t", test.name, err, test.valid)
 			}
 		}

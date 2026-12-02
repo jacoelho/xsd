@@ -2,16 +2,13 @@ package value
 
 import "slices"
 
-// TypeView is completed construction metadata for schema callers. Slices in a
-// returned view are caller-owned copies; the program owns the type records.
+// TypeView is completed construction metadata for schema callers. A list's
+// item and a union's members are read through ConstructorUses.
 type TypeView struct {
-	Union          []TypeID
 	Base           TypeID
-	ListItem       TypeID
 	Variety        Variety
 	Primitive      PrimitiveKind
 	Whitespace     WhitespaceMode
-	Builtin        BuiltinKind
 	HasEnumeration bool
 }
 
@@ -36,15 +33,17 @@ type InputRequirements struct {
 	// canonical value, so after validation callers may compare raw text with a
 	// canonical constraint. Facets may still reject values.
 	LexicalCanonical bool
+	// BorrowedText reports that ValidateBytes reads a value of the type from
+	// the borrowed bytes when no projection is requested. It validates a value
+	// of any other type from a copy, so a caller that holds an owned spelling
+	// gives that to Validate instead.
+	BorrowedText bool
 }
 
 // InputRequirements returns the scalar value-admission requirements for a
 // sealed program type, and false for a type the seal did not keep. The
 // returned value contains no program-owned storage.
 func (p *Program) InputRequirements(id TypeID) (InputRequirements, bool) {
-	if p == nil || !p.sealed {
-		return InputRequirements{}, false
-	}
 	t, ok := p.typeDef(id)
 	if !ok || t.variety == varietyDiscarded {
 		return InputRequirements{}, false
@@ -52,20 +51,19 @@ func (p *Program) InputRequirements(id TypeID) (InputRequirements, bool) {
 	return t.inputs, true
 }
 
-// InputRequirements returns the scalar requirements for an available builder
-// type, including provisional metadata during resolver callbacks.
+// InputRequirements returns the scalar requirements of a completed builder
+// type.
 func (b *Builder) InputRequirements(id TypeID) (InputRequirements, bool) {
-	if b == nil || b.program == nil || b.program.sealed {
-		return InputRequirements{}, false
-	}
-	t, ok := b.program.typeDef(id)
+	t, ok := b.completedTypeDef(id)
 	if !ok {
 		return InputRequirements{}, false
 	}
-	return inputRequirements(t), true
+	return t.inputs, true
 }
 
-func inputRequirements(t *typeDef) InputRequirements {
+// inputRequirements returns the requirements of t. borrowedText is whether
+// evalBytes decides a value of t without the typed evaluator.
+func inputRequirements(t *typeDef, borrowedText bool) InputRequirements {
 	lexicalCanonical := t.variety == Atomic &&
 		t.primitive == PrimitiveString &&
 		t.whitespace == WhitespacePreserve &&
@@ -76,16 +74,39 @@ func inputRequirements(t *typeDef) InputRequirements {
 		CarriesID:           t.carriers&carriesID != 0,
 		LexicalCanonical:    lexicalCanonical,
 		UnconstrainedString: lexicalCanonical && t.facets.present == 0,
+		BorrowedText:        borrowedText,
 	}
 }
 
-// TypeView returns metadata for an available incremental type, including
-// provisional metadata during resolver callbacks.
-func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
-	if b == nil || b.program == nil || b.program.sealed {
-		return TypeView{}, false
+// scansBorrowedText reports whether evalBytes decides a value of t, an atomic
+// or list type, without the typed evaluator.
+func scansBorrowedText(t *typeDef) bool {
+	return t.facets.raw != rawPlanNone
+}
+
+// probesBorrowedText reports whether evalUnionBytes tries the members of
+// union t on borrowed text. A union that projects identity or carries a
+// facet goes to the typed evaluator, which keeps the selected member's value.
+func probesBorrowedText(t *typeDef) bool {
+	return t.carriers == 0 && t.facets.present == 0
+}
+
+// readsBorrowedText reports whether evalBytes decides a value of t, the type
+// being completed, without the typed evaluator. evalUnionBytes leaves a value
+// to the typed evaluator as soon as a member it tries does, and it tries the
+// first member for every value. That member is committed, so its answer is
+// stored.
+func (p *Program) readsBorrowedText(t *typeDef) bool {
+	if t.variety != Union {
+		return scansBorrowedText(t)
 	}
-	t, ok := b.program.typeDef(id)
+	first, ok := p.typeDef(t.union[0])
+	return ok && probesBorrowedText(t) && first.inputs.BorrowedText
+}
+
+// TypeView returns the metadata of a completed builder type.
+func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
+	t, ok := b.completedTypeDef(id)
 	if !ok {
 		return TypeView{}, false
 	}
@@ -93,11 +114,8 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 		Variety:        t.variety,
 		Primitive:      t.primitive,
 		Whitespace:     t.whitespace,
-		Builtin:        t.builtin,
 		Base:           t.base,
-		ListItem:       t.listItem,
-		Union:          append([]TypeID(nil), t.union...),
-		HasEnumeration: len(t.facets.enumGroups) != 0,
+		HasEnumeration: t.facets.enumeration != nil,
 	}
 	return view, true
 }
@@ -110,7 +128,7 @@ func (b *Builder) NotationWithoutEnumeration(id TypeID) (bare, ok bool) {
 	if !ok {
 		return false, false
 	}
-	return t.variety == Atomic && t.primitive == PrimitiveNotation && len(t.facets.enumGroups) == 0, true
+	return t.variety == Atomic && t.primitive == PrimitiveNotation && t.facets.enumeration == nil, true
 }
 
 // UnionHasFacets reports whether a completed union has effective constraints.
@@ -180,15 +198,11 @@ func (b *Builder) ConstructorUses(id TypeID) (ConstructorUses, bool) {
 	}
 }
 
+// completedTypeDef returns the definition of a builtin or committed type of
+// an unsealed builder.
 func (b *Builder) completedTypeDef(id TypeID) (*typeDef, bool) {
-	if b == nil || b.program == nil || b.program.sealed {
+	if !b.mutable() {
 		return nil, false
-	}
-	if id >= BuiltinTypeCount {
-		i, ok := userTypeIndex(id, len(b.program.complete))
-		if !ok || b.program.complete[i] != completionCommitted {
-			return nil, false
-		}
 	}
 	return b.program.typeDef(id)
 }
@@ -199,10 +213,6 @@ func (b *Builder) completedTypeDef(id TypeID) (*typeDef, bool) {
 func (p *Program) typeNeedsQName(t *typeDef) bool {
 	if t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation {
 		return true
-	}
-	// A depth limit of one evaluates no list item or union member.
-	if p.maxDepth <= 1 {
-		return false
 	}
 	switch t.variety { //nolint:exhaustive // an atomic type has no members, and Complete admits no other variety.
 	case List:

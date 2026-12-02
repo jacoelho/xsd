@@ -15,14 +15,14 @@ func checkComplexTypeFinalAllows(final DerivationMask, derivation derivationKind
 	if derivation == derivationKindExtension {
 		message = "base complex type final blocks extension"
 	}
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, message, nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaReference, message, nil)
 }
 
 // checkSimpleBaseComplexExtensionFinalAllows maps runtime final-mask rejection
 // for complex types extending a simple-type base into a schema diagnostic.
 func checkSimpleBaseComplexExtensionFinalAllows(final DerivationMask) error {
 	if err := validateSimpleBaseComplexExtensionFinalAllows(final); err != nil {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "base simple type final blocks extension", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaReference, "base simple type final blocks extension", nil)
 	}
 	return nil
 }
@@ -31,7 +31,7 @@ func checkSimpleBaseComplexExtensionFinalAllows(final DerivationMask) error {
 // simple-content complex base.
 func checkComplexContentRestrictionBase(base complexTypeMetadata) error {
 	if base.SimpleContent() {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "complexContent restriction base cannot have simple content", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent restriction base cannot have simple content", nil)
 	}
 	return nil
 }
@@ -40,7 +40,7 @@ func checkComplexContentRestrictionBase(base complexTypeMetadata) error {
 // xs:simpleType base.
 func checkSimpleContentSimpleBase(kind derivationKind) error {
 	if kind == derivationKindRestriction {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "simpleContent restriction base must be complex type", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "simpleContent restriction base must be complex type", nil)
 	}
 	return nil
 }
@@ -48,7 +48,7 @@ func checkSimpleContentSimpleBase(kind derivationKind) error {
 // simpleContentComplexBaseMissingError reports a missing complex base during
 // xs:simpleContent base resolution.
 func simpleContentComplexBaseMissingError() error {
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "simpleContent base must be simple or simple-content complex type", nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaReference, "simpleContent base must be simple or simple-content complex type", nil)
 }
 
 // checkSimpleContentDerivationBase maps runtime base admissibility into the
@@ -63,7 +63,7 @@ func checkSimpleContentDerivationBase(
 		return contentRestrictionCompileError(err)
 	}
 	if !allowed {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "simpleContent base must have simple content", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "simpleContent base must have simple content", nil)
 	}
 	return nil
 }
@@ -72,7 +72,7 @@ func checkSimpleContentDerivationBase(
 // restriction of mixed content when no explicit simpleType is supplied.
 func checkSimpleContentRestrictionTextTypePresent(textType SimpleTypeID) error {
 	if textType == NoSimpleType {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "simpleContent restriction of mixed content requires simpleType", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "simpleContent restriction of mixed content requires simpleType", nil)
 	}
 	return nil
 }

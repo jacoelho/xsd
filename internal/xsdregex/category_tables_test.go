@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 	"unicode"
+
+	"github.com/jacoelho/xsd/internal/lex"
 )
 
 var updateCategoryTables = flag.Bool("update-category-tables", false, "rewrite category_tables.go from the toolchain's Unicode tables")
@@ -52,7 +54,7 @@ func generateCategoryTables() ([]byte, error) {
 		tables[category] = extend(tables[category], r)
 		class := category[:1]
 		tables[class] = extend(tables[class], r)
-		if isXMLChar(r) && class != "P" && class != "Z" && class != "C" {
+		if lex.IsXMLChar(r) && class != "P" && class != "Z" && class != "C" {
 			word = extend(word, r)
 		}
 	}

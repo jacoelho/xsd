@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestPublishSchemaRejectsRawCorruptionWithoutMutation(t *testing.T) {
-	badName := QName{Local: 1}
+	badName := QName{local: 1}
 	build := schemaBuild{
 		GlobalElements: map[QName]ElementID{badName: 0},
 		Elements:       []elementDecl{{Name: badName}},
@@ -119,7 +119,7 @@ func newEmptyComplexTypePublicationCompiler(t *testing.T, document string) (*com
 	if !ok {
 		t.Fatal("root element not registered")
 	}
-	typ, ok := c.rt.Elements[rootID].Type.Complex()
+	typ, ok := c.rt.Elements[rootID].Type.complexID()
 	if !ok {
 		t.Fatal("root element does not use a complex type")
 	}
@@ -139,7 +139,7 @@ func TestPublishedSchemaExcludesCompilerSources(t *testing.T) {
   </xs:simpleType>
   <xs:element name="root" type="QNameEnum"/>
 </xs:schema>`
-	published, err := compileSources(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(document))})
+	published, err := Compile(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(document))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -151,7 +151,7 @@ func TestPublishedSchemaExcludesCompilerSources(t *testing.T) {
 var (
 	schemaPackagePath = reflect.TypeFor[Schema]().PkgPath()
 	sourcePackagePath = reflect.TypeFor[source.Source]().PkgPath()
-	valuePackagePath  = reflect.TypeFor[valuepkg.TypeSpec]().PkgPath()
+	valuePackagePath  = reflect.TypeFor[value.TypeSpec]().PkgPath()
 )
 
 type publishedSchemaVisit struct {
@@ -171,69 +171,69 @@ func auditPublishedSchemaOwnership(schema *Schema) error {
 	return auditPublishedSchemaValue(reflect.ValueOf(schema), "Schema", make(map[publishedSchemaVisit]bool))
 }
 
-func auditPublishedSchemaValue(value reflect.Value, path string, seen map[publishedSchemaVisit]bool) error {
-	if !value.IsValid() {
+func auditPublishedSchemaValue(v reflect.Value, path string, seen map[publishedSchemaVisit]bool) error {
+	if !v.IsValid() {
 		return nil
 	}
-	forbidden := forbiddenPublishedSchemaType(value.Type())
+	forbidden := forbiddenPublishedSchemaType(v.Type())
 
-	switch value.Kind() {
+	switch v.Kind() {
 	case reflect.Invalid, reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr, reflect.Float32, reflect.Float64, reflect.Complex64, reflect.Complex128, reflect.String:
 	case reflect.Chan, reflect.UnsafePointer:
-		return fmt.Errorf("published schema retains opaque mutable state %s at %s", value.Type(), path)
+		return fmt.Errorf("published schema retains opaque mutable state %s at %s", v.Type(), path)
 	case reflect.Interface:
-		if value.IsNil() {
+		if v.IsNil() {
 			return nil
 		}
-		if err := auditPublishedSchemaValue(value.Elem(), path, seen); err != nil {
+		if err := auditPublishedSchemaValue(v.Elem(), path, seen); err != nil {
 			return err
 		}
 	case reflect.Pointer:
-		if value.IsNil() {
+		if v.IsNil() {
 			return nil
 		}
-		visit := publishedSchemaVisit{typ: value.Type(), ptr: value.Pointer()}
+		visit := publishedSchemaVisit{typ: v.Type(), ptr: v.Pointer()}
 		if seen[visit] {
 			return nil
 		}
 		seen[visit] = true
-		if err := auditPublishedSchemaValue(value.Elem(), path, seen); err != nil {
+		if err := auditPublishedSchemaValue(v.Elem(), path, seen); err != nil {
 			return err
 		}
 	case reflect.Func:
-		if !value.IsNil() {
-			return fmt.Errorf("published schema retains callback %s at %s", value.Type(), path)
+		if !v.IsNil() {
+			return fmt.Errorf("published schema retains callback %s at %s", v.Type(), path)
 		}
 	case reflect.Struct:
-		for i := range value.NumField() {
-			field := value.Type().Field(i)
-			if err := auditPublishedSchemaValue(value.Field(i), path+"."+field.Name, seen); err != nil {
+		for i := range v.NumField() {
+			field := v.Type().Field(i)
+			if err := auditPublishedSchemaValue(v.Field(i), path+"."+field.Name, seen); err != nil {
 				return err
 			}
 		}
 	case reflect.Array, reflect.Slice:
-		if value.Kind() == reflect.Slice {
-			if value.IsNil() {
+		if v.Kind() == reflect.Slice {
+			if v.IsNil() {
 				return nil
 			}
-			if ptr := value.Pointer(); ptr != 0 {
-				visit := publishedSchemaVisit{typ: value.Type(), ptr: ptr}
+			if ptr := v.Pointer(); ptr != 0 {
+				visit := publishedSchemaVisit{typ: v.Type(), ptr: ptr}
 				if seen[visit] {
 					return nil
 				}
 				seen[visit] = true
 			}
 		}
-		for i := range value.Len() {
-			if err := auditPublishedSchemaValue(value.Index(i), fmt.Sprintf("%s[%d]", path, i), seen); err != nil {
+		for i := range v.Len() {
+			if err := auditPublishedSchemaValue(v.Index(i), fmt.Sprintf("%s[%d]", path, i), seen); err != nil {
 				return err
 			}
 		}
 	case reflect.Map:
-		if value.IsNil() {
+		if v.IsNil() {
 			return nil
 		}
-		iter := value.MapRange()
+		iter := v.MapRange()
 		for iter.Next() {
 			if err := auditPublishedSchemaValue(iter.Key(), path+".key", seen); err != nil {
 				return err
@@ -244,7 +244,7 @@ func auditPublishedSchemaValue(value reflect.Value, path string, seen map[publis
 		}
 	}
 	if forbidden {
-		return fmt.Errorf("published schema retains construction type %s at %s", value.Type(), path)
+		return fmt.Errorf("published schema retains construction type %s at %s", v.Type(), path)
 	}
 	return nil
 }
@@ -258,7 +258,7 @@ func forbiddenPublishedSchemaType(typ reflect.Type) bool {
 	}
 	if typ.PkgPath() == valuePackagePath {
 		switch typ.Name() {
-		case "BoundFacet", "Builder", "FacetSpec", "LiteralSpec", "Resolver", "TypeSpec":
+		case "BoundLiteral", "Builder", "EnumerationLiteral", "FacetSpec", "Resolver", "TypeSpec":
 			return true
 		}
 	}

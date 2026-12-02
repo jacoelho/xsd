@@ -90,7 +90,7 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 	names := newNameReadView(&build.Names)
 	buildName := func(id ElementID) ExpandedName {
 		q := build.Elements[id].Name
-		return ExpandedName{Namespace: names.Namespace(q.Namespace), Local: build.Names.locals[q.Local]}
+		return ExpandedName{Namespace: names.Namespace(q.namespace), Local: build.Names.locals[q.local]}
 	}
 	if head := build.GlobalElements[mustBuildQName(t, build, "head")]; head == 0 || build.ReachableElements[0] {
 		t.Fatalf("fixture: global head has build ID %d after a reached declaration, want unreached declarations first", head)
@@ -108,7 +108,7 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 	wantMembers := make(map[QName][]ExpandedName, len(build.GlobalElements))
 	for q, id := range build.GlobalElements {
 		wantGlobals[q] = buildName(id)
-		build.Substitutions.forEachEntryByName(id, func(entry substitutionEntry) bool {
+		build.Substitutions.forEachEntryByName(id, func(entry rawSubstitutionEntry) bool {
 			wantMembers[q] = append(wantMembers[q], buildName(entry.member))
 			return true
 		})
@@ -141,7 +141,7 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 			t.Errorf("published global %v names %v", wantGlobals[q], got)
 		}
 		var members []ExpandedName
-		schema.program.Substitutions.forEachEntryByName(id, func(entry substitutionEntry) bool {
+		schema.program.Substitutions.forEachEntryByName(id, func(entry rawSubstitutionEntry) bool {
 			members = append(members, publishedName(entry.member))
 			return true
 		})
@@ -348,7 +348,7 @@ func TestPublishedElementMapsRejectAGlobalWithoutPublishedID(t *testing.T) {
 	build := &schemaBuild{
 		Elements:          make([]elementDecl, 2),
 		ReachableElements: []bool{false, true},
-		GlobalElements:    map[QName]ElementID{{Local: 1}: 0},
+		GlobalElements:    map[QName]ElementID{{local: 1}: 0},
 	}
 	elements, err := newPublishedElements(build.ReachableElements, len(build.Elements))
 	if err != nil {

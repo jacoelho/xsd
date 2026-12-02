@@ -42,7 +42,10 @@ type nfaCompiler struct {
 	states   []instruction
 	counters []counter
 	regions  []counterRegion
-	limit    uint64
+	// limit is the state bound the caller admitted the repeat plan under. The
+	// plan counts at least the states compiled here, so a machine that reaches
+	// limit is a defect of the plan, not a property of the pattern.
+	limit uint64
 }
 
 type compiledNFA struct {
@@ -343,7 +346,7 @@ func (c *nfaCompiler) compileRoot(root *node) (int, error) {
 
 func (c *nfaCompiler) emit(instruction instruction) (int, error) {
 	if uint64(len(c.states)) >= c.limit {
-		return -1, &patternError{Kind: errorLimit, Offset: -1, What: stateLimitError}
+		return -1, &patternError{Kind: errorInternal, Offset: -1, What: "NFA has more states than its repeat plan admitted"}
 	}
 	pc := len(c.states)
 	c.states = append(c.states, instruction)
@@ -476,8 +479,9 @@ func (c *nfaCompiler) compileRequired(child *node, minimum uint64) (fragment, er
 	if err != nil {
 		return fragment{}, err
 	}
-	// Repeat bounds are uint64 so an oversized bound fails through c.emit rather
-	// than being truncated before the state limit is applied.
+	// Repeat bounds are uint64 so the repeat plan counts an oversized bound in
+	// full and its admission rejects the pattern, where a truncated bound
+	// would compile.
 	for count := uint64(1); count < minimum; count++ {
 		next, err := c.compile(child)
 		if err != nil {

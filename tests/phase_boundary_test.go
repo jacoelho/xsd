@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,28 +14,6 @@ import (
 	"strings"
 	"testing"
 )
-
-func TestInternalImplementationPackagesExist(t *testing.T) {
-	root := repoRoot(t)
-	for _, dir := range []string{
-		"internal/schema",
-		"internal/format",
-		"internal/value",
-		"internal/source",
-		"internal/xmlstream",
-		"internal/validate",
-		"internal/xsdregex",
-		"xsderrors",
-	} {
-		info, err := os.Stat(filepath.Join(root, dir))
-		if err != nil {
-			t.Fatalf("missing package directory %s: %v", dir, err)
-		}
-		if !info.IsDir() {
-			t.Fatalf("%s is not a package directory", dir)
-		}
-	}
-}
 
 func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 	t.Parallel()
@@ -60,7 +39,7 @@ func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 	if compilePkg == nil {
 		t.Fatal("root facade does not import internal/schema")
 	}
-	expected := compilePkg.Scope().Lookup("CompileMappedSources")
+	expected := compilePkg.Scope().Lookup("Compile")
 	var compileCallables []types.Object
 	for _, object := range info.Uses {
 		owner := object.Pkg()
@@ -73,7 +52,7 @@ func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 		t.Fatalf("root facade uses internal/schema callables %d times, want exactly one", len(compileCallables))
 	}
 	if compileCallables[0] != expected {
-		t.Fatalf("sole internal/schema callable targets %s, want CompileMappedSources", compileCallables[0].Name())
+		t.Fatalf("sole internal/schema callable targets %s, want Compile", compileCallables[0].Name())
 	}
 	directCalls := 0
 	for _, file := range rootFiles {
@@ -86,7 +65,7 @@ func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 		})
 	}
 	if directCalls != 1 {
-		t.Fatalf("root facade directly calls schema.CompileMappedSources %d times, want exactly one", directCalls)
+		t.Fatalf("root facade directly calls schema.Compile %d times, want exactly one", directCalls)
 	}
 }
 
@@ -94,33 +73,6 @@ func TestValidationFacadeOwnsSessionConstruction(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
 	fset := token.NewFileSet()
-	internal := make([]*ast.File, 0)
-	for _, file := range productionGoFiles(t, filepath.Join(root, "internal/validate")) {
-		parsed, err := parser.ParseFile(fset, file, nil, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", file, err)
-		}
-		internal = append(internal, parsed)
-	}
-	if !slices.ContainsFunc(internal, func(file *ast.File) bool { return declaresFunction(file, "NewSessionPool") }) {
-		t.Fatal("internal validation facade does not declare NewSessionPool")
-	}
-	for _, name := range []string{"NewSession", "Validate"} {
-		if !slices.ContainsFunc(internal, func(file *ast.File) bool {
-			return declaresMethod(file, "SessionPool", name)
-		}) {
-			t.Fatalf("internal validation facade does not declare SessionPool.%s", name)
-		}
-	}
-	for _, file := range internal {
-		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if ok && fn.Name.Name == "Init" && receiverTypeName(fn) == "Session" {
-				t.Fatal("validation Session exposes two-phase Init lifecycle")
-			}
-		}
-	}
-
 	var publicFiles []*ast.File
 	var public *ast.File
 	for _, path := range productionRootFiles(t, root) {
@@ -148,6 +100,10 @@ func TestValidationFacadeOwnsSessionConstruction(t *testing.T) {
 	if validatePkg == nil {
 		t.Fatal("public validation facade does not import internal/validate")
 	}
+	wantUsed := []string{"NewSessionPool", "Session.Validate", "SessionPool.NewSession", "SessionPool.Validate"}
+	if used := usedFuncs(info, validatePkg); !slices.Equal(used, wantUsed) {
+		t.Fatalf("root facade uses the internal/validate functions %q, want %q: a session validates as soon as SessionPool.NewSession returns it", used, wantUsed)
+	}
 	sessionPoolType := validatePkg.Scope().Lookup("SessionPool")
 	if sessionPoolType == nil {
 		t.Fatal("validation facade does not expose SessionPool")
@@ -166,6 +122,30 @@ func TestValidationFacadeOwnsSessionConstruction(t *testing.T) {
 	if newSession == nil || !callsObject(info, newSession.Body, newSessionCall.Obj()) {
 		t.Fatal("Engine.NewSession does not call internal/validate.SessionPool.NewSession")
 	}
+}
+
+// usedFuncs returns the functions and methods of pkg that info records a use
+// of, each once and sorted, a method qualified by its receiver type.
+func usedFuncs(info *types.Info, pkg *types.Package) []string {
+	used := map[string]bool{}
+	for _, object := range info.Uses {
+		fn, ok := object.(*types.Func)
+		if !ok || fn.Pkg() != pkg {
+			continue
+		}
+		name := fn.Name()
+		if recv := fn.Signature().Recv(); recv != nil {
+			typ := recv.Type()
+			if pointer, ok := typ.(*types.Pointer); ok {
+				typ = pointer.Elem()
+			}
+			if named, ok := typ.(*types.Named); ok {
+				name = named.Obj().Name() + "." + name
+			}
+		}
+		used[name] = true
+	}
+	return slices.Sorted(maps.Keys(used))
 }
 
 func importedPackage(pkg *types.Package, path string) *types.Package {
@@ -220,7 +200,7 @@ func calledObject(info *types.Info, call *ast.CallExpr) types.Object {
 	}
 }
 
-func TestRootRuntimeImportIsConfinedToEngineAndSession(t *testing.T) {
+func TestOnlyCompileImportsSchemaInTheFacade(t *testing.T) {
 	root := repoRoot(t)
 	fset := token.NewFileSet()
 	for _, file := range productionRootFiles(t, root) {
@@ -229,79 +209,311 @@ func TestRootRuntimeImportIsConfinedToEngineAndSession(t *testing.T) {
 			t.Fatalf("parse %s: %v", file, err)
 		}
 		base := filepath.Base(file)
-		if importsPath(parsed, "github.com/jacoelho/xsd/internal/schema") && base != "compile.go" && base != "session.go" {
+		if importsPath(parsed, "github.com/jacoelho/xsd/internal/schema") && base != "compile.go" {
 			t.Fatalf("%s imports internal/schema implementation", file)
 		}
 	}
 }
 
-func TestRootDoesNotExposeOldPublicAPIs(t *testing.T) {
-	root := repoRoot(t)
-	forbidden := []string{
-		"Error",
-		"ErrSchemaNotFound",
-		"Errors",
-		"FormatOptions",
-		"FormatXML",
-		"IsUnsupported",
-		"XMLFormatError",
+// rootPublicAPI is the documented root package surface, which this list owns:
+// its package-level names and the methods, promoted ones included, of its
+// types. Diagnostics belong to
+// xsderrors and formatting to internal/format (ARCHITECTURE.md, Public
+// Packages).
+var rootPublicAPI = []string{
+	"Bytes",
+	"Compile",
+	"CompileOptions",
+	"CompileWithOptions",
+	"Engine",
+	"Engine.NewSession",
+	"Engine.Validate",
+	"Engine.ValidateWithOptions",
+	"File",
+	"Open",
+	"Resolver",
+	"Resolver.ResolveSchema",
+	"ResolverFunc",
+	"ResolverFunc.ResolveSchema",
+	"SchemaSource",
+	"SchemaSource.WithResolver",
+	"Session",
+	"Session.Validate",
+	"ValidateOptions",
+}
+
+func TestRootExportsOnlyTheDocumentedAPI(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	root := checkRootPackage(t, fset, importer.ForCompiler(fset, "source", nil), "")
+	if violations := rootSurfaceViolations(root, rootPublicAPI); len(violations) != 0 {
+		t.Fatalf("root surface violations:\n%s", strings.Join(violations, "\n"))
+	}
+}
+
+func TestRootSurfaceRuleRejectsDiagnosticAndInternalExports(t *testing.T) {
+	t.Parallel()
+	const (
+		xsderrorsImport = "import \"github.com/jacoelho/xsd/xsderrors\"\n\n"
+		validateImport  = "import \"github.com/jacoelho/xsd/internal/validate\"\n\n"
+	)
+	tests := []struct {
+		name       string
+		decl       string
+		documented []string
+		want       []string
+	}{
+		{
+			name: "alias of xsderrors.Error",
+			decl: xsderrorsImport + "type Diagnostic = xsderrors.Error\n",
+			want: []string{
+				"Diagnostic is not documented root API",
+				"Diagnostic exposes github.com/jacoelho/xsd/xsderrors.Error",
+			},
+		},
+		{
+			name:       "documented name aliasing xsderrors.Error",
+			decl:       xsderrorsImport + "type Diagnostic = xsderrors.Error\n",
+			documented: []string{"Diagnostic"},
+			want:       []string{"Diagnostic exposes github.com/jacoelho/xsd/xsderrors.Error"},
+		},
+		{
+			name:       "documented type defined as xsderrors.Errors",
+			decl:       xsderrorsImport + "type Diagnostics xsderrors.Errors\n",
+			documented: []string{"Diagnostics"},
+			want:       []string{"Diagnostics exposes github.com/jacoelho/xsd/xsderrors.Errors"},
+		},
+		{
+			name: "function returning xsderrors.Code",
+			decl: xsderrorsImport + "func Code(error) xsderrors.Code { return \"\" }\n",
+			want: []string{
+				"Code is not documented root API",
+				"Code exposes github.com/jacoelho/xsd/xsderrors.Code",
+			},
+		},
+		{
+			name: "re-exported xsderrors value",
+			decl: xsderrorsImport + "var ErrSchemaNotFound = xsderrors.ErrSchemaNotFound\n",
+			want: []string{"ErrSchemaNotFound is not documented root API"},
+		},
+		{
+			name:       "documented method returning an internal type",
+			decl:       validateImport + "func (Engine) Limits() validate.Options { return validate.Options{} }\n",
+			documented: []string{"Engine.Limits"},
+			want:       []string{"Engine.Limits exposes github.com/jacoelho/xsd/internal/validate.Options"},
+		},
+		{
+			name:       "documented struct with an exported internal field",
+			decl:       validateImport + "type Limits struct{ Validate *validate.Options }\n",
+			documented: []string{"Limits"},
+			want:       []string{"Limits exposes github.com/jacoelho/xsd/internal/validate.Options"},
+		},
+		{
+			name:       "unexported internal field",
+			decl:       validateImport + "type Limits struct{ validate validate.Options }\n",
+			documented: []string{"Limits"},
+		},
+		{
+			name:       "method promoted from an embedded unexported struct",
+			decl:       validateImport + "type inner struct{}\n\nfunc (inner) Leak() validate.Options { return validate.Options{} }\n\ntype Wrapper struct{ inner }\n",
+			documented: []string{"Wrapper"},
+			want: []string{
+				"Wrapper.Leak is not documented root API",
+				"Wrapper.Leak exposes github.com/jacoelho/xsd/internal/validate.Options",
+			},
+		},
+		{
+			name:       "method promoted from an embedded unexported interface",
+			decl:       validateImport + "type inner interface{ Leak() validate.Options }\n\ntype Wrapper interface{ inner }\n",
+			documented: []string{"Wrapper"},
+			want: []string{
+				"Wrapper exposes github.com/jacoelho/xsd/internal/validate.Options",
+				"Wrapper.Leak is not documented root API",
+				"Wrapper.Leak exposes github.com/jacoelho/xsd/internal/validate.Options",
+			},
+		},
+		{
+			name:       "field promoted from an embedded unexported struct",
+			decl:       validateImport + "type inner struct{ Validate validate.Options }\n\ntype Wrapper struct{ *inner }\n",
+			documented: []string{"Wrapper"},
+			want:       []string{"Wrapper exposes github.com/jacoelho/xsd/internal/validate.Options"},
+		},
 	}
 	fset := token.NewFileSet()
-	for _, file := range productionRootFiles(t, root) {
-		parsed, err := parser.ParseFile(fset, file, nil, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", file, err)
+	imports := importer.ForCompiler(fset, "source", nil)
+	for _, test := range tests {
+		root := checkRootPackage(t, fset, imports, "package xsd\n\n"+test.decl)
+		documented := slices.Concat(rootPublicAPI, test.documented)
+		if got := rootSurfaceViolations(root, documented); !slices.Equal(got, test.want) {
+			t.Errorf("%s: violations = %q, want %q", test.name, got, test.want)
 		}
-		for _, decl := range parsed.Decls {
-			switch decl := decl.(type) {
-			case *ast.FuncDecl:
-				if decl.Recv == nil && slices.Contains(forbidden, decl.Name.Name) {
-					t.Fatalf("%s exposes forbidden function %s", file, decl.Name.Name)
+	}
+}
+
+// rootPackage is the type-checked root package with the type each of its
+// defined types is declared from, which go/types keeps only as the underlying
+// type.
+type rootPackage struct {
+	pkg      *types.Package
+	declared map[*types.TypeName]types.Type
+}
+
+// checkRootPackage type-checks the production root files, plus extra as one
+// more file when it is not empty.
+func checkRootPackage(t *testing.T, fset *token.FileSet, imports types.Importer, extra string) rootPackage {
+	t.Helper()
+	var files []*ast.File
+	for _, path := range productionRootFiles(t, repoRoot(t)) {
+		parsed, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		files = append(files, parsed)
+	}
+	if extra != "" {
+		parsed, err := parser.ParseFile(fset, "extra.go", extra, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatalf("parse extra root file: %v", err)
+		}
+		files = append(files, parsed)
+	}
+	info := &types.Info{
+		Defs:  make(map[*ast.Ident]types.Object),
+		Types: make(map[ast.Expr]types.TypeAndValue),
+	}
+	conf := types.Config{Importer: imports}
+	pkg, err := conf.Check("github.com/jacoelho/xsd", fset, files, info)
+	if err != nil {
+		t.Fatalf("type-check root package: %v", err)
+	}
+	declared := make(map[*types.TypeName]types.Type)
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				typeSpec, isTypeSpec := spec.(*ast.TypeSpec)
+				if !isTypeSpec {
+					continue
 				}
-			case *ast.GenDecl:
-				for _, spec := range decl.Specs {
-					switch spec := spec.(type) {
-					case *ast.TypeSpec:
-						if slices.Contains(forbidden, spec.Name.Name) {
-							t.Fatalf("%s exposes forbidden type %s", file, spec.Name.Name)
-						}
-					case *ast.ValueSpec:
-						for _, name := range spec.Names {
-							if slices.Contains(forbidden, name.Name) {
-								t.Fatalf("%s exposes forbidden value %s", file, name.Name)
-							}
-						}
-					}
+				if typeName, ok := info.Defs[typeSpec.Name].(*types.TypeName); ok {
+					declared[typeName] = info.Types[typeSpec.Type].Type
 				}
 			}
 		}
 	}
+	return rootPackage{pkg: pkg, declared: declared}
 }
 
-func TestRemovedPublicPackagesAbsent(t *testing.T) {
-	root := repoRoot(t)
-	for _, dir := range []string{"format", "schema", "xsdruntime"} {
-		path := filepath.Join(root, dir)
-		info, err := os.Stat(path)
-		if err == nil && info.IsDir() {
-			t.Fatalf("removed public package directory %s exists", dir)
+// rootSurfaceViolations reports each exported root name or method, promoted
+// methods included, that documented omits, and each exported declaration
+// whose type reaches a type of xsderrors or of an internal package through its
+// signature, exported or promoted fields, alias target or declared type.
+func rootSurfaceViolations(root rootPackage, documented []string) []string {
+	var violations []string
+	check := func(name string, typ types.Type) {
+		if !slices.Contains(documented, name) {
+			violations = append(violations, name+" is not documented root API")
 		}
-		if err != nil && !os.IsNotExist(err) {
-			t.Fatalf("stat %s: %v", dir, err)
+		for _, foreign := range foreignTypes(root.pkg, typ) {
+			violations = append(violations, name+" exposes "+foreign)
 		}
 	}
+	scope := root.pkg.Scope()
+	for _, name := range scope.Names() {
+		object := scope.Lookup(name)
+		if !object.Exported() {
+			continue
+		}
+		typeName, isType := object.(*types.TypeName)
+		if !isType || typeName.IsAlias() {
+			check(name, object.Type())
+			continue
+		}
+		check(name, root.declared[typeName])
+		named, ok := object.Type().(*types.Named)
+		if !ok {
+			continue
+		}
+		receiver := types.Type(named)
+		if !types.IsInterface(named) {
+			receiver = types.NewPointer(named)
+		}
+		for selection := range types.NewMethodSet(receiver).Methods() {
+			if method := selection.Obj(); method.Exported() {
+				check(name+"."+method.Name(), method.Type())
+			}
+		}
+	}
+	return violations
 }
 
-func TestRetiredImplementationPackagesAbsent(t *testing.T) {
-	root := repoRoot(t)
-	for _, dir := range []string{"internal/compile", "internal/runtime", "internal/stream", "internal/xmlns"} {
-		path := filepath.Join(root, dir)
-		if info, err := os.Stat(path); err == nil && info.IsDir() {
-			t.Fatalf("retired implementation package %s exists", dir)
-		} else if err != nil && !os.IsNotExist(err) {
-			t.Fatalf("stat %s: %v", dir, err)
+// foreignTypes lists the xsderrors and internal named types typ reaches. It
+// stops at root-defined named types, whose own exports are checked by name,
+// and at other packages' named types, which are not diagnostics.
+func foreignTypes(root *types.Package, typ types.Type) []string {
+	var found []string
+	seen := map[types.Type]bool{}
+	var walk func(types.Type)
+	walk = func(typ types.Type) {
+		if seen[typ] {
+			return
+		}
+		seen[typ] = true
+		switch typ := typ.(type) {
+		case *types.Alias:
+			walk(types.Unalias(typ))
+		case *types.Named:
+			owner := typ.Obj().Pkg()
+			if owner == nil || owner == root {
+				return
+			}
+			if owner.Path() == "github.com/jacoelho/xsd/xsderrors" || strings.Contains(owner.Path()+"/", "/internal/") {
+				found = append(found, owner.Path()+"."+typ.Obj().Name())
+			}
+		case *types.Pointer:
+			walk(typ.Elem())
+		case *types.Slice:
+			walk(typ.Elem())
+		case *types.Array:
+			walk(typ.Elem())
+		case *types.Map:
+			walk(typ.Key())
+			walk(typ.Elem())
+		case *types.Chan:
+			walk(typ.Elem())
+		case *types.Signature:
+			for param := range typ.Params().Variables() {
+				walk(param.Type())
+			}
+			for result := range typ.Results().Variables() {
+				walk(result.Type())
+			}
+		case *types.Struct:
+			for field := range typ.Fields() {
+				switch {
+				case field.Exported():
+					walk(field.Type())
+				case field.Embedded():
+					embedded := types.Unalias(field.Type())
+					if pointer, ok := embedded.(*types.Pointer); ok {
+						embedded = pointer.Elem()
+					}
+					walk(embedded.Underlying())
+				}
+			}
+		case *types.Interface:
+			for method := range typ.Methods() {
+				if method.Exported() {
+					walk(method.Type())
+				}
+			}
 		}
 	}
+	walk(typ)
+	return found
 }
 
 func productionRootFiles(t *testing.T, root string) []string {
@@ -335,19 +547,26 @@ func goImportPath(imp *ast.ImportSpec) (string, bool) {
 	return path, err == nil
 }
 
-func productionGoFiles(t *testing.T, dir string) []string {
-	t.Helper()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
+// receiverTypeName returns the name of fn's receiver type, without its pointer
+// and type arguments, and "" for a function.
+func receiverTypeName(fn *ast.FuncDecl) string {
+	if fn.Recv == nil || len(fn.Recv.List) != 1 {
+		return ""
 	}
-	var files []string
-	for _, entry := range entries {
-		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".go" && !strings.HasSuffix(entry.Name(), "_test.go") {
-			files = append(files, filepath.Join(dir, entry.Name()))
-		}
+	recv := fn.Recv.List[0].Type
+	if star, ok := recv.(*ast.StarExpr); ok {
+		recv = star.X
 	}
-	return files
+	switch r := recv.(type) {
+	case *ast.IndexExpr:
+		recv = r.X
+	case *ast.IndexListExpr:
+		recv = r.X
+	}
+	if id, ok := recv.(*ast.Ident); ok {
+		return id.Name
+	}
+	return ""
 }
 
 func engineMethodDeclaration(file *ast.File, name string) *ast.FuncDecl {
@@ -358,39 +577,4 @@ func engineMethodDeclaration(file *ast.File, name string) *ast.FuncDecl {
 		}
 	}
 	return nil
-}
-
-func receiverTypeName(fn *ast.FuncDecl) string {
-	if fn.Recv == nil || len(fn.Recv.List) != 1 {
-		return ""
-	}
-	typ := fn.Recv.List[0].Type
-	if ptr, ok := typ.(*ast.StarExpr); ok {
-		typ = ptr.X
-	}
-	ident, ok := typ.(*ast.Ident)
-	if !ok {
-		return ""
-	}
-	return ident.Name
-}
-
-func declaresFunction(file *ast.File, name string) bool {
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if ok && fn.Recv == nil && fn.Name.Name == name {
-			return true
-		}
-	}
-	return false
-}
-
-func declaresMethod(file *ast.File, receiver, name string) bool {
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if ok && fn.Name.Name == name && receiverTypeName(fn) == receiver {
-			return true
-		}
-	}
-	return false
 }

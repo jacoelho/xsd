@@ -52,9 +52,9 @@ The package graph follows capability ownership:
 | `internal/validate` | Document assessment, recovery, identity state, and reusable sessions |
 | `internal/format` | Repository-internal formatting and its input/output limits |
 | `internal/lex`, `internal/vocab`, `internal/uriref`, `xsderrors` | Shared lexical facts, vocabulary, URI-reference semantics, and structured errors |
-| `internal/valuebench` | Value-program benchmarks over the `internal/value` interface; no production code |
+| `internal/valuebench` | Value-program benchmarks over the `internal/value` and `internal/xsdregex` interfaces, in a package of their own so that they compile only against the interface other packages consume; test files only |
 | `internal/corpus` | Conformance corpus file layout and grammar for tests and tools: inventory shards, observation rows and profile; read through `fs.FS` by `LoadInventory` and `LoadObservations` and formatted by `FormatRows` and `FormatProfile`; imported by no library package |
-| `tests/internal/compilework` | Test-only command that compiles one schema through the root facade and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `tests/content_model_compile_work_test.go`, `tests/attribute_derivation_work_test.go` and `tests/shared_attribute_group_work_test.go`. It is the one internal package that imports the facade: the depguard rule `internal-must-not-import-facade` exempts it by path, and no library package imports it |
+| `internal/schema/internal/compilework` | Test-only command that compiles one schema with `schema.Compile` and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `internal/schema/content_model_compile_work_external_test.go`, `internal/schema/attribute_derivation_work_external_test.go` and `internal/schema/shared_attribute_group_work_external_test.go`. No package imports it, and the module-wide guards read it as test code: it is no library file, and its use of an internal export is a test use |
 | Root `xsd` | Sources, options, engines, and sessions delegated to their owners |
 | CLI, WASM, browser, and local web adapters | Wire translation, product composition, and process lifecycle |
 
@@ -79,7 +79,7 @@ structured errors rather than mutable internal state or log-dependent outcomes.
 | `SchemaSource` and `Resolver` | Exact schema bytes, repeatability, identity, and explicit resolution | Network discovery or instance-directed loading |
 | `CompileOptions` | Source, graph, name, dependency, content-model, substitution, and union work | Cancellation of caller-owned blocking I/O |
 | `ValidateOptions` | Errors, identity state, depth, attributes, text, tokens, input bytes, and per-value work | Schema mutation or dynamic schema loading |
-| `Engine` | Safe concurrent schema reuse and one bounded idle session | Shared active document state |
+| `Engine` | Safe concurrent schema reuse and the bounded idle sessions its `SessionPool` holds | Shared active document state |
 | Reusable `Session` | One owner's bounded scratch reuse | Overlapping calls or cross-session coordination |
 | `xsderrors` | Stable category, code, cause, and source/document location | Policy inferred from message strings or logs |
 | Browser worker generation | Cancellation, timeout, latest-request ownership, and stale-result suppression | Library-level asynchronous execution |
@@ -88,12 +88,12 @@ The principal state machines are deliberately linear or owner-local:
 
 | Owner | States and only legal progress | Failure/cleanup invariant |
 | --- | --- | --- |
-| Compiler | normalize -> load closed graph -> plan/index -> compile/finalize -> seal | No engine before publication; failed sealing does not consume the retryable build |
-| Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most one idle session; concurrent calls never wait; a panic drops the checked-out session; a zero or nil `Engine` fails with `validation.session` after normalization |
-| Validation session | idle -> guarded document -> semantic or syntax-only processing -> reset -> idle | Overlap, and a zero or nil `Session`, fail with `validation.session` before input; every exit clears document references before releasing the guard |
+| Compiler | normalize -> load closed graph -> plan/index -> compile/finalize -> seal | No engine before publication; failed sealing does not consume the build |
+| Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most the idle sessions `SessionPool` holds, each within the session retention policy; concurrent calls never wait; a panic drops the checked-out session, because resetting and publishing it would put a defer on every pooled call, and the next call allocates a session instead; a zero or nil `Engine` fails with `validation.session` after normalization |
+| Validation session | idle -> guarded document -> semantic or syntax-only processing -> reset -> idle | Overlap, and a zero or nil `Session`, fail with `validation.session` before input; every exit, a panic of the caller's reader included, resets the session before releasing the guard. The reset rebuilds document state from literals, so the session validates the next document whatever ended the last one |
 | Element start | reader frame admitted -> parent content advanced, start assessed -> on the XML stack -> identity and attributes assessed | A failure ends the document and nothing is restored: the session is reset before it validates again. Semantic stop keeps the element on the XML stack to finish parsing |
 | Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure |
-| XML stream | reset -> borrowed token -> advance/invalidate -> EOF/error -> detach | Borrowed bytes never survive advance; only token-boundary EOF is success |
+| XML stream | reset -> borrowed token -> advance/invalidate -> EOF/error -> detach | Borrowed bytes never survive advance; only token-boundary EOF is success. A document error from `Reader.Next`, `Reader.Start` or `Reader.MatchEnd` ends the input through one transition: the failed reader answers `Reader.ErrorPos` and `Reader.DiagnosticPos`, holds no token and no namespace binding, and rejects every further token transition as misuse until `Reader.Reset` or `Reader.Detach` |
 | Namespace frame | admitted by `Reader.Start` -> matched end -> popped | The opaque top-frame capability is the sole pop authority; a consumer that rejects an element ends the document instead of removing its frame |
 | Schema publication | mutable build -> validate -> consume/seal | Validation preserves build data; work stays charged; successful consumption is the only commit |
 | Browser client | idle -> loading -> ready -> running -> ready; running -> loading on request timeout; cancel -> loading; loading/ready/running -> failed -> loading on start or validate; any -> disposed | One discriminated state owns the worker, timer, active request, and readiness promise; leaving a state releases them and invalidates the worker generation; the limit catalog survives respawn and failure |
@@ -135,7 +135,7 @@ only the detailed module and flow sections reached by that route.
 | Namespace admission or lookup | `internal/xmlstream` | `internal/xmlstream` | Stream lifetimes, compile/validate/format callers, namespace churn benchmarks |
 | Schema syntax, graph planning, component semantics, or compilation budgets | `internal/schema` | `internal/schema` | `schemaBuild`, conformance corpus, publication, focused compile benchmarks |
 | Published components, complex derivation, wildcards, substitution, or content algorithms | `internal/schema` | `internal/schema` | Both compile and validate callers, publication corruption/alias tests, schema/validation benchmarks |
-| Simple-type derivation, lexical admission, facets, or value equality | `internal/value` | `internal/value` | Schema literal admission, instance validation, datatype corpus, value and public validation benchmarks |
+| Simple-type derivation, lexical admission, facets, or value equality | `internal/value` | `internal/value` | Schema literal admission, instance validation, datatype corpus, value and `internal/validate` benchmarks |
 | Element/attribute/content/XSI/identity behavior, recovery, or reusable-session state | `internal/validate` | `internal/validate` | Schema reads, public validation tests, corpus, race tests, affected allocation benchmarks |
 | Formatting | `internal/format` | `internal/format` | Shared stream/namespace contracts, WASM adapter, writer failure tests |
 | WASM, worker, page, or local-server lifecycle | `cmd/wasmxsd`, `web/js`, `cmd/xsdweb` | The narrowest listed adapter | Tagged response tests, worker generation/timeout tests, browser integration |
@@ -149,11 +149,14 @@ only the detailed module and flow sections reached by that route.
   adapter normalizes nil resolver forms before they reach `internal/source`.
 - `github.com/jacoelho/xsd/xsderrors` owns public diagnostics: structured
   immutable errors, aggregates, the category/code catalog, location decoration,
-  the `Flatten` presentation projection, and conservative `IsConclusiveValidation`
-  classification. The two traversals are separate; their rules are in godoc.
+  the `Flatten` presentation projection, and the conservative
+  `IsConclusiveValidation` and `IsUnsupported` classifiers. The three
+  traversals are separate; their rules are in godoc.
 
-Root `xsd` MUST NOT expose root-level diagnostics or formatting types/functions;
-those belong to `xsderrors` and `internal/format`.
+Root `xsd` MUST NOT expose root-level diagnostics or formatting types/functions,
+or name or alias an `xsderrors` or internal type in an exported declaration;
+those belong to `xsderrors` and `internal/format`. A new root export is a
+deliberate edit of the allowlist in `tests/phase_boundary_test.go`.
 
 ## Internal Packages
 
@@ -175,11 +178,22 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   in-memory source without opening it; it applies no byte limit.
 - Resolver spelling and built-in fallback capability are tracked separately
   (`ReferenceBase`); a valid reference a backend cannot represent is an
-  unavailable optional hint, not an error. The built-in fallback has two
-  outcomes for an admitted reference, an identity or unavailable (the empty
-  string); `net/url` is a projection that narrows what the fallback represents
-  and never rejects. `ReferenceBase.WithXMLBase` fails only when `uriref`
-  breaks its `Resolve` contract, an `internal.invariant`.
+  unavailable optional hint, not an error. A custom resolver is consulted for
+  every admitted reference: when an `xml:base` cannot be composed with the
+  base in scope, its base spelling is empty and the call is still made
+  (`TestResolverIsConsultedWhenXMLBaseCannotBeComposed`). The built-in
+  fallback has two outcomes for an admitted reference, an identity or
+  unavailable (the empty string); `net/url` is a projection that narrows what
+  the fallback represents and never rejects. `ReferenceBase.WithXMLBase` fails
+  only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
+- `Source.ResolveFrom` marks a failure of the custom resolver by its origin
+  (`ResolverFailure`): the error the resolver returned, or its answer of a
+  source without a name. The schema loader reports a marked failure as
+  `schema.read` at the reference with the resolver's error as cause, whatever
+  that error's chain holds, and returns any other failure of resolution as it
+  is, so a resolver that surfaces an earlier xsd diagnostic, an
+  `internal.invariant` included, is never taken for a defect of this module
+  (`TestResolverFailureCarryingAnInternalDiagnosticIsAReadFailure`).
 - An `Input` knows its byte bound, not which option set it: crossing the
   bound sets `ReadResult.LimitExceeded`, and `ReadResult.Err` holds only what
   the source's opener, reader and closer returned. The schema loader, which
@@ -197,19 +211,28 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
 ### `internal/uriref`
 
 `internal/uriref` owns XSD 1.0 URI-reference validity after XLink escaping,
-fragment syntax, and raw-preserving RFC 2396 composition. `Reference.Raw` is the
+fragment syntax, and raw-preserving RFC 2396 composition. `Resolve` composes by
+RFC 2396 section 5.2 with the five repairs of
+[I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs);
+one changes an RFC 2396 Appendix C result, a reference with an empty path
+keeping the base path. `Reference.Raw` is the
 datatype value (`internal/value`) and custom-resolver spelling;
-`Reference.Escaped` serves only `internal/source` built-in fallback. Local
-source names and Unix paths never enter `Reference`; a scheme-bearing source
-name is parsed only as a URI base.
+`Reference.Escaped` is the spelling `internal/source` canonicalizes for source
+identity (`Key`) and for the built-in fallback, so the characters XLink
+escaping encodes decide which source names are one identity
+(`TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling`). Local source names and
+Unix paths never enter `Reference`; a scheme-bearing source name is parsed as
+a URI base and for its key. `HasScheme` is the one reading of the scheme
+grammar: `internal/source` classifies a source name as local or URI with it.
 
 `Check`, which admits anyURI literals for `internal/value` and
 `internal/schema`, accepts exactly the references `Parse` accepts, including
 a bare empty authority
 ([I-051](docs/spec/INTERPRETATIONS.md#i-051--a-bare-empty-authority-is-an-anyuri)).
 Every `Reference` that `WithoutFragment` or `Resolve` returns is one `Parse`
-accepts; `Resolve` fails only with `ErrOpaqueBase`, for a relative path against
-an opaque base (enforced by `FuzzResolveAdmittedFailsOnlyOpaqueBase`).
+accepts; `Resolve` fails only with `ErrOpaqueBase`, for a non-empty relative
+path against an opaque base (enforced by
+`FuzzResolveAdmittedFailsOnlyOpaqueBase`).
 
 ### `internal/schema`
 
@@ -217,7 +240,7 @@ an opaque base (enforced by `FuzzResolveAdmittedFailsOnlyOpaqueBase`).
 planning, chameleon contexts, component compilation, and immutable publication.
 It parses `internal/source` inputs through `internal/xmlstream` into a closed
 graph before compiling; planning performs no I/O. `internal/value` owns builtin
-IDs, effective facets, literal evaluation and NOTATION constructor-use IDs;
+IDs, effective facets, literal evaluation and constructor-use IDs;
 schema owns facet admission, final constraints and schema-use policy.
 `workBudgetKind` lists the work of the three compilation budgets.
 `MaxSchemaDependencySteps` bounds loading, planning, registration and
@@ -233,6 +256,20 @@ gives the bound per step. The admission comment above `appendWildcard`,
 record is retained. Spent work is never refunded, and the builtin components
 spend none of the caller's `MaxSchemaDependencySteps`, so every
 dependency-limit failure has a schema document to locate it.
+
+A chain of component dependencies holds at most 1,024 components
+(`maxComponentDependencyDepth`), a fixed bound on the stack of compilation,
+restriction normalization and the walks along value dependencies.
+`componentScope` owns the count and its one diagnostic
+(`errComponentDependencyDepth`). A dependency that compiles inside a
+component's scope opens its own scope; one that compiled earlier extends the
+scope by the dependency depth recorded when it compiled. A chain therefore
+counts the same components whichever of them compiled first, and a schema is
+admitted or rejected whatever the names and the order of its declarations. An
+element declaration only reserves its complex type, so that reference is no
+dependency and recursive content is not a chain. The value builder gets the
+same bound as `BuilderOptions.MaxDepth`, and `schemaValueError` reports its
+`ErrDepthLimit` with the same diagnostic.
 
 `RuntimeName` is constructed only by `Schema.ResolveName` (from an instance
 name) and `Schema.ResolveSymbols` (from the same name and the symbols the
@@ -331,8 +368,8 @@ At a start tag:
    `misplacedSchemaAttributeError`), then its value: the name syntax of `name`
    and `id`, an `id` the document already declares, the lexical form
    (`admitLexicalAttributeValue`); for `minOccurs` and `maxOccurs` the
-   lexical form, the count against uint32 and `MaxFiniteOccurs` and then the
-   range the schema for schemas gives `xs:all` and an element directly in it
+   lexical form and then the range the schema for schemas gives `xs:all` and
+   an element directly in it, whatever the count's magnitude
    (`occurrenceAdmission`); for the `value` of a size facet, `xs:whiteSpace`
    and `xs:pattern` its integer and uint32 cap, its mode, and its regular
    expression with the `MaxSchemaPatternAnalysisSteps` and
@@ -346,7 +383,11 @@ At a start tag:
    then the attributes that exclude each other
    (`checkValueConstraintAttributes`): `default` with `fixed`, and `default`
    with a `use` other than optional; then `minOccurs` not greater than
-   `maxOccurs`, each written or by default (`occurrenceAdmission`); then an
+   `maxOccurs`, each written or by default, compared exactly whatever their
+   magnitude, and then each count against uint32 and `MaxFiniteOccurs`
+   (`occurrenceAdmission`), except on a model group reference, whose
+   `xs:all` range, relation and caps compile in that order once the group
+   it names resolves (`completeReference`); then an
    attribute declaration named `xmlns` whose `use` is not prohibited
    (`checkAttributeDeclarationName`).
 
@@ -415,12 +456,16 @@ namespace and the binding of each prefix those values spell
 
 `internal/schema`, `internal/value` and `internal/validate` export only
 identifiers consumed outside their package: for schema the published read
-surface plus `CompileMappedSources`, `NormalizeOptions`, `Options` and
-`Limits`. Types in exported signatures stay exported; everything
-else is unexported; external test packages reach internals
-only through aliases in `export_test.go`. Fixed-value comparison, for attributes
-and elements, is owned by `internal/validate` (`fixedValueEqual`, value space,
-identity required).
+surface plus `Compile` and `Options`, and `NormalizeOptions` and `Limits`,
+which only the documentation contract test
+`tests/resource_limits_doc_test.go` consumes. Types in exported signatures
+stay exported; everything else is unexported; external test packages reach
+internals only through aliases in `export_test.go`. Comparison of an instance value with a
+fixed value, for attributes and elements, is owned by `internal/validate`
+(`fixedValueEqual`, value space, identity required). Comparison of a derived
+fixed constraint with its base is owned by `internal/schema`
+(`fixedValueConstraintEqual`: value space when both are typed, their strings
+otherwise).
 
 Contracts `internal/validate` relies on:
 
@@ -434,14 +479,25 @@ Contracts `internal/validate` relies on:
   publication, so a start that falls back to `anyType` cannot fail.
 - `TypeStart.Frame` (`ElementFrameRead`): effective-type text policy, simple
   content and initial content state; the declaration, not the `xsi:type`, owns
-  default/fixed.
+  default/fixed. A complex-type start always carries a content model: a
+  published complex type without one starts no frame, and validation reports
+  the failed start as an internal invariant. A simple-type start carries none.
 - `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
   attributes needs no attribute validation: its type requires no attribute
   and supplies no default or fixed value.
-- `ContentTransition.Commit` owns the stale-state check; validate commits once,
-  after identity commit readiness.
+- `Schema.NextContent` is the whole child step: it selects the child's
+  assessment and, when a particle accepts the child, advances the parent's
+  `ContentState` and marks its `xs:all` term in the caller's `ContentScratch`
+  in the same call. A child no particle accepts leaves both as they were,
+  which `ExpectedContent` and the lax recovery of that child read.
 - `AttributeUseSetRead`: ordered required and value-constraint slots and
   `HasIDUse`; XSI value constraints are omitted ([I-007](docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions)).
+  `DeclaredUse` answers a name with the slot of its use and a
+  `DeclaredAttributeUse`: the type, whether it is unavailable, its
+  `value.InputRequirements`, and whether the use fixes a value. Publication
+  packs those type facts into the padding of the use record, so an attribute
+  occurrence looks up no type and the schema retains nothing more. The fixed
+  value and the rest of a use are read by slot (`FixedValue`, `UseAt`).
 - Value constraints carry an owner-typed cache, application text and a
   namespace projection; under a changed `xsi:type`, validate revalidates the
   text locally.
@@ -483,16 +539,25 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   the compiler did not reach, after checking that no kept type's base, list
   item or union member is dropped. Those references between committed types
   form no cycle, so `internal/schema` walks them without a cycle guard:
-  `Complete` commits a type only after the types it names, a resolver
-  callback cannot change the builder, and `Truncate` refuses to remove a type
-  that a remaining type names. Enumeration and
+  `Complete` commits a type only after the types it names, and `Truncate`
+  refuses to remove a type that a remaining type names. `Complete` also
+  bounds the dependency depth of a type (`BuilderOptions.MaxDepth`,
+  `ErrDepthLimit`), so evaluation, which nests along the committed type
+  graph, checks no depth of its own. A facet literal
+  reaches `Complete` only as the value the builder admitted against the
+  restriction base, so `FacetSpec` holds no text and only a restriction can
+  declare a bound or an enumeration. `Builder.AdmitEnumeration` admits a value
+  of the base, every facet of the base included; enumeration and
   value-constraint literals (`Builder.Validate`) and instance values have the
-  same value semantics. A bound literal is admitted by
-  `Builder.AdmitBoundLiteral`: base value-space membership, or, for a
-  `minExclusive` or `maxExclusive` equal to the base's effective same facet,
-  only the base's patterns and other bounds; the base's non-bound facets are
-  checked before its bounds. The compiler admits it while
-  reading the facet, so the diagnostic names the literal; the
+  same value semantics. `Builder.AdmitBound` admits base value-space
+  membership, or, for a `minExclusive` or `maxExclusive` equal to the base's
+  effective same facet, only the base's patterns and other bounds; the base's
+  non-bound facets are checked before its bounds. `Complete` accepts a literal
+  only from its own builder, for the base it restricts and, for a bound, the
+  facet that holds it (`ErrMetadata` otherwise), and a `Truncate` invalidates
+  the literals admitted against user types before it. `Complete` therefore
+  evaluates no text and runs no caller code. The compiler admits a literal
+  while reading the facet, so the diagnostic names the literal; the
   valid-restriction clauses against inherited bounds and the
   lower-versus-upper and fixed-facet checks belong to `Builder.Complete`'s
   restriction derivation, located at the simple type.
@@ -500,7 +565,16 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   the facet entries inherited from its base, against `MaxStorageBytes`
   (`ErrStorageLimit`); `internal/schema` derives that budget from
   `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A restriction that
-  adds nothing on a side shares its base's entries.
+  adds nothing on a side shares its base's entries. A type checks only the
+  enumeration of the nearest step that declares one, and its diagnostic lists
+  that step's literals: every literal of a step is a value of its base, so a
+  value equal to one satisfies each enumeration the base inherits. A sealed
+  program keeps of an enumeration literal its equality key and its canonical
+  text, not the
+  evaluation record: membership compares keys, by lookup in a group of eight
+  or more literals, and diagnostics list the text. The charge for a literal is
+  96 bytes, its text and its key; the charge for a bound is its compiled
+  record and twice its text.
   One order and one equality relate two values of a primitive wherever they
   are related: an instance value against a bound, enumeration, fixed values
   and identity constraints, and a literal in restriction derivation. The order
@@ -515,10 +589,14 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   program, and the compiler does not reconstruct that merge. `FacetAllowed`
   is the only facet-applicability rule for schema admission, value
   construction, and diagnostics.
-- **Inputs.** `ValidateBytes` and `ValidateAdmitted` trust that
-  `internal/xmlstream` has already admitted UTF-8 XML 1.0 character data.
-  `Validate` admits external text itself. All paths share value semantics and
-  work accounting. `ValidateBytes` decides a value from the borrowed bytes when
+- **Inputs.** Every entry (`Program.Validate`, `Program.ValidateBytes`,
+  `Builder.Validate`, `Builder.AdmitEnumeration`, `Builder.AdmitBound`) takes
+  UTF-8 XML 1.0 character data that `internal/xmlstream` read: instance values
+  from the instance reader, facet literals and value constraints from the
+  schema reader. `internal/xmlstream` owns XML character admission;
+  `internal/value` checks no XML character. `Validate` and `ValidateBytes`
+  share value semantics and work accounting; a projection of `Validate` may
+  retain its string. `ValidateBytes` decides a value from the borrowed bytes when
   its type's lexical space and every facet the type carries have a check on
   text (`prepareRawValuePlan`), and from a copy through the typed evaluator
   otherwise.
@@ -549,7 +627,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   callee failure through `auditError`: only a
   `schema.limit` diagnostic or an internal invariant passes, and any other
   failure, including a schema diagnostic, is an internal invariant with the
-  failure as its cause. The compile and publication entries are total: any failure that
+  failure as its cause. The content-model table is valid by construction at
+  its writers and proved whole by that audit alone: a rule decider reads the
+  table without proving it and reports only what its own lookup or dispatch
+  meets (a missing record, an unknown kind, an `xs:all` where All Group Limited
+  forbids one) as a build defect or an internal invariant. The compile and publication entries are total: any failure that
   reaches them without a diagnostic in its chain, whether an untranslated
   defect or a plain error, becomes an internal invariant with the failure as its
   cause (`untypedFailure`), so compilation returns only typed errors. Whitespace loosening is rejected only by the
@@ -559,9 +641,8 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `MaxInstancePatternWork` at instance time and `MaxSchemaPatternWork` for
   compiler literals. One per-value budget is shared by every pattern group,
   list item and union attempt of a top-level evaluation; each bound,
-  enumeration, fixed or default literal is its own top-level evaluation, even
-  where one type's facet literals share traversal work. It bounds one value,
-  not a document. `EvaluationLimits.PatternTotal` points to a caller-owned
+  enumeration, fixed or default literal is its own top-level evaluation. It
+  bounds one value, not a document. `EvaluationLimits.PatternTotal` points to a caller-owned
   `value.PatternAccount` that sums pattern work over many evaluations. The
   validate session owns the per-document account (limit
   `MaxInstanceTotalPatternWork`) and resets it at every `session.validate`
@@ -569,11 +650,14 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   owns the per-compilation account, configured by `internal/schema` through
   `BuilderOptions.MaxTotalPatternWork` (`MaxSchemaTotalPatternWork`). Every
   compile-time evaluation through `Builder.Validate`,
-  `Builder.AdmitBoundLiteral` or `Builder.Complete` charges it, including a
-  facet literal's base-type check. There is no uncharged evaluation path, so `MaxSchemaTotalPatternWork` bounds all
-  compile-time pattern matching. A facet literal can be charged for its
-  base-type check and again when facet compilation re-evaluates it; a value
-  constraint is charged once. Publication audits element and attribute value
+  `Builder.AdmitEnumeration` or `Builder.AdmitBound` charges it. There is no
+  uncharged evaluation path, so `MaxSchemaTotalPatternWork` bounds all
+  compile-time pattern matching. The builder also owns the matcher storage
+  (`value.Scratch`) of those evaluations, created when it commits the first
+  type that declares a pattern, sized by the largest pattern matched and
+  discarded with the builder, so a literal allocates none of its own. A
+  facet literal and a value constraint are each evaluated and charged once.
+  Publication audits element and attribute value
   constraints structurally (shape, QName context, resolved-name proof
   membership) and never re-evaluates them. The
   account is passed by pointer from its owner at each call and never
@@ -591,9 +675,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `BuilderOptions.MaxPatternWork` and `MaxTotalPatternWork` have no default;
   each is `ErrMetadata`.
 - **Input requirements.** Callers read one scalar `InputRequirements`
-  projection for QName context, document identity, and raw-text comparison
-  eligibility (`UnconstrainedString`, `LexicalCanonical`). They never read
-  facet metadata. Builder-only `TypeView`s and `UnionHasFacets` give the
+  projection for QName context, document identity, raw-text comparison
+  eligibility (`UnconstrainedString`, `LexicalCanonical`), and whether
+  `ValidateBytes` reads the type's values from borrowed bytes
+  (`BorrowedText`). They never read facet metadata. Builder-only `TypeView`s, `ConstructorUses` (a list's item or a union's members, borrowed) and `UnionHasFacets` give the
   compiler component metadata. Value owns the structure of every simple type
   (base, list item, union members, variety, primitive, builtin kind,
   whitespace); the compiler's declaration record (`simpleType`) holds none of
@@ -608,7 +693,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   when no identity constraint asked for a value. Static metadata cannot
   replace them.
 - **QName resolution.** `ExpandedName` is both the `QNameResolver` result and
-  the QName/NOTATION payload. Compilation, facet-literal proof replay, and document
+  the QName/NOTATION payload. Compilation and document
   assessment supply resolvers under that one contract. Value revalidates the
   result and owns the NOTATION declaration check.
 - **Equality.** Equality uses the value space (`Value.Equal`, `IdentityKey`).
@@ -636,10 +721,12 @@ through bounded compilation and matching. It does not translate patterns into a
 host regexp dialect. XML input admission belongs to `internal/xmlstream`, so
 match callers must pass valid UTF-8 XML text. Compilation uses fixed
 xsdregex-owned structural bounds (constants, not options; numbers in
-[RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)), because the NFA expands counted
-repeats and precomputes closures. The schema plane reports a compile-bound
-failure as `schema.limit`. The state bound limits the number of compiled
-states, and so every match-time state set; it never limits input length.
+[RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)), because the NFA expands or
+counts repeats and precomputes closures. The schema plane reports a
+compile-bound failure as `schema.limit`. The state bound charges a counted
+repeat as if unrolled, whether or not it compiles to a counter; the
+`compileLimits` doc comment owns how that bounds every match-time state set.
+It never limits input length.
 A pattern has one matcher, chosen at compile time from the pattern text alone.
 For a pattern other than a literal, Compile first builds the deterministic
 automaton as a table under three further fixed bounds (unrolled states, table
@@ -667,7 +754,11 @@ texts. Matching takes only a work budget (`MatchOptions.MaxWork`)
 whose unit definition lives in the `MatchOptions` doc comment and reports the
 work it used. `internal/value` charges that work to its per-value pattern
 budget and maps exhaustion to `ErrPatternLimit`. Compiled patterns are
-immutable and safe to share. Scratch is owned by the caller, and no
+immutable and safe to share. Scratch is owned by the caller, and every match
+and value evaluation requires one: `Scratch.Reset`
+releases the storage sized by an input above the caller's rune bound and keeps
+the storage sized by a pattern, which the state bound caps
+([RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md), Pattern matching cost). No
 process-wide cache keeps patterns. The block catalog leaves out the XSD 1.0
 surrogate block names, including in complemented escapes. Corpus expectations
 follow that rule, and upstream disagreements are recorded as provenance in the
@@ -722,6 +813,13 @@ Cross-module contracts:
   declaration when one exists, otherwise anyType; an unavailable type drops the
   declaration (Structures §5.3). Descendant diagnostics therefore follow the
   selection error.
+- `valueUse` (`value_request.go`) owns the request for every instance value:
+  the projections the session reads from the result, how a fixed value
+  compares with it, and whether the value program reads the borrowed bytes or
+  an owned spelling from the reader's cache. Attribute uses,
+  wildcard-admitted declared attributes and element text take their request
+  from it, and the two attribute paths share one assessment
+  (`session.assessAttributeValue`).
 - QName and NOTATION spellings use the `internal/xmlstream` reader's bounded
   string cache, but resolve against the current namespace frame each time.
 - A session attaches its schema to its reader as the reader's `NameSymbols`
@@ -752,11 +850,20 @@ Cross-module contracts:
   `session.start`, so a start renders one path segment before and after it
   joins the XML stack. The exception is a fatal failure before selection: it renders
   the lexical segment and ends the document.
-  `failCommittedStart` and `validateTokens` locate every remaining
-  unlocated diagnostic, document-end diagnostics use the reader position, and
-  diagnostics are located before they are joined. Every validation or
+  `validateTokens` locates every remaining unlocated diagnostic on the
+  current element, document-end diagnostics use the reader position, and
+  diagnostics are located before they are joined. The error limit ends
+  semantic assessment in one place: `session.recover` returns the stop, each
+  assessment step returns it unchanged, and `validateTokens` ends it there
+  (`finishValidation` for the IDREF check at the end of the document);
+  `failPendingStart` only commits the pending element first. Every validation or
   unsupported diagnostic produced while reading a document therefore carries a
   path and line; the corpus harness and the validation fuzz target assert it.
+  `FuzzValidateNeverPanics` also fails on a result leaf that is not a
+  diagnostic or is an internal one, so a broken sequencing protocol of this
+  module (one identity value target at a time, a reject or an assessment after
+  every prepared target, the semantic stop translated before it leaves) fails
+  a seed instead of reaching a caller.
   A nil reader and option errors have no document position by design.
   `MaxIdentityEntries` bounds stored entries, pending selector matches, and
   pending field slots independently, as `ValidateOptions` documents.
@@ -767,15 +874,16 @@ Cross-module contracts:
 ### `internal/format`
 
 `internal/format` owns repository-internal XML formatting and its finite
-input, token, node, depth, and output bounds. It consumes `internal/xmlstream`,
-is called by `cmd/wasmxsd`, and exposes no root-package API. Success means the
-complete document was written.
+input, token, node, depth, and output bounds. A failure is a plain error whose
+text is the whole report: it has no kind and no input position. It consumes
+`internal/xmlstream`, imports no `xsderrors`, is called by `cmd/wasmxsd`, and
+exposes no root-package API. Success means the complete document was written.
 
 ### `internal/xmlstream`
 
 `internal/xmlstream` owns XML 1.0 tokenization, declaration and prolog policy,
-line-ending normalization and positions, namespace admission and retained
-contexts, duplicate-attribute detection, and document topology. Schema parsing,
+line-ending normalization and positions, namespace admission,
+duplicate-attribute detection, and document topology. Schema parsing,
 instance validation, and formatting share one `Reader` contract:
 
 - `Reader.Next` returns one reader-owned, borrowed, read-only token; start and
@@ -784,47 +892,61 @@ instance validation, and formatting share one `Reader` contract:
   be materialized through the reader's caches.
 - The reader owns rejection of DTDs and forbidden outside-root data and reports
   neutral failure classes through predicates (`LimitOf`,
-  `UnsupportedFeatureOf`, `IsInputFailure`, `IsMisuse`) and the document
-  failures consumers word themselves through exported sentinels
-  (`ErrNoRoot`, `ErrMultipleRoots`, `ErrUnclosedElements`, the outside-root
-  sentinels); consumers translate them into their own diagnostics. An
-  `Error` stores no class beside its cause except the misuse marker.
+  `UnsupportedFeatureOf`, `DocumentFailureOf`, `IsInputFailure`,
+  `IsMisuse`). `DocumentFailure` is the closed set of document-structure
+  failures (no root, a second root, unclosed elements, data outside the
+  root); schema and validate, the consumers that produce diagnostics, word
+  every member in one exhaustive switch, and format returns the reader's
+  text. The
+  reader's error type is unexported, so a consumer classifies a failure
+  only through these predicates; it stores no class beside its cause except
+  the misuse marker.
 - The parser rejects a DOCTYPE declaration at the declaration's `<`, so
   `TokenKind` holds only the kinds consumers receive and every consumer switch
   over it is exhaustive with no lint suppression.
 - The reader owns the closed unsupported-feature classification
   (`UnsupportedFeatureOf`: DTD, non-UTF-8 encoding, XML version, undeclared
-  entity reference); Schema, instance, and format consumers map every feature in one
+  entity reference); schema and instance consumers map every feature in one
   exhaustive switch and own only the message text, so a new feature fails the
   `exhaustive` lint in each consumer instead of degrading to a syntax error.
+  Format returns the reader's text.
 - The reader owns the closed limit classification (`Limit`, `LimitOf`:
   input bytes, token bytes, attributes, depth); there is no separate
-  depth kind. Negative limits and an unknown comment mode are configuration
+  depth kind. The reader bounds the attribute records of one start tag by
+  the token limit whether or not a consumer sets `Limits.MaxAttrs`:
+  `attributeBound` derives one bound when the reader is reset, and a start
+  tag past it reports the limit that set it, `LimitAttrs` for the
+  consumer's count and `LimitTokenBytes` otherwise, so a consumer that
+  sets no attribute limit, as `internal/format` does, still holds bounded
+  records. Negative limits and an unknown comment mode are configuration
   misuse (`IsMisuse`), checked once when the reader is reset, not
   exceeded limits or document syntax. Schema, instance, and format consumers map every `Limit` to
   their own option name in one exhaustive switch (`schemaReaderLimitError`,
   `readerLimitOption`, `formatReaderLimitErr`) and report
   `<option>=<n> exceeded`, so a new limit fails the `exhaustive` lint in each
   consumer instead of degrading to a syntax error. Each consumer has one
-  reader-error mapping that classifies limits first: validate `streamError`,
-  schema `schemaStreamError`, format `readerError`. Each maps `IsMisuse` first to
-  `internal.invariant`: a reader lifecycle or configuration misuse is a defect
-  of the calling code, and the public API rejects it earlier (session misuse,
-  option normalisation). Consumers do not re-check
-  limits already handed to the reader; `internal/schema` owns only the
-  cross-token measure the reader cannot see, character data accumulated in one
-  element under `MaxSchemaTokenBytes`.
+  reader-error mapping: validate `streamError`, schema `schemaStreamError`,
+  format `readerError`. Each tests `IsMisuse` first: a reader lifecycle or
+  configuration misuse is a defect of the calling code, and the public API
+  rejects it earlier (session misuse, option normalisation). Schema and
+  validate report it as `internal.invariant`; format, which produces no
+  diagnostic, wraps it in a plain error. A limit and an unsupported feature never classify
+  the same error, so their order in a mapping decides nothing. Consumers do not re-check
+  limits already handed to the reader.
 - The reader owns document topology. It rejects a second root, an end tag
   with no open element and a duplicate expanded attribute name before a
   consumer acts on the token, so consumers keep no check of their own and
-  hold one frame for each open reader frame. `Reader.Complete`
-  reports `ErrNoRoot` or `ErrUnclosedElements` at the reader position, and
-  every consumer renders it from `ErrorPos` in its single mapping, so schema,
-  format and validate locate a rootless or unclosed document identically.
+  hold one frame for each open reader frame. `Reader.Complete` answers only
+  after `Next` has returned `io.EOF`, which ends the input; a call before
+  that is misuse (`TestCompleteBeforeEndOfInputIsMisuse`). It
+  reports `DocumentNoRoot` or `DocumentUnclosedElements` at the reader position, and
+  schema and validate render it from `ErrorPos` in their single mapping, so
+  they locate a rootless or unclosed document identically. Format reports no
+  position.
 - The reader owns diagnostic positions: `Reader.ErrorPos` locates a reader
   error and `Reader.DiagnosticPos` a failure without a token, both with line
-  and column at least 1. The reader's current position and an `Error`'s
-  position are unexported, so schema, validate, and format consumers locate a
+  and column at least 1. The reader's current position and its error's
+  position are unexported, so schema and validate consumers locate a
   reader failure only through these two methods, inside their one reader-error
   mapping. Token positions (`Token.Line`, `Token.Column`) are exported and
   read directly to locate token diagnostics. Forbidden character content is
@@ -838,8 +960,9 @@ instance validation, and formatting share one `Reader` contract:
   content, where whitespace is forbidden too, and the schema text limit) keeps
   the token position.
 - The reader owns the exclusive input-failure classification
-  (`IsInputFailure`): a failure of the caller's `io.Reader` (read error, no
-  progress, nil reader) rather than of the document. It is false whenever
+  (`IsInputFailure`): a failure of the caller's `io.Reader` (read error,
+  a count outside the buffer it was given, no progress, nil reader) rather
+  than of the document. It is false whenever
   `LimitOf` or `UnsupportedFeatureOf` classifies the error, so a limit error
   joined with a read error stays a limit and precedence is owned here, not by
   consumer branch order. Every reader classifier (`LimitOf`,
@@ -853,7 +976,22 @@ instance validation, and formatting share one `Reader` contract:
   End of input is `io.EOF` itself, decided once in `byteStream.readUnderlying`;
   every other reader error, including one that wraps or joins `io.EOF`, is an
   input failure, the same rule `source.Input` applies to schema sources. `IsEOF`
-  is the only end-of-input predicate.
+  is the only end-of-input predicate. `readUnderlying` holds the only `Read`
+  call and checks the count there: one below zero or above the buffer fails
+  the read and names the count, joined with the error returned beside it, so
+  a reader that breaks the `io.Reader` contract never moves the window past
+  its buffer.
+- The reader sizes its first input window from the unread length its input
+  states through `Len() int`, up to the 64 KiB window, and refills in place a
+  consumed window that holds the rest. An input that states no length, or a
+  negative one, starts at 4 KiB and doubles. A stated length decides only
+  window size and read count, never what is delivered
+  (`TestByteStreamDeliversInputWhateverLengthTheReaderStates`). Three inputs
+  state one: a caller's instance reader that has `Len`, such as
+  `*bytes.Reader` or `*strings.Reader`; the formatter's `*strings.Reader`;
+  and `source.Input` for an in-memory schema source
+  (`TestBytesInputStatesItsUnreadLength`). A file or opener schema source
+  states a negative length.
 - `CharacterDataKind` preserves lexical origin (literal text, references,
   CDATA). Format uses it to keep CDATA whitespace; compile and validate treat
   all kinds as character data.
@@ -861,10 +999,16 @@ instance validation, and formatting share one `Reader` contract:
   owned string while the attribute's token is current. A value skipped by
   `Config.SkipOrdinaryAttrValues` fails instead of
   reading as empty.
-  `Attr.RawValue` is a borrowed, current-token-only view guarded by
-  `tests/stream_boundary_test.go`.
-- Comment mode is chosen per consumer: validation uses `CommentModeDiscard`,
-  schema parsing `CommentModeBoundedDiscard`, formatting `CommentModeEmit`.
+  `Reader.AttrRawValue` is a borrowed, current-token-only view guarded by
+  `tests/stream_boundary_test.go`. An `Attr` holds its raw value as two
+  32-bit offsets into the tokenizer's value buffer, so the decoded attribute
+  values of one start tag are bounded at 4 GiB whatever the token limit.
+- One mode, `CommentPIMode`, decides what a reader does with comments and
+  processing instructions, chosen per consumer: validation uses
+  `CommentPISkip`, schema parsing `CommentPICharge`, formatting
+  `CommentPIEmit`. A comment or processing instruction token carries its
+  kind, position and source span and no payload; the formatter renders it
+  from the span.
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
   owns and once for each namespace binding, keeps it beside the spelling or
@@ -917,7 +1061,8 @@ Compilation flow:
    before resolver invocation; loading follows every include/import edge, so
    read, parse and source-limit failures of a document behind an invalid edge
    are reported by the tier rules ahead of the edge's compile-tier
-   `schema.reference`. Explicit source descriptors are bounded before facade conversion;
+   `schema.reference`. The facade converts its explicit source descriptors and
+   `schema.Compile` bounds their count before any is opened;
    the loader's loaded-document table is the only document-count ledger: a
    document counts once, when it is parsed and registered, so an explicit file
    that is also imported counts once and an unavailable target never counts (the
@@ -968,13 +1113,15 @@ Formatting flow:
    acquire or buffer a reader's complete contents.
 2. One `internal/xmlstream` reader validates the complete input and records
    bounded source spans and layout decisions; malformed input writes nothing.
+   A reader failure is returned with the reader's text; a reader limit names
+   its option first.
 3. Rendering replays those spans from the caller's immutable string and never
    reports malformed input. Output failures are owned by `maxBytesWriter`: it
    returns the writer's error, `io.ErrShortWrite` (joined with that error when
-   there is one) for an incomplete or invalid count, or the output limit,
-   which `XMLWithOptions` reports as `format.limit`. Tape spans rendering
-   cannot read are owned by `invalidSpan`. Writer failures may leave partial
-   output; the WASM adapter discards its output builder on any error.
+   there is one) for an incomplete or invalid count, or the output limit. Tape
+   spans rendering cannot read are owned by `invalidSpan`. Writer failures may
+   leave partial output; the WASM adapter discards its output builder on any
+   error and copies the failure text into its format response.
 4. Formatting does not belong in the root public `xsd` package.
 
 Diagnostics flow:
@@ -991,13 +1138,15 @@ Diagnostics flow:
    rendered per diagnostic. Retained diagnostic text stays bounded by
    `MaxErrors`.
 2. Public callers inspect `xsderrors.Error`, `xsderrors.Errors`,
-   `xsderrors.Category`, and `xsderrors.Code`. One exhaustive code switch owns
-   each code's categories and validity disposition. Every constructor takes a
-   message and a cause and keeps both, also when it turns an invalid
-   category/code pair into an internal invariant, so an internal failure passes
-   its error as the cause rather than its text. Aggregate construction owns its
-   input, accessors do not expose mutable storage, and `xsderrors.Flatten` is
-   the sole top-level presentation projection.
+   `xsderrors.Category`, and `xsderrors.Code`. A diagnostic and an aggregate
+   are both returned as pointers, so both compare and hash by identity. One
+   exhaustive code switch owns each code's category and validity disposition.
+   Every constructor takes a message and a cause and keeps both, also when it
+   turns an invalid category/code pair into an internal invariant, so an
+   internal failure passes its error as the cause rather than its text.
+   Aggregate construction owns its input, accessors do not expose mutable
+   storage, and `xsderrors.Flatten` is the sole top-level presentation
+   projection.
 
    `internal/value/errors.go` owns value-validation message text, error
    identities, and diagnostic formatting. Evaluators return cheap failure
@@ -1048,7 +1197,10 @@ Diagnostics flow:
    diagnostics and wrapper preservation in its package documentation. Unsupported DTD diagnostics retain the positioned
    stream cause as their sole message source.
 3. `xsderrors.WithLocation` is the only path/line/column decorator. Root `xsd`
-   and formatter packages do not duplicate diagnostic types or codes.
+   does not duplicate diagnostic types or codes. The catalog lists only what
+   compile and validation can return: every code is named by production code
+   behind the facade, and `internal/format`, which the facade does not import,
+   reports its failures as plain errors.
 4. Missing document roots and forbidden outside-root character data use
    `CodeValidationXML`; a failing or nil caller reader uses the inconclusive
    `CodeValidationRead`. `CodeValidationRoot` and `CodeValidationText` describe
@@ -1078,7 +1230,10 @@ Browser flow:
    alone remains invalid; a later fatal parser failure is an error. Compilation
    failures retain the bounded well-formedness check and XML-first diagnostic
    ordering. The page displays structured diagnostics for either unsuccessful
-   branch and formats only valid documents.
+   branch and formats only valid documents. A valid document that cannot be
+   reformatted keeps its text: the flow in `web/js/validation-flow.js` returns
+   the format failure text beside the valid verdict, and the page shows it
+   under the valid result.
 2. `web/js/xsd-worker.js` wires the worker; `web/js/xsd-runtime.js` owns the
    Go WASM runtime lifecycle. Any settlement of the Go program's `run` is
    fatal; startup failure and run settlement together post at most one
@@ -1104,9 +1259,15 @@ Browser flow:
    generations so an older asynchronous file read cannot replace newer text,
    and applies UTF-8 byte and rendered-line bounds before syntax highlighting or
    gutter construction.
-4. `cmd/xsdweb` serves only built assets (`web/` by default), binds to loopback
-   by default, and is confined to that asset directory. It does not compile or
-   validate schemas.
+4. `cmd/xsdweb` owns the site: its catalog names the built files that are the
+   page, `index.html`, the Go runtime support file, the WASM module and the
+   four runtime modules of `web/js`. It serves exactly that catalog from the
+   asset directory (`web/` by default), confined to that directory, on
+   loopback by default and under `/xsd/`, the path of the hosted page. The
+   browser suite therefore loads the page as it is hosted, and a page module
+   that names a root-absolute URL fails it. With `-publish` the command writes
+   the catalog to a new directory instead, which the Pages workflow uploads. It
+   does not compile or validate schemas.
 
 ## Change Protocol
 
@@ -1187,34 +1348,47 @@ change-detector tests that mirror the implementation or assert their own setup.
 
 | Enforcement owner | Contract enforced |
 | --- | --- |
-| `tests/phase_import_graph_test.go` | Package allowlists, dependency direction, context-free and reflection-free library code, source I/O ownership, and capability isolation |
-| `tests/phase_boundary_test.go` | Required modules, single facade execution edges, session construction ownership, and retired public paths |
-| `tests/schema_diagnostic_text_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over `internal/schema` message operands (known gaps are listed in its doc comment); the public hostile-value table in `schema_diagnostic_bound_test.go` is the contract proof |
-| `internal/value/borrowed_contract_test.go` | `ValidateBytes`, `ValidateAdmitted` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, and a bound derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale |
+| `tests/phase_import_graph_test.go` | One import allowlist with a row for every package of the module (the facade, `xsderrors`, and the internal, command, tool and test packages), compared with the host and js/wasm builds. A row holds the project packages the package's non-test files import, which its tests may import too, and apart from them the ones only its tests import (`internal/schema` tests validate through `internal/validate`, and `internal/validate` tests read schemas through `internal/source`): a project import of a non-test file outside its package's row, a project import of a test file, internal or external, outside the row and its test imports, a row entry no build imports, a package without a row, a row without a package, and a non-test file in a package whose row marks it test-only (`internal/valuebench`, `tests`) each fail. Also transitive dependency direction, context-free and reflection-free library code, source I/O ownership, and the public package surface. A command under `internal` that only tests build and run, which the test lists (`internal/schema/internal/compilework`), is not library code |
+| `tests/phase_boundary_test.go` | The facade names one callable of `internal/schema`, `schema.Compile`, and calls it once; `Engine.ValidateWithOptions` and `Engine.NewSession` reach validation through `validate.SessionPool`, and a session has no two-phase initializer; of the facade's files only `compile.go` imports `internal/schema`; the facade exports exactly the names and methods, promoted methods included, of its documented API, an allowlist the test owns, and no exported declaration reaches an `xsderrors` or internal type through its signature, exported or promoted fields, alias target or declared type, with fixture declarations such as `type Diagnostic = xsderrors.Error` and a method promoted from an embedded unexported type proving the rule fails |
+| `tests/facade_diagnostic_names_test.go` | The `validation.session` diagnostics of a zero or nil `Engine` and of a zero or nil `Session` mention no exported Go name outside the documented root API, read from the allowlist of `tests/phase_boundary_test.go`, so a renamed facade export cannot leave stale advice in them |
+| `internal/schema/schema_diagnostic_text_external_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over `internal/schema` message operands (known gaps are listed in its doc comment); the hostile-value table in `internal/schema/schema_diagnostic_bound_external_test.go` is the contract proof |
+| `internal/value/borrowed_contract_test.go` | `ValidateBytes` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, a bound derived within an inherited one, and an enumeration derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale. The union of each builtin with `xs:string` copies a value only for the builtin's reason or for whitespace in the value, and a lexical form a union member rejects costs neither entry an allocation. `InputRequirements.BorrowedText` is false exactly for a type every value of which has such a reason |
+| `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value, equal diagnostics for a fixed value and an unavailable type, and, as a field of two identity constraints, the same identity diagnostics for distinct, equal, invalid and fixed-violating values and for a field that selects two nodes. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
+| `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |
+| `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
+| `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
+| `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and `HasFixedValue` agrees with `FixedValue` by slot |
+| `internal/schema/xml_character_admission_external_test.go` | A character that XML 1.0 forbids, literal or by character reference, in a schema facet literal or value constraint, or in an instance XSI attribute, declared attribute or element text, is an XML diagnostic of the reader. `internal/value` checks no XML character and relies on it |
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |
-| `schema_diagnostic_order_test.go` with the catalogue in `schema_diagnostic_catalogue_test.go` | The schema-document diagnostics order of `internal/schema`: a catalogue of single violations, each declaring its tier and stage from the contract and never from compiler output, and every ordered pair of them (as consecutive components, inside one component, on one start tag in both attribute orders, and across two documents) reports the violation that tier, decision point, stage and attribute order select. A rule decided later than the contract says is listed by name in `knownSchemaDiagnosticOrderGaps`, and a listed gap that holds fails as stale |
+| `internal/schema/schema_diagnostic_order_external_test.go` with the catalogue in `internal/schema/schema_diagnostic_catalogue_external_test.go` | The schema-document diagnostics order of `internal/schema`: a catalogue of single violations, each declaring its tier and stage from the contract and never from compiler output, and every ordered pair of them (as consecutive components, inside one component, on one start tag in both attribute orders, and across two documents) reports the violation that tier, decision point, stage and attribute order select. A rule decided later than the contract says is listed by name in `knownSchemaDiagnosticOrderGaps`, and a listed gap that holds fails as stale |
 | `tests/harness_test.go` (`checkDiagnosticLocations`) | Every compile diagnostic of a corpus case, and every validation or unsupported diagnostic of an instance run, carries a path and a line; a compile pass that reports outside a component scope fails the corpus |
 | `tests/oracle_observations_test.go` with `tests/oracle-backlog.txt` | Every measured corpus case, a project case or a W3C case whose effective expectation overrides the W3C one (`corpus.Case.Measured`), has an observation row for every provider and phase, as the `tests/README.md` Corpus Contract defines measured, and no other rows. Every row whose validity differs from the project expectation has a `differences` entry citing an interpretation record or anchored row that lists the case and names the provider; only cases listed in the backlog are exempt, and a listed case that is unknown or has every difference owned fails as stale |
-| `tests/test_only_exports_test.go` | Every exported package-level identifier of an internal package belongs to the surface another package consumes: production code of another package names it, in the host or js/wasm build, or it is a type that the signature, exported fields or exported methods of a consumed identifier mention, or a constant of such a type. An identifier only tests use, or only its own package uses, fails, so tests reach a module only through its real surface and no export exists that no consumer asked for. An exported method of an exported type fails when tests use it and no production code does. The allowlist names intended exceptions with a reason, and an entry that matches nothing fails as stale. It does not check struct fields or methods of unexported types, it passes a method nothing names because an interface can reach it, and an external test package whose other imports see the plain package variant is type-checked leniently, which can only hide a finding |
-| `make lint-test-only-code` (part of `make lint`) | Unexported production code that only tests reach: `unused` runs with tests excluded, on the host build and on the js/wasm build, which owns `cmd/wasmxsd`. It covers what `tests/test_only_exports_test.go` leaves out, methods of unexported types and unexported functions, and follows interface satisfaction |
-| `tests/architecture_names_test.go` | Every code span of this file shaped like a Go name (a mixed-case identifier or a selector ending in one) is declared at package level by some Go file of the module (a function, method, type, constant, variable, or field or method of a declared type), unless the test lists it as a name the module does not declare, and a listed name that is declared or no longer named fails as stale. It checks only that a name exists, in any package and under any build constraint, not that the sentence about it is true or that it is the declaration meant |
-| `tests/resource_limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option with its code-owned default |
-| `tests/root_public_shape_test.go` and `tests/external_api_smoke_test.go` | External callers use only the supported public packages and interface |
+| `tests/test_only_exports_test.go` | Every exported package-level identifier of an internal package, and every exported field of a struct type of one that the consumed surface mentions, belongs to the surface another package consumes: production code of another package names it, in the host or js/wasm build, or it is a type that the signature or exported fields of a consumed identifier mention, or the signature of an exported method that production code of another package calls, or a constant of such a type. A type that only an exported method no other package calls mentions fails, and its fields are still checked, since another package can hold its values. An identifier or field only tests use, or only its own package uses, fails, so tests reach a module only through its real surface and no export exists that no consumer asked for. The one test package that consumes is `tests`, for `internal/corpus` alone: that package exists for the corpus harness, so the harness's uses of it count as production uses of another package, and its uses of every other package stay test uses. A command that only tests build and run, as `tests/phase_import_graph_test.go` lists them, is test code under any file name, so an export only it and tests use fails. An exported method of an exported type is consumed when production code of another package names it, or when it satisfies an interface its receiver is used as, decided from types: production code converts the receiver type to an interface declared outside the method's package that has the method (or to an interface of its own package whose method is consumed), or converts it to any interface that code outside its package, of the module or of a standard-library package the module imports, asserts to an interface having the method, as `fmt` reaches `String` and `errors` reaches `Unwrap`. Any other use inside its own package consumes nothing, so a method only its own package calls fails. An exported method of an unexported type or interface, whose receiver no other package can name, is consumed when production code of any package, its own included, names it, or by the same interface rules, so one only tests name fails. A field is named by a selector, by a promoted selector that passes through it, by a composite literal of its struct, keyed or not, and by a conversion between its struct and another struct type; production code of any package that hands a struct to `encoding/json` or `encoding/xml` consumes its exported fields not tagged `-`, and a struct tag alone consumes nothing. A consumed field must also be read by production code of some package, its own included: by a selector that is not only stored to, a conversion from its struct, a comparison of its struct with `==` or `!=`, or an encoder; a field another package sets and nothing reads fails. The allowlist names intended exceptions with a reason, and an entry that matches nothing fails as stale. A field of an unexported struct type is checked when the consumed surface mentions the type, as a result, a field, an alias or a method, since another package then holds its values; a field of a struct type the surface does not mention is not reported on its own. A receiver used as an interface only as a type argument, a map key, a range variable or a comparison operand, an interface asserted only by reflection, by the method's own package or by a standard-library package the module does not import, and an asserted interface whose signatures hold function types with different parameter names are not recognised, each of which can only report a method; a struct that reaches an encoder through an interface-typed variable, field or result, a type parameter or a function of another package is not followed, and a read by a map keyed on the struct or by other reflection is not seen, each of which can only report a field; and an external test package whose other imports see the plain package variant is type-checked leniently, which can only hide a finding; the `tests` package, whose uses of `internal/corpus` are production uses, is type-checked strictly, since an unresolved use there would report one |
+| `make lint` | The linter policy of `.golangci.yml` holds for every Go file of the module: it runs on the host build of every package and on the js/wasm build of `cmd/wasmxsd`, source and tests, whose bridge files no host build compiles |
+| `make lint-test-only-code` (part of `make lint`) | Unexported production code that only tests reach: `unused` runs with tests excluded, on the host build and on the js/wasm build, which owns `cmd/wasmxsd`. It covers what `tests/test_only_exports_test.go` leaves out, unexported functions and unexported methods, and follows interface satisfaction. It counts an exported method of a used type as used whoever calls it, so exported methods of unexported types are `tests/test_only_exports_test.go`'s to check |
+| `tests/architecture_names_test.go` | Every code span of this file shaped like a Go name (a mixed-case identifier or a selector ending in one) is declared at package level by some Go file of the module (a function, method, type, constant, variable, or field or method of a declared type), unless the test lists it as a name the module does not declare, and a listed name that is declared or no longer named fails as stale. It checks only that a name exists, in any package and under any build constraint, not that the sentence about it is true or that it is the declaration meant. In every other Markdown file of the module it checks only the code spans that can be nothing but a Go name, so that no list of exceptions is needed there: a test, benchmark, fuzz target or example name, and a selector of an exported identifier on a package of the module, each element of which must be declared. An unqualified name in those files is not checked |
+| `tests/resource_limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option with its code-owned default; its session retention section states the idle-session count once, equal to the number of sessions the `idle` field of `SessionPool` can hold by its declared type, and bounds one engine's idle sessions at that count times the per-session figure, which equals `publishedSessionRetentionBytes`, the bound `internal/validate/session_retention_test.go` asserts |
+| `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
+| `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
-| `tests/schema_build_boundary_test.go` | Compiler topology mutation has one owner |
+| `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
+| `tests/diagnostic_code_producers_test.go` | Every `xsderrors.Code` constant is named by production code of a package the root facade depends on, other than `xsderrors`, type-checked for the host platform, so the public catalog holds no code that is dead or that belongs to a package the facade does not reach. It checks that a code is named, not that the naming site builds a diagnostic: a code that is only compared passes |
 | `tests/internal_invariant_cause_test.go` | In every package that imports `xsderrors`, type-checked for the host platform, no operand of an error type reaches an `xsderrors.InternalInvariant` message, directly, through a call such as `err.Error()` or `fmt.Sprintf`, through concatenation, or through a variable assigned in the same package; parameters are not followed into callers, so the error is passed as the cause |
-| `tests/schema_audit_classifier_test.go` and `internal/schema/build_defect_test.go` | The publication audit (`schema_validate.go`, `schema_publish.go`, the content-model table audit, NOTATION use and published simple-type reachability) builds no internal invariant with a cause and returns a callee's failure as it is only when the callee is another audit function or returns only diagnostics, so every other callee failure goes through `auditError`; no audit function calls a rule decider on the guard's list (content-model analysis, Element Declarations Consistent, Particle Valid (Restriction), Unique Particle Attribution, type derivation, attribute-use restriction, wildcard union, intersection and subset), which does not see a decider that is not listed; corrupt build state (particle or identity kind, out-of-range base or substitution head, a derivation cycle, short availability table, DFA counter slots, final masks outside their domain, NOTATION use of an unknown type) is reported as `internal.invariant` at publication or by the compile rule check, carrying the build defect where a defect-returning check sees it first; a plain error reaching the publication entry is `internal.invariant` |
-| `tests/published_element_id_conversion_test.go` | In the non-test files of `internal/schema`, only `newCompiledParticleRead` and the `noPublishedElement` constant produce a `publishedElementID` by conversion, constant expression, arithmetic, increment, decrement, arithmetic assignment or generic instantiation with that type, each function and each constant or variable specification checked separately. It does not see the zero value (a variable declared without a value, or a composite literal omitting the field), a conversion inside a generic function's body, or reflection and unsafe, so it bounds rather than proves which IDs a table holds. Tests convert freely to build corrupt tables. It does not check that the translation itself is correct; `internal/schema/unreached_element_declarations_external_test.go` compares validation against the schema without unreached declarations |
+| `internal/schema/schema_audit_classifier_external_test.go`, `internal/schema/content_model_table_audit_external_test.go`, `internal/schema/build_defect_test.go` and `internal/schema/content_model_test.go` | The publication audit (`schema_validate.go`, `schema_publish.go`, the content-model table audit and published simple-type reachability) builds no internal invariant with a cause and returns a callee's failure as it is only when the callee is another audit function or returns only diagnostics, so every other callee failure goes through `auditError`; no audit function calls a rule decider on the guard's list (content-model analysis, Element Declarations Consistent, Particle Valid (Restriction), Unique Particle Attribution, type derivation, attribute-use restriction, wildcard union, intersection and subset, NOTATION use, the keyref reference, the xs:ID rules of a value constraint and of an attribute-use set, and the reserved attribute namespace), which does not see a decider that is not listed, and a name on any of the guard's lists that `internal/schema` no longer declares where the list expects it fails as stale; only audit functions call the checks that prove the content-model table (`validateContentModelTable`, `validateContentModelKindShape`, `validateParticleShape`, `validateParticleRuntimeReference`), so no rule decider proves the table again; outside the audit, a lookup of a content model or wildcard by ID (`contentModelByID`, `wildcardByID`, the analysis's `contentModel`) answers a missing record with a build defect or an internal invariant, except in the functions the guard lists with the reason their answer is no rule verdict, and it does not see a lookup through another function or an unknown kind falling out of a switch; corrupt build state (particle, model or identity kind, an `xs:all` group nested in or holding a model group, a wildcard, element or content model outside its table met by overlap analysis, particle restriction, continuation analysis, the equivalent-wildcard pass or the choice-without-branches test, out-of-range base or substitution head, a derivation cycle, short availability table, DFA counter slots, final masks outside their domain, NOTATION use of an unknown type) is reported as `internal.invariant` at publication or by the compile rule check, carrying the build defect where a defect-returning check sees it first; a plain error reaching the publication entry is `internal.invariant` |
+| `internal/schema/published_element_id_conversion_external_test.go` | In the non-test files of `internal/schema`, only `newCompiledParticleRead` and the `noPublishedElement` constant produce a `publishedElementID` by conversion, constant expression, arithmetic, increment, decrement, arithmetic assignment or generic instantiation with that type, each function and each constant or variable specification checked separately. It does not see the zero value (a variable declared without a value, or a composite literal omitting the field), a conversion inside a generic function's body, or reflection and unsafe, so it bounds rather than proves which IDs a table holds. Tests convert freely to build corrupt tables. It does not check that the translation itself is correct; `internal/schema/unreached_element_declarations_external_test.go` compares validation against the schema without unreached declarations |
+| `internal/schema/schema_nil_dependency_external_test.go` | In the non-test files of `internal/schema`, a function compares with nil a parameter or receiver whose type is a pointer to a struct type of the package only when the test lists the function and the parameter with the reason a caller passes nil; a listed one that no function compares fails as stale. It does not see a nil comparison of a field, a local variable, a result, a parameter the function assigns or a parameter of a function literal |
+| `internal/schema/component_dependency_test.go` | A dependency chain of 1,024 components compiles and one of 1,025 reports `schema.limit` with the one depth diagnostic and a source location, for chains of restrictions, of a list over restrictions, of restrictions over a list, of unions, complex types, model groups and attribute groups, each with referrer names sorting first and with base names sorting first, and for chains that cross component kinds: an attribute group, an attribute declaration and simple types; a complex type, a model group, a local element and simple types; nested model groups and an element declaration that a shallower group compiles first or later; a local complex type over attribute groups or model groups; and a complex type restriction whose base content or own content is a model group chain, the only bound on restriction normalization nesting. The value builder's `ErrDepthLimit` translates to the same diagnostic |
 | `internal/schema/wildcard_work_external_test.go` with `internal/schema/wildcard_test.go` | The external test compiles interleaved namespace lists of 511 to 1,024 namespaces and requires at least 256 more steps of the owning budget when the lists are compared than when they are held apart, for UPA overlap, an element-wildcard restriction, an attribute-wildcard intersection and an attribute-wildcard restriction. `internal/schema/wildcard_test.go` requires each set operation to charge at least its visit count on lists of unequal length: overlap and intersection the shorter in-range run, subset the subset list, union both lists, intersection with `##other` the finite list, equality the list. Neither covers a consumer that passes a budget that does not charge, attribute-wildcard union through compilation, or sequence wildcard equivalence |
-| `internal/schema/content_table_budget_external_test.go`, `internal/schema/content_compile_budget_test.go` and `internal/schema/content_run_index_test.go` | A compiled model needs exactly two steps for its record plus one per row, edge and `xs:all` term; pairs of one-type schemas that differ only in one compiled table (optional against required sequence, with and without repeated names, repeated against single choice, `xs:all` against sequence) differ in their least `MaxSchemaDependencySteps` by exactly the rows, edges, `xs:all` terms and name-index entries of the two tables, so a direct sequence's index grows with its names, not its rows. For one schema per index kind (map, dense, run, dense run), every row of that kind returns the transition and status a linear scan of its edges returns, at every state with counts 0 to 3, for unknown names, the schema's element names and known names in its wildcard namespaces. `content_compile_budget_test.go` also requires a sequence or choice holding a group that direct compilation cannot splice to need exactly the records of its automaton table, direct compilation to decline it within three analysis steps per particle and no `MaxSchemaDependencySteps`, and a direct build to fail with an internal invariant when its walk or rows exceed what admission counted |
-| `content_model_language_test.go` | Content-model execution accepts exactly the language of the particle tree. Generated schemas of sequences, choices, `xs:all`, unqualified and qualified local elements, substitution-group references, wildcards with every namespace-constraint form, occurrence ranges including 0 and unbounded, named groups and complex extension are compiled through the facade, and every word, up to some length, whose proper prefixes some word of instance items continues to a valid sequence, and random walks along such prefixes, validates exactly when an independent matcher built on partial derivatives of the particle tree accepts it; an invalid instance must fail with a validation diagnostic. A search that visits every configuration of that matcher once decides Unique Particle Attribution: a model the compiler rejects with a UPA violation must have a word whose last item two particles can consume, and an accepted model must have none. The matcher gives each choice without branches a leaf that consumes an item of its own, which no instance holds, so the search treats it as an element declaration no instance item matches, as [I-052](docs/spec/INTERPRETATIONS.md#i-052--unique-particle-attribution-compares-particles-a-required-empty-choice-cuts-off) requires. A named group may be referenced more than once, and each reference has leaves and empty-choice items of its own, as [I-028](docs/spec/INTERPRETATIONS.md#i-028--content-model-checks) requires |
-| `content_model_cost_test.go` | A choice without branches costs no more than its element twin. Content models from the oracle's generator, which then also makes content that is a choice without branches, several of them in one choice beside many distinct elements, and counts up to 20,000 on them with and without repeated groups around them, compile within the least `MaxContentModelStates`, `MaxContentModelAnalysisSteps` and `MaxSchemaDependencySteps` at which the same model compiles with one fresh element declaration added to each such choice; the least values are bisected. A twin that does not compile within 2^22 of each limit, or that Unique Particle Attribution rejects, is skipped |
+| `internal/schema/content_table_budget_external_test.go`, `internal/schema/content_compile_budget_test.go` and `internal/schema/content_run_index_test.go` | A compiled model needs exactly two steps for its record plus one per row, edge and `xs:all` term; pairs of one-type schemas that differ only in one compiled table (optional against required sequence, with and without repeated names, repeated against single choice, `xs:all` against sequence) differ in their least `MaxSchemaDependencySteps` by exactly the rows, edges, `xs:all` terms and name-index entries of the two tables, so a direct sequence's index grows with its names, not its rows. For one schema per index kind (map, dense, run, dense run), every row of that kind returns the match and next state a linear scan of its edges returns, at every state with counts 0 to 3, for unknown names, the schema's element names and known names in its wildcard namespaces. `content_compile_budget_test.go` also requires a sequence or choice holding a group that direct compilation cannot splice to need exactly the records of its automaton table, direct compilation to decline it within three analysis steps per particle and no `MaxSchemaDependencySteps`, and a direct build to fail with an internal invariant when its walk or rows exceed what admission counted |
+| `internal/schema/content_model_language_external_test.go` | Content-model execution accepts exactly the language of the particle tree. Generated schemas of sequences, choices, `xs:all`, unqualified and qualified local elements, substitution-group references, wildcards with every namespace-constraint form, occurrence ranges including 0 and unbounded, named groups and complex extension are compiled with `schema.Compile` and validated through `validate.SessionPool`, and every word, up to some length, whose proper prefixes some word of instance items continues to a valid sequence, and random walks along such prefixes, validates exactly when an independent matcher built on partial derivatives of the particle tree accepts it; an invalid instance must fail with a validation diagnostic. A search that visits every configuration of that matcher once decides Unique Particle Attribution: a model the compiler rejects with a UPA violation must have a word whose last item two particles can consume, and an accepted model must have none. The matcher gives each choice without branches a leaf that consumes an item of its own, which no instance holds, so the search treats it as an element declaration no instance item matches, as [I-052](docs/spec/INTERPRETATIONS.md#i-052--unique-particle-attribution-compares-particles-a-required-empty-choice-cuts-off) requires. A named group may be referenced more than once, and each reference has leaves and empty-choice items of its own, as [I-028](docs/spec/INTERPRETATIONS.md#i-028--content-model-checks) requires |
+| `internal/schema/content_model_cost_external_test.go` | A choice without branches costs no more than its element twin. Content models from the oracle's generator, which then also makes content that is a choice without branches, several of them in one choice beside many distinct elements, and counts up to 20,000 on them with and without repeated groups around them, compile within the least `MaxContentModelStates`, `MaxContentModelAnalysisSteps` and `MaxSchemaDependencySteps` at which the same model compiles with one fresh element declaration added to each such choice; the least values are bisected. A twin that does not compile within 2^22 of each limit, or that Unique Particle Attribution rejects, is skipped |
+| `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model compiled without an automaton needs grow no faster than the pairs Unique Particle Attribution compares. When a choice or an `xs:all` group of distinctly named elements doubles from 200 to 400 members, or a sequence of optional particles does (distinctly named elements, those elements followed by a wildcard or by a substitution head, and wildcards of distinct namespaces), its least `MaxContentModelAnalysisSteps` may grow at most fivefold, and that of a sequence of required elements, whose members compete with none, at most 2.5-fold; each limit lies between the growth the rule allows and the growth one degree above it. It bounds charged work, which the compile-work row below does not see. It does not cover a sequence that repeats: each edge of each row of its automaton is charged the follow set of its position (`followStateID`), so its steps grow with the cube of its width with or without the pair check |
 | `internal/schema/derivation_reference_test.go` | On generated simple and complex type graphs (restriction and list chains, unions with and without facets, complex extension and restriction, simple-content extension, block masks), the compile-time walk `deriveTypeMask`, the published derivation index and `substitutionTypeBlocks` agree for every pair with a reference walk of Type Derivation OK and Substitution Group OK (Transitive) clause 2.3; cyclic graphs are outside it |
-| `tests/content_model_particle_reads_test.go` | A content model's particle list is read through `chargedParticles`, except by the functions it lists, each with the owner that charges the particles it reads. The list is followed to a fixpoint from the `Particles` field into every holder: a parameter of a static in-package call, including a variadic parameter it is spread into with an ellipsis; a variable, struct field or function result it is assigned, stored in a composite literal, or returned as; and an array, slice or map that holds it as an element, by an indexed assignment, an append or a literal (the continuation sets and their cache). A subslice, a container's element or range value, and a copy made by `copy` or by an append hold it too; the result of `chargedParticles` holds none. Copying a list's particles is a read at the source: the source of `copy`, and the operand or spread source of an append; the destination of `copy` and of an append is a write. A new function that reads a holder fails it, whether directly, through a package-level variable initializer, or through a list another function stored or returned, and so does a listed function that no longer exists or reads no particle list. A list passed to an interface method, a function value, or a variadic parameter without an ellipsis is read by the caller, and a list returned by a function that is exported, referenced other than as a callee, or a method named like an interface method is read by that function. Storing a container of lists in another container is a read. A slice that a particle a range loop takes from a list is appended to, or stored in by index or a literal, holds a list, so a list rebuilt that way (a merged continuation set, a model's wildcards) is followed. It does not catch an uncharged loop added inside a listed function, or a list rebuilt from particles taken by index or passed through a parameter or field and read past the function that rebuilds it |
-| `tests/content_model_compile_work_test.go` with `tests/internal/compilework` | For each content-model work family (restrictions of all, choice, sequence and wildcard bases, extension, wildcards in a sequence, group references, spliced groups, an emptiable base restricted to empty content, substitution groups in a choice, a repeated sequence group, and two rejected shapes: a choice ending in a wildcard restricting an all group, and a sequence of references to one repeated choice group), the statements of `internal/schema` per charged step of the added components may grow by at most the family's limit when the components grow sixteenfold; each limit lies between the family's measured growth and its growth under an uncharged loop one degree above its charged steps. A compiling family adds two components to one; a rejecting family has one rejected component, because compilation stops at its first rejection, and compares it at its least size with it grown to the family's size, each ending with the rejection the family declares (code and message substring) and measured up to that rejection. Every function the particle-list guard allows must execute more often with the added components of some family. It catches only uncharged work that grows faster than the charged steps of its component, so a quadratic loop in a family whose charged steps are quadratic passes, and so does a loop that matches charged growth. It does not see work in a for-clause condition or post statement, inside a library or builtin call, or in another package |
-| `tests/attribute_derivation_work_test.go` with `tests/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
-| `tests/shared_attribute_group_work_test.go` with `tests/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
-| `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and `cmd/xsdweb/main_test.go` | Go adapter response/build contracts, input bounds, asset catalog, and server shutdown lifecycle |
+| `internal/schema/content_model_particle_reads_external_test.go` | A content model's particle list is read through `chargedParticles`, except by the functions it lists, each with the owner that charges the particles it reads. The list is followed to a fixpoint from the `Particles` field into every holder: a parameter of a static in-package call, including a variadic parameter it is spread into with an ellipsis; a variable, struct field or function result it is assigned, stored in a composite literal, or returned as; and an array, slice or map that holds it as an element, by an indexed assignment, an append or a literal (the continuation sets and their cache). A subslice, a container's element or range value, and a copy made by `copy` or by an append hold it too; the result of `chargedParticles` holds none. Copying a list's particles is a read at the source: the source of `copy`, and the operand or spread source of an append; the destination of `copy` and of an append is a write. A new function that reads a holder fails it, whether directly, through a package-level variable initializer, or through a list another function stored or returned, and so does a listed function that no longer exists or reads no particle list. A list passed to an interface method, a function value, or a variadic parameter without an ellipsis is read by the caller, and a list returned by a function that is exported, referenced other than as a callee, or a method named like an interface method is read by that function. Storing a container of lists in another container is a read. A slice that a particle a range loop takes from a list is appended to, or stored in by index or a literal, holds a list, so a list rebuilt that way (a merged continuation set, a model's wildcards) is followed. It does not catch an uncharged loop added inside a listed function, or a list rebuilt from particles taken by index or passed through a parameter or field and read past the function that rebuilds it |
+| `internal/schema/content_model_compile_work_external_test.go` with `internal/schema/internal/compilework` | For each content-model work family (restrictions of all, choice, sequence and wildcard bases, extension, wildcards in a sequence, group references, spliced groups, an emptiable base restricted to empty content, substitution groups in a choice, blocked substitution members under indexed rows, a repeated sequence group, and two rejected shapes: a choice ending in a wildcard restricting an all group, and a sequence of references to one repeated choice group), the statements of `internal/schema` per charged step of the added components may grow by at most the family's limit when the components grow sixteenfold; each limit lies between the family's measured growth and its growth under an uncharged loop one degree above its charged steps. A compiling family adds two components to one; a rejecting family has one rejected component, because compilation stops at its first rejection, and compares it at its least size with it grown to the family's size, each ending with the rejection the family declares (code and message substring) and measured up to that rejection. Every function the particle-list guard allows must execute more often with the added components of some family. It catches only uncharged work that grows faster than the charged steps of its component, so a quadratic loop in a family whose charged steps are quadratic passes, and so does a loop that matches charged growth. It does not see work in a for-clause condition or post statement, inside a library or builtin call, or in another package |
+| `internal/schema/attribute_derivation_work_external_test.go` with `internal/schema/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
+| `internal/schema/shared_attribute_group_work_external_test.go` with `internal/schema/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
+| `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and `cmd/xsdweb/main_test.go` | Go adapter response/build contracts, input bounds, the site catalog as served and as published, and server shutdown lifecycle |
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
 | `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, and main-thread bounds |
@@ -1228,14 +1402,55 @@ does not prove arbitrary helper-return ownership or detect every use after
 reader advance, reset, or detach. Those lifetime obligations remain with each
 stream consumer.
 
+A test in the root package MUST target the facade itself: nil handling, the
+explicit-source requirement, `Open`, `Bytes` copying, resolver adaptation,
+`Session` and `Engine` ownership and copy rules, the public classifiers, the
+examples and the public API shape. Options reach their owners by struct
+conversion, which the compiler checks, so no root test forwards them. Every
+other test is a corpus case when the corpus harness can express it (default
+options, explicit file roots, independent instances), and otherwise lives in the
+package whose behavior it tests: `internal/schema` with `internal/source` for
+compilation, `internal/validate` for instance validation.
+
+A test file in `tests/` belongs to one of three classes. The corpus harness
+runs the corpus and checks its manifest, allowlist and observations. A
+module-wide guard reads the source, import graph or documents of more than one
+package, so no package owns it; a guard that reads one package lives in that
+package, as the source guards of `internal/schema` do. The check of facade
+diagnostic names against `internal/validate` message text is such a guard. A
+test of the facade, including the external-module smoke test, lives in the
+root package. The third class is the large-document benchmarks of the next
+paragraph.
+
+A benchmark follows the same rule. A root benchmark MUST measure what the
+facade adds or what it exposes as a caller's choice: the compile entry point
+through to a first session, one `Engine` shared by concurrent callers, the
+per-call cost of `Engine.Validate` on its sequential pooled path (a document
+small enough that the pool checkout and reset dominate), and `Engine`-owned
+against caller-owned sessions. Every other benchmark lives in
+the package it measures and calls that package's interface: `internal/schema`
+for compilation, `internal/validate` for instance validation. The one
+exception is `tests/`, the home of the large-document workloads of the
+cross-validator comparison and the commit comparisons. They validate whole
+generated documents through the facade as a caller runs them, with compilation
+excluded, and the streaming and identity workloads share their generators
+with the process-level harness, which no package can hold. They live in
+`tests/large_benchmark_test.go` and `tests/payments_benchmark_test.go`, and
+no other file of `tests/` declares a benchmark. A benchmark
+keeps its name when it moves. `benchstat` pairs rows by package and name, so a
+comparison across a move ignores the package, as
+[commit comparisons](docs/BENCHMARKS.md#commit-comparisons) describes.
+
 Root tests and benchmarks MUST use `package xsd_test`. Root tests MUST NOT
 import `internal` packages. Implementation fuzz tests MUST live with the package
 that owns the implementation being fuzzed.
 
 Fuzz targets live with their implementation owner: stream parsing in
 `internal/xmlstream`, schema parsing in `internal/schema`, regex syntax in
-`internal/xsdregex`, and document validation in `internal/validate`. The
-`Makefile` owns the executable smoke inventory.
+`internal/xsdregex`, document validation in `internal/validate`, URI-reference
+parsing and resolution in `internal/uriref`, and reference resolution against
+source names in `internal/source`. The `Makefile` owns the executable smoke
+inventory.
 
 A benchmark must be correct at any `b.N`, including one or two iterations split
 across workers: the benchmark smoke target runs every benchmark briefly, so an
@@ -1247,7 +1462,9 @@ The `Makefile` is the executable source of target names and commands. Its target
 graph preserves these ownership rules:
 
 - Library, race, lint, static-analysis, fuzz, and benchmark gates address the
-  owning Go packages directly. The lint target also checks
+  owning Go packages directly. The lint target runs the linter policy twice,
+  on the host build and on the js/wasm build of `cmd/wasmxsd`, since the host
+  build leaves out the bridge files. It also checks
   `.github/workflows` with zizmor through `uvx`, so it needs uv and, until
   zizmor is cached, access to PyPI.
 - The 32-bit target runs the library tests as linux/386 on linux hosts, the
@@ -1256,7 +1473,13 @@ graph preserves these ownership rules:
   support file.
 - Deterministic worker tests remain separate from the browser-level built-WASM
   integration target.
-- The web target builds assets before starting the bounded loopback server.
+- The web target builds assets before starting the bounded loopback server;
+  the site target builds them and replaces `bin/site`, which it owns, with
+  the site catalog for the Pages workflow. It publishes into a fresh directory
+  beside `bin/site` and renames it into place only after a complete publish,
+  so it can run again and a failed run leaves the previous site. The publish
+  command itself refuses an existing directory, since it does not own the
+  caller's path, and removes the directory it created when a publish fails.
 - The CLI target builds `cmd/xmllint` directly; the Go build cache, not copied
   source prerequisites, decides when internal changes require rebuilding.
 - The benchmark smoke target is separate from the timed exhaustive benchmark
@@ -1264,9 +1487,12 @@ graph preserves these ownership rules:
 - The libxml2 comparison target builds the CLI and runs the opt-in large
   benchmark harness against an explicitly selected libxml2 executable; it
   stays outside the verification contract.
-- The oracle image target builds the pinned cross-validator container, and the
-  oracle measurement target rewrites `tests/oracles` from it. Both need Docker
-  and stay outside the verification contract.
+- The oracle measurement target builds the pinned cross-validator image and
+  rewrites `tests/oracles` from it. It needs Docker and stays outside the
+  verification contract. No Make target builds the image alone:
+  `go run ./tools/oracles/measure -build` owns its recipe and tag, and
+  `tools/oracles/run.sh` and the measurement command run that build before
+  they run the image.
 
 `.github/workflows/test.yml` owns CI ordering and grouping.
 
@@ -1335,7 +1561,21 @@ graph preserves these ownership rules:
   the `xs:all` ranges, one owner for All Group Limited, does not hold: the
   schema for schemas states the ranges of `xs:all` and its elements as a
   separate constraint from All Group Limited through a group reference, and
-  each now has its own owner.
+  each now has its own owner. A model group reference is the exception: its
+  occurrence is not tag-decidable, since whether its range is the `xs:all`
+  range and so whether a count above a cap is `schema.occurrence` or
+  `schema.limit` depends on the group it names. Its relation and caps
+  therefore compile with that range and can lose to a later parse-tier
+  violation.
+- Deciding a model group reference's relation at its tag and its `xs:all`
+  range and caps once the group resolves was rejected: the ordered check of
+  `occurrenceAdmission` would run in two places, and the same counts would
+  report the relation first on a reference and the `xs:all` range first on
+  `xs:all` itself.
+- Keeping a model group reference's occurrence as a uint32 `occurrence` and
+  checking the `xs:all` range on it after resolution was rejected: the caps
+  had then already refused a count above them as `schema.limit` that the
+  `xs:all` range makes invalid at any magnitude.
 - Checking the syntax of selector and field paths only when the identity
   constraint compiles was rejected with the tier rule above.
 - Checking each path at its tag without building it and parsing it again at
@@ -1379,8 +1619,9 @@ graph preserves these ownership rules:
 - Skipping the reopen for a repeated opener identity was rejected: the reopen
   is the only detection of an opener or resolver serving different content
   under one identity. In-memory sources (digest known) and built-in File
-  sources (same name; a reread only detects an on-disk change, which the first
-  read is not protected against) skip it. Rereading File sources per edge was
+  sources (same key, which `source.File` makes the name of a File source; a
+  reread only detects an on-disk change, which the first read is not protected
+  against) skip it. Rereading File sources per edge was
   rejected: it made `MaxSchemaTotalBytes` scale with edges times size.
 - Deduplicating schema documents by content fingerprint, and ignoring later
   documents for an already-loaded namespace (the XSD 1.0 note on `<import>`
@@ -1394,6 +1635,12 @@ graph preserves these ownership rules:
   rejected after adopting WG correction 1890, which exempts both namespaces;
   namespace authorization still supplies no components and bypasses no kind,
   existence or duplicate checks.
+- Skipping the custom resolver when an `xml:base` cannot be composed with
+  the base in scope was rejected: the schema compiled without the resolver's
+  documents and reported nothing, although a resolver keyed on the location
+  alone could have answered. Reporting the uncomposable `xml:base` as a
+  schema error was rejected because a location is a hint
+  ([I-053](docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
 - Keeping source buffers for exact byte equality was rejected: it retains
   complete inputs, and reopening cannot recover prior bytes. Raw byte length
   plus SHA-256 identifies content.
@@ -1417,6 +1664,15 @@ graph preserves these ownership rules:
   record.
 
 ### Schema Compilation And Content Models
+
+- Bounding component dependency depth by the nesting of active compilation
+  alone was rejected: a component that had already compiled added nothing to
+  the chain of a later referrer, and global components compile in name order,
+  so a chain of unions, complex types, model groups or attribute groups of any
+  length compiled when its bases sorted first and was rejected at 1,025
+  components when its referrers did. Leaving simple types to the value
+  builder's depth was rejected for the same result: the compiler flattens
+  union members, so a chain of unions has no value depth.
 
 - A synthetic interned name for each anonymous type (`$complexN`, `$simpleN`)
   was rejected: no lookup reads it, yet the published name table retained it,
@@ -1630,33 +1886,58 @@ graph preserves these ownership rules:
   extension and restriction rules and re-derived each attribute wildcard from
   stored provenance; a second implementation can disagree with compilation
   only by drifting from it, which turns an admitted schema into an internal
-  invariant. Replaying a deterministic check on unchanged input detects
-  nothing, and no production path mutates a build between compilation and
-  publication.
+  invariant. It also applied the predicates it shared with compilation: NOTATION
+  use, the keyref reference, the xs:ID rules of a value constraint and of an
+  attribute-use set, and the reserved attribute names. The NOTATION replay
+  charged one `MaxSchemaDependencySteps` step for each list item and union
+  member a second time, so a limit inside that window failed on the schema set
+  instead of the list or union. Replaying a deterministic check on unchanged
+  input detects nothing, however cheap the check, and no production path
+  mutates a build between compilation and publication.
+- Proving the content-model table again inside a rule decider was rejected.
+  Particle Valid (Restriction) walked the whole graph of both operands before
+  each comparison, checking record shapes, particle kinds, element scopes and
+  wildcard IDs, with a fresh visited set per restriction, so every restriction
+  of one base walked that base again and charged the walk to
+  `MaxContentModelAnalysisSteps`. The automaton builders restated All Group
+  Limited as a schema diagnostic, and overlap and restriction dispatch read a
+  missing wildcard, a missing element or an unknown kind as "no overlap" or
+  "restricts". The table has two writers that admit only valid records and one
+  audit that proves it whole; a corrupt table a decider does not read is the
+  audit's to report.
 - Refunding work after failed publication validation was rejected because the
   computation has already occurred; repeated failures would evade the aggregate
   work bound. Retryability preserves build data, not spent resources.
 - Sharing UPA results across roots and eager DFA follow interning were
   rejected because each changes work accounting or limit-failure order. The
   analysis facts the checks read (emptiability, count ranges, continuation
-  sets) are shared: each is computed once per model, charged to the root
-  that first reads it.
+  sets, start sets, and whether a model holds any term) are shared: each is
+  computed once per model, charged to the root that first reads it.
 - Materializing the continuation particles of each sequence member as a fresh
   list was rejected: a list per referring particle copies the lists of its
   nested groups, so shared emptiable groups nested N deep produce 2^N entries
   (277 MiB at N=16 on the doubling-groups schema). Continuation sets are
   memoized per model ID and deduplicated by particle, and the start particles
-  of a repeated group are a shared prefix of its declared particles.
+  of a repeated group are a shared prefix of its declared particles. Walking
+  each path into a shared group elsewhere was rejected for the same reason:
+  the start sets that overlap analysis compares are memoized per
+  model the same way, and a group that holds no element, wildcard or choice
+  without branches at any depth is decided once per model and gets no
+  position, so the automaton builder and the execution projection do not
+  descend into it. A choice without branches keeps one position per
+  occurrence (I-052), so shared groups nested N deep around one still reach
+  2^N positions; `MaxContentModelStates` or `MaxContentModelAnalysisSteps`
+  rejects them.
 - Locating content-model diagnostics at the particle was rejected: particles
   carry no source node, and one per particle adds a pointer to every retained
   particle. The precision limit is that a violation inside a referenced group
   is located at the first model, in source-ID order, whose check reaches it;
   types compile before groups, so a referring type in another document than
-  the group can be named (`compile_diagnostic_location_test.go`). The root of a
+  the group can be named (`internal/schema/compile_diagnostic_location_external_test.go`). The root of a
   group referenced as a type's whole content with a non-unit occurrence is a
   record of its own located at the reference (`applyModelGroupOccurrence`),
   so the location depends on the occurrence when no model with a lower ID
-  reaches the group (`compile_diagnostic_location_test.go`). A
+  reaches the group (`internal/schema/compile_diagnostic_location_external_test.go`). A
   root that wraps the reference as the one particle of a 1..1 sequence naming
   the group's own model was rejected: the group's model is then reached and
   compiled on its own as well, which raises analysis and dependency steps, and
@@ -1698,6 +1979,20 @@ graph preserves these ownership rules:
 
 ### Values
 
+- Folding `internal/valuebench` into the test packages of `internal/value`
+  was rejected: the package boundary holds the value-program benchmarks to
+  the interface `internal/schema` and `internal/validate` consume. In
+  `package value_test` a benchmark can name every `export_test.go` hook, and
+  in `package value` every unexported function, so it can time a path no
+  consumer calls; `tests/test_only_exports_test.go` fails an export only
+  tests name, so a benchmark in `internal/valuebench` cannot widen the
+  interface instead. The price is a copy there of the text-facet adapter and
+  the seal helper, since a package cannot import another's test files and a
+  shared non-test package would be a production export only tests use. The
+  pattern-account helper is not a copy: the benchmarks share one account so
+  that a timed call allocates none, where a test of `internal/value` gets a
+  fresh one. The benchmarks of unexported parsers stay in `package value`,
+  which they need.
 - Canonical-text comparison for typed fixed values was rejected: equivalent
   duration and timezone-normalized g* values have different lexical
   projections, and canonical spelling can select a different union member.
@@ -1708,24 +2003,36 @@ graph preserves these ownership rules:
   facet fields, was rejected: the builder had to check each copy against its
   own record, and a compiler defect in a copy surfaced as a schema facet
   error.
-- Letting a resolver callback complete other types while `Builder.Complete`
-  runs was rejected: no compiler path needs it, and a type completed that way
-  could name a provisional record that a failed completion then replaced, so
-  the references could form a cycle and every walk over them needed its own
-  detector.
+- Giving `Builder.Complete` the text of a facet literal that a separate call
+  had admitted was rejected: `Complete` parsed the text again without the
+  facets of the base, so a literal was in its base's value space only while
+  every compiler path made the first call; each literal's patterns were
+  matched and charged twice; and the second evaluation needed a replayed name
+  resolver, resolver callbacks inside `Complete`, a provisional type record
+  for them to read and a guard against a callback changing the builder. An
+  admitted bound costs one allocation, the record its completed type keeps,
+  and an admitted enumeration literal costs one only when its value key is
+  longer than the literal holds inline.
+- Holding admitted literals in storage the builder owns and releases (a slice
+  of bounds and a text arena for keys, with an epoch that refuses a stale
+  literal) was rejected: the builder cannot tell a literal its caller dropped
+  from one still awaiting its `Complete`, so a failed or abandoned
+  restriction would hold the storage until `Truncate`, and `Complete` would
+  still copy every bound out of it. A literal is a value instead: `Complete`
+  takes an admitted bound as the type's own entry, and the short keys of an
+  enumeration travel in their literals until the group copies them into one
+  string.
+- Checking every enumeration of a restriction chain was rejected: the literals
+  of a step are admitted as values of its base, so an inherited enumeration
+  can reject only a value the nearest one also rejects, while each inherited
+  group would cost a comparison or lookup for every value and each
+  restriction a copy of its base's groups.
 - Folding bound-literal admission into `Builder.Complete` was rejected:
   bound and enumeration literal errors are located at their facet element,
   while Complete's errors name no facet and are located at the simple type, so
   keeping that location would need a facet-identifying error and relocation in
   the schema compiler, and enumeration literals keep the same
-  admit-then-complete shape. The cost is a second parse of each bound literal
-  at compile time.
-- Carrying the bound that `Builder.AdmitBoundLiteral` parsed to
-  `Builder.Complete`, so each bound literal is parsed once, was rejected: the
-  second parse allocates nothing, while a compiled bound carried in
-  `BoundFacet` costs an allocation per bound and enlarges the `FacetSpec` of
-  every simple type when held by pointer, and multiplies that size when held
-  inline.
+  admit-then-complete shape.
 - Making the day a timezone moves an `xs:time` to part of its value was
   rejected: it contradicts the equality Xerces-J applies in enumerations,
   fixed values and identity constraints, where `00:30:00+14:00` is
@@ -1808,6 +2115,12 @@ graph preserves these ownership rules:
   most one pattern's bound. Leaving the attempts unbounded was rejected: 10,000
   patterns of 12 characters that each defeat the table compiled in 6.5 s
   against 47 ms without the attempts.
+- Releasing the NFA runner's markers and thread lists at `Scratch.Reset` when
+  they exceed the caller's rune bound was rejected: they are sized by the
+  pattern, so a session validating many small documents allocated and zeroed
+  them again for every document (328 KB for `(a|b){1,20000}`) while its
+  schema needs them for each one. The cost is idle memory: a session keeps up
+  to about 11 MB at the state bound.
 - Compiling the pattern facets of a restriction chain into one program
   (alternatives of one step united, inherited steps intersected) was rejected:
   8 of the 4,165 pattern-bearing restriction steps of the corpora declare more
@@ -1846,7 +2159,7 @@ graph preserves these ownership rules:
   `BenchmarkSessionElementStartWideVocabulary` 3.1% slower: 512 spellings
   cycling through 64 slots seldom hit, so every start paid a lookup through
   the interface. A slice of binding symbols parallel to the binding chain
-  was rejected for a field on the binding: rollback, pop, and reset each
+  was rejected for a field on the binding: pop and reset each
   truncate the chain, and the wider binding left compile bytes unchanged.
 - Two ways of reading an element's symbols were rejected for the calls they
   add to every element start. Looking the namespace symbol up by prefix
@@ -1873,9 +2186,20 @@ graph preserves these ownership rules:
 - Adding document depth to the tokenizer was rejected: the `Reader` already
   owns topology, and lexical text origin supplies the outside-root fact.
 - Linear live namespace lookup was rejected because deep binding chains
-  amplify churn; a second authoritative map was rejected because retained
-  contexts need immutable history, so the active-prefix map is only a
-  projection.
+  amplify churn; a second authoritative map was rejected because the binding
+  chain is the undo log that restores a shadowed prefix when its element
+  closes, so the active-prefix map is only a projection of it.
+- A duplicate-attribute set that switched to a map at the first start tag
+  with more than 16 attributes and kept the map for the rest of the session
+  was rejected: every later attributed element then paid the hash, insert
+  and clear. In single probes on a loaded host at 189950df2 (best of 7), a
+  two-attribute element cost 34% more at the reader after one 17-attribute
+  element and 175% more after one 4,096-attribute element, and 13% more
+  through `Session.Validate` after a root with 17 attributes and namespace
+  declarations. The representation is a function of the start tag being
+  admitted: up to 16 names are compared pairwise, a wider tag uses the map
+  and leaves it empty, and `BenchmarkNamespaceAdmissionAfterWideStart`
+  compares a narrow start on a fresh stack and after a wide one.
 - Parser-mode-specific line counters were rejected because CR/CRLF positions
   would diverge; the byte stream owns positions and token modes own payload
   normalization.
@@ -1886,13 +2210,49 @@ graph preserves these ownership rules:
 ### Validation, Sessions And Identity
 
 - A global or unbounded session pool was rejected: schema ownership and
-  retained memory would become implicit. One idle slot per engine reuses the
-  sequential path without blocking concurrent calls.
+  retained memory would become implicit. The standard library's sync.Pool was
+  rejected on the same ground: the collector, not the engine, would decide
+  which sessions stay. Each engine keeps the idle sessions its `SessionPool`
+  (`internal/validate/session_pool.go`) holds, each within the session
+  retention policy; [docs/RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md#session-retention)
+  states the count and the memory bound it gives callers, and
+  `tests/resource_limits_doc_test.go` ties both to the declared type of the
+  pool's idle slot. Checkout is one swap and return one compare-and-swap on
+  that slot, and no call waits: a call that finds the slot empty allocates a
+  session, and a call that finds it full on return drops its own.
+- Two idle slots per engine were rejected. With one slot, a call that
+  returns its session while another call is between its own return and its
+  next checkout drops it: of 200,000 validations of
+  `BenchmarkSessionOwnershipSteady` by 16 workers, a median of 2,204
+  allocated a session with one slot and 34 with two; of 200,000 of
+  `BenchmarkValidateConcurrent`, 39,603 and 13,450. A second slot cuts those
+  allocations but keeps a second session after every burst:
+  `BenchmarkSessionOwnershipRetained/engine-1` retained about 60% more live
+  heap with two slots than with one. One slot reaches the
+  allocation figures instead by making each dropped session cheaper: a reader
+  that states its length is read into one input window of that length
+  (`internal/xmlstream`), so a session allocated for the 7.5 KB document of
+  `BenchmarkValidateConcurrent` costs about 12.4 KB rather than 16.5 KB, and
+  that benchmark allocates about 3,100 B/op and
+  `BenchmarkSessionOwnershipSteady/engine/workers-16` about 200 B/op, against
+  about 4,200 and 430 with one slot and a window grown from 4 KiB. More slots
+  were rejected on the retention ground: four and eight leave about 900 and 8
+  allocating sessions of `BenchmarkValidateConcurrent`, the first session of
+  each of its workers, but each slot is one more session an engine can hold
+  at its retention bound after one burst (docs/RESOURCE_LIMITS.md: under
+  40 MiB at the default limits), and a caller with wider overlap can own its
+  sessions. A count taken from `GOMAXPROCS`
+  was rejected because the bound would depend on the host. Padding the slots
+  onto separate cache lines was rejected: at 16 workers it changed the time
+  of a validation by less than the variation between runs.
 - Reporting a zero or nil `Engine` or `Session` as `internal.invariant` was
   rejected: only a caller can produce one, and `internal.invariant` reports a
-  defect of this module. Panicking on it was rejected too, because every other
-  failure of a validation call is a returned diagnostic. It is
-  `validation.session`, the code for a receiver that cannot run the call.
+  defect of this module. Panicking on it was rejected too, because every
+  failure a caller can cause is a returned diagnostic: the panics of this
+  module report a corrupt document path, which the path renderers of
+  `xmlDocument` cannot return as an error and only this module's own code
+  can produce. It is `validation.session`, the code for a receiver that
+  cannot run the call.
 - A published start record per element declaration was rejected. Spiked on
   the same base and with the same attribute rule as the computed read, it
   validated `BenchmarkLargePaymentsValidation` 1.8% faster, but raised
@@ -1903,6 +2263,14 @@ graph preserves these ownership rules:
   copied into its own made `BenchmarkLargePaymentsValidation` 1.5% slower than
   the three separate reads it replaced, where filling the session's record in
   place makes it 3.7% faster.
+- An inlinable test in front of `identityEvaluation.assessValue` was rejected.
+  The test for a value no identity state reads has four terms (no fixed-value
+  mismatch, an unmatched target, no active target, no ID or IDREF in the
+  value); with the call of an outlined body it costs 92 against the compiler's
+  inlining budget of 80, and 77 without the value term, which no shorter test
+  replaces. Moving the test to the six call sites was rejected because each
+  would restate the target protocol. The value pays one call that returns at
+  the test.
 - Containing a failed-selection subtree was rejected: it hid descendant facet,
   identity, and IDREF diagnostics that Xerces reports, and needed a third
   element mode. Lax assessment reuses the anyType and lax-wildcard paths.
@@ -2004,6 +2372,18 @@ graph preserves these ownership rules:
 - Trusting a writer's nil error after an incomplete write was rejected because
   formatter success must imply complete XML output; the bounded writer checks
   every delegated write in one place.
+- Reporting formatter failures as `xsderrors` diagnostics, with a format
+  category and format codes in the public catalog, was rejected: the facade
+  does not import the formatter, so the catalog promised codes no public
+  operation returns and every change to the formatter's failure classes was a
+  change to the public API. A per-feature code for unsupported input was
+  rejected with it: the formatter decides nothing by feature, so the reader's
+  text is the message and a feature the reader adds needs no formatter edit.
+- A failure kind and an input position on formatter errors were rejected: no
+  consumer branched on the kind, and the page formats only a document the
+  validator's reader accepted under tighter limits, so the one failure a user
+  can cause there is the output limit, which has no position. A format action
+  on text that was not validated first would need the position.
 
 ### Public API, Browser And Tooling
 
@@ -2049,8 +2429,12 @@ graph preserves these ownership rules:
 - Default limit values are owned by the constants in
   `internal/validate/options.go` and `internal/schema/options.go`.
   `docs/RESOURCE_LIMITS.md` owns the public option reference (zero-value rules,
-  meaning, limit interaction); `tests/resource_limits_doc_test.go` checks its
-  tables against those constants through the public zero-value options. The
+  meaning, limit interaction) and the session retention bound;
+  `tests/resource_limits_doc_test.go` checks its tables against those constants
+  through the public zero-value options, its idle-session count and memory
+  bound against the declared type of the pool's idle slot, which no other
+  document restates, and its per-session bound against
+  `publishedSessionRetentionBytes`. The
   godoc of each public option carries only a one-line summary, the zero rule
   and a link to its section; the same test fails an option whose godoc lacks
   the link or whose table row is missing.
@@ -2065,8 +2449,10 @@ graph preserves these ownership rules:
   attribution; it bundles no specification copies and does not define corpus
   coverage.
 - `web` holds the browser validator: `web/index.html`, `web/js`, and the built
-  `web/xsd.wasm` and `web/wasm_exec.js`. The Pages workflow publishes `web`,
-  and `cmd/xsdweb` serves it by default.
+  `web/xsd.wasm` and `web/wasm_exec.js`, with the JavaScript tests and their
+  manifests beside the modules. The catalog in `cmd/xsdweb` is the one
+  statement of which of those files are the site: the command serves them, and
+  the Pages workflow publishes the directory the command writes.
 - `tools/oracles` owns the cross-validator image: provider pins, offline
   adapters, the `run.sh` interface, and the measurement command that writes
   `tests/oracles`. `tests/README.md` owns when and how its results enter

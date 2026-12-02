@@ -49,28 +49,28 @@ func parseWildcardNamespaceSyntax(nsSpec string) (wildcardNamespaceSyntax, error
 // newWildcardRuntime builds the wildcard that an admitted namespace attribute
 // and processContents mode denote in a document whose target namespace is
 // targetNS, and interns its namespaces.
-func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, process ProcessContents, targetNS string) (wildcardRuntime, error) {
-	wildcard := wildcardRuntime{Mode: namespace.mode, Process: process}
+func newWildcardRuntime(names nameInterner, namespace wildcardNamespaceSyntax, process ProcessContents, targetNS string) (wildcardComponent, error) {
+	wildcard := wildcardComponent{Mode: namespace.mode, Process: process}
 	switch namespace.mode {
 	case wildcardAny:
 	case wildcardOther:
-		ns, err := internWildcardNamespace(names, targetNS)
+		ns, err := names.InternNamespace(targetNS)
 		if err != nil {
-			return wildcardRuntime{}, err
+			return wildcardComponent{}, err
 		}
 		wildcard.OtherThan = ns
 	case wildcardList:
 		var namespaces []namespaceID
 		for part := range lex.XMLFieldsSeq(namespace.members) {
-			ns, err := internWildcardNamespace(names, wildcardNamespaceMember(part, targetNS))
+			ns, err := names.InternNamespace(wildcardNamespaceMember(part, targetNS))
 			if err != nil {
-				return wildcardRuntime{}, err
+				return wildcardComponent{}, err
 			}
 			namespaces = append(namespaces, ns)
 		}
 		wildcard.Namespaces = normalizeNamespaceList(namespaces)
 	default:
-		return wildcardRuntime{}, xsderrors.InternalInvariant("unknown wildcard namespace mode", nil)
+		return wildcardComponent{}, xsderrors.InternalInvariant("unknown wildcard namespace mode", nil)
 	}
 	return wildcard, nil
 }
@@ -94,10 +94,10 @@ func checkWildcardNamespaceMember(part string) error {
 		return nil
 	}
 	if strings.HasPrefix(part, "##") {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
 	}
 	if _, err := uriref.Check(part); err != nil {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid wildcard namespace "+diagnostictext.Quote(part), nil)
 	}
 	return nil
 }
@@ -113,13 +113,6 @@ func parseWildcardProcessContents(process string) (ProcessContents, error) {
 	case "strict":
 		return processStrict, nil
 	default:
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid processContents", nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid processContents", nil)
 	}
-}
-
-func internWildcardNamespace(names nameInterner, uri string) (namespaceID, error) {
-	if names.table == nil {
-		return 0, xsderrors.InternalInvariant("wildcard parser requires namespace interner", nil)
-	}
-	return names.InternNamespace(uri)
 }

@@ -4,27 +4,22 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"syscall/js"
 )
 
-var jsFuncs []js.Func
-
 type limitCatalog struct {
-	MaxXMLBytes          int64 `json:"maxXMLBytes"`          //nolint:tagliatelle // Browser API uses conventional initialisms.
-	MaxFormattedXMLBytes int64 `json:"maxFormattedXMLBytes"` //nolint:tagliatelle // Browser API uses conventional initialisms.
-	MaxXSDBytes          int64 `json:"maxXSDBytes"`          //nolint:tagliatelle // Browser API uses conventional initialisms.
-	MaxValidationErrors  int   `json:"maxValidationErrors"`
+	MaxXMLBytes int64 `json:"maxXMLBytes"` //nolint:tagliatelle // Browser API uses conventional initialisms.
+	MaxXSDBytes int64 `json:"maxXSDBytes"` //nolint:tagliatelle // Browser API uses conventional initialisms.
 }
 
 func main() {
 	adapter := &validationAdapter{}
-	holdJSFunc("formatXML", formatXMLJS)
-	holdJSFunc("validateXML", adapter.validateXMLJS)
+	js.Global().Set("formatXML", stringFunc(formatXMLJS))
+	js.Global().Set("validateXML", stringFunc(adapter.validateXMLJS))
 	limitsJSON, err := json.Marshal(limitCatalog{
-		MaxXMLBytes:          maxXMLBytes,
-		MaxFormattedXMLBytes: maxFormattedXMLBytes,
-		MaxXSDBytes:          maxXSDBytes,
-		MaxValidationErrors:  maxValidationErrors,
+		MaxXMLBytes: maxXMLBytes,
+		MaxXSDBytes: maxXSDBytes,
 	})
 	if err != nil {
 		panic("marshal browser limits: " + err.Error())
@@ -33,51 +28,52 @@ func main() {
 	select {}
 }
 
-func holdJSFunc(name string, fn func(js.Value, []js.Value) any) {
-	f := js.FuncOf(fn)
-	jsFuncs = append(jsFuncs, f)
-	js.Global().Set(name, f)
+// stringFunc exposes respond to JavaScript as a function that answers a string.
+func stringFunc(respond func(args []js.Value) string) js.Func {
+	return js.FuncOf(func(_ js.Value, args []js.Value) any {
+		return respond(args)
+	})
 }
 
-func formatXMLJS(this js.Value, args []js.Value) any {
+func formatXMLJS(args []js.Value) string {
 	if len(args) != 1 {
-		return marshalResponse(formatFailure("invalid number of arguments", 0, 0))
+		return marshalResponse(formatFailure("invalid number of arguments"))
 	}
-	input, inputErr := jsStringArgument(args[0], "XML", maxXMLBytes)
-	if inputErr != "" {
-		return marshalResponse(formatFailure(inputErr, 0, 0))
+	input, err := jsStringArgument(args[0], "XML", maxXMLBytes)
+	if err != nil {
+		return marshalResponse(formatFailure(err.Error()))
 	}
 	return marshalResponse(formatXMLData(input))
 }
 
-func (a *validationAdapter) validateXMLJS(this js.Value, args []js.Value) any {
+func (a *validationAdapter) validateXMLJS(args []js.Value) string {
 	if len(args) != 2 {
 		return marshalResponse(validationFailure("invalid number of arguments"))
 	}
-	xmlText, xmlErr := jsStringArgument(args[0], "XML", maxXMLBytes)
-	if xmlErr != "" {
-		return marshalResponse(validationFailure(xmlErr))
+	xmlText, err := jsStringArgument(args[0], "XML", maxXMLBytes)
+	if err != nil {
+		return marshalResponse(validationFailure(err.Error()))
 	}
-	xsdText, xsdErr := jsStringArgument(args[1], "XSD", maxXSDBytes)
-	if xsdErr != "" {
-		return marshalResponse(validationFailure(xsdErr))
+	xsdText, err := jsStringArgument(args[1], "XSD", maxXSDBytes)
+	if err != nil {
+		return marshalResponse(validationFailure(err.Error()))
 	}
 	return marshalResponse(a.validateXMLData(xmlText, xsdText))
 }
 
-func jsStringArgument(value js.Value, label string, maxBytes int64) (string, string) {
+// jsStringArgument copies a JavaScript string into Go. A string of more than
+// maxBytes UTF-16 code units has more UTF-8 bytes than that, so it is rejected
+// before the copy; the exact byte limit is applied to the copy by
+// formatXMLData and validateXMLData.
+func jsStringArgument(value js.Value, label string, maxBytes int64) (string, error) {
 	if value.Type() != js.TypeString {
-		return "", label + " must be a string"
+		return "", fmt.Errorf("%s must be a string", label)
 	}
 	boxed := js.Global().Get("Object").Invoke(value)
 	if int64(boxed.Get("length").Int()) > maxBytes {
-		return "", label + " exceeds " + byteLimit(maxBytes) + " limit"
+		return "", fmt.Errorf("%s exceeds %s limit", label, byteLimit(maxBytes))
 	}
-	text := value.String()
-	if int64(len(text)) > maxBytes {
-		return "", label + " exceeds " + byteLimit(maxBytes) + " limit"
-	}
-	return text, ""
+	return value.String(), nil
 }
 
 func marshalResponse(v any) string {

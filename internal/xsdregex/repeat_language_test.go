@@ -83,7 +83,7 @@ func assertRepeatLanguage(t *testing.T, body string, inputs []string) {
 			}
 			for name, match := range matchers() {
 				for _, input := range inputs {
-					matched, _, err := match(pattern, input, unlimitedWork, nil)
+					matched, _, err := match(pattern, input, unlimitedWork, new(Scratch))
 					if err != nil {
 						t.Fatalf("%s %s %q on %q: %v", label, name, source, input, err)
 					}
@@ -101,7 +101,7 @@ func assertRepeatLanguage(t *testing.T, body string, inputs []string) {
 	}
 }
 
-func TestCountedMachineTracksAtMostThreeTimesUnrolledStates(t *testing.T) {
+func TestCountedMachineHoldsAtMostUnrolledStatesAndTracksAtMostThreeTimesAsMany(t *testing.T) {
 	t.Parallel()
 	large := []string{`(a|aa){1,19000}`, `([a-z]+[0-9]){1,19000}`, `(a?){2,24000}`, `((ab){2}c?){1,9000}`, `(a|b)*a(a|b){1,24000}`}
 	for _, source := range large {
@@ -115,9 +115,26 @@ func TestCountedMachineTracksAtMostThreeTimesUnrolledStates(t *testing.T) {
 	}
 	for _, source := range sources {
 		unrolled := newRepeatPlan(mustParse(t, source), 0).unrolled
-		if tracked := uint64(mustCompileWithoutDFA(t, source).trackedSlots()); tracked > 3*unrolled { //nolint:gosec // tracked slots are bounded by the compile limit.
+		pattern := mustCompileWithoutDFA(t, source)
+		if states := uint64(len(pattern.states)); states > unrolled {
+			t.Errorf("%q: %d states, want at most %d unrolled", source, states, unrolled)
+		}
+		if tracked := uint64(pattern.trackedSlots()); tracked > 3*unrolled { //nolint:gosec // tracked slots are bounded by the compile limit.
 			t.Errorf("%q: %d tracked states, want at most 3 * %d unrolled", source, tracked, unrolled)
 		}
+	}
+}
+
+func TestMachineLargerThanItsPlanAdmitsIsAnInternalError(t *testing.T) {
+	t.Parallel()
+	root := mustParse(t, `a{40}`)
+	understated := repeatPlan{unrolled: 1}
+	limits := compileLimits{states: 8, dfaStates: 8, dfaEntries: maxDFAEntries, dfaSteps: fixedCompileLimits.dfaSteps}
+	if table, _, err := compileDFA(root, understated.unrolled, limits); table != nil || !IsInternal(err) {
+		t.Errorf("compileDFA of 41 states admitted as %d = %v, %v; want an internal error", understated.unrolled, table, err)
+	}
+	if _, err := compileNFA(root, understated, limits); !IsInternal(err) {
+		t.Errorf("compileNFA of 41 states admitted as %d error = %v, want internal", understated.unrolled, err)
 	}
 }
 

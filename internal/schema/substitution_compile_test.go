@@ -17,7 +17,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 		HeadType:   "type headType",
 	}
 	rt := substitutionMembershipFixture{
-		complex: map[ComplexTypeID]complexTypeDerivation{
+		complex: map[complexTypeID]complexTypeDerivation{
 			0: {},
 			1: {Base: complexRef(0), Kind: derivationKindExtension},
 			2: {},
@@ -65,7 +65,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 			if !ok {
 				t.Fatalf("substitutionMembershipDiagnostic() error = %T %v, want *xsderrors.Error", err, err)
 			}
-			if xerr.Category() != xsderrors.CategorySchemaCompile || xerr.Code() != xsderrors.CodeSchemaReference {
+			if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaReference {
 				t.Fatalf("diagnostic = %s/%s, want schema compile reference", xerr.Category(), xerr.Code())
 			}
 			if xerr.Message() != tt.message {
@@ -77,7 +77,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 
 type substitutionMembershipFixture struct {
 	simple  map[SimpleTypeID]simpleTypeDerivation
-	complex map[ComplexTypeID]complexTypeDerivation
+	complex map[complexTypeID]complexTypeDerivation
 }
 
 func (f substitutionMembershipFixture) build() *schemaBuild {

@@ -66,7 +66,7 @@ func TestAnIdentityConstraintNameIsAvailableOnlyUntilItIsDeclared(t *testing.T) 
 	if !ok {
 		t.Fatalf("checkIdentityConstraintNameAvailable(declared) error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaDuplicate {
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaDuplicate {
 		t.Fatalf("diagnostic = %s/%s, want schema compile duplicate", diag.Category(), diag.Code())
 	}
 	if diag.Message() != `duplicate identity constraint "{urn:p}k"` {
@@ -100,7 +100,7 @@ func TestAKeyrefReferResolvesToTheConstraintDeclaredWithItsExpandedName(t *testi
 	if !ok {
 		t.Fatalf("resolveIdentityConstraintRefer({urn:q}k) error = %T %v, want *xsderrors.Error", err, err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaReference {
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaReference {
 		t.Fatalf("diagnostic = %s/%s, want schema compile reference", diag.Category(), diag.Code())
 	}
 }
@@ -108,7 +108,7 @@ func TestAKeyrefReferResolvesToTheConstraintDeclaredWithItsExpandedName(t *testi
 func TestValidateIdentityReferences(t *testing.T) {
 	t.Parallel()
 
-	field := identityField{Paths: []identityFieldPath{{Attribute: noQName()}}}
+	field := identityField{Paths: []identityFieldPath{{Attribute: noIdentityStep()}}}
 	twoFields := []identityField{field, field}
 
 	tests := []struct {
@@ -144,7 +144,7 @@ func TestValidateIdentityReferences(t *testing.T) {
 				{Kind: IdentityKeyRef, Refer: 0, Fields: []identityField{field}},
 				{Kind: IdentityKeyRef, Refer: 1, Fields: []identityField{field}},
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -153,7 +153,7 @@ func TestValidateIdentityReferences(t *testing.T) {
 				{Kind: IdentityKey, Fields: []identityField{field}},
 				{Kind: IdentityKeyRef, Refer: 0, Fields: twoFields},
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -255,19 +255,18 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		return q
 	}
 	wantSelector := []identityPath{
-		{Steps: []IdentityStep{{Name: qname("", "item")}}},
-		{Steps: []IdentityStep{{Name: qname("urn:p", "item")}}},
+		{Steps: []identityStep{{Name: qname("", "item")}}},
+		{Steps: []identityStep{{Name: qname("urn:p", "item")}}},
 	}
 	wantFields := []identityFieldPath{
-		{Attr: true, Attribute: qname("", "id")},
-		{Attr: true, Attribute: qname("urn:p", "id"), Steps: []IdentityStep{{Name: qname("urn:p", "code")}}},
+		{Attr: true, Attribute: identityStep{Name: qname("", "id")}},
+		{Attr: true, Attribute: identityStep{Name: qname("urn:p", "id")}, Steps: []identityStep{{Name: qname("urn:p", "code")}}},
 	}
 	sameSelector := func(a, b identityPath) bool {
 		return a.Descendant == b.Descendant && slices.Equal(a.Steps, b.Steps)
 	}
 	sameField := func(a, b identityFieldPath) bool {
-		return a.Attr == b.Attr && a.Attribute == b.Attribute && a.AttrNamespace == b.AttrNamespace &&
-			a.AttrWildcard == b.AttrWildcard && a.AttrNamespaceSet == b.AttrNamespaceSet &&
+		return a.Attr == b.Attr && a.Attribute == b.Attribute &&
 			a.Descendant == b.Descendant && slices.Equal(a.Steps, b.Steps)
 	}
 
@@ -309,7 +308,7 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		}
 		for j, want := range wantSelector {
 			path := program.selectors[j]
-			if step, ok := path.Step(0); !ok || path.StepCount() != 1 || step != want.Steps[0] {
+			if len(path.steps) != 1 || path.steps[0] != want.Steps[0] {
 				t.Fatalf("{%s}k published selector path %d = %+v, want step %+v", target, j, path, want.Steps[0])
 			}
 		}

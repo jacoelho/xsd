@@ -3,8 +3,6 @@ package validate
 import (
 	"encoding/xml"
 	"testing"
-
-	"github.com/jacoelho/xsd/internal/xmlstream"
 )
 
 func TestSessionStartAndEndReuseStorage(t *testing.T) {
@@ -13,7 +11,7 @@ func TestSessionStartAndEndReuseStorage(t *testing.T) {
 	if err := initializeSessionForTest(&s, rt, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	end := xmlstream.EndElement{Name: xml.Name{Local: "root"}}
+	end := xml.Name{Local: "root"}
 	run := func() {
 		if err := startForTest(t, &s, 1, 1, testXMLStart(xml.Name{Local: "root"})); err != nil {
 			panic(err)
@@ -58,7 +56,7 @@ func TestSessionIdentitySelectionsKeepDocumentPathsLazy(t *testing.T) {
 		t.Fatalf("selector starts retained %d document path nodes", len(s.doc.retainedPaths.nodes))
 	}
 
-	if err := endForTest(t, &s, 3, 1, xmlstream.EndElement{Name: xml.Name{Local: "a"}}); err != nil {
+	if err := endForTest(t, &s, 3, 1, xml.Name{Local: "a"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -73,8 +71,8 @@ func TestSessionChildStartReusesStorage(t *testing.T) {
 	if err := initializeSessionForTest(&s, rt, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	childEnd := xmlstream.EndElement{Name: xml.Name{Local: "child"}}
-	rootEnd := xmlstream.EndElement{Name: xml.Name{Local: "root"}}
+	childEnd := xml.Name{Local: "child"}
+	rootEnd := xml.Name{Local: "root"}
 	run := func() {
 		if err := startForTest(t, &s, 1, 1, testXMLStart(xml.Name{Local: "root"})); err != nil {
 			panic(err)

@@ -6,14 +6,15 @@ func typeNameByID(simpleTypes []simpleType, complexTypes []complexTypeMetadata, 
 	if !validTypeID(typ, len(simpleTypes), len(complexTypes)) {
 		return QName{}, false
 	}
-	if id, ok := typ.Simple(); ok {
+	if id, ok := typ.simpleID(); ok {
 		return simpleTypes[id].Name, true
 	}
-	id, _ := typ.Complex()
+	id, _ := typ.complexID()
 	return complexTypes[id].Name, true
 }
 
-// globalTypeByName returns a global type ID from a frozen global type read map.
+// globalTypeByName returns a global type ID from a published global type read
+// map.
 func globalTypeByName(reads map[QName]TypeID, derivations typeDerivationRead, name QName) (TypeID, bool) {
 	typ, ok := reads[name]
 	if !ok || !validTypeID(typ, derivations.SimpleTypeCount(), derivations.ComplexTypeCount()) {
@@ -22,9 +23,9 @@ func globalTypeByName(reads map[QName]TypeID, derivations typeDerivationRead, na
 	return typ, true
 }
 
-// globalAttributeByName returns a global attribute declaration ID from a frozen
-// global attribute read map. The final bool distinguishes missing declarations
-// from invalid frozen metadata.
+// globalAttributeByName returns a global attribute declaration ID from a
+// published global attribute read map. The final bool distinguishes missing
+// declarations from invalid published metadata.
 func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRead, name QName) (id AttributeID, present, valid bool) {
 	id, ok := reads[name]
 	if !ok {
@@ -38,34 +39,20 @@ func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRea
 
 // newNotationReadMap returns the expanded-name read projection for notation
 // declarations.
-func newNotationReadMap(names *nameTable, notations map[QName]bool) map[ExpandedName]bool {
-	count := notationReadCount(notations)
-	if count == 0 || names == nil {
+func newNotationReadMap(names *nameTable, notations map[QName]struct{}) map[ExpandedName]bool {
+	if len(notations) == 0 {
 		return nil
 	}
-	out := make(map[ExpandedName]bool, count)
-	for q, present := range notations {
-		if !present {
-			continue
-		}
+	out := make(map[ExpandedName]bool, len(notations))
+	for q := range notations {
 		out[notationReadName(names, q)] = true
 	}
 	return out
 }
 
-func notationReadCount(notations map[QName]bool) int {
-	count := 0
-	for _, present := range notations {
-		if present {
-			count++
-		}
-	}
-	return count
-}
-
 func notationReadName(names *nameTable, q QName) ExpandedName {
 	return ExpandedName{
-		Namespace: names.Namespace(q.Namespace),
-		Local:     names.Local(q.Local),
+		Namespace: names.Namespace(q.namespace),
+		Local:     names.Local(q.local),
 	}
 }

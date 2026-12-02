@@ -7,18 +7,22 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func newSchemaBuild(names nameTable) schemaBuild {
+// newSchemaBuild returns an empty build over names that charges derivation
+// traversals to typeWork and constructs simple types in values.
+func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder) schemaBuild {
 	return schemaBuild{
 		Names:            names,
+		typeWork:         typeWork,
+		valueBuilder:     values,
 		GlobalElements:   make(map[QName]ElementID),
 		GlobalAttributes: make(map[QName]AttributeID, len(builtinXSIAttributes)),
 		GlobalTypes:      make(map[QName]TypeID, builtinGlobalTypeCount()),
 		GlobalIdentities: make(map[QName]IdentityConstraintID),
-		Notations:        make(map[QName]bool),
-		SimpleTypes:      make([]simpleType, 0, builtinSimpleTypeCount()),
+		Notations:        make(map[QName]struct{}),
+		SimpleTypes:      make([]simpleType, 0, int(builtinSchemaSimpleTypeCount)),
 		Attributes:       make([]attributeDecl, 0, len(builtinXSIAttributes)),
-		ComplexTypes:     make([]complexTypeMetadata, 0, builtinComplexTypeCount()),
-		Wildcards:        make([]wildcardRuntime, 0, 1),
+		ComplexTypes:     make([]complexTypeMetadata, 0, builtinComplexTypeDeclarationCount),
+		Wildcards:        make([]wildcardComponent, 0, 1),
 		AttributeUseSets: make([]attributeUseSet, 0, 1),
 		Models:           make([]contentModelNode, 0, 1),
 	}
@@ -28,20 +32,26 @@ func (rt *schemaBuild) formatName(q QName) string {
 	return rt.Names.Format(q)
 }
 
-func (rt *schemaBuild) namespaceURI(id namespaceID) string {
-	return rt.Names.Namespace(id)
-}
-
 func (rt *schemaBuild) lookupQName(ns, local string) (QName, bool) {
 	return rt.Names.LookupQName(ns, local)
 }
 
-func (rt *schemaBuild) complexType(id ComplexTypeID) complexTypeMetadata {
+func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
 }
 
+// ValueConstraintComplexType returns compiler-owned value-constraint metadata.
+func (rt *schemaBuild) ValueConstraintComplexType(id complexTypeID) (valueConstraintComplexType, bool) {
+	ct, ok := complexTypeByID(rt.ComplexTypes, id)
+	if !ok {
+		return valueConstraintComplexType{}, false
+	}
+	return newValueConstraintComplexTypeForComplexType(*ct), true
+}
+
 func (rt *schemaBuild) notationDeclared(q QName) bool {
-	return rt.Notations[q]
+	_, declared := rt.Notations[q]
+	return declared
 }
 
 func sortedBuildQNames[T any](rt *schemaBuild, values map[QName]T) []QName {
@@ -57,17 +67,16 @@ func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {
 }
 
 // appendFlattenedUnionMember keeps a nested union with effective facets as one
-// member so evaluation cannot discard its constraints. See I-010 in
-// docs/spec/INTERPRETATIONS.md.
+// member so evaluation cannot discard its constraints, and returns how many
+// members it appended. See I-010 in docs/spec/INTERPRETATIONS.md.
 func (rt *schemaBuild) appendFlattenedUnionMember(
 	dst *[]SimpleTypeID,
 	id SimpleTypeID,
 	seen map[SimpleTypeID]struct{},
-	remaining int,
-) (int, bool, error) {
+) (int, error) {
 	derivation, found, err := rt.SimpleTypeDerivation(id)
 	if err != nil {
-		return 0, false, err
+		return 0, err
 	}
 	members := []SimpleTypeID{id}
 	if flattened := unionMembers(derivation); found && len(flattened) != 0 {
@@ -78,14 +87,11 @@ func (rt *schemaBuild) appendFlattenedUnionMember(
 		if _, ok := seen[member]; ok {
 			continue
 		}
-		if added == remaining {
-			return added, false, nil
-		}
 		seen[member] = struct{}{}
 		*dst = append(*dst, member)
 		added++
 	}
-	return added, true, nil
+	return added, nil
 }
 
 // derivedSimpleType starts a restriction step of the completed type id: its
@@ -93,41 +99,22 @@ func (rt *schemaBuild) appendFlattenedUnionMember(
 // inherits, which the value builder derives again from the base.
 func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	view, ok := rt.valueBuilder.TypeView(id)
-	if !ok || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
+	uses, usesOK := rt.valueBuilder.ConstructorUses(id)
+	if !ok || !usesOK || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("restriction base has no completed simple type", nil)
 	}
 	decl := rt.SimpleTypes[id]
 	decl.Name = name
 	decl.Final = 0
-	return simpleTypeDraft{
+	draft := simpleTypeDraft{
 		decl:       decl,
 		restricted: view,
 		spec:       value.TypeSpec{Base: id, ListItem: value.NoType},
-	}, nil
-}
-
-func cloneValueConstraint(vc *valueConstraint) *valueConstraint {
-	if vc == nil {
-		return nil
 	}
-	cloned := *vc
-	cloned.ResolvedNames = slices.Clone(vc.ResolvedNames)
-	return &cloned
-}
-
-func (c *compiler) elementCopies() []elementDecl {
-	return slices.Clone(c.rt.Elements)
-}
-
-func (rt *schemaBuild) buildSubstitutionTable(elements []elementDecl, maxEntries int) (substitutionTable, error) {
-	return buildSubstitutionTable(
-		rt,
-		&rt.Names,
-		elements,
-		rt.GlobalElements,
-		maxEntries,
-		rt.spendTypeDerivationWork,
-	)
+	if view.Variety == value.Union {
+		draft.restrictedUnionMembers = uses.Len()
+	}
+	return draft, nil
 }
 
 func (rt *schemaBuild) attributeUse(id AttributeID) attributeUse {
@@ -135,7 +122,7 @@ func (rt *schemaBuild) attributeUse(id AttributeID) attributeUse {
 	return attributeUse{
 		Name:            decl.Name,
 		Type:            decl.Type,
-		ValueConstraint: cloneValueConstraint(decl.ValueConstraint),
+		ValueConstraint: decl.ValueConstraint,
 	}
 }
 
@@ -149,18 +136,6 @@ func (rt *schemaBuild) attributeUsesAndWildcardForCompilation(id attributeUseSet
 	}
 	set := rt.AttributeUseSets[id]
 	return slices.Clone(set.Uses), set.Wildcard
-}
-
-func (rt *schemaBuild) identityName(id IdentityConstraintID) QName {
-	return rt.Identities[id].Name
-}
-
-func (c *compiler) validateAttributeDeclNameBuild(q QName) error {
-	return validateAttributeDeclName(&c.rt.Names, q)
-}
-
-func (c *compiler) validateAttributeUseSetBuild(set attributeUseSet) error {
-	return validateAttributeUseSetRecord(&c.rt.Names, &c.rt, set)
 }
 
 // simpleListItemReachesList reports whether the completed type id is a list
@@ -193,7 +168,7 @@ func (c *compiler) registerGlobalAttribute(q QName, decl attributeDecl) (Attribu
 	return id, nil
 }
 
-func (c *compiler) registerGlobalComplexType(q QName, typ complexTypeMetadata) (ComplexTypeID, error) {
+func (c *compiler) registerGlobalComplexType(q QName, typ complexTypeMetadata) (complexTypeID, error) {
 	id, err := c.addComplexType(typ)
 	if err != nil {
 		return noComplexType, err
@@ -264,7 +239,7 @@ func (c *compiler) completeElement(id ElementID, decl elementDecl) {
 	c.rt.Elements[id] = decl
 }
 
-func (c *compiler) addComplexType(typ complexTypeMetadata) (ComplexTypeID, error) {
+func (c *compiler) addComplexType(typ complexTypeMetadata) (complexTypeID, error) {
 	id, err := nextComplexTypeID(len(c.rt.ComplexTypes))
 	if err != nil {
 		return noComplexType, err
@@ -275,7 +250,7 @@ func (c *compiler) addComplexType(typ complexTypeMetadata) (ComplexTypeID, error
 	return id, nil
 }
 
-func (c *compiler) completeComplexType(id ComplexTypeID, typ complexTypeMetadata) {
+func (c *compiler) completeComplexType(id complexTypeID, typ complexTypeMetadata) {
 	typ.Scope = c.rt.ComplexTypes[id].Scope
 	c.rt.ComplexTypes[id] = typ
 }
@@ -288,7 +263,7 @@ func (c *compiler) addSimpleType(typ simpleType) (SimpleTypeID, error) {
 		return NoSimpleType, err
 	}
 	if id >= value.BuiltinTypeCount {
-		reserved, reserveErr := c.ensureValueBuilder().Reserve()
+		reserved, reserveErr := c.rt.valueBuilder.Reserve()
 		if reserveErr != nil {
 			return NoSimpleType, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", reserveErr)
 		}
@@ -361,9 +336,9 @@ func (c *compiler) simpleTypeHolders() simpleTypeHolderCounts {
 // remaining one. The value builder refuses the removal when a remaining simple
 // type names a removed type or the placeholder's old ID; the caller guarantees
 // that no other build record does. Their names stay interned and their
-// charges stay spent, and publication still makes its per-type charges for
-// them (droppedSimpleTypeCharges), so dropping changes no diagnostic or limit
-// verdict.
+// charges stay spent, and publication still makes its per-type charge for
+// them (schemaBuild.droppedSimpleTypes), so dropping changes no diagnostic or
+// limit verdict.
 func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
 	if next < value.BuiltinTypeCount || !validSimpleTypeID(next, len(c.rt.SimpleTypes)) {
 		return xsderrors.InternalInvariant("dropped simple types start outside the user simple types", nil)
@@ -372,11 +347,7 @@ func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
 	if c.missingSimple != NoSimpleType && c.missingSimple >= next {
 		keep = c.missingSimple
 	}
-	builder := c.ensureValueBuilder()
-	if err := c.chargeDroppedSimpleTypes(builder, next, keep); err != nil {
-		return err
-	}
-	if err := builder.Truncate(next, keep); err != nil {
+	if err := c.rt.valueBuilder.Truncate(next, keep); err != nil {
 		return xsderrors.InternalInvariant("dropping simple types from the value builder", err)
 	}
 	last := next
@@ -386,21 +357,10 @@ func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
 		c.missingSimple = next
 		last++
 	}
+	c.rt.droppedSimpleTypes += len(c.rt.SimpleTypes) - int(last)
 	clear(c.rt.SimpleTypes[last:])
 	c.rt.SimpleTypes = c.rt.SimpleTypes[:last]
 	c.rt.simpleTypeUnavailable = c.rt.simpleTypeUnavailable[:last]
-	return nil
-}
-
-func (c *compiler) chargeDroppedSimpleTypes(builder *value.Builder, next, keep SimpleTypeID) error {
-	for id := next; int(id) < len(c.rt.SimpleTypes); id++ {
-		if id == keep {
-			continue
-		}
-		if err := c.rt.droppedSimpleTypes.add(builder, id); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
@@ -418,10 +378,6 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 	return slices.ContainsFunc(spec.Union, unavailable)
 }
 
-func (c *compiler) completeIdentity(id IdentityConstraintID, identity identityConstraintSpec) {
-	c.rt.Identities[id] = identity
-}
-
 // Admission charges MaxSchemaDependencySteps for every retained record: each
 // particle appended to a content model costs one step, charged before the
 // append by appendModelParticles; admitting a model record costs one step,
@@ -431,7 +387,7 @@ func (c *compiler) completeIdentity(id IdentityConstraintID, identity identityCo
 // past it. A new retained table must charge in its admission function.
 // These functions return unlocated budget errors; componentScope.leave locates
 // them at the component being compiled.
-func (c *compiler) appendWildcard(wildcard wildcardRuntime) (WildcardID, error) {
+func (c *compiler) appendWildcard(wildcard wildcardComponent) (WildcardID, error) {
 	id, err := nextWildcardID(len(c.rt.Wildcards))
 	if err != nil {
 		return NoWildcard, err
@@ -461,7 +417,7 @@ func (c *compiler) addAttributeUseSet(set attributeUseSet) (attributeUseSetID, e
 // their diagnostics at it. definer is the complex type whose definition
 // creates the model, or noComplexType for a model of a named group or of a
 // zero-count particle.
-func (c *compiler) addModel(model contentModelNode, source *schemaNode, definer ComplexTypeID) (contentModelID, error) {
+func (c *compiler) addModel(model contentModelNode, source *schemaNode, definer complexTypeID) (contentModelID, error) {
 	if source == nil {
 		return noContentModel, xsderrors.InternalInvariant("content model has no source", nil)
 	}
@@ -474,7 +430,7 @@ func (c *compiler) addBuiltinModel(model contentModelNode) (contentModelID, erro
 	return c.appendModel(model, nil, noComplexType)
 }
 
-func (c *compiler) appendModel(model contentModelNode, source *schemaNode, definer ComplexTypeID) (contentModelID, error) {
+func (c *compiler) appendModel(model contentModelNode, source *schemaNode, definer complexTypeID) (contentModelID, error) {
 	id, err := nextContentModelID(len(c.rt.Models))
 	if err != nil {
 		return noContentModel, err
@@ -502,17 +458,13 @@ func (c *compiler) installFinalizedElements(elements []elementDecl, substitution
 }
 
 func (c *compiler) indexGlobalAttribute(q QName, component schemaComponent, label string) error {
-	if err := c.validateAttributeDeclNameBuild(q); err != nil {
+	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
 		return invalidAttributeError(err)
 	}
 	return addSchemaComponent(c.attributeComponents, q, component, label)
 }
 
-func (c *compiler) addNotation(q QName, label string) error {
-	return addNotation(c.rt.Notations, q, label)
-}
-
-func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (ComplexTypeID, error) {
+func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (complexTypeID, error) {
 	id, err := c.registerGlobalComplexType(q, typ)
 	if err != nil {
 		return noComplexType, err

@@ -14,17 +14,14 @@ func TestContentModelAnalysisBoundsAndMemoizesFacts(t *testing.T) {
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(1, one)}},
 			{Kind: modelEmpty},
 		},
-		elements: []QName{{Local: 1}},
+		elements: []QName{{local: 1}},
 	}
 	spent := 0
 	work := func(steps int) error {
 		spent += steps
 		return nil
 	}
-	analysis, err := newContentModelAnalysis(rt.build(), work)
-	if err != nil {
-		t.Fatal(err)
-	}
+	analysis := newContentModelAnalysis(rt.build(), work)
 	if emptiable, err := analysis.ModelEmptiable(0); err != nil || !emptiable {
 		t.Fatalf("ModelEmptiable() = %v, %v; want true, nil", emptiable, err)
 	}
@@ -60,12 +57,6 @@ func TestContentModelAnalysisBoundsAndMemoizesFacts(t *testing.T) {
 	}
 	if _, err := analysis.ModelEmptiable(99); err == nil {
 		t.Fatal("ModelEmptiable() accepted a missing model")
-	}
-	if _, err := newContentModelAnalysis(nil, work); err == nil {
-		t.Fatal("NewContentModelAnalysis() accepted nil runtime")
-	}
-	if _, err := newContentModelAnalysis(rt.build(), nil); err == nil {
-		t.Fatal("NewContentModelAnalysis() accepted nil work budget")
 	}
 }
 
@@ -213,16 +204,16 @@ func TestParticlesOverlap(t *testing.T) {
 
 	one := occurrence{Min: 1, Max: 1}
 	optional := occurrence{Min: 0, Max: 1}
-	nameA := QName{Namespace: emptyNamespaceID, Local: 1}
-	nameB := QName{Namespace: emptyNamespaceID, Local: 2}
-	nameC := QName{Namespace: emptyNamespaceID, Local: 3}
+	nameA := QName{namespace: emptyNamespaceID, local: 1}
+	nameB := QName{namespace: emptyNamespaceID, local: 2}
+	nameC := QName{namespace: emptyNamespaceID, local: 3}
 	rt := particleFixture{
 		models: []contentModelNode{
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, optional), elementParticle(2, one)}},
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, one), elementParticle(2, one)}},
 		},
 		elements: []QName{nameA, nameB, nameC},
-		wildcards: []wildcardRuntime{
+		wildcards: []wildcardComponent{
 			{Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}, Process: processStrict},
 			{Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
 			{Mode: wildcardAny, Process: processStrict},
@@ -334,7 +325,7 @@ type particleFixture struct {
 	substitutions      map[ElementID][]ElementID
 	models             []contentModelNode
 	elements           []QName
-	wildcards          []wildcardRuntime
+	wildcards          []wildcardComponent
 }
 
 func fixtureElements(names []QName, restrictions []particleRestrictionElement) []elementDecl {

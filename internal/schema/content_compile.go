@@ -11,7 +11,7 @@ const dfaEndPos = -1
 
 func checkedSchemaUint32(n int, msg string) (uint32, error) {
 	if n < 0 || uint64(n) > math.MaxUint32 {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, msg, nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, msg, nil)
 	}
 	return uint32(n), nil
 }
@@ -99,12 +99,14 @@ type cachedID struct {
 // its rows and edges all the same: its Unique Particle Attribution check and
 // determinization read them while it compiles, so this over-count is intended.
 // typeLabel names the complex type a Unique Particle Attribution violation is
-// reported against; forType sets it on a copy made for one model.
+// reported against; one compiler serves the models of a compilation in turn,
+// and its caller sets typeLabel for each.
 type contentModelCompiler struct {
 	rt                    *schemaBuild
 	work                  *workBudget
 	retained              *workBudget
 	analysis              *contentModelAnalysis
+	names                 particleNameSet
 	typeLabel             complexTypeLabel
 	maxContentModelStates int
 }
@@ -161,7 +163,8 @@ func (c *contentModelCompiler) compileRootContentModel(id contentModelID) (compi
 // root's verdict and the work of its own traversal are never shared across
 // roots. The analysis facts it reads, such as emptiability and continuation
 // sets, are computed once per model and charged to the root that first reads
-// them.
+// them. Its compiler builds no table, so it holds neither a retained budget
+// nor a state limit.
 type contentModelUPACheck struct {
 	seen     []uint64
 	compiler contentModelCompiler
@@ -171,27 +174,18 @@ func newContentModelUPACheck(
 	rt *schemaBuild,
 	count int,
 	work *workBudget,
-	retained *workBudget,
 	analysis *contentModelAnalysis,
 ) *contentModelUPACheck {
 	return &contentModelUPACheck{
-		compiler: newContentModelCompiler(rt, 0, work, retained, analysis),
+		compiler: contentModelCompiler{rt: rt, work: work, analysis: analysis},
 		seen:     make([]uint64, count),
 	}
 }
 
 // checkModel checks the model id, naming typ in a violation.
 func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabel) error {
-	compiler := u.compiler.forType(typ)
-	return compiler.checkContentModelUPA(id, u.seen, uint64(id)+1)
-}
-
-// forType returns a copy of c that names typ in a Unique Particle Attribution
-// violation.
-func (c *contentModelCompiler) forType(typ complexTypeLabel) contentModelCompiler {
-	typed := *c
-	typed.typeLabel = typ
-	return typed
+	u.compiler.typeLabel = typ
+	return u.compiler.checkContentModelUPA(id, u.seen, uint64(id)+1)
 }
 
 // checkContentModelUPA checks the Unique Particle Attribution of the model id
@@ -286,13 +280,6 @@ func newElementDeclarationConsistencyChecker(
 	}
 }
 
-func (c *elementDeclarationConsistencyChecker) spend() error {
-	if c.work == nil {
-		return xsderrors.InternalInvariant("element declaration consistency work budget is missing", nil)
-	}
-	return c.work(1)
-}
-
 func (c *elementDeclarationConsistencyChecker) checkModel(id contentModelID) error {
 	_, err := c.collectModel(id)
 	return err
@@ -301,7 +288,7 @@ func (c *elementDeclarationConsistencyChecker) checkModel(id contentModelID) err
 func (c *elementDeclarationConsistencyChecker) collectModel(
 	id contentModelID,
 ) ([]namedElementDeclaration, error) {
-	if err := c.spend(); err != nil {
+	if err := c.work(1); err != nil {
 		return nil, err
 	}
 	if !validContentModelID(id, len(c.models)) {
@@ -343,7 +330,7 @@ func (c *elementDeclarationConsistencyChecker) collectParticles(
 		}
 	}()
 	for _, p := range particles {
-		if err := c.spend(); err != nil {
+		if err := c.work(1); err != nil {
 			return nil, err
 		}
 		if err := c.collectParticle(&declarations, p); err != nil {
@@ -391,17 +378,17 @@ func (c *elementDeclarationConsistencyChecker) collectElementParticle(declaratio
 		return err
 	}
 	var err error
-	c.rt.Substitutions.forEachEntryByName(element, func(entry substitutionEntry) bool {
+	c.rt.Substitutions.forEachEntryByName(element, func(entry rawSubstitutionEntry) bool {
 		err = c.collectSubstitutionMember(declarations, entry)
 		return err == nil
 	})
 	return err
 }
 
-func (c *elementDeclarationConsistencyChecker) collectSubstitutionMember(declarations *elementDeclarationSet, entry substitutionEntry) error {
+func (c *elementDeclarationConsistencyChecker) collectSubstitutionMember(declarations *elementDeclarationSet, entry rawSubstitutionEntry) error {
 	// EDC includes the actual substitution group, but every raw member scan
 	// consumes work even when abstractness or blocking excludes that member.
-	if err := c.spend(); err != nil {
+	if err := c.work(1); err != nil {
 		return err
 	}
 	if !entry.effective {
@@ -424,7 +411,7 @@ func (c *elementDeclarationConsistencyChecker) collectModelParticle(declarations
 		return err
 	}
 	for _, declaration := range nested {
-		if err := c.spend(); err != nil {
+		if err := c.work(1); err != nil {
 			return err
 		}
 		if err := c.addElementDeclaration(declarations, declaration); err != nil {
@@ -453,14 +440,14 @@ func (c *elementDeclarationConsistencyChecker) addElementDeclaration(
 		return xsderrors.InternalInvariant("element declaration consistency check references missing element type", nil)
 	}
 	if previousType != typ {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
 	}
 	named, err := c.hasNamedType(typ)
 	if err != nil {
 		return err
 	}
 	if !named {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
 	}
 	return nil
 }
@@ -471,14 +458,14 @@ func (c *elementDeclarationConsistencyChecker) hasNamedType(typ TypeID) (bool, e
 		return false, xsderrors.InternalInvariant("element declaration consistency references invalid type", nil)
 	}
 	var scope declarationScope
-	if id, simple := typ.Simple(); simple {
+	if id, simple := typ.simpleID(); simple {
 		st := c.rt.SimpleTypes[id]
 		if st.Missing {
 			return true, nil
 		}
 		scope = st.Scope
 	} else {
-		id, _ := typ.Complex()
+		id, _ := typ.complexID()
 		scope = c.rt.ComplexTypes[id].Scope
 	}
 	bound, ok := c.rt.GlobalTypes[name]
@@ -610,7 +597,7 @@ func (c *contentModelCompiler) checkSequenceContinuationUPA(model contentModelNo
 }
 
 func (c *contentModelCompiler) checkSequenceContinuation(candidate, next contentParticle, modelOccurs occurrence) (bool, error) {
-	particles, overlap, err := c.particlesOverlap(candidate, next)
+	particles, overlap, err := c.analysis.Overlap(candidate, next)
 	if err != nil {
 		return false, err
 	}
@@ -692,13 +679,10 @@ func (c *contentModelCompiler) wildcardEquivalentOverlap(a, b contentParticle) (
 	if a.Kind != particleWildcard || b.Kind != particleWildcard {
 		return false, nil
 	}
-	wa, ok := wildcardByID(c.rt.Wildcards, a.Wildcard)
-	if !ok {
-		return false, nil
-	}
-	wb, ok := wildcardByID(c.rt.Wildcards, b.Wildcard)
-	if !ok {
-		return false, nil
+	wa, aOK := wildcardByID(c.rt.Wildcards, a.Wildcard)
+	wb, bOK := wildcardByID(c.rt.Wildcards, b.Wildcard)
+	if !aOK || !bOK {
+		return false, newBuildDefect("content model wildcard equivalence references missing wildcard")
 	}
 	return wildcardNamespaceEqual(wa, wb, c.work.spend)
 }
@@ -828,10 +812,72 @@ func (c *contentModelCompiler) yieldExecutionParticle(parent modelKind, p conten
 	if err != nil {
 		return false, err
 	}
-	if ok {
-		return c.yieldExecutionParticles(child, yield)
+	if !ok {
+		return yield(p)
 	}
-	return yield(p)
+	termless, err := c.groupTermless(p.Model)
+	switch {
+	case err != nil:
+		return false, err
+	case !termless:
+		return c.yieldExecutionParticles(child, yield)
+	case parent == modelChoice:
+		return yield(p)
+	}
+	return true, nil
+}
+
+// groupTermless reports ModelTermless for model id. It asks the analysis,
+// which caches the answer, only about a model whose groups include a model of
+// groups, so the direct model build spends on it what its admission walk
+// spent, and a model whose groups decide it allocates no cache. The particles
+// it reads of a model with terms are charged by the walk that then descends
+// into that model and its groups; the groups of a termless model, which no
+// walk visits, are charged here.
+func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
+	model, ok := contentModelByID(c.rt.Models, id)
+	if !ok {
+		return false, newBuildDefect("content model compiler references missing content model")
+	}
+	own, err := ownTerms(model)
+	if err != nil || own.decided {
+		return own.termless, err
+	}
+	own, err = c.groupsTerms(model.Particles)
+	if err != nil || (own.decided && !own.termless) {
+		return false, err
+	}
+	termless := own.termless
+	if !own.decided {
+		termless, err = c.analysis.ModelTermless(id)
+	}
+	if err != nil || !termless {
+		return false, err
+	}
+	return true, c.work.spend(len(model.Particles))
+}
+
+// groupsTerms decides whether groups, the particles of a model of groups,
+// match only the empty sequence from their own particles, leaving it undecided
+// when some group is itself a model of groups and none holds a term.
+func (c *contentModelCompiler) groupsTerms(groups []contentParticle) (ownTermsVerdict, error) {
+	verdict := ownTermsVerdict{termless: true, decided: true}
+	for _, group := range groups {
+		model, ok := contentModelByID(c.rt.Models, group.Model)
+		if !ok {
+			return ownTermsVerdict{}, newBuildDefect("content model compiler references missing content model")
+		}
+		own, err := ownTerms(model)
+		switch {
+		case err != nil:
+			return ownTermsVerdict{}, err
+		case !own.decided:
+			verdict.decided = false
+		case !own.termless:
+			return own, nil
+		}
+	}
+	return verdict, nil
 }
 
 // executionGroup returns the group p contributes to a parent of kind parent
@@ -900,9 +946,8 @@ func (c *contentModelCompiler) compileDirectModel(model contentModelNode) (compi
 	if err != nil || !admission.supported {
 		return compiledModel{}, false, err
 	}
-	walk := *c
 	walkBudget := newWorkBudget(contentModelWorkBudget, before-c.work.remaining)
-	walk.work = &walkBudget
+	walk := contentModelCompiler{rt: c.rt, work: &walkBudget, analysis: c.analysis}
 	var compiled compiledModel
 	if model.Kind == modelSequence {
 		compiled, err = c.compileDirectSequenceModel(model, &walk, admission.rows)
@@ -913,15 +958,23 @@ func (c *contentModelCompiler) compileDirectModel(model contentModelNode) (compi
 }
 
 // directParticles passes each execution particle of model, as
-// executionParticle reduces it, to add. c is the walk compileDirectModel
-// builds with, so an error of the walk itself means it diverged from the
-// admission walk.
+// executionParticle reduces it and directParticle takes it, to add. c is the
+// walk compileDirectModel builds with, so an error of the walk itself, or a
+// particle directParticle does not take, means it diverged from the admission
+// walk.
 func (c *contentModelCompiler) directParticles(model contentModelNode, add func(contentParticle) error) error {
 	var addErr error
 	err := c.executionParticles(model, func(particle contentParticle) (bool, error) {
 		particle, err := c.executionParticle(particle)
 		if err != nil {
 			return false, err
+		}
+		particle, ok, err := c.directParticle(particle)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			return false, newBuildDefect("direct content model build met a particle its admission rejected")
 		}
 		addErr = add(particle)
 		return addErr == nil, nil
@@ -946,8 +999,9 @@ func (c *contentModelCompiler) admitDirectModel(model contentModelNode) (directM
 }
 
 // directModelAdmission owns the rules of direct compilation: which particles
-// it takes and how many rows its table holds. The builders fail with an
-// internal invariant when they meet a particle or row it did not admit.
+// it takes and how many rows its table holds. The build walk fails with an
+// internal invariant when it meets a particle the admission did not take, and
+// the builders when they add a row it did not count.
 type directModelAdmission struct {
 	compiler  *contentModelCompiler
 	rows      int
@@ -963,7 +1017,10 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	particle, ok := c.directParticle(particle)
+	particle, ok, err := c.directParticle(particle)
+	if err != nil {
+		return false, err
+	}
 	if !ok {
 		a.supported = false
 		return false, nil
@@ -972,7 +1029,7 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		return true, nil
 	}
 	if a.rows >= c.maxContentModelStates {
-		return false, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return false, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	a.rows++
 	return true, nil
@@ -981,19 +1038,15 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 // directParticle returns particle as direct compilation takes it, and whether
 // it takes it: an element, a wildcard or a choice without branches, which is
 // absent when it may occur zero times (choiceWithoutBranches).
-func (c *contentModelCompiler) directParticle(particle contentParticle) (contentParticle, bool) {
+func (c *contentModelCompiler) directParticle(particle contentParticle) (contentParticle, bool, error) {
 	if particle.Kind != particleModel {
-		return particle, particle.Kind == particleElement || particle.Kind == particleWildcard
+		return particle, particle.Kind == particleElement || particle.Kind == particleWildcard, nil
 	}
-	empty, optional := c.choiceWithoutBranches(particle)
+	empty, optional, err := c.choiceWithoutBranches(particle)
 	if optional {
 		particle.Occurs = occurrence{}
 	}
-	return particle, empty
-}
-
-func unadmittedDirectParticle() error {
-	return xsderrors.InternalInvariant("direct content model build met a particle its admission rejected", nil)
+	return particle, empty, err
 }
 
 func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
@@ -1005,7 +1058,7 @@ func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode
 		return compiledModel{}, err
 	}
 	rows := compilation.table()
-	if err := c.checkCompiledRowsUPA(rows); err != nil {
+	if err := compilation.checkRowsUPA(rows); err != nil {
 		return compiledModel{}, err
 	}
 	rows, run := compilation.reachable(rows)
@@ -1041,10 +1094,6 @@ type directSequenceSpan struct {
 }
 
 func (b *directSequenceCompilation) addParticle(particle contentParticle) error {
-	particle, ok := b.compiler.directParticle(particle)
-	if !ok {
-		return unadmittedDirectParticle()
-	}
 	if particle.Occurs.IsAbsent() {
 		return nil
 	}
@@ -1130,7 +1179,7 @@ func (b *directSequenceCompilation) appendRow(row compiledModelRow) (uint32, err
 // capacity, so appending to it never writes into another row's edges.
 func (b *directSequenceCompilation) table() []compiledModelRow {
 	for state := range b.rows {
-		span := b.spans[state]
+		span := &b.spans[state]
 		if state >= int(b.active) {
 			span.end = len(b.edges)
 			b.rows[state].Accept = true
@@ -1140,6 +1189,60 @@ func (b *directSequenceCompilation) table() []compiledModelRow {
 		}
 	}
 	return b.rows
+}
+
+// checkRowsUPA runs the row checks of rows, the table. Every row's edges are a
+// window of the edge run, so a run that needs no check leaves none to its
+// rows, and the run is read only when some row holds a pair.
+//
+// Each pair of edges is compared once, in the first row whose window holds
+// both. A window starts and ends no earlier than the window of the row before
+// it, so the pairs a row adds are those whose later edge lies past every
+// earlier window. A later row that holds the pair too would decide it the same
+// way: the overlap of two particles does not depend on the row, and the
+// counting exception holds only in the row a required repeated particle loops
+// on, which is the one row whose window holds that loop edge with a later
+// edge.
+func (b *directSequenceCompilation) checkRowsUPA(rows []compiledModelRow) error {
+	if !slices.ContainsFunc(rows, func(row compiledModelRow) bool { return len(row.Edges) > 1 }) {
+		return nil
+	}
+	needsCheck, err := b.compiler.compiledEdgesNeedUPACheck(b.edges)
+	if err != nil || !needsCheck {
+		return err
+	}
+	compared := 0
+	for state, row := range rows {
+		end := b.spans[state].end
+		if end <= compared {
+			continue
+		}
+		if err := b.checkAddedPairsUPA(uint32(state), row, compared); err != nil {
+			return err
+		}
+		compared = end
+	}
+	return nil
+}
+
+// checkAddedPairsUPA compares the pairs of row's window whose later edge is at
+// compared or past it. The table's only model particles are choices without
+// branches (addBlockingEdge), which overlap no particle (I-052 of
+// docs/spec/INTERPRETATIONS.md).
+func (b *directSequenceCompilation) checkAddedPairsUPA(state uint32, row compiledModelRow, compared int) error {
+	span := b.spans[state]
+	for i := span.start; i < span.end; i++ {
+		for j := max(i+1, compared); j < span.end; j++ {
+			a, next := b.edges[i], b.edges[j]
+			if a.Particle.Kind == particleModel || next.Particle.Kind == particleModel {
+				continue
+			}
+			if err := b.compiler.checkCompiledEdgePairUPA(state, row, a, next); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (c *contentModelCompiler) compileDirectChoiceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
@@ -1168,10 +1271,6 @@ type directChoiceCompilation struct {
 }
 
 func (b *directChoiceCompilation) addParticle(particle contentParticle) error {
-	particle, ok := b.compiler.directParticle(particle)
-	if !ok {
-		return unadmittedDirectParticle()
-	}
 	if particle.Occurs.IsAbsent() {
 		b.rows[0].Accept = true
 		return nil
@@ -1248,7 +1347,7 @@ func compiledParticleRow(p contentParticle, occurs occurrence, accept compiledRo
 
 func (c *contentModelCompiler) checkCompiledRowsUPA(rows []compiledModelRow) error {
 	for state, row := range rows {
-		needsCheck, err := c.compiledRowNeedsUPACheck(row)
+		needsCheck, err := c.compiledEdgesNeedUPACheck(row.Edges)
 		if err != nil {
 			return err
 		}
@@ -1263,7 +1362,10 @@ func (c *contentModelCompiler) checkCompiledRowsUPA(rows []compiledModelRow) err
 }
 
 func (c *contentModelCompiler) checkCompiledRowUPA(state uint32, row compiledModelRow) error {
-	edges := withoutEmptyChoices(c, row.Edges, func(edge compiledModelEdge) contentParticle { return edge.Particle })
+	edges, err := withoutEmptyChoices(c, row.Edges, func(edge compiledModelEdge) contentParticle { return edge.Particle })
+	if err != nil {
+		return err
+	}
 	for i, edge := range edges {
 		for j := i + 1; j < len(edges); j++ {
 			if err := c.checkCompiledEdgePairUPA(state, row, edge, edges[j]); err != nil {
@@ -1278,7 +1380,7 @@ func (c *contentModelCompiler) checkCompiledEdgePairUPA(state uint32, row compil
 	if err := c.work.spend(1); err != nil {
 		return err
 	}
-	particles, overlap, err := c.particlesOverlap(a.Particle, b.Particle)
+	particles, overlap, err := c.analysis.Overlap(a.Particle, b.Particle)
 	if err != nil || !overlap {
 		return err
 	}
@@ -1288,9 +1390,9 @@ func (c *contentModelCompiler) checkCompiledEdgePairUPA(state uint32, row compil
 	return c.upaError(particles)
 }
 
-func (c *contentModelCompiler) compiledRowNeedsUPACheck(row compiledModelRow) (bool, error) {
-	return c.particleSetNeedsUPACheck(len(row.Edges), func(index int) contentParticle {
-		return row.Edges[index].Particle
+func (c *contentModelCompiler) compiledEdgesNeedUPACheck(edges []compiledModelEdge) (bool, error) {
+	return c.particleSetNeedsUPACheck(len(edges), func(index int) contentParticle {
+		return edges[index].Particle
 	})
 }
 
@@ -1300,24 +1402,82 @@ func (c *contentModelCompiler) particlesNeedUPACheck(particles []contentParticle
 	})
 }
 
+// particleSetNeedsUPACheck reports whether the count particles particleAt
+// returns hold a pair and, among them, one that needs the pairwise check or
+// two that are compared by one name: no two particles of any other set
+// overlap. It charges one step for each particle after the first.
 func (c *contentModelCompiler) particleSetNeedsUPACheck(
 	count int,
 	particleAt func(index int) contentParticle,
 ) (bool, error) {
+	if count < 2 {
+		return false, nil
+	}
+	if err := c.work.spend(count - 1); err != nil {
+		return false, err
+	}
+	wide := count > upaNameScanLimit
+	if wide {
+		c.names.reserve(count)
+		defer c.names.reset()
+	}
+	var scanned [upaNameScanLimit]QName
+	narrow := scanned[:0]
 	for i := range count {
-		particle := particleAt(i)
-		name, needsCheck := c.particleUPAName(particle)
-		if needsCheck && !c.matchesNoItem(particle) {
-			return true, nil
-		}
-		for j := i + 1; j < count; j++ {
-			needsCheck, err := c.particlePairNeedsUPACheck(name, particleAt(j))
-			if err != nil || needsCheck {
-				return needsCheck, err
+		name, comparison, err := c.particleUPAComparison(particleAt(i))
+		switch {
+		case err != nil || comparison == upaPairwise:
+			return comparison == upaPairwise, err
+		case comparison == upaUncompared:
+		case wide:
+			if c.names.add(name) {
+				return true, nil
 			}
+		case slices.Contains(narrow, name):
+			return true, nil
+		default:
+			narrow = append(narrow, name)
 		}
 	}
 	return false, nil
+}
+
+// upaNameScanLimit is the widest particle set whose names the needs-check
+// compares pairwise. A wider set records them in the compiler's
+// particleNameSet.
+const upaNameScanLimit = 16
+
+// particleNameSet holds the names of one particle set wider than
+// upaNameScanLimit while the needs-check reads it. reset deletes the names
+// that set added, so reading a set costs its own width, however wide an
+// earlier set was.
+type particleNameSet struct {
+	held  map[QName]struct{}
+	added []QName
+}
+
+func (s *particleNameSet) reserve(count int) {
+	if s.held == nil {
+		s.held = make(map[QName]struct{}, count)
+	}
+	s.added = slices.Grow(s.added, count)
+}
+
+// add records name and reports whether the set already held it.
+func (s *particleNameSet) add(name QName) bool {
+	if _, held := s.held[name]; held {
+		return true
+	}
+	s.held[name] = struct{}{}
+	s.added = append(s.added, name)
+	return false
+}
+
+func (s *particleNameSet) reset() {
+	for _, name := range s.added {
+		delete(s.held, name)
+	}
+	s.added = s.added[:0]
 }
 
 // matchesNoItem reports whether p is a choice without branches, which matches
@@ -1326,62 +1486,77 @@ func (c *contentModelCompiler) particleSetNeedsUPACheck(
 // sequence check needs no such test: the choice has no start particles, so
 // Overlap finds none, and ParticleEmptiable decides whether it ends the
 // members a continuation reaches.
-func (c *contentModelCompiler) matchesNoItem(p contentParticle) bool {
-	empty, _ := c.choiceWithoutBranches(p)
-	return empty
+func (c *contentModelCompiler) matchesNoItem(p contentParticle) (bool, error) {
+	empty, _, err := c.choiceWithoutBranches(p)
+	return empty, err
 }
 
 // choiceWithoutBranches reports whether p is a choice without branches, and
 // whether it may also occur zero times, so that direct compilation and
 // automaton construction omit it (I-052 of docs/spec/INTERPRETATIONS.md).
-func (c *contentModelCompiler) choiceWithoutBranches(p contentParticle) (empty, optional bool) {
+func (c *contentModelCompiler) choiceWithoutBranches(p contentParticle) (empty, optional bool, err error) {
 	if p.Kind != particleModel {
-		return false, false
+		return false, false, nil
 	}
 	model, ok := contentModelByID(c.rt.Models, p.Model)
-	if !ok || model.Kind != modelChoice || len(model.Particles) != 0 {
-		return false, false
+	if !ok {
+		return false, false, newBuildDefect("content model compiler references missing content model")
 	}
-	return true, p.Occurs.Min == 0 || model.Occurs.Min == 0
+	if model.Kind != modelChoice || len(model.Particles) != 0 {
+		return false, false, nil
+	}
+	return true, p.Occurs.Min == 0 || model.Occurs.Min == 0, nil
 }
 
 // withoutEmptyChoices returns the edges of s whose particles are not choices
 // without branches, so the row checks compare none of those. It
 // returns s itself when s holds none, and otherwise a copy, which the charge
 // for s bounds.
-func withoutEmptyChoices[E any](c *contentModelCompiler, s []E, particle func(E) contentParticle) []E {
-	first := slices.IndexFunc(s, func(e E) bool { return c.matchesNoItem(particle(e)) })
-	if first < 0 {
-		return s
-	}
-	out := slices.Clone(s[:first])
-	for _, e := range s[first+1:] {
-		if !c.matchesNoItem(particle(e)) {
-			out = append(out, e)
+func withoutEmptyChoices[E any](c *contentModelCompiler, s []E, particle func(E) contentParticle) ([]E, error) {
+	kept, copied := s, false
+	for i, e := range s {
+		noItem, err := c.matchesNoItem(particle(e))
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case noItem && !copied:
+			kept, copied = slices.Clone(s[:i]), true
+		case !noItem && copied:
+			kept = append(kept, e)
 		}
 	}
-	return out
+	return kept, nil
 }
 
-// particleUPAName returns the name of particle when it is an element
-// declaration without substitution members, and whether particle needs the
-// pairwise check instead. A choice without branches has no name, and the
-// needs-check compares it with no particle (I-052 of
-// docs/spec/INTERPRETATIONS.md).
-func (c *contentModelCompiler) particleUPAName(particle contentParticle) (QName, bool) {
-	if particle.Kind != particleElement || c.rt.Substitutions.HasMembers(particle.Element) {
-		return QName{}, true
-	}
-	name, ok := c.rt.ElementName(particle.Element)
-	return name, !ok
-}
+// upaComparison is how the needs-check compares one particle with the others
+// of its set.
+type upaComparison uint8
 
-func (c *contentModelCompiler) particlePairNeedsUPACheck(name QName, next contentParticle) (bool, error) {
-	if err := c.work.spend(1); err != nil {
-		return false, err
+const (
+	// upaUncompared is a choice without branches, which is compared with no
+	// particle (I-052 of docs/spec/INTERPRETATIONS.md).
+	upaUncompared upaComparison = iota
+	// upaByName is an element declaration without substitution members, which
+	// overlaps exactly the particles of its name.
+	upaByName
+	// upaPairwise is any other particle, which needs the pairwise check.
+	upaPairwise
+)
+
+// particleUPAComparison returns how the needs-check compares particle, and its
+// name when that is upaByName.
+func (c *contentModelCompiler) particleUPAComparison(particle contentParticle) (QName, upaComparison, error) {
+	if particle.Kind == particleElement && !c.rt.Substitutions.HasMembers(particle.Element) {
+		if name, ok := c.rt.ElementName(particle.Element); ok {
+			return name, upaByName, nil
+		}
 	}
-	nextName, needsCheck := c.particleUPAName(next)
-	return (needsCheck && !c.matchesNoItem(next)) || (!needsCheck && nextName == name), nil
+	noItem, err := c.matchesNoItem(particle)
+	if err != nil || noItem {
+		return QName{}, upaUncompared, err
+	}
+	return QName{}, upaPairwise, nil
 }
 
 func singleParticle(p contentParticle) contentParticle {
@@ -1390,7 +1565,7 @@ func singleParticle(p contentParticle) contentParticle {
 }
 
 func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiledModel, error) {
-	if err := c.checkAllUPA(model); err != nil {
+	if err := c.checkPairwiseUPA(model.Particles); err != nil {
 		return compiledModel{}, err
 	}
 	if err := c.retained.spend(len(model.Particles)); err != nil {
@@ -1400,7 +1575,7 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 	required := false
 	for _, p := range model.Particles {
 		if p.Kind == particleModel {
-			return compiledModel{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all cannot contain model group particles", nil)
+			return compiledModel{}, xsderrors.InternalInvariant("xs:all content model holds a model group particle", nil)
 		}
 		if p.Occurs.Min > 0 {
 			required = true
@@ -1422,10 +1597,6 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 	}, nil
 }
 
-func (c *contentModelCompiler) checkAllUPA(model contentModelNode) error {
-	return c.checkPairwiseUPA(model.Particles)
-}
-
 func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) error {
 	needsCheck, err := c.particlesNeedUPACheck(particles)
 	if err != nil {
@@ -1435,13 +1606,16 @@ func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) err
 		return nil
 	}
 	for i, p := range particles {
-		if c.matchesNoItem(p) {
-			if err := c.work.spend(1); err != nil {
-				return err
-			}
-			continue
+		noItem, err := c.matchesNoItem(p)
+		switch {
+		case err != nil:
+			return err
+		case noItem:
+			err = c.work.spend(1)
+		default:
+			err = c.checkParticleAgainstFollowingUPA(p, particles[i+1:])
 		}
-		if err := c.checkParticleAgainstFollowingUPA(p, particles[i+1:]); err != nil {
+		if err != nil {
 			return err
 		}
 	}
@@ -1450,28 +1624,26 @@ func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) err
 
 func (c *contentModelCompiler) checkParticleAgainstFollowingUPA(particle contentParticle, following []contentParticle) error {
 	for _, next := range following {
-		if err := c.work.spend(1); err != nil {
+		if err := c.checkParticlePairUPA(particle, next); err != nil {
 			return err
-		}
-		if c.matchesNoItem(next) {
-			continue
-		}
-		particles, overlap, err := c.particlesOverlap(particle, next)
-		if err != nil {
-			return err
-		}
-		if overlap {
-			return c.upaError(particles)
 		}
 	}
 	return nil
 }
 
-func (c *contentModelCompiler) particlesOverlap(a, b contentParticle) (particleOverlap, bool, error) {
-	if c.analysis == nil {
-		return particleOverlap{}, false, xsderrors.InternalInvariant("content model analysis is nil", nil)
+func (c *contentModelCompiler) checkParticlePairUPA(particle, next contentParticle) error {
+	if err := c.work.spend(1); err != nil {
+		return err
 	}
-	return c.analysis.Overlap(a, b)
+	noItem, err := c.matchesNoItem(next)
+	if err != nil || noItem {
+		return err
+	}
+	particles, overlap, err := c.analysis.Overlap(particle, next)
+	if err != nil || !overlap {
+		return err
+	}
+	return c.upaError(particles)
 }
 
 // upaError reports the two competing particles every check finds through
@@ -1646,7 +1818,7 @@ func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 		return id, nil
 	}
 	if len(b.states) >= b.limit {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	id, err := checkedSchemaUint32(len(b.states), "content model DFA state limit exceeded")
 	if err != nil {
@@ -1704,7 +1876,7 @@ func (b *dfaBuilder) groupNode(id contentModelID, model contentModelNode) (dfaNo
 			return dfaNode{}, err
 		}
 	case modelAll:
-		return dfaNode{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in DFA content models", nil)
+		return dfaNode{}, xsderrors.InternalInvariant("xs:all content model is nested in a model group", nil)
 	default:
 		return dfaNode{}, xsderrors.InternalInvariant("content model has unknown kind", nil)
 	}
@@ -1830,22 +2002,41 @@ func (b *dfaBuilder) particleNode(p contentParticle) (dfaNode, error) {
 		}
 		node = b.leaf(p)
 	case particleModel:
-		empty, optional := b.c.choiceWithoutBranches(p)
-		switch {
-		case optional:
-			return dfaNode{Nullable: true}, nil
-		case empty && b.repeatedGroups == 0:
-			return b.choiceWithoutBranchesNode(p.Model)
-		}
-		child, err := b.particleModelNode(p)
-		if err != nil {
-			return dfaNode{}, err
+		child, positioned, err := b.groupParticleNode(p)
+		if err != nil || !positioned {
+			return child, err
 		}
 		node = child
 	default:
 		return dfaNode{}, xsderrors.InternalInvariant("content model particle has unknown kind", nil)
 	}
 	return b.repeat(node, p.Occurs)
+}
+
+// groupParticleNode returns the node of the group p names, before p's
+// occurrence applies, and whether that occurrence still applies: a group
+// that matches only the empty sequence, and a choice without branches outside
+// every repeated group, are complete nodes.
+func (b *dfaBuilder) groupParticleNode(p contentParticle) (dfaNode, bool, error) {
+	empty, optional, err := b.c.choiceWithoutBranches(p)
+	if err != nil {
+		return dfaNode{}, false, err
+	}
+	termless := false
+	if !empty {
+		termless, err = b.c.groupTermless(p.Model)
+	}
+	switch {
+	case err != nil:
+		return dfaNode{}, false, err
+	case optional, termless:
+		return dfaNode{Nullable: true}, false, nil
+	case empty && b.repeatedGroups == 0:
+		node, nodeErr := b.choiceWithoutBranchesNode(p.Model)
+		return node, false, nodeErr
+	}
+	node, err := b.particleModelNode(p)
+	return node, true, err
 }
 
 func (b *dfaBuilder) particleModelNode(p contentParticle) (dfaNode, error) {
@@ -2061,7 +2252,10 @@ func (b *dfaBuilder) checkUPA() error {
 }
 
 func (b *dfaBuilder) checkSourceRowUPA(row dfaSourceRow) error {
-	edges := withoutEmptyChoices(b.c, row.Edges, func(edge dfaSourceEdge) contentParticle { return edge.Particle })
+	edges, err := withoutEmptyChoices(b.c, row.Edges, func(edge dfaSourceEdge) contentParticle { return edge.Particle })
+	if err != nil {
+		return err
+	}
 	for i, edge := range edges {
 		for j := i + 1; j < len(edges); j++ {
 			if err := b.checkSourceEdgePairUPA(edge, edges[j]); err != nil {
@@ -2079,7 +2273,7 @@ func (b *dfaBuilder) checkSourceEdgePairUPA(a, next dfaSourceEdge) error {
 	if a.Pos == next.Pos {
 		return nil
 	}
-	particles, overlap, err := b.c.particlesOverlap(a.Particle, next.Particle)
+	particles, overlap, err := b.c.analysis.Overlap(a.Particle, next.Particle)
 	if err != nil || !overlap {
 		return err
 	}

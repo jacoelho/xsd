@@ -2,7 +2,6 @@ package schema
 
 import (
 	"encoding/xml"
-	"errors"
 	"io"
 	"strconv"
 
@@ -14,8 +13,7 @@ import (
 )
 
 type schemaDocument struct {
-	root  *schemaNode
-	arena []*schemaNode
+	root *schemaNode
 	// valueNamespaces holds the namespace scopes of deferred QName values;
 	// a node names its scope by valueNamespacesID.
 	valueNamespaces []valueNamespaces
@@ -26,33 +24,19 @@ type schemaDocument struct {
 	nodes           int
 }
 
-func (d *schemaDocument) node(id schemaNodeID) *schemaNode {
-	if d == nil || !validUint32Index(uint32(id), len(d.arena)) {
-		return nil
-	}
-	return d.arena[id]
-}
-
-// schemaNodeID identifies one immutable semantic node in a source document.
-// IDs are document-local and stable for the lifetime of the compiled graph;
-// target-context views reuse the same IDs instead of copying the source tree.
-type schemaNodeID uint32
-
+// schemaNodeKey identifies a source node in one target-context view. Views
+// share the nodes of a document instead of copying the source tree.
 type schemaNodeKey struct {
-	doc  *schemaDocument
+	node *schemaNode
 	view string
-	id   schemaNodeID
 }
 
 func nodeKey(ctx *schemaSetDocument, n *schemaNode) schemaNodeKey {
-	if n == nil {
-		return schemaNodeKey{}
-	}
 	view := ""
 	if ctx != nil {
 		view = ctx.viewKey
 	}
-	return schemaNodeKey{doc: n.doc, id: n.id, view: view}
+	return schemaNodeKey{node: n, view: view}
 }
 
 func schemaGlobalName(source *schemaSemanticSource) (lexicalAttribute, bool) {
@@ -112,17 +96,23 @@ func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []
 	return out, nil
 }
 
+// normalizeSchemaAttribute returns the attribute schema admission reads, or
+// false for one it does not: a namespace declaration, which belongs to the
+// namespace frame of xmlstream.Reader.Start, and an attribute of a namespace
+// other than the XSD and XML ones, which no schema rule reads.
 func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttribute, bool) {
-	// Namespace declarations are consumed by xmlstream.Reader.Start and belong
-	// to the namespace frame, not the schema component's attribute vocabulary.
-	if xmlstream.IsExpandedNamespaceName(name) {
+	switch name.Space {
+	case "":
+		if schemaAttributeCollapses(element, name.Local) {
+			value = lex.CollapseXMLWhitespace(value)
+		}
+	case vocab.XMLNamespaceURI:
+		if name.Local == vocab.XMLAttrBase {
+			value = lex.CollapseXMLWhitespace(value)
+		}
+	case vocab.XSDNamespaceURI:
+	default:
 		return schemaAttribute{}, false
-	}
-	if (name.Space == vocab.XMLNamespaceURI && name.Local == vocab.XMLAttrBase) ||
-		(name.Space == "" && schemaAttributeCollapses(element, name.Local)) {
-		value = lex.CollapseXMLWhitespace(value)
-	} else if name.Space != "" {
-		value = lex.ReplaceXMLWhitespace(value)
 	}
 	return schemaAttribute{Name: name, Value: value}, true
 }
@@ -151,7 +141,7 @@ type schemaSyntaxNode struct {
 }
 
 func (n *schemaSyntaxNode) schemaLocation() (path string, line int, column int) {
-	if n == nil || n.doc == nil {
+	if n.doc == nil {
 		return "", 0, 0
 	}
 	return n.doc.name, n.Line, n.Column
@@ -173,9 +163,6 @@ func parseSchemaDocument(name, key string, input io.Reader, limits Limits, parse
 }
 
 func parseDocumentDefaultsNode(root *schemaNode) (schemaDefaults, error) {
-	if root == nil {
-		return schemaDefaults{}, xsderrors.InternalInvariant("schema defaults require a parsed root", nil)
-	}
 	source, ok := root.semantic.kind.(*schemaDocumentSource)
 	if !ok || source == nil {
 		return schemaDefaults{}, withSchemaCompileLocation(root, xsderrors.InternalInvariant("schema defaults require a typed document source", nil))
@@ -194,11 +181,15 @@ func schemaStreamError(reader *xmlstream.Reader, err error, limits Limits) error
 	if limit, ok := xmlstream.LimitOf(err); ok {
 		return schemaReaderLimitError(limit, line, col, err, limits)
 	}
-	switch {
-	case errors.Is(err, xmlstream.ErrNoRoot):
-		return schemaParseAt(line, col, xsderrors.CodeSchemaRoot, "empty schema document", nil)
-	case errors.Is(err, xmlstream.ErrUnclosedElements):
-		return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "unclosed schema element", nil)
+	if failure, ok := xmlstream.DocumentFailureOf(err); ok {
+		switch failure {
+		case xmlstream.DocumentNoRoot:
+			return schemaParseAt(line, col, xsderrors.CodeSchemaRoot, "empty schema document", nil)
+		case xmlstream.DocumentUnclosedElements:
+			return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "unclosed schema element", nil)
+		case xmlstream.DocumentMultipleRoots, xmlstream.DocumentTextOutsideRoot,
+			xmlstream.DocumentCDATAOutsideRoot, xmlstream.DocumentReferenceOutsideRoot:
+		}
 	}
 	return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "invalid schema XML", err)
 }
@@ -233,14 +224,6 @@ func unsupportedSchemaFeature(feature xmlstream.UnsupportedFeature, err error) e
 		return xsderrors.Unsupported(xsderrors.CodeUnsupportedExternal, "schema documents cannot reference undeclared entities", err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
-}
-
-func schemaNodeIDFor(index int) (schemaNodeID, error) {
-	id, ok := newUint32Index(index)
-	if !ok {
-		return 0, errors.New("schema node ID space exhausted")
-	}
-	return schemaNodeID(id), nil
 }
 
 func (n *schemaSyntaxNode) attr(local string) (string, bool) {

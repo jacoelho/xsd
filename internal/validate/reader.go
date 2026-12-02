@@ -12,18 +12,22 @@ import (
 // streamError is the single mapping from xmlstream reader errors to instance
 // diagnostics. It classifies by origin, so a caller reader's error is never
 // taken for this package's own failure whatever its chain carries. Order:
-// reader misuse (internal.invariant), reader limits ('<option>=<n> exceeded' at ctx), unsupported features,
+// reader misuse (internal.invariant), reader limits ('<option>=<n> exceeded'), unsupported features,
 // caller-reader failures (validation.read, including a nil reader; exclusive),
-// outside-root sentinels, end-of-document sentinels, and finally well-formedness failures.
-// resetInstanceReader locates prologue failures at path "/" and the reader
-// position (line 1 column 1 when none); a nil reader stays unlocated.
-func streamError(ctx startContext, err error, limits Limits) error {
+// document-structure failures (xmlstream.DocumentFailureOf), and finally well-formedness failures.
+// A failure is located at reader.ErrorPos(err) and the current path of
+// document; a nil input reader stays unlocated.
+func streamError(reader *xmlstream.Reader, err error, document pathSource, limits Limits) error {
 	if xmlstream.IsMisuse(err) {
 		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
 	}
-	line, col, path := ctx.Line, ctx.Column, ctx.PathString()
+	line, col := reader.ErrorPos(err)
+	path := document.PathString()
 	if limit, ok := xmlstream.LimitOf(err); ok {
-		option, configured := readerLimitOption(limit, limits)
+		option, configured, known := readerLimitOption(limit, limits)
+		if !known {
+			return xsderrors.InternalInvariant("unknown xmlstream limit", err)
+		}
 		return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationLimit, option+"="+strconv.FormatInt(configured, 10)+" exceeded", err))
 	}
 	if feature, ok := xmlstream.UnsupportedFeatureOf(err); ok {
@@ -35,42 +39,31 @@ func streamError(ctx startContext, err error, limits Limits) error {
 		}
 		return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationRead, "read instance document", err))
 	}
-	if diagnostic := xmlSentinelDiagnostic(err); diagnostic != nil {
-		return xsderrors.WithLocation(path, line, col, diagnostic)
+	if failure, ok := xmlstream.DocumentFailureOf(err); ok {
+		return xsderrors.WithLocation(path, line, col, documentFailureDiagnostic(failure, err))
 	}
-	return validationReaderCause(xsderrors.CodeValidationXML, line, col, path, err)
+	return xsderrors.WithLocation(path, line, col, xsderrors.Validation(xsderrors.CodeValidationXML, "", err))
 }
 
-// xmlSentinelDiagnostic returns the diagnostic for a reader failure listed in
-// xmlSentinelMessages, or nil when err is none of them.
-func xmlSentinelDiagnostic(err error) error {
-	for _, sentinel := range xmlSentinelMessages {
-		if !errors.Is(err, sentinel.err) {
-			continue
-		}
-		var cause error
-		if sentinel.withCause {
-			cause = err
-		}
-		return xsderrors.Validation(xsderrors.CodeValidationXML, sentinel.msg, cause)
+// documentFailureDiagnostic returns the diagnostic of a document-structure
+// failure. The end-of-document failures carry no cause, because the reader's
+// text restates the message.
+func documentFailureDiagnostic(failure xmlstream.DocumentFailure, err error) error {
+	switch failure {
+	case xmlstream.DocumentTextOutsideRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgTextOutsideRoot, err)
+	case xmlstream.DocumentCDATAOutsideRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgCDATAOutsideRoot, err)
+	case xmlstream.DocumentReferenceOutsideRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgReferenceOutsideRoot, err)
+	case xmlstream.DocumentMultipleRoots:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgMultipleRoots, nil)
+	case xmlstream.DocumentNoRoot:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgNoRoot, nil)
+	case xmlstream.DocumentUnclosedElements:
+		return xsderrors.Validation(xsderrors.CodeValidationXML, msgUnclosedElement, nil)
 	}
-	return nil
-}
-
-// xmlSentinelMessages maps reader failures to their diagnostic text. The
-// end-of-document failures carry no cause, because the reader's text restates
-// the message.
-var xmlSentinelMessages = [...]struct {
-	err       error
-	msg       string
-	withCause bool
-}{
-	{xmlstream.ErrTextOutsideRoot, msgTextOutsideRoot, true},
-	{xmlstream.ErrCDATOutsideRoot, msgCDATAOutsideRoot, true},
-	{xmlstream.ErrReferenceOutsideRoot, msgReferenceOutsideRoot, true},
-	{xmlstream.ErrMultipleRoots, msgMultipleRoots, false},
-	{xmlstream.ErrNoRoot, msgNoRoot, false},
-	{xmlstream.ErrUnclosedElements, msgUnclosedElement, false},
+	return xsderrors.InternalInvariant("unknown xmlstream document failure", err)
 }
 
 func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error) error {
@@ -87,20 +80,14 @@ func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error)
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
 }
 
-func validationReaderCause(code xsderrors.Code, line, col int, path string, err error) error {
-	return xsderrors.WithLocation(path, line, col, xsderrors.Validation(code, "", err))
-}
-
 // resetInstanceReader starts reader on one instance document under the
 // instance limits. Session validation and the schema-free well-formedness check
 // both start here, so they enforce the same reader limits and classify reset
-// failures the same way.
-func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, limits Limits) error {
+// failures the same way. document holds no open element, so a prologue
+// failure is located at the document root path.
+func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSource, limits Limits) error {
 	if err := reader.Reset(r, limits.readerConfig()); err != nil {
-		// A failure while reading the document prologue precedes any element,
-		// so it is located at the document root path.
-		line, col := reader.ErrorPos(err)
-		return streamError(startContext{Path: "/", Line: line, Column: col}, err, limits)
+		return streamError(reader, err, document, limits)
 	}
 	return nil
 }

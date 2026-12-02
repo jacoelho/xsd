@@ -8,19 +8,19 @@ import (
 
 // textValue is the value-space projection for text primitive values.
 type textValue struct {
-	Canonical string
-	Length    uint32
+	canonical string
+	length    uint32
 }
 
 // equalTextValues reports whether two xs:string or xs:anyURI values have the
 // same characters.
 func equalTextValues(a, b *lexicalValue) bool {
-	return a.Canonical == b.Canonical
+	return a.canonical == b.canonical
 }
 
 // appendTextEnumerationKey appends the characters equalTextValues compares.
 func appendTextEnumerationKey(b []byte, v *lexicalValue) []byte {
-	return appendKeyText(b, v.Canonical)
+	return appendKeyText(b, v.canonical)
 }
 
 // parseTextValue parses normalized as an XML Schema string or anyURI primitive
@@ -39,13 +39,13 @@ func parseTextValue(kind PrimitiveKind, normalized string, needs primitiveValueN
 		err := ErrMetadata
 		return textValue{}, err
 	}
-	value := textValue{Canonical: normalized}
-	if needs.Has(primitiveNeedLength) {
-		length, err := checkedUint32(utf8.RuneCountInString(normalized), msgStringLengthLimit)
+	value := textValue{canonical: normalized}
+	if needs.has(primitiveNeedLength) {
+		length, err := checkedUint32(utf8.RuneCountInString(normalized), errStringLengthLimit)
 		if err != nil {
 			return textValue{}, err
 		}
-		value.Length = length
+		value.length = length
 	}
 	return value, nil
 }
@@ -55,14 +55,14 @@ func parseAnyURITextValue(normalized string, needs primitiveValueNeed) (textValu
 	if err != nil {
 		return textValue{}, err
 	}
-	value := textValue{Canonical: normalized}
-	if !needs.Has(primitiveNeedLength) {
+	value := textValue{canonical: normalized}
+	if !needs.has(primitiveNeedLength) {
 		return value, nil
 	}
-	length, err := checkedUint32(characters, msgAnyURILengthLimit)
+	length, err := checkedUint32(characters, errAnyURILengthLimit)
 	if err != nil {
 		return textValue{}, err
 	}
-	value.Length = length
+	value.length = length
 	return value, nil
 }

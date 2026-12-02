@@ -21,27 +21,27 @@ func TestTimeFacetDerivationRejectsWideningAndCanRetry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = builder.Complete(base, atomicFacetType(value.PrimitiveTime, value.FacetSpec{MaxInclusive: value.BoundFacet{Lexical: tc.base, Type: value.NoType, Present: true}})); err != nil {
+			if err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveTime, value.FacetText{MaxInclusive: value.BoundText{Lexical: tc.base, Present: true}})); err != nil {
 				t.Fatal(err)
 			}
 			id, err := builder.Reserve()
 			if err != nil {
 				t.Fatal(err)
 			}
-			spec := atomicFacetType(value.PrimitiveTime, value.FacetSpec{MaxInclusive: value.BoundFacet{Lexical: tc.derived, Type: value.NoType, Present: true}})
+			spec := atomicFacetType(value.PrimitiveTime, value.FacetText{MaxInclusive: value.BoundText{Lexical: tc.derived, Present: true}})
 			spec.Base = base
-			if err = builder.Complete(id, spec); !errors.Is(err, value.ErrFacet) {
+			if err = value.CompleteText(builder, id, spec); !errors.Is(err, value.ErrFacet) {
 				t.Fatalf("Complete widening bound = %v, want ErrFacet", err)
 			}
-			spec.Facets = value.FacetSpec{}
-			if err = builder.Complete(id, spec); err != nil {
+			spec.Facets = value.FacetText{}
+			if err = value.CompleteText(builder, id, spec); err != nil {
 				t.Fatalf("Complete after removing invalid bound: %v", err)
 			}
-			program, err := sealAll(builder)
+			program, err := value.SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := program.Validate(id, tc.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+			if _, err := program.Validate(id, tc.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); err != nil {
 				t.Fatalf("Validate after retry: %v", err)
 			}
 		})
@@ -56,11 +56,8 @@ func TestTimeFacetDerivationAllowsContainedUnknownTimezoneBound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(base, atomicFacetType(value.PrimitiveTime, value.FacetSpec{
-		MaxInclusive: value.BoundFacet{
-			LiteralSpec: value.LiteralSpec{Lexical: "22:00:00Z", Type: value.NoType},
-			Present:     true,
-		},
+	err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveTime, value.FacetText{
+		MaxInclusive: value.BoundText{Lexical: "22:00:00Z", Present: true},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -69,18 +66,15 @@ func TestTimeFacetDerivationAllowsContainedUnknownTimezoneBound(t *testing.T) {
 	if reserveErr != nil {
 		t.Fatalf("Reserve() error = %v", reserveErr)
 	}
-	err = builder.Complete(reservedID, value.TypeSpec{
+	err = value.CompleteText(builder, reservedID, value.TypeText{
 		Base:     base,
 		ListItem: value.NoType,
-		Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, MaxInclusive: value.BoundFacet{
-			LiteralSpec: value.LiteralSpec{Lexical: "00:00:00", Type: value.NoType},
-			Present:     true,
-		}},
+		Facets:   value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, MaxInclusive: value.BoundText{Lexical: "00:00:00", Present: true}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := value.SealAll(builder); err != nil {
 		t.Fatalf("contained unknown-timezone bound rejected: %v", err)
 	}
 }
@@ -113,14 +107,14 @@ func TestTimeBoundDiagnosticNamesTheBoundValue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = builder.Complete(id, atomicFacetType(value.PrimitiveTime, orderedFacet(tc.facet, tc.bound, false))); err != nil {
+			if err = value.CompleteText(builder, id, atomicFacetType(value.PrimitiveTime, orderedFacet(tc.facet, tc.bound, false))); err != nil {
 				t.Fatal(err)
 			}
-			program, err := sealAll(builder)
+			program, err := value.SealAll(builder)
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = program.Validate(id, tc.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			_, err = program.Validate(id, tc.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 			if !errors.Is(err, value.ErrFacet) || err.Error() != tc.diagnosis {
 				t.Fatalf("Validate(%q) = %v, want ErrFacet %q", tc.lexical, err, tc.diagnosis)
 			}
@@ -157,7 +151,7 @@ func TestTemporalNormalizedFractionOrdering(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := value.CompareTemporalValues(leftDateTime.Temporal(), rightDateTime.Temporal()); got != test.want {
+			if got := value.CompareTemporalValues(value.DateTimeTemporal(leftDateTime), value.DateTimeTemporal(rightDateTime)); got != test.want {
 				t.Fatalf("CompareTemporalValues() = %v, want %v", got, test.want)
 			}
 		})
@@ -165,7 +159,7 @@ func TestTemporalNormalizedFractionOrdering(t *testing.T) {
 }
 
 // timeRestrictionCase restricts a base holding one bound by a derived bound.
-// admitDiagnosis is the AdmitBoundLiteral failure, or empty when the literal
+// admitDiagnosis is the AdmitBound failure, or empty when the literal
 // is admitted; completeFailure is the reason Complete then rejects the derived
 // type, or empty when it accepts it.
 type timeRestrictionCase struct {
@@ -192,18 +186,18 @@ func runTimeRestrictionCases(t *testing.T, fixedBase bool, cases []timeRestricti
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = builder.Complete(base, atomicFacetType(value.PrimitiveTime, orderedFacet(tc.baseFacet, tc.base, fixedBase))); err != nil {
+			if err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveTime, orderedFacet(tc.baseFacet, tc.base, fixedBase))); err != nil {
 				t.Fatal(err)
 			}
-			err = builder.AdmitBoundLiteral(base, tc.derivedFacet, tc.derived)
+			_, err = builder.AdmitBound(base, tc.derivedFacet, tc.derived)
 			if tc.admitDiagnosis != "" {
 				if !errors.Is(err, value.ErrFacet) || err.Error() != tc.admitDiagnosis {
-					t.Fatalf("AdmitBoundLiteral(%q) = %v, want ErrFacet %q", tc.derived, err, tc.admitDiagnosis)
+					t.Fatalf("AdmitBound(%q) = %v, want ErrFacet %q", tc.derived, err, tc.admitDiagnosis)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("AdmitBoundLiteral(%q) = %v, want nil", tc.derived, err)
+				t.Fatalf("AdmitBound(%q) = %v, want nil", tc.derived, err)
 			}
 			id, err := builder.Reserve()
 			if err != nil {
@@ -211,7 +205,7 @@ func runTimeRestrictionCases(t *testing.T, fixedBase bool, cases []timeRestricti
 			}
 			spec := atomicFacetType(value.PrimitiveTime, orderedFacet(tc.derivedFacet, tc.derived, false))
 			spec.Base = base
-			err = builder.Complete(id, spec)
+			err = value.CompleteText(builder, id, spec)
 			if tc.completeFailure == "" {
 				if err != nil {
 					t.Fatalf("Complete(%q restricting %q) = %v, want nil", tc.derived, tc.base, err)
@@ -301,9 +295,9 @@ func TestTimeSameStepBoundsAreOrderedByValue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = builder.Complete(id, atomicFacetType(value.PrimitiveTime, value.FacetSpec{
-				MinInclusive: value.BoundFacet{Lexical: tc.lower, Type: value.NoType, Present: true},
-				MaxInclusive: value.BoundFacet{Lexical: tc.upper, Type: value.NoType, Present: true},
+			err = value.CompleteText(builder, id, atomicFacetType(value.PrimitiveTime, value.FacetText{
+				MinInclusive: value.BoundText{Lexical: tc.lower, Present: true},
+				MaxInclusive: value.BoundText{Lexical: tc.upper, Present: true},
 			}))
 			if tc.valid && err != nil {
 				t.Fatalf("Complete(minInclusive %q, maxInclusive %q) = %v, want nil", tc.lower, tc.upper, err)

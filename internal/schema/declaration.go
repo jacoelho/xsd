@@ -6,8 +6,8 @@ import (
 	"github.com/jacoelho/xsd/internal/vocab"
 )
 
-// declRefLimits are table sizes used to validate declaration references in a
-// frozen runtime schema.
+// declRefLimits are table sizes used to validate declaration references when
+// a schema build is published.
 type declRefLimits struct {
 	SimpleTypeCount  int
 	ComplexTypeCount int
@@ -44,6 +44,8 @@ type elementDecl struct {
 	Block                        DerivationMask
 	Final                        DerivationMask
 	Scope                        declarationScope
+	// dependencyDepth is set when the declaration compiles; see componentScope.
+	dependencyDepth uint16
 }
 
 // elementDeclByID resolves an element declaration ID against an element table.
@@ -69,12 +71,15 @@ type attributeDecl struct {
 	ValueConstraint *valueConstraint
 	Name            QName
 	Type            SimpleTypeID
+	// dependencyDepth is set when a global declaration compiles; see
+	// componentScope.
+	dependencyDepth uint16
 }
 
 // validateElementDeclRuntime validates element declaration metadata that can be
 // expressed in runtime vocabulary.
 func validateElementDeclRuntime(names *nameTable, decl elementDecl, limits declRefLimits) error {
-	if names == nil || !names.ValidQName(decl.Name) || !validTypeID(decl.Type, limits.SimpleTypeCount, limits.ComplexTypeCount) {
+	if !names.ValidQName(decl.Name) || !validTypeID(decl.Type, limits.SimpleTypeCount, limits.ComplexTypeCount) {
 		return newBuildDefect("element declaration references invalid name or type")
 	}
 	if !validElementBlockMask(decl.Block) {
@@ -92,21 +97,8 @@ func validateElementDeclRuntime(names *nameTable, decl elementDecl, limits declR
 // validateAttributeDeclRuntime validates attribute declaration metadata that can
 // be expressed in runtime vocabulary.
 func validateAttributeDeclRuntime(names *nameTable, decl attributeDecl, limits declRefLimits) error {
-	if names == nil || !names.ValidQName(decl.Name) || !validSimpleTypeID(decl.Type, limits.SimpleTypeCount) {
+	if !names.ValidQName(decl.Name) || !validSimpleTypeID(decl.Type, limits.SimpleTypeCount) {
 		return newBuildDefect("attribute declaration references invalid name or type")
-	}
-	if err := validateAttributeName(names, decl.Name); err != nil {
-		return err
-	}
-	// Start-tag admission rejects the name (checkAttributeDeclarationName);
-	// a published declaration named xmlns is a corrupted build.
-	if names.Local(decl.Name.Local) == vocab.XMLNSPrefix {
-		return errors.New("attribute cannot be named xmlns")
-	}
-	if names.Namespace(decl.Name.Namespace) == vocab.XSINamespaceURI {
-		if _, ok := builtinXSIAttributeType(names.Local(decl.Name.Local)); !ok {
-			return errors.New("attribute target namespace cannot be XMLSchema-instance")
-		}
 	}
 	return nil
 }
@@ -116,14 +108,14 @@ func validateAttributeDeclName(names *nameTable, name QName) error {
 	if err := validateAttributeName(names, name); err != nil {
 		return err
 	}
-	if names.Namespace(name.Namespace) == vocab.XSINamespaceURI {
+	if names.Namespace(name.namespace) == vocab.XSINamespaceURI {
 		return errors.New("attribute target namespace cannot be XMLSchema-instance")
 	}
 	return nil
 }
 
 func validateAttributeName(names *nameTable, name QName) error {
-	if names == nil || !names.ValidQName(name) {
+	if !names.ValidQName(name) {
 		return newBuildDefect("attribute declaration references invalid name")
 	}
 	return nil
@@ -135,9 +127,6 @@ func validateAttributeName(names *nameTable, name QName) error {
 func validateValueConstraintIdentity(rt *schemaBuild, typ SimpleTypeID, vc *valueConstraint, owner valueConstraintOwner) error {
 	if vc == nil || typ == NoSimpleType {
 		return nil
-	}
-	if rt == nil {
-		return newBuildDefect("declaration value constraint references invalid type")
 	}
 	carriesID, ok := rt.SimpleTypeCarriesID(typ)
 	if !ok {

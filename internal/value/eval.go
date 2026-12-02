@@ -8,8 +8,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
+	"github.com/jacoelho/xsd/internal/uriref"
 	"github.com/jacoelho/xsd/internal/xsdregex"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // Value is one validated value-space result. Its typed payload remains
@@ -76,7 +76,7 @@ type parsedValue struct {
 // order, equality and enumeration key. compareAtomic, equalAtomic and
 // appendAtomicEnumerationKey only dispatch on kind. Two values of an ordered
 // primitive are equal exactly when its order ranks them equal, except
-// durations (durationValue); FloatValue states how NaN relates. String,
+// durations (durationValue); floatValue states how NaN relates. String,
 // boolean, hexBinary, base64Binary, anyURI, QName and NOTATION values have no
 // order.
 //
@@ -97,8 +97,8 @@ type atomicValue struct {
 }
 
 type lexicalValue struct {
-	Canonical string
-	Length    uint32
+	canonical string
+	length    uint32
 	// canonicalReady distinguishes compact base64 text from admitted lexical text.
 	canonicalReady bool
 }
@@ -163,13 +163,12 @@ func (v Value) Equal(other Value) bool {
 	return v.identity == other.identity
 }
 
-// Validate parses, normalizes, and validates one lexical value against an
-// immutable type program. limits bound this value evaluation; every field must
-// be positive.
+// Validate validates lexical against an immutable type program. lexical is
+// UTF-8 XML 1.0 character data from a reader (internal/xmlstream); no entry of
+// this package checks XML characters. limits bound this value evaluation;
+// every field must be positive. Returned canonical or identity projections may
+// retain lexical.
 func (p *Program) Validate(id TypeID, lexical string, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
-	if p == nil || !p.sealed {
-		return Value{}, ErrMetadata
-	}
 	budget, err := newEvaluationBudget(limits)
 	if err != nil {
 		return Value{}, err
@@ -179,13 +178,9 @@ func (p *Program) Validate(id TypeID, lexical string, resolver Resolver, needs N
 	})
 }
 
-// ValidateBytes validates UTF-8 XML 1.0 character data already admitted by
-// the stream boundary. It does not repeat XML character validation. The input
-// is borrowed for the call and is never retained by the result or program.
+// ValidateBytes is Validate for borrowed text. The input is borrowed for the
+// call and is never retained by the result or program.
 func (p *Program) ValidateBytes(id TypeID, lexical []byte, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
-	if p == nil || !p.sealed {
-		return Value{}, ErrMetadata
-	}
 	budget, err := newEvaluationBudget(limits)
 	if err != nil {
 		return Value{}, err
@@ -193,81 +188,120 @@ func (p *Program) ValidateBytes(id TypeID, lexical []byte, resolver Resolver, ne
 	return p.validateBorrowedBytes(id, lexical, resolver, needs, scratch, &budget)
 }
 
-// ValidateAdmitted validates UTF-8 XML 1.0 character data that the caller has
-// already admitted at its input boundary. It does not repeat XML admission;
-// returned canonical or identity projections may retain the immutable input
-// string.
-func (p *Program) ValidateAdmitted(id TypeID, lexical string, resolver Resolver, needs Needs, limits EvaluationLimits, scratch *Scratch) (Value, error) {
-	if p == nil || !p.sealed {
-		return Value{}, ErrMetadata
-	}
-	budget, err := newEvaluationBudget(limits)
-	if err != nil {
-		return Value{}, err
-	}
-	return p.validateValueWithBudget(id, lexical, &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: scratch, budget: &budget, admitted: true,
-	})
-}
-
 // Validate parses one value against the completed portion of an incremental
-// builder. It is intended for compiler literals and constraints before SealKeeping;
+// builder. It is intended for compiler constraints before SealKeeping;
 // published callers use Program.Validate. Every call charges the builder's
-// aggregate pattern account (BuilderOptions.MaxTotalPatternWork), as Complete
-// does; the builder has no uncharged evaluation.
-func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs Needs, scratch *Scratch) (Value, error) {
+// aggregate pattern account (BuilderOptions.MaxTotalPatternWork); the builder
+// has no uncharged evaluation.
+func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs Needs) (Value, error) {
 	budget, err := b.literalBudget()
 	if err != nil {
 		return Value{}, err
 	}
 	return b.program.validateValueWithBudget(id, lexical, &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: scratch, budget: &budget,
+		resolver: resolver, needs: needs, scratch: b.scratch, budget: &budget,
 	})
 }
 
-// AdmitBoundLiteral returns an error unless lexical may be the {value} of the
-// ordered-bound facet named by facet in a restriction of base: it must be in
-// the value space of base, or a minExclusive or maxExclusive may instead equal
-// the effective same facet of base (Datatypes §4.3.8.1, §4.3.9.1). The base's
-// length, digit, pattern and enumeration facets are checked first. The literal
-// is then ordered against the bounds of base as an instance value is.
-// Restatement equality is value equality, so a duration equal to the base
-// facet only in order is an ordinary literal. A restatement is checked only
-// against the patterns of base and its bounds other than the exclusive bounds
-// of the restated side. The valid-restriction clauses, which order xs:time
-// bounds of one side by their unwrapped time (compareDerivationBounds), and
-// the fixed-facet checks belong to Complete. facet must be one of
+// AdmitEnumeration returns lexical as an enumeration literal of a restriction
+// of base. It must be a value of base, every facet of base included, as an
+// instance value is; resolver supplies its QName and NOTATION context. Each
+// call is one top-level evaluation and charges the builder's aggregate pattern
+// account, as Validate does.
+func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolver) (EnumerationLiteral, error) {
+	budget, err := b.literalBudget()
+	if err != nil {
+		return EnumerationLiteral{}, err
+	}
+	var v parsedValue
+	_, err = b.program.eval(base, lexical, evalOptions{
+		resolver:           resolver,
+		needs:              NeedCanonical,
+		retainAllListItems: true,
+		enforceFacets:      true,
+		scratch:            b.scratch,
+		work:               &budget,
+	}, &v)
+	if err != nil {
+		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &v, err)
+	}
+	literal := EnumerationLiteral{
+		canonical:      v.canonical,
+		admission:      b.admission(base),
+		lexicalBytes:   len(lexical),
+		containsBase64: parsedValueContainsBase64(&v),
+	}
+	if v.isList {
+		literal.listItems = v.count
+	} else if textEnumerationKind(v.atom.kind) {
+		literal.text, literal.textKind = true, v.atom.kind
+		return literal, nil
+	}
+	var buf [enumerationKeyBuffer]byte
+	key := appendEnumerationKey(buf[:0], &v)
+	if key == nil {
+		return EnumerationLiteral{}, ErrMetadata
+	}
+	if len(key) > len(literal.shortKey) {
+		literal.longKey = string(key)
+		return literal, nil
+	}
+	literal.shortKeyBytes = uint8(copy(literal.shortKey[:], key)) //nolint:gosec // copy returns at most enumerationInlineKeyBytes.
+	return literal, nil
+}
+
+// AdmitBound returns lexical as the {value} of the ordered-bound facet named
+// by facet in a restriction of base. It must be in the value space of base,
+// or a minExclusive or maxExclusive may instead equal the effective same
+// facet of base (Datatypes §4.3.8.1, §4.3.9.1). The base's length, digit,
+// pattern and enumeration facets are checked first. The literal is then
+// ordered against the bounds of base as an instance value is. Restatement
+// equality is value equality, so a duration equal to the base facet only in
+// order is an ordinary literal. A restatement is checked only against the
+// patterns of base and its bounds other than the exclusive bounds of the
+// restated side. The valid-restriction clauses, which order xs:time bounds of
+// one side by their unwrapped time (compareDerivationBounds), and the
+// fixed-facet checks belong to Complete. facet must be one of
 // FacetMinInclusive, FacetMaxInclusive, FacetMinExclusive or
-// FacetMaxExclusive; any other mask returns ErrMetadata. Each call charges the
-// builder's aggregate pattern account, as Validate does.
-func (b *Builder) AdmitBoundLiteral(base TypeID, facet FacetMask, lexical string) error {
+// FacetMaxExclusive; any other mask returns ErrMetadata, and a base without
+// ordered facets fails with ErrFacet. Each call is one top-level evaluation
+// and charges the builder's aggregate pattern account, as Validate does.
+func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (BoundLiteral, error) {
 	if facet != FacetMinInclusive && facet != FacetMinExclusive && facet != FacetMaxInclusive && facet != FacetMaxExclusive {
-		return ErrMetadata
+		return BoundLiteral{}, ErrMetadata
 	}
 	budget, err := b.literalBudget()
 	if err != nil {
-		return err
+		return BoundLiteral{}, err
 	}
 	p := b.program
 	t, ok := p.typeDef(base)
 	if !ok {
-		return ErrMetadata
+		return BoundLiteral{}, ErrMetadata
+	}
+	if facet&allowedFacetMask(t.variety, t.primitive) == 0 {
+		return BoundLiteral{}, errOrderedAtomicRequired
 	}
 	var v parsedValue
-	normalized, err := p.eval(base, lexical, evalOptions{work: &budget}, &v)
+	normalized, err := p.eval(base, lexical, evalOptions{scratch: b.scratch, work: &budget}, &v)
 	if err != nil {
-		return describeValueFailure(p, base, lexical, &v, err)
+		return BoundLiteral{}, describeValueFailure(p, base, lexical, &v, err)
 	}
 	admission := newBoundAdmission(&t.facets, facet, &v.atom)
-	if err := admission.applyNonBound(&v, normalized, &budget); err != nil {
+	if err = admission.applyNonBound(&v, normalized, b.scratch, &budget); err != nil {
 		checked := typeWithFacets(t, admission.nonBoundFacets())
-		return describeTypeValueFailure(p, base, &checked, lexical, &v, err)
+		return BoundLiteral{}, describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
-	if err := admission.applyBounds(&v); err != nil {
+	if err = admission.applyBounds(&v); err != nil {
 		checked := typeWithFacets(t, admission.boundFacets())
-		return describeTypeValueFailure(p, base, &checked, lexical, &v, err)
+		return BoundLiteral{}, describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
-	return nil
+	bound, err := newBoundValue(v.atom, normalized)
+	if err != nil {
+		return BoundLiteral{}, err
+	}
+	bound.exclusive = facet&(FacetMinExclusive|FacetMaxExclusive) != 0
+	return BoundLiteral{bound: &[1]boundValue{bound}, admission: b.admission(base), lexicalBytes: len(lexical), facet: facet}, nil
 }
 
 // boundSide names the lower or upper bounds of a type.
@@ -302,11 +336,11 @@ func newBoundAdmission(base *facetProgram, facet FacetMask, literal *atomicValue
 	return admission
 }
 
-func (a boundAdmission) applyNonBound(v *parsedValue, normalized string, budget *evaluationBudget) error {
+func (a boundAdmission) applyNonBound(v *parsedValue, normalized string, scratch *Scratch, budget *evaluationBudget) error {
 	if a.restated != noBoundSide {
-		return applyPatternFacets(a.base.patterns, normalized, nil, budget)
+		return applyPatternFacets(a.base.patterns, normalized, scratch, budget)
 	}
-	return applyNonBoundFacets(a.base, v, normalized, nil, budget)
+	return applyNonBoundFacets(a.base, v, normalized, scratch, budget)
 }
 
 func (a boundAdmission) applyBounds(v *parsedValue) error {
@@ -399,10 +433,10 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 	}
 	if id == NoType || needs != 0 {
 		return p.validateValueWithBudget(id, string(lexical), &evaluationRequest{
-			resolver: resolver, needs: needs, scratch: scratch, budget: budget, admitted: true,
+			resolver: resolver, needs: needs, scratch: scratch, budget: budget,
 		})
 	}
-	handled, err := p.evalBytes(id, lexical, scratch, budget, 0)
+	handled, err := p.evalBytes(id, lexical, scratch, budget)
 	if err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
@@ -410,16 +444,13 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 		return Value{typeID: id}, nil
 	}
 	return p.validateValueWithBudget(id, string(lexical), &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: scratch, budget: budget, admitted: true,
+		resolver: resolver, needs: needs, scratch: scratch, budget: budget,
 	})
 }
 
-func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget *evaluationBudget, depth int) (bool, error) {
+func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
 		return true, err
-	}
-	if p.maxDepth != 0 && depth >= int(p.maxDepth) {
-		return true, ErrLimit
 	}
 	t, ok := p.typeDef(id)
 	if !ok {
@@ -429,28 +460,28 @@ func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget 
 	case Atomic:
 		return validateAtomicBytesFast(t, lexical, scratch, budget)
 	case Union:
-		return p.evalUnionBytes(t, lexical, scratch, budget, depth)
+		return p.evalUnionBytes(t, lexical, scratch, budget)
 	case List:
-		return p.evalListBytes(t, lexical, budget, depth)
+		return evalListBytes(t, lexical, budget)
 	default:
 		return true, ErrMetadata
 	}
 }
 
-func (p *Program) evalListBytes(t *typeDef, lexical []byte, budget *evaluationBudget, depth int) (bool, error) {
-	if t.facets.raw.kind != rawPlanNMTokens {
+func evalListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) (bool, error) {
+	if t.facets.raw != rawPlanNMTokens {
 		return false, nil
 	}
-	return true, p.scanNMTokensListBytes(t, lexical, budget, depth)
+	return true, scanNMTokensListBytes(t, lexical, budget)
 }
 
-func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget, depth int) (bool, error) {
-	if t.carriers != 0 || t.facets.present != 0 || hasXMLWhitespaceBytes(lexical) {
+func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
+	if !probesBorrowedText(t) || hasXMLWhitespaceBytes(lexical) {
 		return false, nil
 	}
 	var last, unsupported error
 	for _, member := range t.union {
-		handled, err := p.evalBytes(member, lexical, scratch, budget, depth+1)
+		handled, err := p.evalBytes(member, lexical, scratch, budget)
 		if !handled {
 			return false, nil
 		}
@@ -501,11 +532,9 @@ func newEvaluationBudget(limits EvaluationLimits) (evaluationBudget, error) {
 
 // patternRemainders returns the unspent work of the per-value and total
 // accounts. Both are positive on a nil error, so the next match may spend
-// min(perRem, totRem).
+// min(perRem, totRem). newEvaluationBudget admits only positive limits and an
+// account.
 func (b *evaluationBudget) patternRemainders() (perRem, totRem uint64, err error) {
-	if b == nil || b.patternLimit == 0 || b.total == nil || b.total.limit == 0 {
-		return 0, 0, ErrMetadata
-	}
 	perRem = satSub(b.patternLimit, b.patternUsed)
 	totRem = satSub(b.total.limit, b.total.used)
 	if perRem == 0 {
@@ -536,14 +565,6 @@ func (b *evaluationBudget) matchBytes(p *xsdregex.Pattern, lexical []byte, s *xs
 	grant := min(perRem, totRem)
 	matched, work, err := p.MatchBytesWithScratch(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
 	return b.settle(matched, work, err, perRem, totRem, grant)
-}
-
-// beginPatternValue starts a fresh per-value pattern budget for the next
-// top-level literal while traversal work and the total account keep
-// accumulating. Compiler facet batches share traversal work across one type's
-// literals, but MaxSchemaPatternWork is a per-literal contract.
-func (b *evaluationBudget) beginPatternValue() {
-	b.patternUsed = 0
 }
 
 func (b *evaluationBudget) settle(matched bool, work uint64, err error, perRem, totRem, grant uint64) (bool, error) {
@@ -581,9 +602,6 @@ func satAdd(a, b uint64) uint64 {
 }
 
 func (b *evaluationBudget) charge(length uint64) error {
-	if b == nil || b.limit == 0 {
-		return ErrMetadata
-	}
 	// Checking the remaining capacity before adding prevents usage arithmetic
 	// from wrapping, including a synthetic MaxUint64 lexical length.
 	if length == ^uint64(0) {
@@ -615,8 +633,11 @@ func lexicalLength(length int) uint64 {
 func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	f := &t.facets
 	text := trimCollapsedBytes(t.whitespace, lexical)
+	if f.raw.scansWhitespaceFreeText() && hasXMLWhitespaceBytes(text) {
+		return false, nil
+	}
 	var err error
-	switch f.raw.kind {
+	switch f.raw {
 	case rawPlanString:
 		if t.whitespace != WhitespacePreserve && hasXMLWhitespaceBytes(text) {
 			return false, nil
@@ -624,12 +645,9 @@ func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budge
 		if f.present&(FacetLength|FacetMinLength|FacetMaxLength) != 0 {
 			err = validateTextLengthBytes(f, text)
 		}
+	case rawPlanName, rawPlanAnyURI:
+		err = validateNameOrAnyURIText(t, text)
 	case rawPlanPrimitive:
-		// base64Binary admits whitespace between its characters, so such a
-		// value has no normal form within lexical.
-		if hasXMLWhitespaceBytes(text) {
-			return false, nil
-		}
 		err = validatePrimitiveLexicalBytes(t.primitive, text)
 	case rawPlanDecimal:
 		err = validateDecimalText(f, text)
@@ -657,7 +675,7 @@ func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
 }
 
 func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
-	if len(f.patterns) == 0 && len(f.enumGroups) == 0 {
+	if len(f.patterns) == 0 && f.enumeration == nil {
 		return nil
 	}
 	return applyPatternAndEnumerationBytes(f, text, scratch, budget)
@@ -669,10 +687,8 @@ func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scra
 			return err
 		}
 	}
-	for i := range f.enumGroups {
-		if !f.enumGroups[i].matchesBytes(text) {
-			return errEnumerationFacet
-		}
+	if f.enumeration != nil && !f.enumeration.containsBytes(text) {
+		return errEnumerationFacet
 	}
 	return nil
 }
@@ -689,7 +705,7 @@ func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
 			count++
 		}
 	}
-	length, err := checkedUint32(count, msgStringLengthLimit)
+	length, err := checkedUint32(count, errStringLengthLimit)
 	if err != nil {
 		return err
 	}
@@ -714,11 +730,7 @@ func applyPatternFacetsBytes(patterns [][]*Pattern, lexical []byte, scratch *Scr
 
 func matchPatternGroupBytes(group []*Pattern, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	for _, pattern := range group {
-		matcherScratch := (*xsdregex.Scratch)(nil)
-		if scratch != nil {
-			matcherScratch = &scratch.pattern
-		}
-		matched, err := budget.matchBytes(pattern, lexical, matcherScratch)
+		matched, err := budget.matchBytes(pattern, lexical, scratch)
 		if err != nil {
 			return false, err
 		}
@@ -729,16 +741,78 @@ func matchPatternGroupBytes(group []*Pattern, lexical []byte, scratch *Scratch, 
 	return false, nil
 }
 
+// scansWhitespaceFreeText reports a plan whose scanner reads text with no
+// whitespace inside, so text that has some is the typed evaluator's to
+// decide. base64Binary admits whitespace between its characters and anyURI
+// admits spaces, so the normal form of such a value need not lie within the
+// borrowed bytes; a name with whitespace inside is invalid.
+func (k rawEvaluationKind) scansWhitespaceFreeText() bool {
+	return k == rawPlanName || k == rawPlanAnyURI || k == rawPlanPrimitive
+}
+
+// validateNameOrAnyURIText admits text, free of XML whitespace, to the lexical
+// space of a type whose raw plan is rawPlanName or rawPlanAnyURI and applies
+// its length facets.
+func validateNameOrAnyURIText(t *typeDef, text []byte) error {
+	if t.facets.raw == rawPlanAnyURI {
+		return validateAnyURIText(&t.facets, text)
+	}
+	if err := validateNameLexicalBytes(t.builtin, text); err != nil {
+		return err
+	}
+	return validateTextLengthBytes(&t.facets, text)
+}
+
+// validateNameLexicalBytes checks text against the built-in rule of a string
+// type that rawLexicalKind gives rawPlanName, as validateBuiltinDerived does.
+func validateNameLexicalBytes(builtin builtinKind, text []byte) error {
+	switch builtin { //nolint:exhaustive // rawLexicalKind gives rawPlanName to these rules only.
+	case builtinNameLexical:
+		if !lex.IsXMLNameBytes(text) {
+			return errInvalidName
+		}
+	case builtinNCNameLexical:
+		if !lex.IsNCNameBytes(text) {
+			return errInvalidNCName
+		}
+	case builtinNMTOKENLexical:
+		if !lex.IsNMTOKENBytes(text) {
+			return errInvalidNMTOKEN
+		}
+	default:
+		return ErrMetadata
+	}
+	return nil
+}
+
+// validateAnyURIText checks text as parseAnyURITextValue does and applies the
+// length facets to its character count.
+func validateAnyURIText(f *facetProgram, text []byte) error {
+	characters, err := uriref.Check(text)
+	if err != nil {
+		return err
+	}
+	if f.present&(FacetLength|FacetMinLength|FacetMaxLength) == 0 {
+		return nil
+	}
+	length, err := checkedUint32(characters, errAnyURILengthLimit)
+	if err != nil {
+		return err
+	}
+	if lengthFacetViolation(f, length) {
+		return errLengthFacet
+	}
+	return nil
+}
+
 // validatePrimitiveLexicalBytes checks text against the lexical space of a
 // primitive that rawLexicalKind gives rawPlanPrimitive.
 func validatePrimitiveLexicalBytes(primitive PrimitiveKind, text []byte) error {
 	switch primitive {
 	case PrimitiveBoolean:
 		return validateBooleanLexical(text)
-	case PrimitiveFloat:
-		return validateFloatLexical(text, 32)
-	case PrimitiveDouble:
-		return validateFloatLexical(text, 64)
+	case PrimitiveFloat, PrimitiveDouble:
+		return validateFloatLexical(text)
 	case PrimitiveDuration:
 		return validateDurationLexical(text)
 	case PrimitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
@@ -783,36 +857,42 @@ func prepareRawValuePlan(t, item *typeDef) {
 	if t == nil {
 		return
 	}
-	t.facets.raw = rawEvaluationPlan{}
+	t.facets.raw = rawPlanNone
 	switch t.variety { //nolint:exhaustive // unions select a member; they have no plan of their own.
 	case List:
 		if rawNMTokensPlan(t, item) {
-			t.facets.raw.kind = rawPlanNMTokens
+			t.facets.raw = rawPlanNMTokens
 		}
 	case Atomic:
 		if kind := rawLexicalKind(t); t.facets.present&^rawTextFacets(t, kind) == 0 {
-			t.facets.raw.kind = kind
+			t.facets.raw = kind
 		}
 	}
 }
 
 // rawLexicalKind returns the scanner for t's lexical space, or rawPlanNone
-// when the space depends on context, on a built-in string rule, or on values
-// that carry document identity.
+// when the space depends on context (QName, NOTATION), on a built-in string
+// rule without a scanner over bytes (language, ENTITY), or on values that
+// carry document identity.
 func rawLexicalKind(t *typeDef) rawEvaluationKind {
 	if t.carriers != 0 {
 		return rawPlanNone
 	}
 	switch t.primitive {
 	case PrimitiveString:
-		if t.builtin == BuiltinNone {
+		switch t.builtin { //nolint:exhaustive // every other built-in rule keeps the typed evaluator.
+		case builtinNoLexical:
 			return rawPlanString
+		case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
+			return rawPlanName
 		}
+	case PrimitiveAnyURI:
+		return rawPlanAnyURI
 	case PrimitiveDecimal:
 		switch t.builtin { //nolint:exhaustive // every other built-in rule belongs to a string type.
-		case BuiltinNone:
+		case builtinNoLexical:
 			return rawPlanDecimal
-		case BuiltinInteger:
+		case builtinIntegerLexical:
 			return rawPlanInteger
 		}
 	case PrimitiveBoolean, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
@@ -820,21 +900,22 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay,
 		primitiveGDay, primitiveGMonth, PrimitiveHexBinary, PrimitiveBase64Binary:
 		return rawPlanPrimitive
-	case PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+	case PrimitiveQName, PrimitiveNotation:
 	}
 	return rawPlanNone
 }
 
 // rawTextFacets returns the facets a type of this kind checks on borrowed
 // text. Pattern facets read the normal form of any lexical space; the others
-// have a text-level check only where the value space is the text (string
-// lengths and preserved-string enumerations) or decimal digits.
+// have a text-level check only where the value space is the text (string and
+// anyURI lengths and enumerations) or decimal digits. An enumeration reads the
+// normal form, which validateAtomicBytesFast has when it reaches the facets.
 func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
 	supported := FacetPattern
 	switch kind {
-	case rawPlanString:
+	case rawPlanString, rawPlanName, rawPlanAnyURI:
 		supported |= FacetLength | FacetMinLength | FacetMaxLength
-		if t.whitespace == WhitespacePreserve && stringEnumerationBytesSupported(t.facets.enumGroups) {
+		if textEnumerationBytesSupported(t.facets.enumeration, t.primitive) {
 			supported |= FacetEnumeration
 		}
 	case rawPlanDecimal, rawPlanInteger:
@@ -858,35 +939,18 @@ func rawNMTokensPlan(t, item *typeDef) bool {
 	return true
 }
 
-func stringEnumerationBytesSupported(groups []enumerationGroup) bool {
-	for i := range groups {
-		literals := groups[i].literals
-		if len(literals) == 0 {
-			return false
-		}
-		for j := range literals {
-			literal := &literals[j]
-			if !stringEnumerationLiteralSupported(literal) {
-				return false
-			}
-		}
-	}
-	return true
+// textEnumerationBytesSupported reports whether group, when a type has one,
+// is text-keyed by kind, string or anyURI, so the normal form of a value is
+// its key.
+func textEnumerationBytesSupported(group *enumerationGroup, kind PrimitiveKind) bool {
+	return group == nil || group.text && group.textKind == kind
 }
 
-func stringEnumerationLiteralSupported(literal *parsedValue) bool {
-	if literal.isList || literal.atom.kind != PrimitiveString {
-		return false
-	}
-	return literal.atom.lexical.Canonical != "" || literal.canonical == ""
-}
-
-//nolint:gocognit // One scanner keeps item discovery, work and depth admission, and lexical validation in evaluation order.
-func (p *Program) scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget, depth int) error {
+func scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) error {
 	var count uint32
 	start := 0
 	for start < len(lexical) {
-		field, next, ok := nextListField(lexical, start)
+		field, next, ok := lex.NextXMLField(lexical, start)
 		if !ok {
 			break
 		}
@@ -897,13 +961,8 @@ func (p *Program) scanNMTokensListBytes(t *typeDef, lexical []byte, budget *eval
 		if err := budget.charge(lexicalLength(len(field))); err != nil {
 			return err
 		}
-		// Only an actual item enters the next evaluation depth; empty lists
-		// must still reach their facets and any enclosing union fallback.
-		if p.maxDepth != 0 && depth+1 >= int(p.maxDepth) {
-			return ErrLimit
-		}
 		if !lex.IsNMTOKENBytes(field) {
-			return errors.New(msgInvalidNMTOKEN)
+			return errInvalidNMTOKEN
 		}
 		start = next
 	}
@@ -923,11 +982,10 @@ type evaluationRequest struct {
 	scratch  *Scratch
 	budget   *evaluationBudget
 	needs    Needs
-	admitted bool
 }
 
 func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *evaluationRequest) (Value, error) {
-	if p == nil || id == NoType {
+	if id == NoType {
 		return Value{}, ErrMetadata
 	}
 	t, ok := p.typeDef(id)
@@ -947,7 +1005,6 @@ func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *ev
 		enforceFacets: true,
 		scratch:       request.scratch,
 		work:          request.budget,
-		admitted:      request.admitted,
 	}, &v)
 	if err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, &v, err)
@@ -969,9 +1026,9 @@ func projectDocumentIdentity(out *Value, value *parsedValue, t *typeDef) error {
 		out.flags |= valueIDTyped
 	}
 	ids, idrefs := value.ids, value.idrefs
-	idsLength, err := checkedUint32(len(ids), "identity projection exceeds limit")
+	idsLength, err := checkedUint32(len(ids), ErrLimit)
 	if err != nil {
-		return ErrLimit
+		return err
 	}
 	// Concatenation returns the non-empty operand without allocating.
 	out.projection = ids + idrefs
@@ -980,17 +1037,11 @@ func projectDocumentIdentity(out *Value, value *parsedValue, t *typeDef) error {
 }
 
 func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, bool, error) {
-	if t.variety != Atomic || t.primitive != PrimitiveString || t.builtin != BuiltinNone ||
-		t.whitespace != WhitespacePreserve || t.carriers != 0 || t.facets.present != 0 {
+	if !t.inputs.UnconstrainedString {
 		return Value{}, false, nil
 	}
 	if err := request.budget.charge(lexicalLength(len(lexical))); err != nil {
 		return Value{}, true, err
-	}
-	if !request.admitted {
-		if err := validateXMLString(lexical); err != nil {
-			return Value{}, true, err
-		}
 	}
 	out := Value{typeID: id}
 	if request.needs.Has(NeedCanonical) {
@@ -1006,15 +1057,13 @@ func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluat
 }
 
 func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
-	return needs == 0 && t.variety == Atomic && t.builtin == BuiltinNone &&
+	return needs == 0 && t.variety == Atomic && t.builtin == builtinNoLexical &&
 		t.carriers == 0 && t.facets.present == 0 &&
 		(t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation)
 }
 
 func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, error) {
-	if err := p.admitEvaluation(id, lexical, evalOptions{
-		work: request.budget, admitted: request.admitted,
-	}); err != nil {
+	if err := admitEvaluation(id, lexical, request.budget); err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
 	var name ExpandedName
@@ -1061,19 +1110,16 @@ type evalOptions struct {
 	resolver           Resolver
 	scratch            *Scratch
 	work               *evaluationBudget
-	depth              int
 	listItemLimit      uint32
 	needs              Needs
 	retainAllListItems bool
 	enforceFacets      bool
-	admitted           bool
 }
 
 func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
-	if err := p.admitEvaluation(id, lexical, options); err != nil {
+	if err := admitEvaluation(id, lexical, options.work); err != nil {
 		return "", err
 	}
-	options.depth++
 	t, ok := p.typeDef(id)
 	if !ok {
 		return "", ErrMetadata
@@ -1105,25 +1151,11 @@ func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *pars
 	return normalized, nil
 }
 
-func (p *Program) admitEvaluation(id TypeID, lexical string, options evalOptions) error {
+func admitEvaluation(id TypeID, lexical string, work *evaluationBudget) error {
 	if id == NoType {
 		return ErrMetadata
 	}
-	if options.work != nil {
-		if err := options.work.charge(lexicalLength(len(lexical))); err != nil {
-			return err
-		}
-	} // Normalization and list tokenization preserve admitted XML characters.
-	if options.depth == 0 && !options.admitted {
-		if err := validateXMLString(lexical); err != nil {
-			return err
-		}
-	}
-
-	if p.maxDepth != 0 && options.depth >= int(p.maxDepth) {
-		return ErrLimit
-	}
-	return nil
+	return work.charge(lexicalLength(len(lexical)))
 }
 
 func finishEvaluation(t *typeDef, value *parsedValue, normalized string, options evalOptions) error {
@@ -1144,7 +1176,7 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 	if err := parseAtomic(value, t, normalized, options.resolver, parseNeeds); err != nil {
 		return err
 	}
-	if parseNeeds.Has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == BuiltinInteger) {
+	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == builtinIntegerLexical) {
 		value.canonical = atomicCanonical(t.builtin, &value.atom, normalized)
 	}
 	return nil
@@ -1155,16 +1187,17 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 	if err != nil {
 		return parsedValue{}, err
 	}
+	// eval overwrites item whole, so one record serves every field.
+	var item parsedValue
 	for start := 0; ; {
-		field, next, ok := nextListField(normalized, start)
+		field, next, ok := lex.NextXMLField(normalized, start)
 		if !ok {
 			break
 		}
-		item, err := p.evalListField(&builder.value, t, field, options)
-		if err != nil {
+		if err := p.evalListField(&builder.value, t, field, options, &item); err != nil {
 			return parsedValue{}, err
 		}
-		builder.append(item)
+		builder.append(&item)
 		start = next
 	}
 	return builder.finish(), nil
@@ -1208,7 +1241,7 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 	if !options.retainAllListItems && itemLimit == 0 {
 		return b, nil
 	}
-	count := listFieldCount(normalized)
+	count := uint64(lex.XMLFieldCount(normalized)) //nolint:gosec // A field count is non-negative.
 	if count > uint64(^uint32(0)) {
 		return listValueBuilder{}, ErrLimit
 	}
@@ -1223,24 +1256,23 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 	return b, nil
 }
 
-func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, options evalOptions) (parsedValue, error) {
+func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, options evalOptions, item *parsedValue) error {
 	if value.count == ^uint32(0) {
-		return parsedValue{}, ErrLimit
+		return ErrLimit
 	}
 	value.count++
 	// Literal construction may skip the containing list's own facets, but an
 	// item is a value of its declared item type and must always satisfy that
 	// type's facets.
 	options.enforceFacets = true
-	var item parsedValue
-	_, err := p.eval(t.listItem, field, options, &item)
-	return item, err
+	_, err := p.eval(t.listItem, field, options, item)
+	return err
 }
 
-func (b *listValueBuilder) append(item parsedValue) {
+func (b *listValueBuilder) append(item *parsedValue) {
 	b.value.listQualifiedNames = b.value.listQualifiedNames || item.hasQualifiedNames()
 	if b.keepItems {
-		b.value.items = append(b.value.items, item)
+		b.value.items = append(b.value.items, *item)
 	}
 	if b.needs.Has(NeedCanonical) || b.canonicalProjection != 0 {
 		b.appendCanonical(item.canonical)
@@ -1261,7 +1293,7 @@ func (b *listValueBuilder) appendCanonical(text string) {
 	b.canonical.WriteString(text)
 }
 
-func (b *listValueBuilder) appendIdentity(item parsedValue) {
+func (b *listValueBuilder) appendIdentity(item *parsedValue) {
 	if b.value.count > 1 {
 		b.value.canonicalTextBytes++
 	}
@@ -1329,7 +1361,7 @@ func unionTerminalError(err error) bool {
 }
 
 func rememberUnionError(err, last, unsupported error) (lastErr, unsupportedErr error) {
-	if unsupported == nil && xsderrors.IsUnsupported(err) {
+	if err == errUnsupportedEntity { //nolint:errorlint // Evaluation returns the diagnostic unwrapped (errUnsupportedEntity).
 		unsupported = err
 	}
 	if last == nil {
@@ -1345,7 +1377,7 @@ func unionFailure(last, unsupported error) error {
 	if last != nil {
 		return last
 	}
-	return errors.New(msgNoUnionMember)
+	return errNoUnionMember
 }
 
 func finalizeParsedValue(t *typeDef, value *parsedValue, normalized string, needs Needs) {
@@ -1369,18 +1401,6 @@ func finalizeParsedValue(t *typeDef, value *parsedValue, normalized string, need
 	}
 }
 
-func validateXMLString(lexical string) error {
-	if !utf8.ValidString(lexical) {
-		return errors.New(msgInvalidUTF8)
-	}
-	for _, r := range lexical {
-		if !lex.IsXMLChar(r) {
-			return errors.New(msgInvalidXMLCharacter)
-		}
-	}
-	return nil
-}
-
 func primitiveNeeds(t *typeDef, needs Needs) primitiveValueNeed {
 	var out primitiveValueNeed
 	if needs.Has(NeedCanonical) || needs.Has(NeedIdentity) || t.carriers != 0 {
@@ -1396,7 +1416,7 @@ func primitiveNeeds(t *typeDef, needs Needs) primitiveValueNeed {
 }
 
 func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resolver, needs primitiveValueNeed) error {
-	if err := validateBuiltinDerived(builtinDerivedInput{Norm: normalized, Kind: t.builtin}); err != nil {
+	if err := validateBuiltinDerived(t.builtin, normalized); err != nil {
 		return err
 	}
 	out.atom.kind = t.primitive
@@ -1419,7 +1439,7 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 	switch kind {
 	case PrimitiveString, PrimitiveAnyURI:
 		v, err := parseTextValue(kind, normalized, needs)
-		out.atom.lexical = lexicalValue{Canonical: v.Canonical, Length: v.Length}
+		out.atom.lexical = lexicalValue{canonical: v.canonical, length: v.length}
 		return err
 	case PrimitiveBoolean:
 		v, err := ParseBooleanValue(normalized)
@@ -1427,16 +1447,16 @@ func parseScalarAtomic(out *parsedValue, kind PrimitiveKind, normalized string, 
 		return err
 	case PrimitiveDecimal:
 		v, err := parseDecimalValue(normalized)
-		if needs.Has(primitiveNeedCanonical) && err == nil {
-			v.Canonical = v.CanonicalText()
-			v.IntegerCanonical = v.IntegerCanonicalText()
+		if needs.has(primitiveNeedCanonical) && err == nil {
+			v.canonical = v.canonicalText()
+			v.integerCanonical = v.integerCanonicalText()
 		}
 		out.atom.decimal = v
 		return err
 	case PrimitiveFloat, PrimitiveDouble:
 		v, err := parseFloatValue(kind, normalized, needs)
-		out.atom.float = v.Value
-		out.canonical = v.Canonical
+		out.atom.float = v.value
+		out.canonical = v.canonical
 		return err
 	case PrimitiveDuration:
 		v, err := parseDurationValue(normalized)
@@ -1455,9 +1475,9 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.Temporal()
-		if needs.Has(primitiveNeedCanonical) {
-			out.canonical = v.CanonicalText()
+		out.atom.temporal = v.temporal()
+		if needs.has(primitiveNeedCanonical) {
+			out.canonical = v.canonicalText()
 		}
 		return nil
 	case PrimitiveDateTime:
@@ -1465,9 +1485,9 @@ func parseTemporalAtomic(out *parsedValue, kind PrimitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.Temporal()
-		if needs.Has(primitiveNeedCanonical) {
-			out.canonical = v.CanonicalText()
+		out.atom.temporal = v.temporal()
+		if needs.has(primitiveNeedCanonical) {
+			out.canonical = v.canonicalText()
 		}
 		return nil
 	case primitiveTime:
@@ -1508,7 +1528,7 @@ func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, r
 		name = resolved
 	}
 	if kind == PrimitiveNotation && (resolver.Notation == nil || !resolver.Notation(name.Namespace, name.Local)) {
-		return errors.New(msgUndeclaredNotation)
+		return errUndeclaredNotation
 	}
 	*out = name
 	return nil
@@ -1518,34 +1538,34 @@ func parseNameAtomic(out *ExpandedName, kind PrimitiveKind, normalized string, r
 // whose prefix has no binding. It runs only after admission has failed.
 func qnameFailure(normalized string) error {
 	if _, ok := lex.SplitQName(normalized); !ok {
-		return errors.New(msgInvalidQName)
+		return errInvalidQName
 	}
-	return errors.New(msgUnresolvedQName)
+	return errUnresolvedQName
 }
 
-func atomicCanonical(builtin BuiltinKind, atom *atomicValue, source string) string {
-	if builtin == BuiltinInteger {
-		return atom.decimal.IntegerCanonicalText()
+func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) string {
+	if builtin == builtinIntegerLexical {
+		return atom.decimal.integerCanonicalText()
 	}
 	switch atom.kind {
 	case PrimitiveString, PrimitiveAnyURI, PrimitiveHexBinary, PrimitiveBase64Binary:
-		return atom.lexical.Canonical
+		return atom.lexical.canonical
 	case PrimitiveBoolean:
 		if atom.boolean {
-			return "true"
+			return booleanCanonicalTrue
 		}
-		return "false"
+		return booleanCanonicalFalse
 	case PrimitiveDecimal:
-		return atom.decimal.CanonicalText()
+		return atom.decimal.canonicalText()
 	case PrimitiveDuration:
 		// XSD 1.0 has no canonical duration lexical form. Keep the
 		// whitespace-normalized source as the lexical projection while the
 		// duration coordinates remain the value-space identity.
 		return source
 	case primitiveTime:
-		return atom.time.CanonicalText()
+		return atom.time.canonicalText()
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
-		return atom.g.CanonicalText()
+		return atom.g.canonicalText()
 	case PrimitiveQName, PrimitiveNotation:
 		return formatExpandedName(atom.expandedName.Namespace, atom.expandedName.Local)
 	case primitiveDate, PrimitiveDateTime, PrimitiveFloat, PrimitiveDouble:
@@ -1564,36 +1584,6 @@ func normalize(s string, mode WhitespaceMode) string {
 	return s
 }
 
-func listFieldCount(s string) uint64 {
-	var count uint64
-	inField := false
-	for i := range len(s) {
-		if lex.IsXMLWhitespaceByte(s[i]) {
-			inField = false
-			continue
-		}
-		if !inField {
-			count++
-			inField = true
-		}
-	}
-	return count
-}
-
-func nextListField[T byteText](s T, start int) (field T, next int, ok bool) {
-	for start < len(s) && lex.IsXMLWhitespaceByte(s[start]) {
-		start++
-	}
-	if start == len(s) {
-		return field, start, false
-	}
-	next = start
-	for next < len(s) && !lex.IsXMLWhitespaceByte(s[next]) {
-		next++
-	}
-	return s[start:next], next, true
-}
-
 func valueIdentityCanonical(v *parsedValue) string {
 	if v.atom.kind == PrimitiveDuration {
 		return durationIdentityCanonical(v.atom.duration)
@@ -1601,7 +1591,7 @@ func valueIdentityCanonical(v *parsedValue) string {
 	if v.atom.kind == PrimitiveDecimal {
 		// Integer-derived builtins share the decimal value space; their
 		// integer presentation must not change equality with xs:decimal.
-		return v.atom.decimal.CanonicalText()
+		return v.atom.decimal.canonicalText()
 	}
 	//nolint:exhaustive // Only g* values need a separate value-space identity projection.
 	switch v.atom.kind {
@@ -1680,7 +1670,7 @@ func prepareBase64Canonical(binary *lexicalValue) {
 	if binary.canonicalReady {
 		return
 	}
-	binary.Canonical = removeXMLWhitespace(binary.Canonical)
+	binary.canonical = removeXMLWhitespace(binary.canonical)
 	binary.canonicalReady = true
 }
 
@@ -1739,7 +1729,7 @@ func applyLengthFacet(f *facetProgram, value *parsedValue) error {
 	}
 	length := value.count
 	if !value.isList {
-		length = value.atom.lexical.Length
+		length = value.atom.lexical.length
 	}
 	if lengthFacetViolation(f, length) {
 		return errLengthFacet
@@ -1760,7 +1750,7 @@ func applyDigitFacets(f *facetProgram, value *parsedValue) error {
 	if value.atom.kind != PrimitiveDecimal {
 		return ErrMetadata
 	}
-	if digitFacetViolation(f, value.atom.decimal.TotalDigits, value.atom.decimal.FractionDigits) {
+	if digitFacetViolation(f, value.atom.decimal.totalDigits, value.atom.decimal.fractionDigits) {
 		return errDigitFacet
 	}
 	return nil
@@ -1786,11 +1776,7 @@ func applyPatternFacets(patterns [][]*Pattern, normalized string, scratch *Scrat
 
 func matchPatternGroupString(group []*Pattern, lexical string, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	for _, pattern := range group {
-		matcherScratch := (*xsdregex.Scratch)(nil)
-		if scratch != nil {
-			matcherScratch = &scratch.pattern
-		}
-		matched, err := budget.matchString(pattern, lexical, matcherScratch)
+		matched, err := budget.matchString(pattern, lexical, scratch)
 		if err != nil {
 			return false, err
 		}
@@ -1802,10 +1788,13 @@ func matchPatternGroupString(group []*Pattern, lexical string, scratch *Scratch,
 }
 
 func applyEnumerationFacets(f *facetProgram, value *parsedValue) error {
+	if f.enumeration == nil {
+		return nil
+	}
 	if f.enumBase64 {
 		prepareBase64EnumerationValue(value)
 	}
-	if matchEnumerationGroups(f.enumGroups, value) >= 0 {
+	if !f.enumeration.contains(value) {
 		return errEnumerationFacet
 	}
 	return nil
@@ -1839,24 +1828,4 @@ func applyBounds(lowers, uppers []boundValue, value *parsedValue) error {
 		}
 	}
 	return nil
-}
-
-func equalParsed(a, b *parsedValue) bool {
-	if !a.isList && !b.isList {
-		return equalAtomic(&a.atom, &b.atom)
-	}
-	return equalParsedList(a, b)
-}
-
-func equalParsedList(a, b *parsedValue) bool {
-	if !a.isList || !b.isList || a.count != b.count ||
-		uint64(len(a.items)) != uint64(a.count) || uint64(len(b.items)) != uint64(b.count) {
-		return false
-	}
-	for i := range a.items {
-		if !equalParsed(&a.items[i], &b.items[i]) {
-			return false
-		}
-	}
-	return true
 }

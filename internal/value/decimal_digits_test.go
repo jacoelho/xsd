@@ -21,7 +21,7 @@ func TestDecimalTotalDigitsCountsSignificantFractionDigitsAfterZeroInteger(t *te
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			program, id := decimalTotalDigitsProgram(t, test.limit)
-			_, err := program.Validate(id, test.lexical, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			_, err := program.Validate(id, test.lexical, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 			if (err == nil) != test.valid {
 				t.Fatalf("Validate(%q) error = %v, valid = %t", test.lexical, err, test.valid)
 			}
@@ -42,8 +42,8 @@ func TestDecimalParseCountsLeadingFractionZeros(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ParseDecimalValue(%q): %v", test.lexical, err)
 		}
-		if parsed.TotalDigits != test.want {
-			t.Errorf("ParseDecimalValue(%q).TotalDigits = %d, want %d", test.lexical, parsed.TotalDigits, test.want)
+		if parsed.totalDigits != test.want {
+			t.Errorf("ParseDecimalValue(%q).TotalDigits = %d, want %d", test.lexical, parsed.totalDigits, test.want)
 		}
 	}
 }
@@ -55,10 +55,10 @@ func decimalTotalDigitsProgram(t *testing.T, totalDigits uint32) (*Program, Type
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, TypeSpec{
+	err = CompleteText(builder, id, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
-		Facets: FacetSpec{TotalDigits: CardinalityFacet{
+		Facets: FacetText{TotalDigits: CardinalityFacet{
 			Value:   totalDigits,
 			Present: true,
 		}},
@@ -66,7 +66,7 @@ func decimalTotalDigitsProgram(t *testing.T, totalDigits uint32) (*Program, Type
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,23 +122,23 @@ func TestDecimalComparisonValueSpace(t *testing.T) {
 
 func TestDecimalProjectionIndependence(t *testing.T) {
 	zeroValue := decimalValue{}
-	if zeroValue.CanonicalText() != "0.0" || zeroValue.IntegerCanonicalText() != "0" {
+	if zeroValue.canonicalText() != "0.0" || zeroValue.integerCanonicalText() != "0" {
 		t.Fatal("zero-value canonical projections")
 	}
 	negative, err := parseDecimalValue("-00012")
 	if err != nil {
 		t.Fatal(err)
 	}
-	negative.Canonical, negative.IntegerCanonical = "999.0", "999"
-	negative.TotalDigits, negative.FractionDigits = 0, 0
-	if negative.CanonicalText() != "999.0" || negative.IntegerCanonicalText() != "999" {
+	negative.canonical, negative.integerCanonical = "999.0", "999"
+	negative.totalDigits, negative.fractionDigits = 0, 0
+	if negative.canonicalText() != "999.0" || negative.integerCanonicalText() != "999" {
 		t.Fatal("canonical cache overrides were not preserved")
 	}
 	equal, err := parseDecimalValue("-12")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !negative.IsNegative() || compareDecimalValues(negative, equal) != 0 {
+	if !negative.isNegative() || compareDecimalValues(negative, equal) != 0 {
 		t.Fatal("public projections changed the admitted negative value")
 	}
 	for _, lexical := range []string{"-0", "-.000", "-000."} {
@@ -147,12 +147,12 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 			if parseErr != nil {
 				t.Fatal(parseErr)
 			}
-			if zero.CanonicalText() != "0.0" || zero.IsNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
+			if zero.canonicalText() != "0.0" || zero.isNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
 				t.Fatal("signed zero differs from the zero value")
 			}
-			zero.Canonical, zero.IntegerCanonical = "999.0", "999"
-			zero.TotalDigits, zero.FractionDigits = 9, 9
-			if zero.IsNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
+			zero.canonical, zero.integerCanonical = "999.0", "999"
+			zero.totalDigits, zero.fractionDigits = 9, 9
+			if zero.isNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
 				t.Fatal("public projections changed the admitted zero value")
 			}
 		})
@@ -172,21 +172,21 @@ func TestDecimalFactoryCanonicalCaches(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if plain.Canonical != "" || plain.IntegerCanonical != "" {
-				t.Fatalf("value-only caches = %q/%q, want empty", plain.Canonical, plain.IntegerCanonical)
+			if plain.canonical != "" || plain.integerCanonical != "" {
+				t.Fatalf("value-only caches = %q/%q, want empty", plain.canonical, plain.integerCanonical)
 			}
-			if got := plain.CanonicalText(); got != test.canonical {
+			if got := plain.canonicalText(); got != test.canonical {
 				t.Fatalf("value-only canonical = %q, want %q", got, test.canonical)
 			}
 			cached, err := parseDecimalCanonical(test.lexical)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if cached.Canonical != test.canonical {
-				t.Fatalf("canonical cache = %q, want %q", cached.Canonical, test.canonical)
+			if cached.canonical != test.canonical {
+				t.Fatalf("canonical cache = %q, want %q", cached.canonical, test.canonical)
 			}
-			if test.lexical == "+00012" && cached.IntegerCanonical != "12" {
-				t.Fatalf("integer canonical cache = %q, want 12", cached.IntegerCanonical)
+			if test.lexical == "+00012" && cached.integerCanonical != "12" {
+				t.Fatalf("integer canonical cache = %q, want 12", cached.integerCanonical)
 			}
 		})
 	}

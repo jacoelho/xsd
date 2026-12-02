@@ -6,21 +6,18 @@ import (
 	"unicode/utf8"
 )
 
-// linearPattern matches a literal, or a concatenation of character sets and
-// their repeats that Compile builds no table for, by run lengths.
+// linearPattern matches a concatenation of character sets and their repeats
+// that Compile builds no table for, by run lengths.
 //
-// A literal keeps only literalText and matches by comparison. Otherwise a
-// fixed pattern (every atom has equal minimum and maximum counts) is matched
+// A fixed pattern (every atom has equal minimum and maximum counts) is matched
 // by one cursor over the atom sets; repetition counts never expand into
 // per-position instructions.
 type linearPattern struct {
-	literalText string
-	atoms       []linearAtom
+	atoms []linearAtom
 	// ascii holds the ASCII members of each atom's set, one entry per atom.
 	// It is nil when every set is one range, which a comparison tests.
-	ascii   []asciiSet
-	literal bool
-	fixed   bool
+	ascii []asciiSet
+	fixed bool
 }
 
 // asciiSet holds the members of a set below utf8.RuneSelf, one bit each.
@@ -54,8 +51,8 @@ func isASCII(r rune) bool {
 // spells the test out, because one method holding both branches exceeds the
 // compiler's inlining budget and would cost a call per rune.
 //
-// Rejected: the bits inside linearAtom, because a literal pattern retains
-// atoms it never matches with; inside rangeSet, because every NFA instruction
+// Rejected: the bits inside linearAtom, because an atom of one range, which a
+// comparison tests, would retain bits it never reads; inside rangeSet, because every NFA instruction
 // holds one and would grow by a third; built per match, because the work
 // charged per atom does not cover building them.
 type multiRangeSet struct {
@@ -130,12 +127,6 @@ func linearAtoms(root *node) ([]linearAtom, bool) {
 		return nil, false
 	}
 	return collector.atoms, true
-}
-
-// newLiteralPattern returns the matcher of the text that linearLiteral reads
-// from a pattern's atoms.
-func newLiteralPattern(literal string) *linearPattern {
-	return &linearPattern{literal: true, literalText: literal}
 }
 
 // newRunLengthPattern returns the matcher of atoms that are not a literal.
@@ -214,29 +205,23 @@ func linearLiteral(atoms []linearAtom) (string, bool) {
 // matchString and matchBytes run with budget already charged for the input
 // bytes; they charge the per-row work of the dynamic program on top of it.
 func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if p.literal {
-		return input == p.literalText, nil
-	}
-	if len(input) <= linearStackRunes || scratch == nil {
-		return p.matchLinearNoScratch(linearInput{stringInput: input}, budget)
+	if len(input) <= linearStackRunes {
+		return p.matchShortInput(linearInput{stringInput: input}, budget)
 	}
 	runes := scratch.linear.decodeString(input)
 	return p.matchPreparedRunes(runes, budget, scratch.linear.rows(len(runes)))
 }
 
 func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if p.literal {
-		return string(input) == p.literalText, nil
-	}
-	if len(input) <= linearStackRunes || scratch == nil {
-		return p.matchLinearNoScratch(linearInput{bytesInput: input, isBytes: true}, budget)
+	if len(input) <= linearStackRunes {
+		return p.matchShortInput(linearInput{bytesInput: input, isBytes: true}, budget)
 	}
 	runes := scratch.linear.decodeBytes(input)
 	return p.matchPreparedRunes(runes, budget, scratch.linear.rows(len(runes)))
 }
 
 // linearInput is the runtime-tagged string/byte carrier for the linear
-// matcher's no-scratch path. Rejected: extending it to all regex loops,
+// matcher's path that decodes onto the stack. Rejected: extending it to all regex loops,
 // because matched small-machine and retained-scratch workloads exceeded the allowed
 // 3% median CPU loss; representation-specific rune loops keep compiler
 // specialization.
@@ -246,18 +231,11 @@ type linearInput struct {
 	isBytes     bool
 }
 
-func (p *linearPattern) matchLinearNoScratch(input linearInput, budget *matchBudget) (bool, error) {
+func (p *linearPattern) matchShortInput(input linearInput, budget *matchBudget) (bool, error) {
 	var runes [linearStackRunes]rune
-	if input.length() > cap(runes) {
-		if runeCount := countLinearInput(input); runeCount > cap(runes) {
-			decoded := make([]rune, runeCount)
-			decodeLinearInput(input, decoded)
-			return p.matchRunes(decoded, budget, nil)
-		}
-	}
 	decodedCount := decodeLinearInput(input, runes[:])
 	var states [linearStackStates]bool
-	return p.matchRunes(runes[:decodedCount], budget, states[:0])
+	return p.matchPreparedRunes(runes[:decodedCount], budget, prepareLinearStates(decodedCount, states[:0]))
 }
 
 func (input linearInput) length() int {
@@ -265,16 +243,6 @@ func (input linearInput) length() int {
 		return len(input.bytesInput)
 	}
 	return len(input.stringInput)
-}
-
-func countLinearInput(input linearInput) int {
-	count := 0
-	for offset := 0; offset < input.length(); {
-		_, size := input.runeAt(offset)
-		count++
-		offset += size
-	}
-	return count
 }
 
 func (input linearInput) runeAt(offset int) (rune, int) {
@@ -335,10 +303,6 @@ func (s *linearScratch) decodeBytes(input []byte) []rune {
 func (s *linearScratch) rows(runeCount int) []bool {
 	s.states = prepareLinearStates(runeCount, s.states)
 	return s.states
-}
-
-func (p *linearPattern) matchRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {
-	return p.matchPreparedRunes(runes, budget, prepareLinearStates(len(runes), states))
 }
 
 func (p *linearPattern) matchPreparedRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {

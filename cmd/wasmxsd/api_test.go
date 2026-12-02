@@ -3,11 +3,10 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/xsderrors"
+	"github.com/jacoelho/xsd/internal/format"
 )
 
 const testSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -61,7 +60,7 @@ func TestResponsesMarshalAsDiscriminatedStates(t *testing.T) {
 		want string
 	}{
 		{name: "format success", got: formatResponse{Status: statusOK, XML: "<root/>"}, want: `{"status":"ok","xml":"\u003croot/\u003e"}`},
-		{name: "format error", got: formatFailure("bad XML", 2, 3), want: `{"status":"error","error":"bad XML","line":2,"column":3}`},
+		{name: "format error", got: formatFailure("bad XML"), want: `{"status":"error","error":"bad XML"}`},
 		{name: "valid", got: validateResponse{Status: statusValid}, want: `{"status":"valid"}`},
 		{
 			name: "invalid",
@@ -180,22 +179,26 @@ func TestValidationAdapterFatalAssessmentFailuresRetainCache(t *testing.T) {
 	}
 }
 
-func TestFormatErrorMessageKeepsMessageAndCause(t *testing.T) {
-	cause := errors.New("unexpected EOF")
+func TestFormatXMLDataReportsTheFormatterMessage(t *testing.T) {
 	for _, test := range []struct {
 		name string
-		err  error
-		want string
+		xml  string
 	}{
-		{name: "message and cause", err: xsderrors.Format(xsderrors.CodeFormatXML, "attribute value", cause), want: "attribute value: unexpected EOF"},
-		{name: "cause only", err: xsderrors.Format(xsderrors.CodeFormatXML, "", cause), want: "unexpected EOF"},
-		{name: "message only", err: xsderrors.Format(xsderrors.CodeFormatOption, "invalid indent", nil), want: "invalid indent"},
-		{name: "wrapped diagnostic", err: fmt.Errorf("format: %w", xsderrors.Format(xsderrors.CodeFormatXML, "attribute value", cause)), want: "attribute value: unexpected EOF"},
-		{name: "plain error", err: cause, want: "unexpected EOF"},
+		{name: "mismatched end tag", xml: `<root><v>1</root>`},
+		{name: "unclosed element", xml: "<root>\n"},
+		{name: "DTD after a comment", xml: "<!-- c -->\n<!DOCTYPE root><root/>"},
+		{name: "depth limit", xml: strings.Repeat("<a>", 4097)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := errorMessage(test.err); got != test.want {
-				t.Fatalf("errorMessage(%v) = %q, want %q", test.err, got, test.want)
+			var formatted strings.Builder
+			formatErr := format.XMLWithOptions(&formatted, test.xml, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
+			if formatErr == nil {
+				t.Fatal("format.XMLWithOptions() succeeded")
+			}
+			got := formatXMLData(test.xml)
+			want := formatResponse{Status: statusError, Error: formatErr.Error()}
+			if got != want {
+				t.Fatalf("formatXMLData() = %+v, want %+v", got, want)
 			}
 		})
 	}

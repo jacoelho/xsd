@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"encoding/xml"
 	"errors"
 	"sync"
 	"testing"
@@ -72,7 +73,7 @@ func nextStartForTest(t *testing.T, s *session, start testXMLStartTag) (*xmlstre
 	return tok, nil
 }
 
-func endForTest(t *testing.T, s *session, line, col int, end xmlstream.EndElement) error {
+func endForTest(t *testing.T, s *session, line, col int, end xml.Name) error {
 	t.Helper()
 	state := sessionXMLState(s)
 	state.input.offset = 0

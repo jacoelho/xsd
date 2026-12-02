@@ -3,6 +3,7 @@ package format
 import (
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 type shortNilWriter struct{}
@@ -214,39 +214,21 @@ func TestFormatXMLPreservesWhitespaceOnlyText(t *testing.T) {
 	}
 }
 
-func TestFormatXMLRejectsXML11WithoutInternalCause(t *testing.T) {
-	t.Parallel()
-
-	var out strings.Builder
-	err := XMLWithOptions(&out, `<?xml version="1.1"?><root/>`, Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Code() != xsderrors.CodeUnsupportedXMLVersion {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, xsderrors.CodeUnsupportedXMLVersion)
-	}
-	if diagnostic.Cause() != nil {
-		t.Fatalf("XMLWithOptions() XML 1.1 cause = %T, want nil", diagnostic.Cause())
-	}
-}
-
-// TestFormatXMLRejectsUnsupportedFeatures pins one code per unsupported
-// feature whether the reader detects it at Reset or at a later token.
-func TestFormatXMLRejectsUnsupportedFeatures(t *testing.T) {
+func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderText(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name   string
-		input  string
-		code   xsderrors.Code
-		line   int
-		column int
+		name    string
+		input   string
+		feature xmlstream.UnsupportedFeature
 	}{
-		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, code: xsderrors.CodeUnsupportedNonUTF8, line: 1, column: 1},
-		{name: "utf16 bom", input: "\xFE\xFF<root/>", code: xsderrors.CodeUnsupportedNonUTF8, line: 1, column: 1},
-		{name: "doctype first", input: `<!DOCTYPE root><root/>`, code: xsderrors.CodeUnsupportedDTD, line: 1, column: 1},
-		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", code: xsderrors.CodeUnsupportedDTD, line: 2, column: 1},
-		{name: "text entity", input: "<root>\n&x;</root>", code: xsderrors.CodeUnsupportedExternal, line: 2, column: 3},
-		{name: "attribute entity", input: "<root\na=\"&x;\"/>", code: xsderrors.CodeUnsupportedExternal, line: 2, column: 6},
-		{name: "colon entity name", input: "<root>\n&a:b;</root>", code: xsderrors.CodeFormatXML, line: 2, column: 5},
+		{name: "XML 1.1", input: `<?xml version="1.1"?><root/>`, feature: xmlstream.UnsupportedXMLVersion},
+		{name: "declared latin1", input: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, feature: xmlstream.UnsupportedNonUTF8},
+		{name: "utf16 bom", input: "\xFE\xFF<root/>", feature: xmlstream.UnsupportedNonUTF8},
+		{name: "doctype first", input: `<!DOCTYPE root><root/>`, feature: xmlstream.UnsupportedDTD},
+		{name: "doctype after comment", input: "<!-- c -->\n<!DOCTYPE root><root/>", feature: xmlstream.UnsupportedDTD},
+		{name: "text entity", input: "<root>\n&x;</root>", feature: xmlstream.UnsupportedEntityReference},
+		{name: "attribute entity", input: "<root\na=\"&x;\"/>", feature: xmlstream.UnsupportedEntityReference},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -254,42 +236,12 @@ func TestFormatXMLRejectsUnsupportedFeatures(t *testing.T) {
 
 			var out strings.Builder
 			err := XMLWithOptions(&out, tt.input, Options{})
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Code() != tt.code {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.code)
+			requireReaderText(t, err, tt.input)
+			if feature, ok := xmlstream.UnsupportedFeatureOf(err); !ok || feature != tt.feature {
+				t.Fatalf("XMLWithOptions() error = %v, unsupported feature = %v, %v; want %v", err, feature, ok, tt.feature)
 			}
-			if diagnostic.Line() != tt.line || diagnostic.Column() != tt.column {
-				t.Fatalf("XMLWithOptions() location = %d:%d, want %d:%d", diagnostic.Line(), diagnostic.Column(), tt.line, tt.column)
-			}
-		})
-	}
-}
-
-func TestFormatXMLLocatesLineStartFailuresAtColumnOne(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		input string
-		opts  Options
-		code  xsderrors.Code
-	}{
-		{name: "text outside root", input: "<r/>\nx", code: xsderrors.CodeFormatXML},
-		{name: "unclosed element", input: "<root>\n", code: xsderrors.CodeFormatXML},
-		{name: "input limit in prolog", input: "<!--a-->\n<r/>", opts: Options{MaxInputBytes: 9}, code: xsderrors.CodeFormatLimit},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var out strings.Builder
-			err := XMLWithOptions(&out, tt.input, tt.opts)
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Code() != tt.code {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.code)
-			}
-			if diagnostic.Line() != 2 || diagnostic.Column() != 1 {
-				t.Fatalf("XMLWithOptions() location = %d:%d, want 2:1", diagnostic.Line(), diagnostic.Column())
+			if out.Len() != 0 {
+				t.Fatalf("XMLWithOptions() wrote %q before rejecting the input", out.String())
 			}
 		})
 	}
@@ -516,14 +468,85 @@ func TestFormatXMLNormalizesCRLFTextWithoutDuplicatingCR(t *testing.T) {
 	}
 }
 
-func TestFormatXMLNormalizesCDATALineEndings(t *testing.T) {
-	var out strings.Builder
-	err := XMLWithOptions(&out, "<root><![CDATA[a\rb]]></root>", Options{})
-	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+func TestFormatXMLEscapesTextCharactersWrittenLiterallyAndByReference(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want string
+		data string
+	}{
+		{name: "ampersand reference", text: "a&amp;b", want: "a&amp;b", data: "a&b"},
+		{name: "less-than reference", text: "a&lt;b", want: "a&lt;b", data: "a<b"},
+		{name: "greater-than", text: "a>b", want: "a&gt;b", data: "a>b"},
+		{name: "greater-than reference", text: "a&gt;b", want: "a&gt;b", data: "a>b"},
+		{name: "apostrophe", text: "a'b", want: "a&#39;b", data: "a'b"},
+		{name: "apostrophe reference", text: "a&apos;b", want: "a&#39;b", data: "a'b"},
+		{name: "quotation mark", text: `a"b`, want: "a&#34;b", data: `a"b`},
+		{name: "quotation mark reference", text: "a&quot;b", want: "a&#34;b", data: `a"b`},
+		{name: "tab", text: "a\tb", want: "a&#x9;b", data: "a\tb"},
+		{name: "tab reference", text: "a&#9;b", want: "a&#x9;b", data: "a\tb"},
+		{name: "line feed", text: "a\nb", want: "a&#xA;b", data: "a\nb"},
+		{name: "line feed reference", text: "a&#10;b", want: "a&#xA;b", data: "a\nb"},
+		{name: "carriage return is a line end", text: "a\rb", want: "a&#xA;b", data: "a\nb"},
+		{name: "carriage return and line feed are one line end", text: "a\r\nb", want: "a&#xA;b", data: "a\nb"},
+		{name: "carriage return reference is data", text: "a&#13;b", want: "a&#xD;b", data: "a\rb"},
+		{name: "carriage return reference before a line feed", text: "a&#13;\nb", want: "a&#xD;&#xA;b", data: "a\r\nb"},
 	}
-	if out.String() != "<root><![CDATA[a\nb]]></root>" {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out strings.Builder
+			if err := XMLWithOptions(&out, "<root>"+tt.text+"</root>", Options{}); err != nil {
+				t.Fatalf("XMLWithOptions() error = %v", err)
+			}
+			if want := "<root>" + tt.want + "</root>"; out.String() != want {
+				t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), want)
+			}
+			var decoded struct {
+				Text string `xml:",chardata"`
+			}
+			if err := xml.Unmarshal([]byte(out.String()), &decoded); err != nil {
+				t.Fatalf("xml.Unmarshal(%q) error = %v", out.String(), err)
+			}
+			if decoded.Text != tt.data {
+				t.Fatalf("formatted text reads as %q, want %q", decoded.Text, tt.data)
+			}
+		})
+	}
+}
+
+func TestFormatXMLKeepsCDATASectionsAndNormalizesTheirLineEndings(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{name: "bare CR", content: "a\rb", want: "a\nb"},
+		{name: "CRLF", content: "a\r\nb", want: "a\nb"},
+		{name: "CR before the end marker", content: "a\r", want: "a\n"},
+		{name: "empty section", content: "", want: ""},
+		{name: "start marker inside the content", content: "a<![CDATA[b", want: "a<![CDATA[b"},
+		{
+			name:    "CRLF pairs across reader chunks",
+			content: strings.Repeat("\r\n", 100_000),
+			want:    strings.Repeat("\n", 100_000),
+		},
+		{
+			name:    "CRLF pairs across reader chunks at the other parity",
+			content: "x" + strings.Repeat("\r\n", 100_000),
+			want:    "x" + strings.Repeat("\n", 100_000),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out strings.Builder
+			err := XMLWithOptions(&out, "<root><![CDATA["+tt.content+"]]></root>", Options{})
+			if err != nil {
+				t.Fatalf("XMLWithOptions() error = %v", err)
+			}
+			if want := "<root><![CDATA[" + tt.want + "]]></root>"; out.String() != want {
+				t.Fatalf("XMLWithOptions() wrote %d bytes, want %d; head %.40q", out.Len(), len(want), out.String())
+			}
+		})
 	}
 }
 
@@ -694,13 +717,7 @@ func TestFormatXMLRejectsCDATAOutsideRoot(t *testing.T) {
 	} {
 		t.Run(input, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, input, Options{})
-			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
-			}
-			if !strings.Contains(err.Error(), "CDATA section outside root element") {
-				t.Fatalf("XMLWithOptions() error = %v", err)
-			}
+			requireDocumentFailure(t, XMLWithOptions(&out, input, Options{}), input, xmlstream.DocumentCDATAOutsideRoot)
 		})
 	}
 }
@@ -729,51 +746,80 @@ func TestFormatXMLRejectsMalformedComments(t *testing.T) {
 	}
 }
 
-func TestFormatXMLRejectsTextOutsideRoot(t *testing.T) {
-	var out strings.Builder
-	err := XMLWithOptions(&out, `<root/>text`, Options{})
-	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
-	}
-	if !strings.Contains(err.Error(), "text outside root element") {
-		t.Fatalf("XMLWithOptions() error = %v", err)
-	}
-}
-
-func TestFormatXMLRejectsEmptyAndUnclosedDocuments(t *testing.T) {
+func TestFormatXMLReportsDocumentFailuresWithTheReaderError(t *testing.T) {
 	tests := []struct {
-		name  string
-		input string
-		want  string
+		name    string
+		input   string
+		failure xmlstream.DocumentFailure
 	}{
-		{name: "empty", input: "", want: "XML document has no root element"},
-		{name: "unclosed", input: "<root>", want: "unexpected EOF before end element </root>"},
+		{name: "empty", input: "", failure: xmlstream.DocumentNoRoot},
+		{name: "unclosed", input: "<root>", failure: xmlstream.DocumentUnclosedElements},
+		{name: "text after the root", input: `<root/>text`, failure: xmlstream.DocumentTextOutsideRoot},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, tt.input, Options{})
-			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
-			}
-			if !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.want)
-			}
+			requireDocumentFailure(t, XMLWithOptions(&out, tt.input, Options{}), tt.input, tt.failure)
 		})
 	}
 }
 
-func TestFormatXMLLocatesEmptyDocumentAtFirstLineAndColumn(t *testing.T) {
-	t.Parallel()
-
-	var out strings.Builder
-	err := XMLWithOptions(&out, "", Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Code() != xsderrors.CodeFormatXML {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, xsderrors.CodeFormatXML)
+// requireReaderText fails unless err carries the text an xmlstream reader
+// reports for input, with no word of the formatter's.
+func requireReaderText(t *testing.T, err error, input string) {
+	t.Helper()
+	want := readerFailure(t, input)
+	if err == nil || err.Error() != want.Error() {
+		t.Fatalf("XMLWithOptions() error = %v, want the reader's text %q", err, want)
 	}
-	if diagnostic.Line() != 1 || diagnostic.Column() != 1 {
-		t.Fatalf("XMLWithOptions() location = %d:%d, want 1:1", diagnostic.Line(), diagnostic.Column())
+}
+
+func readerFailure(t *testing.T, input string) error {
+	t.Helper()
+	var reader xmlstream.Reader
+	defer reader.Detach()
+	if err := reader.Reset(strings.NewReader(input), xmlstream.Config{}); err != nil {
+		return err
+	}
+	var open []xmlstream.Handle
+	for {
+		tok, err := reader.Next()
+		if xmlstream.IsEOF(err) {
+			err = reader.Complete()
+			if err == nil {
+				t.Fatalf("the reader accepts %q", input)
+			}
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		switch tok.Kind {
+		case xmlstream.KindStart:
+			handle, _, startErr := reader.Start()
+			if startErr != nil {
+				return startErr
+			}
+			open = append(open, handle)
+		case xmlstream.KindEnd:
+			handle := open[len(open)-1]
+			open = open[:len(open)-1]
+			if matchErr := reader.MatchEnd(handle); matchErr != nil {
+				return matchErr
+			}
+			if commitErr := reader.CommitEnd(handle); commitErr != nil {
+				t.Fatalf("CommitEnd() after a matched end tag = %v", commitErr)
+			}
+		case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
+		}
+	}
+}
+
+func requireDocumentFailure(t *testing.T, err error, input string, want xmlstream.DocumentFailure) {
+	t.Helper()
+	requireReaderText(t, err, input)
+	if failure, ok := xmlstream.DocumentFailureOf(err); !ok || failure != want {
+		t.Fatalf("XMLWithOptions() error = %v, document failure = %v, %v; want %v", err, failure, ok, want)
 	}
 }
 
@@ -783,10 +829,8 @@ func TestFormatXMLRejectsTruncatedTrailingMarkup(t *testing.T) {
 		t.Run(suffix, func(t *testing.T) {
 			t.Parallel()
 			var out strings.Builder
-			err := XMLWithOptions(&out, `<root/>`+suffix, Options{})
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Code() != xsderrors.CodeFormatXML {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, xsderrors.CodeFormatXML)
+			if err := XMLWithOptions(&out, `<root/>`+suffix, Options{}); err == nil {
+				t.Fatal("XMLWithOptions() accepted truncated markup after the root")
 			}
 			if out.Len() != 0 {
 				t.Fatalf("XMLWithOptions() wrote %q before rejecting input", out.String())
@@ -801,7 +845,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 	t.Run("at limit", func(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
-		if err := XMLWithOptions(&out, input, Options{MaxNodes: 5}); err != nil {
+		if err := XMLWithOptions(&out, input, Options{maxNodes: 5}); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := out.String(), "<?p?>\n<r><!--c-->x<a></a></r>"; got != want {
@@ -811,17 +855,9 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 	t.Run("one below", func(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
-		err := XMLWithOptions(&out, input, Options{MaxNodes: 4})
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic == nil {
-			t.Fatalf("error = %T %v, want format limit diagnostic", err, err)
-		}
-		if diagnostic.Category() != xsderrors.CategoryFormat || diagnostic.Code() != xsderrors.CodeFormatLimit || diagnostic.Line() != 1 || diagnostic.Column() != 18 {
-			t.Fatalf("diagnostic = %v, want format limit at 1:18", diagnostic)
-		}
-		cause := errors.Unwrap(diagnostic)
-		if cause == nil || cause.Error() != "XML node limit exceeded" {
-			t.Fatalf("cause = %v, want XML node limit exceeded", cause)
+		err := XMLWithOptions(&out, input, Options{maxNodes: 4})
+		if want := "MaxNodes=4 exceeded: XML node limit exceeded"; err == nil || err.Error() != want {
+			t.Fatalf("error = %v, want %q", err, want)
 		}
 		if out.Len() != 0 {
 			t.Fatalf("wrote %q before admitting the complete tape", out.String())
@@ -831,7 +867,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 
 func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<?pi abc?><r/>`, Options{MaxTokenBytes: 5})
+	err := XMLWithOptions(&out, `<?pi abc?><r/>`, Options{maxTokenBytes: 5})
 	if err != nil {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
@@ -843,7 +879,7 @@ func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
 func TestFormatXMLWithOptionsAllowsInputBytesAtLimit(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
-	err := XMLWithOptions(&out, input, Options{MaxInputBytes: int64(len(input))})
+	err := XMLWithOptions(&out, input, Options{maxInputBytes: int64(len(input))})
 	if err != nil {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
@@ -858,9 +894,6 @@ func TestFormatXMLWithOptionsRejectsOutputBytesAfterPartialWrite(t *testing.T) {
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic == nil {
-		t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
-	}
 	if !errors.Is(err, errFormatOutputLimit) {
 		t.Fatalf("XMLWithOptions() error = %v, want %v", err, errFormatOutputLimit)
 	}
@@ -869,7 +902,7 @@ func TestFormatXMLWithOptionsRejectsOutputBytesAfterPartialWrite(t *testing.T) {
 	}
 }
 
-func TestFormatXMLReportsEveryOutputLimitWithoutLocation(t *testing.T) {
+func TestFormatXMLReportsTheOutputLimitWhereverOutputIsCut(t *testing.T) {
 	t.Parallel()
 
 	const input = "<?pi data?>\n<root a=\"x &amp; y\">\n  <item>text &#x263A;</item>\n  <!-- c -->\n</root>"
@@ -879,18 +912,14 @@ func TestFormatXMLReportsEveryOutputLimitWithoutLocation(t *testing.T) {
 	}
 	for limit := int64(1); limit < int64(full.Len()); limit++ {
 		var out strings.Builder
-		err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit})
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic.Code() != xsderrors.CodeFormatLimit {
-			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, xsderrors.CodeFormatLimit)
-		}
-		if diagnostic.Line() != 0 || diagnostic.Column() != 0 {
-			t.Fatalf("MaxOutputBytes=%d: location = %d:%d, want none", limit, diagnostic.Line(), diagnostic.Column())
+		want := fmt.Sprintf("MaxOutputBytes=%d exceeded: XML formatted output byte limit exceeded", limit)
+		if err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit}); err == nil || err.Error() != want {
+			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, want)
 		}
 	}
 }
 
-func TestFormatRenderReportsUnreadableTapeAsInternalInvariant(t *testing.T) {
+func TestFormatRenderRejectsAnUnreadableTape(t *testing.T) {
 	t.Parallel()
 
 	const input = "<r><!-- c --></r>"
@@ -911,10 +940,8 @@ func TestFormatRenderReportsUnreadableTapeAsInternalInvariant(t *testing.T) {
 				input: input,
 				tape:  []formatEvent{{start: 0, end: 3, kind: xmlstream.KindStart}, tt.event},
 			}
-			err := f.format()
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Category() != xsderrors.CategoryInternal {
-				t.Fatalf("format() error = %v, want an internal invariant", err)
+			if err := f.format(); err == nil || !strings.HasPrefix(err.Error(), "format") {
+				t.Fatalf("format() error = %v, want a report of the unreadable tape", err)
 			}
 		})
 	}
@@ -1028,11 +1055,8 @@ func TestFormatXMLReturnsEveryWriterFailureUnchanged(t *testing.T) {
 			for n := 1; n <= counter.calls; n++ {
 				w, _ := shape.writer(n)
 				err := XMLWithOptions(w, input, Options{})
-				if !errors.Is(err, writeErr) {
-					t.Fatalf("XMLWithOptions() failing write %d of %d: error = %v, want %v", n, counter.calls, err, writeErr)
-				}
-				if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok {
-					t.Fatalf("XMLWithOptions() failing write %d of %d: diagnostic %q, want the writer error", n, counter.calls, diagnostic.Code())
+				if err != writeErr { //nolint:errorlint // The contract is the writer's error itself, not a wrapper of it.
+					t.Fatalf("XMLWithOptions() failing write %d of %d: error = %v, want %v itself", n, counter.calls, err, writeErr)
 				}
 			}
 		})
@@ -1042,19 +1066,24 @@ func TestFormatXMLReturnsEveryWriterFailureUnchanged(t *testing.T) {
 func TestFormatXMLWithOptionsRejectsInputBytesAfterSniff(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
-	err := XMLWithOptions(&out, input+"X", Options{MaxInputBytes: int64(len(input))})
+	err := XMLWithOptions(&out, input+"X", Options{maxInputBytes: int64(len(input))})
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
-	var xerr *xsderrors.Error
-	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
-	}
-	if xerr.Code() != xsderrors.CodeFormatLimit {
-		t.Fatalf("XMLWithOptions() code = %q, want %q", xerr.Code(), xsderrors.CodeFormatLimit)
-	}
 	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitInputBytes {
 		t.Fatalf("XMLWithOptions() error = %v, want input limit", err)
+	}
+}
+
+func TestFormatBoundsTheAttributesOfOneStartTagByTheTokenLimit(t *testing.T) {
+	var out strings.Builder
+	input := "<a" + strings.Repeat(` x=""`, 100_000) + "/>"
+	err := XMLWithOptions(&out, input, Options{})
+	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitTokenBytes {
+		t.Fatalf("XMLWithOptions() error = %v, want the token limit", err)
+	}
+	if !strings.Contains(err.Error(), "MaxTokenBytes") {
+		t.Fatalf("XMLWithOptions() error = %v, want it to name MaxTokenBytes", err)
 	}
 }
 
@@ -1065,73 +1094,45 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 		opts   Options
 		option string
 	}{
-		{name: "depth", input: `<a><b><c/></b></a>`, opts: Options{MaxDepth: 2}, option: "MaxDepth=2 exceeded"},
-		{name: "input", input: `<a>xx</a>`, opts: Options{MaxInputBytes: 4}, option: "MaxInputBytes=4 exceeded"},
-		{name: "token", input: `<a>` + strings.Repeat("x", 17) + `</a>`, opts: Options{MaxTokenBytes: 16}, option: "MaxTokenBytes=16 exceeded"},
+		{name: "depth", input: `<a><b><c/></b></a>`, opts: Options{maxDepth: 2}, option: "MaxDepth=2 exceeded"},
+		{name: "input", input: `<a>xx</a>`, opts: Options{maxInputBytes: 4}, option: "MaxInputBytes=4 exceeded"},
+		{name: "token", input: `<a>` + strings.Repeat("x", 17) + `</a>`, opts: Options{maxTokenBytes: 16}, option: "MaxTokenBytes=16 exceeded"},
 		{name: "token default", input: `<a>` + strings.Repeat("x", int(defaultMaxFormatTokenBytes)+1) + `</a>`, opts: Options{}, option: "MaxTokenBytes=" + strconv.FormatInt(defaultMaxFormatTokenBytes, 10) + " exceeded"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := XMLWithOptions(io.Discard, tt.input, tt.opts)
-			var xerr *xsderrors.Error
-			if !errors.As(err, &xerr) || xerr.Code() != xsderrors.CodeFormatLimit {
-				t.Fatalf("XMLWithOptions() error = %v, want %s", err, xsderrors.CodeFormatLimit)
-			}
-			if !strings.Contains(err.Error(), tt.option) {
+			if err == nil || !strings.Contains(err.Error(), tt.option) {
 				t.Fatalf("error %q does not name %s", err, tt.option)
 			}
 		})
 	}
 }
 
-func TestFormatXMLWithOptionsRejectsNegativeLimits(t *testing.T) {
-	tests := []struct {
-		name string
-		opts Options
-	}{
-		{name: "depth", opts: Options{MaxDepth: -1}},
-		{name: "nodes", opts: Options{MaxNodes: -1}},
-		{name: "input", opts: Options{MaxInputBytes: -1}},
-		{name: "output", opts: Options{MaxOutputBytes: -1}},
-		{name: "token", opts: Options{MaxTokenBytes: -1}},
+func TestFormatXMLWithOptionsRejectsANegativeOutputLimit(t *testing.T) {
+	var out strings.Builder
+	err := XMLWithOptions(&out, `<root/>`, Options{MaxOutputBytes: -1})
+	if err == nil || err.Error() != "MaxOutputBytes cannot be negative" {
+		t.Fatalf("XMLWithOptions() error = %v, want %q", err, "MaxOutputBytes cannot be negative")
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var out strings.Builder
-			err := XMLWithOptions(&out, `<root/>`, tt.opts)
-			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
-			}
-			if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic == nil {
-				t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
-			}
-		})
+	if out.Len() != 0 {
+		t.Fatalf("XMLWithOptions() wrote %q under a rejected option", out.String())
 	}
 }
 
-func TestNormalizeFormatOptionsUsesFiniteDefaults(t *testing.T) {
+func TestZeroOptionsSelectAPositiveBoundForEveryLimit(t *testing.T) {
 	t.Parallel()
 	got, err := normalizeFormatOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Options{
-		MaxDepth:       maxFormatDepth,
-		MaxNodes:       defaultMaxFormatNodes,
-		MaxInputBytes:  defaultMaxFormatInputBytes,
-		MaxOutputBytes: defaultMaxFormatOutputBytes,
-		MaxTokenBytes:  defaultMaxFormatTokenBytes,
-	}
-	if got != want {
-		t.Fatalf("normalizeFormatOptions() = %+v, want %+v", got, want)
+	if got.maxDepth <= 0 || got.maxNodes <= 0 || got.maxInputBytes <= 0 || got.MaxOutputBytes <= 0 || got.maxTokenBytes <= 0 {
+		t.Fatalf("normalizeFormatOptions(Options{}) = %+v, want every limit positive", got)
 	}
 }
 
-func TestFormatXMLWithOptionsRejectsNilWriterAndEmptyInput(t *testing.T) {
+func TestFormatXMLRejectsEmptyInput(t *testing.T) {
 	var out strings.Builder
-	if err := XMLWithOptions(nil, `<root/>`, Options{}); err == nil {
-		t.Fatal("XMLWithOptions() accepted nil writer")
-	}
 	if err := XMLWithOptions(&out, "", Options{}); err == nil {
 		t.Fatal("XMLWithOptions() accepted empty input")
 	}
@@ -1153,35 +1154,6 @@ func TestFormatXMLRejectsExcessiveDepth(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "MaxDepth") {
 		t.Fatalf("XMLWithOptions() error = %v", err)
-	}
-}
-
-func TestFormatXMLReportsLine(t *testing.T) {
-	var out strings.Builder
-	err := XMLWithOptions(&out, "<root>\n  <a></root>", Options{})
-	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
-	}
-
-	var xerr *xsderrors.Error
-	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error type = %T, want *xsderrors.Error", err)
-	}
-	if xerr.Line() != 2 {
-		t.Fatalf("Line = %d, want 2", xerr.Line())
-	}
-}
-
-func TestFormatXMLUsesBufferedCharacterFailurePosition(t *testing.T) {
-	t.Parallel()
-	var out strings.Builder
-	err := XMLWithOptions(&out, "<root>\nabcdefgh\x01</root>", Options{})
-	var xerr *xsderrors.Error
-	if !errors.As(err, &xerr) {
-		t.Fatalf("XMLWithOptions() error = %T %v, want *xsderrors.Error", err, err)
-	}
-	if xerr.Line() != 2 || xerr.Column() != 9 {
-		t.Fatalf("XMLWithOptions() location = %d:%d, want 2:9", xerr.Line(), xerr.Column())
 	}
 }
 
@@ -1236,9 +1208,9 @@ func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 	for _, input := range []string{`&#32;<root/>`, `<root/>&#x20;`, " \t&#9;\n<root/>"} {
 		var out strings.Builder
 		err := XMLWithOptions(&out, input, Options{})
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic.Code() != xsderrors.CodeFormatXML || out.Len() != 0 {
-			t.Fatalf("XML(%q) = %v, output %q; want format.xml and no output", input, err, out.String())
+		requireDocumentFailure(t, err, input, xmlstream.DocumentReferenceOutsideRoot)
+		if out.Len() != 0 {
+			t.Fatalf("XML(%q) wrote %q before rejecting a reference outside the root", input, out.String())
 		}
 	}
 }
@@ -1255,10 +1227,6 @@ func TestFormatXMLPreservesInnerReferences(t *testing.T) {
 func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 	var out strings.Builder
 	err := XMLWithOptions(&out, `<r>&;</r>`, Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Code() != xsderrors.CodeFormatXML {
-		t.Fatalf("XMLWithOptions() error = %v, want format.xml", err)
-	}
 	if err == nil {
 		t.Fatal("XMLWithOptions() accepted empty entity reference")
 	}
@@ -1267,26 +1235,21 @@ func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 	}
 }
 
-func TestFormatUnreachableReaderStatesKeepTheReaderError(t *testing.T) {
+func TestFormatReportsAnAttributeLimitAsItsOwnDefectAndKeepsTheReaderError(t *testing.T) {
 	t.Parallel()
 
 	cause := errors.New("reader error")
-	for name, err := range map[string]error{
-		"unknown unsupported feature": unsupportedFormatFeature(xmlstream.UnsupportedFeature(255), cause),
-		"attribute limit":             formatReaderLimitErr(xmlstream.LimitAttrs, 1, 1, cause, Options{}),
-	} {
-		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-		if !ok || diagnostic.Code() != xsderrors.CodeInternalInvariant || !errors.Is(err, cause) {
-			t.Errorf("%s: error = %v, want an internal invariant wrapping the reader error", name, err)
-		}
+	err := formatReaderLimitErr(xmlstream.LimitAttrs, cause, Options{})
+	if err == nil || err.Error() != "format reader has no attribute limit: reader error" || !errors.Is(err, cause) {
+		t.Errorf("error = %v, want the missing attribute limit named and the reader error wrapped", err)
 	}
 }
 
-func TestReaderErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
+func TestReaderErrorReportsReaderMisuseAsMisuse(t *testing.T) {
 	var reader xmlstream.Reader
-	err := readerError(&reader, reader.Complete(), Options{})
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || diagnostic.Category() != xsderrors.CategoryInternal || diagnostic.Code() != xsderrors.CodeInternalInvariant {
-		t.Fatalf("error = %v, want internal.invariant", err)
+	misuse := reader.Complete()
+	err := readerError(misuse, Options{})
+	if err == nil || !strings.HasPrefix(err.Error(), "xml reader lifecycle misuse: ") || !errors.Is(err, misuse) {
+		t.Fatalf("error = %v, want reader lifecycle misuse wrapping %v", err, misuse)
 	}
 }

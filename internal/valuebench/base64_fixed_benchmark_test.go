@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 func BenchmarkAuditBase64FixedEquality(b *testing.B) {
@@ -17,7 +17,7 @@ func BenchmarkAuditBase64FixedEquality(b *testing.B) {
 				input = auditBase64Whitespace(canonical)
 			}
 			inputBytes := []byte(input)
-			literal, err := program.Validate(id, canonical, valuepkg.Resolver{}, valuepkg.NeedCanonical|valuepkg.NeedIdentity, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			literal, err := program.Validate(id, canonical, value.Resolver{}, value.NeedCanonical|value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 			if err != nil {
 				b.Fatalf("fixed literal validation bytes=%d/%s: %v", payloadSize, spelling, err)
 			}
@@ -50,19 +50,19 @@ func BenchmarkAuditBase64FixedEquality(b *testing.B) {
 func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 	for _, payloadSize := range []int{8, 512} {
 		for _, groupSize := range []int{8, 512} {
-			literals := auditBase64LiteralSpecs(payloadSize, groupSize)
+			literals := auditBase64LiteralTexts(payloadSize, groupSize)
 			b.Run(fmt.Sprintf("bytes=%d/group=%d", payloadSize, groupSize), func(b *testing.B) {
 				b.Helper()
 				b.ReportAllocs()
 				b.SetBytes(int64(payloadSize * groupSize))
-				warmupBuilder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+				warmupBuilder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 				warmupID, err := warmupBuilder.Reserve()
 				if err != nil {
 					b.Fatalf("Reserve() error = %v", err)
 				}
-				err = warmupBuilder.Complete(warmupID, valuepkg.TypeSpec{
-					Base: valuepkg.BuiltinType(valuepkg.PrimitiveBase64Binary), ListItem: valuepkg.NoType,
-					Facets: valuepkg.FacetSpec{Enumeration: literals},
+				err = completeText(warmupBuilder, warmupID, typeText{
+					Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
+					Facets: facetText{Enumeration: literals},
 				})
 				if err != nil {
 					b.Fatal(err)
@@ -71,21 +71,21 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if _, err := warmupProgram.Validate(warmupID, literals[0].Lexical, valuepkg.Resolver{}, 0, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+				if _, err := warmupProgram.Validate(warmupID, literals[0].Lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
 					b.Fatalf("warmup validation: %v", err)
 				}
 				b.ResetTimer()
 				for b.Loop() {
-					builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+					builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 					id, err := builder.Reserve()
 					if err != nil {
 						b.Fatalf("Reserve() error = %v", err)
 					}
-					err = builder.Complete(id, valuepkg.TypeSpec{
-						Base: valuepkg.BuiltinType(valuepkg.PrimitiveBase64Binary), ListItem: valuepkg.NoType,
-						Facets: valuepkg.FacetSpec{Enumeration: literals},
+					err = completeText(builder, id, typeText{
+						Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
+						Facets: facetText{Enumeration: literals},
 					})
-					if err != nil || id == valuepkg.NoType {
+					if err != nil || id == value.NoType {
 						b.Fatalf("enumeration construction: id=%d err=%v", id, err)
 					}
 					program, err := sealAll(builder)
@@ -98,9 +98,9 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 	}
 }
 
-func auditBase64BuiltinProgram(tb testing.TB) (*valuepkg.Program, valuepkg.TypeID) {
+func auditBase64BuiltinProgram(tb testing.TB) (*value.Program, value.TypeID) {
 	tb.Helper()
-	program, err := sealAll(valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -111,20 +111,19 @@ func auditBase64BuiltinProgram(tb testing.TB) (*valuepkg.Program, valuepkg.TypeI
 	return program, id
 }
 
-func validateBase64BenchmarkValue(program *valuepkg.Program, id valuepkg.TypeID, input string, inputBytes []byte, api string) (valuepkg.Value, error) {
-	const needs = valuepkg.NeedCanonical | valuepkg.NeedIdentity
+func validateBase64BenchmarkValue(program *value.Program, id value.TypeID, input string, inputBytes []byte, api string) (value.Value, error) {
+	const needs = value.NeedCanonical | value.NeedIdentity
 	if api == "bytes" {
-		return program.ValidateBytes(id, inputBytes, valuepkg.Resolver{}, needs, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		return program.ValidateBytes(id, inputBytes, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 	}
-	return program.Validate(id, input, valuepkg.Resolver{}, needs, valuepkg.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 }
 
-func auditBase64LiteralSpecs(payloadSize, groupSize int) []valuepkg.LiteralSpec {
-	literals := make([]valuepkg.LiteralSpec, groupSize)
+func auditBase64LiteralTexts(payloadSize, groupSize int) []literalText {
+	literals := make([]literalText, groupSize)
 	for i := range literals {
-		literals[i] = valuepkg.LiteralSpec{
+		literals[i] = literalText{
 			Lexical: auditBase64Value(payloadSize, i),
-			Type:    valuepkg.NoType,
 		}
 	}
 	return literals

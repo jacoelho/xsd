@@ -11,7 +11,7 @@ func reserveCompleted(t *testing.T, builder *Builder) TypeID {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	if err := builder.Complete(id, minimalBuilderTypeSpec()); err != nil {
+	if err := CompleteText(builder, id, minimalBuilderTypeSpec()); err != nil {
 		t.Fatalf("Complete(%d) error = %v", id, err)
 	}
 	return id
@@ -81,7 +81,7 @@ func TestBuilderTruncateRejectsAnUncommittedSlot(t *testing.T) {
 	if _, ok := builder.TypeView(completed); !ok {
 		t.Fatalf("TypeView(%d) after a rejected Truncate reports no type, want the completed type", completed)
 	}
-	if err := builder.Complete(reserved, minimalBuilderTypeSpec()); err != nil {
+	if err := CompleteText(builder, reserved, minimalBuilderTypeSpec()); err != nil {
 		t.Fatalf("Complete(%d) after a rejected Truncate error = %v, want the slot still reserved", reserved, err)
 	}
 }
@@ -116,7 +116,7 @@ func TestBuilderTruncateMovesTheKeptTypeToTheFirstRemovedID(t *testing.T) {
 	}
 	spec := minimalBuilderTypeSpec()
 	spec.Base = BuiltinType(PrimitiveBoolean)
-	if err := builder.Complete(keep, spec); err != nil {
+	if err := CompleteText(builder, keep, spec); err != nil {
 		t.Fatalf("Complete(%d) error = %v", keep, err)
 	}
 	if err := builder.Truncate(first, keep); err != nil {
@@ -141,7 +141,7 @@ func TestBuilderTruncateRejectsAKeptTypeNamingARemovedType(t *testing.T) {
 	}
 	spec := minimalBuilderTypeSpec()
 	spec.Base = removed
-	if err := builder.Complete(keep, spec); err != nil {
+	if err := CompleteText(builder, keep, spec); err != nil {
 		t.Fatalf("Complete(%d) error = %v", keep, err)
 	}
 	if err := builder.Truncate(removed, keep); !errors.Is(err, ErrMetadata) {

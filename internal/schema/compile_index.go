@@ -102,5 +102,5 @@ func (c *compiler) indexNotation(ctx *schemaSetDocument, n *schemaNode, name str
 	if err != nil {
 		return err
 	}
-	return withSchemaCompileLocation(n, c.addNotation(q, c.rt.formatName(q)))
+	return withSchemaCompileLocation(n, addNotation(c.rt.Notations, q, c.rt.formatName(q)))
 }

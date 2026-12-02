@@ -29,7 +29,7 @@ func TestFacetContractUsesNewestInheritedBoundForFixedFacet(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = builder.Complete(base, atomicFacetType(test.primitive, orderedFacet(test.flag, test.older, false)))
+			err = value.CompleteText(builder, base, atomicFacetType(test.primitive, orderedFacet(test.flag, test.older, false)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -39,7 +39,7 @@ func TestFacetContractUsesNewestInheritedBoundForFixedFacet(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = builder.Complete(middle, middleSpec)
+			err = value.CompleteText(builder, middle, middleSpec)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -49,10 +49,10 @@ func TestFacetContractUsesNewestInheritedBoundForFixedFacet(t *testing.T) {
 			if reserveErr != nil {
 				t.Fatalf("Reserve() error = %v", reserveErr)
 			}
-			if err := builder.Complete(reservedID, leafSpec); err != nil {
+			if err := value.CompleteText(builder, reservedID, leafSpec); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := sealAll(builder); err != nil {
+			if _, err := value.SealAll(builder); err != nil {
 				t.Fatalf("same value as the nearest fixed declaration was rejected: %v", err)
 			}
 		})
@@ -82,17 +82,17 @@ func TestFacetContractCarriesFixedBoundThroughUnchangedRestriction(t *testing.T)
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = builder.Complete(base, atomicFacetType(test.primitive, orderedFacet(test.flag, test.fixed, true)))
+			err = value.CompleteText(builder, base, atomicFacetType(test.primitive, orderedFacet(test.flag, test.fixed, true)))
 			if err != nil {
 				t.Fatal(err)
 			}
-			middleSpec := atomicFacetType(test.primitive, value.FacetSpec{})
+			middleSpec := atomicFacetType(test.primitive, value.FacetText{})
 			middleSpec.Base = base
 			middle, err := builder.Reserve()
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = builder.Complete(middle, middleSpec)
+			err = value.CompleteText(builder, middle, middleSpec)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -102,7 +102,7 @@ func TestFacetContractCarriesFixedBoundThroughUnchangedRestriction(t *testing.T)
 			if reserveErr != nil {
 				t.Fatalf("Reserve() error = %v", reserveErr)
 			}
-			if err := builder.Complete(reservedID, leafSpec); err == nil {
+			if err := value.CompleteText(builder, reservedID, leafSpec); err == nil {
 				t.Fatal("changed value passed through an inherited fixed declaration")
 			}
 		})
@@ -110,9 +110,9 @@ func TestFacetContractCarriesFixedBoundThroughUnchangedRestriction(t *testing.T)
 }
 
 //nolint:revive // Fixedness is facet input data in this fixture.
-func orderedFacet(flag value.FacetMask, lexical string, fixed bool) value.FacetSpec {
-	bound := value.BoundFacet{Lexical: lexical, Type: value.NoType, Present: true}
-	var facets value.FacetSpec
+func orderedFacet(flag value.FacetMask, lexical string, fixed bool) value.FacetText {
+	bound := value.BoundText{Lexical: lexical, Present: true}
+	var facets value.FacetText
 	//nolint:exhaustive // This fixture covers the four ordered facets.
 	switch flag {
 	case value.FacetMinInclusive:

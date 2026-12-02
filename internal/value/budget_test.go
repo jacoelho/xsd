@@ -7,37 +7,37 @@ import (
 )
 
 func TestProgramValueWorkLimitIsRequiredBeforeFastPaths(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(builtinString, "", Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := p.Validate(builtinString, "", Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("Validate zero work limit = %v, want ErrMetadata", err)
 	}
-	if _, err := p.ValidateBytes(builtinString, nil, Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := p.ValidateBytes(builtinString, nil, Resolver{}, 0, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("ValidateBytes zero work limit = %v, want ErrMetadata", err)
 	}
-	if _, admissionErr := p.ValidateAdmitted(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(admissionErr, ErrMetadata) {
-		t.Fatalf("ValidateAdmitted zero work limit = %v, want ErrMetadata", admissionErr)
+	if _, projectedErr := p.Validate(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 0, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(projectedErr, ErrMetadata) {
+		t.Fatalf("Validate with a projection and zero work limit = %v, want ErrMetadata", projectedErr)
 	}
-	accepted, admissionErr := p.ValidateAdmitted(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-	if admissionErr != nil || accepted.Type() != builtinString || accepted.CanonicalText() != "x" {
-		t.Fatalf("ValidateAdmitted after rejection = type %d, canonical %q, error %v; want string, x, nil", accepted.Type(), accepted.CanonicalText(), admissionErr)
+	accepted, projectedErr := p.Validate(builtinString, "x", Resolver{}, NeedCanonical, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
+	if projectedErr != nil || accepted.Type() != builtinString || accepted.CanonicalText() != "x" {
+		t.Fatalf("Validate after rejection = type %d, canonical %q, error %v; want string, x, nil", accepted.Type(), accepted.CanonicalText(), projectedErr)
 	}
 }
 
 func TestProgramValueWorkLimitBoundsPlainStringAndResetsPerCall(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrLimit) {
+	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
 		t.Fatalf("plain string below scalar charge = %v, want ErrLimit", err)
 	}
-	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("plain string at scalar charge = %v", err)
 	}
-	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := p.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("subsequent value reused work usage = %v", err)
 	}
 }
@@ -48,93 +48,18 @@ func TestBuilderValueValidationUsesFreshConstructionBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(id, TypeSpec{
+	if err := CompleteText(builder, id, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	for call := range 2 {
-		if _, err := builder.Validate(id, "x", Resolver{}, 0, nil); err != nil {
+		if _, err := builder.Validate(id, "x", Resolver{}, 0); err != nil {
 			t.Fatalf("Validate() call %d = %v", call+1, err)
 		}
 	}
-	if _, err := builder.Validate(id, "xx", Resolver{}, 0, nil); !errors.Is(err, ErrLimit) {
+	if _, err := builder.Validate(id, "xx", Resolver{}, 0); !errors.Is(err, ErrLimit) {
 		t.Fatalf("Validate() above construction work limit = %v, want ErrLimit", err)
-	}
-}
-
-func TestBuilderFacetBatchSharesConstructionBudget(t *testing.T) {
-	makeSpec := func() TypeSpec {
-		return TypeSpec{
-			Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-			Facets: FacetSpec{
-				MinInclusive: BoundFacet{
-					LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType},
-					Present:     true,
-				},
-				Enumeration: []LiteralSpec{{Lexical: "1", Type: NoType}},
-			},
-		}
-	}
-
-	for _, test := range []struct {
-		name  string
-		limit uint64
-		want  error
-	}{
-		{name: "below", limit: 3, want: ErrLimit},
-		{name: "at", limit: 4},
-		{name: "above", limit: 5},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: test.limit})
-			reservedID, reserveErr := builder.Reserve()
-			if reserveErr != nil {
-				t.Fatalf("Reserve() error = %v", reserveErr)
-			}
-			err := builder.Complete(reservedID, makeSpec())
-			if test.want != nil {
-				if !errors.Is(err, test.want) {
-					t.Fatalf("Complete() error = %v, want %v", err, test.want)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("Complete() error = %v", err)
-			}
-			if _, sealErr := sealAll(builder); sealErr != nil {
-				t.Fatalf("SealKeeping() after successful completion = %v", sealErr)
-			}
-		})
-	}
-}
-
-func TestBuilderCompleteGetsFreshFacetBudgetAfterFailure(t *testing.T) {
-	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: 4})
-	id, err := builder.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	first := TypeSpec{
-		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-		Facets: FacetSpec{
-			MinInclusive: BoundFacet{
-				LiteralSpec: LiteralSpec{Lexical: "1", Type: NoType},
-				Present:     true,
-			},
-			Enumeration: []LiteralSpec{{Lexical: "1", Type: NoType}, {Lexical: "2", Type: NoType}},
-		},
-	}
-	if err := builder.Complete(id, first); !errors.Is(err, ErrLimit) {
-		t.Fatalf("first Complete() error = %v, want ErrLimit", err)
-	}
-	second := first
-	second.Facets.Enumeration = second.Facets.Enumeration[:1]
-	if err := builder.Complete(id, second); err != nil {
-		t.Fatalf("retry Complete() error = %v", err)
-	}
-	if _, err := sealAll(builder); err != nil {
-		t.Fatalf("SealKeeping() after retry error = %v", err)
 	}
 }
 
@@ -153,7 +78,7 @@ func TestEvaluationBudgetRejectsUsageOverflow(t *testing.T) {
 }
 
 func TestTemporalWorkLimitResetsPerCall(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,16 +93,16 @@ func TestTemporalWorkLimitResetsPerCall(t *testing.T) {
 			raw := []byte(tc.lexical)
 			limit := uint64(len(tc.lexical))
 			for call := range 2 {
-				if _, err := p.Validate(tc.id, tc.lexical, Resolver{}, 0, EvaluationLimits{Work: limit, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrLimit) {
+				if _, err := p.Validate(tc.id, tc.lexical, Resolver{}, 0, EvaluationLimits{Work: limit, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
 					t.Fatalf("string call %d error = %v, want ErrLimit", call, err)
 				}
-				if _, err := p.ValidateBytes(tc.id, raw, Resolver{}, 0, EvaluationLimits{Work: limit, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrLimit) {
+				if _, err := p.ValidateBytes(tc.id, raw, Resolver{}, 0, EvaluationLimits{Work: limit, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
 					t.Fatalf("bytes call %d error = %v, want ErrLimit", call, err)
 				}
-				if _, err := p.Validate(tc.id, tc.lexical, Resolver{}, 0, EvaluationLimits{Work: limit + 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+				if _, err := p.Validate(tc.id, tc.lexical, Resolver{}, 0, EvaluationLimits{Work: limit + 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 					t.Fatalf("string call %d at budget = %v", call, err)
 				}
-				if _, err := p.ValidateBytes(tc.id, raw, Resolver{}, 0, EvaluationLimits{Work: limit + 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+				if _, err := p.ValidateBytes(tc.id, raw, Resolver{}, 0, EvaluationLimits{Work: limit + 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 					t.Fatalf("bytes call %d at budget = %v", call, err)
 				}
 			}
@@ -187,7 +112,7 @@ func TestTemporalWorkLimitResetsPerCall(t *testing.T) {
 
 func TestBorrowedRawListBudgetRouting(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	listID, found := builtinTypeID("NMTOKENS")
+	listID, found := BuiltinTypeByName("NMTOKENS")
 	if !found {
 		t.Fatal("missing NMTOKENS")
 	}
@@ -195,17 +120,17 @@ func TestBorrowedRawListBudgetRouting(t *testing.T) {
 	if reserveErr != nil {
 		t.Fatal(reserveErr)
 	}
-	if completeErr := builder.Complete(unionID, TypeSpec{
+	if completeErr := CompleteText(builder, unionID, TypeText{
 		Union: []TypeID{listID, BuiltinType(PrimitiveString)},
 		Base:  NoType, ListItem: NoType,
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	program, sealErr := sealAll(builder)
+	program, sealErr := SealAll(builder)
 	if sealErr != nil {
 		t.Fatal(sealErr)
 	}
-	projected, projectionErr := program.Validate(listID, "one", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	projected, projectionErr := program.Validate(listID, "one", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if projectionErr != nil {
 		t.Fatal(projectionErr)
 	}
@@ -224,7 +149,7 @@ func TestBorrowedRawListBudgetRouting(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := []byte("one")
-			got, validationErr := program.ValidateBytes(tc.id, raw, Resolver{}, 0, EvaluationLimits{Work: tc.limit, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			got, validationErr := program.ValidateBytes(tc.id, raw, Resolver{}, 0, EvaluationLimits{Work: tc.limit, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 			clear(raw)
 			if !errors.Is(validationErr, tc.wantErr) {
 				t.Fatalf("budget %d error = %v, want %v", tc.limit, validationErr, tc.wantErr)

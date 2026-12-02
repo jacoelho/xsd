@@ -1,19 +1,19 @@
 package format
 
 import (
+	"errors"
 	"io"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/xmlstream"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // invalidSpan reports a tape span that analysis should have rejected. Rendering
 // replays input the reader already accepted, so it never reports malformed XML.
 func invalidSpan(msg string) error {
-	return xsderrors.InternalInvariant("format: "+msg, nil)
+	return errors.New("format: " + msg)
 }
 
 func sourceNameSpan(input string, start, end int) (nameStart, nameEnd int) {
@@ -182,29 +182,11 @@ func writeSourceAttributeValue(w io.Writer, value string) error {
 	return writeString(w, value[start:])
 }
 
-//nolint:gocognit // CDATA and reference origins require distinct source spans.
+//nolint:gocognit // One scan decodes each reference and escapes the text between them.
 func writeSourceText(w io.Writer, input string, event formatEvent) error {
 	raw := input[event.start:event.end]
 	if event.textKind == xmlstream.CharacterDataCDATA {
-		first := strings.HasPrefix(raw, "<![CDATA[")
-		last := strings.HasSuffix(raw, "]]>")
-		if first {
-			if _, err := io.WriteString(w, "<![CDATA["); err != nil {
-				return err
-			}
-			raw = raw[len("<![CDATA["):]
-		}
-		if last {
-			raw = raw[:len(raw)-len("]]>")]
-		}
-		if err := writeNormalizedSource(w, raw); err != nil {
-			return err
-		}
-		if last {
-			_, err := io.WriteString(w, "]]>")
-			return err
-		}
-		return nil
+		return writeNormalizedSource(w, raw)
 	}
 	start := 0
 	for i := 0; i < len(raw); i++ {
@@ -304,33 +286,22 @@ func writeNormalizedSource(w io.Writer, source string) error {
 	return writeString(w, source[start:])
 }
 
-//nolint:gocognit // This is the canonical XML text escape table.
+// writeEscapedTextString writes source text, in which a carriage return is a
+// line end (XML 1.0 section 2.11).
+//
+//nolint:gocognit // One scan escapes the text and folds each literal line end into one reference.
 func writeEscapedTextString(w io.Writer, source string) error {
 	start := 0
 	for i := 0; i < len(source); i++ {
-		var escape string
+		escape := xmlTextEscape(source[i])
 		end := i + 1
-		switch source[i] {
-		case '&':
-			escape = xmlEscapeAmp
-		case '<':
-			escape = xmlEscapeLT
-		case '>':
-			escape = "&gt;"
-		case '\'':
-			escape = "&#39;"
-		case '"':
-			escape = "&#34;"
-		case '\r':
+		if source[i] == '\r' {
 			escape = xmlEscapeLF
-			if i+1 < len(source) && source[i+1] == '\n' {
+			if end < len(source) && source[end] == '\n' {
 				end++
 			}
-		case '\n':
-			escape = xmlEscapeLF
-		case '\t':
-			escape = "&#x9;"
-		default:
+		}
+		if escape == "" {
 			continue
 		}
 		if err := writeString(w, source[start:i]); err != nil {
@@ -345,26 +316,16 @@ func writeEscapedTextString(w io.Writer, source string) error {
 	return writeString(w, source[start:])
 }
 
+// writeEscapedTextRune writes a character the source gave by reference, so a
+// carriage return is data and stays a reference.
 func writeEscapedTextRune(w io.Writer, value rune) error {
-	switch value {
-	case '&':
-		return writeString(w, xmlEscapeAmp)
-	case '<':
-		return writeString(w, xmlEscapeLT)
-	case '>':
-		return writeString(w, "&gt;")
-	case '\'':
-		return writeString(w, "&#39;")
-	case '"':
-		return writeString(w, "&#34;")
-	case '\r':
+	if value == '\r' {
 		return writeString(w, "&#xD;")
-	case '\n':
-		return writeString(w, xmlEscapeLF)
-	case '\t':
-		return writeString(w, "&#x9;")
 	}
 	if value < utf8.RuneSelf {
+		if escape := xmlTextEscape(byte(value)); escape != "" { //nolint:gosec // value is below utf8.RuneSelf.
+			return writeString(w, escape)
+		}
 		return writeByte(w, byte(value)) //nolint:gosec // value is below utf8.RuneSelf.
 	}
 	var buf [utf8.UTFMax]byte

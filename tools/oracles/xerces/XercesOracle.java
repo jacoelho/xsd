@@ -7,6 +7,7 @@ import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.Validator;
 import org.apache.xerces.impl.Version;
+import org.apache.xerces.impl.XMLEntityManager;
 import org.apache.xerces.jaxp.validation.XMLSchemaFactory;
 import org.w3c.dom.ls.LSInput;
 import org.w3c.dom.ls.LSResourceResolver;
@@ -51,11 +52,12 @@ public final class XercesOracle {
         return null;
     };
 
-    // java.net.URL tolerates the unescaped spaces and non-ASCII that Xerces passes through;
-    // getPath excludes the query and fragment.
+    // XMLEntityManager.expandSystemId is the composition Xerces-J opens a reference by, so the
+    // check names the file Xerces-J reads; a reference that does not expand to a URL names
+    // none. getPath excludes the query and fragment.
     private static boolean insideRoot(String baseURI, String systemId) {
         try {
-            URL url = baseURI == null ? new URL(systemId) : new URL(new URL(baseURI), systemId);
+            URL url = new URL(XMLEntityManager.expandSystemId(systemId, baseURI, false));
             if (!"file".equals(url.getProtocol())) return false;
             String host = url.getHost();
             if (host != null && !host.isEmpty() && !host.equals("localhost")) return false;
@@ -79,34 +81,8 @@ public final class XercesOracle {
     }
 
     private static void emit(String verdict, String message) {
-        String clean = message == null ? "" : visible(rootRelative(message.strip()));
+        String clean = message == null ? "" : visible(message.strip());
         System.out.println(Version.getVersion() + "\t" + verdict + "\t" + clean);
-    }
-
-    // Paths print relative to XSD_ORACLE_ROOT so a row is identical on every machine. File
-    // URIs percent-encode the root (RFC 3986 section 2.1), so its encoded form is removed too.
-    private static String rootRelative(String s) {
-        return stripRoot(stripRoot(s, percentEncoded(ROOT)), ROOT);
-    }
-
-    private static String stripRoot(String s, String root) {
-        return s.replace("file://" + root + "/", "")
-                .replace("file:" + root + "/", "")
-                .replace(root + "/", "")
-                .replace(root, ".");
-    }
-
-    private static String percentEncoded(String s) {
-        StringBuilder out = new StringBuilder();
-        for (byte b : s.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
-            char c = (char) (b & 0xff);
-            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || "-._~/".indexOf(c) >= 0) {
-                out.append(c);
-            } else {
-                out.append(String.format("%%%02X", b & 0xff));
-            }
-        }
-        return out.toString();
     }
 
     // Keeps CR, LF and TAB distinguishable in a one-line row: they are the discriminator in

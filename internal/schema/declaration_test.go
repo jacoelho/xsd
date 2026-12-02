@@ -4,15 +4,16 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 func TestElementDeclByID(t *testing.T) {
 	t.Parallel()
 
 	decls := []elementDecl{
-		{Name: QName{Local: 1}, Type: simpleRef(0)},
-		{Name: QName{Local: 2}, Type: complexRef(0)},
+		{Name: QName{local: 1}, Type: simpleRef(0)},
+		{Name: QName{local: 2}, Type: complexRef(0)},
 	}
 	got, ok := elementDeclByID(decls, 1)
 	if !ok || got.Name != decls[1].Name {
@@ -61,7 +62,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 		{
 			name: "invalid name",
 			decl: elementDecl{
-				Name: QName{Namespace: 9, Local: 9},
+				Name: QName{namespace: 9, local: 9},
 				Type: simpleRef(0),
 			},
 			wantErr: "element declaration references invalid name or type",
@@ -128,14 +129,6 @@ func TestValidateAttributeDeclRuntime(t *testing.T) {
 	if !ok {
 		t.Fatal("missing item QName")
 	}
-	xmlnsName, ok := names.LookupQName("", "xmlns")
-	if !ok {
-		t.Fatal("missing xmlns QName")
-	}
-	xsiName, ok := names.LookupQName(XSINamespaceURI, "bad")
-	if !ok {
-		t.Fatal("missing xsi QName")
-	}
 	limits := declRefLimits{SimpleTypeCount: 1}
 	tests := []struct {
 		name    string
@@ -148,23 +141,13 @@ func TestValidateAttributeDeclRuntime(t *testing.T) {
 		},
 		{
 			name:    "invalid name",
-			decl:    attributeDecl{Name: QName{Namespace: 9, Local: 9}, Type: 0},
+			decl:    attributeDecl{Name: QName{namespace: 9, local: 9}, Type: 0},
 			wantErr: "attribute declaration references invalid name or type",
 		},
 		{
 			name:    "invalid type",
 			decl:    attributeDecl{Name: validName, Type: 1},
 			wantErr: "attribute declaration references invalid name or type",
-		},
-		{
-			name:    "xmlns name",
-			decl:    attributeDecl{Name: xmlnsName, Type: 0},
-			wantErr: "attribute cannot be named xmlns",
-		},
-		{
-			name:    "xsi namespace",
-			decl:    attributeDecl{Name: xsiName, Type: 0},
-			wantErr: "attribute target namespace cannot be XMLSchema-instance",
 		},
 	}
 	for _, tt := range tests {
@@ -189,7 +172,7 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 	t.Parallel()
 	fixture := notationConstraintFixture(t)
 	rt := fixture.build
-	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
+	stringID := value.BuiltinType(value.PrimitiveString)
 	id, found := builtinTypeID("ID")
 	if !found {
 		t.Fatal("missing builtin ID")
@@ -198,7 +181,6 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 		name       string
 		typ        SimpleTypeID
 		constraint *valueConstraint
-		nilRuntime bool
 		wantErr    string
 	}{
 		{name: "absent constraint", typ: id},
@@ -208,16 +190,11 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 		{name: "ID fixed", typ: id, constraint: &valueConstraint{Fixed: true}, wantErr: "ID-typed element declaration stores value constraint"},
 		{name: "enumerated notation default", typ: fixture.enumerated, constraint: &valueConstraint{}},
 		{name: "invalid value type", typ: 999, constraint: &valueConstraint{}, wantErr: "declaration value constraint references invalid type"},
-		{name: "missing runtime", typ: stringID, constraint: &valueConstraint{}, nilRuntime: true, wantErr: "declaration value constraint references invalid type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			runtime := rt
-			if tt.nilRuntime {
-				runtime = nil
-			}
-			err := validateValueConstraintIdentity(runtime, tt.typ, tt.constraint, valueConstraintOwnerElementDeclaration)
+			err := validateValueConstraintIdentity(rt, tt.typ, tt.constraint, valueConstraintOwnerElementDeclaration)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("validateValueConstraintIdentity() error = %v", err)
@@ -234,13 +211,12 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 	t.Parallel()
 	rt, idTypes := attributeUseSetIDFixture(t)
-	stringID := valuepkg.BuiltinType(valuepkg.PrimitiveString)
+	stringID := value.BuiltinType(value.PrimitiveString)
 	id, list, union := idTypes[0].id, idTypes[1].id, idTypes[2].id
 	tests := []struct {
 		name       string
 		typ        SimpleTypeID
 		constraint *valueConstraint
-		nilRuntime bool
 		wantErr    string
 	}{
 		{name: "absent constraint", typ: id},
@@ -250,16 +226,11 @@ func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 		{name: "list of ID default", typ: list, constraint: &valueConstraint{}, wantErr: "ID-typed attribute declaration stores value constraint"},
 		{name: "union with ID fixed", typ: union, constraint: &valueConstraint{Fixed: true}, wantErr: "ID-typed attribute declaration stores value constraint"},
 		{name: "invalid value type", typ: 999, constraint: &valueConstraint{}, wantErr: "declaration value constraint references invalid type"},
-		{name: "missing runtime", typ: stringID, constraint: &valueConstraint{}, nilRuntime: true, wantErr: "declaration value constraint references invalid type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			runtime := rt
-			if tt.nilRuntime {
-				runtime = nil
-			}
-			err := validateValueConstraintIdentity(runtime, tt.typ, tt.constraint, valueConstraintOwnerAttributeDeclaration)
+			err := validateValueConstraintIdentity(rt, tt.typ, tt.constraint, valueConstraintOwnerAttributeDeclaration)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("validateValueConstraintIdentity() error = %v", err)
@@ -276,7 +247,7 @@ func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 func TestSourceValueConstraint(t *testing.T) {
 	t.Parallel()
 
-	present := func(value string) lexicalAttribute { return lexicalAttribute{Value: value, Present: true} }
+	present := func(lexical string) lexicalAttribute { return lexicalAttribute{Value: lexical, Present: true} }
 	tests := []struct {
 		name        string
 		defaultAttr lexicalAttribute
@@ -293,7 +264,7 @@ func TestSourceValueConstraint(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := sourceValueConstraint(&schemaNode{local: attributeChild}, tt.defaultAttr, tt.fixedAttr)
+			got, err := sourceValueConstraint(&schemaNode{local: vocab.XSDElemAttribute}, tt.defaultAttr, tt.fixedAttr)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -310,14 +281,7 @@ func TestSourceValueConstraint(t *testing.T) {
 func declarationNameTable(t *testing.T) nameTable {
 	t.Helper()
 
-	names, err := newNameTable(8,
-		[]string{EmptyNamespaceURI, XSINamespaceURI},
-		[]ExpandedName{
-			{Local: "item"},
-			{Local: "xmlns"},
-			{Namespace: XSINamespaceURI, Local: "bad"},
-		},
-	)
+	names, err := newNameTable(8, []string{EmptyNamespaceURI}, []ExpandedName{{Local: "item"}})
 	if err != nil {
 		t.Fatalf("NewNameTable() error = %v", err)
 	}

@@ -14,13 +14,10 @@ type qualifiedValueAPI struct {
 func qualifiedValueAPIs(p *Program) []qualifiedValueAPI {
 	return []qualifiedValueAPI{
 		{"Validate", 1, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-		}},
-		{"Admitted", 1, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.ValidateAdmitted(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		}},
 		{"Bytes", 2, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
-			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		}},
 	}
 }
@@ -39,12 +36,12 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if completionErr := builder.Complete(custom, TypeSpec{
+	if completionErr := CompleteText(builder, custom, TypeText{
 		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
 	}); completionErr != nil {
 		t.Fatal(completionErr)
 	}
-	p, err := sealAll(builder)
+	p, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +108,7 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 }
 
 func TestUnprojectedNotationWithoutQNameResolver(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,41 +141,6 @@ func TestUnprojectedNotationWithoutQNameResolver(t *testing.T) {
 	}
 }
 
-func TestQualifiedValueExternalAdmissionPrecedesResolution(t *testing.T) {
-	for _, input := range []struct{ text, reason string }{
-		{"p:it\x00m", "invalid XML character"},
-		{"p:it\xffm", "invalid UTF-8 value"},
-	} {
-		for _, builderAPI := range []bool{false, true} {
-			for _, work := range []uint64{6, 7} {
-				builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: work})
-				calls := 0
-				resolver := Resolver{QName: func(string) (ExpandedName, bool) { calls++; return ExpandedName{Local: "item"}, true }}
-				var err error
-				if builderAPI {
-					_, err = builder.Validate(builtinQName, input.text, resolver, 0, nil)
-				} else {
-					p, sealErr := sealAll(builder)
-					if sealErr != nil {
-						t.Fatal(sealErr)
-					}
-					_, err = p.Validate(builtinQName, input.text, resolver, 0, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-				}
-				if work == 6 {
-					if !errors.Is(err, ErrLimit) {
-						t.Fatalf("below admission boundary = %v, want ErrLimit", err)
-					}
-				} else if cause := errors.Unwrap(err); cause == nil || cause.Error() != input.reason {
-					t.Fatalf("external admission error = %v, underlying %v; want %q", err, cause, input.reason)
-				}
-				if calls != 0 {
-					t.Fatal("resolver ran before external admission")
-				}
-			}
-		}
-	}
-}
-
 func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 	for _, work := range []uint64{6, 7} {
 		builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: work})
@@ -188,7 +150,7 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 			return ExpandedName{Namespace: "urn:test", Local: "item"}, true
 		}}
 		for range 2 {
-			got, err := builder.Validate(builtinQName, "p:item", resolver, 0, nil)
+			got, err := builder.Validate(builtinQName, "p:item", resolver, 0)
 			if work == 6 {
 				if !errors.Is(err, ErrLimit) {
 					t.Fatalf("builder below boundary = %v, want ErrLimit", err)
@@ -211,7 +173,7 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 }
 
 func TestUnprojectedQNameFailureKeepsOriginalSpelling(t *testing.T) {
-	p, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}

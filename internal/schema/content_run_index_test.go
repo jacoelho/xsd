@@ -2,7 +2,6 @@ package schema
 
 import (
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -84,7 +83,7 @@ func TestIndexedRowsDispatchAsLinearScan(t *testing.T) {
 				sources = append(sources, source.Bytes(namespace+".xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="`+namespace+`">`+
 					`<xs:element name="c" type="xs:string"/><xs:element name="e0" type="xs:string"/></xs:schema>`)))
 			}
-			rt, err := compileSources(Options{}, sources)
+			rt, err := Compile(Options{}, sources)
 			if err != nil {
 				t.Fatalf("Compile() error = %v", err)
 			}
@@ -122,10 +121,10 @@ func TestIndexedRowsDispatchAsLinearScan(t *testing.T) {
 					for count := range uint32(4) {
 						st := ContentState{model: contentModelID(id), state: uint32(state), count: count, present: true}
 						for _, in := range inputs {
-							gotTransition, gotStatus := rt.nextPublishedDFAContent(st, model, in)
-							wantTransition, wantStatus := rt.nextPublishedDFAContent(st, &linear, in)
-							if gotStatus != wantStatus || !reflect.DeepEqual(gotTransition, wantTransition) {
-								t.Fatalf("model %d state %d count %d input %+v: indexed %+v/%v, linear %+v/%v", id, state, count, in.Name, gotTransition, gotStatus, wantTransition, wantStatus)
+							gotNext, gotMatch := rt.nextPublishedDFAContent(st, model, in)
+							wantNext, wantMatch := rt.nextPublishedDFAContent(st, &linear, in)
+							if gotNext != wantNext || gotMatch != wantMatch {
+								t.Fatalf("model %d state %d count %d input %+v: indexed %+v/%+v, linear %+v/%+v", id, state, count, in.Name, gotNext, gotMatch, wantNext, wantMatch)
 							}
 						}
 					}

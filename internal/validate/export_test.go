@@ -4,20 +4,20 @@ import (
 	"encoding/xml"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-func compileSources(sources []source.Source) (*xsdSchema.Schema, error) {
-	return xsdSchema.CompileMappedSources(xsdSchema.Options{}, sources, func(src source.Source) source.Source { return src })
+func compileSources(sources []source.Source) (*schema.Schema, error) {
+	return schema.Compile(schema.Options{}, sources)
 }
 
-func newSessionForTest(rt *xsdSchema.Schema, opts Options) (*Session, error) {
+func newSessionForTest(rt *schema.Schema, opts Options) (*Session, error) {
 	return NewSessionPool(rt).NewSession(opts)
 }
 
-func initializeSessionForTest(s *session, rt *xsdSchema.Schema, opts Options) error {
+func initializeSessionForTest(s *session, rt *schema.Schema, opts Options) error {
 	limits, err := NormalizeOptions(opts)
 	if err != nil {
 		return err
@@ -76,11 +76,11 @@ func NewIdentityRecorderForTest(tb testing.TB) *IdentityRecorderForTest {
 // PushPath appends a path segment and its active identity frame.
 func (r *IdentityRecorderForTest) PushPath(local string) {
 	start := preparedXMLStart{name: xml.Name{Local: local}}
-	r.session.doc.CommitStart(start, frame{})
+	r.session.doc.CommitStart(start)
 	if err := r.session.doc.identity.startElement(identityElementStart{
 		Context: r.session.startContext(1, 1),
 		Name:    r.session.rt.ResolveName("", local),
-		Element: xsdSchema.NoElement,
+		Element: schema.NoElement,
 		Mode:    elementAssessed,
 	}); err != nil {
 		panic(err)
@@ -96,7 +96,7 @@ func (r *IdentityRecorderForTest) PathString() string {
 func (r *IdentityRecorderForTest) ResetIdentity() {
 	// Keep the active document fixture in place while resetting only the
 	// retained identity values measured by the benchmark.
-	r.session.doc.identity.identityState = r.session.doc.identity.recycled(maxRetainedMapLen, maxRetainedSliceCap)
+	r.session.doc.identity.identityState = r.session.doc.identity.recycled()
 }
 
 // RecordIdentityValue records one simple value identity payload.
@@ -107,7 +107,7 @@ func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col i
 // testIdentityLimits admits everything the identity unit tests build.
 var testIdentityLimits = identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: defaultMaxIdentityTupleBytes}
 
-func newIdentityEvaluationForTest(rt *xsdSchema.Schema) identityEvaluation {
+func newIdentityEvaluationForTest(rt *schema.Schema) identityEvaluation {
 	evaluation := newIdentityEvaluation(rt)
 	evaluation.limits = testIdentityLimits
 	evaluation.maxScopes = defaultMaxIdentityScopes

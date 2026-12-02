@@ -7,6 +7,8 @@ import (
 
 func modeName(p *Pattern) string {
 	switch p.mode {
+	case modeLiteral:
+		return "literal"
 	case modeLinear:
 		return "linear"
 	case modeBitset:
@@ -22,7 +24,7 @@ func modeName(p *Pattern) string {
 func TestRunnerSelection(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ source, runner string }{
-		{`abc`, "linear"},
+		{`abc`, "literal"},
 		{`[A-Z]{2}\d{4}`, "dfa"},
 		{`(a|b)*c`, "dfa"},
 		{`(a|ab){1,60}x`, "dfa"},
@@ -60,7 +62,7 @@ func TestMatchRunnerModes(t *testing.T) {
 		compile func(testing.TB, string) *Pattern
 		inputs  []input
 	}{
-		{"literal", `abc`, "linear", mustCompile, []input{
+		{"literal", `abc`, "literal", mustCompile, []input{
 			{"abc", true, 3}, {"abd", false, 3}, {"", false, 0},
 		}},
 		{"table for a star", `(a|b)*c`, "dfa", mustCompile, []input{
@@ -94,14 +96,14 @@ func TestMatchRunnerModes(t *testing.T) {
 			var reused Scratch
 			for _, in := range tt.inputs {
 				options := MatchOptions{MaxWork: 1 << 40}
-				for _, scratch := range []*Scratch{nil, &reused} {
-					got, work, err := matchString(p, in.text, options, scratch)
+				for label, scratch := range map[string]*Scratch{"fresh": new(Scratch), "reused": &reused} {
+					got, work, err := p.MatchStringWithScratch(in.text, options, scratch)
 					if err != nil || got != in.want || work != in.work {
-						t.Errorf("string %.20q (len %d) scratch=%v = %v, %d, %v; want %v, %d", in.text, len(in.text), scratch != nil, got, work, err, in.want, in.work)
+						t.Errorf("string %.20q (len %d) %s scratch = %v, %d, %v; want %v, %d", in.text, len(in.text), label, got, work, err, in.want, in.work)
 					}
-					got, work, err = matchBytes(p, []byte(in.text), options, scratch)
+					got, work, err = p.MatchBytesWithScratch([]byte(in.text), options, scratch)
 					if err != nil || got != in.want || work != in.work {
-						t.Errorf("bytes %.20q (len %d) scratch=%v = %v, %d, %v; want %v, %d", in.text, len(in.text), scratch != nil, got, work, err, in.want, in.work)
+						t.Errorf("bytes %.20q (len %d) %s scratch = %v, %d, %v; want %v, %d", in.text, len(in.text), label, got, work, err, in.want, in.work)
 					}
 				}
 			}

@@ -71,13 +71,51 @@ func TestXMLWhitespaceHelpers(t *testing.T) {
 			}
 		})
 	}
-	fields := slices.Collect(XMLFieldsSeq(" \ta\nb\rc "))
-	if !slices.Equal(fields, []string{"a", "b", "c"}) {
-		t.Fatalf("XMLFieldsSeq() = %#v, want %#v", fields, []string{"a", "b", "c"})
-	}
-	fields = slices.Collect(XMLFieldsSeq("a\u00a0b c"))
-	if !slices.Equal(fields, []string{"a\u00a0b", "c"}) {
-		t.Fatalf("XMLFieldsSeq() = %#v, want NBSP inside first field", fields)
+}
+
+func TestXMLFieldSplittersSplitOnXMLWhitespace(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{name: "empty"},
+		{name: "only whitespace", in: " \t\r\n"},
+		{name: "one field", in: "a", want: []string{"a"}},
+		{name: "each whitespace character", in: " \ta\nb\rc ", want: []string{"a", "b", "c"}},
+		{name: "whitespace run", in: "ab \t\n cd", want: []string{"ab", "cd"}},
+		{name: "unicode space is field text", in: "a\u00a0b c", want: []string{"a\u00a0b", "c"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := slices.Collect(XMLFieldsSeq(tt.in)); !slices.Equal(got, tt.want) {
+				t.Errorf("XMLFieldsSeq(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+			if got := XMLFieldCount(tt.in); got != len(tt.want) {
+				t.Errorf("XMLFieldCount(%q) = %d, want %d", tt.in, got, len(tt.want))
+			}
+			var fromString, fromBytes []string
+			for start := 0; ; {
+				field, next, ok := NextXMLField(tt.in, start)
+				if !ok {
+					break
+				}
+				fromString = append(fromString, field)
+				start = next
+			}
+			for start := 0; ; {
+				field, next, ok := NextXMLField([]byte(tt.in), start)
+				if !ok {
+					break
+				}
+				fromBytes = append(fromBytes, string(field))
+				start = next
+			}
+			if !slices.Equal(fromString, tt.want) || !slices.Equal(fromBytes, tt.want) {
+				t.Errorf("NextXMLField(%q) fields = %q from a string, %q from bytes, want %q", tt.in, fromString, fromBytes, tt.want)
+			}
+		})
 	}
 }
 
@@ -136,7 +174,7 @@ func TestSplitQName(t *testing.T) {
 			if ok != tt.ok {
 				t.Fatalf("SplitQName(%q) ok = %v, want %v", tt.in, ok, tt.ok)
 			}
-			if ok && (name.Prefix != tt.prefix || name.Local != tt.local) {
+			if name.Prefix != tt.prefix || name.Local != tt.local {
 				t.Fatalf("SplitQName(%q) = (%q, %q), want (%q, %q)", tt.in, name.Prefix, name.Local, tt.prefix, tt.local)
 			}
 		})
@@ -199,10 +237,10 @@ func TestXMLNameRangesMatchNamePredicates(t *testing.T) {
 	start, name := XMLNameStartCharRanges(), XMLNameCharRanges()
 	for r := rune(0); r <= utf8.MaxRune; r++ {
 		if got, want := inRanges(start, r), isXMLNameStartChar(r); got != want {
-			t.Fatalf("XMLNameStartCharRanges contains %U = %v, IsXMLNameStartChar = %v", r, got, want)
+			t.Fatalf("XMLNameStartCharRanges contains %U = %v, isXMLNameStartChar = %v", r, got, want)
 		}
 		if got, want := inRanges(name, r), isXMLNameChar(r); got != want {
-			t.Fatalf("XMLNameCharRanges contains %U = %v, IsXMLNameChar = %v", r, got, want)
+			t.Fatalf("XMLNameCharRanges contains %U = %v, isXMLNameChar = %v", r, got, want)
 		}
 	}
 }
@@ -214,7 +252,7 @@ func TestASCIIXMLNamePredicatesAcrossByteRange(t *testing.T) {
 	for i := range 256 {
 		b := byte(i)
 		if got, want := isASCIIXMLNameStart(b), strings.IndexByte(nameStart, b) >= 0; got != want {
-			t.Errorf("IsASCIIXMLNameStart(0x%02x) = %v, want %v", b, got, want)
+			t.Errorf("isASCIIXMLNameStart(0x%02x) = %v, want %v", b, got, want)
 		}
 		if got, want := IsASCIIXMLNameChar(b), strings.IndexByte(nameChar, b) >= 0; got != want {
 			t.Errorf("IsASCIIXMLNameChar(0x%02x) = %v, want %v", b, got, want)
@@ -222,7 +260,7 @@ func TestASCIIXMLNamePredicatesAcrossByteRange(t *testing.T) {
 	}
 }
 
-func TestIsNMTOKENBytesAcceptsOnlyXMLNameCharacters(t *testing.T) {
+func TestNMTOKENValidatorsAcceptOnlyXMLNameCharacters(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		in   string
@@ -244,7 +282,10 @@ func TestIsNMTOKENBytesAcceptsOnlyXMLNameCharacters(t *testing.T) {
 		t.Run(tt.in, func(t *testing.T) {
 			t.Parallel()
 			if got := IsNMTOKENBytes([]byte(tt.in)); got != tt.want {
-				t.Fatalf("IsNMTOKENBytes(%q) = %v, want %v", tt.in, got, tt.want)
+				t.Errorf("IsNMTOKENBytes(%q) = %v, want %v", tt.in, got, tt.want)
+			}
+			if got := IsNMTOKEN(tt.in); got != tt.want {
+				t.Errorf("IsNMTOKEN(%q) = %v, want %v", tt.in, got, tt.want)
 			}
 		})
 	}

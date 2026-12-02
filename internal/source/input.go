@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"hash"
 	"io"
 	"math"
@@ -29,7 +30,6 @@ type Input struct {
 	stream       io.ReadCloser
 	digest       hash.Hash
 	readErr      error
-	name         string
 	staticReader bytes.Reader
 	final        ReadResult
 
@@ -69,19 +69,17 @@ const (
 	inputFinished
 )
 
-func newInput(name string, reader io.ReadCloser, maxBytes int64) *Input {
+func newInput(reader io.ReadCloser, maxBytes int64) *Input {
 	return &Input{
 		stream: reader,
-		name:   name,
 		max:    maxBytes,
 		digest: sha256.New(),
 		phase:  inputReading,
 	}
 }
 
-func newBytesInput(name string, data []byte, digest [sha256.Size]byte, maxBytes int64) *Input {
+func newBytesInput(data []byte, digest [sha256.Size]byte, maxBytes int64) *Input {
 	input := &Input{
-		name:            name,
 		max:             maxBytes,
 		static:          digest,
 		staticBytes:     int64(len(data)),
@@ -95,9 +93,6 @@ func newBytesInput(name string, data []byte, digest [sha256.Size]byte, maxBytes 
 // Read implements io.Reader. It exposes at most the first maxBytes bytes plus
 // one probe byte so callers can distinguish an exact boundary from overflow.
 func (in *Input) Read(p []byte) (int, error) {
-	if in == nil {
-		return 0, io.ErrClosedPipe
-	}
 	switch in.phase {
 	case inputFinished:
 		return 0, io.EOF
@@ -128,12 +123,20 @@ func (in *Input) Read(p []byte) (int, error) {
 	return n, in.readResult(err)
 }
 
+// Len reports the unread length of an in-memory source, exact because
+// OpenInput refuses one longer than its bound, and a negative length, which
+// states nothing, for a streamed source. internal/xmlstream sizes its input
+// window from it.
+func (in *Input) Len() int {
+	if !in.hasStaticDigest {
+		return -1
+	}
+	return in.staticReader.Len()
+}
+
 // Finish drains unread input within the same bound, closes the source once,
 // detaches it, and returns a stable result on every subsequent call.
 func (in *Input) Finish() ReadResult {
-	if in == nil {
-		return ReadResult{Err: errors.New("nil schema input")}
-	}
 	switch in.phase {
 	case inputFinished:
 		return in.final
@@ -160,7 +163,7 @@ func (in *Input) Finish() ReadResult {
 // result, whose Bytes and Digest cover only what was consumed and are not a
 // content identity. Discard after Finish or Discard returns nil.
 func (in *Input) Discard() error {
-	if in == nil || in.phase == inputFinished {
+	if in.phase == inputFinished {
 		return nil
 	}
 	closeErr := in.closeSource()
@@ -205,12 +208,9 @@ func (in *Input) bound(p []byte) []byte {
 	if in.max == math.MaxInt64 {
 		return p
 	}
-	remaining := in.max - in.bytes
-	if remaining < 0 {
-		return p[:0]
-	}
-	// Permit one byte beyond the configured bound as the overflow probe.
-	allowed := remaining + 1
+	// Permit one byte beyond the configured bound as the overflow probe. A
+	// reading Input holds bytes <= max: the read that crosses max fails it.
+	allowed := in.max - in.bytes + 1
 	if allowed < int64(len(p)) {
 		p = p[:allowed]
 	}
@@ -226,7 +226,7 @@ func (in *Input) readChunk(p []byte) (int, error) {
 		n, err = in.stream.Read(p)
 	}
 	if n < 0 || n > len(p) {
-		return 0, io.ErrShortBuffer
+		return 0, invalidReadCount(n, len(p), err)
 	}
 	if n != 0 || err != nil {
 		in.emptyReads = 0
@@ -237,6 +237,16 @@ func (in *Input) readChunk(p []byte) (int, error) {
 		return 0, io.ErrNoProgress
 	}
 	return 0, nil
+}
+
+// invalidReadCount reports a count the source's reader returned that is not a
+// number of bytes of its buffer, joined with the error returned beside it.
+func invalidReadCount(n, size int, readErr error) error {
+	err := fmt.Errorf("schema source reader returned count %d for a buffer of %d bytes", n, size)
+	if readErr != nil {
+		err = errors.Join(err, readErr)
+	}
+	return err
 }
 
 func (in *Input) readResult(err error) error {
@@ -306,5 +316,5 @@ func (in *Input) digestSum() [sha256.Size]byte {
 }
 
 func invalidInputError() error {
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaRead, "schema input is invalid", nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaRead, "schema input is invalid", nil)
 }

@@ -2,28 +2,41 @@ package value
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
-func minimalBuilderTypeSpec() TypeSpec {
-	return TypeSpec{
+func minimalBuilderTypeSpec() TypeText {
+	return TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
 	}
 }
 
-func metadataBuilderTypeSpec() TypeSpec {
-	return TypeSpec{
+func metadataBuilderTypeSpec() TypeText {
+	return TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{
+		Facets: FacetText{Enumeration: []LiteralText{{
 			Lexical: "value",
-			Type:    NoType,
 		}}},
 	}
+}
+
+// metadataTypeStorage is the storage Complete charges for
+// metadataBuilderTypeSpec, its slot included.
+func metadataTypeStorage(t *testing.T) uint64 {
+	t.Helper()
+	admitted, err := AdmitText(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}), metadataBuilderTypeSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage, ok := typeSpecStorage(admitted, len(admitted.Union))
+	if !ok {
+		t.Fatal("metadata type storage overflowed")
+	}
+	return storage
 }
 
 func TestBuilderReserveCapacityChargesSlotAdmission(t *testing.T) {
@@ -54,10 +67,10 @@ func TestBuilderReserveCapacityChargesSlotAdmission(t *testing.T) {
 					if reserveErr != nil {
 						t.Fatalf("Reserve() after rejected larger target = %v", reserveErr)
 					}
-					if completeErr := builder.Complete(id, minimalBuilderTypeSpec()); completeErr != nil {
+					if completeErr := CompleteText(builder, id, minimalBuilderTypeSpec()); completeErr != nil {
 						t.Fatalf("Complete() after rejected larger target = %v", completeErr)
 					}
-					if _, sealErr := sealAll(builder); sealErr != nil {
+					if _, sealErr := SealAll(builder); sealErr != nil {
 						t.Fatalf("SealKeeping() after rejected larger target = %v", sealErr)
 					}
 				}
@@ -74,13 +87,13 @@ func TestBuilderReserveCapacityChargesSlotAdmission(t *testing.T) {
 				if reserveErr != nil {
 					t.Fatalf("Reserve() at storage boundary = %v", reserveErr)
 				}
-				if completeErr := builder.Complete(id, minimalBuilderTypeSpec()); completeErr != nil {
+				if completeErr := CompleteText(builder, id, minimalBuilderTypeSpec()); completeErr != nil {
 					t.Fatalf("Complete() at storage boundary = %v", completeErr)
 				}
 				if _, reserveErr := builder.Reserve(); !errors.Is(reserveErr, ErrLimit) {
 					t.Fatalf("second Reserve() at storage boundary = %v, want ErrLimit", reserveErr)
 				}
-				if _, sealErr := sealAll(builder); sealErr != nil {
+				if _, sealErr := SealAll(builder); sealErr != nil {
 					t.Fatalf("SealKeeping() at storage boundary = %v", sealErr)
 				}
 			}
@@ -102,10 +115,10 @@ func TestBuilderReserveCapacityFailureCanBeRetried(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() after retry = %v", err)
 	}
-	if err := builder.Complete(id, minimalBuilderTypeSpec()); err != nil {
+	if err := CompleteText(builder, id, minimalBuilderTypeSpec()); err != nil {
 		t.Fatalf("Complete() after retry = %v", err)
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := SealAll(builder); err != nil {
 		t.Fatalf("SealKeeping() after retry = %v", err)
 	}
 }
@@ -126,13 +139,13 @@ func TestBuilderReserveCapacityKeepsCompletionStateAfterReserve(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec := minimalBuilderTypeSpec()
-	if err := builder.Complete(first, spec); err != nil {
+	if err := CompleteText(builder, first, spec); err != nil {
 		t.Fatalf("Complete(first) error = %v", err)
 	}
-	if err := builder.Complete(second, spec); err != nil {
+	if err := CompleteText(builder, second, spec); err != nil {
 		t.Fatalf("Complete(second) error = %v", err)
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := SealAll(builder); err != nil {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
 }
@@ -148,10 +161,10 @@ func TestBuilderReserveCompleteConsumesReservedSlotWithoutDoubleCharge(t *testin
 	if reserveErr != nil {
 		t.Fatalf("Reserve() error = %v", reserveErr)
 	}
-	if err := builder.Complete(reservedID, minimalBuilderTypeSpec()); err != nil {
+	if err := CompleteText(builder, reservedID, minimalBuilderTypeSpec()); err != nil {
 		t.Fatalf("Complete() error = %v", err)
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := SealAll(builder); err != nil {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
 }
@@ -160,9 +173,9 @@ func TestBuilderReserveCompleteChargesMetadataOnce(t *testing.T) {
 	t.Parallel()
 
 	spec := metadataBuilderTypeSpec()
-	storage, ok := typeSpecStorage(spec, len(spec.Union))
-	if !ok || storage <= typeStorageBase {
-		t.Fatalf("metadata type storage = %d, %v; want more than slot base", storage, ok)
+	storage := metadataTypeStorage(t)
+	if storage <= typeStorageBase {
+		t.Fatalf("metadata type storage = %d; want more than slot base", storage)
 	}
 	maxStorage := 2 * storage
 
@@ -175,14 +188,14 @@ func TestBuilderReserveCompleteChargesMetadataOnce(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Reserve(%d) = %v", i, err)
 			}
-			if err := builder.Complete(id, spec); err != nil {
+			if err := CompleteText(builder, id, spec); err != nil {
 				t.Fatalf("Complete(%d) = %v", i, err)
 			}
 		}
 		if _, err := builder.Reserve(); !errors.Is(err, ErrLimit) {
 			t.Fatalf("Reserve() after exact admission = %v, want ErrLimit", err)
 		}
-		if _, err := sealAll(builder); err != nil {
+		if _, err := SealAll(builder); err != nil {
 			t.Fatalf("SealKeeping() = %v", err)
 		}
 	})
@@ -192,10 +205,7 @@ func TestBuilderCompletedTypesWithPreallocationChargeMetadataOnce(t *testing.T) 
 	t.Parallel()
 
 	spec := metadataBuilderTypeSpec()
-	storage, ok := typeSpecStorage(spec, len(spec.Union))
-	if !ok {
-		t.Fatal("metadata type storage overflowed")
-	}
+	storage := metadataTypeStorage(t)
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 2 * storage})
 	if err := builder.ReserveCapacity(2); err != nil {
 		t.Fatalf("ReserveCapacity() = %v", err)
@@ -205,11 +215,11 @@ func TestBuilderCompletedTypesWithPreallocationChargeMetadataOnce(t *testing.T) 
 		if reserveErr != nil {
 			t.Fatalf("Reserve() error = %v", reserveErr)
 		}
-		if err := builder.Complete(reservedID, spec); err != nil {
+		if err := CompleteText(builder, reservedID, spec); err != nil {
 			t.Fatalf("Complete(%d) = %v", i, err)
 		}
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := SealAll(builder); err != nil {
 		t.Fatalf("SealKeeping() = %v", err)
 	}
 }
@@ -219,26 +229,23 @@ func TestBuilderCompleteFailureCanRetryWithoutExtraCharge(t *testing.T) {
 
 	valid := metadataBuilderTypeSpec()
 	invalid := valid
-	invalid.Facets = FacetSpec{Fixed: FacetEnumeration}
-	storage, ok := typeSpecStorage(valid, len(valid.Union))
-	if !ok {
-		t.Fatal("metadata type storage overflowed")
-	}
+	invalid.Facets = FacetText{Fixed: FacetEnumeration}
+	storage := metadataTypeStorage(t)
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: storage})
 	id, err := builder.Reserve()
 	if err != nil {
 		t.Fatalf("Reserve() = %v", err)
 	}
-	if err := builder.Complete(id, invalid); err == nil {
+	if err := CompleteText(builder, id, invalid); err == nil {
 		t.Fatal("Complete(invalid) succeeded")
 	}
-	if err := builder.Complete(id, valid); err != nil {
+	if err := CompleteText(builder, id, valid); err != nil {
 		t.Fatalf("Complete(valid) after failure = %v", err)
 	}
 	if _, err := builder.Reserve(); !errors.Is(err, ErrLimit) {
 		t.Fatalf("Reserve() after retry at exact budget = %v, want ErrLimit", err)
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := SealAll(builder); err != nil {
 		t.Fatalf("SealKeeping() after retry = %v", err)
 	}
 }
@@ -271,13 +278,13 @@ func TestBuilderReserveCapacityRepeatedAdmissionIsIncremental(t *testing.T) {
 		t.Fatalf("second Reserve() after rejected larger target = %v", err)
 	}
 	spec := minimalBuilderTypeSpec()
-	if err := builder.Complete(first, spec); err != nil {
+	if err := CompleteText(builder, first, spec); err != nil {
 		t.Fatalf("Complete(first) after rejected larger target = %v", err)
 	}
-	if err := builder.Complete(second, spec); err != nil {
+	if err := CompleteText(builder, second, spec); err != nil {
 		t.Fatalf("Complete(second) after rejected larger target = %v", err)
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := SealAll(builder); err != nil {
 		t.Fatalf("SealKeeping() after rejected larger target = %v", err)
 	}
 }
@@ -314,11 +321,11 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if reserveErr != nil {
 		t.Fatal(reserveErr)
 	}
-	if err := builder.Complete(neighbor, minimalBuilderTypeSpec()); err != nil {
+	if err := CompleteText(builder, neighbor, minimalBuilderTypeSpec()); err != nil {
 		t.Fatal(err)
 	}
-	derivedSpec := TypeSpec{Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: base, ListItem: NoType}
-	if err := builder.Complete(derived, derivedSpec); !errors.Is(err, ErrMetadata) {
+	derivedSpec := TypeText{Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: base, ListItem: NoType}
+	if err := CompleteText(builder, derived, derivedSpec); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("Complete before base = %v, want ErrMetadata", err)
 	}
 	if _, available := builder.TypeView(derived); available {
@@ -327,33 +334,33 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if _, available := builder.InputRequirements(derived); available {
 		t.Fatal("failed completion made input requirements available")
 	}
-	if _, err := builder.Validate(derived, "10", Resolver{}, 0, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := builder.Validate(derived, "10", Resolver{}, 0); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("Validate incomplete type = %v, want ErrMetadata", err)
 	}
-	if _, err := sealAll(builder); !errors.Is(err, ErrMetadata) {
+	if _, err := SealAll(builder); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("SealKeeping incomplete builder = %v, want ErrMetadata", err)
 	}
-	if got, err := builder.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical, nil); err != nil || got.CanonicalText() != "unchanged" {
+	if got, err := builder.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "unchanged" {
 		t.Fatalf("completed neighbor after failed SealKeeping = %q, %v", got.CanonicalText(), err)
 	}
-	baseSpec := TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: FacetSpec{MinInclusive: BoundFacet{Present: true, LiteralSpec: LiteralSpec{Lexical: "10", Type: NoType}}}}
-	if err := builder.Complete(base, baseSpec); err != nil {
+	baseSpec := TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: FacetText{MinInclusive: BoundText{Lexical: "10", Present: true}}}
+	if err := CompleteText(builder, base, baseSpec); err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(derived, derivedSpec); err != nil {
+	if err := CompleteText(builder, derived, derivedSpec); err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := program.Validate(derived, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(derived, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
 		t.Fatalf("derived value below inherited bound = %v, want ErrFacet", err)
 	}
-	if _, err := program.Validate(derived, "10", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := program.Validate(derived, "10", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("derived value at inherited bound = %v", err)
 	}
-	if got, err := program.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil || got.CanonicalText() != "unchanged" {
+	if got, err := program.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil || got.CanonicalText() != "unchanged" {
 		t.Fatalf("published neighbor = %q, %v", got.CanonicalText(), err)
 	}
 }
@@ -368,119 +375,32 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if replacementErr != nil {
 		t.Fatal(replacementErr)
 	}
-	spec := TypeSpec{Base: NoType, ListItem: NoType, Union: []TypeID{builtinBoolean, builtinDecimal}, Facets: FacetSpec{Patterns: [][]*Pattern{{pattern}}, Enumeration: []LiteralSpec{{Lexical: "true", Type: NoType}}}}
+	spec := TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinBoolean, builtinDecimal}, Facets: FacetText{Patterns: [][]*Pattern{{pattern}}, Enumeration: []LiteralText{{Lexical: "true"}}}}
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, reserveErr := builder.Reserve()
 	if reserveErr != nil {
 		t.Fatal(reserveErr)
 	}
-	if err := builder.Complete(id, spec); err != nil {
+	if err := CompleteText(builder, id, spec); err != nil {
 		t.Fatal(err)
 	}
 	spec.Union[0] = builtinDecimal
 	spec.Facets.Patterns[0][0] = replacement
 	spec.Facets.Enumeration[0].Lexical = "false"
-	if got, err := builder.Validate(id, "true", Resolver{}, NeedCanonical, nil); err != nil || got.CanonicalText() != "true" {
+	if got, err := builder.Validate(id, "true", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("builder original value = canonical %q error %v, want true", got.CanonicalText(), err)
 	}
-	if _, err := builder.Validate(id, "false", Resolver{}, 0, nil); !errors.Is(err, ErrFacet) {
+	if _, err := builder.Validate(id, "false", Resolver{}, 0); !errors.Is(err, ErrFacet) {
 		t.Fatalf("builder replacement value = %v, want ErrFacet", err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := program.Validate(id, "true", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil || got.CanonicalText() != "true" {
+	if got, err := program.Validate(id, "true", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("published original value = canonical %q error %v, want true", got.CanonicalText(), err)
 	}
-	if _, err := program.Validate(id, "false", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(id, "false", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
 		t.Fatalf("published replacement value = %v, want ErrFacet", err)
-	}
-}
-
-func TestProgramBoundLiteralTypeAdmissionAndRetry(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		literal string
-		valid   bool
-	}{
-		{"atomic decimal", "decimal", true},
-		{"atomic string", "string", false},
-		{"list decimal", "list", false},
-		{"string first union", "string-first", false},
-		{"list first union", "list-first", false},
-		{"decimal first union", "decimal-first", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-			complete := func(spec TypeSpec) TypeID {
-				t.Helper()
-				id, reserveErr := b.Reserve()
-				if reserveErr != nil {
-					t.Fatal(reserveErr)
-				}
-				if completeErr := b.Complete(id, spec); completeErr != nil {
-					t.Fatal(completeErr)
-				}
-				return id
-			}
-			list := complete(TypeSpec{
-				ListItem: BuiltinType(PrimitiveDecimal), Base: NoType,
-			})
-			literalTypes := map[string]TypeID{
-				"decimal": BuiltinType(PrimitiveDecimal),
-				"string":  BuiltinType(PrimitiveString),
-				"list":    list,
-			}
-			for _, union := range []struct {
-				name    string
-				members []TypeID
-			}{
-				{"string-first", []TypeID{BuiltinType(PrimitiveString), BuiltinType(PrimitiveDecimal)}},
-				{"list-first", []TypeID{list, BuiltinType(PrimitiveDecimal)}},
-				{"decimal-first", []TypeID{BuiltinType(PrimitiveDecimal), BuiltinType(PrimitiveString)}},
-			} {
-				literalTypes[union.name] = complete(TypeSpec{
-					Union: union.members, Base: NoType, ListItem: NoType,
-				})
-			}
-			id, reserveErr := b.Reserve()
-			if reserveErr != nil {
-				t.Fatal(reserveErr)
-			}
-			spec := TypeSpec{
-				Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-				Facets: FacetSpec{MinInclusive: BoundFacet{
-					LiteralSpec: LiteralSpec{Lexical: "1", Type: literalTypes[tc.literal]}, Present: true,
-				}},
-			}
-			completeErr := b.Complete(id, spec)
-			if !tc.valid {
-				if completeErr == nil || completeErr.Error() != "bound \"1\" has an incompatible value type" {
-					t.Fatalf("Complete() = %v, want incompatible bound type", completeErr)
-				}
-				spec.Facets.MinInclusive.Type = BuiltinType(PrimitiveDecimal)
-				completeErr = b.Complete(id, spec)
-			}
-			if completeErr != nil {
-				t.Fatal(completeErr)
-			}
-			p, sealErr := sealAll(b)
-			if sealErr != nil {
-				t.Fatal(sealErr)
-			}
-			if _, validationErr := p.Validate(id, "1", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); validationErr != nil {
-				t.Fatalf("Validate(boundary) = %v", validationErr)
-			}
-			if _, validationErr := p.ValidateBytes(id, []byte("1"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); validationErr != nil {
-				t.Fatalf("ValidateBytes(boundary) = %v", validationErr)
-			}
-			if _, validationErr := p.Validate(id, "0", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(validationErr, ErrFacet) || !strings.Contains(validationErr.Error(), "minInclusive") {
-				t.Fatalf("Validate(below bound) = %v, want minInclusive facet rejection", validationErr)
-			}
-			if _, validationErr := p.ValidateBytes(id, []byte("0"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(validationErr, ErrFacet) || !strings.Contains(validationErr.Error(), "minInclusive") {
-				t.Fatalf("ValidateBytes(below bound) = %v, want minInclusive facet rejection", validationErr)
-			}
-		})
 	}
 }

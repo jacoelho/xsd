@@ -8,7 +8,7 @@ import "slices"
 // inherited facet values are available.
 func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
 	if err := validateFacetShape(spec, own); err != nil {
-		return facetFailure(err.Error())
+		return err
 	}
 	if declared&^allowedFacetMask(spec.variety, spec.primitive) != 0 {
 		return errFacetNotAllowed
@@ -57,6 +57,8 @@ func allowedFacetMask(variety Variety, primitive PrimitiveKind) FacetMask {
 // its direct base. Source shape has already been validated before typed facet
 // values are compiled; keeping this step focused on inheritance avoids
 // repeating that validation while preserving its original error ordering.
+// An enumeration literal was admitted as a value of the base, so it already
+// satisfies every enumeration the base inherits.
 func deriveFacetProgram(derived, base typeDef, own facetProgram) (facetProgram, error) {
 	if err := validateWhitespaceDerivation(derived.whitespace, base.whitespace); err != nil {
 		return facetProgram{}, err
@@ -65,9 +67,6 @@ func deriveFacetProgram(derived, base typeDef, own facetProgram) (facetProgram, 
 		return facetProgram{}, err
 	}
 	if err := validateDeclaredOrderedRestriction(own, base.facets); err != nil {
-		return facetProgram{}, err
-	}
-	if err := validateEnumerationRestriction(own, base.facets); err != nil {
 		return facetProgram{}, err
 	}
 	candidate := mergeFacetPrograms(base.facets, own)
@@ -166,19 +165,6 @@ func validateUpperBoundRestrictions(derived, base []boundValue) error {
 			if !orderedUpperRestricts(bound, inherited) {
 				return errUpperBoundLoosensBase
 			}
-		}
-	}
-	return nil
-}
-
-func validateEnumerationRestriction(derived, base facetProgram) error {
-	if len(derived.enumGroups) == 0 || len(base.enumGroups) == 0 {
-		return nil
-	}
-	literals := derived.enumGroups[0].literals
-	for i := range literals {
-		if matchEnumerationGroups(base.enumGroups, &literals[i]) >= 0 {
-			return errEnumerationLoosensBase
 		}
 	}
 	return nil

@@ -55,8 +55,38 @@ func TestReusedScratchMatchesWithoutAllocating(t *testing.T) {
 	}
 }
 
-func TestScratchResetReleasesOnlyStorageAboveItsBound(t *testing.T) {
+func TestScratchResetKeepsPatternSizedStorage(t *testing.T) {
+	cases := append([]scratchCase{
+		{name: "general above the rune bound", source: `(a|b)*a(a|b){2000}`, input: strings.Repeat("ab", 150), runner: "general"},
+	}, scratchCases...)
+	for _, c := range cases {
+		if c.runner != "general" {
+			continue
+		}
+		var scratch Scratch
+		for entry, match := range c.entryPoints(c.compile(t), &scratch) {
+			if err := match(); err != nil {
+				t.Fatal(err)
+			}
+			for _, bound := range []int{4096, 0} {
+				var err error
+				allocations := testing.AllocsPerRun(20, func() {
+					scratch.Reset(bound)
+					err = match()
+				})
+				if err != nil || allocations != 0 {
+					t.Errorf("%s %s: %v allocations after Reset(%d), %v; want 0", c.name, entry, allocations, bound, err)
+				}
+			}
+		}
+	}
+}
+
+func TestScratchResetReleasesInputSizedStorageAboveItsBound(t *testing.T) {
 	for _, c := range scratchCases {
+		if c.runner != "linear" {
+			continue
+		}
 		var scratch Scratch
 		for entry, match := range c.entryPoints(c.compile(t), &scratch) {
 			var err error
@@ -87,12 +117,12 @@ func TestScratchResetReleasesOnlyStorageAboveItsBound(t *testing.T) {
 	}
 }
 
-func TestMatchAfterExhaustedWorkEqualsMatchWithoutScratch(t *testing.T) {
+func TestMatchAfterExhaustedWorkEqualsMatchWithFreshScratch(t *testing.T) {
 	t.Parallel()
 	for _, c := range scratchCases {
 		pattern := c.compile(t)
 		for entry, match := range matchers() {
-			wantMatched, wantWork, err := match(pattern, c.input, unlimitedWork, nil)
+			wantMatched, wantWork, err := match(pattern, c.input, unlimitedWork, new(Scratch))
 			if err != nil {
 				t.Fatal(err)
 			}

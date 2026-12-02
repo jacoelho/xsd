@@ -3,7 +3,7 @@ package schema
 import (
 	"encoding/xml"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -14,6 +14,9 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 		return 0, err
 	}
 	if id, ok := c.rt.GlobalAttributes[q]; ok {
+		if err = c.reuseComponent(c.rt.Attributes[id].dependencyDepth); err != nil {
+			return 0, err
+		}
 		return id, nil
 	}
 	label := c.rt.formatName(q)
@@ -33,6 +36,7 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 	if err != nil {
 		return 0, err
 	}
+	c.rt.Attributes[id].dependencyDepth = scope.dependencyDepth()
 	return id, nil
 }
 
@@ -77,7 +81,7 @@ func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNod
 	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
 		return c.compileAnonymousSimple(ctx, simple)
 	}
-	return valuepkg.AnySimpleTypeID, nil
+	return value.AnySimpleTypeID, nil
 }
 
 // validateAttributeValueConstraint returns constraint, which owner carries
@@ -107,9 +111,9 @@ func (c *compiler) validateAttributeValueConstraint(
 
 // validateValueConstraint validates constraint, which the component kind
 // names for owner, against id.
-func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, resolve valuepkg.QNameResolver, owner QName, kind string) (*valueConstraint, error) {
+func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, resolve value.QNameResolver, owner QName, kind string) (*valueConstraint, error) {
 	lexical := constraint.Lexical
-	validated, resolvedNames, err := c.validateValue(id, lexical, resolve, valuepkg.NeedCanonical|valuepkg.NeedIdentity)
+	validated, resolvedNames, err := c.validateValue(id, lexical, resolve, value.NeedCanonical|value.NeedIdentity)
 	if err != nil {
 		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
 	}
@@ -124,11 +128,11 @@ func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueCon
 }
 
 type valueConstraintResolver struct {
-	resolve valuepkg.QNameResolver
+	resolve value.QNameResolver
 	names   []resolvedValueName
 }
 
-func (r *valueConstraintResolver) resolveQName(lexical string) (valuepkg.ExpandedName, bool) {
+func (r *valueConstraintResolver) resolveQName(lexical string) (value.ExpandedName, bool) {
 	name, ok := r.resolve(lexical)
 	if ok {
 		r.names = append(r.names, resolvedValueName{Lexical: lexical, NS: name.Namespace, Local: name.Local})
@@ -136,13 +140,10 @@ func (r *valueConstraintResolver) resolveQName(lexical string) (valuepkg.Expande
 	return name, ok
 }
 
-func schemaQNameResolver(n *schemaNode) valuepkg.QNameResolver {
-	return func(lexical string) (valuepkg.ExpandedName, bool) {
-		name, err := n.resolveQName(lexical)
-		if err != nil {
-			return valuepkg.ExpandedName{}, false
-		}
-		return valuepkg.ExpandedName{Namespace: name.Space, Local: name.Local}, true
+func schemaQNameResolver(n *schemaNode) value.QNameResolver {
+	return func(lexical string) (value.ExpandedName, bool) {
+		name, ok := n.resolveQName(lexical)
+		return value.ExpandedName{Namespace: name.Space, Local: name.Local}, ok
 	}
 }
 
@@ -277,7 +278,7 @@ func (b *attributeUseCompilation) addGroup(child *schemaNode) error {
 }
 
 func (b *attributeUseCompilation) addWildcard(child *schemaNode) error {
-	id, err := b.compiler.compileAttributeWildcard(b.ctx, child)
+	id, err := b.compiler.compileWildcard(b.ctx, child)
 	if err != nil {
 		return err
 	}
@@ -320,7 +321,7 @@ func (b *attributeUseCompilation) validateRequiredInheritedUses(set attributeUse
 	}
 	for _, use := range b.inherited {
 		if _, present := set.Index[use.Name]; use.Required && !present {
-			return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "complex restriction omits required base attribute", nil)
+			return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "complex restriction omits required base attribute", nil)
 		}
 	}
 	return nil
@@ -348,7 +349,7 @@ func (b *attributeUseCompilation) mergeUse(use attributeUse) error {
 		if sameAttributeUseComponent(use, b.uses[index]) {
 			return nil
 		}
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 	}
 	if err := b.validateInheritedUse(use); err != nil {
 		return err
@@ -383,13 +384,17 @@ func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
 	index, inherited := b.inheritedIndex[use.Name]
 	if b.wildcards.mode != derivationKindRestriction {
 		if inherited && !sameAttributeUseComponent(use, b.inherited[index]) {
-			return xsderrors.SchemaCompile(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
+			return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 		}
 		return nil
 	}
 	if !inherited {
-		if !b.inheritedWildcardAllows(use.Name) {
-			return xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "new restricted attribute is not allowed by base wildcard", nil)
+		allowed, err := b.inheritedWildcardAllows(use.Name)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "new restricted attribute is not allowed by base wildcard", nil)
 		}
 		return nil
 	}
@@ -403,12 +408,15 @@ func (b *attributeUseCompilation) validateRestrictedUse(base, use attributeUse) 
 	return nil
 }
 
-func (b *attributeUseCompilation) inheritedWildcardAllows(name QName) bool {
+func (b *attributeUseCompilation) inheritedWildcardAllows(name QName) (bool, error) {
 	if b.wildcards.inheritedWildcard == NoWildcard {
-		return false
+		return false, nil
 	}
-	wildcard, ok := wildcardByID(b.compiler.rt.Wildcards, b.wildcards.inheritedWildcard)
-	return ok && wildcardAllowsNamespace(wildcard, name.Namespace)
+	wildcard, err := requiredAttributeWildcard(b.compiler, b.wildcards.inheritedWildcard)
+	if err != nil {
+		return false, err
+	}
+	return wildcardAllowsNamespace(wildcard, name.namespace), nil
 }
 
 type attributeUseBase struct {
@@ -444,7 +452,7 @@ func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, ov
 
 func (c *compiler) allocateAttributeUseID() (uint32, error) {
 	if c.attributeUseCount == ^uint32(0) {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "attribute use identity limit exceeded", nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "attribute use identity limit exceeded", nil)
 	}
 	c.attributeUseCount++
 	return c.attributeUseCount, nil
@@ -626,6 +634,15 @@ func (c *compiler) compileAttributeGroupByQName(q QName) ([]attributeUse, Wildca
 	return uses, wildcard, nil
 }
 
+// compiledAttributeGroup is the attribute-use set a named attribute group
+// compiled to, with the group's dependency depth. A group whose only child
+// references another group shares that group's set, so the depth belongs to
+// the group, not to the set.
+type compiledAttributeGroup struct {
+	uses            attributeUseSetID
+	dependencyDepth uint16
+}
+
 func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseSetID, err error) {
 	label := c.rt.formatName(q)
 	raw, exists := c.attributeGroupComponents[q]
@@ -636,8 +653,11 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return noAttributeUseSet, err
 	}
-	if id, ok := c.attrGroupDone[q]; ok {
-		return id, nil
+	if done, ok := c.attrGroupDone[q]; ok {
+		if err = c.reuseComponent(done.dependencyDepth); err != nil {
+			return noAttributeUseSet, err
+		}
+		return done.uses, nil
 	}
 	if !exists {
 		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, label)
@@ -653,6 +673,6 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	if err != nil {
 		return noAttributeUseSet, err
 	}
-	c.attrGroupDone[q] = id
+	c.attrGroupDone[q] = compiledAttributeGroup{uses: id, dependencyDepth: scope.dependencyDepth()}
 	return id, nil
 }

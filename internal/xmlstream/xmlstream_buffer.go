@@ -3,6 +3,7 @@ package xmlstream
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -26,7 +27,8 @@ type byteStream struct {
 	crEnd     int
 	maxBytes  int64
 	// admittedBytes excludes the single overflow probe so offsets refer only
-	// to bytes exposed to tokenization.
+	// to bytes exposed to tokenization. It never exceeds a positive maxBytes
+	// and always covers the unread window buf[off:end].
 	admittedBytes int64
 }
 
@@ -63,20 +65,17 @@ func (b *byteStream) detach() {
 // read admits at most maxBytes raw input bytes to the parser. It may consume
 // one additional byte from the caller to prove that the limit was exceeded,
 // but that byte is never exposed to tokenization. When the boundary-crossing
-// read also fails, both causes are retained.
+// read also fails, both causes are retained. A zero count always comes with
+// an error.
 func (b *byteStream) read(p []byte) (int, error) {
 	if b.maxBytes > 0 {
-		remaining := b.maxBytes - b.admittedBytes
-		if remaining < 0 {
-			return 0, errXMLInputLimit
-		}
-		if int64(len(p)) > remaining {
+		if remaining := b.maxBytes - b.admittedBytes; int64(len(p)) > remaining {
 			p = p[:remaining+1]
 		}
 	}
 	n, err := b.readUnderlying(p)
-	if n <= 0 {
-		return n, err
+	if n == 0 {
+		return 0, err
 	}
 	if b.maxBytes <= 0 {
 		b.admittedBytes += int64(n)
@@ -99,6 +98,9 @@ func (b *byteStream) read(p []byte) (int, error) {
 func (b *byteStream) readUnderlying(p []byte) (int, error) {
 	for range maxConsecutiveEmptyXMLReads {
 		n, err := b.r.Read(p)
+		if n < 0 || n > len(p) {
+			return 0, invalidReadCount(n, len(p), err)
+		}
 		// End of input is io.EOF itself, as for io.ReadAll and
 		// internal/source; a wrapped or joined EOF is a reader failure.
 		if err != nil && err != io.EOF {
@@ -109,6 +111,16 @@ func (b *byteStream) readUnderlying(p []byte) (int, error) {
 		}
 	}
 	return 0, &inputError{cause: io.ErrNoProgress}
+}
+
+// invalidReadCount reports a count the caller's reader returned that is not a
+// number of bytes of its buffer, joined with the error returned beside it.
+func invalidReadCount(n, size int, readErr error) error {
+	err := fmt.Errorf("reader returned count %d for a buffer of %d bytes", n, size)
+	if readErr != nil {
+		err = errors.Join(err, readErr)
+	}
+	return &inputError{cause: err}
 }
 
 // ensure returns the non-consuming input window after reading until at least n
@@ -123,16 +135,11 @@ func (b *byteStream) ensure(n int) ([]byte, error) {
 			return b.buf[b.off:b.end], errNilReader()
 		}
 		read, err := b.read(b.buf[b.end:])
-		if read > 0 {
-			b.end += read
-			b.err = err
-			continue
-		}
-		if err != nil {
-			b.err = err
+		b.end += read
+		b.err = err
+		if read == 0 {
 			return b.buf[b.off:b.end], err
 		}
-		return b.buf[b.off:b.end], &inputError{cause: io.ErrNoProgress}
 	}
 	return b.buf[b.off:b.end], nil
 }
@@ -141,14 +148,39 @@ func (b *byteStream) hasRoom() bool {
 	return b.end < len(b.buf) || b.growWindow()
 }
 
+// growWindow sizes a first window to the whole input when the reader states
+// its length, so an input that fits in the largest window is read without
+// allocating and discarding smaller ones.
 func (b *byteStream) growWindow() bool {
 	if len(b.buf) >= xmlInputBufferSize {
 		return false
 	}
-	buf := make([]byte, min(max(xmlInitialInputBufferSize, 2*len(b.buf)), xmlInputBufferSize))
+	size := max(xmlInitialInputBufferSize, 2*len(b.buf))
+	if remaining, ok := statedLength(b.r); ok && len(b.buf) == 0 {
+		size = max(size, remaining)
+	}
+	buf := make([]byte, min(size, xmlInputBufferSize))
 	copy(buf, b.buf[:b.end])
 	b.buf = buf
 	return true
+}
+
+// holdsRest reports whether the consumed window can take the rest of an
+// input whose reader states its length, so refilling it needs no larger one.
+func (b *byteStream) holdsRest() bool {
+	remaining, ok := statedLength(b.r)
+	return ok && len(b.buf) > 0 && remaining <= len(b.buf)
+}
+
+// statedLength reports the unread length a reader such as *bytes.Reader or
+// *strings.Reader states. A negative length states nothing.
+func statedLength(r io.Reader) (int, bool) {
+	sized, ok := r.(interface{ Len() int })
+	if !ok {
+		return 0, false
+	}
+	n := sized.Len()
+	return n, n >= 0
 }
 
 func (b *byteStream) discardUTF8BOM() {
@@ -203,22 +235,17 @@ func (b *byteStream) fill() error {
 	if b.r == nil {
 		return errNilReader()
 	}
-	if b.end == len(b.buf) {
+	if b.end == len(b.buf) && !b.holdsRest() {
 		b.growWindow()
 	}
 	n, err := b.read(b.buf)
-	if n > 0 {
-		b.off = 0
-		b.end = n
-		b.err = err
-		return nil
-	}
-	if err != nil {
-		b.err = err
+	b.err = err
+	if n == 0 {
 		return err
 	}
-	b.err = &inputError{cause: io.ErrNoProgress}
-	return b.err
+	b.off = 0
+	b.end = n
+	return nil
 }
 
 // consumeBuffered advances past n bytes previously returned by buffered.
@@ -271,16 +298,13 @@ func (b *byteStream) nextBytePos() (line, column int) {
 
 // offset reports the logical source position of the next byte.
 func (b *byteStream) offset() int {
-	offset := b.admittedBytes - int64(b.end-b.off)
-	if offset < 0 {
-		return 0
-	}
-	return int(offset)
+	return int(b.admittedBytes - int64(b.end-b.off))
 }
 
 // Cache interns short parser strings per validation session. Each cache keeps
 // at most maxByteStringCacheEntries strings no longer than
-// maxByteStringCacheLen bytes, and survives Reader.Reset within that bound.
+// maxByteStringCacheLen bytes in its map, the first it sees, and the recent
+// ones in front of the map, and survives Reader.Reset within that bound.
 // The name cache holds only validated prefix and local NCName components,
 // never expanded names, so every start admission resolves namespace bindings
 // anew.
@@ -334,10 +358,8 @@ func (c *cache) Intern(b []byte) string {
 		state.promote()
 		return state.internHashed(b)
 	}
-	s, ok := state.lookupOrInsert(b)
-	if ok {
-		state.remember(s)
-	}
+	s := state.lookupOrInsert(b)
+	state.remember(s)
 	return s
 }
 
@@ -359,25 +381,23 @@ func (c *cacheState) internHashed(b []byte) string {
 	if stringBytesEqual(set[1], b) {
 		return set[1]
 	}
-	s, ok := c.lookupOrInsert(b)
-	if ok {
-		set[1], set[0] = set[0], s
-	}
+	s := c.lookupOrInsert(b)
+	set[1], set[0] = set[0], s
 	return s
 }
 
-// lookupOrInsert returns the owned spelling of b and whether the map holds it.
-// A full map returns an unowned copy.
-func (c *cacheState) lookupOrInsert(b []byte) (string, bool) {
+// lookupOrInsert returns the map's spelling of b, or a copy that a full map
+// does not keep: the ring or table slot the caller writes then owns it, so a
+// spelling first seen after the map filled is reused while it stays recent.
+func (c *cacheState) lookupOrInsert(b []byte) string {
 	if s, ok := c.interned[string(b)]; ok {
-		return s, true
+		return s
 	}
 	s := string(b)
-	if len(c.interned) >= maxByteStringCacheEntries {
-		return s, false
+	if len(c.interned) < maxByteStringCacheEntries {
+		c.interned[s] = s
 	}
-	c.interned[s] = s
-	return s, true
+	return s
 }
 
 func (c *cacheState) ringString(b []byte) (string, bool) {
@@ -446,7 +466,7 @@ type symbolSpelling struct {
 }
 
 // intern returns the cached spelling of b and its local symbol, zero when no
-// symbols are attached or the cache does not own the spelling.
+// symbols are attached or the spelling is too long to cache.
 func (c *nameCache) intern(b []byte) (string, uint32) {
 	if c.symbols == nil {
 		return c.spellings.Intern(b), 0
@@ -476,10 +496,7 @@ func (c *nameCache) internSymbol(b []byte) (string, uint32) {
 		c.promote(state)
 		return c.promoted.intern(b, c.symbols)
 	}
-	s, ok := state.lookupOrInsert(b)
-	if !ok {
-		return s, 0
-	}
+	s := state.lookupOrInsert(b)
 	symbol := c.symbols.LocalSymbol(s)
 	c.ringSymbols[state.next&recentRingMask] = symbol
 	state.remember(s)
@@ -518,11 +535,10 @@ func (t *symbolTable) intern(b []byte, symbols NameSymbols) (string, uint32) {
 	entry, ok := t.interned[string(b)]
 	if !ok {
 		entry.spelling = string(b)
-		if len(t.interned) >= maxByteStringCacheEntries {
-			return entry.spelling, 0
-		}
 		entry.symbol = symbols.LocalSymbol(entry.spelling)
-		t.interned[entry.spelling] = entry
+		if len(t.interned) < maxByteStringCacheEntries {
+			t.interned[entry.spelling] = entry
+		}
 	}
 	t.place(set, entry.spelling, entry.symbol)
 	return entry.spelling, entry.symbol

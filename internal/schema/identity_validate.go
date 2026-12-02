@@ -1,12 +1,7 @@
 package schema
 
-import "errors"
-
 // validateIdentityConstraints validates canonical identity-constraint metadata.
 func validateIdentityConstraints(names *nameTable, identities []identityConstraintSpec) error {
-	if names == nil {
-		return newBuildDefect("identity constraints require name table")
-	}
 	for i := range identities {
 		if err := validateIdentityConstraint(names, identities, identities[i]); err != nil {
 			return err
@@ -78,24 +73,13 @@ func validateIdentityConstraintKind(identities []identityConstraintSpec, ic iden
 		}
 		return nil
 	case IdentityKeyRef:
-		return validateIdentityKeyRef(identities, ic)
+		if !validIdentityConstraintID(ic.Refer, len(identities)) {
+			return newBuildDefect("keyref references missing identity constraint")
+		}
+		return nil
 	default:
 		return newBuildDefect("identity constraint has invalid kind")
 	}
-}
-
-func validateIdentityKeyRef(identities []identityConstraintSpec, ic identityConstraintSpec) error {
-	if !validIdentityConstraintID(ic.Refer, len(identities)) {
-		return newBuildDefect("keyref identity constraint references invalid key")
-	}
-	ref := identities[ic.Refer]
-	if ref.Kind == IdentityKeyRef {
-		return errors.New("keyref identity constraint references keyref")
-	}
-	if len(ic.Fields) != len(ref.Fields) {
-		return errors.New("keyref identity constraint field count differs from refer")
-	}
-	return nil
 }
 
 func validateIdentitySelectorPaths(names *nameTable, paths []identityPath) error {
@@ -133,34 +117,17 @@ func validIdentityPath(names *nameTable, path identityPath) bool {
 }
 
 func validIdentityFieldPath(names *nameTable, path identityFieldPath) bool {
-	if !validIdentityAttributePath(names, path) {
+	if path.Attr {
+		if !validIdentityStep(names, path.Attribute) {
+			return false
+		}
+	} else if path.Attribute != noIdentityStep() {
 		return false
 	}
 	return validIdentitySteps(names, path.Steps)
 }
 
-func validIdentityAttributePath(names *nameTable, path identityFieldPath) bool {
-	if !path.Attr {
-		return !path.AttrWildcard &&
-			!path.AttrNamespaceSet &&
-			path.Attribute == noQName() &&
-			path.AttrNamespace == emptyNamespaceID
-	}
-	if !path.AttrWildcard {
-		return !path.AttrNamespaceSet &&
-			path.AttrNamespace == emptyNamespaceID &&
-			names.ValidQName(path.Attribute)
-	}
-	if path.Attribute != noQName() {
-		return false
-	}
-	if !path.AttrNamespaceSet {
-		return path.AttrNamespace == emptyNamespaceID
-	}
-	return names.ValidNamespaceID(path.AttrNamespace)
-}
-
-func validIdentitySteps(names *nameTable, steps []IdentityStep) bool {
+func validIdentitySteps(names *nameTable, steps []identityStep) bool {
 	for _, step := range steps {
 		if !validIdentityStep(names, step) {
 			return false
@@ -169,17 +136,12 @@ func validIdentitySteps(names *nameTable, steps []IdentityStep) bool {
 	return true
 }
 
-func validIdentityStep(names *nameTable, step IdentityStep) bool {
+func validIdentityStep(names *nameTable, step identityStep) bool {
 	if !step.Wildcard {
-		return !step.NamespaceSet &&
-			step.Namespace == emptyNamespaceID &&
-			names.ValidQName(step.Name)
-	}
-	if step.Name != noQName() {
-		return false
+		return !step.NamespaceSet && names.ValidQName(step.Name)
 	}
 	if !step.NamespaceSet {
-		return step.Namespace == emptyNamespaceID
+		return step.Name == noQName()
 	}
-	return names.ValidNamespaceID(step.Namespace)
+	return step.Name.local == localNameID(invalidID) && names.ValidNamespaceID(step.Name.namespace)
 }

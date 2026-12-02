@@ -122,29 +122,49 @@ func CollapseXMLWhitespace(s string) string {
 // XMLFieldsSeq returns fields split on XML whitespace.
 func XMLFieldsSeq(s string) iter.Seq[string] {
 	return func(yield func(string) bool) {
-		for {
-			field, rest, ok := nextXMLField(s)
+		for start := 0; ; {
+			field, next, ok := NextXMLField(s, start)
 			if !ok || !yield(field) {
 				return
 			}
-			s = rest
+			start = next
 		}
 	}
 }
 
-func nextXMLField(s string) (field, rest string, ok bool) {
-	start := 0
-	for start < len(s) && IsXMLWhitespaceByte(s[start]) {
+// NextXMLField returns the first field of s at or after the offset start,
+// where XML whitespace separates fields, and the offset to continue from. It
+// reports false when only XML whitespace remains.
+func NextXMLField[T ~string | ~[]byte](s T, start int) (field T, next int, ok bool) {
+	// The unsigned comparisons prove both byte reads in bounds for any start.
+	for uint(start) < uint(len(s)) && IsXMLWhitespaceByte(s[start]) {
 		start++
 	}
 	if start == len(s) {
-		return "", "", false
+		return field, start, false
 	}
-	end := start + 1
-	for end < len(s) && !IsXMLWhitespaceByte(s[end]) {
-		end++
+	next = start
+	for uint(next) < uint(len(s)) && !IsXMLWhitespaceByte(s[next]) {
+		next++
 	}
-	return s[start:end], s[end:], true
+	return s[start:next], next, true
+}
+
+// XMLFieldCount returns the number of fields XMLFieldsSeq yields for s.
+func XMLFieldCount(s string) int {
+	count := 0
+	inField := false
+	for i := range len(s) {
+		if IsXMLWhitespaceByte(s[i]) {
+			inField = false
+			continue
+		}
+		if !inField {
+			count++
+			inField = true
+		}
+	}
+	return count
 }
 
 // QName is a lexical XML QName split at its colon. Prefix is empty exactly
@@ -155,13 +175,15 @@ type QName struct {
 }
 
 // SplitQName splits s into its prefix and local part and reports whether s is
-// an XML QName.
+// an XML QName. The result is the zero QName when it is not.
 func SplitQName(s string) (QName, bool) {
 	prefix, local, prefixed := strings.Cut(s, ":")
 	if !prefixed {
-		return QName{Local: s}, IsNCName(s)
+		prefix, local = "", s
+	} else if !IsNCName(prefix) {
+		return QName{}, false
 	}
-	if !IsNCName(prefix) || !IsNCName(local) {
+	if !IsNCName(local) {
 		return QName{}, false
 	}
 	return QName{Prefix: prefix, Local: local}, true
@@ -215,7 +237,7 @@ type RuneRange struct {
 
 // xmlNameStartCharRanges is XML 1.0 (Fifth Edition) production [4] in
 // ascending order; TestXMLNameRangesMatchNamePredicates checks it against
-// IsXMLNameStartChar.
+// isXMLNameStartChar.
 var xmlNameStartCharRanges = [...]RuneRange{
 	{':', ':'}, {'A', 'Z'}, {'_', '_'}, {'a', 'z'},
 	{0xC0, 0xD6}, {0xD8, 0xF6}, {0xF8, 0x2FF}, {0x370, 0x37D},
@@ -229,14 +251,14 @@ var xmlNameCharExtraRanges = [...]RuneRange{
 	{'-', '.'}, {'0', '9'}, {0xB7, 0xB7}, {0x300, 0x36F}, {0x203F, 0x2040},
 }
 
-// XMLNameStartCharRanges returns the code points IsXMLNameStartChar accepts,
+// XMLNameStartCharRanges returns the code points that can start an XML Name,
 // as ascending disjoint ranges.
 func XMLNameStartCharRanges() []RuneRange {
 	return slices.Clone(xmlNameStartCharRanges[:])
 }
 
-// XMLNameCharRanges returns the code points IsXMLNameChar accepts, as
-// ranges that may be unordered but are disjoint.
+// XMLNameCharRanges returns the code points that can appear in an XML Name,
+// as ranges that may be unordered but are disjoint.
 func XMLNameCharRanges() []RuneRange {
 	return slices.Concat(xmlNameStartCharRanges[:], xmlNameCharExtraRanges[:])
 }
@@ -321,15 +343,7 @@ func (k nameKind) acceptsRune(r rune, position namePosition) bool {
 
 // IsNMTOKEN reports whether s is an XML NMTOKEN.
 func IsNMTOKEN(s string) bool {
-	if s == "" || !utf8.ValidString(s) {
-		return false
-	}
-	for _, r := range s {
-		if !isXMLNameChar(r) {
-			return false
-		}
-	}
-	return true
+	return IsNMTOKENBytes([]byte(s))
 }
 
 // IsLanguage reports whether s matches the lexical space of xs:language.
@@ -365,6 +379,11 @@ func (k languageSubtagKind) valid(part string) bool {
 
 func (k languageSubtagKind) accepts(c byte) bool {
 	return isASCIILetter(c) || k == subsequentLanguageSubtag && isASCIIDigit(c)
+}
+
+// IsXMLNameBytes reports whether b is an XML Name.
+func IsXMLNameBytes(b []byte) bool {
+	return isNameBytes(b, xmlName)
 }
 
 // IsNCNameBytes reports whether b is an XML NCName.

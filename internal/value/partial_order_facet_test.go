@@ -19,8 +19,8 @@ func TestOrderedFacetsRejectIncomparableValues(t *testing.T) {
 	} {
 		for _, facet := range []string{"minInclusive", "minExclusive", "maxInclusive", "maxExclusive"} {
 			t.Run(test.name+"/"+facet, func(t *testing.T) {
-				literal := value.BoundFacet{Present: true, Lexical: test.bound, Type: value.NoType}
-				var facets value.FacetSpec
+				literal := value.BoundText{Present: true, Lexical: test.bound}
+				var facets value.FacetText
 				switch facet {
 				case "minInclusive":
 					facets.MinInclusive = literal
@@ -36,18 +36,18 @@ func TestOrderedFacetsRejectIncomparableValues(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Reserve() error = %v", err)
 				}
-				err = builder.Complete(id, atomicFacetType(test.primitive, facets))
+				err = value.CompleteText(builder, id, atomicFacetType(test.primitive, facets))
 				if err != nil {
 					t.Fatal(err)
 				}
-				program, err := sealAll(builder)
+				program, err := value.SealAll(builder)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := program.Validate(id, test.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, value.ErrFacet) {
+				if _, err := program.Validate(id, test.lexical, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); !errors.Is(err, value.ErrFacet) {
 					t.Fatalf("incomparable value accepted by %s: %v", facet, err)
 				}
-				if _, err := program.ValidateBytes(id, []byte(test.lexical), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, value.ErrFacet) {
+				if _, err := program.ValidateBytes(id, []byte(test.lexical), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); !errors.Is(err, value.ErrFacet) {
 					t.Fatalf("incomparable raw value accepted by %s: %v", facet, err)
 				}
 			})
@@ -69,8 +69,8 @@ func TestOrderedMixedTimezoneBoundsDefiniteOrder(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	var ids [4]value.TypeID
 	for i, test := range cases {
-		bound := value.BoundFacet{Lexical: test.bound, Type: value.NoType, Present: true}
-		var facets value.FacetSpec
+		bound := value.BoundText{Lexical: test.bound, Present: true}
+		var facets value.FacetText
 		if test.lower {
 			facets.MinInclusive = bound
 		} else {
@@ -80,12 +80,12 @@ func TestOrderedMixedTimezoneBoundsDefiniteOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if completionErr := builder.Complete(id, atomicFacetType(value.PrimitiveDateTime, facets)); completionErr != nil {
+		if completionErr := value.CompleteText(builder, id, atomicFacetType(value.PrimitiveDateTime, facets)); completionErr != nil {
 			t.Fatal(completionErr)
 		}
 		ids[i] = id
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestOrderedMixedTimezoneBoundsDefiniteOrder(t *testing.T) {
 			var scratch value.Scratch
 			checkAccepted := func() {
 				t.Helper()
-				got, validationErr := program.Validate(ids[i], test.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				got, validationErr := program.Validate(ids[i], test.accepted, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, &scratch)
 				if validationErr != nil {
 					t.Fatalf("definite accepted %q: %v", test.accepted, validationErr)
 				}
@@ -105,7 +105,7 @@ func TestOrderedMixedTimezoneBoundsDefiniteOrder(t *testing.T) {
 			}
 			checkAccepted()
 			for _, input := range [2]string{test.rejected, test.overlap} {
-				_, validationErr := program.Validate(ids[i], input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				_, validationErr := program.Validate(ids[i], input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, &scratch)
 				if !errors.Is(validationErr, value.ErrFacet) || !strings.Contains(validationErr.Error(), test.message) {
 					t.Fatalf("rejected %q: %v, want ErrFacet with %q", input, validationErr, test.message)
 				}

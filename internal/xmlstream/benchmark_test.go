@@ -21,22 +21,22 @@ func BenchmarkParserReferences(b *testing.B) {
 			for _, token := range []Token{
 				{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}},
 				{Kind: KindCharData, Data: []byte(decoded)},
-				{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: "r"}}},
+				{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}},
 			} {
 				digest.addToken(token, nil, parserBenchmarkRawAttributes)
 			}
 			benchmarkParserDocument(b, "<r>"+strings.Repeat(test.lexical, repeats)+"</r>",
-				newParserBenchmarkOracle(3, len(decoded)+1, digest.hash), Config{}, parserBenchmarkRawAttributes)
+				newParserBenchmarkOracle(3, len(decoded)+1, digest.hash), parserBenchmarkRawAttributes)
 		})
 	}
 }
 
 func BenchmarkParserLazyWideAttributes(b *testing.B) {
-	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0xe98b3c97c304f556), Config{LazyAttrValues: true}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0x2185a41a5dedbd36), parserBenchmarkRawAttributes)
 }
 
 func BenchmarkParserLazyWideAttributesMaterialized(b *testing.B) {
-	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0xe98b3c97c304f556), Config{LazyAttrValues: true}, parserBenchmarkMaterializedAttributes)
+	benchmarkParserDocument(b, benchmarkParserWideAttributesDocument(), newParserBenchmarkOracle(258, 90_390, 0x2185a41a5dedbd36), parserBenchmarkMaterializedAttributes)
 }
 
 func benchmarkParserWideAttributesDocument() string {
@@ -56,7 +56,24 @@ func benchmarkParserWideAttributesDocument() string {
 
 func BenchmarkParserCharacterData(b *testing.B) {
 	text := `<root>` + strings.Repeat("abcdefgh", 8<<10) + `</root>`
-	benchmarkParserDocument(b, text, newParserBenchmarkOracle(3, 65_540, 0x069139cfad00a11b), Config{}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, text, newParserBenchmarkOracle(3, 65_540, 0x2cbe7918f319025b), parserBenchmarkRawAttributes)
+}
+
+// BenchmarkParserSkippedMarkup reads a comment and a processing instruction
+// in CommentPISkip mode, the mode of instance validation.
+func BenchmarkParserSkippedMarkup(b *testing.B) {
+	content := strings.Repeat("abcdefgh", 8<<10)
+	digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
+	digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+	digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+	for _, test := range []struct{ name, markup string }{
+		{name: "comment", markup: "<!--" + content + "-->"},
+		{name: "pi", markup: "<?p " + content + "?>"},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			benchmarkParserDocument(b, "<r>"+test.markup+"</r>", newParserBenchmarkOracle(2, 1, digest.hash), parserBenchmarkRawAttributes)
+		})
+	}
 }
 
 func BenchmarkParserSmallLiteral(b *testing.B) {
@@ -70,20 +87,20 @@ func BenchmarkParserNewlineRuns(b *testing.B) {
 func benchmarkParserDerivedDocument(b *testing.B, text string) {
 	b.Helper()
 	var parser parserTestHarness
-	digest, err := digestParserBenchmarkDocument(&parser, text, Config{}, parserBenchmarkRawAttributes)
+	digest, err := digestParserBenchmarkDocument(&parser, text, parserBenchmarkRawAttributes)
 	if err != nil {
 		b.Fatal(err)
 	}
-	sample, err := consumeParserBenchmarkDocument(&parser, text, Config{}, parserBenchmarkRawAttributes)
+	sample, err := consumeParserBenchmarkDocument(&parser, text, parserBenchmarkRawAttributes)
 	if err != nil {
 		b.Fatal(err)
 	}
-	benchmarkParserDocument(b, text, parserBenchmarkOracle{digest: digest, sample: sample}, Config{}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, text, parserBenchmarkOracle{digest: digest, sample: sample}, parserBenchmarkRawAttributes)
 }
 
 func BenchmarkParserMixedSmallTokens(b *testing.B) {
 	text := `<root>` + strings.Repeat(`<e a="v">x</e>`, 4_000) + `</root>`
-	benchmarkParserDocument(b, text, newParserBenchmarkOracle(12_002, 12_004, 0xf020b93837f5e1c), Config{LazyAttrValues: true}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, text, newParserBenchmarkOracle(12_002, 12_004, 0x1dc874d72c6b7c7c), parserBenchmarkRawAttributes)
 }
 
 func BenchmarkParserTinySelfClosing(b *testing.B) {
@@ -91,11 +108,11 @@ func BenchmarkParserTinySelfClosing(b *testing.B) {
 	digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 	for range 4_000 {
 		digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "e"}}}, nil, parserBenchmarkRawAttributes)
-		digest.addToken(Token{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: "e"}}}, nil, parserBenchmarkRawAttributes)
+		digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "e"}}}, nil, parserBenchmarkRawAttributes)
 	}
-	digest.addToken(Token{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+	digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 	benchmarkParserDocument(b, "<r>"+strings.Repeat("<e/>", 4_000)+"</r>",
-		newParserBenchmarkOracle(8_002, 4_001, digest.hash), Config{}, parserBenchmarkRawAttributes)
+		newParserBenchmarkOracle(8_002, 4_001, digest.hash), parserBenchmarkRawAttributes)
 }
 
 func BenchmarkParserNameVocabulary(b *testing.B) {
@@ -129,12 +146,12 @@ func BenchmarkParserNameVocabulary(b *testing.B) {
 				doc.WriteString(name.Local)
 				doc.WriteString("/>")
 				digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: name}}, nil, parserBenchmarkRawAttributes)
-				digest.addToken(Token{Kind: KindEnd, End: EndElement{Name: name}}, nil, parserBenchmarkRawAttributes)
+				digest.addToken(Token{Kind: KindEnd, end: endElement{name: name}}, nil, parserBenchmarkRawAttributes)
 				payload += len(name.Space) + len(name.Local)
 			}
 			doc.WriteString("</r>")
-			digest.addToken(Token{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
-			benchmarkParserDocument(b, doc.String(), newParserBenchmarkOracle(8194, payload, digest.hash), Config{}, parserBenchmarkRawAttributes)
+			digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+			benchmarkParserDocument(b, doc.String(), newParserBenchmarkOracle(8194, payload, digest.hash), parserBenchmarkRawAttributes)
 		})
 	}
 }
@@ -179,11 +196,11 @@ func BenchmarkParserEndTagNames(b *testing.B) {
 				fmt.Fprintf(&doc, "<%s>%s</%s>", qname, text, qname)
 				digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: name}}, nil, parserBenchmarkRawAttributes)
 				digest.addToken(Token{Kind: KindCharData, Data: []byte(text)}, nil, parserBenchmarkRawAttributes)
-				digest.addToken(Token{Kind: KindEnd, End: EndElement{Name: name}}, nil, parserBenchmarkRawAttributes)
+				digest.addToken(Token{Kind: KindEnd, end: endElement{name: name}}, nil, parserBenchmarkRawAttributes)
 				payload += len(name.Space) + len(name.Local) + len(text)
 			}
 			doc.WriteString("</r>")
-			digest.addToken(Token{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+			digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 			document := doc.String()
 			if shape != "plain" && !strings.Contains(document, "</soap:") && !strings.Contains(document, "</ns1:") {
 				b.Fatalf("%s document has no prefixed end tag", shape)
@@ -191,7 +208,7 @@ func BenchmarkParserEndTagNames(b *testing.B) {
 			if wide := len(spellings) > 8; wide != (shape == "soap_wide") {
 				b.Fatalf("%s uses %d distinct spellings", shape, len(spellings))
 			}
-			benchmarkParserDocument(b, document, newParserBenchmarkOracle(2+3*elements, payload, digest.hash), Config{}, parserBenchmarkRawAttributes)
+			benchmarkParserDocument(b, document, newParserBenchmarkOracle(2+3*elements, payload, digest.hash), parserBenchmarkRawAttributes)
 		})
 	}
 }
@@ -209,7 +226,7 @@ func BenchmarkParserCDATABufferBoundary(b *testing.B) {
 	if !slices.Equal(chunks, cdataBoundaryChunks) {
 		b.Fatalf("CDATA chunks = %v, want %v", chunks, cdataBoundaryChunks)
 	}
-	benchmarkParserDocument(b, text, newParserBenchmarkOracle(4, 65_540, 0xfd95ace67cb7de45), Config{}, parserBenchmarkRawAttributes)
+	benchmarkParserDocument(b, text, newParserBenchmarkOracle(4, 65_540, 0x462916495b6ef625), parserBenchmarkRawAttributes)
 }
 
 const (
@@ -255,22 +272,21 @@ func (d *parserBenchmarkDigest) addToken(token Token, reader *Reader, attributeM
 	for i := range token.Start.Attr {
 		attr := &token.Start.Attr[i]
 		d.addName(attr.Name)
-		if raw, ok := attr.RawValue(); ok && attributeMode == parserBenchmarkRawAttributes {
+		if raw, ok := reader.AttrRawValue(attr); ok && attributeMode == parserBenchmarkRawAttributes {
 			d.addBytes(raw)
 			continue
 		}
 		d.addString(parserBenchmarkMaterializeAttr(reader, attr))
 	}
-	d.addName(token.End.Name)
+	d.addName(token.end.name)
 	d.addBytes(token.Data)
-	d.addBytes(token.Content)
 }
 
 func (s *parserBenchmarkSample) addToken(token Token, reader *Reader, attributeMode parserBenchmarkAttributeMode) {
 	s.tokens++
-	s.payload += len(token.Data) + len(token.Content) + len(token.Start.Name.Space) + len(token.Start.Name.Local)
+	s.payload += len(token.Data) + len(token.Start.Name.Space) + len(token.Start.Name.Local)
 	for i := range token.Start.Attr {
-		if raw, ok := token.Start.Attr[i].RawValue(); ok && attributeMode == parserBenchmarkRawAttributes {
+		if raw, ok := reader.AttrRawValue(&token.Start.Attr[i]); ok && attributeMode == parserBenchmarkRawAttributes {
 			s.payload += len(raw)
 			continue
 		}
@@ -328,10 +344,10 @@ func (d *parserBenchmarkDigest) addByte(value byte) {
 	d.hash *= parserBenchmarkDigestPrime
 }
 
-func benchmarkParserDocument(b *testing.B, text string, want parserBenchmarkOracle, config Config, attributeMode parserBenchmarkAttributeMode) {
+func benchmarkParserDocument(b *testing.B, text string, want parserBenchmarkOracle, attributeMode parserBenchmarkAttributeMode) {
 	b.Helper()
 	var parser parserTestHarness
-	digest, err := digestParserBenchmarkDocument(&parser, text, config, attributeMode)
+	digest, err := digestParserBenchmarkDocument(&parser, text, attributeMode)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -342,7 +358,7 @@ func benchmarkParserDocument(b *testing.B, text string, want parserBenchmarkOrac
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		got, err := consumeParserBenchmarkDocument(&parser, text, config, attributeMode)
+		got, err := consumeParserBenchmarkDocument(&parser, text, attributeMode)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -352,8 +368,8 @@ func benchmarkParserDocument(b *testing.B, text string, want parserBenchmarkOrac
 	}
 }
 
-func digestParserBenchmarkDocument(parser *parserTestHarness, text string, config Config, attributeMode parserBenchmarkAttributeMode) (parserBenchmarkDigest, error) {
-	if err := parser.reset(strings.NewReader(text), config); err != nil {
+func digestParserBenchmarkDocument(parser *parserTestHarness, text string, attributeMode parserBenchmarkAttributeMode) (parserBenchmarkDigest, error) {
+	if err := parser.reset(strings.NewReader(text), Config{}); err != nil {
 		return parserBenchmarkDigest{}, err
 	}
 	reader := &parser.reader
@@ -370,8 +386,8 @@ func digestParserBenchmarkDocument(parser *parserTestHarness, text string, confi
 	}
 }
 
-func consumeParserBenchmarkDocument(parser *parserTestHarness, text string, config Config, attributeMode parserBenchmarkAttributeMode) (parserBenchmarkSample, error) {
-	if err := parser.reset(strings.NewReader(text), config); err != nil {
+func consumeParserBenchmarkDocument(parser *parserTestHarness, text string, attributeMode parserBenchmarkAttributeMode) (parserBenchmarkSample, error) {
+	if err := parser.reset(strings.NewReader(text), Config{}); err != nil {
 		return parserBenchmarkSample{}, err
 	}
 	reader := &parser.reader
@@ -396,7 +412,7 @@ func BenchmarkParserSaturatedNameMisses(b *testing.B) {
 		fmt.Fprintf(&seed, "<seed%d/>", i)
 	}
 	seed.WriteString("</seedroot>")
-	if _, err := digestParserBenchmarkDocument(&parser, seed.String(), Config{}, parserBenchmarkRawAttributes); err != nil {
+	if _, err := digestParserBenchmarkDocument(&parser, seed.String(), parserBenchmarkRawAttributes); err != nil {
 		b.Fatal(err)
 	}
 	var document strings.Builder
@@ -410,13 +426,13 @@ func BenchmarkParserSaturatedNameMisses(b *testing.B) {
 		document.WriteString(name)
 		document.WriteString("/>")
 		want.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: name}}}, nil, parserBenchmarkRawAttributes)
-		want.addToken(Token{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: name}}}, nil, parserBenchmarkRawAttributes)
+		want.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: name}}}, nil, parserBenchmarkRawAttributes)
 		payload += len(name)
 	}
 	document.WriteString("</coldroot>")
-	want.addToken(Token{Kind: KindEnd, End: EndElement{Name: xml.Name{Local: "coldroot"}}}, nil, parserBenchmarkRawAttributes)
+	want.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "coldroot"}}}, nil, parserBenchmarkRawAttributes)
 	text := document.String()
-	got, err := digestParserBenchmarkDocument(&parser, text, Config{}, parserBenchmarkRawAttributes)
+	got, err := digestParserBenchmarkDocument(&parser, text, parserBenchmarkRawAttributes)
 	if err != nil || got != want {
 		b.Fatalf("cold-name digest = %+v, %v; want %+v", got, err, want)
 	}
@@ -425,7 +441,7 @@ func BenchmarkParserSaturatedNameMisses(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		got, err := consumeParserBenchmarkDocument(&parser, text, Config{}, parserBenchmarkRawAttributes)
+		got, err := consumeParserBenchmarkDocument(&parser, text, parserBenchmarkRawAttributes)
 		if err != nil || got != wantSample {
 			b.Fatalf("cold-name sample = %+v, %v; want %+v", got, err, wantSample)
 		}

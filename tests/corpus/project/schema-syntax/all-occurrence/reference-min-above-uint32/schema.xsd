@@ -1,0 +1,4 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+<xs:group name="G"><xs:all><xs:element name="e"/></xs:all></xs:group>
+<xs:complexType name="T"><xs:group ref="G" minOccurs="4294967296" maxOccurs="unbounded"/></xs:complexType>
+</xs:schema>

@@ -18,9 +18,6 @@ func TestSchemaParseStateDiscardsSchemaTextAfterAdmission(t *testing.T) {
 	node := &schemaNode{}
 	state := typedSchemaParseState{stack: []typedSchemaParseFrame{{node: node}}}
 	for i, chunk := range [][]byte{[]byte(" "), []byte("first"), []byte(" "), []byte("second")} {
-		if err := state.chars(chunk, 1, 1); err != nil {
-			t.Fatalf("chars() error = %v", err)
-		}
 		textNode := state.firstTextNode(chunk)
 		if wantFirst := i == 1; (textNode == node) != wantFirst {
 			t.Fatalf("chunk %d: firstTextNode() = %p, want first text %t", i, textNode, wantFirst)
@@ -34,43 +31,30 @@ func TestSchemaParseStateDiscardsSchemaTextAfterAdmission(t *testing.T) {
 	}
 }
 
-func TestSchemaDocumentNodeRejectsIDsPastTheArena(t *testing.T) {
+func TestNormalizeSchemaAttributeKeepsOnlyAttributesSchemaAdmissionReads(t *testing.T) {
 	t.Parallel()
 
-	root := &schemaNode{}
-	doc := &schemaDocument{root: root, arena: []*schemaNode{root}}
-	for _, id := range []schemaNodeID{1, 1 << 31, ^schemaNodeID(0)} {
-		if got := doc.node(id); got != nil {
-			t.Fatalf("node(%d) = %p, want nil", id, got)
+	element := xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSchema}
+	tests := []struct {
+		name xml.Name
+		kept bool
+	}{
+		{name: xml.Name{Local: vocab.XSDAttrID}, kept: true},
+		{name: xml.Name{Space: vocab.XMLNamespaceURI, Local: vocab.XMLAttrLang}, kept: true},
+		{name: xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDAttrID}, kept: true},
+		{name: xml.Name{Space: vocab.XMLNSNamespaceURI, Local: "p"}},
+		{name: xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}},
+		{name: xml.Name{Space: "urn:vendor", Local: "p"}},
+	}
+	for _, tt := range tests {
+		got, ok := normalizeSchemaAttribute(element, tt.name, "value")
+		want := schemaAttribute{}
+		if tt.kept {
+			want = schemaAttribute{Name: tt.name, Value: "value"}
 		}
-	}
-	if got := doc.node(0); got != root {
-		t.Fatalf("node(0) = %p, want root %p", got, root)
-	}
-}
-
-func TestNormalizeSchemaAttributeUsesExpandedNamespaceDeclarationIdentity(t *testing.T) {
-	t.Parallel()
-
-	declaration, ok := normalizeSchemaAttribute(
-		xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSchema},
-		xml.Name{Space: vocab.XMLNSNamespaceURI, Local: "p"},
-		"xmlns",
-	)
-	if ok || declaration != (schemaAttribute{}) {
-		t.Fatalf("expanded namespace declaration = (%+v, %v), want omitted", declaration, ok)
-	}
-
-	ordinary, ok := normalizeSchemaAttribute(
-		xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSchema},
-		xml.Name{Space: vocab.XMLNSPrefix, Local: "p"},
-		"relative-value",
-	)
-	if !ok {
-		t.Fatal("ordinary attribute in relative namespace was treated as a declaration")
-	}
-	if ordinary.Name != (xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}) || ordinary.Value != "relative-value" {
-		t.Fatalf("ordinary relative-namespace attribute = %+v, want preserved expanded name/value", ordinary)
+		if ok != tt.kept || got != want {
+			t.Errorf("normalizeSchemaAttribute(%v) = (%+v, %v), want (%+v, %v)", tt.name, got, ok, want, tt.kept)
+		}
 	}
 }
 
@@ -86,33 +70,24 @@ func TestSchemaNodeResolveQNameReturnsXMLName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseSchemaDocument() error = %v", err)
 	}
-	node := doc.node(doc.root.children[0])
+	node := doc.root.children[0]
 	tests := []struct {
 		name    string
 		lexical string
 		want    xml.Name
-		wantErr string
+		unbound bool
 	}{
 		{name: "default namespace", lexical: "item", want: xml.Name{Space: "urn:default", Local: "item"}},
 		{name: "prefixed namespace", lexical: "p:item", want: xml.Name{Space: "urn:prefixed", Local: "item"}},
-		{name: "unbound prefix", lexical: "missing:item", wantErr: `unbound QName prefix "missing"`},
+		{name: "unbound prefix", lexical: "missing:item", unbound: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := node.resolveQName(tt.lexical)
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("resolveQName(%q) error = %v, want %q", tt.lexical, err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("resolveQName(%q) error = %v", tt.lexical, err)
-			}
-			if got != tt.want {
-				t.Fatalf("resolveQName(%q) = %+v, want %+v", tt.lexical, got, tt.want)
+			got, ok := node.resolveQName(tt.lexical)
+			if ok == tt.unbound || got != tt.want {
+				t.Fatalf("resolveQName(%q) = %+v, %t; want %+v, %t", tt.lexical, got, ok, tt.want, !tt.unbound)
 			}
 		})
 	}
@@ -133,8 +108,8 @@ func TestSchemaParserReuseRetainsEarlierNamespaceContext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse second schema: %v", err)
 	}
-	firstElement := first.node(first.root.children[0])
-	secondElement := second.node(second.root.children[0])
+	firstElement := first.root.children[0]
+	secondElement := second.root.children[0]
 	for name, tc := range map[string]struct {
 		node *schemaNode
 		want string
@@ -142,12 +117,9 @@ func TestSchemaParserReuseRetainsEarlierNamespaceContext(t *testing.T) {
 		"first":  {node: firstElement, want: "urn:first"},
 		"second": {node: secondElement, want: "urn:second"},
 	} {
-		got, err := tc.node.resolveQName(testSemanticSource[*schemaElementSource](t, &tc.node.semantic).Default.Value)
-		if err != nil {
-			t.Fatalf("resolve %s default: %v", name, err)
-		}
-		if got.Space != tc.want || got.Local != "value" {
-			t.Fatalf("resolve %s default = %+v, want {%s}value", name, got, tc.want)
+		got, ok := tc.node.resolveQName(testSemanticSource[*schemaElementSource](t, &tc.node.semantic).Default.Value)
+		if !ok || got.Space != tc.want || got.Local != "value" {
+			t.Fatalf("resolve %s default = %+v, %t; want {%s}value", name, got, ok, tc.want)
 		}
 	}
 }
@@ -167,19 +139,14 @@ func TestSchemaSourceDocumentNormalizesAttributesOnceAndAssignsStableIDs(t *test
 		t.Fatal(err)
 	}
 	globals := schemaGlobalNodesForTest(doc)
-	if len(doc.arena) != 5 || len(globals) != 2 {
-		t.Fatalf("semantic source counts = arena %d globals %d, want 5 and 2", len(doc.arena), len(globals))
-	}
-	for i, node := range doc.arena {
-		if got := node.id; got != schemaNodeID(i) {
-			t.Fatalf("node %d ID = %d", i, got)
-		}
+	if retained := retainedNodeCount(doc.root); retained != 5 || len(globals) != 2 {
+		t.Fatalf("semantic source counts = nodes %d globals %d, want 5 and 2", retained, len(globals))
 	}
 	if doc.defaults.TargetNamespace != "urn:test" {
 		t.Fatalf("target namespace = %q, want normalized value", doc.defaults.TargetNamespace)
 	}
-	rootChild := doc.node(doc.root.children[0])
-	restriction := doc.node(rootChild.children[0])
+	rootChild := doc.root.children[0]
+	restriction := rootChild.children[0]
 	derivation, ok := semanticSource[*schemaBaseDerivationSource](&restriction.semantic)
 	var base schemaQNameAttribute
 	if ok {
@@ -188,7 +155,7 @@ func TestSchemaSourceDocumentNormalizesAttributesOnceAndAssignsStableIDs(t *test
 	if !ok || !base.Lexical.Present || base.Lexical.Value != "xs:string" {
 		t.Fatalf("restriction base = %+v, %v; QName lexical whitespace must be normalized", base.Lexical, ok)
 	}
-	enumeration := doc.node(restriction.children[0])
+	enumeration := restriction.children[0]
 	if got := testSemanticSource[*schemaFacetSource](t, &enumeration.semantic).Value; !got.Present || got.Value != " a  b " {
 		t.Fatalf("enumeration value = %+v; value whitespace must remain lexical", got)
 	}
@@ -361,9 +328,9 @@ func TestSchemaSemanticSourceTypesAllModelDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseSchemaDocument() error = %v", err)
 	}
-	rootElement := doc.node(doc.root.children[0])
-	complexType := doc.node(rootElement.children[0])
-	all := doc.node(complexType.children[0])
+	rootElement := doc.root.children[0]
+	complexType := rootElement.children[0]
+	all := complexType.children[0]
 	model, ok := schemaModelKind(all)
 	if !ok || model != modelAll {
 		t.Fatalf("all model kind = %v, %v; want ModelAll, true", model, ok)
@@ -372,7 +339,7 @@ func TestSchemaSemanticSourceTypesAllModelDispatch(t *testing.T) {
 		t.Fatal("all has no typed model source")
 	}
 	children := slices.Collect(all.xsdChildren())
-	if len(children) != 2 || children[0].local != elementChild || children[1].local != elementChild ||
+	if len(children) != 2 || children[0].local != vocab.XSDElemElement || children[1].local != vocab.XSDElemElement ||
 		testSemanticSource[*schemaElementSource](t, &children[0].semantic).Global.Name.Value != "first" || testSemanticSource[*schemaElementSource](t, &children[1].semantic).Global.Name.Value != "second" {
 		t.Fatalf("all model child dispatch = %#v; want two element particles", children)
 	}
@@ -470,8 +437,8 @@ func TestSchemaQNameAdmissionRejectsInvalidReferences(t *testing.T) {
 					t.Fatal("failed QName admission published a document")
 				}
 				diagnostic, ok := errors.AsType[*xsderrors.Error](parseErr)
-				if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != failure.message || diagnostic.Path() != "admission.xsd" || diagnostic.Line() != 2 || diagnostic.Column() != 3 {
-					t.Fatalf("QName admission error = %v, want schema_compile/schema_reference %q at admission.xsd:2:3", parseErr, failure.message)
+				if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != failure.message || diagnostic.Path() != "admission.xsd" || diagnostic.Line() != 2 || diagnostic.Column() != 3 {
+					t.Fatalf("QName admission error = %v, want schema/schema.reference %q at admission.xsd:2:3", parseErr, failure.message)
 				}
 			})
 		}

@@ -33,7 +33,8 @@ func TestExpandedName(t *testing.T) {
 	for _, test := range []struct{ namespace, local, want string }{
 		{"", "child", `"child"`},
 		{"urn:one", "child", `"{urn:one}child"`},
-		{strings.Repeat("a", 127) + "é", "child", `"{` + strings.Repeat("a", 127) + `"...`},
+		{strings.Repeat("a", 127) + "é", "child", `"{` + strings.Repeat("a", 127) + `...}child"`},
+		{"urn:one", strings.Repeat("b", 127) + "é", `"{urn:one}` + strings.Repeat("b", 127) + `"...`},
 	} {
 		if got := diagnostictext.ExpandedName(test.namespace, test.local); got != test.want {
 			t.Errorf("ExpandedName() = %q, want %q", got, test.want)
@@ -54,6 +55,9 @@ func TestQuoteList(t *testing.T) {
 		{"at the bound", nine[:8], false, `["a", "b", "c", "d", "e", "f", "g", "h"]`},
 		{"over the bound", nine, false, `["a", "b", "c", "d", "e", "f", "g", "h", ...]`},
 		{"more values not passed", nine[:2], true, `["a", "b", ...]`},
+		{"at the bound with more values not passed", nine[:8], true, `["a", "b", "c", "d", "e", "f", "g", "h", ...]`},
+		{"over the bound with more values not passed", nine, true, `["a", "b", "c", "d", "e", "f", "g", "h", ...]`},
+		{"no values with more values not passed", nil, true, `[...]`},
 	} {
 		got := diagnostictext.QuoteList(test.values)
 		if test.more {
@@ -110,8 +114,18 @@ func TestAppendEscapedMatchesQuote(t *testing.T) {
 		if got != want {
 			t.Fatalf("AppendEscaped(%q) = %q, want %q", text, got, want)
 		}
-		if len(got) > 4*diagnostictext.MaxValueBytes+3 || !utf8.ValidString(got) {
+		if len(got) > 4*128+3 || !utf8.ValidString(got) {
 			t.Fatalf("AppendEscaped(%q) = %q, over the bound or invalid UTF-8", text, got)
 		}
+	}
+}
+
+func TestExpandedNameAllocatesOnlyTheQuotedTextAndItsResult(t *testing.T) {
+	namespace, local := "urn:example:orders:2026:purchase", "shippingAddressLine"
+	allocations := testing.AllocsPerRun(100, func() {
+		_ = diagnostictext.ExpandedName(namespace, local)
+	})
+	if allocations > 2 {
+		t.Fatalf("ExpandedName allocations = %v, want at most 2", allocations)
 	}
 }

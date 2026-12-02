@@ -137,19 +137,19 @@ func (l layout) parts(raw string) Parts {
 		HasScheme:    l.hasScheme,
 		HasAuthority: l.hasAuthority,
 		HasQuery:     l.hasQuery,
-		HasFragment:  l.hasFragment,
+		hasFragment:  l.hasFragment,
 	}
 	if l.hasScheme {
-		c.Scheme = raw[:l.schemeEnd]
+		c.scheme = raw[:l.schemeEnd]
 	}
 	if l.hasAuthority {
-		c.Authority = raw[l.authorityStart:l.pathStart]
+		c.authority = raw[l.authorityStart:l.pathStart]
 	}
 	if l.hasQuery {
 		c.Query = raw[l.pathEnd+1 : l.fragmentStart]
 	}
 	if l.hasFragment {
-		c.Fragment = raw[l.fragmentStart+1:]
+		c.fragment = raw[l.fragmentStart+1:]
 	}
 	return c
 }
@@ -193,6 +193,14 @@ func validSchemePath[T byteText](text T, l layout) bool {
 func validOpaque[T byteText](text T, start, end int) bool {
 	b := text[start]
 	return b != '[' && b != ']' && validComponent(text, start, end, &uricChars)
+}
+
+// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
+// separator. It reads nothing after the separator, so it also classifies text
+// that Parse rejects.
+func HasScheme(text string) bool {
+	separator := strings.IndexByte(text, ':')
+	return separator > 0 && validScheme(text, 0, separator)
 }
 
 func validScheme[T byteText](text T, start, end int) bool {
@@ -350,19 +358,16 @@ func scanIPv4Part[T byteText](text T, start, end int) (int, bool) {
 	return start + 1, true
 }
 
-// validComponent reports whether text[start:end] holds only escapes,
-// characters that XLink escaping encodes, and bytes in allowed. It scans each
-// token itself, so it needs no prior validation of text.
+// validComponent reports whether every ASCII byte of text[start:end] is in
+// allowed. It runs on text that scan accepted, which leaves only that to
+// decide: scan has checked each escape and each non-ASCII sequence, and a
+// component ends at an ASCII delimiter or at the end of text, so none of them
+// crosses end.
 func validComponent[T byteText](text T, start, end int, allowed *asciiSet) bool {
-	for i := start; i < end; {
-		token, ok := scanToken(text, i)
-		if !ok || token.width > end-i {
+	for i := start; i < end; i++ {
+		if b := text[i]; b < 0x80 && !allowed.contains(b) {
 			return false
 		}
-		if b := text[i]; token.width == 1 && !allowed.contains(b) && !escapedASCII.contains(b) {
-			return false
-		}
-		i += token.width
 	}
 	return true
 }
@@ -382,21 +387,30 @@ func (s *asciiSet) contains(b byte) bool {
 	return b < 0x80 && s[b>>6]&(1<<(b&63)) != 0
 }
 
-// The component character sets of RFC 2396 Appendix A, with the brackets
-// that RFC 2732 adds to reserved.
-const unreservedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!~*'()"
+const (
+	unreservedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!~*'()"
 
-var (
-	uricChars     = newASCIISet(unreservedChars + ";/?:@&=+$,[]")
-	pathChars     = newASCIISet(unreservedChars + "/;:@&=+$,")
-	userInfoChars = newASCIISet(unreservedChars + ";:&=+$,")
-	regNameChars  = newASCIISet(unreservedChars + "$,;:@&=+")
+	// escapedChars holds the ASCII characters that XLink escaping encodes: the
+	// controls, space and DEL, and the excluded characters of RFC 2396 section
+	// 2.4.3 except '#', '%' and the brackets that RFC 2732 re-allows.
+	escapedChars = "\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f \x7f<>\"{}|\\^`"
+
+	// componentChars holds what every component admits beside its own
+	// reserved characters: unreserved, the '%' of an escape, and the
+	// characters that XLink escaping encodes into escapes.
+	componentChars = unreservedChars + "%" + escapedChars
 )
 
-// escapedASCII holds the ASCII characters that XLink escaping encodes: the
-// controls, space and DEL, and the excluded characters of RFC 2396 section
-// 2.4.3 except '#', '%' and the brackets that RFC 2732 re-allows.
-var escapedASCII = newASCIISet("\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f \x7f<>\"{}|\\^`")
+// The component character sets of RFC 2396 Appendix A, with the brackets
+// that RFC 2732 adds to reserved.
+var (
+	uricChars     = newASCIISet(componentChars + ";/?:@&=+$,[]")
+	pathChars     = newASCIISet(componentChars + "/;:@&=+$,")
+	userInfoChars = newASCIISet(componentChars + ";:&=+$,")
+	regNameChars  = newASCIISet(componentChars + "$,;:@&=+")
+
+	escapedASCII = newASCIISet(escapedChars)
+)
 
 func isAlpha(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' }
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }

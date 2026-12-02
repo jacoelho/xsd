@@ -1,6 +1,7 @@
 package value
 
-func sealAll(b *Builder) (*Program, error) {
+// SealAll seals b, keeping every completed user type.
+func SealAll(b *Builder) (*Program, error) {
 	keep := make([]bool, userTypeCount(b))
 	for i := range keep {
 		keep[i] = true
@@ -20,7 +21,8 @@ func userTypeCount(b *Builder) int {
 	}
 }
 
-func builtinTypeID(local string) (TypeID, bool) {
+// BuiltinTypeByName returns the builtin type whose local name is local.
+func BuiltinTypeByName(local string) (TypeID, bool) {
 	for id := range BuiltinTypeCount {
 		if name, _ := BuiltinTypeName(id); name == local {
 			return id, true

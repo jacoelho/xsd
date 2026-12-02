@@ -3,7 +3,6 @@ package validate
 import (
 	"encoding/binary"
 	"encoding/xml"
-	"errors"
 	"slices"
 	"strings"
 
@@ -114,51 +113,38 @@ type preparedXMLStart struct {
 	handle xmlstream.Handle
 }
 
-func (d *xmlDocument[P]) PrepareStart(
-	reader *xmlstream.Reader,
-	limits Limits,
-	line, col int,
-) (preparedXMLStart, error) {
+func (d *xmlDocument[P]) PrepareStart(reader *xmlstream.Reader, limits Limits) (preparedXMLStart, error) {
 	handle, element, err := reader.Start()
 	if err != nil {
-		return preparedXMLStart{}, streamError(d.context(line, col), err, limits)
+		return preparedXMLStart{}, streamError(reader, err, d, limits)
 	}
 	return preparedXMLStart{name: element, handle: handle}, nil
 }
 
-func (d *xmlDocument[P]) CommitStart(start preparedXMLStart, payload P) {
-	d.appendStart(start, xmlPathLexical, payload)
+// CommitStart opens start as the current element and returns its payload,
+// zero, for the caller to fill in place. The pointer is valid until the next
+// start or end.
+func (d *xmlDocument[P]) CommitStart(start preparedXMLStart) *P {
+	return d.appendStart(start, xmlPathLexical)
 }
 
-func (d *xmlDocument[P]) CommitExpandedStart(start preparedXMLStart, payload P) {
-	d.appendStart(start, xmlPathExpanded, payload)
+// CommitExpandedStart is CommitStart for an element whose path segment
+// renders its expanded name.
+func (d *xmlDocument[P]) CommitExpandedStart(start preparedXMLStart) *P {
+	return d.appendStart(start, xmlPathExpanded)
 }
 
-func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMode, payload P) {
-	d.elements = append(d.elements, xmlDocumentElement[P]{
-		payload:  payload,
-		name:     start.name,
-		handle:   start.handle,
-		pathMode: pathMode,
-	})
+func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMode) *P {
+	d.elements = append(d.elements, xmlDocumentElement[P]{})
+	element := &d.elements[len(d.elements)-1]
+	element.name = start.name
+	element.handle = start.handle
+	element.pathMode = pathMode
+	return &element.payload
 }
 
 func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader) error {
 	return reader.MatchEnd(d.elements[len(d.elements)-1].handle)
-}
-
-// EndError maps a reader error returned by ValidateEnd to an instance
-// diagnostic at the end token, leaving the document's own diagnostics as is.
-// Misuse is an internal invariant; the reader's only other end-token failure is
-// the closing-name mismatch, rendered by its message at the token.
-func (d *xmlDocument[P]) EndError(err error, line, col int, limits Limits) error {
-	if _, ok := errors.AsType[*xmlstream.Error](err); !ok {
-		return err
-	}
-	if xmlstream.IsMisuse(err) {
-		return streamError(d.context(line, col), err, limits)
-	}
-	return validation(d.context(line, col), xsderrors.CodeValidationXML, err.Error())
 }
 
 func (d *xmlDocument[P]) CommitEnd(reader *xmlstream.Reader) error {
@@ -177,6 +163,25 @@ func (d *xmlDocument[P]) CommitEnd(reader *xmlstream.Reader) error {
 	return nil
 }
 
+// SyntaxStart admits an element start that nothing assesses and pushes it
+// with a zero payload.
+func (d *xmlDocument[P]) SyntaxStart(reader *xmlstream.Reader, limits Limits) error {
+	start, err := d.PrepareStart(reader, limits)
+	if err != nil {
+		return err
+	}
+	d.CommitStart(start)
+	return nil
+}
+
+// SyntaxEnd checks and pops the end of an element that nothing assesses.
+func (d *xmlDocument[P]) SyntaxEnd(reader *xmlstream.Reader, limits Limits) error {
+	if err := d.ValidateEnd(reader); err != nil {
+		return streamError(reader, err, d, limits)
+	}
+	return d.CommitEnd(reader)
+}
+
 // truncatePathText drops cached path text for elements at or above depth.
 func (d *xmlDocument[P]) truncatePathText(depth int) {
 	if d.pathTextDepth <= depth {
@@ -190,22 +195,15 @@ func (d *xmlDocument[P]) truncatePathText(depth int) {
 	d.pathText = d.pathText[:d.elements[depth-1].pathEnd]
 }
 
-// Complete returns the reader's document-end failure unchanged; its owner
-// maps it with the reader position.
-func (*xmlDocument[P]) Complete(reader *xmlstream.Reader) error {
-	return reader.Complete()
-}
-
+// Reset rebuilds the document for the next one. Fields named in the literal
+// keep bounded capacity; every other field is zero.
 func (d *xmlDocument[P]) Reset(maxRetainedCap int) {
-	if cap(d.elements) > maxRetainedCap {
-		d.elements = nil
-	} else {
-		clear(d.elements)
-		d.elements = d.elements[:0]
-	}
-	d.pathText = ""
-	d.pathTextDepth = 0
 	d.retainedPaths.reset(maxRetainedCap)
+	*d = xmlDocument[P]{
+		elements:      resetRetainedReferences(d.elements, maxRetainedCap),
+		retainedPaths: d.retainedPaths,
+		pathScratch:   d.pathScratch,
+	}
 }
 
 func (d *xmlDocument[P]) Depth() int {
@@ -537,10 +535,10 @@ func appendEncodedLexicalSegment(text *strings.Builder, local string) {
 }
 
 // maxDiagnosticPathBytes is an upper bound on every rendered instance path.
-// One escaped value renders to at most 4*diagnostictext.MaxValueBytes+3 bytes,
-// so an expanded segment ("/{" namespace "}" local) is at most
-// 3+2*(4*MaxValueBytes+3) = 1033 bytes, under half the budget: the first and
-// last segments always fit.
+// One escaped value renders to at most diagnostictext.MaxEscapedValueBytes
+// (515) bytes, so an expanded segment ("/{" namespace "}" local) is at most
+// 3+2*515 = 1033 bytes, under half the budget: the first and last segments
+// always fit.
 const maxDiagnosticPathBytes = 4096
 
 const diagnosticPathElision = "/..."
@@ -568,7 +566,7 @@ func appendDiagnosticPathSegment(buf []byte, segment xmlPathSegment) []byte {
 
 // maxDiagnosticPathSegmentBytes bounds one rendered segment; see
 // maxDiagnosticPathBytes.
-const maxDiagnosticPathSegmentBytes = 3 + 2*(4*diagnostictext.MaxValueBytes+3)
+const maxDiagnosticPathSegmentBytes = 3 + 2*diagnostictext.MaxEscapedValueBytes
 
 // renderDiagnosticPath renders count segments, read through segmentAt, as a
 // display path. Names are bounded and escaped by diagnostictext. A path over

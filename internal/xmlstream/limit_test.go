@@ -1,11 +1,13 @@
 package xmlstream
 
 import (
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
 	"testing"
+	"unsafe"
 )
 
 func isLimit(err error, want Limit) bool {
@@ -44,14 +46,70 @@ func TestLimitClassification(t *testing.T) {
 			if !isLimit(err, tt.limit) {
 				t.Fatalf("LimitOf(%v) is not %v", err, tt.limit)
 			}
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if !ok || classOf(boundary) != failureLimit {
-				t.Fatalf("error = %#v, want *Error with failureLimit", err)
+				t.Fatalf("error = %#v, want *boundaryError with failureLimit", err)
 			}
 			if boundary.line < 1 || boundary.column < 1 || boundary.line > 1 || boundary.column > len(tt.input)+1 {
 				t.Fatalf("position = %d:%d, want within the one-line document", boundary.line, boundary.column)
 			}
 		})
+	}
+}
+
+func TestReaderBoundsAttributeRecordsByTokenBytes(t *testing.T) {
+	startTag := func(attrs int) string {
+		var b strings.Builder
+		b.WriteString("<a")
+		for i := range attrs {
+			fmt.Fprintf(&b, ` a%d="1"`, i)
+		}
+		b.WriteString("/>")
+		return b.String()
+	}
+	tests := []struct {
+		name     string
+		attrs    int
+		limits   Limits
+		exceeded Limit
+	}{
+		{name: "at the token bound", attrs: 20, limits: Limits{MaxTokenBytes: 20 * 176}},
+		{name: "above the token bound", attrs: 21, limits: Limits{MaxTokenBytes: 20 * 176}, exceeded: LimitTokenBytes},
+		{name: "one byte short of the twentieth record", attrs: 20, limits: Limits{MaxTokenBytes: 20*176 - 1}, exceeded: LimitTokenBytes},
+		{name: "sixteen attributes under a limit below one record", attrs: 16, limits: Limits{MaxTokenBytes: 175}},
+		{name: "seventeen attributes under a limit below one record", attrs: 17, limits: Limits{MaxTokenBytes: 175}, exceeded: LimitTokenBytes},
+		{name: "attribute limit below the token bound", attrs: 6, limits: Limits{MaxTokenBytes: 20 * 176, MaxAttrs: 5}, exceeded: LimitAttrs},
+		{name: "attribute limit equal to the token bound", attrs: 21, limits: Limits{MaxTokenBytes: 20 * 176, MaxAttrs: 20}, exceeded: LimitAttrs},
+		{name: "attribute limit above the token bound", attrs: 21, limits: Limits{MaxTokenBytes: 20 * 176, MaxAttrs: 40}, exceeded: LimitTokenBytes},
+		{name: "no token limit", attrs: 5000, limits: Limits{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var reader Reader
+			if err := reader.Reset(strings.NewReader(startTag(tt.attrs)), Config{Limits: tt.limits}); err != nil {
+				t.Fatal(err)
+			}
+			tok, err := reader.Next()
+			if tt.exceeded == 0 {
+				if err != nil {
+					t.Fatalf("Next() error = %v, want the start token", err)
+				}
+				if got := len(tok.Start.Attr); got != tt.attrs {
+					t.Fatalf("start token has %d attributes, want %d", got, tt.attrs)
+				}
+				return
+			}
+			if !isLimit(err, tt.exceeded) {
+				t.Fatalf("Next() error = %v, want limit %v", err, tt.exceeded)
+			}
+		})
+	}
+}
+
+func TestAttrRecordBytesCoversTheRecordsOfOneAttribute(t *testing.T) {
+	held := unsafe.Sizeof(Attr{}) + unsafe.Sizeof(xml.Name{})
+	if attrRecordBytes < held {
+		t.Fatalf("attrRecordBytes = %d, below the %d bytes of records one attribute holds", attrRecordBytes, held)
 	}
 }
 
@@ -119,16 +177,15 @@ func TestLimitAndInputFailureClassifyOnlyTheirOwnFailures(t *testing.T) {
 
 func TestResetRejectsNegativeLimitsAsState(t *testing.T) {
 	for name, limits := range map[string]Limits{
-		"input":    {MaxInputBytes: -1},
-		"token":    {MaxTokenBytes: -1},
-		"attrs":    {MaxAttrs: -1},
-		"depth":    {MaxDepth: -1},
-		"retained": {MaxRetained: -1},
+		"input": {MaxInputBytes: -1},
+		"token": {MaxTokenBytes: -1},
+		"attrs": {MaxAttrs: -1},
+		"depth": {MaxDepth: -1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var reader Reader
 			err := reader.Reset(strings.NewReader(`<a/>`), Config{Limits: limits})
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if !ok || classOf(boundary) != failureMisuse {
 				t.Fatalf("Reset() = %#v, want failureMisuse", err)
 			}
@@ -146,4 +203,47 @@ func drainScripted(r *Reader, read scriptedRead, cfg Config) error {
 		return err
 	}
 	return drainReader(r)
+}
+
+func TestCharacterReferenceLengthIsBoundedOnlyByTheTokenLimit(t *testing.T) {
+	const zeros = 5 << 20
+	input := "<r>&#" + strings.Repeat("0", zeros) + "65;</r>"
+	tests := []struct {
+		name     string
+		limit    int64
+		exceeded Limit
+	}{
+		{name: "limit above the reference", limit: 8 << 20},
+		{name: "limit below the reference", limit: 4 << 20, exceeded: LimitTokenBytes},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var reader Reader
+			t.Cleanup(reader.Detach)
+			if err := reader.Reset(strings.NewReader(input), Config{Limits: Limits{MaxTokenBytes: tt.limit}}); err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, &reader)
+			if _, _, err := reader.Start(); err != nil {
+				t.Fatal(err)
+			}
+			tok, err := reader.Next()
+			if tt.exceeded != 0 {
+				if !isLimit(err, tt.exceeded) {
+					t.Fatalf("Next() error = %v, want limit %v", err, tt.exceeded)
+				}
+				return
+			}
+			if err != nil || string(tok.Data) != "A" {
+				t.Fatalf("Next() = %q, %v; want the character A", tokenData(tok), err)
+			}
+		})
+	}
+}
+
+func tokenData(tok *Token) []byte {
+	if tok == nil {
+		return nil
+	}
+	return tok.Data
 }

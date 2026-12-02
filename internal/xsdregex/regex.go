@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"math"
 	"unicode/utf8"
+
+	"github.com/jacoelho/xsd/internal/lex"
 )
 
 // errorKind identifies a pattern compilation or matching failure.
@@ -24,7 +26,7 @@ const (
 	// errorLimit indicates that an explicit resource limit was exceeded.
 	errorLimit
 	// errorInternal indicates a state Compile never builds: a defect of this
-	// package or of its caller, never of the pattern or the input.
+	// package, never of the pattern or the input.
 	errorInternal
 )
 
@@ -39,10 +41,7 @@ type patternError struct {
 // never carries text taken from the pattern: Offset locates the failure.
 type reason string
 
-const (
-	nilPatternError     = "nil pattern"
-	matchWorkLimitError = "match work limit exceeded"
-)
+const matchWorkLimitError = "match work limit exceeded"
 
 func (e *patternError) Error() string {
 	if e.Offset >= 0 {
@@ -57,9 +56,9 @@ func IsLimit(err error) bool {
 	return errors.As(err, &e) && e.Kind == errorLimit
 }
 
-// IsInternal reports whether err is a defect of this package or of its
-// caller, such as a nil Pattern, and not a property of the pattern text or
-// the input. A match fails only with a limit or an internal error.
+// IsInternal reports whether err is a defect of this package and not a
+// property of the pattern text or the input. A match fails only with a limit
+// or an internal error.
 func IsInternal(err error) bool {
 	var e *patternError
 	return errors.As(err, &e) && e.Kind == errorInternal
@@ -134,14 +133,15 @@ type MatchOptions struct {
 // (compiledNFA, bitsetNFA), because the aggregate copies introduce bulk write
 // barriers and enlarge frames active during graph and bitset allocations.
 //
-// Each runnerMode retains only the tables its runner reads: DFA keeps only
-// dfa; linear keeps only linear; bitset keeps states, start, closureBits,
+// Each runnerMode retains only the tables its runner reads: literal keeps only
+// literal; DFA keeps only dfa; linear keeps only linear; bitset keeps states, start, closureBits,
 // startBits and acceptBits; general keeps states, start and, when some repeat
 // compiled to a counter, counted.
 type Pattern struct {
 	linear      *linearPattern
 	dfa         *dfa
 	source      string
+	literal     string
 	states      []instruction
 	counted     *countedRepeats
 	closureBits []uint64
@@ -155,7 +155,8 @@ type Pattern struct {
 	analysisSteps  uint64
 }
 
-// runnerMode selects the matcher a Pattern runs: linear for a literal; DFA for
+// runnerMode selects the matcher a Pattern runs: literal for a pattern that
+// names one text, which a comparison matches; DFA for
 // any other pattern whose deterministic automaton fits the DFA bounds of
 // compileLimits; linear for a remaining pattern linearAtoms accepts; bitset
 // for a remaining NFA of at most 64 states whose closures precompute; general
@@ -170,6 +171,7 @@ const (
 	modeLinear
 	modeBitset
 	modeDFA
+	modeLiteral
 )
 
 // Compile parses and compiles one XSD 1.0 regular expression under the fixed
@@ -196,7 +198,7 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	}
 	atoms, isLinear := linearAtoms(root)
 	if literal, ok := linearLiteral(atoms); isLinear && ok {
-		return &Pattern{source: source, linear: newLiteralPattern(literal), mode: modeLinear}, nil
+		return &Pattern{source: source, literal: literal, mode: modeLiteral}, nil
 	}
 	plan := newRepeatPlan(root, p.nodes)
 	table, steps, err := compileDFA(root, plan.unrolled, options)
@@ -235,48 +237,64 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 // DFA state bound spend none, and no pattern spends more than the DFA step
 // bound. The count depends only on the pattern text.
 func (p *Pattern) AnalysisSteps() uint64 {
-	if p == nil {
-		return 0
-	}
 	return p.analysisSteps
 }
 
 // Source returns the original pattern text.
 func (p *Pattern) Source() string {
-	if p == nil {
-		return ""
-	}
 	return p.source
 }
 
 // MatchStringWithScratch matches complete valid UTF-8 XML text using
-// caller-owned bounded scratch. Nil scratch keeps storage local to this call.
-// Scratch is not safe for concurrent use by multiple goroutines.
+// caller-owned bounded scratch, which must not be nil. Scratch is not safe for
+// concurrent use by multiple goroutines.
 //
 // work is the number of units consumed, at most options.MaxWork, and is
-// meaningful only when err is nil. Equal inputs report equal work.
+// meaningful only when err is nil. Equal inputs report equal work. Every
+// matcher pays one unit per input byte before it decodes or grows scratch.
 func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	if p == nil {
-		return false, 0, &patternError{Kind: errorInternal, Offset: -1, What: nilPatternError}
-	}
 	if options.MaxWork == 0 {
 		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
-	return matchString(p, input, options, scratch)
+	budget := matchBudget{limit: options.MaxWork}
+	if chargeErr := budget.step(uint64(len(input))); chargeErr != nil {
+		return false, 0, chargeErr
+	}
+	switch p.mode {
+	case modeLiteral:
+		matched = input == p.literal
+	case modeDFA:
+		matched, err = p.dfa.matchString(input, &budget)
+	case modeLinear:
+		matched, err = p.linear.matchString(input, &budget, scratch)
+	case modeBitset, modeGeneral:
+		matched, err = matchNFAString(p, input, &budget, scratch)
+	}
+	return matched, budget.work, err
 }
 
 // MatchBytesWithScratch matches validated XML bytes using caller-owned bounded
-// scratch. Callers must validate the byte stream before matching. Nil scratch
-// keeps storage local to this call. work has the meaning documented on
-// MatchStringWithScratch.
+// scratch, which must not be nil. Callers must validate the byte stream before
+// matching. work has the meaning documented on MatchStringWithScratch.
 func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	if p == nil {
-		return false, 0, &patternError{Kind: errorInternal, Offset: -1, What: nilPatternError}
-	}
 	if options.MaxWork == 0 {
 		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
 	}
-	return matchBytes(p, input, options, scratch)
+	budget := matchBudget{limit: options.MaxWork}
+	if chargeErr := budget.step(uint64(len(input))); chargeErr != nil {
+		return false, 0, chargeErr
+	}
+	switch p.mode {
+	case modeLiteral:
+		matched = string(input) == p.literal
+	case modeDFA:
+		matched, err = p.dfa.matchBytes(input, &budget)
+	case modeLinear:
+		matched, err = p.linear.matchBytes(input, &budget, scratch)
+	case modeBitset, modeGeneral:
+		matched, err = matchNFABytes(p, input, &budget, scratch)
+	}
+	return matched, budget.work, err
 }
 
 type nodeKind uint8
@@ -542,7 +560,7 @@ func (p *parser) parseEscapeAtom() (*node, error) {
 func (p *parser) parseLiteralAtom() (*node, error) {
 	r := p.source[p.pos]
 	p.pos++
-	if !isXMLChar(r) {
+	if !lex.IsXMLChar(r) {
 		return nil, p.syntax("pattern contains a non-XML character")
 	}
 	return p.setNode(singletonSet(r))
@@ -591,17 +609,17 @@ func parseSimpleEscape(r rune) (result simpleEscape) {
 	case '\\', '|', '.', '?', '*', '+', '{', '}', '(', ')', '[', ']', '^', '-':
 		return simpleEscape{set: singletonSet(r), literal: true, ok: true}
 	case 'd':
-		return simpleEscape{set: intersectSets(xsdDigitSet(), xmlCharacters), ok: true}
+		return simpleEscape{set: intersectSets(decimalDigits, xmlCharacters), ok: true}
 	case 'D':
-		return simpleEscape{set: complementXML(xsdDigitSet()), ok: true}
+		return simpleEscape{set: complementXML(decimalDigits), ok: true}
 	case 's':
 		return simpleEscape{set: xsdSpaceSet(), ok: true}
 	case 'S':
 		return simpleEscape{set: complementXML(xsdSpaceSet()), ok: true}
 	case 'w':
-		return simpleEscape{set: xsdWordSet(), ok: true}
+		return simpleEscape{set: wordEscape, ok: true}
 	case 'W':
-		return simpleEscape{set: complementXML(xsdWordSet()), ok: true}
+		return simpleEscape{set: complementXML(wordEscape), ok: true}
 	case 'i':
 		return simpleEscape{set: xmlNameStartChars, ok: true}
 	case 'I':
@@ -648,7 +666,8 @@ func namedCategorySet(name string) (rangeSet, bool) {
 		set, ok := xsdBlocks[name[2:]]
 		return set, ok
 	}
-	return categorySet(name)
+	set, ok := generalCategories[name]
+	return set, ok
 }
 
 func (p *parser) parseClass() (rangeSet, error) {
@@ -842,7 +861,7 @@ func (p *parser) parseEscapedClassTerm() (classTerm, error) {
 
 func (p *parser) parseLiteralClassTerm(r rune) (classTerm, error) {
 	p.pos++
-	if !isXMLChar(r) {
+	if !lex.IsXMLChar(r) {
 		return classTerm{}, p.syntax("character class contains a non-XML character")
 	}
 	return classTerm{set: singletonSet(r), single: true}, nil
@@ -867,7 +886,7 @@ func (p *parser) parseClassRangeEnd() (classTerm, error) {
 		return classTerm{}, p.syntax("invalid character-class range endpoint")
 	}
 	p.pos++
-	if !isXMLChar(r) {
+	if !lex.IsXMLChar(r) {
 		return classTerm{}, p.syntax("character-class range contains a non-XML character")
 	}
 	return classTerm{set: singletonSet(r), single: true}, nil

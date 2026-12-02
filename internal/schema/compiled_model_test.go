@@ -57,8 +57,8 @@ func TestIndexCompiledModelRows(t *testing.T) {
 	t.Parallel()
 
 	const head = ElementID(1)
-	headName := QName{Local: 1}
-	subName := QName{Local: 10}
+	headName := QName{local: 1}
+	subName := QName{local: 10}
 	elementNames := map[ElementID]QName{head: headName}
 	one := occurrence{Min: 1, Max: 1}
 	edges := []compiledModelEdge{
@@ -66,7 +66,7 @@ func TestIndexCompiledModelRows(t *testing.T) {
 		{Particle: wildcardParticle(1, one), To: 1},
 	}
 	for id := ElementID(2); len(edges) < compiledDFARowIndexMinEdges; id++ {
-		elementNames[id] = QName{Local: localNameID(id)}
+		elementNames[id] = QName{local: localNameID(id)}
 		edges = append(edges, compiledModelEdge{Particle: elementParticle(id, one), To: 1})
 	}
 	rt := dfaRowIndexFixture{
@@ -107,18 +107,18 @@ func TestIndexCompiledModelsRowsBoundsSubstitutionExpansion(t *testing.T) {
 
 	const head = ElementID(1)
 	one := occurrence{Min: 1, Max: 1}
-	elementNames := map[ElementID]QName{head: {Local: 1}}
+	elementNames := map[ElementID]QName{head: {local: 1}}
 	edges := []compiledModelEdge{{Particle: elementParticle(head, one), To: 1}}
 	for id := ElementID(2); len(edges) < compiledDFARowIndexMinEdges; id++ {
-		elementNames[id] = QName{Local: localNameID(id)}
+		elementNames[id] = QName{local: localNameID(id)}
 		edges = append(edges, compiledModelEdge{Particle: elementParticle(id, one), To: 1})
 	}
 	rt := dfaRowIndexFixture{
 		elementNames: elementNames,
 		substitutionByName: map[ElementID]map[QName]ElementID{
 			head: {
-				{Local: 20}: 2,
-				{Local: 21}: 3,
+				{local: 20}: 2,
+				{local: 21}: 3,
 			},
 		},
 	}
@@ -147,7 +147,7 @@ func TestIndexCompiledModelRowsKeepsLinearScanForDuplicateNames(t *testing.T) {
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
-	duplicateName := QName{Local: 1}
+	duplicateName := QName{local: 1}
 	elementNames := map[ElementID]QName{
 		1: duplicateName,
 		2: duplicateName,
@@ -155,7 +155,7 @@ func TestIndexCompiledModelRowsKeepsLinearScanForDuplicateNames(t *testing.T) {
 	var edges []compiledModelEdge
 	for id := ElementID(1); len(edges) < compiledDFARowIndexMinEdges; id++ {
 		if _, ok := elementNames[id]; !ok {
-			elementNames[id] = QName{Local: localNameID(id)}
+			elementNames[id] = QName{local: localNameID(id)}
 		}
 		edges = append(edges, compiledModelEdge{Particle: elementParticle(id, one), To: 1})
 	}
@@ -194,7 +194,7 @@ type dfaRowIndexFixture struct {
 	substitutionIDs    map[ElementID][]ElementID
 	substitutionByName map[ElementID]map[QName]ElementID
 	contentModels      map[contentModelID]contentModelNode
-	wildcards          map[WildcardID]wildcardRuntime
+	wildcards          map[WildcardID]wildcardComponent
 }
 
 func TestIndexCompiledModelsRowsAdmissionFailureAllowsRetry(t *testing.T) {
@@ -204,15 +204,14 @@ func TestIndexCompiledModelsRowsAdmissionFailureAllowsRetry(t *testing.T) {
 		name string
 		work contentModelWork
 	}{
-		{name: "missing work"},
 		{name: "failed admission", work: func(int) error { return budgetFailure }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			one := occurrence{Min: 1, Max: 1}
 			elementNames := map[ElementID]QName{
-				1: {Local: 1}, 2: {Local: 2}, 3: {Local: 3}, 4: {Local: 4},
-				5: {Local: 5}, 6: {Local: 6}, 7: {Local: 7}, 8: {Local: 8},
+				1: {local: 1}, 2: {local: 2}, 3: {local: 3}, 4: {local: 4},
+				5: {local: 5}, 6: {local: 6}, 7: {local: 7}, 8: {local: 8},
 			}
 			edges := make([]compiledModelEdge, 8)
 			for i := range edges {
@@ -223,11 +222,7 @@ func TestIndexCompiledModelsRowsAdmissionFailureAllowsRetry(t *testing.T) {
 			model := testProjectedModel(compiled)
 			want := testProjectedModel(compiled)
 			err := newBuildNumberedDFARowIndexAnalysis(build, tc.work, testDependencyWork()).indexModel(&model, nil)
-			if tc.work == nil {
-				if err == nil {
-					t.Fatalf("missing work error = %v, want required-budget error", err)
-				}
-			} else if !errors.Is(err, budgetFailure) {
+			if !errors.Is(err, budgetFailure) {
 				t.Fatalf("admission error = %v, want budget failure", err)
 			}
 			if !reflect.DeepEqual(model, want) {
@@ -240,7 +235,7 @@ func TestIndexCompiledModelsRowsAdmissionFailureAllowsRetry(t *testing.T) {
 				name QName
 				edge uint32
 			}{
-				{name: QName{Local: 1}, edge: 0}, {name: QName{Local: 8}, edge: 7},
+				{name: QName{local: 1}, edge: 0}, {name: QName{local: 8}, edge: 7},
 			} {
 				if got, ok := model.Rows[0].index.nameToEdge[entry.name]; !ok || got != entry.edge {
 					t.Fatalf("retry index[%v] = %d, %v; want %d, true", entry.name, got, ok, entry.edge)

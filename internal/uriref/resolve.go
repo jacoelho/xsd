@@ -5,22 +5,23 @@ import (
 	"strings"
 )
 
-// ErrOpaqueBase is returned when a relative path cannot be resolved against
-// a non-hierarchical base URI.
+// ErrOpaqueBase is returned when a non-empty relative path cannot be resolved
+// against a non-hierarchical base URI.
 var ErrOpaqueBase = errors.New("relative URI reference cannot be resolved against an opaque base")
 
 // Parts is the parsed component view of a validated Reference. Presence flags
 // preserve the distinction between absent and explicitly empty components.
 type Parts struct {
-	Scheme       string
-	Authority    string
-	Path         string
-	Query        string
-	Fragment     string
+	Path      string
+	Query     string
+	scheme    string
+	authority string
+	fragment  string
+
 	HasScheme    bool
 	HasAuthority bool
 	HasQuery     bool
-	HasFragment  bool
+	hasFragment  bool
 }
 
 // Parts returns a copy of the reference's parsed components.
@@ -29,9 +30,12 @@ func (r Reference) Parts() Parts {
 }
 
 // Resolve resolves ref against base using the validating RFC 2396 section 5.2
-// algorithm. It retains excess leading ".." segments, as shown in RFC 2396
-// Appendix C, and does not normalize dot segments in absolute-path or
-// scheme-bearing references. Resolve fails only with ErrOpaqueBase.
+// algorithm with the repairs that I-058 in docs/spec/INTERPRETATIONS.md lists.
+// One of them changes an RFC 2396 Appendix C result: a reference with an empty
+// path keeps the base path, so "?y" against "http://a/b/c/d;p?q" is
+// "http://a/b/c/d;p?y". It retains excess leading ".." segments, as shown in
+// RFC 2396 Appendix C, and does not normalize dot segments in absolute-path
+// or scheme-bearing references. Resolve fails only with ErrOpaqueBase.
 func Resolve(base, ref Reference) (Reference, error) {
 	b := base.Parts()
 	r := ref.Parts()
@@ -42,30 +46,24 @@ func Resolve(base, ref Reference) (Reference, error) {
 		return ref, nil
 	}
 	if r.HasAuthority {
-		r.Scheme, r.HasScheme = b.Scheme, b.HasScheme
+		r.scheme, r.HasScheme = b.scheme, b.HasScheme
 		return compose(r)
 	}
 	if r.Path != "" && r.Path[0] == '/' {
-		r.Scheme, r.HasScheme = b.Scheme, b.HasScheme
-		r.Authority, r.HasAuthority = b.Authority, b.HasAuthority
+		r.scheme, r.HasScheme = b.scheme, b.HasScheme
+		r.authority, r.HasAuthority = b.authority, b.HasAuthority
 		return compose(r)
 	}
 	switch {
-	case opaque(b):
-		if r.Path != "" {
-			return Reference{}, ErrOpaqueBase
-		}
-		// RFC 2396 permits relative resolution only for hierarchical bases.
-		// Query-only references are retained as a narrow XML Base extension,
-		// preserving the opaque path while replacing its query.
-		r.Path = b.Path
 	case r.Path == "":
 		r.Path = b.Path
+	case opaque(b):
+		return Reference{}, ErrOpaqueBase
 	default:
 		r.Path = resolvePath(b, r.Path)
 	}
-	r.Scheme, r.HasScheme = b.Scheme, b.HasScheme
-	r.Authority, r.HasAuthority = b.Authority, b.HasAuthority
+	r.scheme, r.HasScheme = b.scheme, b.HasScheme
+	r.authority, r.HasAuthority = b.authority, b.HasAuthority
 	return compose(r)
 }
 
@@ -75,14 +73,14 @@ func isSameDocumentReference(c Parts) bool {
 
 func resolveSameDocumentReference(base Reference, ref Parts) (Reference, error) {
 	without := base.WithoutFragment()
-	if !ref.HasFragment {
+	if !ref.hasFragment {
 		return without, nil
 	}
 	b := base.Parts()
 	return compose(Parts{
-		Scheme: b.Scheme, Authority: b.Authority, Path: b.Path, Query: b.Query,
-		Fragment: ref.Fragment, HasScheme: b.HasScheme, HasAuthority: b.HasAuthority,
-		HasQuery: b.HasQuery, HasFragment: true,
+		scheme: b.scheme, authority: b.authority, Path: b.Path, Query: b.Query,
+		fragment: ref.fragment, HasScheme: b.HasScheme, HasAuthority: b.HasAuthority,
+		HasQuery: b.HasQuery, hasFragment: true,
 	})
 }
 
@@ -93,35 +91,35 @@ func compose(c Parts) (Reference, error) {
 func spell(c Parts) string {
 	size := len(c.Path)
 	if c.HasScheme {
-		size += len(c.Scheme) + 1
+		size += len(c.scheme) + 1
 	}
 	if c.HasAuthority {
-		size += len(c.Authority) + 2
+		size += len(c.authority) + 2
 	}
 	if c.HasQuery {
 		size += len(c.Query) + 1
 	}
-	if c.HasFragment {
-		size += len(c.Fragment) + 1
+	if c.hasFragment {
+		size += len(c.fragment) + 1
 	}
 	var out strings.Builder
 	out.Grow(size)
 	if c.HasScheme {
-		out.WriteString(c.Scheme)
+		out.WriteString(c.scheme)
 		out.WriteByte(':')
 	}
 	if c.HasAuthority {
 		out.WriteString("//")
-		out.WriteString(c.Authority)
+		out.WriteString(c.authority)
 	}
 	out.WriteString(c.Path)
 	if c.HasQuery {
 		out.WriteByte('?')
 		out.WriteString(c.Query)
 	}
-	if c.HasFragment {
+	if c.hasFragment {
 		out.WriteByte('#')
-		out.WriteString(c.Fragment)
+		out.WriteString(c.fragment)
 	}
 	return out.String()
 }

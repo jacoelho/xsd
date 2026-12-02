@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -43,7 +43,7 @@ func TestRecursiveComplexElementConstraintsFinalizeAfterTypeCompletion(t *testin
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			schema := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+			xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="R" mixed="true">
     <xs:sequence minOccurs="0">
       <xs:element name="child" minOccurs="0" ` + test.constraint + ` ` + test.typeBody + `/>
@@ -52,7 +52,7 @@ func TestRecursiveComplexElementConstraintsFinalizeAfterTypeCompletion(t *testin
   <xs:element name="root" type="R"/>
 </xs:schema>`
 			if test.typeBody[0] == '<' {
-				schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+				xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="R" mixed="true">
     <xs:sequence minOccurs="0">
       <xs:element name="child" minOccurs="0" ` + test.constraint + `>` + test.typeBody + `</xs:element>
@@ -61,7 +61,7 @@ func TestRecursiveComplexElementConstraintsFinalizeAfterTypeCompletion(t *testin
   <xs:element name="root" type="R"/>
 </xs:schema>`
 			}
-			if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+			if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 				t.Fatalf("Compile() error = %v", err)
 			}
 		})
@@ -88,7 +88,7 @@ func TestElementConstraintFinalizationRejectsCompletedInvalidShapes(t *testing.T
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+test.body+`<xs:element name="root" type="R"/></xs:schema>`))})
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+test.body+`<xs:element name="root" type="R"/></xs:schema>`))})
 			if err == nil {
 				t.Fatal("Compile() succeeded")
 			}
@@ -97,11 +97,11 @@ func TestElementConstraintFinalizationRejectsCompletedInvalidShapes(t *testing.T
 }
 
 func TestElementConstraintFinalizationIsAtomic(t *testing.T) {
-	limits, err := xsdSchema.NormalizeOptions(xsdSchema.Options{})
+	limits, err := schema.NormalizeOptions(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := xsdSchema.NewCompilerForTest(limits)
+	c, err := schema.NewCompilerForTest(limits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,21 +128,21 @@ func TestElementConstraintFinalizationIsAtomic(t *testing.T) {
 			t.Fatalf("element %s committed a constraint after batch failure", local)
 		}
 	}
-	_, err = xsdSchema.FreezeCompilerRuntimeForTest(c)
+	_, err = schema.PublishCompilerRuntimeForTest(c)
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeInternalInvariant {
-		t.Fatalf("FreezeCompilerRuntimeForTest() error = %v, want internal invariant", err)
+		t.Fatalf("PublishCompilerRuntimeForTest() error = %v, want internal invariant", err)
 	}
 }
 
 func TestSubstitutionEffectiveTypesAreResolvedHeadFirst(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
   <xs:element name="z" type="xs:int"/>
   <xs:element name="b" substitutionGroup="t:z"/>
   <xs:element name="a" substitutionGroup="t:b"/>
   <xs:element name="root"><xs:complexType><xs:sequence><xs:element ref="t:z"/></xs:sequence></xs:complexType></xs:element>
 </xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	engine, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -151,7 +151,7 @@ func TestSubstitutionEffectiveTypesAreResolvedHeadFirst(t *testing.T) {
 }
 
 func TestEqualTypeSubstitutionEdgeDoesNotImportUnrelatedAncestorBlocks(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
   <xs:complexType name="Root" block="extension"/>
   <xs:complexType name="A"><xs:complexContent><xs:restriction base="t:Root"/></xs:complexContent></xs:complexType>
   <xs:complexType name="B"><xs:complexContent><xs:extension base="t:A"/></xs:complexContent></xs:complexType>
@@ -160,7 +160,7 @@ func TestEqualTypeSubstitutionEdgeDoesNotImportUnrelatedAncestorBlocks(t *testin
   <xs:element name="c" type="t:B" substitutionGroup="t:m"/>
   <xs:element name="root"><xs:complexType><xs:sequence><xs:element ref="t:h"/></xs:sequence></xs:complexType></xs:element>
 </xs:schema>`
-	engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	engine, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
@@ -168,12 +168,12 @@ func TestEqualTypeSubstitutionEdgeDoesNotImportUnrelatedAncestorBlocks(t *testin
 }
 
 func TestSubstitutionConstraintUsesUltimateEffectiveType(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">
   <xs:element name="z" type="xs:int"/>
   <xs:element name="b" substitutionGroup="t:z"/>
   <xs:element name="a" substitutionGroup="t:b" default="not-an-int"/>
 </xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeSchemaFacet {
 		t.Fatalf("Compile() error = %v, want %q", err, xsderrors.CodeSchemaFacet)
@@ -181,7 +181,7 @@ func TestSubstitutionConstraintUsesUltimateEffectiveType(t *testing.T) {
 }
 
 func TestElementConsistencyRunsAfterSubstitutionTypeFinalization(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
   <xs:element name="head" type="xs:string"/>
   <xs:element name="member" substitutionGroup="t:head"/>
   <xs:complexType name="C"><xs:sequence>
@@ -189,22 +189,22 @@ func TestElementConsistencyRunsAfterSubstitutionTypeFinalization(t *testing.T) {
   </xs:sequence></xs:complexType>
   <xs:element name="root" type="t:C"/>
 </xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+	if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
 }
 
 func TestSubstitutionClosureEntryLimit(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="h0" type="xs:string"/>
   <xs:element name="h1" substitutionGroup="h0"/>
   <xs:element name="h2" substitutionGroup="h1"/>
   <xs:element name="h3" substitutionGroup="h2"/>
 </xs:schema>`
-	if _, err := compileSources(xsdSchema.Options{MaxSubstitutionClosureEntries: 6}, []source.Source{source.Bytes("schema.xsd", []byte(schema))}); err != nil {
+	if _, err := schema.Compile(schema.Options{MaxSubstitutionClosureEntries: 6}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))}); err != nil {
 		t.Fatalf("Compile(exact limit) error = %v", err)
 	}
-	_, err := compileSources(xsdSchema.Options{MaxSubstitutionClosureEntries: 5}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	_, err := schema.Compile(schema.Options{MaxSubstitutionClosureEntries: 5}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeSchemaLimit {
 		t.Fatalf("Compile(over limit) error = %v, want %q", err, xsderrors.CodeSchemaLimit)
@@ -212,12 +212,12 @@ func TestSubstitutionClosureEntryLimit(t *testing.T) {
 }
 
 func TestSubstitutionCycleDiagnosticNamesAndLocatesCycleMember(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">
   <xs:element name="a" substitutionGroup="t:y"/>
   <xs:element name="y" substitutionGroup="t:z"/>
   <xs:element name="z" substitutionGroup="t:y"/>
 </xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeSchemaReference {
 		t.Fatalf("Compile() error = %v, want %q", err, xsderrors.CodeSchemaReference)
@@ -231,14 +231,14 @@ func TestSubstitutionCycleDiagnosticNamesAndLocatesCycleMember(t *testing.T) {
 }
 
 func TestDeferredElementConsistencyDiagnosticRetainsModelLocation(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="C"><xs:sequence>
     <xs:element name="a" type="xs:string"/>
     <xs:element name="a" type="xs:int"/>
   </xs:sequence></xs:complexType>
   <xs:element name="root" type="C"/>
 </xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeSchemaContentModel {
 		t.Fatalf("Compile() error = %v, want %q", err, xsderrors.CodeSchemaContentModel)
@@ -249,7 +249,7 @@ func TestDeferredElementConsistencyDiagnosticRetainsModelLocation(t *testing.T) 
 }
 
 func TestGeneratedExtensionConsistencyDiagnosticRetainsDerivedLocation(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Base"><xs:sequence>
     <xs:element name="a" type="xs:string"/>
   </xs:sequence></xs:complexType>
@@ -258,7 +258,7 @@ func TestGeneratedExtensionConsistencyDiagnosticRetainsDerivedLocation(t *testin
   </xs:sequence></xs:extension></xs:complexContent></xs:complexType>
   <xs:element name="root" type="Derived"/>
 </xs:schema>`
-	_, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	var schemaErr *xsderrors.Error
 	if !errors.As(err, &schemaErr) || schemaErr.Code() != xsderrors.CodeSchemaContentModel {
 		t.Fatalf("Compile() error = %v, want %q", err, xsderrors.CodeSchemaContentModel)

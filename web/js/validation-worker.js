@@ -353,13 +353,10 @@ function normalizeLimits(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new TypeError("Invalid validation limit catalog");
   }
-  const limits = {
+  return Object.freeze({
     maxXMLBytes: positiveSafeInteger(value.maxXMLBytes),
-    maxFormattedXMLBytes: positiveSafeInteger(value.maxFormattedXMLBytes),
     maxXSDBytes: positiveSafeInteger(value.maxXSDBytes),
-    maxValidationErrors: positiveSafeInteger(value.maxValidationErrors),
-  };
-  return Object.freeze(limits);
+  });
 }
 
 function positiveSafeInteger(value) {

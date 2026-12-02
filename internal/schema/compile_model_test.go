@@ -69,7 +69,7 @@ func TestComplexTypeReachableModelsChargesEachModelAndParticleItReads(t *testing
 	}
 	c.contentWork = newWorkBudget(contentModelWorkBudget, walkWork-1)
 	_, err := c.complexTypeReachableModels()
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	diag, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok || diag.Line() < 2 {
 		t.Fatalf("limit = %v, want a diagnostic located at the line of a referring complex type", err)

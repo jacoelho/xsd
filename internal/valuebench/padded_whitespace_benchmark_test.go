@@ -41,7 +41,7 @@ func BenchmarkPaddedValue(b *testing.B) {
 				b.ReportAllocs()
 				b.SetBytes(int64(len(raw)))
 				for b.Loop() {
-					if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+					if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
 						b.Fatal(err)
 					}
 				}
@@ -64,7 +64,7 @@ func requirePaddedValues(b *testing.B, program *value.Program, id value.TypeID, 
 	b.Helper()
 	local, invalid := typ.local, typ.invalid
 	canonical := func(text string) string {
-		got, err := program.ValidateBytes(id, []byte(text), value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		got, err := program.ValidateBytes(id, []byte(text), value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 		if err != nil {
 			b.Fatalf("%s %q: %v", local, text, err)
 		}
@@ -80,7 +80,7 @@ func requirePaddedValues(b *testing.B, program *value.Program, id value.TypeID, 
 		return
 	}
 	reject := func(text string) error {
-		_, err := program.ValidateBytes(id, []byte(text), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := program.ValidateBytes(id, []byte(text), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 		if err == nil {
 			b.Fatalf("%s %q accepted, want rejection", local, text)
 		}
@@ -105,14 +105,14 @@ func rejectionReason(err error) string {
 // with and without one trailing space.
 func BenchmarkListTrailingSpace(b *testing.B) {
 	const items = 32 << 10
-	program, id := benchmarkListProgram(b, value.FacetSpec{})
+	program, id := benchmarkListProgram(b, facetText{})
 	exact := strings.TrimSuffix(strings.Repeat("a ", items), " ")
 	shapes := []struct{ name, text string }{
 		{name: "exact", text: exact},
 		{name: "trailing", text: exact + " "},
 	}
 	for _, shape := range shapes {
-		got, err := program.Validate(id, shape.text, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		got, err := program.Validate(id, shape.text, value.Resolver{}, value.NeedCanonical, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 		if err != nil {
 			b.Fatalf("%s: %v", shape.name, err)
 		}
@@ -125,7 +125,7 @@ func BenchmarkListTrailingSpace(b *testing.B) {
 			b.ReportAllocs()
 			b.SetBytes(int64(len(shape.text)))
 			for b.Loop() {
-				if _, err := program.Validate(id, shape.text, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+				if _, err := program.Validate(id, shape.text, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
 					b.Fatal(err)
 				}
 			}

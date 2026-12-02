@@ -14,8 +14,8 @@ import (
 func TestSchemaBuildGlobalRegistrationIsAtomic(t *testing.T) {
 	t.Parallel()
 
-	c := compiler{rt: newSchemaBuild(nameTable{})}
-	name := QName{Namespace: 1, Local: 2}
+	c := compiler{rt: newTestSchemaBuild(nameTable{})}
+	name := QName{namespace: 1, local: 2}
 	decl := elementDecl{Name: name}
 	id, err := c.registerGlobalElement(name, decl)
 	if err != nil {
@@ -29,9 +29,9 @@ func TestSchemaBuildGlobalRegistrationIsAtomic(t *testing.T) {
 func TestSchemaBuildPlaceholderCompletionKeepsStableID(t *testing.T) {
 	t.Parallel()
 
-	c := compiler{rt: newSchemaBuild(nameTable{})}
-	firstName := QName{Local: 1}
-	secondName := QName{Local: 2}
+	c := compiler{rt: newTestSchemaBuild(nameTable{})}
+	firstName := QName{local: 1}
+	secondName := QName{local: 2}
 	first, err := c.addElement(elementDecl{Name: firstName})
 	if err != nil {
 		t.Fatal(err)
@@ -124,16 +124,9 @@ func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 	if got, ok := c.rt.Substitutions.MemberByName(head, memberName); !ok || got != member {
 		t.Fatalf("substitution lookup = %d/%v, want %d/true", got, ok, member)
 	}
-	var entries int
-	c.rt.Substitutions.ForEachEntry(head, func(name QName, got ElementID) bool {
-		entries++
-		if name != memberName || got != member {
-			t.Fatalf("substitution entry = %v/%d, want %v/%d", name, got, memberName, member)
-		}
-		return true
-	})
-	if entries != 1 {
-		t.Fatalf("substitution entries = %d, want 1", entries)
+	want := []substitutionEntry{{name: memberName, member: member}}
+	if got := c.rt.Substitutions.effectiveEntries(head); !slices.Equal(got, want) {
+		t.Fatalf("effective substitution entries = %v, want %v", got, want)
 	}
 }
 
@@ -178,32 +171,16 @@ func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 	}
 }
 
-func TestSchemaBuildConstructionReadsDoNotAliasMutableTopology(t *testing.T) {
+func TestAttributeUseSetProjectionDoesNotAliasTheUseSet(t *testing.T) {
 	t.Parallel()
 
-	constraint := &valueConstraint{
-		ResolvedNames: []resolvedValueName{{Lexical: "p:fixed"}},
-		Lexical:       "fixed",
-		Fixed:         true,
-	}
 	build := schemaBuild{
-		Attributes: []attributeDecl{{ValueConstraint: constraint}},
-		AttributeUseSets: []attributeUseSet{{Uses: []attributeUse{{
-			ValueConstraint: constraint,
-		}}}},
+		AttributeUseSets: []attributeUseSet{{Uses: []attributeUse{{Name: QName{local: 1}}}}},
 	}
-	rt := build
 
-	attribute := rt.attributeUse(0)
-	attribute.ValueConstraint.ResolvedNames[0].Lexical = "changed"
-
-	uses, _ := rt.attributeUsesAndWildcardForCompilation(0)
-	uses[0] = attributeUse{Name: QName{Local: 9}}
-	if rt.Attributes[0].ValueConstraint.ResolvedNames[0].Lexical != "p:fixed" {
-		t.Fatal("attribute-use projection aliases compiler-owned storage")
-	}
-	if rt.AttributeUseSets[0].Uses[0].Name != (QName{}) ||
-		rt.AttributeUseSets[0].Uses[0].ValueConstraint.ResolvedNames[0].Lexical != "p:fixed" {
+	uses, _ := build.attributeUsesAndWildcardForCompilation(0)
+	uses[0] = attributeUse{Name: QName{local: 9}}
+	if build.AttributeUseSets[0].Uses[0].Name != (QName{local: 1}) {
 		t.Fatal("attribute-use-set projection aliases compiler-owned storage")
 	}
 }
@@ -215,7 +192,7 @@ func TestSchemaBuildOwnsNameInterning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt := newSchemaBuild(names)
+	rt := newTestSchemaBuild(names)
 	q, err := rt.internQName("urn:test", "value")
 	if err != nil {
 		t.Fatal(err)
@@ -291,7 +268,7 @@ func TestCachedGlobalLookupConsumesDependencyBudget(t *testing.T) {
 			}
 			_, err = test.lookup(c, q)
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Category() != xsderrors.CategorySchemaCompile || diagnostic.Code() != xsderrors.CodeSchemaLimit {
+			if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaLimit {
 				t.Fatalf("cached lookup after budget spent = %v; want schema dependency limit", err)
 			}
 		})

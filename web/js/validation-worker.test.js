@@ -10,9 +10,7 @@ import {
 
 const limits = Object.freeze({
   maxXMLBytes: 2_097_152,
-  maxFormattedXMLBytes: 2_097_152,
   maxXSDBytes: 1_048_576,
-  maxValidationErrors: 100,
 });
 
 test("starts from the worker-owned immutable limit catalog", async () => {
@@ -178,6 +176,44 @@ test("timeout terminates a stuck worker and preserves the latest pending request
   });
   assert.equal((await latest).result.status, "valid");
   client.dispose();
+});
+
+test("delivers the reason a valid document was not reformatted", async () => {
+  const factory = fakeWorkerFactory();
+  const client = new ValidationWorkerClient("worker.js", { workerFactory: factory.create });
+  const ready = client.start();
+  const worker = factory.workers[0];
+  worker.receive({ type: "ready", limits });
+  await ready;
+
+  const flow = { result: { status: "valid" }, xml: "one", formatError: "output limit" };
+  const active = client.validate("one", "schema");
+  worker.receive({ type: "result", requestId: worker.messages[0].requestId, flow });
+
+  assert.deepEqual(await active, flow);
+  client.dispose();
+});
+
+test("rejects a format failure on a result that was not formatted", async () => {
+  for (const flow of [
+    { result: { status: "invalid", errors: [{ message: "bad" }] }, xml: "one", formatError: "output limit" },
+    { result: { status: "error", error: "failed" }, xml: "one", formatError: "output limit" },
+    { result: { status: "valid" }, xml: "one", formatError: "" },
+    { result: { status: "valid" }, xml: "one", formatError: 7 },
+  ]) {
+    const factory = fakeWorkerFactory();
+    const client = new ValidationWorkerClient("worker.js", { workerFactory: factory.create });
+    const ready = client.start();
+    const worker = factory.workers[0];
+    worker.receive({ type: "ready", limits });
+    await ready;
+
+    const active = client.validate("one", "schema");
+    worker.receive({ type: "result", requestId: worker.messages[0].requestId, flow });
+
+    await assert.rejects(active, /Invalid validation worker result/);
+    client.dispose();
+  }
 });
 
 test("rejects a result that does not belong to the active request", async () => {

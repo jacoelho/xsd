@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -36,7 +36,7 @@ func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
 	if !in.SimpleContent {
 		return endIdentityCaptureComplexElement
 	}
-	if in.Nilled && in.Element != xsdSchema.NoElement {
+	if in.Nilled && in.Element != schema.NoElement {
 		return endIdentityCaptureNilledElement
 	}
 	return endIdentityCaptureNone
@@ -44,7 +44,7 @@ func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
 
 // simpleValueIdentityKey returns the comparable identity field key for a
 // validated simple value.
-func simpleValueIdentityKey(v xsdValue.Value) (string, bool) {
+func simpleValueIdentityKey(v value.Value) (string, bool) {
 	key := v.IdentityKey()
 	if key == "" {
 		return "", false
@@ -76,13 +76,13 @@ type identityFieldStaging struct {
 	values []string
 }
 
-func (s *identityFieldStaging) reset(maxRetainedIDs, maxRetainedValues int) {
-	if len(s.ids) > maxRetainedIDs {
+func (s *identityFieldStaging) reset() {
+	if len(s.ids) > maxRetainedMapLen {
 		s.ids = nil
 	} else {
 		clear(s.ids)
 	}
-	s.values = resetRetainedReferences(s.values, maxRetainedValues)
+	s.values = resetRetainedReferences(s.values, maxRetainedSliceCap)
 }
 
 type identityRef struct {
@@ -93,8 +93,8 @@ type identityRef struct {
 }
 
 type identityScope struct {
-	tables      map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry
-	constraints xsdSchema.IdentityConstraintIDs
+	tables      map[schema.IdentityConstraintID]map[string]identityTableEntry
+	constraints schema.IdentityConstraintIDs
 	refs        []identityTupleRef
 	depth       int
 	// Implicit table frames inherit this prefix count without consuming a
@@ -122,7 +122,7 @@ type identityTupleRef struct {
 	path  retainedPath
 	line  int
 	col   int
-	refer xsdSchema.IdentityConstraintID
+	refer schema.IdentityConstraintID
 	// unmatched marks a row holding an unknown field value; it resolves to
 	// no key and has no key text.
 	unmatched bool
@@ -138,7 +138,7 @@ type identitySelection struct {
 	fieldLen   int
 	line       int
 	col        int
-	constraint xsdSchema.IdentityConstraintID
+	constraint schema.IdentityConstraintID
 }
 
 func (s identitySelection) pathString(ctx startContext) string {
@@ -181,43 +181,35 @@ type identityFieldMatch struct {
 
 // recycled returns the state for the next document. Fields named in the
 // literal keep bounded capacity; every other field is zero.
-func (s *identityState) recycled(maxRetainedIDs, maxRetainedSlices int) identityState {
-	if cap(s.idleRefs) > maxRetainedSlices {
-		s.idleRefs = nil
-	}
-	if maxRetainedIDs < maxRetainedMapLen {
-		s.idleTable = nil
-	}
+func (s *identityState) recycled() identityState {
 	for _, scope := range s.scopes {
-		s.retainScopeRefs(scope.refs, maxRetainedSlices)
-		if maxRetainedIDs >= maxRetainedMapLen {
-			s.retainRootTable(&scope)
-		}
+		s.retainScopeRefs(scope.refs)
+		s.retainRootTable(&scope)
 	}
-	s.fieldStaging.reset(maxRetainedIDs, maxRetainedSlices)
+	s.fieldStaging.reset()
 	ids := s.ids
-	if len(ids) > maxRetainedIDs {
+	if len(ids) > maxRetainedMapLen {
 		ids = nil
 	} else {
 		clear(ids)
 	}
 	return identityState{
 		ids:          ids,
-		idrefs:       resetRetainedReferences(s.idrefs, maxRetainedSlices),
+		idrefs:       resetRetainedReferences(s.idrefs, maxRetainedSliceCap),
 		idleRefs:     s.idleRefs,
 		idleTable:    s.idleTable,
 		fieldStaging: s.fieldStaging,
-		scopes:       resetRetainedReferences(s.scopes, maxRetainedSlices),
-		selections:   resetRetainedReferences(s.selections, maxRetainedSlices),
-		fieldValues:  resetRetainedReferences(s.fieldValues, maxRetainedSlices),
-		matches:      resetRetainedValues(s.matches, maxRetainedSlices),
+		scopes:       resetRetainedReferences(s.scopes, maxRetainedSliceCap),
+		selections:   resetRetainedReferences(s.selections, maxRetainedSliceCap),
+		fieldValues:  resetRetainedReferences(s.fieldValues, maxRetainedSliceCap),
+		matches:      resetRetainedValues(s.matches, maxRetainedSliceCap),
 	}
 }
 
 // reserveEntry reserves one identity entry against global identity limits.
 func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) error {
 	if s.entries >= limits.Entries {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", "MaxIdentityEntries", int64(s.entries)+1, int64(limits.Entries)))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity entry", optionMaxIdentityEntries, int64(s.entries)+1, int64(limits.Entries)))
 	}
 	s.entries++
 	return nil
@@ -225,7 +217,7 @@ func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) er
 
 // checkIDRefs reports unresolved IDREFs through report.
 func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) error {
-	if s == nil || len(s.idrefs) == 0 {
+	if len(s.idrefs) == 0 {
 		return nil
 	}
 	for _, ref := range s.idrefs {
@@ -240,13 +232,13 @@ func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) 
 	return nil
 }
 
-func (s *identityState) startScope(ctx startContext, constraints xsdSchema.IdentityConstraintIDs, depth int, maxScopes int) error {
+func (s *identityState) startScope(ctx startContext, constraints schema.IdentityConstraintIDs, depth int, maxScopes int) error {
 	if constraints.Len() == 0 {
 		return nil
 	}
 	declared := s.declaredScopeCount()
 	if declared >= maxScopes {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity scope", "MaxIdentityScopes", int64(declared)+1, int64(maxScopes)))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity scope", optionMaxIdentityScopes, int64(declared)+1, int64(maxScopes)))
 	}
 	s.scopes = append(s.scopes, identityScope{
 		depth:          depth,
@@ -257,8 +249,8 @@ func (s *identityState) startScope(ctx startContext, constraints xsdSchema.Ident
 }
 
 // startElementScope starts an identity scope declared on elem.
-func (s *identityState) startElementScope(ctx startContext, rt *xsdSchema.Schema, elem xsdSchema.ElementID, depth int, maxScopes int) error {
-	if elem == xsdSchema.NoElement {
+func (s *identityState) startElementScope(ctx startContext, rt *schema.Schema, elem schema.ElementID, depth int, maxScopes int) error {
+	if elem == schema.NoElement {
 		return nil
 	}
 	constraints, ok := rt.ElementIdentityConstraints(elem)
@@ -270,9 +262,9 @@ func (s *identityState) startElementScope(ctx startContext, rt *xsdSchema.Schema
 
 // startSelection starts collecting fields for one matched identity selector
 // after enforcing the pending-selection and field-value bounds.
-func (s *identityState) startSelection(ctx startContext, scope, depth int, constraint xsdSchema.IdentityConstraintID, fieldCount, maxEntries int) error {
+func (s *identityState) startSelection(ctx startContext, scope, depth int, constraint schema.IdentityConstraintID, fieldCount, maxEntries int) error {
 	if len(s.selections) >= maxEntries || fieldCount > maxEntries-len(s.fieldValues) {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity pending selection or field entry", "MaxIdentityEntries", max(int64(len(s.selections))+1, int64(len(s.fieldValues))+int64(fieldCount)), int64(maxEntries)))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity pending selection or field entry", optionMaxIdentityEntries, max(int64(len(s.selections))+1, int64(len(s.fieldValues))+int64(fieldCount)), int64(maxEntries)))
 	}
 	if len(s.selections) != 0 && s.selections[len(s.selections)-1].depth > depth {
 		return xsderrors.InternalInvariant("identity selections are not ordered by depth", nil)
@@ -305,12 +297,12 @@ func (s *identityState) selectionStartAtDepth(depth int) (int, bool) {
 // captureFields records one selected node in all matched fields. Nilled nodes
 // still count toward field cardinality even though they supply no tuple value;
 // unknown nodes do not.
-func (s *identityState) captureFields(ctx startContext, rt *xsdSchema.Schema, matches []identityFieldMatch, captured identityFieldValue) error {
+func (s *identityState) captureFields(ctx startContext, rt *schema.Schema, matches []identityFieldMatch, captured identityFieldValue) error {
 	if err := s.validateFieldMatches(matches); err != nil {
 		return err
 	}
 	var duplicatePath string
-	var duplicateConstraint xsdSchema.IdentityConstraintID
+	var duplicateConstraint schema.IdentityConstraintID
 	var duplicateField int
 	for _, match := range matches {
 		sel := &s.selections[match.Selection]
@@ -370,12 +362,9 @@ func (s *identityState) captureField(fieldIndex int, captured identityFieldValue
 // markNillableKeyFields records successfully captured key fields selected from
 // nillable element declarations. The rule is enforced only after the complete
 // key sequence is known to be qualified.
-func (s *identityState) markNillableKeyFields(rt *xsdSchema.Schema, matches []identityFieldMatch) error {
+func (s *identityState) markNillableKeyFields(rt *schema.Schema, matches []identityFieldMatch) error {
 	if len(matches) == 0 {
 		return nil
-	}
-	if rt == nil {
-		return xsderrors.InternalInvariant("identity runtime is missing", nil)
 	}
 	if err := s.validateFieldMatches(matches); err != nil {
 		return err
@@ -386,7 +375,7 @@ func (s *identityState) markNillableKeyFields(rt *xsdSchema.Schema, matches []id
 		if !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
-		if constraint.Kind() != xsdSchema.IdentityKey {
+		if constraint.Kind() != schema.IdentityKey {
 			continue
 		}
 		field := &s.selectionFields(*sel)[match.Field]
@@ -399,7 +388,7 @@ func (s *identityState) markNillableKeyFields(rt *xsdSchema.Schema, matches []id
 
 // rejectFieldsWithoutSimpleValue invalidates selected field nodes that have no
 // assessment-derived simple value.
-func (s *identityState) rejectFieldsWithoutSimpleValue(ctx startContext, rt *xsdSchema.Schema, matches []identityFieldMatch) error {
+func (s *identityState) rejectFieldsWithoutSimpleValue(ctx startContext, rt *schema.Schema, matches []identityFieldMatch) error {
 	if len(matches) == 0 {
 		return nil
 	}
@@ -460,9 +449,9 @@ func (s *identityState) invalidateSelectionScope(sel identitySelection) error {
 }
 
 func (s *identityState) finishSelectionWithConstraint(
-	ctx startContext, rt *xsdSchema.Schema,
-	kind xsdSchema.IdentityKind,
-	refer xsdSchema.IdentityConstraintID,
+	ctx startContext, rt *schema.Schema,
+	kind schema.IdentityKind,
+	refer schema.IdentityConstraintID,
 	sel identitySelection,
 	limits identityLimits,
 ) error {
@@ -481,7 +470,7 @@ func (s *identityState) finishSelectionWithConstraint(
 		return xsderrors.InternalInvariant("identity fields disposition is invalid", nil)
 	}
 	if disposition == identityFieldsAbsent {
-		if kind == xsdSchema.IdentityKey {
+		if kind == schema.IdentityKey {
 			return validation(startContext{Path: sel.pathString(ctx), Line: ctx.Line, Column: ctx.Column}, xsderrors.CodeValidationIdentity, missingKeyFieldMessage(rt, sel.constraint, fields))
 		}
 		return nil
@@ -545,9 +534,9 @@ func classifyIdentityFields(fields []identityFieldValue) (identityFieldsDisposit
 // row: unique and key publish nothing, and a keyref records a reference that
 // resolves to no key.
 func (s *identityState) finishUnknownSelection(
-	ctx startContext, rt *xsdSchema.Schema,
-	kind xsdSchema.IdentityKind,
-	refer xsdSchema.IdentityConstraintID,
+	ctx startContext, rt *schema.Schema,
+	kind schema.IdentityKind,
+	refer schema.IdentityConstraintID,
 	sel identitySelection,
 	limits identityLimits,
 ) error {
@@ -555,7 +544,7 @@ func (s *identityState) finishUnknownSelection(
 	if err := validateIdentityKeyFields(ctx, rt, kind, fields, sel); err != nil {
 		return err
 	}
-	if kind != xsdSchema.IdentityKeyRef {
+	if kind != schema.IdentityKeyRef {
 		return nil
 	}
 	scope, err := s.selectionScope(sel)
@@ -565,8 +554,8 @@ func (s *identityState) finishUnknownSelection(
 	return s.appendIdentityKeyRef(ctx, scope, identityTupleRef{refer: refer, unmatched: true}, sel, limits)
 }
 
-func validateIdentityKeyFields(ctx startContext, rt *xsdSchema.Schema, kind xsdSchema.IdentityKind, fields []identityFieldValue, sel identitySelection) error {
-	if kind != xsdSchema.IdentityKey {
+func validateIdentityKeyFields(ctx startContext, rt *schema.Schema, kind schema.IdentityKind, fields []identityFieldValue, sel identitySelection) error {
+	if kind != schema.IdentityKey {
 		return nil
 	}
 	for index, field := range fields {
@@ -588,22 +577,22 @@ type identityTuplePublication struct {
 	scope     *identityScope
 	key       string
 	selection identitySelection
-	kind      xsdSchema.IdentityKind
-	refer     xsdSchema.IdentityConstraintID
+	kind      schema.IdentityKind
+	refer     schema.IdentityConstraintID
 }
 
-func (s *identityState) publishIdentityTuple(ctx startContext, rt *xsdSchema.Schema, publication identityTuplePublication, limits identityLimits) error {
+func (s *identityState) publishIdentityTuple(ctx startContext, rt *schema.Schema, publication identityTuplePublication, limits identityLimits) error {
 	switch publication.kind {
-	case xsdSchema.IdentityUnique, xsdSchema.IdentityKey:
+	case schema.IdentityUnique, schema.IdentityKey:
 		return s.publishIdentityKey(ctx, rt, publication.scope, publication.selection, publication.key, limits)
-	case xsdSchema.IdentityKeyRef:
-		return s.publishIdentityKeyRef(ctx, publication.scope, publication.refer, publication.selection, publication.key, limits)
+	case schema.IdentityKeyRef:
+		return s.appendIdentityKeyRef(ctx, publication.scope, identityTupleRef{refer: publication.refer, key: publication.key}, publication.selection, limits)
 	default:
 		return nil
 	}
 }
 
-func (s *identityState) publishIdentityKey(ctx startContext, rt *xsdSchema.Schema, scope *identityScope, sel identitySelection, key string, limits identityLimits) error {
+func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, scope *identityScope, sel identitySelection, key string, limits identityLimits) error {
 	table := scope.tables[sel.constraint]
 	if prev, exists := table[key]; exists && prev.originDepth == scope.depth {
 		return validation(startContext{Path: sel.pathString(ctx), Line: ctx.Line, Column: ctx.Column}, xsderrors.CodeValidationIdentity, identityDuplicateMessage(rt, sel.constraint, ctx.retainedPathString(prev.path)))
@@ -620,16 +609,12 @@ func (s *identityState) publishIdentityKey(ctx startContext, rt *xsdSchema.Schem
 			s.idleTable = nil
 		}
 		if scope.tables == nil {
-			scope.tables = make(map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry)
+			scope.tables = make(map[schema.IdentityConstraintID]map[string]identityTableEntry)
 		}
 		scope.tables[sel.constraint] = table
 	}
 	table[key] = identityTableEntry{path: sel.retainedPath(ctx), node: sel.node, originDepth: scope.depth}
 	return nil
-}
-
-func (s *identityState) publishIdentityKeyRef(ctx startContext, scope *identityScope, refer xsdSchema.IdentityConstraintID, sel identitySelection, key string, limits identityLimits) error {
-	return s.appendIdentityKeyRef(ctx, scope, identityTupleRef{refer: refer, key: key}, sel, limits)
 }
 
 // appendIdentityKeyRef retains ref, located at sel, for resolution when its
@@ -650,8 +635,8 @@ func (s *identityState) appendIdentityKeyRef(ctx startContext, scope *identitySc
 }
 
 // An idle slice has no live tuple/path references and one future scope owner.
-func (s *identityState) retainScopeRefs(refs []identityTupleRef, maxRetained int) {
-	if cap(refs) > maxRetained || cap(refs) <= cap(s.idleRefs) {
+func (s *identityState) retainScopeRefs(refs []identityTupleRef) {
+	if cap(refs) > maxRetainedSliceCap || cap(refs) <= cap(s.idleRefs) {
 		return
 	}
 	clear(refs)
@@ -694,7 +679,7 @@ func (s *identityState) truncateFieldValues() {
 // measures an identity entry by the canonical text of its values.
 func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLimits) error {
 	if textBytes > limits.TupleBytes {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", "MaxIdentityTupleBytes", textBytes, limits.TupleBytes))
+		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", optionMaxIdentityTupleBytes, textBytes, limits.TupleBytes))
 	}
 	return nil
 }
@@ -727,7 +712,7 @@ func identityTupleKey(ctx startContext, fields []identityFieldValue, limits iden
 	return b.String(), nil
 }
 
-func validateIdentityScopeRefs(rt *xsdSchema.Schema, scope *identityScope, paths pathSource, report func(error) error) error {
+func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pathSource, report func(error) error) error {
 	for _, ref := range scope.refs {
 		if !ref.unmatched {
 			if entry, ok := scope.tables[ref.refer][ref.key]; ok && !entry.conflict {
@@ -778,7 +763,7 @@ func (s *identityState) propagateClosedIdentityScope() {
 	closed := s.scopes[index]
 	s.scopes[index] = identityScope{}
 	s.scopes = s.scopes[:index]
-	s.retainScopeRefs(closed.refs, maxRetainedSliceCap)
+	s.retainScopeRefs(closed.refs)
 	s.retainRootTable(&closed)
 	parentDepth := closed.depth - 1
 	if parentDepth == 0 || len(closed.tables) == 0 {

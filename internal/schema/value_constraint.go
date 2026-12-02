@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -19,7 +19,7 @@ type valueConstraint struct {
 	Lexical       string
 	Canonical     string
 	ResolvedNames []resolvedValueName
-	Value         valuepkg.Value
+	Value         value.Value
 	Fixed         bool
 }
 
@@ -114,7 +114,7 @@ func (vc *valueConstraint) fixedConstraint() *valueConstraint {
 type valueConstraintValidation struct {
 	Lexical          string
 	Canonical        string
-	Value            valuepkg.Value
+	Value            value.Value
 	HasResolvedNames bool
 }
 
@@ -123,16 +123,16 @@ type valueConstraintValidation struct {
 type ValueConstraintRead struct {
 	application string
 	canonical   string
-	value       valuepkg.Value
+	value       value.Value
 }
 
 // newValueConstraintRead returns the immutable validation read projection for
 // one prevalidated value constraint.
-func newValueConstraintRead(application, canonical string, value valuepkg.Value) ValueConstraintRead {
+func newValueConstraintRead(application, canonical string, v value.Value) ValueConstraintRead {
 	return ValueConstraintRead{
 		application: application,
 		canonical:   canonical,
-		value:       value,
+		value:       v,
 	}
 }
 
@@ -146,8 +146,8 @@ func newValueConstraintReadFromConstraint(vc *valueConstraint) (ValueConstraintR
 	return newValueConstraintRead(application, vc.Canonical, vc.Value), true
 }
 
-func valueConstraintApplication(lexical, canonical string, value valuepkg.Value) string {
-	if value.HasQualifiedNames() {
+func valueConstraintApplication(lexical, canonical string, v value.Value) string {
+	if v.HasQualifiedNames() {
 		// Expanded QName/NOTATION projections are not lexical XML values.
 		return lexical
 	}
@@ -166,7 +166,7 @@ func (v ValueConstraintRead) CanonicalText() string {
 }
 
 // Value returns the cached canonical value.
-func (v ValueConstraintRead) Value() valuepkg.Value {
+func (v ValueConstraintRead) Value() value.Value {
 	return v.value
 }
 
@@ -206,56 +206,6 @@ type resolvedValueName struct {
 	Local   string
 }
 
-// valueConstraintNameReplay replays QName resolution proofs captured while
-// validating a value constraint.
-type valueConstraintNameReplay struct {
-	entries []resolvedValueName
-	used    []bool
-}
-
-// newValueConstraintNameReplay validates resolved QName proof entries and
-// returns replay state for datatype validation.
-func newValueConstraintNameReplay(entries []resolvedValueName) (valueConstraintNameReplay, error) {
-	seen := make(map[string]resolvedValueName, len(entries))
-	for _, entry := range entries {
-		parts, valid := resolvedValueNameLexicalParts(entry.Lexical)
-		if !valid || entry.Local != parts.Local {
-			return valueConstraintNameReplay{}, newBuildDefect("resolved name proof is not deterministic")
-		}
-		prev, ok := seen[entry.Lexical]
-		if !ok {
-			seen[entry.Lexical] = entry
-			continue
-		}
-		if prev.NS != entry.NS || prev.Local != entry.Local {
-			return valueConstraintNameReplay{}, newBuildDefect("resolved name proof is not deterministic")
-		}
-	}
-	return valueConstraintNameReplay{
-		entries: entries,
-		used:    make([]bool, len(entries)),
-	}, nil
-}
-
-// ResolveQName replays one captured QName resolution.
-func (r *valueConstraintNameReplay) ResolveQName(lexical string) (valuepkg.ExpandedName, bool) {
-	parts, ok := resolvedValueNameLexicalParts(lexical)
-	if !ok {
-		return valuepkg.ExpandedName{}, false
-	}
-	for i, resolved := range r.entries {
-		if r.used[i] || resolved.Lexical != lexical {
-			continue
-		}
-		if resolved.Local != parts.Local {
-			return valuepkg.ExpandedName{}, false
-		}
-		r.used[i] = true
-		return valuepkg.ExpandedName{Namespace: resolved.NS, Local: resolved.Local}, true
-	}
-	return valuepkg.ExpandedName{}, false
-}
-
 func resolvedValueNameLexicalParts(lexical string) (lex.QName, bool) {
 	return lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
 }
@@ -266,7 +216,7 @@ type constraintIdentity struct {
 	Lexical       string
 	Canonical     string
 	ResolvedNames []resolvedValueName
-	Value         valuepkg.Value
+	Value         value.Value
 	Present       bool
 }
 
@@ -302,7 +252,7 @@ func fixedValueConstraintEqual(base, derived constraintIdentity) bool {
 // as strings and typed ones only in value space; internal/value owns typed
 // equality, so no lexical or canonical fallback applies.
 func fixedValueEqual(base, derived constraintIdentity) bool {
-	if base.Value.Type() == valuepkg.NoType || derived.Value.Type() == valuepkg.NoType {
+	if base.Value.Type() == value.NoType || derived.Value.Type() == value.NoType {
 		return base.Canonical == derived.Canonical
 	}
 	return base.Value.Equal(derived.Value)
@@ -311,9 +261,6 @@ func fixedValueEqual(base, derived constraintIdentity) bool {
 // newValueConstraintValidation returns the runtime validation projection for a
 // prevalidated value constraint.
 func newValueConstraintValidation(vc *valueConstraint) valueConstraintValidation {
-	if vc == nil {
-		return valueConstraintValidation{}
-	}
 	return valueConstraintValidation{
 		Lexical:          vc.Lexical,
 		Canonical:        vc.Canonical,
@@ -352,9 +299,6 @@ func elementValueConstraintType(
 	if err != nil || !mixed.present {
 		return owner, err
 	}
-	if analysis == nil {
-		return NoSimpleType, newBuildDefect("content model analysis is nil")
-	}
 	emptiable, err := analysis.ModelEmptiable(mixed.content)
 	if err != nil {
 		return NoSimpleType, err
@@ -376,11 +320,11 @@ type mixedValueConstraintContent struct {
 // an element's value constraint: the type itself, the text type of simple
 // content, or NoSimpleType with the content model of mixed content.
 func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mixedValueConstraintContent, error) {
-	if id, ok := typ.Simple(); ok {
+	if id, ok := typ.simpleID(); ok {
 		return id, mixedValueConstraintContent{}, nil
 	}
-	id, ok := typ.Complex()
-	if !ok || rt == nil {
+	id, ok := typ.complexID()
+	if !ok {
 		return NoSimpleType, mixedValueConstraintContent{}, newBuildDefect("element value constraint references invalid type")
 	}
 	ct, ok := rt.ValueConstraintComplexType(id)
@@ -404,7 +348,7 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 		if vc.Value.CanonicalText() != vc.Canonical {
 			return newBuildDefect("canonical value mismatch")
 		}
-		if vc.Value.Type() != valuepkg.NoType ||
+		if vc.Value.Type() != value.NoType ||
 			vc.Canonical != vc.Lexical ||
 			vc.Value.IDs() != "" ||
 			vc.Value.IDRefs() != "" ||
@@ -413,9 +357,6 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 			return newBuildDefect("mixed value constraint is not untyped lexical text")
 		}
 		return nil
-	}
-	if rt == nil {
-		return newBuildDefect("value type does not match owner type")
 	}
 	_, ok := rt.valueBuilder.InputRequirements(vc.Value.Type())
 	if !ok {

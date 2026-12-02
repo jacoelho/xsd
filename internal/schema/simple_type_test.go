@@ -12,7 +12,7 @@ import (
 func TestMissingSimpleType(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 2}
+	name := QName{namespace: 1, local: 2}
 	got := missingSimpleType(name)
 	if got.decl != (simpleType{Name: name, Missing: true}) {
 		t.Fatalf("missingSimpleType().decl = %+v", got.decl)
@@ -21,8 +21,8 @@ func TestMissingSimpleType(t *testing.T) {
 		got.spec.Base != value.BuiltinType(value.PrimitiveString) || got.spec.ListItem != value.NoType {
 		t.Fatalf("missingSimpleType().spec = %+v", got.spec)
 	}
-	if missingSimpleTypeLocalName() != "missing" {
-		t.Fatalf("MissingSimpleTypeLocalName() = %q", missingSimpleTypeLocalName())
+	if missingSimpleTypeLocalName != "missing" {
+		t.Fatalf("MissingSimpleTypeLocalName() = %q", missingSimpleTypeLocalName)
 	}
 }
 
@@ -76,8 +76,8 @@ func TestSimpleTypeByID(t *testing.T) {
 	t.Parallel()
 
 	types := []simpleType{
-		{Name: QName{Local: 1}},
-		{Name: QName{Local: 2}},
+		{Name: QName{local: 1}},
+		{Name: QName{local: 2}},
 	}
 	got, ok := simpleTypeByID(types, 1)
 	if !ok || got.Name != types[1].Name {

@@ -101,22 +101,22 @@ func (p *parser) contentPos(t *Token) (line, column int) {
 func (p *parser) outsideRootFailure(t *Token) (line, column int, cause error) {
 	switch t.TextKind {
 	case CharacterDataCDATA:
-		return t.Line, t.Column, ErrCDATOutsideRoot
+		return t.Line, t.Column, errCDATAOutsideRoot
 	case CharacterDataInvalid:
-		return t.Line, t.Column, ErrTextOutsideRoot
+		return t.Line, t.Column, errTextOutsideRoot
 	case CharacterDataText:
 		n, line, column := skipWhitespace(t.Data, t.Line, t.Column)
 		if n == len(t.Data) {
 			return 0, 0, nil
 		}
-		return line, column, ErrTextOutsideRoot
+		return line, column, errTextOutsideRoot
 	case CharacterDataReference:
 		literal := t.Data[:p.reference.firstReference]
 		n, line, column := skipWhitespace(literal, t.Line, t.Column)
 		if n == len(literal) {
-			return line, column, ErrReferenceOutsideRoot
+			return line, column, errReferenceOutsideRoot
 		}
-		return line, column, ErrTextOutsideRoot
+		return line, column, errTextOutsideRoot
 	}
-	return t.Line, t.Column, ErrTextOutsideRoot
+	return t.Line, t.Column, errTextOutsideRoot
 }

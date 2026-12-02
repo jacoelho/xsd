@@ -1,27 +1,16 @@
 package schema
 
-import (
-	"maps"
+import "github.com/jacoelho/xsd/xsderrors"
 
-	"github.com/jacoelho/xsd/xsderrors"
-)
-
-// PublishSchema validates compiler-owned state, constructs one immutable
+// publishSchema validates compiler-owned state, constructs one immutable
 // validation program, and seals the result. The caller must provide exclusive
 // access to build for the duration of the call. A rejected build is left
 // unchanged. On success, build is cleared and the returned schema owns all
-// validation-facing storage. The schema takes the compiled content tables,
-// already over published element IDs, without copying them, and copies the
-// substitution table over published element IDs while sharing its name index
-// with build; other previously retained aliases may be mutated without
-// affecting the schema.
+// validation-facing storage. The schema takes the global attribute and type
+// bindings, the name indexes and the compiled content tables, already over
+// published element IDs, without copying them, and copies the substitution
+// table over published element IDs while sharing its name index with build.
 func publishSchema(build *schemaBuild, work contentModelWork) (*Schema, error) {
-	if build == nil {
-		return nil, xsderrors.InternalInvariant("schema build is nil", nil)
-	}
-	if err := requireContentModelWork(work); err != nil {
-		return nil, untypedFailure(err)
-	}
 	published, err := sealSchemaProgram(build, work)
 	if err != nil {
 		return nil, untypedFailure(err)
@@ -45,18 +34,12 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err != nil {
 		return nil, auditError("", err)
 	}
-	if build.valueBuilder == nil {
-		return nil, xsderrors.InternalInvariant("schema build has no value program builder", nil)
-	}
 	if err = validatePublishedSimpleTypes(&program, build); err != nil {
 		return nil, err
 	}
 	valueProgram, err := build.valueBuilder.SealKeeping(build.ReachableSimpleTypes)
 	if err != nil {
 		return nil, auditError("sealing the value program", err)
-	}
-	if valueProgram == nil {
-		return nil, xsderrors.InternalInvariant("value builder returned nil program", nil)
 	}
 	program.Value = valueProgram
 	published := &Schema{program: program}
@@ -168,17 +151,17 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	if err != nil {
 		return schemaProgram{}, err
 	}
-	for _, count := range []int{len(build.Names.locals), len(build.Identities), len(build.SimpleTypes) + build.droppedSimpleTypes.types, len(build.ComplexTypes)} {
-		if workErr := spendContentModelWorkN(work, count); workErr != nil {
+	for _, count := range []int{len(build.Names.locals), len(build.Identities), len(build.SimpleTypes) + build.droppedSimpleTypes, len(build.ComplexTypes)} {
+		if workErr := work(count); workErr != nil {
 			return schemaProgram{}, workErr
 		}
 	}
 	names := newNameReadView(&build.Names)
 	reads := schemaProgram{
 		DiagnosticNames:       newDiagnosticNames(build),
-		GlobalAttributes:      maps.Clone(build.GlobalAttributes),
+		GlobalAttributes:      build.GlobalAttributes,
 		GlobalElements:        elementReads.globals,
-		GlobalTypes:           maps.Clone(build.GlobalTypes),
+		GlobalTypes:           build.GlobalTypes,
 		Substitutions:         elementReads.substitutions,
 		Names:                 names,
 		Notations:             newNotationReadMap(&build.Names, build.Notations),
@@ -198,7 +181,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	if err != nil {
 		return schemaProgram{}, err
 	}
-	reads.AttributeUseSets, err = newAttributeUseSetReads(&build.Names, sets, build.valueBuilder)
+	reads.AttributeUseSets, err = newAttributeUseSetReads(&build.Names, sets, build.valueBuilder, build.simpleTypeUnavailable)
 	if err != nil {
 		return schemaProgram{}, err
 	}

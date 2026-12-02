@@ -1,3 +1,27 @@
+project/xml/document-without-root-or-end-tag	closed	dotnet	valid	warning: closed.xml:2:4: Could not find schema information for the element 'a'.
+project/xml/document-without-root-or-end-tag	closed	libxml2	valid	
+project/xml/document-without-root-or-end-tag	closed	xerces	valid	
+project/xml/document-without-root-or-end-tag	closed	xmlschema	valid	
+project/xml/document-without-root-or-end-tag	comment-only	dotnet	invalid	Root element is missing.
+project/xml/document-without-root-or-end-tag	comment-only	libxml2	invalid	comment-only.xml:2: parser error : Start tag expected, '<' not found␊  ␊  ^
+project/xml/document-without-root-or-end-tag	comment-only	xerces	invalid	:-1:-1: Premature end of file.
+project/xml/document-without-root-or-end-tag	comment-only	xmlschema	invalid	not well-formed: invalid XML syntax: no element found: line 2, column 2
+project/xml/document-without-root-or-end-tag	empty	dotnet	invalid	Root element is missing.
+project/xml/document-without-root-or-end-tag	empty	libxml2	invalid	empty.xml:1: parser error : Document is empty␊␊^
+project/xml/document-without-root-or-end-tag	empty	xerces	invalid	:-1:-1: Premature end of file.
+project/xml/document-without-root-or-end-tag	empty	xmlschema	invalid	not well-formed: invalid XML syntax: no element found: line 1, column 0
+project/xml/document-without-root-or-end-tag	processing-instruction-only	dotnet	invalid	Root element is missing.
+project/xml/document-without-root-or-end-tag	processing-instruction-only	libxml2	invalid	processing-instruction-only.xml:4: parser error : Start tag expected, '<' not found␊␊^
+project/xml/document-without-root-or-end-tag	processing-instruction-only	xerces	invalid	:-1:-1: Premature end of file.
+project/xml/document-without-root-or-end-tag	processing-instruction-only	xmlschema	invalid	not well-formed: invalid XML syntax: no element found: line 4, column 0
+project/xml/document-without-root-or-end-tag	schema	dotnet	schema-valid	
+project/xml/document-without-root-or-end-tag	schema	libxml2	schema-valid	
+project/xml/document-without-root-or-end-tag	schema	xerces	schema-valid	
+project/xml/document-without-root-or-end-tag	schema	xmlschema	schema-valid	
+project/xml/document-without-root-or-end-tag	unclosed-element	dotnet	invalid	Unexpected end of file has occurred. The following elements are not closed: a, r. Line 3, position 1. | warning: unclosed-element.xml:2:4: Could not find schema information for the element 'a'.
+project/xml/document-without-root-or-end-tag	unclosed-element	libxml2	invalid	unclosed-element.xml:3: parser error : Premature end of data in tag a line 2␊␊^
+project/xml/document-without-root-or-end-tag	unclosed-element	xerces	invalid	unclosed-element.xml:3:1: XML document structures must start and end within the same entity.
+project/xml/document-without-root-or-end-tag	unclosed-element	xmlschema	invalid	not well-formed: invalid XML syntax: no element found: line 3, column 0
 project/xml/lexical-end-name	alias-closing	dotnet	invalid	The 'p:root' start tag on line 1 position 2 does not match the end tag of 'q:root'. Line 1, position 57.
 project/xml/lexical-end-name	alias-closing	libxml2	invalid	alias-closing.xml:1: parser error : Opening and ending tag mismatch: root line 1 and root␊<p:root xmlns:p="urn:closing" xmlns:q="urn:closing">ok</q:root>␊                                                               ^
 project/xml/lexical-end-name	alias-closing	xerces	invalid	alias-closing.xml:1:57: The element type "p:root" must be terminated by the matching end-tag "</p:root>".
@@ -122,6 +146,10 @@ project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-referenc
 project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-reference	libxml2	invalid	instance-before-whitespace-then-reference.xml:1: parser error : Start tag expected, '<' not found␊ ␉&#9;␊ ␉^
 project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-reference	xerces	invalid	instance-before-whitespace-then-reference.xml:1:4: Reference is not allowed in prolog.
 project/xml/outer-nonliteral-whitespace/instance	before-whitespace-then-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 2
+project/xml/outer-nonliteral-whitespace/instance	invalid-content-then-decimal-reference	dotnet	invalid	instance-invalid-content-then-decimal-reference.xml:1:8: The element 'root' cannot contain child element 'child' because the parent element's content model is text only.
+project/xml/outer-nonliteral-whitespace/instance	invalid-content-then-decimal-reference	libxml2	invalid	instance-invalid-content-then-decimal-reference.xml:1: parser error : Extra content at the end of the document␊<root><child/></root>&#32;␊                     ^
+project/xml/outer-nonliteral-whitespace/instance	invalid-content-then-decimal-reference	xerces	invalid	instance-invalid-content-then-decimal-reference.xml:1:22: cvc-type.3.1.2: Element 'root' is a simple type, so it must have no element information item [children].
+project/xml/outer-nonliteral-whitespace/instance	invalid-content-then-decimal-reference	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 21
 project/xml/outer-nonliteral-whitespace/instance	literal-outer-whitespace	dotnet	valid	
 project/xml/outer-nonliteral-whitespace/instance	literal-outer-whitespace	libxml2	valid	
 project/xml/outer-nonliteral-whitespace/instance	literal-outer-whitespace	xerces	valid	

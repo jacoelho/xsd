@@ -20,10 +20,10 @@ func TestDenseDFAAdmissionPolicy(t *testing.T) {
 		{"seven", contentContractNames(7), false}, {"eight", contentContractNames(8), false},
 		{"fifteen", contentContractNames(15), false}, {"sixteen", contentContractNames(16), true},
 		{"seventeen", contentContractNames(17), true}, {"two hundred", contentContractNames(200), true},
-		{"density boundary", append(contentContractNames(15), QName{Local: 32}), true},
-		{"too sparse", append(contentContractNames(15), QName{Local: 33}), false},
-		{"maximum span", append(contentContractNames(127), QName{Local: 256}), true},
-		{"excess span", append(contentContractNames(128), QName{Local: 257}), false},
+		{"density boundary", append(contentContractNames(15), QName{local: 32}), true},
+		{"too sparse", append(contentContractNames(15), QName{local: 33}), false},
+		{"maximum span", append(contentContractNames(127), QName{local: 256}), true},
+		{"excess span", append(contentContractNames(128), QName{local: 257}), false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -44,7 +44,7 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 	t.Parallel()
 	names := contentContractNames(16)
 	for i := range uint32(16) {
-		names[i] = QName{Namespace: 1000, Local: localNameID(math.MaxUint32 - 32 + i*2)}
+		names[i] = QName{namespace: 1000, local: localNameID(math.MaxUint32 - 32 + i*2)}
 	}
 	build := contentContractBuild(t, names)
 	reads := testCompiledModelReads(build.CompiledContent.Models)
@@ -57,31 +57,27 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 		input RuntimeName
 		want  ElementID
 	}{
-		{"first", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 32}}, 0},
-		{"middle", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 16}}, 8},
-		{"last", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 2}}, 15},
-		{"other namespace", RuntimeName{known: true, name: QName{Namespace: 1001, Local: math.MaxUint32 - 2}}, NoElement},
-		{"unknown", RuntimeName{ns: "urn:unknown", name: QName{Namespace: 1000, Local: math.MaxUint32 - 2}}, NoElement},
-		{"below", RuntimeName{known: true, name: QName{Namespace: 1000, Local: 0}}, NoElement},
-		{"hole", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 3}}, NoElement},
-		{"above", RuntimeName{known: true, name: QName{Namespace: 1000, Local: math.MaxUint32 - 1}}, NoElement},
+		{"first", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 32}}, 0},
+		{"middle", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 16}}, 8},
+		{"last", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 2}}, 15},
+		{"other namespace", RuntimeName{known: true, name: QName{namespace: 1001, local: math.MaxUint32 - 2}}, NoElement},
+		{"unknown", RuntimeName{ns: "urn:unknown", name: QName{namespace: 1000, local: math.MaxUint32 - 2}}, NoElement},
+		{"below", RuntimeName{known: true, name: QName{namespace: 1000, local: 0}}, NoElement},
+		{"hole", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 3}}, NoElement},
+		{"above", RuntimeName{known: true, name: QName{namespace: 1000, local: math.MaxUint32 - 1}}, NoElement},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			st := ContentState{model: 0, present: true}
-			transition, status := rt.NextContent(st, ContentInput{Name: test.input}, &ContentScratch{})
-			kind, element := transition.Match()
+			kind, element := rt.NextContent(&st, ContentInput{Name: test.input}, &ContentScratch{})
 			if test.want == NoElement {
-				if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
-					t.Fatalf("missing QName = %+v/%v, want no match", transition, status)
+				if kind != ContentMatchNone || element != NoElement || st.state != 0 {
+					t.Fatalf("missing QName = %v/%v state %d, want no match at state 0", kind, element, st.state)
 				}
 				return
 			}
-			if status != contentTransitionMatched || kind != ContentMatchDeclared || element != test.want || st.state != 0 {
-				t.Fatalf("match = %v/%v/%v, want declaration %d without mutation", status, kind, element, test.want)
-			}
-			if !transition.Commit(&st, &ContentScratch{}) || st.state != 1 {
-				t.Fatalf("commit = %+v, want state 1", st)
+			if kind != ContentMatchDeclared || element != test.want || st.state != 1 {
+				t.Fatalf("match = %v/%v state %d, want declaration %d at state 1", kind, element, st.state, test.want)
 			}
 		})
 	}
@@ -102,15 +98,15 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	}
 	rt := contentContractSchema(build, reads)
 	st := ContentState{model: 0, present: true}
-	input := ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}
-	transition, status := rt.NextContent(st, input, &ContentScratch{})
-	if status != contentTransitionMatched || !transition.Commit(&st, &ContentScratch{}) || st.count != 1 {
-		t.Fatalf("first counted match = %+v/%v", st, status)
+	input := ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}
+	kind, _ := rt.NextContent(&st, input, &ContentScratch{})
+	if kind != ContentMatchDeclared || st.count != 1 {
+		t.Fatalf("first counted match = %+v/%v", st, kind)
 	}
 	before := st
-	transition, status = rt.NextContent(st, input, &ContentScratch{})
-	if status != ContentTransitionNoMatch || transition != (ContentTransition{}) || st != before {
-		t.Fatalf("exhausted count = %+v/%v, want no match without mutation", st, status)
+	kind, _ = rt.NextContent(&st, input, &ContentScratch{})
+	if kind != ContentMatchNone || st != before {
+		t.Fatalf("exhausted count = %+v/%v, want no match and the state before it", st, kind)
 	}
 	if rt.CompleteContent(st, &ContentScratch{}) != ContentCompletionComplete {
 		t.Fatal("satisfied counted row did not complete")
@@ -148,11 +144,11 @@ func TestDenseDFAExcludesWildcardAndAmbiguousRows(t *testing.T) {
 			}
 			if !ambiguous {
 				rt := contentContractSchema(build, reads)
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
-				transition, status := rt.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
-				kind, _ := transition.Match()
-				if status != contentTransitionMatched || kind != ContentMatchSkip {
-					t.Fatalf("wildcard fallback = %v/%v, want skip", status, kind)
+				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
+				st := ContentState{model: 0, present: true}
+				kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
+				if kind != ContentMatchSkip {
+					t.Fatalf("wildcard fallback = %v, want skip", kind)
 				}
 			}
 		})
@@ -197,14 +193,14 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 				t.Fatal("wide contiguous substitution row was not admitted")
 			}
 			rt := contentContractSchema(build, reads)
-			transition, status := rt.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{known: true, name: elements[16].Name}}, &ContentScratch{})
-			kind, member := transition.Match()
+			st := ContentState{model: 0, present: true}
+			kind, member := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: elements[16].Name}}, &ContentScratch{})
 			if exclusion == "none" {
-				if status != contentTransitionMatched || kind != ContentMatchDeclared || member != 16 {
-					t.Fatalf("substitution = %v/%v/%v, want actual member 16", status, kind, member)
+				if kind != ContentMatchDeclared || member != 16 {
+					t.Fatalf("substitution = %v/%v, want actual member 16", kind, member)
 				}
-			} else if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
-				t.Fatalf("excluded substitution = %v/%v/%v", status, kind, member)
+			} else if kind != ContentMatchNone || member != NoElement {
+				t.Fatalf("excluded substitution = %v/%v, want no match", kind, member)
 			}
 		})
 	}
@@ -212,7 +208,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 
 func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	t.Parallel()
-	published, err := compileSources(Options{}, []source.Source{source.Bytes("choice-sixteen.xsd", []byte(publishedWidthSixteenSchema))})
+	published, err := Compile(Options{}, []source.Source{source.Bytes("choice-sixteen.xsd", []byte(publishedWidthSixteenSchema))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,11 +230,10 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 		if !known {
 			t.Fatalf("missing child QName n%d", i)
 		}
-		transition, status := published.NextContent(st, ContentInput{Name: RuntimeName{known: true, name: name}}, &scratch)
-		kind, element := transition.Match()
+		kind, element := published.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: name}}, &scratch)
 		actualName, declared := published.program.Elements.name(element)
-		if status != contentTransitionMatched || kind != ContentMatchDeclared || !declared || actualName != name || !transition.Commit(&st, &scratch) {
-			t.Fatalf("public child n%d did not select and commit its declaration", i)
+		if kind != ContentMatchDeclared || !declared || actualName != name {
+			t.Fatalf("public child n%d did not select its declaration", i)
 		}
 	}
 	if published.CompleteContent(st, &scratch) != ContentCompletionComplete {
@@ -267,17 +262,16 @@ func TestPublishedMapIndexPreservesWildcardOrder(t *testing.T) {
 				}
 				build := contentContractBuildFor(names, model)
 				rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
-				transition, status := rt.NextContent(st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
-				kind, element := transition.Match()
-				if status != contentTransitionMatched || (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {
-					t.Fatalf("ordered fallback = %v/%v/%v", status, kind, element)
+				kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}, &ContentScratch{})
+				if (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {
+					t.Fatalf("ordered fallback = %v/%v", kind, element)
 				}
-				transition, status = rt.NextContent(st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
-				kind, _ = transition.Match()
-				if status != contentTransitionMatched || kind != ContentMatchSkip {
-					t.Fatalf("unknown-name fallback = %v/%v, want wildcard skip", status, kind)
+				st = ContentState{model: 0, present: true}
+				kind, _ = rt.NextContent(&st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
+				if kind != ContentMatchSkip {
+					t.Fatalf("unknown-name fallback = %v, want wildcard skip", kind)
 				}
 			})
 		}
@@ -364,7 +358,7 @@ func TestDenseDFAWideMapScanIsOrderIndependent(t *testing.T) {
 		index := make(map[QName]uint32, 16)
 		for i := range uint32(16) {
 			pos := (i + rotation) % 16
-			index[QName{Namespace: namespaceID(pos % 2), Local: localNameID(pos + 1)}] = pos
+			index[QName{namespace: namespaceID(pos % 2), local: localNameID(pos + 1)}] = pos
 		}
 		reads[0].Rows[0].index.nameToEdge = index
 		budget := denseIndexBudget{bytes: 72, work: 90}
@@ -382,7 +376,7 @@ func TestDenseDFAConversionOwnsOneRepresentation(t *testing.T) {
 			t.Parallel()
 			names := contentContractNames(16)
 			if mixed {
-				names[15].Namespace = 1
+				names[15].namespace = 1
 			}
 			build := contentContractBuild(t, names)
 			reads := testPublishedReads(build.CompiledContent.Models...)
@@ -396,11 +390,11 @@ func TestDenseDFAConversionOwnsOneRepresentation(t *testing.T) {
 				t.Fatal("dense conversion retained a competing map")
 			}
 			rt := contentContractSchema(build, reads)
-			build.Elements[15].Name = QName{Local: 99}
-			transition, status := rt.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{known: true, name: names[15]}}, &ContentScratch{})
-			kind, element := transition.Match()
-			if status != contentTransitionMatched || kind != ContentMatchDeclared || element != 15 {
-				t.Fatalf("source alias changed publication = %v/%v/%v", status, kind, element)
+			build.Elements[15].Name = QName{local: 99}
+			st := ContentState{model: 0, present: true}
+			kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: names[15]}}, &ContentScratch{})
+			if kind != ContentMatchDeclared || element != 15 {
+				t.Fatalf("source alias changed publication = %v/%v", kind, element)
 			}
 		})
 	}
@@ -422,7 +416,7 @@ func TestIdentityXPathNamesDoNotChangeWhichContentModelRowsAreDense(t *testing.T
 			`</xs:choice></xs:complexType>` + identity + `</xs:element></xs:schema>`
 	}
 	denseRows := func(text string) int {
-		rt, err := compileSources(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
+		rt, err := Compile(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}
@@ -468,7 +462,7 @@ func TestIdentityConstraintNamesDoNotChangeWhichContentModelRowsAreDense(t *test
 			`<xs:element name="root" type="B">` + identity + `</xs:element></xs:schema>`
 	}
 	denseRows := func(text string) int {
-		rt, err := compileSources(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
+		rt, err := Compile(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
 		}

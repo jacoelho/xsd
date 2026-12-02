@@ -6,27 +6,44 @@ Use the smallest evidence surface that proves the changed contract:
 
 | Question | Primary evidence | Wider guard |
 | --- | --- | --- |
-| One package-owned rule or representation | Co-located package test, fuzz target, or benchmark | Callers of that package interface |
-| Public compile, validation, source, session, or diagnostic behavior | Root external-package tests and `external_api_smoke_test.go` | Full corpus and API-shape tests |
+| One package-owned rule or representation, including compile and validation diagnostics, option budgets, custom readers and session reuse | Co-located package test, fuzz target, or benchmark: `internal/schema` for compilation and sources, `internal/validate` for instance validation | Callers of that package interface |
+| A sequencing protocol inside document validation: the identity value target, the error limit, session reuse | The seeds of `FuzzValidateNeverPanics` in `internal/validate`, which fail on a result that is not made of located, non-internal diagnostics | `make fuzz-smoke` |
+| What the facade adds: nil handling, the explicit-source requirement, `Open`, `Bytes` copying, resolver adaptation, `Session` and `Engine` ownership and copy rules, the public classifiers | Root external-package tests, including `external_api_smoke_test.go`, and root benchmarks for the cost of an ownership choice | API-shape tests |
 | Harness-expressible XSD/XML conformance | Project-owned corpus cases, each minimal, covering every edge case | Full `TestHarness` and unsupported allowlist checks |
-| Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go`, `schema_build_boundary_test.go`, or `stream_boundary_test.go` | `go test ./...` |
-| Large streaming time or peak memory | Focused package benchmark first | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
+| Package direction, public/internal seam, state ownership, or borrowed lifetime | `phase_*`, `root_public_shape_test.go` or `stream_boundary_test.go`; for the state of a published schema, `schema_private_state_external_test.go` in `internal/schema` | `go test ./...` |
+| Large streaming time or peak memory | Focused package benchmark first, then the whole-document benchmarks of `large_benchmark_test.go` and `payments_benchmark_test.go` ([commit comparisons](../docs/BENCHMARKS.md#commit-comparisons)) | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
 | WASM, worker, page, or local-server lifecycle | Owning `cmd/wasmxsd`, `web/js`, or `cmd/xsdweb` tests | Browser integration for browser routes |
 
-Behavior tests belong at the owning module's interface. Add a white-box test
+Behavior tests belong at the owning module's interface. A test in the root
+package targets the facade itself; every other test is a corpus case when the
+harness can express it, or lives in the package whose behavior it tests.
+A benchmark follows the same rule: it stays at root only when it measures the
+facade, and otherwise lives in the package it measures.
+`TestRootTestFilesTargetTheFacade` rejects a test, example, fuzz target or
+benchmark in a root file that is not a listed facade file.
+
+This directory holds the three classes of test file that ARCHITECTURE.md
+(Tests And Enforcement) defines. It is the third home of a benchmark,
+for the large-document workloads of the cross-validator comparison and the
+commit comparisons, in `large_benchmark_test.go` and
+`payments_benchmark_test.go` only. A guard or test of one package lives in
+that package: the source guards and compile-work tests of `internal/schema`
+are `*_external_test.go` files there. `TestTestsFilesHaveAListedClass` fails
+a file here that declares a test, example, fuzz target or benchmark until
+`root_public_shape_test.go` lists it with its class, and fails a benchmark
+outside the two benchmark files. Add a white-box test
 only when a private corruption or lifetime state cannot be exercised through
 that interface. A regression fixture should isolate one semantic rule and name
 the violated contract, not preserve incidental control flow.
 
 ## Files
 
-- `manifest/`: the hand-written inventory, the source of truth for cases, expected results and paths. `manifest/index.json` holds the header and the explicit, ordered shard list; `internal/corpus` concatenates the shards in that order and rejects a case filed in a shard other than the one `corpus.ShardName` assigns by upstream test set or project area.
+- `manifest/`: the hand-written inventory, the source of truth for cases, expected results and paths. `manifest/index.json` holds the header and the explicit, ordered shard list; `internal/corpus` concatenates the shards in that order and rejects a case filed in a shard other than the one its upstream test set or project area assigns.
 - `oracles/`: the measured cross-validator observations, written only by `make oracle-measure` and never edited by hand. Each project shard has one observation file of sorted rows, the measured W3C cases share `oracles/w3c.tsv`, and `oracles/profile.json` records the provider versions, the digest of the oracle image inputs under `tools/oracles` and the date of the measurement. A partial measurement keeps the profile and must match it.
 - `unsupported.txt`: sorted allowlist of unsupported-feature skips.
 - `harness_test.go`: Go test runner for this corpus.
 - `harness_manifest_test.go`: verifies the manifest closure: every referenced file exists and every corpus file is referenced.
 - `oracle_observations_test.go`: verifies the oracle rules of the [Corpus Contract](#corpus-contract) against the observations.
-- `internal/compilework/`: the command that `content_model_compile_work_test.go`, `attribute_derivation_work_test.go` and `shared_attribute_group_work_test.go` build with coverage counters to count the statements and charged steps of one compilation, compiled or rejected.
 - `oracle-backlog.txt`: sorted, unique IDs of measured cases with a provider difference that no record owns yet.
 - `corpus/`: all schema, XML, and auxiliary files referenced by the manifest.
 - `corpus/w3c`: copied W3C files with original relative layout preserved.
@@ -104,8 +121,8 @@ independent Python xmlschema result.
    source set must report the limitation rather than silently rewriting inputs
    or omitting roots.
 2. Run all four with [`tools/oracles/run.sh`](../tools/oracles/run.sh)
-   (`--help` documents its arguments; `make oracles` prebuilds the pinned
-   image). Pass every `schema.documents` root in manifest order and a `--root`
+   (`--help` documents its arguments; it builds the pinned image before the
+   run). Pass every `schema.documents` root in manifest order and a `--root`
    covering the dependency closure, then record the provider versions it
    reports with the results. The image runs without network on a read-only
    mount of the root. The Xerces-J, .NET and xmlschema adapters report
@@ -137,8 +154,11 @@ independent Python xmlschema result.
    for every added or changed measured case (without `ORACLE_CASES` it
    re-measures every measured case), record each difference and derive
    expectations as the [Corpus Contract](#corpus-contract) defines.
-   The measurement cache key covers every file under the directory that
-   `oracle-measure` passes to `run.sh` as `--root`, not only the declared files.
+   For every phase of a case `oracle-measure` passes to `run.sh`, as `--root`,
+   the deepest directory containing every file the case declares: its
+   `schema.documents`, its instance files and its `files` entries. The
+   measurement cache key covers every file under that directory, not only the
+   declared files.
 
 Historical releases and modified provider copies are separate diagnostic
 profiles. Record their selection reason, versions, source changes and hashes;
@@ -169,8 +189,11 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
   `unassessed` means the provider ran but produced no validity outcome, such
   as .NET assessing an undeclared root laxly; `blocked` is an execution
   limitation, and an `error` verdict reads as `blocked`. None of the last three
-  is a validity. Rows record observations, never expectations: a measured
-  disagreement never overwrites the project expectation.
+  is a validity. `schema-valid` and `schema-invalid` belong to the schema
+  phase, and `valid`, `invalid` and `unassessed` to an instance phase; a row
+  with a verdict of the other kind of phase does not load. Rows record
+  observations, never expectations: a measured disagreement never overwrites
+  the project expectation.
 - The measured cases are every project case and every W3C case with a phase
   whose `oracle.w3c` expectation differs from its effective `expected`: the
   cases where the corpus departs from the upstream result, so the providers'
@@ -255,20 +278,35 @@ then validate each listed instance against that schema. Expected values are
 
 A schema's or instance's optional `errorCode` checks the first structured diagnostic
 returned by the Go runner. Use it for default-option diagnostic precedence,
-including malformed XML after an earlier schema error. Custom readers, option
-budgets, error causes, and reuse of one session belong in public API tests.
+including malformed XML after an earlier schema error. It belongs to a phase
+expected invalid; the inventory does not load with one on a phase expected
+valid. A phase expected invalid that fails with an inconclusive code passes only when
+its `errorCode` declares that code: a limit, a read failure, a missing schema
+source, an option error or session misuse is not evidence of the invalidity the
+phase expects. For validation codes the Go runner reads the set from the
+`xsderrors` catalog, and malformed XML stays evidence of invalidity. The catalog
+gives schema codes no disposition, so the runner lists the schema refusals:
+`schema.limit`, `schema.read` and `schema.no_sources`. A W3C phase whose upstream expectation stands declares
+no inconclusive `errorCode`, since the refusal would stand in for a rejection
+the upstream case already owns; a refusal that replaces the upstream result is
+an `oracle.w3c` correction.
+Custom readers, option
+budgets, error causes, and reuse of one session belong in the tests of the
+package that owns them: `internal/schema` for compilation and `internal/validate`
+for validation.
 
 The Go runner rejects internal diagnostics anywhere in a compilation or
 validation error tree, including wrapped causes and aggregate branches. An
 expected-invalid result, a matching `errorCode` (even `internal.invariant`), or
 an allowlisted unsupported diagnostic cannot make an internal failure pass or
 skip. Other rejection expectations retain their existing meaning, including
-malformed XML and explicit resource-limit cases.
+malformed XML.
 
-Every diagnostic of category schema parse, schema compile or unsupported that a
-schema compilation produces, and every diagnostic of category validation or
-unsupported that an instance run produces while reading a document, carries a
-path and a line; the Go runner fails the case otherwise, with no exemptions.
+Every diagnostic of category `xsderrors.CategorySchema` or
+`xsderrors.CategoryUnsupported` that a schema compilation produces, and every
+diagnostic of category `xsderrors.CategoryValidation` or
+`xsderrors.CategoryUnsupported` that an instance run produces while reading a
+document, carries a path and a line; the Go runner fails the case otherwise, with no exemptions.
 Failures about a whole explicit document (it cannot be opened or read, or
 exceeds a size limit), about the source set, a nil reader and option errors
 have no document position and do not occur in the harness.

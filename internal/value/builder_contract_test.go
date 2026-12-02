@@ -8,28 +8,6 @@ import (
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-func TestBuilderCompleteChargesFacetLiteralEvaluationWork(t *testing.T) {
-	t.Parallel()
-
-	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62,
-		MaxConstructionWork: 1,
-		MaxStorageBytes:     1024,
-	})
-	reservedID, reserveErr := builder.Reserve()
-	if reserveErr != nil {
-		t.Fatalf("Reserve() error = %v", reserveErr)
-	}
-	if err := builder.Complete(reservedID, value.TypeSpec{
-		Base:     value.BuiltinType(value.PrimitiveString),
-		ListItem: value.NoType,
-		Facets: value.FacetSpec{Enumeration: []value.LiteralSpec{
-			{Lexical: "x", Type: value.NoType},
-		}},
-	}); !errors.Is(err, value.ErrLimit) {
-		t.Fatalf("Complete() error = %v, want ErrLimit", err)
-	}
-}
-
 func TestBuilderReserveChargesTypeStorage(t *testing.T) {
 	t.Parallel()
 
@@ -61,10 +39,10 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			atomic := value.TypeSpec{
+			atomic := value.TypeText{
 				Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
 			}
-			if completionErr := builder.Complete(completed, atomic); completionErr != nil {
+			if completionErr := value.CompleteText(builder, completed, atomic); completionErr != nil {
 				t.Fatal(completionErr)
 			}
 			target, err := builder.Reserve()
@@ -84,7 +62,7 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 			case "incomplete":
 				ref = incomplete
 			}
-			spec := value.TypeSpec{Base: value.NoType, ListItem: value.NoType}
+			spec := value.TypeText{Base: value.NoType, ListItem: value.NoType}
 			switch test.variety {
 			case value.Atomic:
 				spec.Base = ref
@@ -93,17 +71,17 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 			case value.Union:
 				spec.Union = []value.TypeID{completed, ref}
 			}
-			if err := builder.Complete(target, spec); !errors.Is(err, value.ErrMetadata) {
+			if err := value.CompleteText(builder, target, spec); !errors.Is(err, value.ErrMetadata) {
 				t.Fatalf("Complete() error = %v, want ErrMetadata before any depth error", err)
 			}
 			if _, available := builder.InputRequirements(target); available {
 				t.Fatal("rejected type became available")
 			}
 			if test.name == "atomic self base" {
-				if err := builder.Complete(target, atomic); err != nil {
+				if err := value.CompleteText(builder, target, atomic); err != nil {
 					t.Fatalf("Complete() retry error = %v", err)
 				}
-				got, err := builder.Validate(target, "x", value.Resolver{}, value.NeedCanonical, nil)
+				got, err := builder.Validate(target, "x", value.Resolver{}, value.NeedCanonical)
 				if err != nil || got.CanonicalText() != "x" {
 					t.Fatalf("Validate() after retry = %q, %v, want x, nil", got.CanonicalText(), err)
 				}
@@ -112,131 +90,26 @@ func TestBuilderCoreReferenceAdmission(t *testing.T) {
 	}
 }
 
-func TestBuilderCoreDepthPrecedesFacetReferenceAdmission(t *testing.T) {
-	t.Parallel()
-	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
-	base, err := builder.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	decimal := atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{})
-	if completionErr := builder.Complete(base, decimal); completionErr != nil {
-		t.Fatal(completionErr)
-	}
-	derived, err := builder.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	decimal.Base = base
-	decimal.Facets.MinInclusive = value.BoundFacet{
-		Present: true, Type: derived + 1, Lexical: "1",
-	}
-	if completionErr := builder.Complete(derived, decimal); !errors.Is(completionErr, value.ErrLimit) {
-		t.Fatalf("Complete = %v; want core depth limit before invalid facet reference", completionErr)
-	}
-	if _, available := builder.TypeView(derived); available {
-		t.Fatal("rejected type exposed metadata")
-	}
-}
-
-func constructionQName(lexical string) (value.ExpandedName, bool) {
-	switch lexical {
-	case "p:x":
-		return value.ExpandedName{Namespace: "urn:construction", Local: "x"}, true
-	case "p:y":
-		return value.ExpandedName{Namespace: "urn:construction", Local: "y"}, true
-	}
-	return value.ExpandedName{}, false
-}
-
-func constructionQNameSpec(resolve value.QNameResolver) value.TypeSpec {
-	return atomicFacetType(value.PrimitiveQName, value.FacetSpec{
-		Enumeration: []value.LiteralSpec{{Type: value.NoType, Lexical: "p:x", Resolver: value.Resolver{QName: resolve}}},
-	})
-}
-
-func requireConstructionEnumeration(t *testing.T, builder *value.Builder, id value.TypeID) {
-	t.Helper()
-	program, err := sealAll(builder)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolver := value.Resolver{QName: constructionQName}
-	if _, validationErr := program.Validate(id, "p:x", resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); validationErr != nil {
-		t.Fatalf("Validate(p:x) = %v", validationErr)
-	}
-	_, err = program.Validate(id, "p:y", resolver, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-	if !errors.Is(err, value.ErrFacet) {
-		t.Fatalf("Validate(p:y) = %v; want enumeration rejection", err)
-	}
-}
-
-func requireActiveCompletionSealFailure(t *testing.T, builder *value.Builder) {
-	t.Helper()
-	program, err := sealAll(builder)
-	if program != nil || !errors.Is(err, value.ErrMetadata) {
-		t.Fatalf("SealKeeping during Complete = %v, %v; want nil, metadata error", program, err)
-	}
-}
-
-func TestBuilderCallbackCannotSealBeforeCompletion(t *testing.T) {
+func TestBuilderFailedCompleteExposesNoMetadataAndMayBeRetried(t *testing.T) {
 	t.Parallel()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	observed := false
-	spec := constructionQNameSpec(func(string) (value.ExpandedName, bool) {
-		observed = true
-		requireActiveCompletionSealFailure(t, builder)
-		return value.ExpandedName{}, false
-	})
-	err = builder.Complete(id, spec)
-	if err == nil || err.Error() != `enumeration "p:x": unresolved QName` || !observed {
-		t.Fatalf("Complete = %v, callback observed = %t", err, observed)
-	}
-	if _, available := builder.TypeView(id); available {
-		t.Fatal("failed completion exposed metadata")
-	}
-	spec = constructionQNameSpec(func(lexical string) (value.ExpandedName, bool) {
-		requireActiveCompletionSealFailure(t, builder)
-		return constructionQName(lexical)
-	})
-	if completionErr := builder.Complete(id, spec); completionErr != nil {
-		t.Fatal(completionErr)
-	}
-	requireConstructionEnumeration(t, builder, id)
-}
-
-func TestBuilderMetadataProvisionalFailureAndRetryContract(t *testing.T) {
-	t.Parallel()
-	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	id, err := builder.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	observed := false
-	resolver := value.Resolver{QName: func(string) (value.ExpandedName, bool) {
-		observed = true
-		view, available := builder.TypeView(id)
-		if !available || view.Variety != value.Atomic || view.Primitive != value.PrimitiveQName {
-			t.Fatalf("callback TypeView() = %#v, %t, want atomic QName", view, available)
-		}
-		if _, available := builder.InputRequirements(id); !available {
-			t.Fatal("callback cannot query provisional input requirements")
-		}
-		return value.ExpandedName{}, false
+	resolved := value.Resolver{QName: func(string) (value.ExpandedName, bool) {
+		return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
 	}}
-	spec := atomicFacetType(value.PrimitiveQName, value.FacetSpec{
-		Enumeration: []value.LiteralSpec{{Type: value.NoType, Lexical: "p:item", Resolver: resolver}},
-	})
-	err = builder.Complete(id, spec)
-	if err == nil || err.Error() != `enumeration "p:item": unresolved QName` {
-		t.Fatalf("Complete() = %v, want enumeration QName resolution failure", err)
+	item, err := builder.AdmitEnumeration(value.BuiltinType(value.PrimitiveQName), "p:item", resolved)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !observed {
-		t.Fatal("resolver never observed the provisional type")
+	spec := value.TypeSpec{
+		Base: value.BuiltinType(value.PrimitiveQName), ListItem: value.NoType,
+		Facets: value.FacetSpec{Enumeration: []value.EnumerationLiteral{item}, Fixed: value.FacetEnumeration},
+	}
+	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrFacet) {
+		t.Fatalf("Complete() with a fixed enumeration = %v, want ErrFacet", err)
 	}
 	if got, available := builder.InputRequirements(id); available || got != (value.InputRequirements{}) {
 		t.Fatalf("failed InputRequirements() = %#v, %t, want zero, false", got, available)
@@ -244,10 +117,7 @@ func TestBuilderMetadataProvisionalFailureAndRetryContract(t *testing.T) {
 	if got, available := builder.TypeView(id); available || !reflect.DeepEqual(got, value.TypeView{}) {
 		t.Fatalf("failed TypeView() = %#v, %t, want zero, false", got, available)
 	}
-	resolved := value.Resolver{QName: func(string) (value.ExpandedName, bool) {
-		return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
-	}}
-	spec.Facets.Enumeration[0].Resolver = resolved
+	spec.Facets.Fixed = 0
 	if completionErr := builder.Complete(id, spec); completionErr != nil {
 		t.Fatalf("Complete() retry = %v", completionErr)
 	}
@@ -257,11 +127,30 @@ func TestBuilderMetadataProvisionalFailureAndRetryContract(t *testing.T) {
 	if got, available := builder.TypeView(id); !available || !got.HasEnumeration {
 		t.Fatalf("retried TypeView() = %#v, %t, want enumeration", got, available)
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := program.Validate(id, "p:item", resolved, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := program.Validate(id, "p:item", resolved, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); err != nil {
 		t.Fatalf("sealed retried QName validation = %v", err)
+	}
+}
+
+func TestBuilderCompleteRejectsANilPatternBeforeChargingStorage(t *testing.T) {
+	t.Parallel()
+	// docs/RESOURCE_LIMITS.md: a type slot is 512 bytes, so the builder has no
+	// storage left for a pattern group after Reserve.
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 512})
+	id, err := builder.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := value.BuiltinType(value.PrimitiveString)
+	spec := value.TypeSpec{Base: text, ListItem: value.NoType, Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{nil}}}}
+	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrMetadata) || errors.Is(err, value.ErrLimit) {
+		t.Fatalf("Complete() with a nil pattern = %v, want ErrMetadata and no limit failure", err)
+	}
+	if err = builder.Complete(id, value.TypeSpec{Base: text, ListItem: value.NoType}); err != nil {
+		t.Fatalf("Complete() without facets after the rejection = %v, want nil", err)
 	}
 }

@@ -48,7 +48,7 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 		t.Fatal("built-in atomic definition unavailable")
 	}
 	assertUses(atomic)
-	if err := builder.Complete(reserved, value.TypeSpec{
+	if err := value.CompleteText(builder, reserved, value.TypeText{
 		Base: value.NoType, ListItem: anySimple,
 	}); err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	}
 	assertUses(list, anySimple)
 	members := []value.TypeID{boolean, anySimple, boolean}
-	unionID := completeConstructorType(t, builder, value.TypeSpec{
+	unionID := completeConstructorType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: value.NoType, Union: members,
 	})
 	union, ok := builder.ConstructorUses(unionID)
@@ -69,9 +69,9 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	members[0] = anySimple
 	assertUses(union, boolean, anySimple, boolean)
 	for range 256 {
-		completeConstructorType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetSpec{}))
+		completeConstructorType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetText{}))
 	}
-	if _, err := sealAll(builder); err != nil {
+	if _, err := value.SealAll(builder); err != nil {
 		t.Fatal(err)
 	}
 	assertUses(list, anySimple)
@@ -83,51 +83,13 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	}
 }
 
-func TestConstructorUsesExcludesProvisionalCompletion(t *testing.T) {
-	t.Parallel()
-	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	id, err := builder.Reserve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	observed := false
-	resolver := value.Resolver{QName: func(string) (value.ExpandedName, bool) {
-		observed = true
-		if _, ok := builder.TypeView(id); !ok {
-			t.Fatal("provisional TypeView unavailable")
-		}
-		if _, ok := builder.ConstructorUses(id); ok {
-			t.Fatal("provisional definition exposed constructor uses")
-		}
-		return value.ExpandedName{}, false
-	}}
-	spec := atomicFacetType(value.PrimitiveQName, value.FacetSpec{
-		Enumeration: []value.LiteralSpec{{Type: value.NoType, Lexical: "p:item", Resolver: resolver}},
-	})
-	if err := builder.Complete(id, spec); err == nil || !observed {
-		t.Fatalf("Complete() = %v, resolver called = %t; want observed failure", err, observed)
-	}
-	if _, ok := builder.ConstructorUses(id); ok {
-		t.Fatal("failed completion exposed constructor uses")
-	}
-	spec.Facets.Enumeration[0].Resolver = value.Resolver{QName: func(string) (value.ExpandedName, bool) {
-		return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
-	}}
-	if err := builder.Complete(id, spec); err != nil {
-		t.Fatal(err)
-	}
-	if view, ok := builder.ConstructorUses(id); !ok || view.Len() != 0 {
-		t.Fatalf("committed atomic constructor uses = %#v, %t; want empty, true", view, ok)
-	}
-}
-
-func completeConstructorType(t *testing.T, builder *value.Builder, spec value.TypeSpec) value.TypeID {
+func completeConstructorType(t *testing.T, builder *value.Builder, spec value.TypeText) value.TypeID {
 	t.Helper()
 	id, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(id, spec); err != nil {
+	if err := value.CompleteText(builder, id, spec); err != nil {
 		t.Fatal(err)
 	}
 	return id

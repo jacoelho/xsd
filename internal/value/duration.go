@@ -1,7 +1,6 @@
 package value
 
 import (
-	"errors"
 	"strings"
 )
 
@@ -53,7 +52,7 @@ func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 		i++
 	}
 	if i >= len(raw) || raw[i] != 'P' {
-		return durationValue{}, errors.New(msgInvalidDuration)
+		return durationValue{}, errInvalidDuration
 	}
 	i++
 	var state durationParser
@@ -64,7 +63,7 @@ func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 	for i < len(raw) {
 		if raw[i] == 'T' {
 			if state.time {
-				return durationValue{}, errors.New(msgInvalidDuration)
+				return durationValue{}, errInvalidDuration
 			}
 			state.time, state.stage = true, 3
 			i++
@@ -77,7 +76,7 @@ func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 			i++
 		}
 		if start == i {
-			return durationValue{}, errors.New(msgInvalidDuration)
+			return durationValue{}, errInvalidDuration
 		}
 		var wholeValue durationInteger
 		if whole.large {
@@ -95,7 +94,7 @@ func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 				i++
 			}
 			if i == fracStart {
-				return durationValue{}, errors.New(msgInvalidDuration)
+				return durationValue{}, errInvalidDuration
 			}
 			end := i
 			for end > fracStart && raw[end-1] == '0' {
@@ -104,13 +103,13 @@ func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 			frac = string(raw[fracStart:end])
 		}
 		if i == len(raw) {
-			return durationValue{}, errors.New(msgInvalidDuration)
+			return durationValue{}, errInvalidDuration
 		}
 		designator := raw[i]
 		i++
 		stage, factor := state.unit(designator)
 		if stage <= state.stage || hasFrac && designator != 'S' {
-			return durationValue{}, errors.New(msgInvalidDuration)
+			return durationValue{}, errInvalidDuration
 		}
 		if stage < 3 {
 			addDurationUnit(&state.months, wholeValue, factor)
@@ -123,7 +122,7 @@ func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 		}
 	}
 	if !state.seen || state.time && state.stage == 3 {
-		return durationValue{}, errors.New(msgInvalidDuration)
+		return durationValue{}, errInvalidDuration
 	}
 	months, seconds := state.months, state.seconds
 	if negative {

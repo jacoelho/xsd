@@ -4,97 +4,89 @@ import (
 	"encoding/xml"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
-	xsdValue "github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/vocab"
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-type xsiIdentityKey struct {
-	key       string
-	name      xsdSchema.QName
-	textBytes int
-	present   bool
-}
-
-// xsiAttributeIdentityKey returns the identity-field key of an XSI attribute:
-// the key of its value in the simple type the schema declares for it. A name
-// the schema does not declare has no key. For xsi:type that type is QName, so
-// a bound QName naming an unknown or non-derived type is still an identity
-// value; semantic xsi:type diagnostics belong to start assessment.
-func xsiAttributeIdentityKey(ctx startContext, rt *xsdSchema.Schema, name xml.Name, lexical string, resolve xsdValue.QNameResolver, eval xsdValue.EvaluationLimits) (xsiIdentityKey, error) {
-	q, known := rt.ResolveName(name.Space, name.Local).QName()
-	if !known {
-		return xsiIdentityKey{}, nil
-	}
-	typ, declared, err := xsiAttributeType(rt, q)
-	if err != nil || !declared {
-		return xsiIdentityKey{}, err
-	}
-	evaluation := xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: xsdValue.Resolver{QName: resolve}, needs: xsdValue.NeedIdentity, eval: eval}
-	v, err := evaluation.value(typ, lexical)
+// identityKey returns the verdict on the attribute's value lexical with its
+// identity-field key: its key in the simple type the schema declares for the
+// attribute. For xsi:type that type is QName, so a bound QName naming an
+// unknown or non-derived type is still an identity value. A value that is not
+// valid has no diagnostic here: XSI validity diagnostics belong to start
+// assessment.
+func (e *xsiEvaluation) identityKey(lexical string) (xsiValue, error) {
+	typ, err := e.declaredType()
 	if err != nil {
-		return xsiIdentityKey{}, err
+		return xsiValue{}, err
 	}
-	return xsiIdentityKey{name: q, key: v.key, textBytes: v.textBytes, present: true}, nil
+	return e.value(typ, lexical, value.NeedIdentity)
 }
 
-// xsiAttributeType returns the simple type of the global attribute
-// declaration the schema holds for an XSI attribute name.
-func xsiAttributeType(rt *xsdSchema.Schema, name xsdSchema.QName) (typ xsdSchema.SimpleTypeID, declared bool, err error) {
-	id, present, valid := rt.GlobalAttribute(name)
+// declaredType returns the simple type of the global attribute declaration
+// the schema holds for the attribute. Every published schema declares the XSI
+// attributes, so a missing declaration is reported as an internal invariant.
+func (e *xsiEvaluation) declaredType() (schema.SimpleTypeID, error) {
+	name, known := e.rt.ResolveName(e.name.Space, e.name.Local).QName()
+	if !known {
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute name is missing", nil)
+	}
+	id, present, valid := e.rt.GlobalAttribute(name)
 	if !valid {
-		return xsdSchema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is invalid", nil)
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute declaration is invalid", nil)
 	}
 	if !present {
-		return xsdSchema.NoSimpleType, false, nil
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute is not declared", nil)
 	}
-	decl, ok := rt.AttributeDecl(id)
+	decl, ok := e.rt.AttributeDecl(id)
 	if !ok {
-		return xsdSchema.NoSimpleType, false, xsderrors.InternalInvariant("XSI attribute declaration is missing", nil)
+		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute declaration is missing", nil)
 	}
-	return decl.TypeID(), true, nil
+	return decl.TypeID(), nil
 }
 
-// xsiEvaluation evaluates one XSI attribute value against its declared type.
-// It is the only evaluator of XSI attribute values after start assessment:
-// the schema-location hint check and identity capture both read its verdict.
+// xsiEvaluation evaluates the value of the XSI attribute name, at ctx, against
+// its declared type. It is the only evaluator of XSI attribute values after
+// start assessment: the schema-location hint check and identity capture both
+// read its verdict.
 type xsiEvaluation struct {
-	rt       *xsdSchema.Schema
-	scratch  *xsdValue.Scratch
-	resolver xsdValue.Resolver
+	rt       *schema.Schema
+	scratch  *value.Scratch
+	resolver value.Resolver
 	name     xml.Name
-	eval     xsdValue.EvaluationLimits
+	eval     value.EvaluationLimits
 	ctx      startContext
-	needs    xsdValue.Needs
 }
 
-// xsiValue is the identity of an evaluated XSI attribute value. It is empty
-// unless the evaluation asked for identity.
+// xsiValue is the verdict on an evaluated XSI attribute value. A value that
+// is not valid names its first item that is not; a valid one carries its
+// identity when the evaluation asked for it.
 type xsiValue struct {
-	key       string
-	textBytes int
+	invalidItem string
+	key         string
+	textBytes   int
+	invalid     bool
 }
 
-// value evaluates lexical in typ. Each item of a list type is a separate
-// evaluation with its own work budget, and the failure of one names that
-// item: no limit counts hint items, and MaxInstanceTokenBytes bounds the
-// attribute.
-func (e *xsiEvaluation) value(typ xsdSchema.SimpleTypeID, lexical string) (xsiValue, error) {
+// value evaluates lexical in typ and returns an error only for a failure
+// that ends the document. Each item of a list type is a separate evaluation
+// with its own work budget: no limit counts hint items, and
+// MaxInstanceTokenBytes bounds the attribute.
+func (e *xsiEvaluation) value(typ schema.SimpleTypeID, lexical string, needs value.Needs) (xsiValue, error) {
 	item, isList := e.rt.ValueProgram().ListItem(typ)
 	if !isList {
-		return e.atom(typ, lexical)
+		return e.atom(typ, lexical, needs)
 	}
 	var (
 		keys      []string
 		textBytes int
 	)
 	for field := range lex.XMLFieldsSeq(lexical) {
-		v, err := e.atom(item, field)
-		if err != nil {
-			return xsiValue{}, err
+		v, err := e.atom(item, field, needs)
+		if err != nil || v.invalid {
+			return v, err
 		}
-		if e.needs&xsdValue.NeedIdentity == 0 {
+		if !needs.Has(value.NeedIdentity) {
 			continue
 		}
 		if len(keys) != 0 {
@@ -103,35 +95,25 @@ func (e *xsiEvaluation) value(typ xsdSchema.SimpleTypeID, lexical string) (xsiVa
 		textBytes += v.textBytes
 		keys = append(keys, v.key)
 	}
-	if e.needs&xsdValue.NeedIdentity == 0 {
+	if !needs.Has(value.NeedIdentity) {
 		return xsiValue{}, nil
 	}
-	return xsiValue{key: xsdValue.ListIdentityKey(keys), textBytes: textBytes}, nil
+	return xsiValue{key: value.ListIdentityKey(keys), textBytes: textBytes}, nil
 }
 
-func (e *xsiEvaluation) atom(typ xsdSchema.SimpleTypeID, lexical string) (xsiValue, error) {
-	v, err := e.rt.ValueProgram().Validate(typ, lexical, e.resolver, e.needs, e.eval, e.scratch)
+func (e *xsiEvaluation) atom(typ schema.SimpleTypeID, lexical string, needs value.Needs) (xsiValue, error) {
+	v, err := e.rt.ValueProgram().Validate(typ, lexical, e.resolver, needs, e.eval, e.scratch)
 	if err != nil {
-		return xsiValue{}, e.failure(lexical, err)
+		if terminalErr := terminalValueError(e.ctx, err, e.eval); terminalErr != nil {
+			return xsiValue{}, terminalErr
+		}
+		return xsiValue{invalidItem: lexical, invalid: true}, nil
 	}
-	if e.needs&xsdValue.NeedIdentity == 0 {
+	if !needs.Has(value.NeedIdentity) {
 		return xsiValue{}, nil
 	}
 	if !v.HasIdentity() {
 		return xsiValue{}, xsderrors.InternalInvariant("XSI attribute value has no identity", nil)
 	}
 	return xsiValue{key: v.IdentityKey(), textBytes: v.IdentityTextBytes()}, nil
-}
-
-func (e *xsiEvaluation) failure(lexical string, err error) error {
-	switch e.name.Local {
-	case vocab.XSIAttrNil:
-		return simpleValueError(e.ctx, xsderrors.CodeValidationAttribute, msgInvalidXSINil, err, e.eval)
-	case vocab.XSIAttrType:
-		return simpleValueError(e.ctx, xsderrors.CodeValidationAttribute, msgInvalidXSIType, err, e.eval)
-	}
-	if terminalErr := terminalValueError(e.ctx, err, e.eval); terminalErr != nil {
-		return terminalErr
-	}
-	return validation(e.ctx, xsderrors.CodeValidationAttribute, invalidURIMessage("xsi:"+e.name.Local, lex.TrimXMLWhitespaceString(lexical)))
 }

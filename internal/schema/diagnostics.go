@@ -41,17 +41,14 @@ func newDiagnosticNames(build *schemaBuild) diagnosticNames {
 }
 
 func (rt *Schema) diagnosticName(name QName) (ExpandedName, bool) {
-	if !validRuntimeID(uint32(name.Local), len(rt.program.DiagnosticNames.locals)) || !validRuntimeID(uint32(name.Namespace), len(rt.program.Names.namespaces)) {
+	if !validRuntimeID(uint32(name.local), len(rt.program.DiagnosticNames.locals)) || !validRuntimeID(uint32(name.namespace), len(rt.program.Names.namespaces)) {
 		return ExpandedName{}, false
 	}
-	return ExpandedName{Namespace: rt.program.Names.Namespace(name.Namespace), Local: rt.program.DiagnosticNames.locals[name.Local]}, true
+	return ExpandedName{Namespace: rt.program.Names.Namespace(name.namespace), Local: rt.program.DiagnosticNames.locals[name.local]}, true
 }
 
 // DiagnosticElementName returns the expanded declaration name on failure.
 func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, bool) {
-	if rt == nil {
-		return ExpandedName{}, false
-	}
 	name, ok := rt.program.Elements.name(id)
 	if !ok {
 		return ExpandedName{}, false
@@ -61,7 +58,7 @@ func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, bool) {
 
 // DiagnosticIdentityName returns the expanded declaration name on failure.
 func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName, bool) {
-	if rt == nil || !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
+	if !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
 		return ExpandedName{}, false
 	}
 	return rt.diagnosticName(rt.program.DiagnosticNames.identities[id])
@@ -70,16 +67,13 @@ func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName,
 // DiagnosticTypeName returns a global type's expanded name. A non-global type,
 // anonymous or intrinsic, has no diagnostic name.
 func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
-	if rt == nil {
-		return ExpandedName{}, false
-	}
-	if simple, ok := id.Simple(); ok {
+	if simple, ok := id.simpleID(); ok {
 		if !validSimpleTypeID(simple, len(rt.program.DiagnosticNames.simpleTypes)) {
 			return ExpandedName{}, false
 		}
 		return rt.diagnosticName(rt.program.DiagnosticNames.simpleTypes[simple])
 	}
-	if complexID, ok := id.Complex(); ok {
+	if complexID, ok := id.complexID(); ok {
 		if !validComplexTypeID(complexID, len(rt.program.DiagnosticNames.complexTypes)) {
 			return ExpandedName{}, false
 		}
@@ -89,14 +83,15 @@ func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
 }
 
 // ContentExpectation is one currently admissible particle's diagnostic facts.
-// Namespace slices are bounded, owned copies and may be changed by the caller.
 type ContentExpectation struct {
 	Name              ExpandedName
-	ExcludedNamespace string
-	Namespaces        []string
-	WildcardMode      wildcardMode
-	IsWildcard        bool
-	MoreNamespaces    bool
+	excludedNamespace string
+	// namespaces is shared with the published schema: nothing writes it
+	// after wildcardExpectation builds it.
+	namespaces     []string
+	wildcardMode   wildcardMode
+	IsWildcard     bool
+	moreNamespaces bool
 }
 
 // ContentExpectations is a bounded error-only projection of the authoritative
@@ -132,8 +127,7 @@ type contentExpectationProjection struct {
 }
 
 // contentExpectationRanking keeps the first distinct alternatives of one kind
-// in diagnostic order, enough to fill every displayed slot. Their namespace
-// slices borrow published wildcard state until result copies them.
+// in diagnostic order, enough to fill every displayed slot.
 type contentExpectationRanking struct {
 	values  [diagnostictext.MaxAlternatives]ContentExpectation
 	count   int
@@ -181,7 +175,6 @@ func (p *contentExpectationProjection) result() ContentExpectations {
 		More: p.more || p.wildcards.dropped || p.elements.dropped || wildcards < p.wildcards.count || elements < p.elements.count,
 	}
 	for _, item := range p.wildcards.values[:wildcards] {
-		item.Namespaces = slices.Clone(item.Namespaces)
 		out.values[out.count] = item
 		out.count++
 	}
@@ -192,12 +185,12 @@ func (p *contentExpectationProjection) result() ContentExpectations {
 	return out
 }
 
-// contentExpectationPurpose selects the failure being explained.
-type contentExpectationPurpose uint8
+// ContentExpectationPurpose selects the failure being explained.
+type ContentExpectationPurpose uint8
 
 const (
 	// ExpectedNextChild explains an unexpected child at the current state.
-	ExpectedNextChild contentExpectationPurpose = iota
+	ExpectedNextChild ContentExpectationPurpose = iota
 	// MissingRequiredContent explains why the current content cannot end.
 	MissingRequiredContent
 )
@@ -207,8 +200,8 @@ const (
 // incomplete content. DFA alternatives retain their existing occurrence guards.
 // At most 256 edges, all terms, and raw substitution entries are inspected.
 // valid distinguishes invalid metadata from a valid state with no alternatives.
-func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose contentExpectationPurpose) (result ContentExpectations, valid bool) {
-	if !state.HasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
+func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (result ContentExpectations, valid bool) {
+	if !state.hasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
 		return result, false
 	}
 	if purpose != ExpectedNextChild && purpose != MissingRequiredContent {
@@ -220,7 +213,7 @@ func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, p
 	case compiledModelEmpty:
 		return result, true
 	case compiledModelAny:
-		projection.add(ContentExpectation{IsWildcard: true, WildcardMode: wildcardAny})
+		projection.add(ContentExpectation{IsWildcard: true, wildcardMode: wildcardAny})
 		return projection.result(), true
 	case compiledModelAll:
 		valid = projection.allContent(model, scratch, purpose)
@@ -235,7 +228,7 @@ func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, p
 	return projection.result(), true
 }
 
-func (p *contentExpectationProjection) allContent(model *compiledModelRead, scratch *ContentScratch, purpose contentExpectationPurpose) bool {
+func (p *contentExpectationProjection) allContent(model *compiledModelRead, scratch *ContentScratch, purpose ContentExpectationPurpose) bool {
 	for index, term := range model.All {
 		if !p.spend() {
 			return true
@@ -247,8 +240,8 @@ func (p *contentExpectationProjection) allContent(model *compiledModelRead, scra
 	return true
 }
 
-func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index int, scratch *ContentScratch, purpose contentExpectationPurpose) bool {
-	seen, valid := scratch.AllSeen(index)
+func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index int, scratch *ContentScratch, purpose ContentExpectationPurpose) bool {
+	seen, valid := scratch.allSeen(index)
 	if !valid {
 		return false
 	}
@@ -292,8 +285,7 @@ func (p *contentExpectationProjection) spend() bool {
 	return true
 }
 
-// add ranks item among the alternatives of its kind. item.Namespaces may
-// borrow published wildcard state: only displayed alternatives are copied.
+// add ranks item among the alternatives of its kind.
 func (p *contentExpectationProjection) add(item ContentExpectation) {
 	if item.IsWildcard {
 		p.wildcards.insert(item)
@@ -307,10 +299,10 @@ func (p *contentExpectationProjection) add(item ContentExpectation) {
 func compareContentExpectation(a, b ContentExpectation) int {
 	return cmp.Or(
 		compareExpandedName(a.Name, b.Name),
-		cmp.Compare(a.WildcardMode, b.WildcardMode),
-		compareNamespaceURI(a.ExcludedNamespace, b.ExcludedNamespace),
-		slices.CompareFunc(a.Namespaces, b.Namespaces, compareNamespaceURI),
-		compareFalseFirst(a.MoreNamespaces, b.MoreNamespaces),
+		cmp.Compare(a.wildcardMode, b.wildcardMode),
+		compareNamespaceURI(a.excludedNamespace, b.excludedNamespace),
+		slices.CompareFunc(a.namespaces, b.namespaces, compareNamespaceURI),
+		compareFalseFirst(a.moreNamespaces, b.moreNamespaces),
 	)
 }
 
@@ -373,7 +365,7 @@ func (p *contentExpectationProjection) namedElement(name QName) bool {
 // dropped alternatives and the rest of the head is not inspected.
 func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
 	valid := true
-	p.schema.program.Substitutions.forEachEntryByName(id, func(entry substitutionEntry) bool {
+	p.schema.program.Substitutions.forEachEntryByName(id, func(entry rawSubstitutionEntry) bool {
 		if !p.spend() {
 			return false
 		}

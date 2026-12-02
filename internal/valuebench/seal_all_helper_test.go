@@ -1,8 +1,8 @@
 package valuebench
 
-import valuepkg "github.com/jacoelho/xsd/internal/value"
+import "github.com/jacoelho/xsd/internal/value"
 
-func sealAll(b *valuepkg.Builder) (*valuepkg.Program, error) {
+func sealAll(b *value.Builder) (*value.Program, error) {
 	keep := make([]bool, userTypeCount(b))
 	for i := range keep {
 		keep[i] = true
@@ -12,9 +12,9 @@ func sealAll(b *valuepkg.Builder) (*valuepkg.Program, error) {
 
 // userTypeCount counts the completed user types b holds from the first user
 // ID; a reserved slot ends the count, and SealKeeping reports it first.
-func userTypeCount(b *valuepkg.Builder) int {
+func userTypeCount(b *value.Builder) int {
 	n := 0
-	for id := valuepkg.BuiltinTypeCount; ; id++ {
+	for id := value.BuiltinTypeCount; ; id++ {
 		if _, ok := b.TypeView(id); !ok {
 			return n
 		}
@@ -22,11 +22,11 @@ func userTypeCount(b *valuepkg.Builder) int {
 	}
 }
 
-func builtinTypeID(local string) (valuepkg.TypeID, bool) {
-	for id := range valuepkg.BuiltinTypeCount {
-		if name, _ := valuepkg.BuiltinTypeName(id); name == local {
+func builtinTypeID(local string) (value.TypeID, bool) {
+	for id := range value.BuiltinTypeCount {
+		if name, _ := value.BuiltinTypeName(id); name == local {
 			return id, true
 		}
 	}
-	return valuepkg.NoType, false
+	return value.NoType, false
 }

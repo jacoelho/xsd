@@ -54,7 +54,7 @@ func TestPublishReportsCorruptBuildStateAsInternalInvariant(t *testing.T) {
 			name: "complex base outside the type table",
 			corrupt: func(t *testing.T, rt *schemaBuild) {
 				t.Helper()
-				rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Base = complexRef(ComplexTypeID(outsideTable))
+				rt.ComplexTypes[buildDefectComplexType(t, rt, "Derived")].Base = complexRef(complexTypeID(outsideTable))
 			},
 			defect: true,
 		},
@@ -147,19 +147,13 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 			return err
 		}(),
 		"emptiability of an optional particle": func() error {
-			analysis, err := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
-			if err != nil {
-				return err
-			}
-			_, err = analysis.cachedParticleEmptiable(contentParticle{Kind: particleKind(200)})
+			analysis := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
+			_, err := analysis.ParticleEmptiable(contentParticle{Kind: particleKind(200)})
 			return err
 		}(),
 		"emptiability of an optional model": func() error {
-			analysis, err := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
-			if err != nil {
-				return err
-			}
-			_, err = analysis.modelEmptiableValue(contentModelNode{Kind: modelKind(200)})
+			analysis := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
+			_, err := analysis.modelEmptiableValue(contentModelNode{Kind: modelKind(200)})
 			return err
 		}(),
 	} {
@@ -172,7 +166,7 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 
 func TestContentRestrictionLookupsReturnTheWorkFailureWhenTheBudgetIsSpent(t *testing.T) {
 	t.Parallel()
-	limit := xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model work exhausted", nil)
+	limit := xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model work exhausted", nil)
 	v := newContentRestrictionValidator(&schemaBuild{}, func(int) error { return limit }, nil)
 	for name, err := range map[string]error{
 		"content model": func() error { _, err := v.requireContentModel(0); return err }(),
@@ -200,11 +194,11 @@ func TestUntypedFailureBecomesInternalInvariantAndDiagnosticsPassThrough(t *test
 			t.Fatalf("untypedFailure(%v) = %v, want it as the cause", untyped, got)
 		}
 	}
-	limit := fmt.Errorf("located: %w", xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "budget", nil))
+	limit := fmt.Errorf("located: %w", xsderrors.Schema(xsderrors.CodeSchemaLimit, "budget", nil))
 	if got := untypedFailure(limit); !errors.Is(got, limit) {
 		t.Fatalf("diagnostic = %v, want it unchanged", got)
 	}
-	expectDiagnostic(t, untypedFailure(limit), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, untypedFailure(limit), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestPublishReportsAPlainWorkFailureAsInternalInvariant(t *testing.T) {
@@ -226,14 +220,14 @@ func TestPublishReportsAPlainWorkFailureAsInternalInvariant(t *testing.T) {
 
 func TestAuditErrorKeepsLimitsAndInvariantsAndMakesEverythingElseAnInvariant(t *testing.T) {
 	t.Parallel()
-	limit := xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "budget", nil)
+	limit := xsderrors.Schema(xsderrors.CodeSchemaLimit, "budget", nil)
 	invariant := xsderrors.InternalInvariant("broken", nil)
-	expectDiagnostic(t, auditError("", limit), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, auditError("", limit), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if got := auditError("", invariant); !errors.Is(got, invariant) || errors.Unwrap(got) != nil {
 		t.Fatalf("invariant = %v, want it unchanged", got)
 	}
 	for _, err := range []error{
-		xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "element declarations inconsistent", nil),
+		xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations inconsistent", nil),
 		errors.New("restriction is not a subset"),
 		newBuildDefect("invalid ID"),
 	} {
@@ -245,13 +239,13 @@ func TestAuditErrorKeepsLimitsAndInvariantsAndMakesEverythingElseAnInvariant(t *
 	}
 }
 
-func buildDefectComplexType(t *testing.T, rt *schemaBuild, local string) ComplexTypeID {
+func buildDefectComplexType(t *testing.T, rt *schemaBuild, local string) complexTypeID {
 	t.Helper()
 	name, ok := rt.Names.LookupQName("", local)
 	if !ok {
 		t.Fatalf("missing type name %q", local)
 	}
-	id, ok := rt.GlobalTypes[name].Complex()
+	id, ok := rt.GlobalTypes[name].complexID()
 	if !ok {
 		t.Fatalf("type %q is not complex", local)
 	}
@@ -264,7 +258,7 @@ func builtinSimpleTypeIDOf(t *testing.T, rt *schemaBuild, local string) SimpleTy
 	if !ok {
 		t.Fatalf("missing built-in type name %q", local)
 	}
-	id, ok := rt.GlobalTypes[name].Simple()
+	id, ok := rt.GlobalTypes[name].simpleID()
 	if !ok {
 		t.Fatalf("built-in type %q is not simple", local)
 	}
@@ -282,29 +276,29 @@ func buildDefectGlobalElement(t *testing.T, rt *schemaBuild, local string) Eleme
 
 func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) {
 	t.Parallel()
-	complexWalks := map[string]func(rt *schemaBuild, derived ComplexTypeID) error{
-		"substitution blocks": func(rt *schemaBuild, derived ComplexTypeID) error {
+	complexWalks := map[string]func(rt *schemaBuild, derived complexTypeID) error{
+		"substitution blocks": func(rt *schemaBuild, derived complexTypeID) error {
 			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
-		"derivation to a complex base": func(rt *schemaBuild, derived ComplexTypeID) error {
+		"derivation to a complex base": func(rt *schemaBuild, derived complexTypeID) error {
 			_, _, err := complexTypeDerivationMask(rt, derived, rt.AnyType, unboundedTypeDerivationWork)
 			return err
 		},
-		"derivation to anyType": func(rt *schemaBuild, derived ComplexTypeID) error {
+		"derivation to anyType": func(rt *schemaBuild, derived complexTypeID) error {
 			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
-		"derivation to a simple base": func(rt *schemaBuild, derived ComplexTypeID) error {
+		"derivation to a simple base": func(rt *schemaBuild, derived complexTypeID) error {
 			_, _, err := deriveTypeMask(rt, complexRef(derived), simpleRef(value.AnySimpleTypeID), unboundedTypeDerivationWork)
 			return err
 		},
 	}
-	complexCorruptions := map[string]func(rt *schemaBuild, derived, base ComplexTypeID){
-		"base outside the type table": func(rt *schemaBuild, derived, _ ComplexTypeID) {
-			rt.ComplexTypes[derived].Base = complexRef(ComplexTypeID(outsideTable))
+	complexCorruptions := map[string]func(rt *schemaBuild, derived, base complexTypeID){
+		"base outside the type table": func(rt *schemaBuild, derived, _ complexTypeID) {
+			rt.ComplexTypes[derived].Base = complexRef(complexTypeID(outsideTable))
 		},
-		"cycle": func(rt *schemaBuild, derived, base ComplexTypeID) {
+		"cycle": func(rt *schemaBuild, derived, base complexTypeID) {
 			rt.ComplexTypes[base].Base = complexRef(derived)
 		},
 	}
@@ -330,17 +324,17 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 		t.Run(walkName+"/derived outside the type table", func(t *testing.T) {
 			t.Parallel()
 			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-			if err := walk(&c.rt, ComplexTypeID(outsideTable)); !isBuildDefect(err) {
+			if err := walk(&c.rt, complexTypeID(outsideTable)); !isBuildDefect(err) {
 				t.Fatalf("walk error = %v, want a build defect", err)
 			}
 		})
 	}
-	baseWalks := map[string]func(rt *schemaBuild, derived, base ComplexTypeID) error{
-		"substitution blocks": func(rt *schemaBuild, derived, base ComplexTypeID) error {
+	baseWalks := map[string]func(rt *schemaBuild, derived, base complexTypeID) error{
+		"substitution blocks": func(rt *schemaBuild, derived, base complexTypeID) error {
 			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(base), unboundedTypeDerivationWork)
 			return err
 		},
-		"derivation to a complex base": func(rt *schemaBuild, derived, base ComplexTypeID) error {
+		"derivation to a complex base": func(rt *schemaBuild, derived, base complexTypeID) error {
 			_, _, err := complexTypeDerivationMask(rt, derived, base, unboundedTypeDerivationWork)
 			return err
 		},
@@ -349,7 +343,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 		t.Run(walkName+"/walk base outside the type table", func(t *testing.T) {
 			t.Parallel()
 			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-			if err := walk(&c.rt, buildDefectComplexType(t, &c.rt, "Derived"), ComplexTypeID(outsideTable)); !isBuildDefect(err) {
+			if err := walk(&c.rt, buildDefectComplexType(t, &c.rt, "Derived"), complexTypeID(outsideTable)); !isBuildDefect(err) {
 				t.Fatalf("walk error = %v, want a build defect", err)
 			}
 		})
@@ -379,7 +373,7 @@ func buildDefectSimpleType(t *testing.T, rt *schemaBuild, local string) SimpleTy
 	if !ok {
 		t.Fatalf("missing type name %q", local)
 	}
-	id, ok := rt.GlobalTypes[name].Simple()
+	id, ok := rt.GlobalTypes[name].simpleID()
 	if !ok {
 		t.Fatalf("type %q is not simple", local)
 	}
@@ -399,9 +393,9 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 		code     xsderrors.Code
 	}{
 		{"complex final mask outside its domain", checkComplexTypeFinalAllows(invalidMaskBit, derivationKindExtension), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, derivationKindExtension), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"complex final blocks extension", checkComplexTypeFinalAllows(DerivationExtension, derivationKindExtension), xsderrors.CategorySchema, xsderrors.CodeSchemaReference},
 		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaReference},
+		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction), xsderrors.CategorySchema, xsderrors.CodeSchemaReference},
 		{"NOTATION use of a type outside the type table", c.admitNotationTypeUse(nil, SimpleTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"substitution forest with a cycle", c.substitutionTableError(forestCycle, nil), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"identity constraint kind of another element", identityKindErr, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},

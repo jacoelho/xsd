@@ -4,24 +4,21 @@ import (
 	"io"
 	"sync/atomic"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // SessionPool owns automatic validation scratch reuse for one immutable schema.
 // It retains at most one idle raw session; concurrent callers that miss the
 // slot allocate private scratch and never wait for another validation.
-//
-// Rejected: splitting out only the parser's inline buffer for reuse, because
-// the remaining reusable session state would still be allocated per call.
 type SessionPool struct {
-	rt   *xsdSchema.Schema
+	rt   *schema.Schema
 	idle atomic.Pointer[session]
 }
 
 // NewSessionPool creates an automatic validation-session owner for the
 // compiled schema rt.
-func NewSessionPool(rt *xsdSchema.Schema) *SessionPool {
+func NewSessionPool(rt *schema.Schema) *SessionPool {
 	return &SessionPool{rt: rt}
 }
 
@@ -29,9 +26,10 @@ func NewSessionPool(rt *xsdSchema.Schema) *SessionPool {
 // scratch to the single idle slot after reset. Options are normalized before
 // the pool or idle-session state is inspected, so a nil pool, which only a
 // zero or nil public Engine produces, reports an option error first and
-// otherwise [xsderrors.CodeValidationSession]. A panic skips reset and
-// publication, so poisoned scratch is never reused; when the slot is already
-// full the reset scratch is dropped.
+// otherwise [xsderrors.CodeValidationSession]. A panic drops the checked-out
+// scratch: resetting and publishing it would put a defer on every pooled
+// call, and the next call allocates a session instead. When the slot is
+// already full the reset scratch is dropped.
 func (p *SessionPool) Validate(r io.Reader, opts Options) error {
 	limits, err := NormalizeOptions(opts)
 	if err != nil {

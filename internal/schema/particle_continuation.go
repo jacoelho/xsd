@@ -37,7 +37,7 @@ func (a *contentModelAnalysis) ParticleWildcardContinuations(particles []content
 // a repeated leaf continues itself, and a group continues with its start
 // particles when it repeats and with its model's continuation set.
 func (a *contentModelAnalysis) memberContinuations(particles []contentParticle, i int, view continuationView) (continuationSets, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return continuationSets{}, err
 	}
 	p := particles[i]
@@ -154,7 +154,7 @@ func (a *contentModelAnalysis) ModelContinuations(id contentModelID) ([]contentP
 	if a.continuationPath[id] {
 		return nil, newBuildDefect("content model continuation analysis contains a cycle")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return nil, err
 	}
 	model, ok := a.contentModel(id)
@@ -225,7 +225,7 @@ func (a *contentModelAnalysis) lastParticles(model contentModelNode) ([]contentP
 		return model.Particles, nil
 	case modelSequence:
 		for i, p := range slices.Backward(model.Particles) {
-			emptiable, err := a.cachedParticleEmptiable(p)
+			emptiable, err := a.ParticleEmptiable(p)
 			if err != nil {
 				return nil, err
 			}
@@ -235,8 +235,9 @@ func (a *contentModelAnalysis) lastParticles(model contentModelNode) ([]contentP
 		}
 		return model.Particles, nil
 	case modelEmpty, modelAll:
+		return nil, nil
 	}
-	return nil, nil
+	return nil, newBuildDefect("content model continuation analysis reads a model of unknown kind")
 }
 
 // repeatedStart returns the start particles of model when the model repeats.
@@ -245,6 +246,90 @@ func (a *contentModelAnalysis) repeatedStart(model contentModelNode) ([]contentP
 		return nil, nil
 	}
 	return a.startParticles(model)
+}
+
+// modelStarts returns the element and wildcard particles that model id can
+// start with. While no nested group has been met the start particles of a
+// model are the shared prefix startParticles returns, and nothing is cached;
+// from the first nested group on, each model's set is cached and holds each
+// particle once, in the order of its first occurrence, so the work to build
+// it is bounded by the distinct particles the model reaches, not by its paths.
+// Callers must not write the slice.
+func (a *contentModelAnalysis) modelStarts(id contentModelID, model contentModelNode) ([]contentParticle, error) {
+	if cached, ok := a.starts[id]; ok {
+		if cached.pending {
+			return nil, newBuildDefect("content model start analysis contains a cycle")
+		}
+		return cached.set, nil
+	}
+	start, err := a.startParticles(model)
+	if err != nil {
+		return nil, err
+	}
+	if a.starts == nil {
+		if !slices.ContainsFunc(start, isModelParticle) {
+			return start, nil
+		}
+		a.starts = make(map[contentModelID]modelStartSet)
+	}
+	a.starts[id] = modelStartSet{pending: true}
+	if err = a.nestedStarts(start); err != nil {
+		delete(a.starts, id)
+		return nil, err
+	}
+	set, err := a.mergeStarts(start)
+	if err != nil {
+		delete(a.starts, id)
+		return nil, err
+	}
+	a.starts[id] = modelStartSet{set: set}
+	return set, nil
+}
+
+// mergeStarts merges the element and wildcard particles of start with the
+// cached start sets of its groups.
+func (a *contentModelAnalysis) mergeStarts(start []contentParticle) ([]contentParticle, error) {
+	merge := continuationMerge{analysis: a}
+	defer merge.release()
+	for i, p := range start {
+		set := start[i : i+1]
+		if p.Kind == particleModel {
+			set = a.starts[p.Model].set
+		}
+		if err := merge.add(set); err != nil {
+			return nil, err
+		}
+	}
+	return merge.set(), nil
+}
+
+// modelStartSet is the cached start set of one model; pending marks a model
+// whose set is being derived.
+type modelStartSet struct {
+	set     []contentParticle
+	pending bool
+}
+
+// nestedStarts caches the start sets of the groups among particles before a
+// merge reads them, so the merge owns the shared index for its whole duration.
+func (a *contentModelAnalysis) nestedStarts(particles []contentParticle) error {
+	for _, p := range particles {
+		if p.Kind != particleModel {
+			continue
+		}
+		model, ok := a.contentModel(p.Model)
+		if !ok {
+			return newBuildDefect("content model start analysis references missing content model")
+		}
+		if _, err := a.modelStarts(p.Model, model); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func isModelParticle(p contentParticle) bool {
+	return p.Kind == particleModel
 }
 
 // startParticles returns the particles of model that can match its first
@@ -256,16 +341,17 @@ func (a *contentModelAnalysis) startParticles(model contentModelNode) ([]content
 	case modelSequence:
 		return a.sequenceStart(model.Particles)
 	case modelEmpty:
+		return nil, nil
 	}
-	return nil, nil
+	return nil, newBuildDefect("content model continuation analysis reads a model of unknown kind")
 }
 
 func (a *contentModelAnalysis) sequenceStart(particles []contentParticle) ([]contentParticle, error) {
 	for i, p := range particles {
-		if err := spendContentModelWork(a.work); err != nil {
+		if err := a.work(1); err != nil {
 			return nil, err
 		}
-		emptiable, err := a.cachedParticleEmptiable(p)
+		emptiable, err := a.ParticleEmptiable(p)
 		if err != nil {
 			return nil, err
 		}

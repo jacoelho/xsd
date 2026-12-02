@@ -1,0 +1,23 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="OneCharacter">
+    <xs:restriction base="xs:string">
+      <xs:length value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Members">
+    <xs:union memberTypes="OneCharacter xs:anyURI"/>
+  </xs:simpleType>
+  <xs:simpleType name="Base">
+    <xs:restriction base="Members">
+      <xs:enumeration value="x"/>
+      <xs:enumeration value="yy"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Leaf">
+    <xs:restriction base="Base">
+      <xs:enumeration value="x"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="base" type="Base"/>
+  <xs:element name="leaf" type="Leaf"/>
+</xs:schema>

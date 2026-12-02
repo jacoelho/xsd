@@ -30822,6 +30822,309 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/identity/attribute-field-of-two-constraints/attribute-use",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-attr"
+        ],
+        "description": "A global attribute admitted by an attribute use that references it is a field of a unique constraint, whose field also reads the parent's attribute, and of a key that a keyref refers to. An item whose unique field selects two nodes is invalid by that field alone; its key field still holds the value, so an equal key in a second item is a duplicate and a keyref to the value resolves.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-of-two-constraints/attribute-use/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clauses 3 and 4 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clauses 3 and 4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "two-nodes",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/two-nodes.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        },
+        {
+          "testName": "two-nodes-duplicate-key",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/two-nodes-duplicate-key.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clauses 3 and 4.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "two-nodes-keyref-resolves",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/two-nodes-keyref-resolves.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/two-nodes.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/two-nodes-duplicate-key.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/attribute-use/two-nodes-keyref-resolves.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/attribute-field-of-two-constraints/strict-wildcard",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-attr"
+        ],
+        "description": "A global attribute admitted by a strict attribute wildcard is a field of a unique constraint, whose field also reads the parent's attribute, and of a key that a keyref refers to. An item whose unique field selects two nodes is invalid by that field alone; its key field still holds the value, so an equal key in a second item is a duplicate and a keyref to the value resolves.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clauses 3 and 4 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clauses 3 and 4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "two-nodes",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/two-nodes.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        },
+        {
+          "testName": "two-nodes-duplicate-key",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/two-nodes-duplicate-key.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clauses 3 and 4.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "two-nodes-keyref-resolves",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/two-nodes-keyref-resolves.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/two-nodes.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/two-nodes-duplicate-key.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/strict-wildcard/two-nodes-keyref-resolves.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/attribute-field-of-two-constraints/lax-wildcard",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-attr"
+        ],
+        "description": "A global attribute admitted by a lax attribute wildcard is a field of a unique constraint, whose field also reads the parent's attribute, and of a key that a keyref refers to. An item whose unique field selects two nodes is invalid by that field alone; its key field still holds the value, so an equal key in a second item is a duplicate and a keyref to the value resolves.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clauses 3 and 4 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clauses 3 and 4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "two-nodes",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/two-nodes.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        },
+        {
+          "testName": "two-nodes-duplicate-key",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/two-nodes-duplicate-key.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clauses 3 and 4.2.2 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "two-nodes-keyref-resolves",
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/two-nodes-keyref-resolves.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-032"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/two-nodes.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/two-nodes-duplicate-key.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/attribute-field-of-two-constraints/lax-wildcard/two-nodes-keyref-resolves.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

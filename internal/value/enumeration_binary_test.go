@@ -18,14 +18,14 @@ func TestRawStringEnumerationMembershipAcrossShapes(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Reserve() error = %v", err)
 				}
-				err = builder.Complete(id, TypeSpec{
+				err = CompleteText(builder, id, TypeText{
 					Base: BuiltinType(PrimitiveString), ListItem: NoType,
-					Facets: FacetSpec{Enumeration: testStringLiteralSpecs(values)},
+					Facets: FacetText{Enumeration: testStringLiteralTexts(values)},
 				})
 				if err != nil {
 					t.Fatal(err)
 				}
-				program, err := sealAll(builder)
+				program, err := SealAll(builder)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -40,7 +40,7 @@ func TestRawStringEnumerationMembershipAcrossShapes(t *testing.T) {
 				} {
 					t.Run(tc.name, func(t *testing.T) {
 						raw := []byte(tc.input)
-						_, err := program.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						_, err := program.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 						if (err == nil) != tc.valid {
 							t.Fatalf("ValidateBytes(%q) error = %v, valid = %t", tc.input, err, tc.valid)
 						}
@@ -51,7 +51,7 @@ func TestRawStringEnumerationMembershipAcrossShapes(t *testing.T) {
 				}
 				raw := []byte(values[len(values)-1])
 				if allocs := testing.AllocsPerRun(100, func() {
-					if _, err := program.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, nil); err != nil {
+					if _, err := program.ValidateBytes(id, raw, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 						t.Fatal(err)
 					}
 				}); allocs != 0 {
@@ -73,14 +73,14 @@ func TestLargeRawStringEnumerationRetainsDuplicateAndEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, TypeSpec{
+	err = CompleteText(builder, id, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: testStringLiteralSpecs(values)},
+		Facets: FacetText{Enumeration: testStringLiteralTexts(values)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestLargeRawStringEnumerationRetainsDuplicateAndEmpty(t *testing.T) {
 		{input: "v63", valid: true},
 		{input: "v64", valid: false},
 	} {
-		_, err := program.ValidateBytes(id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := program.ValidateBytes(id, []byte(tc.input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		if (err == nil) != tc.valid {
 			t.Fatalf("ValidateBytes(%q) error = %v, valid = %t", tc.input, err, tc.valid)
 		}
@@ -103,7 +103,7 @@ func TestLargeRawStringEnumerationRetainsDuplicateAndEmpty(t *testing.T) {
 	}
 }
 
-func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
+func TestLargeRawStringEnumerationOfAnEnumerationDecidesFromBorrowedBytes(t *testing.T) {
 	baseValues := []string{"z"}
 	for i := 63; i >= 0; i-- {
 		baseValues = append(baseValues, fmt.Sprintf("v%02d", i))
@@ -117,9 +117,9 @@ func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(base, TypeSpec{
+	err = CompleteText(builder, base, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: testStringLiteralSpecs(baseValues)},
+		Facets: FacetText{Enumeration: testStringLiteralTexts(baseValues)},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -128,41 +128,30 @@ func TestLargeInheritedRawStringEnumerationKeepsGroupOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(derived, TypeSpec{
+	err = CompleteText(builder, derived, TypeText{
 		Base: base, ListItem: NoType,
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, Enumeration: testStringLiteralSpecs(derivedValues)},
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespacePreserve, Present: true}, Enumeration: testStringLiteralTexts(derivedValues)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	baseType, ok := program.typeDef(base)
-	if !ok {
-		t.Fatal("missing base enumeration type")
-	}
-	derivedType, ok := program.typeDef(derived)
-	if !ok {
-		t.Fatal("missing derived enumeration type")
-	}
 	requireBorrowedDecision(t, program, base, "z")
 	requireBorrowedDecision(t, program, derived, "z")
-	if len(baseType.facets.enumGroups) != 1 || len(derivedType.facets.enumGroups) != 2 {
-		t.Fatalf("enumeration groups = (%d, %d), want inherited base plus owned group", len(baseType.facets.enumGroups), len(derivedType.facets.enumGroups))
-	}
 	for _, input := range []string{"z", "", "v10"} {
-		if _, err := program.ValidateBytes(base, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+		if _, err := program.ValidateBytes(base, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 			t.Fatalf("base ValidateBytes(%q) error = %v", input, err)
 		}
 	}
 	for _, input := range []string{"z", "", "v10"} {
-		if _, err := program.ValidateBytes(derived, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+		if _, err := program.ValidateBytes(derived, []byte(input), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 			t.Fatalf("derived ValidateBytes(%q) error = %v", input, err)
 		}
 	}
-	if _, err := program.ValidateBytes(derived, []byte("v64"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrFacet) {
+	if _, err := program.ValidateBytes(derived, []byte("v64"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
 		t.Fatalf("derived ValidateBytes(%q) error = %v, want ErrFacet", "v64", err)
 	}
 }
@@ -183,14 +172,14 @@ func TestBase64CanonicalReadiness(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Canonical != tc.canonical || got.Length != tc.length || !got.canonicalReady {
+			if got.canonical != tc.canonical || got.length != tc.length || !got.canonicalReady {
 				t.Fatalf("ParseBinaryValue() = %#v, want canonical=%q length=%d ready", got, tc.canonical, tc.length)
 			}
 			unprojected, err := parseBinaryValue(PrimitiveBase64Binary, tc.raw, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if unprojected.Canonical != tc.raw || unprojected.Length != tc.length || unprojected.canonicalReady {
+			if unprojected.canonical != tc.raw || unprojected.length != tc.length || unprojected.canonicalReady {
 				t.Fatalf("unprojected ParseBinaryValue() = %#v, want original spelling and not ready", unprojected)
 			}
 		})
@@ -206,40 +195,40 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(id, TypeSpec{
+	err = CompleteText(builder, id, TypeText{
 		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ==", Type: NoType}}},
+		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ=="}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, input := range []string{"YQ==", " Y\n Q == ", "YQ=="} {
-		if _, validationErr := program.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); validationErr != nil {
+		if _, validationErr := program.Validate(id, input, Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); validationErr != nil {
 			t.Fatalf("Validate(%q) error = %v", input, validationErr)
 		}
 	}
-	canonical, err := program.Validate(id, " Y\n Q == ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	canonical, err := program.Validate(id, " Y\n Q == ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if canonical.CanonicalText() != "YQ==" || canonical.IdentityKey() != PrimitiveIdentityKey(PrimitiveBase64Binary, "YQ==") {
 		t.Fatalf("projections = (%q, %q), want compact base64 projections", canonical.CanonicalText(), canonical.IdentityKey())
 	}
-	plain, err := program.Validate(id, "YQ==", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	plain, err := program.Validate(id, "YQ==", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !canonical.Equal(plain) {
 		t.Fatal("equivalent base64 values were not equal")
 	}
-	if _, err := program.Validate(id, "YQ==", Resolver{}, 0, EvaluationLimits{Work: 4, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrLimit) {
+	if _, err := program.Validate(id, "YQ==", Resolver{}, 0, EvaluationLimits{Work: 4, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
 		t.Fatalf("runtime work below lexical charge = %v, want ErrLimit", err)
 	}
-	if _, err := program.Validate(id, "YQ==", Resolver{}, 0, EvaluationLimits{Work: 5, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := program.Validate(id, "YQ==", Resolver{}, 0, EvaluationLimits{Work: 5, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("runtime work at lexical charge = %v", err)
 	}
 }
@@ -247,13 +236,13 @@ func TestBase64EnumerationCompactsDocumentValueOnce(t *testing.T) {
 func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 	left := parsedValue{atom: atomicValue{
 		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: " YQ=="},
+		lexical: lexicalValue{canonical: " YQ=="},
 	}}
 	right := parsedValue{atom: atomicValue{
 		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: "YQ=="},
+		lexical: lexicalValue{canonical: "YQ=="},
 	}}
-	if !equalParsed(&left, &right) {
+	if !equalAtomic(&left.atom, &right.atom) {
 		t.Fatal("equivalent unready base64 values were not equal")
 	}
 	if left.atom.lexical.canonicalReady || right.atom.lexical.canonicalReady {
@@ -264,24 +253,18 @@ func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 func TestBase64EnumerationPreparationOwnsDocumentValue(t *testing.T) {
 	value := parsedValue{atom: atomicValue{
 		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: " YQ=="},
+		lexical: lexicalValue{canonical: " YQ=="},
 	}}
-	literal := parsedValue{atom: atomicValue{
-		kind:    PrimitiveBase64Binary,
-		lexical: lexicalValue{Canonical: "YQ==", canonicalReady: true},
-	}}
+	literal := EnumerationLiteral{canonical: "YQ==", textKind: PrimitiveBase64Binary, text: true, containsBase64: true}
 	facets := facetProgram{
-		enumGroups: []enumerationGroup{newEnumerationGroup([]parsedValue{literal})},
-		enumBase64: true,
+		enumeration: newEnumerationGroup([]EnumerationLiteral{literal}),
+		enumBase64:  true,
 	}
 	if err := applyEnumerationFacets(&facets, &value); err != nil {
 		t.Fatal(err)
 	}
-	if !value.atom.lexical.canonicalReady || value.atom.lexical.Canonical != "YQ==" {
+	if !value.atom.lexical.canonicalReady || value.atom.lexical.canonical != "YQ==" {
 		t.Fatalf("prepared document value = %#v, want compact ready value", value.atom.lexical)
-	}
-	if !literal.atom.lexical.canonicalReady || literal.atom.lexical.Canonical != "YQ==" {
-		t.Fatal("enumeration preparation mutated the schema literal")
 	}
 }
 
@@ -291,7 +274,7 @@ func TestBase64ListEnumerationPreparesRetainedItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(itemID, TypeSpec{
+	err = CompleteText(builder, itemID, TypeText{
 		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
 	})
 	if err != nil {
@@ -301,18 +284,18 @@ func TestBase64ListEnumerationPreparesRetainedItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(listID, TypeSpec{
+	err = CompleteText(builder, listID, TypeText{
 		Base: NoType, ListItem: itemID,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ== Yg==", Type: NoType}}},
+		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ== Yg=="}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	budget, err := newEvaluationBudget(EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()})
+	budget, err := newEvaluationBudget(EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +323,7 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(base64ID, TypeSpec{
+	err = CompleteText(builder, base64ID, TypeText{
 		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
 	})
 	if err != nil {
@@ -350,7 +333,7 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(itemUnionID, TypeSpec{
+	err = CompleteText(builder, itemUnionID, TypeText{
 		Union: []TypeID{base64ID, builtinString},
 		Base:  NoType, ListItem: NoType,
 	})
@@ -361,7 +344,7 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(listID, TypeSpec{
+	err = CompleteText(builder, listID, TypeText{
 		Base: NoType, ListItem: itemUnionID,
 	})
 	if err != nil {
@@ -371,15 +354,15 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(outerID, TypeSpec{
+	err = CompleteText(builder, outerID, TypeText{
 		Union: []TypeID{listID, builtinString},
 		Base:  NoType, ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ== Zg==", Type: NoType}}},
+		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ== Zg=="}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,21 +370,11 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if !ok || !typ.facets.enumBase64 {
 		t.Fatalf("outer enum base64 marker = (%v, %t), want present", ok, ok && typ.facets.enumBase64)
 	}
-	literal := &typ.facets.enumGroups[0].literals[0]
-	if !literal.isList || len(literal.items) != 2 {
-		t.Fatalf("literal shape = (list=%t, items=%d), want two-item list", literal.isList, len(literal.items))
-	}
-	for i := range literal.items {
-		if literal.items[i].atom.kind != PrimitiveBase64Binary || !literal.items[i].atom.lexical.canonicalReady {
-			t.Fatalf("literal item %d = %#v, want ready base64", i, literal.items[i])
-		}
-	}
-	literalCanonical := make([]string, len(literal.items))
-	for i := range literal.items {
-		literalCanonical[i] = literal.items[i].atom.lexical.Canonical
+	if got := typ.facets.enumeration.literals[0].canonical; got != "YQ== Zg==" {
+		t.Fatalf("literal canonical text = %q, want the compact list", got)
 	}
 
-	budget, err := newEvaluationBudget(EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()})
+	budget, err := newEvaluationBudget(EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,20 +395,15 @@ func TestBase64EnumerationPreparesSelectedNestedUnionListLeaves(t *testing.T) {
 			t.Fatalf("document item %d = %#v, want prepared base64", i, value.items[i])
 		}
 	}
-	got, err := program.Validate(outerID, " YQ==  Zg== ", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	got, err := program.Validate(outerID, " YQ==  Zg== ", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("public nested union/list validation error = %v", err)
 	}
 	if got.CanonicalText() != "YQ== Zg==" {
 		t.Fatalf("public value canonical = %q, want compact list", got.CanonicalText())
 	}
-	if _, err := program.Validate(outerID, "YQ== nope", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(outerID, "YQ== nope", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
 		t.Fatalf("mixed base64/string list error = %v, want ErrFacet", err)
-	}
-	for i := range literal.items {
-		if literal.items[i].atom.lexical.Canonical != literalCanonical[i] || !literal.items[i].atom.lexical.canonicalReady {
-			t.Fatalf("schema literal item %d changed after validation: %#v", i, literal.items[i])
-		}
 	}
 }
 
@@ -445,9 +413,9 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(baseID, TypeSpec{
+	err = CompleteText(builder, baseID, TypeText{
 		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ==", Type: NoType}}},
+		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ=="}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -456,47 +424,38 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = builder.Complete(derivedID, TypeSpec{
+	err = CompleteText(builder, derivedID, TypeText{
 		Base: baseID, ListItem: NoType,
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Enumeration: []LiteralSpec{{Lexical: "Yg==", Type: NoType}}},
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Enumeration: []LiteralText{{Lexical: "Yg=="}}},
 	})
-	if !errors.Is(err, ErrFacet) || err.Error() != "enumeration facet cannot loosen base restriction" {
-		t.Fatalf("Complete(derived) error = %v, want base enumeration narrowing rejection", err)
+	if want := `value "Yg==" is not one of ["YQ=="]`; !errors.Is(err, ErrFacet) || err.Error() != want {
+		t.Fatalf("literal outside the base enumeration: error = %v, want ErrFacet %q", err, want)
 	}
-	err = builder.Complete(derivedID, TypeSpec{
+	err = CompleteText(builder, derivedID, TypeText{
 		Base: baseID, ListItem: NoType,
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Enumeration: []LiteralSpec{{Lexical: " YQ== ", Type: NoType}}},
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Enumeration: []LiteralText{{Lexical: " YQ== "}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
 	typ, ok := program.typeDef(derivedID)
-	if !ok || !typ.facets.enumBase64 || len(typ.facets.enumGroups) != 2 {
-		t.Fatalf("derived enum state = (ok=%t, base64=%t, groups=%d), want inherited base64 groups", ok, ok && typ.facets.enumBase64, len(typ.facets.enumGroups))
+	if !ok || !typ.facets.enumBase64 || typ.facets.enumeration == nil {
+		t.Fatalf("derived enum state = (ok=%t, base64=%t), want a base64 enumeration", ok, ok && typ.facets.enumBase64)
 	}
-	literals := make([]string, 0, 2)
-	for groupIndex, group := range typ.facets.enumGroups {
-		if len(group.literals) != 1 || !group.literals[0].atom.lexical.canonicalReady {
-			t.Fatalf("group %d literal = %#v, want one ready base64 literal", groupIndex, group.literals)
-		}
-		literals = append(literals, group.literals[0].atom.lexical.Canonical)
+	if literals := typ.facets.enumeration.literals; len(literals) != 1 || literals[0].key != "YQ==" {
+		t.Fatalf("literals = %#v, want one literal keyed by its compact text", literals)
 	}
 	for _, input := range []string{"YQ==", " Y\n Q == "} {
-		got, err := program.Validate(derivedID, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		got, err := program.Validate(derivedID, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		if err != nil {
 			t.Fatalf("Validate(%q) error = %v", input, err)
 		}
 		if got.CanonicalText() != "YQ==" {
 			t.Fatalf("Validate(%q) canonical = %q, want YQ==", input, got.CanonicalText())
-		}
-	}
-	for groupIndex, group := range typ.facets.enumGroups {
-		if group.literals[0].atom.lexical.Canonical != literals[groupIndex] || !group.literals[0].atom.lexical.canonicalReady {
-			t.Fatalf("schema literal group %d changed: %#v", groupIndex, group.literals[0])
 		}
 	}
 }
@@ -534,10 +493,10 @@ func testStringEnumerationValues(size int, shape string) []string {
 	return values
 }
 
-func testStringLiteralSpecs(values []string) []LiteralSpec {
-	literals := make([]LiteralSpec, len(values))
+func testStringLiteralTexts(values []string) []LiteralText {
+	literals := make([]LiteralText, len(values))
 	for i, value := range values {
-		literals[i] = LiteralSpec{Lexical: value, Type: NoType}
+		literals[i] = LiteralText{Lexical: value}
 	}
 	return literals
 }
@@ -555,13 +514,13 @@ func TestBase64EmptyEnumerationAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if completeErr := builder.Complete(id, TypeSpec{
+	if completeErr := CompleteText(builder, id, TypeText{
 		Base: BuiltinType(PrimitiveBase64Binary), ListItem: NoType,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "", Type: NoType}}},
+		Facets: FacetText{Enumeration: []LiteralText{{Lexical: ""}}},
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -570,9 +529,9 @@ func TestBase64EmptyEnumerationAndRecovery(t *testing.T) {
 		for _, input := range []string{"", " \t\r\n", "YQ==", ""} {
 			var got Value
 			if bytes {
-				got, err = program.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				got, err = program.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 			} else {
-				got, err = program.Validate(id, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				got, err = program.Validate(id, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 			}
 			if input == "YQ==" {
 				if !errors.Is(err, ErrFacet) {
@@ -585,10 +544,10 @@ func TestBase64EmptyEnumerationAndRecovery(t *testing.T) {
 	}
 }
 
-func TestExplicitBase64EnumerationPreservesUnionSelection(t *testing.T) {
+func TestBase64EnumerationFollowsUnionMemberSelection(t *testing.T) {
 	for _, base64First := range []bool{true, false} {
 		builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-		id, err := builder.Reserve()
+		union, err := builder.Reserve()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -596,13 +555,20 @@ func TestExplicitBase64EnumerationPreservesUnionSelection(t *testing.T) {
 		if !base64First {
 			members[0], members[1] = members[1], members[0]
 		}
-		if completeErr := builder.Complete(id, TypeSpec{
-			Base: NoType, ListItem: NoType, Union: members,
-			Facets: FacetSpec{Enumeration: []LiteralSpec{{Lexical: "YQ==", Type: BuiltinType(PrimitiveBase64Binary)}}},
+		if completeErr := builder.Complete(union, TypeSpec{Base: NoType, ListItem: NoType, Union: members}); completeErr != nil {
+			t.Fatal(completeErr)
+		}
+		id, err := builder.Reserve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if completeErr := CompleteText(builder, id, TypeText{
+			Base: union, ListItem: NoType,
+			Facets: FacetText{Enumeration: []LiteralText{{Lexical: "YQ=="}}},
 		}); completeErr != nil {
 			t.Fatal(completeErr)
 		}
-		program, err := sealAll(builder)
+		program, err := SealAll(builder)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -610,16 +576,16 @@ func TestExplicitBase64EnumerationPreservesUnionSelection(t *testing.T) {
 			for _, input := range []string{"YQ==", " Y Q == "} {
 				var got Value
 				if bytes {
-					got, err = program.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+					got, err = program.ValidateBytes(id, []byte(input), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 				} else {
-					got, err = program.Validate(id, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+					got, err = program.Validate(id, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 				}
-				if !base64First {
+				if !base64First && input != "YQ==" {
 					if !errors.Is(err, ErrFacet) {
 						t.Fatalf("string-first bytes=%t input=%q: error=%v, want enumeration rejection", bytes, input, err)
 					}
 				} else if err != nil || got.CanonicalText() != "YQ==" {
-					t.Fatalf("base64-first bytes=%t input=%q: canonical=%q error=%v", bytes, input, got.CanonicalText(), err)
+					t.Fatalf("base64First=%t bytes=%t input=%q: canonical=%q error=%v", base64First, bytes, input, got.CanonicalText(), err)
 				}
 			}
 		}
@@ -627,7 +593,7 @@ func TestExplicitBase64EnumerationPreservesUnionSelection(t *testing.T) {
 }
 
 func TestBase64PaddingAdmissionContract(t *testing.T) {
-	program, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	program, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -646,7 +612,7 @@ func TestBase64PaddingAdmissionContract(t *testing.T) {
 				if parseErr == nil || parseErr.Error() != tc.message {
 					t.Fatalf("ParseBinaryValue error = %v, want %q", parseErr, tc.message)
 				}
-			} else if parseErr != nil || parsed.Canonical != tc.canonical || parsed.Length != tc.length {
+			} else if parseErr != nil || parsed.canonical != tc.canonical || parsed.length != tc.length {
 				t.Fatalf("ParseBinaryValue = %#v, %v; want canonical %q, length %d", parsed, parseErr, tc.canonical, tc.length)
 			}
 			for _, needs := range []Needs{0, NeedCanonical | NeedIdentity} {
@@ -654,9 +620,9 @@ func TestBase64PaddingAdmissionContract(t *testing.T) {
 					var got Value
 					var validationErr error
 					if bytesInput {
-						got, validationErr = program.ValidateBytes(id, []byte(tc.lexical), Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						got, validationErr = program.ValidateBytes(id, []byte(tc.lexical), Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 					} else {
-						got, validationErr = program.Validate(id, tc.lexical, Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+						got, validationErr = program.Validate(id, tc.lexical, Resolver{}, needs, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 					}
 					if tc.message != "" {
 						if validationErr == nil || !strings.HasSuffix(validationErr.Error(), tc.message) {

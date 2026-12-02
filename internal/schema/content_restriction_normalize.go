@@ -1,7 +1,5 @@
 package schema
 
-import "github.com/jacoelho/xsd/xsderrors"
-
 type restrictionNormalizer struct {
 	validator contentRestrictionValidator
 	models    restrictionModelView
@@ -14,20 +12,17 @@ type restrictionNormalizer struct {
 // work still charges the caller's sticky budget.
 func (v contentRestrictionValidator) compareNormalizedRestriction(base, derived contentParticle) error {
 	n := restrictionNormalizer{validator: v, models: restrictionModelView{original: v.rt.Models}}
-	base, err := n.particle(base, 0)
+	base, err := n.particle(base)
 	if err != nil {
 		return err
 	}
-	derived, err = n.particle(derived, 0)
+	derived, err = n.particle(derived)
 	if err != nil {
 		return err
 	}
 	comparison := v
 	if len(n.models.added) != 0 {
-		analysis, err := newContentModelAnalysis(v.rt, v.spend)
-		if err != nil {
-			return err
-		}
+		analysis := newContentModelAnalysis(v.rt, v.spend)
 		analysis.models = &restrictionModelView{original: n.models.original, added: n.models.added}
 		comparison.analysis = analysis
 		comparison.wildcards = make(map[contentModelID]bool)
@@ -53,18 +48,15 @@ func (v contentRestrictionValidator) validatePointlessRestriction(base contentPa
 	return nil
 }
 
-func (n *restrictionNormalizer) particle(p contentParticle, depth int) (contentParticle, error) {
+func (n *restrictionNormalizer) particle(p contentParticle) (contentParticle, error) {
 	if err := n.validator.charge(); err != nil {
 		return contentParticle{}, err
-	}
-	if depth > maxComponentDependencyDepth {
-		return contentParticle{}, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content restriction normalization exceeds depth limit", nil)
 	}
 	switch p.Kind {
 	case particleElement:
 		return n.element(p)
 	case particleModel:
-		return n.model(p, depth)
+		return n.model(p)
 	case particleWildcard:
 		return p, nil
 	default:
@@ -83,7 +75,7 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	}
 	var members []contentParticle
 	var err error
-	v.rt.Substitutions.forEachEntryByName(p.Element, func(entry substitutionEntry) bool {
+	v.rt.Substitutions.forEachEntryByName(p.Element, func(entry rawSubstitutionEntry) bool {
 		err = n.appendActualMember(&members, entry)
 		return err == nil
 	})
@@ -102,7 +94,7 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	return n.substitutionChoice(p.Occurs, members)
 }
 
-func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, entry substitutionEntry) error {
+func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, entry rawSubstitutionEntry) error {
 	v := n.validator
 	if err := v.charge(); err != nil {
 		return err
@@ -163,7 +155,7 @@ func (n *restrictionNormalizer) appendLiteralMember(members *[]contentParticle, 
 	return nil
 }
 
-func (n *restrictionNormalizer) model(p contentParticle, depth int) (contentParticle, error) {
+func (n *restrictionNormalizer) model(p contentParticle) (contentParticle, error) {
 	m, ok := n.models.model(p.Model)
 	if !ok {
 		return contentParticle{}, newBuildDefect("content restriction references missing content model")
@@ -179,17 +171,17 @@ func (n *restrictionNormalizer) model(p contentParticle, depth int) (contentPart
 		occurs = m.Occurs
 	}
 	if pointlessSingleton(m, occurs) {
-		return n.particle(m.Particles[0], depth+1)
+		return n.particle(m.Particles[0])
 	}
-	return n.modelBody(p, m, occurs, depth)
+	return n.modelBody(p, m, occurs)
 }
 
 func pointlessSingleton(m contentModelNode, occurs occurrence) bool {
 	return len(m.Particles) == 1 && occurs.IsExactlyOne() && (m.Kind == modelSequence || m.Kind == modelChoice || m.Kind == modelAll)
 }
 
-func (n *restrictionNormalizer) modelBody(original contentParticle, m contentModelNode, occurs occurrence, depth int) (contentParticle, error) {
-	children, err := n.children(m, depth)
+func (n *restrictionNormalizer) modelBody(original contentParticle, m contentModelNode, occurs occurrence) (contentParticle, error) {
+	children, err := n.children(m)
 	if err != nil {
 		return contentParticle{}, err
 	}
@@ -231,10 +223,10 @@ type normalizedRestrictionChildren struct {
 	changed   bool
 }
 
-func (n *restrictionNormalizer) children(m contentModelNode, depth int) (normalizedRestrictionChildren, error) {
+func (n *restrictionNormalizer) children(m contentModelNode) (normalizedRestrictionChildren, error) {
 	result := normalizedRestrictionChildren{particles: m.Particles}
 	for i, original := range m.Particles {
-		child, err := n.child(original, m.Kind, depth)
+		child, err := n.child(original, m.Kind)
 		if err != nil {
 			return normalizedRestrictionChildren{}, err
 		}
@@ -297,8 +289,8 @@ func (n *restrictionNormalizer) copyPrefix(original []contentParticle, end int) 
 	return particles, nil
 }
 
-func (n *restrictionNormalizer) child(original contentParticle, parent modelKind, depth int) (normalizedRestrictionChild, error) {
-	p, err := n.particle(original, depth+1)
+func (n *restrictionNormalizer) child(original contentParticle, parent modelKind) (normalizedRestrictionChild, error) {
+	p, err := n.particle(original)
 	child := normalizedRestrictionChild{particle: p}
 	if err != nil || p.Kind != particleModel {
 		return child, err

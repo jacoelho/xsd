@@ -21,32 +21,32 @@ func newKeepingFixture(t *testing.T) keepingFixture {
 	}
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	str := BuiltinType(PrimitiveString)
-	add := func(spec TypeSpec) TypeID {
+	add := func(spec TypeText) TypeID {
 		t.Helper()
 		id, err := b.Reserve()
 		if err != nil {
 			t.Fatalf("Reserve() error = %v", err)
 		}
-		if err := b.Complete(id, spec); err != nil {
+		if err := CompleteText(b, id, spec); err != nil {
 			t.Fatalf("Complete(%d) error = %v", id, err)
 		}
 		return id
 	}
 	f := keepingFixture{builder: b}
-	f.pattern = add(TypeSpec{Base: str, ListItem: NoType, Facets: FacetSpec{
+	f.pattern = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{
 		Patterns:    [][]*Pattern{{pattern}},
-		Enumeration: []LiteralSpec{{Lexical: "ab", Type: NoType}, {Lexical: "cd", Type: NoType}},
+		Enumeration: []LiteralText{{Lexical: "ab"}, {Lexical: "cd"}},
 	}})
-	f.base = add(TypeSpec{Base: str, ListItem: NoType, Facets: FacetSpec{
+	f.base = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{
 		MaxLength: CardinalityFacet{Value: 3, Present: true},
 	}})
-	f.derived = add(TypeSpec{Base: f.base, ListItem: NoType, Facets: FacetSpec{
+	f.derived = add(TypeText{Base: f.base, ListItem: NoType, Facets: FacetText{
 		MinLength: CardinalityFacet{Value: 2, Present: true},
 	}})
-	f.item = add(TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
-	f.list = add(TypeSpec{ListItem: f.item, Base: NoType})
-	f.member = add(TypeSpec{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
-	f.union = add(TypeSpec{Union: []TypeID{f.member, str}, Base: NoType, ListItem: NoType})
+	f.item = add(TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.list = add(TypeText{ListItem: f.item, Base: NoType})
+	f.member = add(TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.union = add(TypeText{Union: []TypeID{f.member, str}, Base: NoType, ListItem: NoType})
 	return f
 }
 
@@ -72,7 +72,7 @@ func discarded(t *testing.T, p *Program, id TypeID, lexical string) bool {
 }
 
 func validateKeeping(p *Program, id TypeID, lexical string) error {
-	_, err := p.Validate(id, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	_, err := p.Validate(id, lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	return err
 }
 
@@ -85,7 +85,7 @@ func TestSealKeepingDropsTheDefinitionOfAnUnkeptType(t *testing.T) {
 	if !discarded(t, p, f.pattern, "ab") {
 		t.Fatal("unkept type is kept, want discarded")
 	}
-	if _, err := p.ValidateBytes(f.pattern, []byte("ab"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := p.ValidateBytes(f.pattern, []byte("ab"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("ValidateBytes(unkept type) error = %v, want ErrMetadata", err)
 	}
 	for _, kept := range []struct {
@@ -112,22 +112,17 @@ func TestUnkeptTypeFailsWithErrMetadataBeforeItsTypeLookupCanFail(t *testing.T) 
 	if err != nil {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
-	generous := EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
-	exhausted := EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	exhausted := EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
 	for _, test := range []struct {
 		name     string
 		validate func(TypeID) error
 	}{
-		{name: "invalid XML character", validate: func(id TypeID) error {
-			_, err := p.Validate(id, "a\x01b", Resolver{}, NeedCanonical, generous, nil)
-			return err
-		}},
 		{name: "exhausted work", validate: func(id TypeID) error {
-			_, err := p.Validate(id, "ab", Resolver{}, NeedCanonical, exhausted, nil)
+			_, err := p.Validate(id, "ab", Resolver{}, NeedCanonical, exhausted, new(Scratch))
 			return err
 		}},
 		{name: "exhausted work on bytes", validate: func(id TypeID) error {
-			_, err := p.ValidateBytes(id, []byte("ab"), Resolver{}, 0, exhausted, nil)
+			_, err := p.ValidateBytes(id, []byte("ab"), Resolver{}, 0, exhausted, new(Scratch))
 			return err
 		}},
 	} {
@@ -147,7 +142,7 @@ func TestSealKeepingLeavesKeptTypesValidatingAsKeepingEveryType(t *testing.T) {
 		t.Fatalf("SealKeeping() error = %v", err)
 	}
 	f := newKeepingFixture(t)
-	all, err := sealAll(f.builder)
+	all, err := SealAll(f.builder)
 	if err != nil {
 		t.Fatalf("sealAll() error = %v", err)
 	}
@@ -194,7 +189,7 @@ func TestSealKeepingRejectsAKeptTypeWhoseDependencyIsNotKept(t *testing.T) {
 			if _, err := f.builder.SealKeeping(f.keep(dropped)); !errors.Is(err, ErrMetadata) {
 				t.Fatalf("SealKeeping(without %s) error = %v, want ErrMetadata", test.name, err)
 			}
-			p, err := sealAll(f.builder)
+			p, err := SealAll(f.builder)
 			if err != nil {
 				t.Fatalf("sealAll() after rejected SealKeeping error = %v, want the builder unchanged", err)
 			}
@@ -217,7 +212,7 @@ func TestSealKeepingRejectsAKeepThatDoesNotCoverEveryType(t *testing.T) {
 	if _, err := f.builder.SealKeeping(nil); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("SealKeeping(nil) error = %v, want ErrMetadata", err)
 	}
-	if _, err := sealAll(f.builder); err != nil {
+	if _, err := SealAll(f.builder); err != nil {
 		t.Fatalf("sealAll() after rejected keeps error = %v, want the builder unchanged", err)
 	}
 }

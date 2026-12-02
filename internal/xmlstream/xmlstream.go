@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -55,14 +56,14 @@ const (
 // fields as read-only. Byte slices in token fields are valid only until the
 // next parser call.
 type Token struct {
-	End   EndElement
+	end   endElement
 	Start StartElement
-	// Data is character data, or a processing instruction's target. Content
-	// is a comment's text or a processing instruction's body.
-	Data    []byte
-	Content []byte
+	// Data is character data. A comment or processing instruction token
+	// carries only its kind, position and source span.
+	Data []byte
 	// StartOffset and EndOffset delimit the token's source bytes in the
-	// parser input. They are byte offsets in [StartOffset, EndOffset].
+	// parser input: the bytes from StartOffset up to, not including,
+	// EndOffset.
 	StartOffset int
 	EndOffset   int
 	// Line and Column locate the token's first byte, both starting at 1;
@@ -82,15 +83,11 @@ func (t *Token) begin(kind TokenKind, line, column int) {
 	case KindStart:
 		t.Start = StartElement{}
 	case KindEnd:
-		t.End = EndElement{}
+		t.end = endElement{}
 	case KindCharData:
 		t.Data = nil
 		t.TextKind = CharacterDataInvalid
-	case KindPI:
-		t.Data = nil
-		t.Content = nil
-	case KindComment:
-		t.Content = nil
+	case KindPI, KindComment:
 	}
 	t.StartOffset = 0
 	t.EndOffset = 0
@@ -105,88 +102,98 @@ var (
 	errXMLInputLimit              = errors.New("XML input byte limit exceeded")
 	errXMLTokenLimit              = errors.New("XML token byte limit exceeded")
 	errXMLDepthLimit              = errors.New("XML nesting depth limit exceeded")
-	errXMLCommentMode             = errors.New("XML comment mode is invalid")
+	errXMLCommentPIMode           = errors.New("XML comment and processing instruction mode is invalid")
 	errXMLNegativeLimit           = errors.New("XML parser limit cannot be negative")
 )
 
 var (
 	doctypeDirective = []byte("DOCTYPE")
-	xmlPITarget      = []byte(xmlPrefix)
+	xmlPITarget      = []byte(vocab.XMLPrefix)
 )
 
 // parser tokenizes XML into borrowed stream tokens for Reader.
 type parser struct {
-	values *cache
-	names  *nameCache
+	names *nameCache
 	// expectedEnd is the open element's name, supplied by Reader before each
 	// token. It only lets an end tag that spells it skip interning; Reader
 	// still owns topology and the closing-name match.
-	expectedEnd       lexicalName
-	pendingEnd        EndElement
-	attrs             []Attr
-	nameBuf           []byte
-	attrValueBuf      []byte
-	attrValueEnds     []int
-	attrValueRetained []bool
-	entityBuf         []byte
-	textBuf           []byte
-	directive         []byte
-	br                byteStream
-	cdataChunkOffset  int
-	maxAttrs          int
-	maxTokenBytes     int64
-	retainedBytes     int64
-	cdataMatched      int
-	reference         referenceContent
-	cdataOffset       int
-	pendingEndOffset  int
+	expectedEnd      lexicalName
+	pendingEnd       endElement
+	attrs            []Attr
+	nameBuf          []byte
+	attrValueBuf     []byte
+	entityBuf        []byte
+	textBuf          []byte
+	directive        []byte
+	br               byteStream
+	cdataChunkOffset int
+	// maxAttrs is the attribute bound of one start tag, from attributeBound.
+	maxAttrs         int
+	maxTokenBytes    int64
+	retainedBytes    int64
+	cdataMatched     int
+	reference        referenceContent
+	cdataOffset      int
+	pendingEndOffset int
 	// nameSymbol is the local symbol of the name readName last returned, and
 	// startSymbol that of the start tag being read.
 	nameSymbol             uint32
 	startSymbol            uint32
 	inCDATA                bool
 	atStart                bool
-	commentMode            CommentMode
-	emitPI                 bool
-	lazyAttrValue          bool
+	tokenBoundsAttrs       bool
+	commentPI              CommentPIMode
 	skipOrdinaryAttrValues bool
 }
+
+const (
+	// attrRecordBytes is the charge for what the reader holds for one
+	// attribute of a start tag beyond its charged name and value bytes: the
+	// Attr and its duplicate-set entry.
+	attrRecordBytes = 176
+	// unchargedAttrRecords is the number of attributes every token limit
+	// admits. Their records are fixed reader state, as the read window is, so
+	// a limit below one record still measures lexical bytes and admits an
+	// ordinary start tag.
+	unchargedAttrRecords = 16
+)
 
 // Limits bounds parser-owned input and token state. Zero disables a limit;
 // production callers are responsible for supplying normalized finite values.
 type Limits struct {
 	MaxInputBytes int64
+	// MaxTokenBytes bounds the name, value and payload bytes of one token.
+	// It also bounds the attribute records of one start tag, at 176 bytes
+	// each: a start tag with more than 16 attributes and more than
+	// MaxTokenBytes/176 exceeds it, whatever MaxAttrs allows.
 	MaxTokenBytes int64
-	MaxAttrs      int
+	// MaxAttrs is the consumer's bound on the attributes of one start tag.
+	// The reader's memory for them is bounded by MaxTokenBytes without it.
+	MaxAttrs int
 	// MaxDepth bounds admitted element nesting. Zero leaves the bound
 	// disabled; production callers should provide a finite value.
 	MaxDepth int
-	// MaxRetained bounds slice and namespace storage retained by Reset.
-	// Zero uses the package default.
-	MaxRetained int
 }
 
-// CommentMode controls whether comments are discarded or exposed as tokens.
-// Discard mode validates XML syntax without retaining comment payload bytes;
-// bounded discard additionally applies MaxTokenBytes to normalized payload;
-// emit mode applies that bound and exposes the payload in the borrowed token.
-type CommentMode uint8
+// CommentPIMode says what a reader does with the comments and processing
+// instructions of a document other than the XML declaration. Every mode
+// checks their syntax and characters.
+type CommentPIMode uint8
 
 const (
-	// CommentModeDiscard validates comments without retaining or charging payload bytes.
-	CommentModeDiscard CommentMode = iota
-	// CommentModeBoundedDiscard validates and charges normalized comment payload bytes without retaining them.
-	CommentModeBoundedDiscard
-	// CommentModeEmit validates, charges, and exposes comments as borrowed tokens.
-	CommentModeEmit
+	// CommentPISkip reads them without charging their bytes or returning a
+	// token.
+	CommentPISkip CommentPIMode = iota
+	// CommentPICharge also charges their normalized bytes to MaxTokenBytes.
+	CommentPICharge
+	// CommentPIEmit charges them and returns a token for each.
+	CommentPIEmit
 )
 
 // Config defines one parser input lifecycle. Modes cannot change after reset.
 type Config struct {
-	Limits         Limits
-	CommentMode    CommentMode
-	EmitPI         bool
-	LazyAttrValues bool
+	Limits    Limits
+	CommentPI CommentPIMode
 	// SkipOrdinaryAttrValues validates ordinary attribute values but does not
 	// retain their decoded bytes. Namespace declarations and xml:space remain
 	// retained for namespace admission and formatting decisions.
@@ -194,20 +201,19 @@ type Config struct {
 }
 
 // reset atomically prepares p to read r with one validated configuration.
-func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Config) error {
+func (p *parser) reset(r io.Reader, names *nameCache, config Config) error {
 	limits := config.Limits
 	if r == nil {
 		p.detach()
 		return errNilReader()
 	}
 	p.names = names
-	p.values = values
 	p.expectedEnd = lexicalName{}
-	p.pendingEnd = EndElement{}
+	p.pendingEnd = endElement{}
 	p.pendingEndOffset = 0
 	p.resetBuffers()
 	p.br.reset(r, limits.MaxInputBytes)
-	p.maxAttrs = limits.MaxAttrs
+	p.maxAttrs, p.tokenBoundsAttrs = attributeBound(limits)
 	p.maxTokenBytes = limits.MaxTokenBytes
 	p.retainedBytes = 0
 	p.cdataMatched = 0
@@ -216,15 +222,31 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 	p.reference = referenceContent{}
 	p.inCDATA = false
 	p.atStart = true
-	p.commentMode = config.CommentMode
-	p.emitPI = config.EmitPI
-	p.lazyAttrValue = config.LazyAttrValues
+	p.commentPI = config.CommentPI
 	p.skipOrdinaryAttrValues = config.SkipOrdinaryAttrValues
 	if err := p.prepareXMLProlog(); err != nil {
 		p.detach()
 		return err
 	}
 	return nil
+}
+
+// attributeBound returns the most attributes one start tag may carry and
+// whether MaxTokenBytes rather than MaxAttrs sets that bound. Deriving it
+// from the token limit keeps the records of one start tag within that limit
+// for every configuration, whether or not the consumer sets MaxAttrs.
+func attributeBound(limits Limits) (bound int, byTokenBytes bool) {
+	bound = math.MaxInt
+	if limits.MaxAttrs > 0 {
+		bound = limits.MaxAttrs
+	}
+	if limits.MaxTokenBytes > 0 {
+		records := max(limits.MaxTokenBytes/attrRecordBytes, unchargedAttrRecords)
+		if records < int64(bound) {
+			return int(records), true
+		}
+	}
+	return bound, false
 }
 
 // resetBuffers clears parser scratch and drops capacities above the bounded
@@ -234,8 +256,6 @@ func (p *parser) reset(r io.Reader, names *nameCache, values *cache, config Conf
 func (p *parser) resetBuffers() {
 	p.nameBuf = resetRetainedBytes(p.nameBuf)
 	p.attrValueBuf = resetRetainedBytes(p.attrValueBuf)
-	p.attrValueEnds = resetRetainedSlice(p.attrValueEnds)
-	p.attrValueRetained = resetRetainedSlice(p.attrValueRetained)
 	p.entityBuf = resetRetainedBytes(p.entityBuf)
 	p.textBuf = resetRetainedBytes(p.textBuf)
 	p.directive = resetRetainedBytes(p.directive)
@@ -248,9 +268,8 @@ func (p *parser) detach() {
 	p.br.detach()
 	p.resetBuffers()
 	p.names = nil
-	p.values = nil
 	p.expectedEnd = lexicalName{}
-	p.pendingEnd = EndElement{}
+	p.pendingEnd = endElement{}
 	p.pendingEndOffset = 0
 	p.inCDATA = false
 	p.cdataOffset = 0
@@ -260,10 +279,9 @@ func (p *parser) detach() {
 	p.cdataMatched = 0
 	p.retainedBytes = 0
 	p.maxAttrs = 0
+	p.tokenBoundsAttrs = false
 	p.maxTokenBytes = 0
-	p.commentMode = CommentModeDiscard
-	p.emitPI = false
-	p.lazyAttrValue = false
+	p.commentPI = CommentPISkip
 	p.skipOrdinaryAttrValues = false
 }
 
@@ -282,14 +300,14 @@ func (p *parser) next(dst *Token) error {
 		line, col := p.br.nextBytePos()
 		return p.readCDATAChunk(dst, line, col-p.cdataMatched)
 	}
-	if p.pendingEnd.Name.Local != "" {
+	if p.pendingEnd.name.Local != "" {
 		end := p.pendingEnd
 		start := p.pendingEndOffset
-		p.pendingEnd = EndElement{}
+		p.pendingEnd = endElement{}
 		p.pendingEndOffset = 0
 		line, col := p.br.pos()
 		dst.begin(KindEnd, line, col)
-		dst.End = end
+		dst.end = end
 		p.withTokenSpan(dst, start)
 		return nil
 	}
@@ -321,7 +339,7 @@ func (p *parser) next(dst *Token) error {
 			}
 			p.atStart = false
 			dst.begin(KindEnd, line, col)
-			dst.End = end
+			dst.end = end
 			p.withTokenSpan(dst, tokenStart)
 			return nil
 		case '!':
@@ -359,7 +377,7 @@ func (p *parser) next(dst *Token) error {
 			}
 			p.atStart = false
 			if selfClosing {
-				p.pendingEnd = EndElement{Name: name}
+				p.pendingEnd = endElement{name: name}
 				p.pendingEndOffset = tokenStart
 			}
 			dst.begin(KindStart, line, col)
@@ -601,7 +619,6 @@ func scanCharDataChunk(data []byte, cdataEnd int) (chunkEnd, nextCDataEnd int) {
 }
 
 const cdataEndTerm = "]]>"
-const maxEntityReferenceLength = 4 << 20
 
 func advanceCDataEnd(matched int, b byte) int {
 	switch matched {
@@ -666,15 +683,14 @@ func (p *parser) readCommentMarkup(dst *Token, line, col int) (bool, error) {
 	if next != '-' {
 		return false, fmt.Errorf("invalid XML comment")
 	}
-	if p.commentMode != CommentModeEmit {
-		return true, p.skipComment()
+	if err := p.scanComment(); err != nil {
+		return false, err
 	}
-	p.directive = p.directive[:0]
-	data, err := p.readComment(p.directive)
-	p.directive = data
+	if p.commentPI != CommentPIEmit {
+		return true, nil
+	}
 	dst.begin(KindComment, line, col)
-	dst.Content = data
-	return false, err
+	return false, nil
 }
 
 func (p *parser) readCDATAMarkup(dst *Token, line, col int) (bool, error) {
@@ -817,8 +833,6 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 	}
 	p.startSymbol = p.nameSymbol
 	p.attrValueBuf = p.attrValueBuf[:0]
-	p.attrValueEnds = p.attrValueEnds[:0]
-	p.attrValueRetained = p.attrValueRetained[:0]
 	for {
 		b, hadSpace, err := p.readPastSpace()
 		if err != nil {
@@ -826,7 +840,7 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 		}
 		switch b {
 		case '>':
-			return p.completedStartElement(name, false)
+			return name, false, nil
 		case '/':
 			return p.completeEmptyElement(name)
 		default:
@@ -849,11 +863,6 @@ func (p *parser) readStartAttributeLead(lead startAttributeLead) error {
 	return p.readStartAttribute(lead.first)
 }
 
-func (p *parser) completedStartElement(name xml.Name, selfClosing bool) (xml.Name, bool, error) {
-	p.finishLazyAttrValues()
-	return name, selfClosing, nil
-}
-
 func (p *parser) completeEmptyElement(name xml.Name) (xml.Name, bool, error) {
 	next, err := p.br.readByte()
 	if err != nil {
@@ -862,7 +871,7 @@ func (p *parser) completeEmptyElement(name xml.Name) (xml.Name, bool, error) {
 	if next != '>' {
 		return xml.Name{}, false, fmt.Errorf("expected > after / in empty element tag")
 	}
-	return p.completedStartElement(name, true)
+	return name, true, nil
 }
 
 func (p *parser) readStartAttribute(first byte) error {
@@ -871,26 +880,42 @@ func (p *parser) readStartAttribute(first byte) error {
 		return err
 	}
 	symbol := p.nameSymbol
-	if p.maxAttrs > 0 && len(p.attrs)+1 > p.maxAttrs {
-		return errXMLAttributeLimit
+	if len(p.attrs) >= p.maxAttrs {
+		return p.attributeBoundError()
 	}
 	quote, err := p.readAttributeQuote()
 	if err != nil {
 		return err
 	}
 	if p.skipOrdinaryAttrValues && !isLexicalNamespaceName(name) && !IsLexicalXMLSpaceName(name) {
-		if skipErr := p.skipAttributeValue(quote); skipErr != nil {
+		if skipErr := p.readAttributeValue(quote, nil); skipErr != nil {
 			return skipErr
 		}
-		p.recordSkippedAttribute(name, symbol)
+		p.attrs = append(p.attrs, Attr{Name: name, localSymbol: symbol, skipped: true})
 		return nil
 	}
-	value, err := p.readRetainedAttributeValue(quote)
-	if err != nil {
+	start := len(p.attrValueBuf)
+	if err = p.readAttributeValue(quote, &p.attrValueBuf); err != nil {
 		return err
 	}
-	p.recordRetainedAttribute(name, symbol, value)
+	end := len(p.attrValueBuf)
+	if uint64(end) > math.MaxUint32 {
+		return errXMLTokenLimit
+	}
+	p.attrs = append(p.attrs, Attr{
+		Name:        name,
+		localSymbol: symbol,
+		rawStart:    uint32(start), //nolint:gosec // start is at most end, which the guard above bounds.
+		rawEnd:      uint32(end),
+	})
 	return nil
+}
+
+func (p *parser) attributeBoundError() error {
+	if p.tokenBoundsAttrs {
+		return errXMLTokenLimit
+	}
+	return errXMLAttributeLimit
 }
 
 func (p *parser) readAttributeQuote() (byte, error) {
@@ -911,42 +936,6 @@ func (p *parser) readAttributeQuote() (byte, error) {
 	return b, nil
 }
 
-func (p *parser) readRetainedAttributeValue(quote byte) ([]byte, error) {
-	if !p.lazyAttrValue {
-		p.attrValueBuf = p.attrValueBuf[:0]
-	}
-	return p.readAttributeValueBytes(quote, &p.attrValueBuf)
-}
-
-func (p *parser) skipAttributeValue(quote byte) error {
-	_, err := p.readAttributeValueBytes(quote, nil)
-	return err
-}
-
-func (p *parser) recordRetainedAttribute(name xml.Name, symbol uint32, value []byte) {
-	attr := Attr{Name: name, localSymbol: symbol}
-	if p.lazyAttrValue {
-		p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
-		if p.skipOrdinaryAttrValues {
-			p.attrValueRetained = append(p.attrValueRetained, true)
-		}
-	} else {
-		attr.value = p.values.Intern(value)
-	}
-	p.attrs = append(p.attrs, attr)
-}
-
-func (p *parser) recordSkippedAttribute(name xml.Name, symbol uint32) {
-	attr := Attr{Name: name, localSymbol: symbol, skipped: true}
-	if !p.lazyAttrValue {
-		p.attrs = append(p.attrs, attr)
-		return
-	}
-	p.attrValueEnds = append(p.attrValueEnds, len(p.attrValueBuf))
-	p.attrValueRetained = append(p.attrValueRetained, false)
-	p.attrs = append(p.attrs, attr)
-}
-
 // IsLexicalXMLSpaceName reports whether name is the lexical xml:space
 // attribute. The parser retains its value even when ordinary values are
 // skipped; the check is valid before namespace expansion.
@@ -954,60 +943,29 @@ func IsLexicalXMLSpaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLPrefix && name.Local == vocab.XMLAttrSpace
 }
 
-func (p *parser) finishLazyAttrValues() {
-	if !p.lazyAttrValue {
-		return
-	}
-	if !p.skipOrdinaryAttrValues {
-		p.finishAllLazyAttrValues()
-		return
-	}
-	p.finishRetainedLazyAttrValues()
-}
-
-func (p *parser) finishAllLazyAttrValues() {
-	start := 0
-	for i := range p.attrs {
-		end := p.attrValueEnds[i]
-		p.attrs[i].raw = p.attrValueBuf[start:end]
-		start = end
-	}
-}
-
-func (p *parser) finishRetainedLazyAttrValues() {
-	start := 0
-	for i := range p.attrs {
-		end := p.attrValueEnds[i]
-		if p.attrValueRetained[i] {
-			p.attrs[i].raw = p.attrValueBuf[start:end]
-		}
-		start = end
-	}
-}
-
-func (p *parser) readEndElement() (EndElement, error) {
+func (p *parser) readEndElement() (endElement, error) {
 	b, err := p.br.readByte()
 	if err != nil {
-		return EndElement{}, streamSyntaxError("unexpected EOF after </", err)
+		return endElement{}, streamSyntaxError("unexpected EOF after </", err)
 	}
 	if lex.IsXMLWhitespaceByte(b) {
-		return EndElement{}, fmt.Errorf("unexpected whitespace after </")
+		return endElement{}, fmt.Errorf("unexpected whitespace after </")
 	}
 	name, ok, err := p.readExpectedEndName(b)
 	if !ok {
 		name, err = p.readName(b)
 	}
 	if err != nil {
-		return EndElement{}, err
+		return endElement{}, err
 	}
 	b, _, err = p.readPastSpace()
 	if err != nil {
-		return EndElement{}, err
+		return endElement{}, err
 	}
 	if b != '>' {
-		return EndElement{}, fmt.Errorf("expected > after end element name")
+		return endElement{}, fmt.Errorf("expected > after end element name")
 	}
-	return EndElement{Name: name}, nil
+	return endElement{name: name}, nil
 }
 
 // readExpectedEndName admits an end-tag name that spells expectedEnd and ends
@@ -1068,28 +1026,23 @@ func trimSpelling(b []byte, s string) ([]byte, bool) {
 	return b[len(s):], true
 }
 
-func (p *parser) readAttributeValueBytes(quote byte, dst *[]byte) ([]byte, error) {
-	start := 0
-	if dst != nil {
-		start = len(*dst)
-	}
+// readAttributeValue appends the decoded value to dst, or only validates it
+// when dst is nil.
+func (p *parser) readAttributeValue(quote byte, dst *[]byte) error {
 	for done := false; !done; {
 		progressed, err := p.appendBufferedAttributeValue(quote, dst)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if progressed {
 			continue
 		}
 		done, err = p.readAttributeValueByte(quote, dst)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if dst == nil {
-		return nil, nil
-	}
-	return (*dst)[start:], nil
+	return nil
 }
 
 func (p *parser) appendBufferedAttributeValue(quote byte, dst *[]byte) (bool, error) {
@@ -1148,74 +1101,68 @@ func attributeValueChunkLen(chunk []byte, quote byte) int {
 	return len(chunk)
 }
 
-func (p *parser) readComment(dst []byte) ([]byte, error) {
-	if err := p.scanComment(&dst); err != nil {
-		return nil, err
-	}
-	return dst, nil
-}
-
-func (p *parser) skipComment() error {
-	return p.scanComment(nil)
-}
-
-func (p *parser) scanComment(dst *[]byte) error {
+// scanComment reads a comment after its opening delimiter. It charges the
+// normalized text unless the mode is CommentPISkip.
+//
+//nolint:gocognit // Delimiter state and XML character admission belong to one scan.
+func (p *parser) scanComment() error {
 	prevDash := false
 	for {
 		b, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in comment", err)
 		}
-		done, err := p.consumeCommentByte(dst, b, &prevDash)
-		if err != nil {
-			return err
-		}
-		if done {
-			return nil
+		switch {
+		case b == '-' && prevDash:
+			return p.finishCommentAfterDoubleDash()
+		case b == '-':
+			prevDash = true
+		default:
+			if prevDash {
+				if err := p.chargeMarkupByte(); err != nil {
+					return err
+				}
+			}
+			prevDash = false
+			if err := p.scanMarkupRune(b); err != nil {
+				return err
+			}
 		}
 	}
 }
 
-func (p *parser) consumeCommentByte(dst *[]byte, b byte, prevDash *bool) (bool, error) {
-	switch {
-	case b == '-' && *prevDash:
-		return true, p.finishCommentAfterDoubleDash()
-	case b == '-':
-		*prevDash = true
-		return false, nil
-	default:
-		if err := p.appendPendingCommentDash(dst, prevDash); err != nil {
-			return false, err
-		}
-		return false, p.appendCommentRune(dst, b)
-	}
-}
-
-func (p *parser) appendPendingCommentDash(dst *[]byte, pending *bool) error {
-	if !*pending {
+// scanMarkupRune admits the rune of a comment or processing instruction that
+// starts with first, reading a line break as one line feed, and charges its
+// bytes unless the mode is CommentPISkip. A skipped byte from 0x20 to 0x7F is
+// decided here, so that the scan loops call nothing for it: each is an XML
+// character and none is a line break.
+func (p *parser) scanMarkupRune(first byte) error {
+	if p.commentPI == CommentPISkip && first-0x20 < utf8.RuneSelf-0x20 {
 		return nil
 	}
-	*pending = false
-	if dst == nil && p.commentMode != CommentModeBoundedDiscard {
-		return nil
-	}
-	return p.appendTokenByte(dst, '-')
+	return p.scanMarkupRuneSlow(first)
 }
 
-func (p *parser) appendCommentRune(dst *[]byte, first byte) error {
+func (p *parser) scanMarkupRuneSlow(first byte) error {
 	if first == '\r' {
 		if err := p.consumeLineFeed(); err != nil {
 			return err
 		}
-		if dst == nil && p.commentMode != CommentModeBoundedDiscard {
-			return nil
-		}
-		return p.appendTokenByte(dst, '\n')
+		first = '\n'
 	}
-	if dst == nil && p.commentMode != CommentModeBoundedDiscard {
+	if p.commentPI == CommentPISkip {
 		return p.consumeXMLRune(first)
 	}
-	return p.appendXMLRune(dst, first)
+	return p.appendXMLRune(nil, first)
+}
+
+// chargeMarkupByte charges a delimiter character that turned out to be text
+// of a comment or processing instruction, unless the mode is CommentPISkip.
+func (p *parser) chargeMarkupByte() error {
+	if p.commentPI == CommentPISkip {
+		return nil
+	}
+	return p.chargeTokenBytes(1)
 }
 
 func (p *parser) finishCommentAfterDoubleDash() error {
@@ -1279,11 +1226,10 @@ func (p *parser) finishPIWithoutContent(dst *Token, position processingInstructi
 	if next != '>' {
 		return false, fmt.Errorf("processing instruction target must be followed by whitespace or ?>")
 	}
-	if !p.emitPI {
+	if p.commentPI != CommentPIEmit {
 		return true, nil
 	}
 	dst.begin(KindPI, line, col)
-	dst.Data = p.nameBuf
 	return false, nil
 }
 
@@ -1295,18 +1241,13 @@ func (p *parser) finishPIWithContent(dst *Token, position processingInstructionP
 	if isXMLDecl {
 		return true, p.readXMLDeclContent()
 	}
-	if !p.emitPI {
-		return true, p.skipPIContent()
-	}
-	p.directive = p.directive[:0]
-	data, err := p.readPIContent(p.directive)
-	if err != nil {
+	if err := p.scanPIContent(); err != nil {
 		return false, err
 	}
-	p.directive = data
+	if p.commentPI != CommentPIEmit {
+		return true, nil
+	}
 	dst.begin(KindPI, line, col)
-	dst.Data = p.nameBuf
-	dst.Content = data
 	return false, nil
 }
 
@@ -1320,28 +1261,33 @@ func (p *parser) readXMLDeclContent() error {
 	return validateXMLDeclContent(p.directive)
 }
 
+// scanPIContent reads the content of a processing instruction that is not
+// the XML declaration, through its closing delimiter. It charges the
+// normalized content unless the mode is CommentPISkip.
+//
 //nolint:gocognit // Delimiter state and XML character admission belong to one scan.
-func (p *parser) skipPIContent() error {
+func (p *parser) scanPIContent() error {
 	pendingQuestion := false
 	for {
 		b, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in processing instruction", err)
 		}
-		if b >= utf8.RuneSelf {
-			pendingQuestion = false
-			if err := p.consumeXMLRune(b); err != nil {
+		if pendingQuestion {
+			if b == '>' {
+				return nil
+			}
+			if err := p.chargeMarkupByte(); err != nil {
 				return err
 			}
-			continue
-		}
-		if !lex.IsXMLChar(rune(b)) {
-			return fmt.Errorf("invalid XML character")
-		}
-		if pendingQuestion && b == '>' {
-			return nil
 		}
 		pendingQuestion = b == '?'
+		if pendingQuestion {
+			continue
+		}
+		if err := p.scanMarkupRune(b); err != nil {
+			return err
+		}
 	}
 }
 
@@ -1433,13 +1379,13 @@ func validateXMLDeclContent(content []byte) error {
 
 func validateXMLVersionAttribute(content []byte) ([]byte, error) {
 	attr := scanXMLDeclAttr(content, xmlDeclFirstAttr)
-	if !attr.Valid || attr.Name != xsdAttrVersion {
+	if !attr.Valid || attr.Name != "version" {
 		return nil, fmt.Errorf("invalid XML declaration")
 	}
 	if !isVersionNum(attr.Value) {
 		return nil, errors.New("invalid XML declaration version " + diagnostictext.Quote(attr.Value))
 	}
-	if attr.Value != xmlVersion10 {
+	if attr.Value != vocab.XMLVersion10 {
 		return nil, newUnsupportedXMLVersionError(attr.Value)
 	}
 	return attr.Rest, nil
@@ -1541,7 +1487,7 @@ func startXMLDeclAttribute(content []byte, pos xmlDeclAttrPosition) ([]byte, boo
 	if pos == xmlDeclNextAttr && (len(content) == 0 || !lex.IsXMLWhitespaceByte(content[0])) {
 		return content, false
 	}
-	return bytes.TrimLeft(content, " \t\r\n"), true
+	return trimLeftXMLWhitespace(content), true
 }
 
 func scanXMLDeclAttributeName(content []byte) (string, []byte, bool) {
@@ -1552,7 +1498,7 @@ func scanXMLDeclAttributeName(content []byte) (string, []byte, bool) {
 	if nameLen == 0 {
 		return "", content, false
 	}
-	return string(content[:nameLen]), bytes.TrimLeft(content[nameLen:], " \t\r\n"), true
+	return string(content[:nameLen]), trimLeftXMLWhitespace(content[nameLen:]), true
 }
 
 func isXMLDeclNameTerminator(b byte) bool {
@@ -1563,7 +1509,7 @@ func scanXMLDeclAttributeValue(content []byte) (string, []byte, bool) {
 	if len(content) == 0 || content[0] != '=' {
 		return "", content, false
 	}
-	content = bytes.TrimLeft(content[1:], " \t\r\n")
+	content = trimLeftXMLWhitespace(content[1:])
 	if len(content) == 0 || content[0] != '"' && content[0] != '\'' {
 		return "", content, false
 	}

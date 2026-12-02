@@ -20,7 +20,7 @@ func upaViolation(rt *schemaBuild, typ complexTypeLabel, overlap particleOverlap
 	if err := checkUPAViolation(rt, typ, overlap); err != nil {
 		return err
 	}
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, fmt.Sprintf("UPA violation in %s: %s overlap%s",
+	return xsderrors.Schema(xsderrors.CodeSchemaContentModel, fmt.Sprintf("UPA violation in %s: %s overlap%s",
 		typ.label(&rt.Names), upaPairText(rt, overlap), upaOverlapSuffix(rt, overlap)), nil)
 }
 
@@ -118,7 +118,7 @@ func upaOverlapsOnMember(rt *schemaBuild, overlap particleOverlap) bool {
 	return true
 }
 
-func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardRuntime) string {
+func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardComponent) string {
 	finite, other := a, b
 	if finite.Mode != wildcardList {
 		finite, other = b, a

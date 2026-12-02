@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -67,8 +67,8 @@ var xsd11Contexts = map[string]string{
 	"after text in sequence": `<xs:complexType name="C"><xs:sequence>text%s</xs:sequence></xs:complexType>`,
 }
 
-func compileXSD11TestSchema(schema string) error {
-	compiled, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(schema))})
+func compileXSD11TestSchema(xsdText string) error {
+	compiled, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
 	if err == nil && compiled == nil {
 		return errors.New("Compile returned neither a schema nor an error")
 	}
@@ -81,18 +81,18 @@ type xsd11Diagnostic struct {
 	line, column int
 }
 
-func expectXSD11Diagnostic(t *testing.T, schema string, err error, want xsd11Diagnostic) {
+func expectXSD11Diagnostic(t *testing.T, xsdText string, err error, want xsd11Diagnostic) {
 	t.Helper()
 	code, message, line, column := want.code, want.message, want.line, want.column
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok {
-		t.Fatalf("Compile(%s) error = %T %[2]v, want structured diagnostic %s", schema, err, code)
+		t.Fatalf("Compile(%s) error = %T %[2]v, want structured diagnostic %s", xsdText, err, code)
 	}
 	if diagnostic.Code() != code || (message != "" && diagnostic.Message() != message) {
-		t.Fatalf("Compile(%s) diagnostic = (%s, %q), want (%s, %q)", schema, diagnostic.Code(), diagnostic.Message(), code, message)
+		t.Fatalf("Compile(%s) diagnostic = (%s, %q), want (%s, %q)", xsdText, diagnostic.Code(), diagnostic.Message(), code, message)
 	}
 	if line != 0 && (diagnostic.Line() != line || diagnostic.Column() != column) {
-		t.Fatalf("Compile(%s) location = %d:%d, want %d:%d", schema, diagnostic.Line(), diagnostic.Column(), line, column)
+		t.Fatalf("Compile(%s) location = %d:%d, want %d:%d", xsdText, diagnostic.Line(), diagnostic.Column(), line, column)
 	}
 }
 

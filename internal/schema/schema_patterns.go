@@ -40,9 +40,6 @@ func newSchemaPatterns(limits Limits) schemaPatterns {
 // The steps are charged after Compile spends them, so the budget is overrun by
 // at most one pattern's steps.
 func (p *schemaPatterns) admit(text string) (*xsdregex.Pattern, error) {
-	if p == nil {
-		return nil, xsderrors.InternalInvariant("pattern admission has no schema pattern set", nil)
-	}
 	if pattern, ok := p.byText[text]; ok {
 		return pattern, nil
 	}
@@ -57,7 +54,7 @@ func (p *schemaPatterns) admit(text string) (*xsdregex.Pattern, error) {
 	// The charged total never exceeds the normalized, non-negative limit.
 	remaining := uint64(p.limit - p.retained) //nolint:gosec // Normalization rejects negative limits and charges stay within them.
 	if n > remaining {
-		return nil, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit,
+		return nil, xsderrors.Schema(xsderrors.CodeSchemaLimit,
 			fmt.Sprintf("MaxSchemaPatternRetainedBytes=%d exceeded", p.limit),
 			nil)
 	}

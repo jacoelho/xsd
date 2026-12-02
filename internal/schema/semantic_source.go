@@ -4,7 +4,6 @@ import (
 	"encoding/xml"
 	"iter"
 
-	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
 
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -18,10 +17,9 @@ type schemaNode struct {
 	semantic schemaSemanticSource
 	doc      *schemaDocument
 	local    string
-	children []schemaNodeID
+	children []*schemaNode
 	line     int
 	column   int
-	id       schemaNodeID
 	// valueNamespaces is the scope of the node's deferred QName-valued
 	// literals (default, fixed and enumeration values), or zero when it has
 	// none; schema QName attributes and identity XPath names are resolved at
@@ -44,7 +42,7 @@ func (n *schemaNode) schemaLocation() (path string, line int, column int) {
 }
 
 func (n *schemaNode) HasNonWhitespaceText() bool {
-	return n != nil && n.text.line != 0
+	return n.text.line != 0
 }
 
 // textLocation locates n's first character that is not XML whitespace.
@@ -57,22 +55,12 @@ func (n *schemaNode) textLocation() (path string, line int, column int) {
 
 func (n *schemaNode) xsdChildren() iter.Seq[*schemaNode] {
 	return func(yield func(*schemaNode) bool) {
-		if n == nil {
-			return
-		}
 		n.yieldXSDChildren(yield)
 	}
 }
 
 func (n *schemaNode) yieldXSDChildren(yield func(*schemaNode) bool) {
-	if n.doc == nil {
-		return
-	}
-	for _, id := range n.children {
-		child := n.doc.node(id)
-		if child == nil {
-			continue
-		}
+	for _, child := range n.children {
 		if !yield(child) {
 			return
 		}
@@ -88,20 +76,19 @@ func (n *schemaNode) firstXS(local string) *schemaNode {
 	return nil
 }
 
-func (n *schemaNode) resolveQName(lexical string) (xml.Name, error) {
-	parts, err := checkSchemaQNameParts(n, lexical)
-	if err != nil {
-		return xml.Name{}, err
-	}
-	if parts.Prefix == "" {
-		ns, _ := n.lookupValuePrefix("")
-		return xml.Name{Space: ns, Local: parts.Local}, nil
-	}
-	ns, ok := n.lookupValuePrefix(parts.Prefix)
+// resolveQName expands lexical, a QName in a deferred value of n, in the
+// namespace scope n retained. It reports false for a malformed QName or an
+// unbound prefix; the value layer owns the diagnostic.
+func (n *schemaNode) resolveQName(lexical string) (xml.Name, bool) {
+	parts, ok := lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
 	if !ok {
-		return xml.Name{}, schemaCompileAt(n, xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(parts.Prefix))
+		return xml.Name{}, false
 	}
-	return xml.Name{Space: ns, Local: parts.Local}, nil
+	ns, bound := n.lookupValuePrefix(parts.Prefix)
+	if !bound && parts.Prefix != "" {
+		return xml.Name{}, false
+	}
+	return xml.Name{Space: ns, Local: parts.Local}, true
 }
 
 // schemaQNameAttribute is the parser-owned representation of a QName-valued
@@ -122,6 +109,7 @@ type schemaQNameListAttribute struct {
 // attributes of one start tag, for buildSemanticSource to store in the typed
 // source record.
 type admittedValues struct {
+	occurrence        occurrenceAdmission
 	xpath             identityXPathSyntax
 	facet             facetValue
 	memberTypes       schemaQNameListAttribute
@@ -134,7 +122,6 @@ type admittedValues struct {
 	wildcardNamespace wildcardNamespaceSyntax
 	schemaLocation    optionalURI
 	xmlBase           optionalURI
-	occurrence        occurrenceAdmission
 	occurs            occurrence
 	nillable          optionalBool
 	abstract          optionalBool
@@ -217,8 +204,7 @@ type schemaUnionDerivationSource struct {
 	MemberTypes schemaQNameListAttribute
 }
 
-// schemaParticleSource is shared by element/group/any and model-group
-// particles. It stores only particle vocabulary; declaration-specific fields
+// schemaParticleSource is shared by element/any and model-group particles. It stores only particle vocabulary; declaration-specific fields
 // stay in their owning records above.
 //
 //nolint:govet // Occurs leads so that the records embedding this one first keep their pointer data contiguous.
@@ -256,10 +242,12 @@ type schemaWildcardSource struct {
 	ProcessContents ProcessContents
 }
 
+// schemaGroupSource is the typed source record for xs:group. A reference keeps
+// its occurrence admission undecided until the group it names resolves.
 type schemaGroupSource struct {
-	schemaParticleSource
-
-	Global schemaGlobalSource
+	Ref        schemaQNameAttribute
+	Global     schemaGlobalSource
+	Occurrence occurrenceAdmission
 }
 
 type schemaAttributeGroupSource struct {
@@ -327,10 +315,6 @@ func (*schemaGroupSource) semanticKind()           {}
 // semanticSource returns the typed source of s. buildSemanticKind stores only
 // non-nil sources, so a source returned with true is never nil.
 func semanticSource[T schemaSemanticKind](s *schemaSemanticSource) (T, bool) {
-	if s == nil {
-		var zero T
-		return zero, false
-	}
 	source, ok := s.kind.(T)
 	return source, ok
 }
@@ -346,15 +330,10 @@ func requiredSemanticSource[T schemaSemanticKind](n *schemaNode) (T, error) {
 }
 
 func (s *schemaSemanticSource) particle() *schemaParticleSource {
-	if s == nil {
-		return nil
-	}
 	switch v := s.kind.(type) {
 	case *schemaElementSource:
 		return &v.schemaParticleSource
 	case *schemaModelSource:
-		return &v.schemaParticleSource
-	case *schemaGroupSource:
 		return &v.schemaParticleSource
 	case *schemaWildcardSource:
 		return &v.schemaParticleSource
@@ -364,9 +343,6 @@ func (s *schemaSemanticSource) particle() *schemaParticleSource {
 }
 
 func schemaModelKind(n *schemaNode) (modelKind, bool) {
-	if n == nil {
-		return 0, false
-	}
 	model, ok := semanticSource[*schemaModelSource](&n.semantic)
 	if !ok {
 		return 0, false
@@ -375,7 +351,7 @@ func schemaModelKind(n *schemaNode) (modelKind, bool) {
 }
 
 func schemaSimpleTypeChildren(n *schemaNode) []*schemaNode {
-	if n == nil || len(n.children) == 0 {
+	if len(n.children) == 0 {
 		return nil
 	}
 	children := make([]*schemaNode, 0, len(n.children))
@@ -409,9 +385,9 @@ func admitSchemaQNameAttribute(n *schemaSyntaxNode, attr schemaAttribute, qnames
 		setSemanticQNameAttribute(qnames, attr.Name.Local, schemaQNameAttribute{Lexical: lexical, Name: name})
 		return nil
 	}
-	names := make([]xml.Name, 0, xmlFieldCount(attr.Value))
+	names := make([]xml.Name, 0, lex.XMLFieldCount(attr.Value))
 	for start := 0; ; {
-		part, next, ok := nextXMLField(attr.Value, start)
+		part, next, ok := lex.NextXMLField(attr.Value, start)
 		if !ok {
 			break
 		}
@@ -424,36 +400,6 @@ func admitSchemaQNameAttribute(n *schemaSyntaxNode, attr schemaAttribute, qnames
 	}
 	qnames.memberTypes = schemaQNameListAttribute{Lexical: lexical, Names: names}
 	return nil
-}
-
-func nextXMLField(s string, start int) (field string, next int, ok bool) {
-	for start < len(s) && lex.IsXMLWhitespaceByte(s[start]) {
-		start++
-	}
-	if start == len(s) {
-		return "", start, false
-	}
-	next = start + 1
-	for next < len(s) && !lex.IsXMLWhitespaceByte(s[next]) {
-		next++
-	}
-	return s[start:next], next, true
-}
-
-func xmlFieldCount(s string) int {
-	count := 0
-	inField := false
-	for i := range s {
-		if lex.IsXMLWhitespaceByte(s[i]) {
-			inField = false
-			continue
-		}
-		if !inField {
-			count++
-			inField = true
-		}
-	}
-	return count
 }
 
 // buildSemanticSource publishes the semantic source of n from its admitted
@@ -562,13 +508,10 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 				Kind: kind,
 			}
 		}
-		//nolint:modernize // Keep the embedded particle owner explicit at construction.
 		return &schemaGroupSource{
-			schemaParticleSource: schemaParticleSource{
-				Occurs: values.occurs,
-				Ref:    values.ref,
-			},
-			Global: schemaGlobalSourceFor(n),
+			Ref:        values.ref,
+			Occurrence: values.occurrence,
+			Global:     schemaGlobalSourceFor(n),
 		}
 	case vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
 		//nolint:modernize // Keep the embedded particle owner explicit at construction.
@@ -607,7 +550,7 @@ func mustModelKindForLocal(local string) modelKind {
 }
 
 func schemaNodeHasQNameAttr(n *schemaSyntaxNode, local string) bool {
-	if n == nil || n.Name.Space != vocab.XSDNamespaceURI {
+	if n.Name.Space != vocab.XSDNamespaceURI {
 		return false
 	}
 	switch local {
@@ -625,7 +568,9 @@ func schemaNodeHasQNameAttr(n *schemaSyntaxNode, local string) bool {
 		}
 	case vocab.XSDAttrRefer:
 		return n.Name.Local == vocab.XSDElemKeyref
-	case vocab.XSDAttrSubstitutionGroup, vocab.XSDAttrType:
+	case vocab.XSDAttrSubstitutionGroup:
+		return n.Name.Local == vocab.XSDElemElement
+	case vocab.XSDAttrType:
 		return n.Name.Local == vocab.XSDElemElement || n.Name.Local == vocab.XSDElemAttribute
 	case vocab.XSDAttrMemberTypes:
 		return n.Name.Local == vocab.XSDElemUnion

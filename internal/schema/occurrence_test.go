@@ -72,8 +72,14 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 			wantText: "maxOccurs is less than minOccurs",
 		},
 		{
-			name:     "min over uint32",
+			name:     "min over uint32 above default max",
 			attrs:    occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true},
+			wantCode: xsderrors.CodeSchemaOccurrence,
+			wantText: "maxOccurs is less than minOccurs",
+		},
+		{
+			name:     "min over uint32 with unbounded max",
+			attrs:    occurrenceTag{MinOccurs: "4294967296", MaxOccurs: "unbounded", HasMinOccurs: true, HasMaxOccurs: true},
 			wantCode: xsderrors.CodeSchemaLimit,
 			wantText: "minOccurs exceeds uint32 limit",
 		},
@@ -109,7 +115,12 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 		{name: "long negative zero with whitespace", attrs: occurrenceTag{MinOccurs: "\t-" + strings.Repeat("0", 1024) + "\n", MaxOccurs: "\r-" + strings.Repeat("0", 1024) + " ", HasMinOccurs: true, HasMaxOccurs: true}},
 		{name: "huge magnitude", attrs: occurrenceTag{MaxOccurs: strings.Repeat("9", 256), HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds uint32 limit"},
 		{name: "minimum limit error first", attrs: occurrenceTag{MinOccurs: "4294967296", MaxOccurs: "4294967297", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "minOccurs exceeds uint32 limit"},
-		{name: "configured cap before ordering", attrs: occurrenceTag{MinOccurs: "12", MaxOccurs: "11", HasMinOccurs: true, HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 10}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds configured limit"},
+		{name: "ordering before configured cap", attrs: occurrenceTag{MinOccurs: "12", MaxOccurs: "11", HasMinOccurs: true, HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 10}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
+		{name: "ordering before uint32 cap", attrs: occurrenceTag{MinOccurs: "4294967297", MaxOccurs: "4294967296", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
+		{name: "ordering over uint32 by digit count", attrs: occurrenceTag{MinOccurs: "+00010000000000", MaxOccurs: "9999999999", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
+		{name: "ordering over uint32 by digits", attrs: occurrenceTag{MinOccurs: "9999999999", MaxOccurs: "5000000000", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
+		{name: "ordered over uint32 is a limit", attrs: occurrenceTag{MinOccurs: "0005000000000", MaxOccurs: "10000000000", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "minOccurs exceeds uint32 limit"},
+		{name: "equal over uint32 is a limit", attrs: occurrenceTag{MinOccurs: "9999999999", MaxOccurs: "+09999999999", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "minOccurs exceeds uint32 limit"},
 		{name: "uint32 cap with large configured cap", attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: ^uint64(0)}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds uint32 limit"},
 	}
 	for _, tt := range tests {
@@ -118,7 +129,7 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 
 			got, err := admitOccurrenceTag(vocab.XSDElemElement, vocab.XSDElemSequence, tt.attrs, tt.limits)
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				if !strings.Contains(err.Error(), tt.wantText) {
 					t.Fatalf("occurrence admission error = %v, want text %q", err, tt.wantText)
 				}
@@ -156,14 +167,20 @@ func TestOccurrenceAdmissionOfAllGroupAndMember(t *testing.T) {
 		{name: "all minOccurs two", element: "all", parent: "complexType", attrs: occurrenceTag{MinOccurs: "2", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
 		{name: "all maxOccurs zero", element: "all", parent: "complexType", attrs: occurrenceTag{MinOccurs: "0", MaxOccurs: "0", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
 		{name: "all maxOccurs unbounded", element: "all", parent: "complexType", attrs: occurrenceTag{MaxOccurs: "unbounded", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
-		{name: "all minOccurs above uint32 is a limit", element: "all", parent: "complexType", attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "minOccurs exceeds uint32 limit"},
-		{name: "all maxOccurs above configured limit is a limit", element: "all", parent: "complexType", attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds configured limit"},
+		{name: "all minOccurs above uint32", element: "all", parent: "complexType", attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs above uint32", element: "all", parent: "complexType", attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs above configured limit", element: "all", parent: "complexType", attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all at the lowest configured limit", element: "all", parent: "complexType", limits: Limits{MaxFiniteOccurs: 1}, want: occurrence{Min: 1, Max: 1}},
 		{name: "all minOccurs range before maxOccurs limit", element: "all", parent: "complexType", attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "4294967296", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
 		{name: "member optional", element: "element", parent: "all", attrs: occurrenceTag{MinOccurs: "0", MaxOccurs: "1", HasMinOccurs: true, HasMaxOccurs: true}, want: occurrence{Max: 1}},
 		{name: "member absent", element: "element", parent: "all", attrs: occurrenceTag{MinOccurs: "0", MaxOccurs: "0", HasMinOccurs: true, HasMaxOccurs: true}, want: occurrence{}},
 		{name: "member maxOccurs two", element: "element", parent: "all", attrs: occurrenceTag{MaxOccurs: "2", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: memberText},
 		{name: "member maxOccurs unbounded", element: "element", parent: "all", attrs: occurrenceTag{MaxOccurs: "unbounded", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: memberText},
-		{name: "member minOccurs two is a relation", element: "element", parent: "all", attrs: occurrenceTag{MinOccurs: "2", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
+		{name: "member minOccurs two", element: "element", parent: "all", attrs: occurrenceTag{MinOccurs: "2", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: memberText},
+		{name: "member minOccurs above uint32", element: "element", parent: "all", attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: memberText},
+		{name: "member maxOccurs above uint32", element: "element", parent: "all", attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: memberText},
+		{name: "member maxOccurs above configured limit", element: "element", parent: "all", attrs: occurrenceTag{MaxOccurs: "2", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 1}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: memberText},
+		{name: "member maxOccurs below minOccurs", element: "element", parent: "all", attrs: occurrenceTag{MinOccurs: "1", MaxOccurs: "0", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
 		{name: "element of a sequence repeats", element: "element", parent: "sequence", attrs: occurrenceTag{MaxOccurs: "2", HasMaxOccurs: true}, want: occurrence{Min: 1, Max: 2}},
 	}
 	for _, tt := range tests {
@@ -172,7 +189,7 @@ func TestOccurrenceAdmissionOfAllGroupAndMember(t *testing.T) {
 
 			got, err := admitOccurrenceTag(tt.element, tt.parent, tt.attrs, tt.limits)
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				if !strings.Contains(err.Error(), tt.wantText) {
 					t.Fatalf("occurrence admission error = %v, want text %q", err, tt.wantText)
 				}
@@ -185,90 +202,89 @@ func TestOccurrenceAdmissionOfAllGroupAndMember(t *testing.T) {
 	}
 }
 
-func TestMaxOccurrenceKindInvariant(t *testing.T) {
+func TestOccurrenceOfModelGroupReferenceIsDecidedWithTheReferencedCompositor(t *testing.T) {
 	t.Parallel()
 
+	const (
+		groupText    = "xs:all occurrence must be zero or one"
+		relationText = "maxOccurs is less than minOccurs"
+	)
 	tests := []struct {
 		name     string
-		maximum  maxOccurrence
+		kind     modelKind
+		attrs    occurrenceTag
+		limits   Limits
 		want     occurrence
+		wantCode xsderrors.Code
 		wantText string
 	}{
-		{
-			name:    "finite",
-			maximum: maxOccurrence{value: 3, kind: maxOccurrenceFinite},
-			want:    occurrence{Min: 2, Max: 3},
-		},
-		{
-			name:    "unbounded",
-			maximum: maxOccurrence{kind: maxOccurrenceUnbounded},
-			want:    occurrence{Min: 2, Unbounded: true},
-		},
-		{
-			name:     "invalid",
-			maximum:  maxOccurrence{kind: maxOccurrenceInvalid},
-			wantText: "maxOccurs parser returned an invalid kind",
-		},
-		{
-			name:     "unknown",
-			maximum:  maxOccurrence{kind: maxOccurrenceKind(99)},
-			wantText: "maxOccurs parser returned an unknown kind",
-		},
+		{name: "all defaults", kind: modelAll, want: occurrence{Min: 1, Max: 1}},
+		{name: "all optional", kind: modelAll, attrs: occurrenceTag{MinOccurs: "0", HasMinOccurs: true}, want: occurrence{Max: 1}},
+		{name: "all minOccurs two", kind: modelAll, attrs: occurrenceTag{MinOccurs: "2", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs unbounded", kind: modelAll, attrs: occurrenceTag{MaxOccurs: "unbounded", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all minOccurs above uint32", kind: modelAll, attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs above uint32", kind: modelAll, attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all maxOccurs above configured limit", kind: modelAll, attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "all range before relation", kind: modelAll, attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "1", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
+		{name: "sequence repeats", kind: modelSequence, attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "unbounded", HasMinOccurs: true, HasMaxOccurs: true}, want: occurrence{Min: 2, Unbounded: true}},
+		{name: "sequence maxOccurs above uint32", kind: modelSequence, attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds uint32 limit"},
+		{name: "choice maxOccurs above configured limit", kind: modelChoice, attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds configured limit"},
+		{name: "sequence relation before cap", kind: modelSequence, attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: relationText},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := tt.maximum.withMinimum(2)
-			if tt.wantText != "" {
-				expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+			admission := admitModelGroupReferenceTag(t, tt.attrs, tt.limits)
+			if nothing, err := admission.referencesNothing(); nothing || err != nil {
+				t.Fatalf("referencesNothing() = %t, %v, want false, nil", nothing, err)
+			}
+			got, err := admission.completeReference(tt.kind)
+			if tt.wantCode != "" {
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				if !strings.Contains(err.Error(), tt.wantText) {
-					t.Fatalf("maxOccurrence.withMinimum() error = %v, want text %q", err, tt.wantText)
+					t.Fatalf("completeReference() error = %v, want text %q", err, tt.wantText)
 				}
 				return
 			}
-			if err != nil {
-				t.Fatalf("maxOccurrence.withMinimum() error = %v", err)
-			}
-			if got != tt.want {
-				t.Fatalf("maxOccurrence.withMinimum() = %+v, want %+v", got, tt.want)
+			if err != nil || got != tt.want {
+				t.Fatalf("completeReference() = %+v, %v, want %+v", got, err, tt.want)
 			}
 		})
 	}
 }
 
-func TestValidateAllModelOccurrence(t *testing.T) {
+func TestModelGroupReferenceWithMaxOccursZeroReferencesNothing(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name     string
-		occurs   occurrence
-		wantCode xsderrors.Code
-	}{
-		{name: "required", occurs: occurrence{Min: 1, Max: 1}},
-		{name: "optional", occurs: occurrence{Min: 0, Max: 1}},
-		{name: "zero max", occurs: occurrence{}, wantCode: xsderrors.CodeSchemaOccurrence},
-		{name: "min greater than one", occurs: occurrence{Min: 2, Max: 2}, wantCode: xsderrors.CodeSchemaOccurrence},
-		{name: "max greater than one", occurs: occurrence{Min: 0, Max: 2}, wantCode: xsderrors.CodeSchemaOccurrence},
-		{name: "unbounded", occurs: occurrence{Min: 0, Unbounded: true}, wantCode: xsderrors.CodeSchemaOccurrence},
+	nothing, err := admitModelGroupReferenceTag(t, occurrenceTag{MinOccurs: "0", MaxOccurs: "0", HasMinOccurs: true, HasMaxOccurs: true}, Limits{}).referencesNothing()
+	if !nothing || err != nil {
+		t.Fatalf("referencesNothing() = %t, %v, want true, nil", nothing, err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
+	nothing, err = admitModelGroupReferenceTag(t, occurrenceTag{MaxOccurs: "0", HasMaxOccurs: true}, Limits{}).referencesNothing()
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaOccurrence)
+	if nothing {
+		t.Fatal("referencesNothing() = true for minOccurs above maxOccurs 0")
+	}
+}
 
-			err := validateAllModelOccurrence(tt.occurs)
-			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
-				if !strings.Contains(err.Error(), "xs:all occurrence must be zero or one") {
-					t.Fatalf("ValidateAllModelOccurrence() error = %v", err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("ValidateAllModelOccurrence() error = %v", err)
-			}
-		})
+func admitModelGroupReferenceTag(t *testing.T, tag occurrenceTag, limits Limits) *occurrenceAdmission {
+	t.Helper()
+	admission := newOccurrenceAdmission(xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemGroup}, xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSequence}, limits.MaxFiniteOccurs)
+	if !admission.deferred() {
+		t.Fatal("xs:group start tag decides its occurrence before the group resolves")
 	}
+	if tag.HasMinOccurs {
+		if err := admission.admitAttribute(vocab.XSDAttrMinOccurs, tag.MinOccurs); err != nil {
+			t.Fatalf("admit minOccurs: %v", err)
+		}
+	}
+	if tag.HasMaxOccurs {
+		if err := admission.admitAttribute(vocab.XSDAttrMaxOccurs, tag.MaxOccurs); err != nil {
+			t.Fatalf("admit maxOccurs: %v", err)
+		}
+	}
+	return &admission
 }
 
 func TestOccurrenceLexicalForm(t *testing.T) {
@@ -303,7 +319,7 @@ func TestOccurrenceLexicalForm(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			var got maxOccursLexical
+			var got maxOccursValue
 			var err error
 			if tt.attr == "minOccurs" {
 				got.count, err = parseMinOccursLexical(tt.value)
@@ -317,8 +333,8 @@ func TestOccurrenceLexicalForm(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s %q error = %v", tt.attr, tt.value, err)
 			}
-			if want := (maxOccursLexical{count: tt.wantCount, unbounded: tt.wantUnbounded}); got != want {
-				t.Fatalf("%s %q = %+v, want %+v", tt.attr, tt.value, got, want)
+			if got.count.value != tt.wantCount || got.unbounded != tt.wantUnbounded {
+				t.Fatalf("%s %q = %+v, want count %d unbounded %t", tt.attr, tt.value, got, tt.wantCount, tt.wantUnbounded)
 			}
 		})
 	}
@@ -329,11 +345,11 @@ func TestOccurrenceOverflowIsLexicallyValid(t *testing.T) {
 
 	overflow := strings.Repeat("9", 256)
 	minimum, err := parseMinOccursLexical(overflow)
-	if err != nil || minimum <= maxUint32Value {
-		t.Fatalf("minOccurs overflow = %d, %v, want a count above uint32", minimum, err)
+	if err != nil || minimum.value <= maxUint32Value {
+		t.Fatalf("minOccurs overflow = %+v, %v, want a count above uint32", minimum, err)
 	}
 	maximum, err := parseMaxOccursLexical(overflow)
-	if err != nil || maximum.unbounded || maximum.count <= maxUint32Value {
+	if err != nil || maximum.unbounded || maximum.count.value <= maxUint32Value {
 		t.Fatalf("maxOccurs overflow = %+v, %v, want a count above uint32", maximum, err)
 	}
 }
@@ -341,7 +357,7 @@ func TestOccurrenceOverflowIsLexicallyValid(t *testing.T) {
 func assertOccurrenceDiagnostic(tb testing.TB, err error, message string) {
 	tb.Helper()
 	d, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok || d.Category() != xsderrors.CategorySchemaCompile || d.Code() != xsderrors.CodeSchemaOccurrence || d.Message() != message {
+	if !ok || d.Category() != xsderrors.CategorySchema || d.Code() != xsderrors.CodeSchemaOccurrence || d.Message() != message {
 		tb.Fatalf("diagnostic = %v, want schema.occurrence %q", err, message)
 	}
 }

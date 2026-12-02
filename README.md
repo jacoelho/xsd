@@ -13,6 +13,9 @@ The supported language is XSD 1.0 with approved errata and
 [selected corrections](docs/spec/SOURCES.md#selected-corrections). XSD 1.1
 syntax is not supported.
 
+Supported platforms are Linux, macOS and WebAssembly (`GOOS=js GOARCH=wasm`).
+Windows is not a target and is not tested.
+
 The library does not support DTDs, external entities, XML versions other than
 1.0, or `xs:redefine`.
 
@@ -119,10 +122,11 @@ func printDiagnostics(err error) {
 }
 ```
 
-A structured diagnostic is an `xsderrors.Error`, with methods for category,
+A structured diagnostic is a `*xsderrors.Error`, with methods for category,
 code, message, path, line and column. `Message()` omits the cause and `Error()`
-includes it. Several recoverable errors arrive as `xsderrors.Errors`, with
-`Len()` and `At()` accessors.
+includes it. Several recoverable errors arrive as one `*xsderrors.Errors`, with
+`Len()` and `At()` accessors; `errors.AsType[*xsderrors.Errors](err)` finds
+it.
 
 Two predicates classify an error:
 
@@ -212,7 +216,13 @@ func compileIncludes() (*xsd.Engine, error) {
 ```
 
 The resulting engine accepts `<root/>`. The map uses only `location`. A resolver
-for nested paths should also use `base`.
+for nested paths should also use `base`: the referring schema's source name with
+any `xml:base` in scope applied. An `xml:base` that is only a query keeps the
+path it is applied to: `xml:base="?v=2"` in a schema named
+`http://h/dir/main.xsd` gives `http://h/dir/main.xsd?v=2`
+([I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)).
+`base` is empty when an `xml:base` cannot be composed with that name, for
+example a relative `xml:base` in a schema named `urn:root`.
 
 Return `xsderrors.ErrSchemaNotFound` for a missing location to allow fallback
 resolution. Wrapping a miss, or joining only misses, also allows fallback. Any
@@ -252,9 +262,12 @@ do not supply missing attributes, so a required attribute must be present.
 ## Reuse an engine or session
 
 An engine is safe to share across goroutines. Each validation call has its own
-document state. The engine keeps at most one idle session for reuse, and
-concurrent calls acquire separate state without waiting. Copies of an engine
-share that cache.
+document state. The engine keeps a fixed number of idle sessions for reuse,
+each with the bounded buffers and caches of a session;
+[Resource limits](docs/RESOURCE_LIMITS.md#session-retention) gives the number
+and the memory they can hold. A call that finds one
+allocates no session state; further concurrent calls allocate their own
+without waiting. Copies of an engine share that cache.
 
 For sequential validation with fixed options, create a session. A session
 clears document state after each call but keeps bounded buffers and caches for
@@ -357,8 +370,8 @@ To build the Go WebAssembly module and serve the validator page, run:
 make web
 ```
 
-Then open <http://127.0.0.1:8765>. Validation runs in a Web Worker, and clearing
-the input cancels active work.
+Then open <http://127.0.0.1:8765/xsd/>, the same path as the hosted page.
+Validation runs in a Web Worker, and clearing the input cancels active work.
 
 A result is `valid`, `invalid` or `error`:
 
@@ -368,7 +381,9 @@ A result is `valid`, `invalid` or `error`:
   resource limit was reached.
 
 Both unsuccessful results can include structured diagnostics. The page formats
-the XML only after a valid result.
+the XML only after a valid result. When a valid document cannot be reformatted,
+for example because the formatted text would exceed the size limit, the page
+keeps the text as entered and shows the reason under the valid result.
 
 Each worker reuses the compiled schema while the XSD text is unchanged.
 Changing the XSD replaces it, and a compilation failure leaves no cached schema.
@@ -390,10 +405,10 @@ first time, access to PyPI.
 ## Benchmarks
 
 These results compare this library with libxml2's `xmllint --stream`, measured
-with `make bench-libxml2`. This library's figures are from 2026-11-29 and
-libxml2's from 2026-11-15, and each CPU ratio divides one by the other. In the
+with `make bench-libxml2`. This library's figures are from 2026-12-02 and
+libxml2's from 2026-11-15, and each CPU ratio divides one by the other. In a
 2026-11-29 run, libxml2's CPU times were within 1.3% of the ones in the table.
-The machine was an Apple M2 Max with 32 GiB RAM, running Go 1.27.3 and libxml2
+The machine was an Apple M2 Max with 32 GiB RAM, running Go 1.27.4 and libxml2
 2.9.13. In each run both validators used the same generated files and ran
 alternately.
 
@@ -404,15 +419,16 @@ not directly comparable.
 
 | Workload | Go CPU | libxml2 `--stream` CPU | CPU ratio | Go elapsed | libxml2 elapsed | Go peak RSS | libxml2 peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Streaming, 20 MiB | 321.552 ms | 304.398 ms | 1.056 | 322.425 ms | 305.499 ms | 6.64 MiB | 1.91 MiB |
-| Streaming, 100 MiB | 1.577 s | 1.487 s | 1.061 | 1.578 s | 1.488 s | 6.72 MiB | 1.91 MiB |
-| Streaming, 500 MiB | 7.856 s | 7.367 s | 1.066 | 7.861 s | 7.369 s | 6.86 MiB | 1.91 MiB |
-| Streaming, 1 GiB | 15.980 s | 15.075 s | 1.060 | 16.007 s | 15.078 s | 6.89 MiB | 1.91 MiB |
-| Streaming, 2 GiB | 31.830 s | 30.106 s | 1.057 | 31.840 s | 30.110 s | 7.06 MiB | 1.91 MiB |
-| Identity constraints, 100,000 rows | 303.756 ms | 300.383 ms | 1.011 | 261.781 ms | 301.699 ms | 75.41 MiB | 74.66 MiB |
+| Streaming, 20 MiB | 245.419 ms | 304.398 ms | 0.806 | 246.673 ms | 305.499 ms | 6.81 MiB | 1.91 MiB |
+| Streaming, 100 MiB | 1.205 s | 1.487 s | 0.810 | 1.207 s | 1.488 s | 6.89 MiB | 1.91 MiB |
+| Streaming, 500 MiB | 5.987 s | 7.367 s | 0.813 | 5.986 s | 7.369 s | 6.92 MiB | 1.91 MiB |
+| Streaming, 1 GiB | 12.265 s | 15.075 s | 0.814 | 12.267 s | 15.078 s | 7.02 MiB | 1.91 MiB |
+| Streaming, 2 GiB | 24.309 s | 30.106 s | 0.807 | 24.301 s | 30.110 s | 7.00 MiB | 1.91 MiB |
+| Identity constraints, 100,000 rows | 255.117 ms | 300.383 ms | 0.849 | 220.339 ms | 301.699 ms | 75.34 MiB | 74.66 MiB |
 
 [Benchmark methodology](docs/BENCHMARKS.md) covers measurement rules,
-reproduction commands and session-reuse guidance.
+reproduction commands, the package each in-process benchmark lives in and
+session-reuse guidance.
 
 ## Contributing
 

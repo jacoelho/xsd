@@ -253,6 +253,140 @@
       ]
     },
     {
+      "id": "project/composition/xml-base-same-document/empty-base",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/xml-base-same-document/empty-base.xsd",
+        "description": "An empty xml:base on an include leaves the base of the enclosing schema element in force, so the included document is loaded from the directory that base names.",
+        "specification": [
+          "https://www.w3.org/TR/2001/REC-xmlbase-20010627/",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/xml-base-same-document/empty-base.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs",
+          "clause": "I-058 repair 5: a reference without a path or a query names the base in scope"
+        }
+      },
+      "instances": [
+        {
+          "testName": "selected-value",
+          "file": "corpus/project/composition/xml-base-same-document/empty-base-selected-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs",
+            "clause": "I-058 repair 5: a reference without a path or a query names the base in scope"
+          }
+        },
+        {
+          "testName": "wrong-value",
+          "file": "corpus/project/composition/xml-base-same-document/empty-base-wrong-value.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/xml-base-same-document/empty-base.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/xml-base-same-document/sub/types.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/xml-base-same-document/empty-base-selected-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/xml-base-same-document/empty-base-wrong-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/composition/xml-base-same-document/fragment-base",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/composition/xml-base-same-document/fragment-base.xsd",
+        "description": "An xml:base that is only a fragment leaves the base of the enclosing schema element in force, so the included document is loaded from the directory that base names.",
+        "specification": [
+          "https://www.w3.org/TR/2001/REC-xmlbase-20010627/",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-include",
+          "docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/composition/xml-base-same-document/fragment-base.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs",
+          "clause": "I-058 repair 5: a reference without a path or a query names the base in scope"
+        }
+      },
+      "instances": [
+        {
+          "testName": "selected-value",
+          "file": "corpus/project/composition/xml-base-same-document/fragment-base-selected-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs",
+            "clause": "I-058 repair 5: a reference without a path or a query names the base in scope"
+          }
+        },
+        {
+          "testName": "wrong-value",
+          "file": "corpus/project/composition/xml-base-same-document/fragment-base-wrong-value.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/composition/xml-base-same-document/fragment-base.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/composition/xml-base-same-document/sub/types.xsd",
+          "role": "dependency"
+        },
+        {
+          "file": "corpus/project/composition/xml-base-same-document/fragment-base-selected-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/composition/xml-base-same-document/fragment-base-wrong-value.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/composition/conformance-schema-header-target-empty",
       "expectedSource": "project",
       "source": {

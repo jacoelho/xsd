@@ -51,10 +51,10 @@ func addBounded(a, b uint64) uint64 {
 }
 
 func valueStorageBound(limits Limits) uint64 {
-	// typeSpecStorage charges a fixed record estimate plus copied lexical and
-	// pattern bytes, and Complete also charges inherited facet entries.
-	// Source bytes cover the lexical and pattern bytes; a fixed per admitted node
-	// term covers the record and slice metadata. Checked arithmetic keeps the
+	// typeSpecStorage charges a fixed record estimate plus literal and
+	// pattern text, and Complete also charges inherited facet entries.
+	// Source bytes cover the text; a fixed per admitted node term covers the
+	// record and slice metadata. Checked arithmetic keeps the
 	// bound itself from becoming an accidental overflow.
 	const perNode = uint64(1024)
 	nodes := nonNegativeLimit(limits.MaxSchemaInstantiatedNodes)
@@ -81,18 +81,12 @@ func multiplyBounded(a, b uint64) uint64 {
 	return a * b
 }
 
-func (c *compiler) ensureValueBuilder() *value.Builder {
-	if c.rt.valueBuilder == nil {
-		c.rt.valueBuilder = newSchemaValueBuilder(c.limits)
-	}
-	return c.rt.valueBuilder
-}
-
 // schemaValueError is the single translation of value-owned evaluation
 // failures into compile diagnostics. Precedence follows the validate-side
 // model: metadata, then limits (aggregate pattern work, per-literal pattern
-// work, any other limit), then compileRuleError. Unclassified failures keep
-// their reason under code, so no raw error escapes compilation.
+// work, storage, dependency depth, any other limit), then compileRuleError.
+// Unclassified failures keep their reason under code, so no raw error escapes
+// compilation.
 func schemaValueError(limits Limits, code xsderrors.Code, subject string, err error) error {
 	switch {
 	case err == nil:
@@ -100,13 +94,15 @@ func schemaValueError(limits Limits, code xsderrors.Code, subject string, err er
 	case isBuildDefect(err):
 		return xsderrors.InternalInvariant(subject, err)
 	case errors.Is(err, value.ErrPatternTotalLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": MaxSchemaTotalPatternWork="+strconv.FormatUint(limits.MaxSchemaTotalPatternWork, 10)+" exceeded", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": MaxSchemaTotalPatternWork="+strconv.FormatUint(limits.MaxSchemaTotalPatternWork, 10)+" exceeded", nil)
 	case errors.Is(err, value.ErrPatternLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": MaxSchemaPatternWork="+strconv.FormatUint(limits.MaxSchemaPatternWork, 10)+" exceeded", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": MaxSchemaPatternWork="+strconv.FormatUint(limits.MaxSchemaPatternWork, 10)+" exceeded", nil)
 	case errors.Is(err, value.ErrStorageLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": value storage budget from MaxSchemaTotalBytes="+strconv.FormatInt(limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaInstantiatedNodes="+strconv.FormatInt(int64(limits.MaxSchemaInstantiatedNodes), 10)+" exceeded", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": value storage budget from MaxSchemaTotalBytes="+strconv.FormatInt(limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaInstantiatedNodes="+strconv.FormatInt(int64(limits.MaxSchemaInstantiatedNodes), 10)+" exceeded", nil)
+	case errors.Is(err, value.ErrDepthLimit):
+		return errComponentDependencyDepth
 	case errors.Is(err, value.ErrLimit):
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, subject+": "+err.Error(), nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, subject+": "+err.Error(), nil)
 	}
 	return compileRuleError(code, subject, err)
 }
@@ -115,40 +111,33 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 	if id < value.BuiltinTypeCount {
 		return nil
 	}
-	if err := c.ensureValueBuilder().Complete(id, spec); err != nil {
+	if err := c.rt.valueBuilder.Complete(id, spec); err != nil {
 		return schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", err)
-	}
-	if _, ok := c.rt.valueBuilder.TypeView(id); !ok {
-		return xsderrors.InternalInvariant("completed simple type has no value definition", nil)
 	}
 	return nil
 }
 
 func (c *compiler) validateValue(id SimpleTypeID, lexical string, resolve value.QNameResolver, needs value.Needs) (value.Value, []resolvedValueName, error) {
 	recorder := valueConstraintResolver{resolve: resolve}
-	resolver := value.Resolver{Notation: func(namespace, local string) bool {
+	validated, err := c.rt.valueBuilder.Validate(id, lexical, c.valueResolver(recorder.resolveQName), needs)
+	return validated, recorder.names, err
+}
+
+// valueResolver is the name context of a schema literal: resolve reads the
+// namespace scope of the literal, and a notation is one the schema declares.
+func (c *compiler) valueResolver(resolve value.QNameResolver) value.Resolver {
+	return value.Resolver{QName: resolve, Notation: func(namespace, local string) bool {
 		q, ok := c.rt.lookupQName(namespace, local)
 		return ok && c.rt.notationDeclared(q)
 	}}
-	if resolve != nil {
-		resolver.QName = recorder.resolveQName
-	}
-	validated, err := c.ensureValueBuilder().Validate(id, lexical, resolver, needs, nil)
-	return validated, recorder.names, err
 }
 
 // ValueProgram returns the immutable value program used by validation.
 func (rt *Schema) ValueProgram() *value.Program {
-	if rt == nil {
-		return nil
-	}
 	return rt.program.Value
 }
 
 // NotationDeclared reports whether one expanded name is a schema notation.
 func (rt *Schema) NotationDeclared(namespace, local string) bool {
-	if rt == nil {
-		return false
-	}
 	return rt.program.Notations[ExpandedName{Namespace: namespace, Local: local}]
 }

@@ -5,7 +5,8 @@ import (
 )
 
 // contentModelAnalysis is the bounded owner of content-model emptiability,
-// count-range, continuation, substitution-name, and particle-overlap facts.
+// count-range, continuation, start-set, termless, substitution-name, and
+// particle-overlap facts.
 // Facts are memoized per model and shared by every root that reads them;
 // verdicts are not.
 type contentModelAnalysis struct {
@@ -22,7 +23,14 @@ type contentModelAnalysis struct {
 	continuationPath  map[contentModelID]bool
 	continuationIndex map[contentParticle]struct{}
 
+	starts   map[contentModelID]modelStartSet
+	termless map[contentModelID]termlessFact
+
 	wildcards map[contentModelID]modelWildcards
+
+	// heads holds, by element, the charged name of each element without
+	// substitution members; such elements get no names entry.
+	heads []acceptedHead
 }
 
 func (a *contentModelAnalysis) contentModel(id contentModelID) (contentModelNode, bool) {
@@ -38,22 +46,47 @@ func (a *contentModelAnalysis) contentModel(id contentModelID) (contentModelNode
 }
 
 // particleAcceptedNames holds the names an element particle accepts: its own
-// and those of its effective substitution members. ordered is sorted by
-// expanded name, so the name a Unique Particle Attribution diagnostic reports
-// is the first overlapping name in that order.
+// and those of its effective substitution members. An element without
+// substitution members has the head-only form: it accepts head and holds no
+// set. Otherwise ordered is sorted by expanded name, so the name a Unique
+// Particle Attribution diagnostic reports is the first overlapping name in
+// that order.
 type particleAcceptedNames struct {
-	byName  map[QName]ElementID
-	ordered []QName
+	byName   map[QName]struct{}
+	ordered  []QName
+	head     QName
+	headOnly bool
+}
+
+func headOnlyAcceptedNames(name QName) particleAcceptedNames {
+	return particleAcceptedNames{head: name, headOnly: true}
+}
+
+type acceptedHead struct {
+	name    QName
+	charged bool
+}
+
+func (n *particleAcceptedNames) accepts(name QName) bool {
+	if n.headOnly {
+		return name == n.head
+	}
+	_, ok := n.byName[name]
+	return ok
+}
+
+// list returns the accepted names in order, using one for an element that
+// accepts head alone.
+func (n *particleAcceptedNames) list(one *[1]QName) []QName {
+	if n.headOnly {
+		one[0] = n.head
+		return one[:]
+	}
+	return n.ordered
 }
 
 // newContentModelAnalysis creates a reusable bounded analysis context.
-func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) (*contentModelAnalysis, error) {
-	if rt == nil {
-		return nil, newBuildDefect("content model analysis runtime is nil")
-	}
-	if err := requireContentModelWork(work); err != nil {
-		return nil, err
-	}
+func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) *contentModelAnalysis {
 	return &contentModelAnalysis{
 		rt:        rt,
 		work:      work,
@@ -66,13 +99,7 @@ func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) (*contentMo
 		continuations:     make(map[contentModelID][]contentParticle),
 		continuationPath:  make(map[contentModelID]bool),
 		continuationIndex: make(map[contentParticle]struct{}),
-	}, nil
-}
-
-// ParticleEmptiable reports whether p accepts an empty sequence, charging and
-// memoizing every nested-model derivation.
-func (a *contentModelAnalysis) ParticleEmptiable(p contentParticle) (bool, error) {
-	return a.cachedParticleEmptiable(p)
+	}
 }
 
 // ModelEmptiable reports whether a model accepts an empty sequence, charging
@@ -128,7 +155,7 @@ func (a *contentModelAnalysis) ModelCountRange(id contentModelID) (countRange, e
 // ParticleCountRange derives the number of elements p can consume, charging
 // and memoizing every nested-model derivation.
 func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return countRange{}, err
 	}
 	var term countRange
@@ -141,6 +168,8 @@ func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange
 		if err != nil {
 			return countRange{}, err
 		}
+	default:
+		return countRange{}, newBuildDefect("content model count analysis references invalid particle kind")
 	}
 	return term.repeated(p.Occurs), nil
 }
@@ -152,7 +181,7 @@ func (a *contentModelAnalysis) cachedModelCountRange(id contentModelID) (countRa
 	if a.rangePath[id] {
 		return countRange{}, newBuildDefect("content model count analysis contains a cycle")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return countRange{}, err
 	}
 	model, ok := a.contentModel(id)
@@ -187,8 +216,9 @@ func (a *contentModelAnalysis) modelTermCountRange(model contentModelNode) (coun
 		return a.sequenceCountRange(model.Particles)
 	case modelChoice:
 		return a.choiceCountRange(model.Particles)
+	default:
+		return countRange{}, newBuildDefect("content model count analysis references invalid model kind")
 	}
-	return countRange{}, nil
 }
 
 func (a *contentModelAnalysis) sequenceCountRange(particles []contentParticle) (countRange, error) {
@@ -239,7 +269,7 @@ func (o particleOverlap) swapped() particleOverlap {
 // Overlap reports the element or wildcard terms that left and right start
 // with and that accept a common element name.
 func (a *contentModelAnalysis) Overlap(left, right contentParticle) (particleOverlap, bool, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return particleOverlap{}, false, err
 	}
 	switch {
@@ -275,14 +305,18 @@ func (a *contentModelAnalysis) declaredNameOverlap(overlap particleOverlap) part
 	return overlap
 }
 
+// cachedParticleAccepts reports whether particle, one of a pair Overlap found
+// to overlap, accepts name. Overlap resolved the pair, so the accepted names
+// of an element are cached and a wildcard is in its table; it returned a build
+// defect for a pair it could not resolve, which is why a miss here is not one.
 func (a *contentModelAnalysis) cachedParticleAccepts(particle contentParticle, name QName) bool {
 	switch particle.Kind {
 	case particleElement:
-		_, ok := a.names[particle.Element].byName[name]
-		return ok
+		accepted, ok := a.cachedAcceptedNames(particle.Element)
+		return ok && accepted.accepts(name)
 	case particleWildcard:
 		wildcard, ok := wildcardByID(a.rt.Wildcards, particle.Wildcard)
-		return ok && wildcardAllowsNamespace(wildcard, name.Namespace)
+		return ok && wildcardAllowsNamespace(wildcard, name.namespace)
 	case particleModel:
 	}
 	return false
@@ -292,7 +326,7 @@ func (a *contentModelAnalysis) wildcardOverlap(left, right contentParticle) (par
 	leftWildcard, leftOK := wildcardByID(a.rt.Wildcards, left.Wildcard)
 	rightWildcard, rightOK := wildcardByID(a.rt.Wildcards, right.Wildcard)
 	if !leftOK || !rightOK {
-		return particleOverlap{}, false, nil
+		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
 	}
 	overlap, err := wildcardsOverlap(leftWildcard, rightWildcard, a.work)
 	return particleOverlap{left: left, right: right}, overlap, err
@@ -321,45 +355,24 @@ func (a *contentModelAnalysis) modelStartOverlap(id contentModelID, particle con
 	case modelEmpty:
 		return particleOverlap{}, false, nil
 	default:
-		overlaps := false
-		return particleOverlap{}, overlaps, nil
+		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references invalid model kind")
 	}
-	for _, child := range model.Particles {
-		match, err := a.modelStartParticleOverlap(model.Kind, child, particle)
-		if match.overlap || err != nil {
-			return match.particles, match.overlap, err
-		}
-		if match.stop {
-			break
+	starts, err := a.modelStarts(id, model)
+	if err != nil {
+		return particleOverlap{}, false, err
+	}
+	for _, start := range starts {
+		particles, overlap, err := a.Overlap(start, particle)
+		if overlap || err != nil {
+			return particles, overlap, err
 		}
 	}
 	return particleOverlap{}, false, nil
 }
 
-type modelStartParticleMatch struct {
-	particles particleOverlap
-	overlap   bool
-	stop      bool
-}
-
-func (a *contentModelAnalysis) modelStartParticleOverlap(
-	kind modelKind,
-	child, particle contentParticle,
-) (modelStartParticleMatch, error) {
-	if err := spendContentModelWork(a.work); err != nil {
-		return modelStartParticleMatch{}, err
-	}
-	particles, overlap, err := a.Overlap(child, particle)
-	if overlap || err != nil || kind != modelSequence {
-		return modelStartParticleMatch{particles: particles, overlap: overlap}, err
-	}
-	emptiable, err := a.cachedParticleEmptiable(child)
-	return modelStartParticleMatch{stop: !emptiable}, err
-}
-
 func (a *contentModelAnalysis) elementOverlap(id ElementID, particle contentParticle) (QName, bool, error) {
-	accepted, ok, err := a.acceptedNames(id)
-	if err != nil || !ok {
+	accepted, err := a.acceptedNames(id)
+	if err != nil {
 		return QName{}, false, err
 	}
 	switch particle.Kind {
@@ -373,15 +386,16 @@ func (a *contentModelAnalysis) elementOverlap(id ElementID, particle contentPart
 }
 
 func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedNames, id ElementID) (QName, bool, error) {
-	other, ok, err := a.acceptedNames(id)
-	if err != nil || !ok {
+	other, err := a.acceptedNames(id)
+	if err != nil {
 		return QName{}, false, err
 	}
-	for _, name := range accepted.ordered {
-		if err := spendContentModelWork(a.work); err != nil {
+	var one [1]QName
+	for _, name := range accepted.list(&one) {
+		if err := a.work(1); err != nil {
 			return QName{}, false, err
 		}
-		if _, exists := other.byName[name]; exists {
+		if other.accepts(name) {
 			return name, true, nil
 		}
 	}
@@ -391,38 +405,42 @@ func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedN
 func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAcceptedNames, id WildcardID) (QName, bool, error) {
 	wildcard, ok := wildcardByID(a.rt.Wildcards, id)
 	if !ok {
-		return QName{}, false, nil
+		return QName{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
 	}
-	for _, name := range accepted.ordered {
-		if err := spendContentModelWork(a.work); err != nil {
+	var one [1]QName
+	for _, name := range accepted.list(&one) {
+		if err := a.work(1); err != nil {
 			return QName{}, false, err
 		}
-		if wildcardAllowsNamespace(wildcard, name.Namespace) {
+		if wildcardAllowsNamespace(wildcard, name.namespace) {
 			return name, true, nil
 		}
 	}
 	return QName{}, false, nil
 }
 
-func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedNames, bool, error) {
-	if accepted, ok := a.names[id]; ok {
-		return accepted, true, nil
+func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedNames, error) {
+	if accepted, ok := a.cachedAcceptedNames(id); ok {
+		return accepted, nil
 	}
 	name, ok := a.rt.ElementName(id)
 	if !ok {
-		return particleAcceptedNames{}, false, nil
+		return particleAcceptedNames{}, newBuildDefect("content model overlap analysis references missing element")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
-		return particleAcceptedNames{}, false, err
+	if !a.rt.Substitutions.HasMembers(id) {
+		return a.headAcceptedNames(id, name)
+	}
+	if err := a.work(1); err != nil {
+		return particleAcceptedNames{}, err
 	}
 	accepted := particleAcceptedNames{
 		ordered: []QName{name},
-		byName:  map[QName]ElementID{name: id},
+		byName:  map[QName]struct{}{name: {}},
 	}
 	collector := particleAcceptedNameCollector{analysis: a, accepted: &accepted}
 	a.rt.Substitutions.forEachEntryByName(id, collector.collect)
 	if collector.err != nil {
-		return particleAcceptedNames{}, false, collector.err
+		return particleAcceptedNames{}, collector.err
 	}
 	members := accepted.ordered[1:]
 	at, _ := slices.BinarySearchFunc(members, name, func(member, head QName) int {
@@ -431,7 +449,30 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 	copy(accepted.ordered, members[:at])
 	accepted.ordered[at] = name
 	a.names[id] = accepted
-	return accepted, true, nil
+	return accepted, nil
+}
+
+// headAcceptedNames returns the names of an element without substitution
+// members, charging its one name on first use as a cached entry would be.
+func (a *contentModelAnalysis) headAcceptedNames(id ElementID, name QName) (particleAcceptedNames, error) {
+	if int(id) >= len(a.heads) {
+		a.heads = append(a.heads, make([]acceptedHead, int(id)+1-len(a.heads))...)
+	}
+	if err := a.work(1); err != nil {
+		return particleAcceptedNames{}, err
+	}
+	a.heads[id] = acceptedHead{name: name, charged: true}
+	return headOnlyAcceptedNames(name), nil
+}
+
+// cachedAcceptedNames returns the accepted names of an element that
+// acceptedNames has already resolved, without charging work.
+func (a *contentModelAnalysis) cachedAcceptedNames(id ElementID) (particleAcceptedNames, bool) {
+	if int(id) < len(a.heads) && a.heads[id].charged {
+		return headOnlyAcceptedNames(a.heads[id].name), true
+	}
+	accepted, ok := a.names[id]
+	return accepted, ok
 }
 
 type particleAcceptedNameCollector struct {
@@ -440,8 +481,8 @@ type particleAcceptedNameCollector struct {
 	accepted *particleAcceptedNames
 }
 
-func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
-	c.err = spendContentModelWork(c.analysis.work)
+func (c *particleAcceptedNameCollector) collect(entry rawSubstitutionEntry) bool {
+	c.err = c.analysis.work(1)
 	if c.err != nil {
 		return false
 	}
@@ -450,13 +491,110 @@ func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
 	}
 	if _, exists := c.accepted.byName[entry.name]; !exists {
 		c.accepted.ordered = append(c.accepted.ordered, entry.name)
-		c.accepted.byName[entry.name] = entry.member
+		c.accepted.byName[entry.name] = struct{}{}
 	}
 	return true
 }
 
-func (a *contentModelAnalysis) cachedParticleEmptiable(particle contentParticle) (bool, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+// ModelTermless reports whether model id holds no element, wildcard or choice
+// without branches at any depth, so the empty sequence is the only one it
+// matches and an automaton gives it no position. A model its own particles
+// decide is cached nowhere; the answer for a model that holds only groups is
+// cached, so a group shared by many paths is decided once.
+func (a *contentModelAnalysis) ModelTermless(id contentModelID) (bool, error) {
+	switch a.termless[id] {
+	case modelTermless:
+		return true, nil
+	case modelHoldsTerms:
+		return false, nil
+	case termlessPending:
+		return false, newBuildDefect("content model term analysis contains a cycle")
+	case termlessUnknown:
+	}
+	model, ok := a.contentModel(id)
+	if !ok {
+		return false, newBuildDefect("content model term analysis references missing content model")
+	}
+	own, err := ownTerms(model)
+	if err != nil {
+		return false, err
+	}
+	if workErr := a.work(own.read + 1); workErr != nil || own.decided {
+		return own.termless, workErr
+	}
+	if a.termless == nil {
+		a.termless = make(map[contentModelID]termlessFact)
+	}
+	a.termless[id] = termlessPending
+	result, err := a.allGroupsTermless(model.Particles)
+	if err != nil {
+		delete(a.termless, id)
+		return false, err
+	}
+	a.termless[id] = modelHoldsTerms
+	if result {
+		a.termless[id] = modelTermless
+	}
+	return result, nil
+}
+
+// termlessFact is the cached ModelTermless answer for one model of groups;
+// termlessPending marks a model whose answer is being derived.
+type termlessFact uint8
+
+const (
+	termlessUnknown termlessFact = iota
+	termlessPending
+	modelTermless
+	modelHoldsTerms
+)
+
+// ownTermsVerdict is what the particles of one model decide about
+// ModelTermless: whether they decide it, its answer if they do, and the number
+// of particles read, which the caller charges.
+type ownTermsVerdict struct {
+	termless bool
+	decided  bool
+	read     int
+}
+
+// ownTerms decides ModelTermless from the particles of model alone: a model
+// without particles is termless unless it is a choice without branches, and a
+// model holding an element or wildcard is not. A model of groups only is left
+// undecided.
+func ownTerms(model contentModelNode) (ownTermsVerdict, error) {
+	switch model.Kind {
+	case modelEmpty:
+		return ownTermsVerdict{termless: true, decided: true}, nil
+	case modelSequence, modelAll, modelChoice:
+	default:
+		return ownTermsVerdict{}, newBuildDefect("content model term analysis references invalid model kind")
+	}
+	if len(model.Particles) == 0 {
+		return ownTermsVerdict{termless: model.Kind != modelChoice, decided: true}, nil
+	}
+	for i, p := range model.Particles {
+		if p.Kind != particleModel {
+			return ownTermsVerdict{decided: true, read: i + 1}, nil
+		}
+	}
+	return ownTermsVerdict{read: len(model.Particles)}, nil
+}
+
+func (a *contentModelAnalysis) allGroupsTermless(groups []contentParticle) (bool, error) {
+	for _, group := range groups {
+		termless, err := a.ModelTermless(group.Model)
+		if err != nil || !termless {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// ParticleEmptiable reports whether particle accepts an empty sequence,
+// charging and memoizing every nested-model derivation.
+func (a *contentModelAnalysis) ParticleEmptiable(particle contentParticle) (bool, error) {
+	if err := a.work(1); err != nil {
 		return false, err
 	}
 	switch particle.Kind {
@@ -483,7 +621,7 @@ func (a *contentModelAnalysis) cachedModelEmptiable(id contentModelID) (bool, er
 	if !ok {
 		return false, newBuildDefect("content model emptiability analysis references missing content model")
 	}
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return false, err
 	}
 	a.emptyPath[id] = true
@@ -524,7 +662,7 @@ func (a *contentModelAnalysis) modelEmptiableValue(model contentModelNode) (bool
 
 func (a *contentModelAnalysis) allParticlesEmptiable(particles []contentParticle) (bool, error) {
 	for _, particle := range particles {
-		emptiable, err := a.cachedParticleEmptiable(particle)
+		emptiable, err := a.ParticleEmptiable(particle)
 		if err != nil {
 			return false, err
 		}
@@ -537,7 +675,7 @@ func (a *contentModelAnalysis) allParticlesEmptiable(particles []contentParticle
 
 func (a *contentModelAnalysis) anyParticleEmptiable(particles []contentParticle) (bool, error) {
 	for _, particle := range particles {
-		emptiable, err := a.cachedParticleEmptiable(particle)
+		emptiable, err := a.ParticleEmptiable(particle)
 		if err != nil {
 			return false, err
 		}

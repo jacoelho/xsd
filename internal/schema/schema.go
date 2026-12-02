@@ -5,17 +5,16 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// SchemaBuild is compiler-owned mutable schema state. PublishSchema is the
+// schemaBuild is compiler-owned mutable schema state. publishSchema is the
 // only supported transition to an immutable validation Schema.
 type schemaBuild struct {
 	GlobalAttributes map[QName]AttributeID
 	GlobalElements   map[QName]ElementID
-	Notations        map[QName]bool
+	Notations        map[QName]struct{}
 	GlobalIdentities map[QName]IdentityConstraintID
 	GlobalTypes      map[QName]TypeID
 	// typeWork charges derivation traversals to the compiler's dependency
-	// budget while this mutable build is being compiled or published. A nil
-	// budget is reserved for isolated unit-test fixtures.
+	// budget while this mutable build is being compiled.
 	typeWork *workBudget
 	// valueBuilder owns canonical simple-type construction until publication.
 	// It is private compiler state and never escapes as a mutable object.
@@ -23,7 +22,7 @@ type schemaBuild struct {
 	Substitutions         substitutionTable
 	Models                []contentModelNode
 	AttributeUseSets      []attributeUseSet
-	Wildcards             []wildcardRuntime
+	Wildcards             []wildcardComponent
 	CompiledContent       compiledContent
 	SimpleTypes           []simpleType
 	simpleTypeUnavailable []bool
@@ -44,35 +43,17 @@ type schemaBuild struct {
 	// keeping only these; builtins are always kept.
 	ReachableSimpleTypes []bool
 	Names                nameTable
-	droppedSimpleTypes   droppedSimpleTypeCharges
-	AnyType              ComplexTypeID
-}
-
-// droppedSimpleTypeCharges is what publication would have charged for the
-// simple types dropSimpleTypesFrom removed. Publication spends it, so removing
-// a type changes no limit verdict.
-type droppedSimpleTypeCharges struct {
-	types           int
-	constructorUses int
-}
-
-// add records the publication charges of simple type id: one
-// MaxContentModelAnalysisSteps step, as publishSchema spends for each simple
-// type, and one MaxSchemaDependencySteps step for each of its source
-// constructor uses (sourceConstructorUses).
-func (c *droppedSimpleTypeCharges) add(builder *value.Builder, id SimpleTypeID) error {
-	uses, err := sourceConstructorUses(builder, id)
-	if err != nil {
-		return err
-	}
-	c.types++
-	c.constructorUses += uses.Len()
-	return nil
+	// droppedSimpleTypes counts the simple types dropSimpleTypesFrom removed.
+	// newSchemaProgram charges one MaxContentModelAnalysisSteps step for each,
+	// as for a simple type it publishes, so removing a type changes no limit
+	// verdict.
+	droppedSimpleTypes int
+	AnyType            complexTypeID
 }
 
 // schemaProgram is the immutable validation representation produced by one
 // successful publication. It contains only data consumed after compilation;
-// compiler records and provenance stay in SchemaBuild until sealing succeeds.
+// compiler records and provenance stay in schemaBuild until sealing succeeds.
 type schemaProgram struct {
 	DiagnosticNames  diagnosticNames
 	GlobalElements   map[QName]ElementID
@@ -201,9 +182,6 @@ type Schema struct {
 }
 
 func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
-	if rt.typeWork == nil {
-		return nil
-	}
 	return rt.typeWork.spend(steps)
 }
 
@@ -226,7 +204,7 @@ func (rt *schemaBuild) SimpleTypeDerivation(id SimpleTypeID) (simpleTypeDerivati
 }
 
 // ComplexTypeDerivation returns compiler-owned complex-type derivation metadata.
-func (rt *schemaBuild) ComplexTypeDerivation(id ComplexTypeID) (complexTypeDerivation, bool) {
+func (rt *schemaBuild) ComplexTypeDerivation(id complexTypeID) (complexTypeDerivation, bool) {
 	ct, ok := complexTypeByID(rt.ComplexTypes, id)
 	if !ok {
 		return complexTypeDerivation{}, false
@@ -266,7 +244,7 @@ func (rt *schemaBuild) elementTypeLabel(t TypeID) (string, error) {
 	if !validTypeID(t, len(rt.SimpleTypes), len(rt.ComplexTypes)) {
 		return "", xsderrors.InternalInvariant("element type label references an invalid type", nil)
 	}
-	if id, simple := t.Simple(); simple {
+	if id, simple := t.simpleID(); simple {
 		typ := rt.SimpleTypes[id]
 		switch {
 		case typ.Scope == declarationScopeGlobal:
@@ -276,7 +254,7 @@ func (rt *schemaBuild) elementTypeLabel(t TypeID) (string, error) {
 		}
 		return "local simple type", nil
 	}
-	id, _ := t.Complex()
+	id, _ := t.complexID()
 	if typ := rt.ComplexTypes[id]; typ.Scope == declarationScopeGlobal {
 		return "type " + rt.Names.Format(typ.Name), nil
 	}

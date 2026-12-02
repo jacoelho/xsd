@@ -3,11 +3,11 @@ package validate
 import (
 	"encoding/xml"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-func (s *session) runtimeName(n xml.Name) xsdSchema.RuntimeName {
+func (s *session) runtimeName(n xml.Name) schema.RuntimeName {
 	return s.rt.ResolveName(n.Space, n.Local)
 }
 

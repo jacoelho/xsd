@@ -9,7 +9,7 @@ import (
 // Scratch owns the temporary storage used by one matcher. It may be reused
 // sequentially, but a Scratch value must not be shared by concurrent calls.
 // Pattern instances are immutable and can be matched concurrently when each
-// call has its own Scratch value (or no Scratch value).
+// call has its own Scratch value.
 type Scratch struct {
 	linear linearScratch
 	nfa    nfaScratch
@@ -54,26 +54,19 @@ func bitCount(value uint64) uint64 {
 	return uint64(bits.OnesCount64(value)) //nolint:gosec // Population counts are in [0, 64].
 }
 
-// Reset clears matcher state and retains only bounded scratch capacity. The
-// caller owns the retention policy because a validation session may process
-// one unusually large lexical value followed by many small values.
+// Reset releases the storage sized by an input longer than maxRetainedRunes
+// runes: the decoded runes and rows of the run-length matcher. The caller owns
+// that bound because a validation session may process one unusually large
+// lexical value followed by many small values.
+//
+// Storage sized by a pattern stays, because every later match of that pattern
+// needs it again: the markers and thread lists of the NFA runner. The state
+// bound caps it at about 11 MB, for a pattern of 100,000 states that tracks
+// 300,000 (4 bytes of visit marker per tracked state, 8 bytes of count per
+// state and three thread lists of 8 bytes per tracked state, which grow by
+// appending). docs/RESOURCE_LIMITS.md publishes the bound.
 func (s *Scratch) Reset(maxRetainedRunes int) {
-	if s == nil {
-		return
-	}
-	s.nfa.reset(maxRetainedRunes)
 	s.linear.reset(maxRetainedRunes)
-}
-
-// reset restarts the generations at one, so it zeroes the markers it retains:
-// a slot visited in an earlier generation would otherwise read as visited.
-func (s *nfaScratch) reset(maxRetained int) {
-	s.current = resetRetained(s.current, maxRetained)
-	s.next = resetRetained(s.next, maxRetained)
-	s.stack = resetRetained(s.stack, maxRetained)
-	s.seen = resetMarkers(s.seen, maxRetained)
-	s.least = resetMarkers(s.least, maxRetained)
-	s.mark = 0
 }
 
 // prepare empties the stack and the collected threads, which hold entries
@@ -172,14 +165,6 @@ func (s *nfaScratch) advance(slots []stateSlots) {
 	s.current = collected
 }
 
-func resetMarkers[T any](markers []T, maxCapacity int) []T {
-	if cap(markers) > maxCapacity {
-		return nil
-	}
-	clear(markers[:cap(markers)])
-	return markers[:0]
-}
-
 func resetRetained[T any](values []T, maxCapacity int) []T {
 	if cap(values) > maxCapacity {
 		return nil
@@ -226,8 +211,8 @@ func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaR
 	if len(pattern.states) == 0 || pattern.start < 0 || pattern.start >= len(pattern.states) {
 		return nfaRunner{}, &patternError{Kind: errorInternal, Offset: -1, What: "invalid compiled pattern"}
 	}
-	if err := prepareRunnerScratch(pattern, threads); err != nil {
-		return nfaRunner{}, err
+	if pattern.mode != modeBitset {
+		threads.prepare(pattern)
 	}
 	runner := nfaRunner{
 		pattern: pattern,
@@ -242,17 +227,6 @@ func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaR
 		runner.popCost = countedPopCost
 	}
 	return runner, nil
-}
-
-func prepareRunnerScratch(pattern *Pattern, threads *nfaScratch) error {
-	if pattern.mode == modeBitset {
-		return nil
-	}
-	if threads == nil {
-		return &patternError{Kind: errorInternal, Offset: -1, What: "missing matcher scratch"}
-	}
-	threads.prepare(pattern)
-	return nil
 }
 
 // sizeMarkers reslices markers to n slots, keeping the backing array when it
@@ -475,31 +449,17 @@ func (r *nfaRunner) accepts() (bool, error) {
 	return false, nil
 }
 
-// matchString charges one unit per input byte before decoding or growing
-// scratch, so every path pays for the input it reads.
-func matchString(pattern *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-	budget := matchBudget{limit: options.MaxWork}
-	if err := budget.step(uint64(len(input))); err != nil {
-		return false, 0, err
-	}
-	matched, err := matchStringCharged(pattern, input, &budget, scratch)
-	return matched, budget.work, err
-}
-
-//nolint:dupl // String and []byte inputs keep separate loops so each decodes its own representation without conversion.
-func matchStringCharged(pattern *Pattern, input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if pattern.mode == modeDFA {
-		return pattern.dfa.matchString(input, budget)
-	}
-	if pattern.mode == modeLinear {
-		return pattern.linear.matchString(input, budget, scratch)
-	}
-	var owned nfaScratch
-	threads := &owned
-	if scratch != nil {
-		threads = &scratch.nfa
-	}
-	runner, err := newRunner(pattern, budget, threads)
+// matchNFAString runs the thread matcher with budget already charged for the
+// input bytes. String and []byte inputs keep separate loops so each decodes
+// its own representation without conversion.
+//
+// Rejected: one loop generic over string and []byte. Generic code cannot name
+// the utf8 function of its input's type. Decoding from a string conversion
+// copies every rune of several bytes of a []byte input (+13% on
+// BenchmarkBitsetMatchUnicode/bytes); a decoder passed as an argument makes
+// the input escape, so a caller that holds a value on the stack allocates.
+func matchNFAString(pattern *Pattern, input string, budget *matchBudget, scratch *Scratch) (bool, error) {
+	runner, err := newRunner(pattern, budget, &scratch.nfa)
 	if err != nil {
 		return false, err
 	}
@@ -517,29 +477,8 @@ func matchStringCharged(pattern *Pattern, input string, budget *matchBudget, scr
 	return runner.accepts()
 }
 
-func matchBytes(pattern *Pattern, input []byte, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-	budget := matchBudget{limit: options.MaxWork}
-	if err := budget.step(uint64(len(input))); err != nil {
-		return false, 0, err
-	}
-	matched, err := matchBytesCharged(pattern, input, &budget, scratch)
-	return matched, budget.work, err
-}
-
-//nolint:dupl // String and []byte inputs keep separate loops so each decodes its own representation without conversion.
-func matchBytesCharged(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if pattern.mode == modeDFA {
-		return pattern.dfa.matchBytes(input, budget)
-	}
-	if pattern.mode == modeLinear {
-		return pattern.linear.matchBytes(input, budget, scratch)
-	}
-	var owned nfaScratch
-	threads := &owned
-	if scratch != nil {
-		threads = &scratch.nfa
-	}
-	runner, err := newRunner(pattern, budget, threads)
+func matchNFABytes(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
+	runner, err := newRunner(pattern, budget, &scratch.nfa)
 	if err != nil {
 		return false, err
 	}

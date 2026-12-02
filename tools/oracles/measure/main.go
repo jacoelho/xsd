@@ -5,11 +5,16 @@
 // Usage, from the repository root:
 //
 //	go run ./tools/oracles/measure [-j N] [-cache DIR] [case-id...]
+//	go run ./tools/oracles/measure -build
 //
 // Without case IDs it measures every such case and rewrites every
 // observation file and the profile. With case IDs it replaces only those
 // cases' rows and keeps the profile, whose image digest and provider versions
 // the run must match.
+//
+// With -build, which takes no other argument, it builds the oracle image, tags
+// it xsd-oracles:local, prints its ID and measures nothing: run.sh builds the
+// image that way, so the image has one recipe.
 //
 // It builds the oracle image once and runs every phase against private tags of
 // that image ID, one per concurrent run, so a concurrent rebuild of the tag
@@ -17,11 +22,22 @@
 // found and removed. A rebuild yields a new image ID even from unchanged
 // inputs, so the image is identified by the digest of its inputs, every file
 // git tracks under tools/oracles outside this command, and is built from a
-// context holding exactly those files. Each run's output is cached under a
-// key covering that digest, the run arguments and the bytes of every argument
-// and case file, so an interrupted measurement resumes where it stopped. Runs
-// that report an error verdict are not cached and are retried once, serially,
-// after the parallel pass.
+// context holding exactly those files. Every run of a case mounts the deepest
+// directory containing every file the case declares. Each run's output is
+// cached under a key covering that digest, the run arguments and the bytes of
+// every file under the mounted directory, so an interrupted measurement
+// resumes where it stopped and a measurement of unchanged inputs starts no
+// container.
+//
+// An error verdict is a phase's observation, cached like any other, once a run
+// reported it while no other slot ran a case. A run beside other slots can
+// owe its error verdict to their load, so that output is not cached and its
+// case is measured again, alone, after the others. Load from outside the
+// measurement is not told apart: an error verdict it causes in a run alone is
+// recorded and cached, and an empty -cache directory measures again. Every run
+// has run.sh's default time limit, which is an image input and so part of the
+// digest; the measurement passes run.sh no setting from its caller's
+// environment.
 package main
 
 import (
@@ -62,6 +78,10 @@ const dockerCleanupTimeout = 30 * time.Second
 // a tag whose image a container still uses.
 const dockerForce = "--force"
 
+// oracleSettingPrefix begins the name of every variable run.sh reads from its
+// environment.
+const oracleSettingPrefix = "XSD_ORACLE"
+
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "measure:", err)
@@ -69,14 +89,27 @@ func main() {
 	}
 }
 
-// run measures the selected cases. It removes the slot tags on every exit
-// after tagging them, and reports a removal failure after the measurement's
-// own error.
-func run(argv []string) (err error) {
+// imageDir holds the image inputs, relative to the repository root.
+const imageDir = "tools/oracles"
+
+// buildMode is the argument that selects the image build. It is a mode, not a
+// flag of the measurement, so no measurement flag can accompany it.
+const buildMode = "-build"
+
+// run parses argv and either builds the image or measures the selected cases.
+func run(argv []string) error {
+	if len(argv) > 0 && argv[0] == buildMode {
+		if len(argv) > 1 {
+			return fmt.Errorf("%s takes no other argument, got %q", buildMode, argv[1:])
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		return printImage(ctx)
+	}
 	flags := flag.NewFlagSet("measure", flag.ContinueOnError)
 	jobs := flags.Int("j", 6, "concurrent run.sh invocations")
 	cacheDir := flags.String("cache", "", "run output cache (default: the user cache directory)")
-	if err = flags.Parse(argv); err != nil {
+	if err := flags.Parse(argv); err != nil {
 		return err
 	}
 	if *jobs < 1 {
@@ -84,20 +117,25 @@ func run(argv []string) (err error) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	return measure(ctx, flags.Args(), *jobs, *cacheDir)
+}
 
+// measure measures the cases ids name, or every measured case when there are
+// none. It removes the slot tags on every exit after tagging them, and
+// reports a removal failure after the measurement's own error.
+func measure(ctx context.Context, ids []string, jobs int, cacheDir string) (err error) {
 	inv, err := corpus.LoadInventory(os.DirFS("tests"))
 	if err != nil {
 		return err
 	}
-	cases, all, err := selectCases(&inv, flags.Args())
+	cases, all, err := selectCases(&inv, ids)
 	if err != nil {
 		return err
 	}
-	cache, err := cachePath(*cacheDir)
+	cache, err := cachePath(cacheDir)
 	if err != nil {
 		return err
 	}
-	const imageDir = "tools/oracles"
 	inputs, err := readImageInputs(ctx, imageDir)
 	if err != nil {
 		return err
@@ -107,7 +145,7 @@ func run(argv []string) (err error) {
 	if err != nil {
 		return err
 	}
-	slots, err := tagSlots(ctx, imageID, *jobs)
+	slots, err := tagSlots(ctx, imageID, jobs)
 	if err != nil {
 		return err
 	}
@@ -258,19 +296,31 @@ func selectCases(inv *corpus.Inventory, ids []string) ([]*corpus.Case, bool, err
 	return selected, len(selected) == len(measured), nil
 }
 
-// buildImage builds the image from exactly inputs, sent as the build context
-// on standard input, and returns its ID.
-func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, error) {
-	tag := os.Getenv("XSD_ORACLES_IMAGE")
-	if tag == "" {
-		tag = "xsd-oracles:local"
+// printImage builds the image and prints its ID.
+func printImage(ctx context.Context) error {
+	inputs, err := readImageInputs(ctx, imageDir)
+	if err != nil {
+		return err
 	}
+	imageID, err := buildImage(ctx, imageDir, inputs)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Println(imageID)
+	return err
+}
+
+// imageTag is the tag every build of the oracle image carries.
+const imageTag = "xsd-oracles:local"
+
+// buildImage builds the image from exactly inputs, sent as the build context
+// on standard input, tags it imageTag and returns its ID.
+func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, error) {
 	buildCtx, err := buildContext(dir, inputs)
 	if err != nil {
 		return "", err
 	}
-	//nolint:gosec // The tag is the caller's own image name, passed as one argument without a shell.
-	cmd := exec.CommandContext(ctx, "docker", "build", "--quiet", "--tag", tag, "-")
+	cmd := exec.CommandContext(ctx, "docker", "build", "--quiet", "--tag", imageTag, "-")
 	cmd.Stdin = bytes.NewReader(buildCtx)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -367,9 +417,10 @@ func (m *measurer) measureAll(ctx context.Context, slots []string, cases []*corp
 	queue := make(chan *corpus.Case)
 	var wg sync.WaitGroup
 	for _, slot := range slots {
+		t := turn{slot: slot, alone: len(slots) == 1}
 		wg.Go(func() {
 			for c := range queue {
-				m.measureScheduled(ctx, scheduling, stopScheduling, slot, c, col)
+				m.measureScheduled(ctx, scheduling, stopScheduling, t, c, col)
 			}
 		})
 	}
@@ -380,16 +431,30 @@ func (m *measurer) measureAll(ctx context.Context, slots []string, cases []*corp
 	if err := errors.Join(append(col.failures, ctx.Err())...); err != nil {
 		return nil, err
 	}
-	return m.retryErrors(ctx, slots[0], cases, col.results)
+	return m.retryErrors(ctx, turn{slot: slots[0], alone: true}, cases, col.results)
+}
+
+// turn is one case's use of a slot. alone reports that no other slot runs a
+// case meanwhile, so the measurement's own load cannot make a provider fail.
+type turn struct {
+	slot  string
+	alone bool
+}
+
+// observes reports whether run is its phase's observation, which the cache
+// keeps: it holds no error verdict, or none the load of another slot can have
+// caused.
+func (t turn) observes(run phaseRun) bool {
+	return t.alone || !run.errored
 }
 
 // measureScheduled measures c unless scheduling has stopped, and stops it if
 // c fails. A case queued as scheduling stopped is skipped.
-func (m *measurer) measureScheduled(ctx, scheduling context.Context, stopScheduling context.CancelFunc, slot string, c *corpus.Case, col *collector) {
+func (m *measurer) measureScheduled(ctx, scheduling context.Context, stopScheduling context.CancelFunc, t turn, c *corpus.Case, col *collector) {
 	if scheduling.Err() != nil {
 		return
 	}
-	res, err := m.measureCase(ctx, slot, c)
+	res, err := m.measureCase(ctx, t, c)
 	if err != nil {
 		stopScheduling()
 	}
@@ -448,13 +513,14 @@ func (col *collector) printProgress(done int) {
 }
 
 // retryErrors measures again, one at a time, every case with an error
-// verdict, since concurrent load can make a provider time out.
-func (m *measurer) retryErrors(ctx context.Context, slot string, cases []*corpus.Case, results map[string]caseResult) (map[string]caseResult, error) {
+// verdict. It runs the phases whose error verdict a run beside other slots
+// reported and reads every other phase from the cache.
+func (m *measurer) retryErrors(ctx context.Context, t turn, cases []*corpus.Case, results map[string]caseResult) (map[string]caseResult, error) {
 	for _, c := range cases {
 		if !results[c.ID].errored {
 			continue
 		}
-		res, err := m.measureCase(ctx, slot, c)
+		res, err := m.measureCase(ctx, t, c)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", c.ID, err)
 		}
@@ -464,75 +530,78 @@ func (m *measurer) retryErrors(ctx context.Context, slot string, cases []*corpus
 }
 
 // measureCase runs the schema phase and then, if any provider accepted the
-// schema, every instance phase. Instance rows are kept only for providers
-// that accepted the schema.
-func (m *measurer) measureCase(ctx context.Context, slot string, c *corpus.Case) (caseResult, error) {
+// schema, every instance phase, measured with the providers that accepted the
+// schema.
+func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (caseResult, error) {
 	res := caseResult{versions: make(map[corpus.Provider]string)}
 	if c.Schema == nil {
 		return res, nil
 	}
-	schemaRows, err := m.measurePhase(ctx, slot, c, corpus.SchemaPhase, "", &res)
+	schema, err := m.measurePhase(ctx, t, c, corpus.SchemaPhase, "", corpus.Providers())
 	if err != nil {
 		return caseResult{}, err
 	}
-	res.rows = schemaRows
-	accepted := corpus.InstanceProviders(schemaRows)
+	res.add(schema)
+	accepted := corpus.InstanceProviders(schema.rows)
 	if len(accepted) == 0 {
 		return res, nil
 	}
 	for _, inst := range c.Instances {
-		rows, err := m.measurePhase(ctx, slot, c, inst.TestName, inst.File, &res)
+		run, err := m.measurePhase(ctx, t, c, inst.TestName, inst.File, accepted)
 		if err != nil {
 			return caseResult{}, err
 		}
-		res.rows = append(res.rows, slices.DeleteFunc(rows, func(r corpus.Row) bool {
-			return !slices.Contains(accepted, r.Provider)
-		})...)
+		res.add(run)
 	}
 	return res, nil
 }
 
-func (m *measurer) measurePhase(ctx context.Context, slot string, c *corpus.Case, phase, instance string, res *caseResult) ([]corpus.Row, error) {
+func (r *caseResult) add(run phaseRun) {
+	r.rows = append(r.rows, run.rows...)
+	maps.Copy(r.versions, run.versions)
+	r.errored = r.errored || run.errored
+}
+
+// measurePhase returns one phase of c measured with providers, from the cache
+// or a run, and caches the output of a run that t observes.
+func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, phase, instance string, providers []corpus.Provider) (phaseRun, error) {
 	in, err := phaseInputs(c, instance)
 	if err != nil {
-		return nil, err
+		return phaseRun{}, err
 	}
 	args := in.args()
 	key, err := m.files.cacheKey(m.digest, c, in)
 	if err != nil {
-		return nil, err
+		return phaseRun{}, err
 	}
 	cached := filepath.Join(m.cache, key[:2], key+".tsv")
 	out, err := os.ReadFile(cached) //nolint:gosec // The cache path is derived from a content hash.
 	fresh := errors.Is(err, fs.ErrNotExist)
 	switch {
 	case fresh:
-		out, err = runOracles(ctx, slot, args)
+		out, err = runOracles(ctx, t.slot, args)
 		if err != nil {
-			return nil, fmt.Errorf("phase %s: %w", phase, err)
+			return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
 		}
 	case err != nil:
-		return nil, fmt.Errorf("phase %s: read cache: %w", phase, err)
+		return phaseRun{}, fmt.Errorf("phase %s: read cache: %w", phase, err)
 	}
-	rows, versions, err := parseRun(c.ID, phase, out)
+	run, err := parseRun(c.ID, phase, providers, out)
 	if err != nil {
-		return nil, fmt.Errorf("phase %s: %w", phase, err)
+		return phaseRun{}, fmt.Errorf("phase %s: %w", phase, err)
 	}
-	switch {
-	case slices.ContainsFunc(rows, func(r corpus.Row) bool { return r.Verdict == corpus.Error }):
-		res.errored = true
-	case fresh:
+	if fresh && t.observes(run) {
 		if err := writeFile(cached, out); err != nil {
-			return nil, err
+			return phaseRun{}, err
 		}
 	}
-	maps.Copy(res.versions, versions)
-	return rows, nil
+	return run, nil
 }
 
 // runInputs is the files of one phase run: the case's schema documents in
 // manifest order and, for an instance phase, the instance. root is the
-// directory run.sh mounts, which measure passes as --root.
+// directory run.sh mounts, which measure passes as --root and which every
+// phase of a case shares.
 type runInputs struct {
 	instance string
 	root     string
@@ -547,7 +616,7 @@ func phaseInputs(c *corpus.Case, instance string) (runInputs, error) {
 	if instance != "" {
 		in.instance = filepath.Join("tests", instance)
 	}
-	root, err := in.mountRoot()
+	root, err := mountRoot(c)
 	if err != nil {
 		return runInputs{}, err
 	}
@@ -555,13 +624,14 @@ func phaseInputs(c *corpus.Case, instance string) (runInputs, error) {
 	return in, nil
 }
 
-// mountRoot returns the deepest directory containing every run file: the
-// directory run.sh mounts by default. Each file's directory is resolved through
-// symlinks and the file's own name is kept, as run.sh does.
-func (in runInputs) mountRoot() (string, error) {
+// mountRoot returns the deepest directory containing every file c declares,
+// so the providers, which read only the mounted directory, see every schema
+// root, dependency and instance of the case. Each file's directory is resolved
+// through symlinks and the file's own name is kept, as run.sh does.
+func mountRoot(c *corpus.Case) (string, error) {
 	var root string
-	for _, name := range in.files() {
-		abs, err := filepath.Abs(name)
+	for _, file := range c.DeclaredFiles() {
+		abs, err := filepath.Abs(filepath.Join("tests", filepath.FromSlash(file)))
 		if err != nil {
 			return "", err
 		}
@@ -578,7 +648,7 @@ func (in runInputs) mountRoot() (string, error) {
 		}
 	}
 	if root == string(filepath.Separator) {
-		return "", errors.New("run files share no directory narrower than /")
+		return "", errors.New("case files share no directory narrower than /")
 	}
 	return root, nil
 }
@@ -600,13 +670,6 @@ func (in runInputs) args() []string {
 		args = append(args, in.instance)
 	}
 	return args
-}
-
-func (in runInputs) files() []string {
-	if in.instance == "" {
-		return in.schemas
-	}
-	return append(slices.Clip(in.schemas), in.instance)
 }
 
 // fileDigests memoises the content digest of each file by absolute path, so
@@ -636,9 +699,9 @@ func (d *fileDigests) of(abs string) ([sha256.Size]byte, error) {
 
 // cacheKey covers the image digest, the case, the run arguments and the bytes
 // of every regular file under the mount root, since the providers read the
-// whole mounted directory, then the declared case files outside the root. The
-// root enters the key relative to the working directory, so checkouts at
-// different paths share cached runs.
+// whole mounted directory and nothing outside it. The root enters the key
+// relative to the working directory, so checkouts at different paths share
+// cached runs.
 func (d *fileDigests) cacheKey(digest string, c *corpus.Case, in runInputs) (string, error) {
 	h := sha256.New()
 	writeField(h, digest)
@@ -661,15 +724,6 @@ func (d *fileDigests) cacheKey(digest string, c *corpus.Case, in runInputs) (str
 	}
 	if err := d.writeTree(h, in.root); err != nil {
 		return "", err
-	}
-	for _, name := range declaredOutside(c, in.root) {
-		abs, err := filepath.Abs(name)
-		if err != nil {
-			return "", err
-		}
-		if err := d.write(h, filepath.ToSlash(name), abs); err != nil {
-			return "", err
-		}
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
@@ -697,26 +751,6 @@ func (d *fileDigests) write(h hash.Hash, label, abs string) error {
 	return nil
 }
 
-// declaredOutside returns the sorted case files that are not under root.
-func declaredOutside(c *corpus.Case, root string) []string {
-	var outside []string
-	for _, f := range c.Files {
-		name := filepath.Join("tests", filepath.FromSlash(f.File))
-		abs, err := filepath.Abs(name)
-		if err != nil {
-			abs = name
-		}
-		if dir, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
-			abs = filepath.Join(dir, filepath.Base(abs))
-		}
-		if !within(root, abs) {
-			outside = append(outside, name)
-		}
-	}
-	slices.Sort(outside)
-	return slices.Compact(outside)
-}
-
 func writeField(h hash.Hash, s string) {
 	h.Write(fmt.Appendf(nil, "%d:%s,", len(s), s))
 }
@@ -727,11 +761,15 @@ func writeField(h hash.Hash, s string) {
 // init process ignores the signals the CLI forwards. Removing it once the CLI
 // has exited means the CLI cannot create a container after the removal looked.
 // A run that never started has no container to remove.
+//
+// run.sh inherits none of the caller's settings: a verdict must depend on
+// nothing the cache key leaves out.
 func runOracles(ctx context.Context, slot string, args []string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "tools/oracles/run.sh", args...) //nolint:gosec // Arguments are inventory paths.
-	cmd.Env = append(os.Environ(), "XSD_ORACLES_IMAGE="+slot, "XSD_ORACLES_SKIP_BUILD=1")
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, oracleSettingPrefix) })
+	cmd.Env = append(cmd.Env, "XSD_ORACLES_IMAGE="+slot)
 	cmd.WaitDelay = dockerCleanupTimeout
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -748,44 +786,73 @@ func runOracles(ctx context.Context, slot string, args []string) ([]byte, error)
 	return out, nil
 }
 
-// parseRun converts run.sh output, a header and one row for each provider of
-// corpus.Providers, into observation rows, and returns the version each
-// provider reported.
-func parseRun(caseID, phase string, out []byte) ([]corpus.Row, map[corpus.Provider]string, error) {
-	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	if len(lines) != 1+len(corpus.Providers()) || lines[0] != "oracle\tversion\tverdict\tmessage" {
-		return nil, nil, fmt.Errorf("unexpected run.sh output %q", out)
-	}
-	rows := make([]corpus.Row, 0, len(lines)-1)
-	versions := make(map[corpus.Provider]string)
-	for _, line := range lines[1:] {
-		r, version, err := parseRunRow(caseID, phase, line)
-		if err != nil {
-			return nil, nil, err
-		}
-		if slices.ContainsFunc(rows, func(prev corpus.Row) bool { return prev.Provider == r.Provider }) {
-			return nil, nil, fmt.Errorf("run.sh reported %s twice", r.Provider)
-		}
-		if version != "?" {
-			versions[r.Provider] = version
-		}
-		rows = append(rows, r)
-	}
-	return rows, versions, nil
+// phaseRun is one run.sh run read as a phase of a case: the observation rows
+// of the providers the phase is measured with, the version each provider
+// reported, and whether any provider reported an error verdict.
+type phaseRun struct {
+	versions map[corpus.Provider]string
+	rows     []corpus.Row
+	errored  bool
 }
 
-// parseRunRow converts one provider row of run.sh output into an observation
-// row and the version the provider reported.
-func parseRunRow(caseID, phase, line string) (corpus.Row, string, error) {
-	fields := strings.Split(line, "\t")
-	if len(fields) != 4 {
-		return corpus.Row{}, "", fmt.Errorf("run.sh row %q has %d fields, want 4", line, len(fields))
+// parseRun reads run.sh output as phase of caseID measured with providers. The
+// line of another provider is no observation of the phase and yields no row:
+// a provider that did not accept the schema restates its schema verdict in an
+// instance run.
+func parseRun(caseID, phase string, providers []corpus.Provider, out []byte) (phaseRun, error) {
+	lines, err := parseRunLines(out)
+	if err != nil {
+		return phaseRun{}, err
 	}
-	r := corpus.Row{CaseID: caseID, Phase: phase, Provider: corpus.Provider(fields[0]), Verdict: corpus.Verdict(fields[2]), Message: fields[3]}
-	if err := r.Validate(); err != nil {
-		return corpus.Row{}, "", fmt.Errorf("run.sh row %q: %w", line, err)
+	run := phaseRun{versions: make(map[corpus.Provider]string)}
+	for _, line := range lines {
+		if line.version != "?" {
+			run.versions[line.provider] = line.version
+		}
+		run.errored = run.errored || line.verdict == corpus.Error
+		if !slices.Contains(providers, line.provider) {
+			continue
+		}
+		r := corpus.Row{CaseID: caseID, Phase: phase, Provider: line.provider, Verdict: line.verdict, Message: line.message}
+		if err := r.Validate(); err != nil {
+			return phaseRun{}, fmt.Errorf("run.sh row of %s: %w", line.provider, err)
+		}
+		run.rows = append(run.rows, r)
 	}
-	return r, fields[1], nil
+	return run, nil
+}
+
+// runLine is one provider line of run.sh output.
+type runLine struct {
+	provider corpus.Provider
+	version  string
+	verdict  corpus.Verdict
+	message  string
+}
+
+// parseRunLines splits run.sh output, a header and one line for each provider
+// of corpus.Providers, into its provider lines.
+func parseRunLines(out []byte) ([]runLine, error) {
+	texts := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	if len(texts) != 1+len(corpus.Providers()) || texts[0] != "oracle\tversion\tverdict\tmessage" {
+		return nil, fmt.Errorf("unexpected run.sh output %q", out)
+	}
+	lines := make([]runLine, 0, len(texts)-1)
+	for _, text := range texts[1:] {
+		fields := strings.Split(text, "\t")
+		if len(fields) != 4 {
+			return nil, fmt.Errorf("run.sh row %q has %d fields, want 4", text, len(fields))
+		}
+		line := runLine{provider: corpus.Provider(fields[0]), version: fields[1], verdict: corpus.Verdict(fields[2]), message: fields[3]}
+		switch {
+		case !line.provider.Known():
+			return nil, fmt.Errorf("run.sh row %q: unknown provider %q", text, line.provider)
+		case slices.ContainsFunc(lines, func(prev runLine) bool { return prev.provider == line.provider }):
+			return nil, fmt.Errorf("run.sh reported %s twice", line.provider)
+		}
+		lines = append(lines, line)
+	}
+	return lines, nil
 }
 
 // providerVersions returns the one version each provider reported across

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -187,4 +188,14 @@ func TestCheckXMLWellFormedReadRequestsAreBounded(t *testing.T) {
 			t.Fatalf("%d-byte document largest request = %d, want 65536", len(doc), got)
 		}
 	}
+}
+
+func TestUnknownTokenKindIsAnInternalInvariant(t *testing.T) {
+	unknown := &xmlstream.Token{Kind: xmlstream.KindPI + 1}
+
+	var checker xmlWellFormedChecker
+	requireCode(t, checker.checkToken(unknown), xsderrors.CodeInternalInvariant)
+
+	var s session
+	requireCode(t, s.validateToken(unknown), xsderrors.CodeInternalInvariant)
 }

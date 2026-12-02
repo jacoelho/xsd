@@ -12,11 +12,23 @@ type SchemaSource struct {
 	src source.Source
 }
 
-// Resolver resolves schema include/import locations during compilation.
+// Resolver resolves schema include/import locations during compilation. It is
+// consulted for every include and import that has a schemaLocation. location
+// is the schemaLocation value after whitespace normalization. base is the
+// referring document's source name with the xml:base values in scope applied.
+// An xml:base that is only a query keeps the path it is applied to:
+// xml:base="?v=2" in a document named "http://h/dir/main.xsd" gives
+// "http://h/dir/main.xsd?v=2" (I-058 in docs/spec/INTERPRETATIONS.md).
+// base is empty when an xml:base cannot be composed with it, for example a
+// relative xml:base in a document named by an opaque URI such as "urn:root".
+//
 // Returning [xsderrors.ErrSchemaNotFound], wrapped or joined only with other
 // misses, reports an unavailable location and permits normal fallback resolution.
-// Any other failure, including one joined with a miss, stops compilation.
-// A successful result must have a non-empty source name.
+// Any other failure, including one joined with a miss, stops compilation:
+// Compile reports [xsderrors.CodeSchemaRead] at the include or import, with
+// the returned error as its cause, whatever that error is or wraps.
+// A successful result must have a non-empty source name; one without a name
+// is reported the same way.
 type Resolver interface {
 	ResolveSchema(base, location string) (SchemaSource, error)
 }
@@ -77,7 +89,13 @@ func (s SchemaSource) WithResolver(r Resolver) SchemaSource {
 	return s
 }
 
-func internalSchemaSource(src SchemaSource) source.Source { return src.src }
+func internalSchemaSources(sources []SchemaSource) []source.Source {
+	internal := make([]source.Source, len(sources))
+	for i, s := range sources {
+		internal[i] = s.src
+	}
+	return internal
+}
 
 func adaptPublicResolver(r Resolver) source.Resolver {
 	if r == nil {

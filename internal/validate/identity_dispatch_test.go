@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -62,21 +62,22 @@ func TestIdentityFieldDispatchRebuildsSelectionsAndClearsMatches(t *testing.T) {
 
 func TestIdentityFieldDispatchRetentionBounds(t *testing.T) {
 	t.Parallel()
+	const matchWords = maxRetainedSliceCap / 64
 	for _, extra := range []int{0, 1} {
 		evaluation := identityEvaluation{fieldDispatch: identityFieldDispatchScratch{
-			selections: make([]identitySelectionCandidate, 128+extra),
-			matched:    make([]uint64, 2+extra),
+			selections: make([]identitySelectionCandidate, maxRetainedSliceCap+extra),
+			matched:    make([]uint64, matchWords+extra),
 		}}
 		evaluation.fieldDispatch.matched[0] = 1
 		retainedWords := evaluation.fieldDispatch.matched
-		evaluation.fieldDispatch.reset(128)
+		evaluation.fieldDispatch.reset()
 		for _, word := range retainedWords {
 			if word != 0 {
 				t.Fatal("reset retained dirty bits after interrupted collection")
 			}
 		}
 		if extra == 0 {
-			if cap(evaluation.fieldDispatch.selections) != 128 || cap(evaluation.fieldDispatch.matched) != 2 {
+			if cap(evaluation.fieldDispatch.selections) != maxRetainedSliceCap || cap(evaluation.fieldDispatch.matched) != matchWords {
 				t.Fatal("reset discarded scratch at its retention bound")
 			}
 		} else if cap(evaluation.fieldDispatch.selections) != 0 || cap(evaluation.fieldDispatch.matched) != 0 {
@@ -107,7 +108,7 @@ func TestIdentityFieldDispatchCleansPartialAttributeFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	evaluation.selections = append(evaluation.selections, identitySelection{
-		constraint: xsdSchema.NoIdentityConstraint,
+		constraint: schema.NoIdentityConstraint,
 		depth:      evaluation.selections[0].depth,
 		fieldStart: len(evaluation.fieldValues),
 		fieldLen:   1,

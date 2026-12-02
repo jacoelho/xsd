@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 )
 
@@ -56,7 +56,7 @@ func TestCompileTimeDoesNotGrowWithNamespaceDeclarationsInScope(t *testing.T) {
 			t.Parallel()
 			document := nestedNamespaceScope(depth, perLevel, test.innermost)
 			start := time.Now()
-			if _, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("s.xsd", []byte(document))}); err != nil {
+			if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("s.xsd", []byte(document))}); err != nil {
 				t.Fatalf("Compile: %v", err)
 			}
 			if elapsed := time.Since(start); elapsed > bound {

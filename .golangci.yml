@@ -91,6 +91,7 @@ linters:
     - tparallel
     - usestdlibvars
     - usetesting
+    - importas
 
   settings:
     govet:
@@ -147,7 +148,6 @@ linters:
           list-mode: lax
           files:
             - "**/internal/**/*.go"
-            - "!**/tests/internal/compilework/**"
           deny:
             - pkg: "github.com/jacoelho/xsd$"
               desc: internal packages must not import the public facade
@@ -279,6 +279,14 @@ linters:
         rules:
           json: camel
 
+    importas:
+      # A package is imported under its own name. The listed alias is the one
+      # import whose name a package-level declaration takes.
+      no-extra-aliases: true
+      alias:
+        - pkg: go/parser
+          alias: goparser
+
     revive:
       # Pin the full policy rather than inheriting Revive defaults.
       enable-default-rules: false
@@ -409,6 +417,9 @@ linters:
         - pattern: ^strings\.FieldsSeq$
           pkg: ^strings$
           msg: use xmlFieldsSeq for XML/XSD lexical whitespace
+        - pattern: ^filepath\.VolumeName$
+          pkg: ^path/filepath$
+          msg: Windows is not a target (AGENTS.md Project Contract), so a volume name is always empty
 
     gocritic:
       enabled-checks:

@@ -1,4 +1,5 @@
-// Package main serves local XSD web assets.
+// Package main serves the browser validator site on a local address, or writes
+// it to a directory for publication.
 package main
 
 import (
@@ -13,17 +14,23 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
 
 const (
-	defaultAddress        = "127.0.0.1:8765"
+	defaultAddress = "127.0.0.1:8765"
+	addressFlag    = "addr"
+	// sitePath is the URL path of the hosted page. The local server serves the
+	// site there, so a page module that names a root-absolute URL fails locally
+	// as it would when hosted.
+	sitePath              = "/xsd/"
+	indexName             = "index.html"
 	javascriptContentType = "text/javascript; charset=utf-8"
 )
 
 type webAsset struct {
-	route       string
 	name        string
 	contentType string
 }
@@ -31,16 +38,19 @@ type webAsset struct {
 type commandOptions struct {
 	address string
 	dir     string
+	publish string
 }
 
+// webAssets is the site: the files the server serves under sitePath and the
+// files publish writes. sitePath itself serves indexName.
 var webAssets = [...]webAsset{
-	{route: "/", name: "index.html", contentType: "text/html; charset=utf-8"},
-	{route: "/wasm_exec.js", name: "wasm_exec.js", contentType: javascriptContentType},
-	{route: "/xsd.wasm", name: "xsd.wasm", contentType: "application/wasm"},
-	{route: "/js/validation-flow.js", name: "js/validation-flow.js", contentType: javascriptContentType},
-	{route: "/js/validation-worker.js", name: "js/validation-worker.js", contentType: javascriptContentType},
-	{route: "/js/xsd-worker.js", name: "js/xsd-worker.js", contentType: javascriptContentType},
-	{route: "/js/xsd-runtime.js", name: "js/xsd-runtime.js", contentType: javascriptContentType},
+	{name: indexName, contentType: "text/html; charset=utf-8"},
+	{name: "wasm_exec.js", contentType: javascriptContentType},
+	{name: "xsd.wasm", contentType: "application/wasm"},
+	{name: "js/validation-flow.js", contentType: javascriptContentType},
+	{name: "js/validation-worker.js", contentType: javascriptContentType},
+	{name: "js/xsd-worker.js", contentType: javascriptContentType},
+	{name: "js/xsd-runtime.js", contentType: javascriptContentType},
 }
 
 func main() {
@@ -61,15 +71,30 @@ func parseCommandOptions(args []string, output io.Writer) (commandOptions, error
 	flags := flag.NewFlagSet("xsdweb", flag.ContinueOnError)
 	flags.SetOutput(output)
 	options := commandOptions{}
-	flags.StringVar(&options.address, "addr", defaultAddress, "listen address")
-	flags.StringVar(&options.dir, "dir", "web", "directory to serve")
+	flags.StringVar(&options.address, addressFlag, defaultAddress, "listen address; refused with -publish, which does not listen")
+	flags.StringVar(&options.dir, "dir", "web", "directory holding the built site")
+	flags.StringVar(&options.publish, "publish", "", "write the site to this new directory instead of serving it")
 	if err := flags.Parse(args); err != nil {
 		return commandOptions{}, err
+	}
+	if options.publish != "" && flagIsSet(flags, addressFlag) {
+		conflict := fmt.Errorf("-%s does not apply with -publish, which does not listen", addressFlag)
+		_, printErr := fmt.Fprintln(output, conflict)
+		return commandOptions{}, errors.Join(conflict, printErr)
 	}
 	return options, nil
 }
 
+func flagIsSet(flags *flag.FlagSet, name string) bool {
+	set := false
+	flags.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	return set
+}
+
 func command(options commandOptions) error {
+	if options.publish != "" {
+		return publish(options.dir, options.publish)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return run(ctx, options.address, options.dir)
@@ -96,8 +121,53 @@ func run(ctx context.Context, addr, dir string) (runErr error) {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
-	log.Printf("serving %s on %s", dir, addr)
+	log.Printf("serving %s at http://%s%s", dir, listener.Addr(), sitePath)
 	return serve(ctx, srv, listener)
+}
+
+// publish writes the site from dir to the directory out, which it creates, so
+// out holds exactly the site. It refuses an existing out and leaves it
+// untouched; a publish that fails after creating out removes it.
+func publish(dir, out string) (publishErr error) {
+	assets, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("open web asset directory %s: %w", dir, err)
+	}
+	defer func() { publishErr = errors.Join(publishErr, assets.Close()) }()
+	if assetErr := validateAssets(assets); assetErr != nil {
+		return assetErr
+	}
+	//nolint:gosec // The host that serves the published site reads it as another user.
+	if mkdirErr := os.Mkdir(out, 0o755); mkdirErr != nil {
+		return fmt.Errorf("publish needs a new site directory: %w", mkdirErr)
+	}
+	defer func() {
+		if publishErr != nil {
+			publishErr = errors.Join(publishErr, os.RemoveAll(out))
+		}
+	}()
+	site, err := os.OpenRoot(out)
+	if err != nil {
+		return fmt.Errorf("open site directory %s: %w", out, err)
+	}
+	defer func() { publishErr = errors.Join(publishErr, site.Close()) }()
+	for _, asset := range webAssets {
+		if copyErr := copyAsset(assets, site, filepath.FromSlash(asset.name)); copyErr != nil {
+			return fmt.Errorf("publish web asset %s: %w", asset.name, copyErr)
+		}
+	}
+	return nil
+}
+
+func copyAsset(from, to *os.Root, name string) error {
+	data, err := from.ReadFile(name)
+	if err != nil {
+		return err
+	}
+	if err := to.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+		return err
+	}
+	return to.WriteFile(name, data, 0o644)
 }
 
 func serve(ctx context.Context, srv *http.Server, listener net.Listener) error {
@@ -168,7 +238,7 @@ func (h assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	asset, ok := assetForRoute(r.URL.Path)
+	asset, ok := assetForPath(r.URL.Path)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -192,9 +262,16 @@ func (h assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, asset.name, info.ModTime(), file)
 }
 
-func assetForRoute(route string) (webAsset, bool) {
+func assetForPath(urlPath string) (webAsset, bool) {
+	name, ok := strings.CutPrefix(urlPath, sitePath)
+	if !ok {
+		return webAsset{}, false
+	}
+	if name == "" {
+		name = indexName
+	}
 	for _, asset := range webAssets {
-		if route == asset.route {
+		if name == asset.name {
 			return asset, true
 		}
 	}

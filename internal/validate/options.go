@@ -2,7 +2,7 @@
 package validate
 
 import (
-	xsdValue "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 )
 
@@ -66,8 +66,8 @@ type Limits struct {
 // evaluation projects the work limits onto the value program. total is the
 // calling session's document account; it is passed by pointer at each call so
 // every evaluation draws on the live account.
-func (l Limits) evaluation(total *xsdValue.PatternAccount) xsdValue.EvaluationLimits {
-	return xsdValue.EvaluationLimits{Work: l.InstanceValueWork, PatternWork: l.InstancePatternWork, PatternTotal: total}
+func (l Limits) evaluation(total *value.PatternAccount) value.EvaluationLimits {
+	return value.EvaluationLimits{Work: l.InstanceValueWork, PatternWork: l.InstancePatternWork, PatternTotal: total}
 }
 
 // readerConfig projects the instance syntax limits onto the stream reader.
@@ -79,7 +79,6 @@ func (l Limits) readerConfig() xmlstream.Config {
 			MaxAttrs:      l.InstanceAttributes,
 			MaxDepth:      l.InstanceDepth,
 		},
-		LazyAttrValues: true,
 	}
 }
 
@@ -89,13 +88,13 @@ func (l Limits) readerConfig() xmlstream.Config {
 func NormalizeOptions(opts Options) (Limits, error) {
 	var negative error
 	limits := Limits{
-		Errors:                   signedLimit(&negative, "MaxErrors", opts.MaxErrors, defaultMaxErrors),
-		IdentityScopes:           signedLimit(&negative, "MaxIdentityScopes", opts.MaxIdentityScopes, defaultMaxIdentityScopes),
-		IdentityEntries:          signedLimit(&negative, "MaxIdentityEntries", opts.MaxIdentityEntries, defaultMaxIdentityEntries),
-		IdentityTupleBytes:       signedLimit(&negative, "MaxIdentityTupleBytes", opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
-		InstanceDepth:            signedLimit(&negative, "MaxInstanceDepth", opts.MaxInstanceDepth, defaultMaxInstanceDepth),
+		Errors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
+		IdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
+		IdentityEntries:          signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries),
+		IdentityTupleBytes:       signedLimit(&negative, optionMaxIdentityTupleBytes, opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
+		InstanceDepth:            signedLimit(&negative, optionMaxInstanceDepth, opts.MaxInstanceDepth, defaultMaxInstanceDepth),
 		InstanceAttributes:       signedLimit(&negative, optionMaxInstanceAttributes, opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),
-		InstanceTextBytes:        signedLimit(&negative, "MaxInstanceTextBytes", opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
+		InstanceTextBytes:        signedLimit(&negative, optionMaxInstanceTextBytes, opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
 		InstanceTokenBytes:       signedLimit(&negative, optionMaxInstanceTokenBytes, opts.MaxInstanceTokenBytes, defaultMaxInstanceTokenBytes),
 		InstanceBytes:            signedLimit(&negative, optionMaxInstanceBytes, opts.MaxInstanceBytes, defaultMaxInstanceBytes),
 		InstanceValueWork:        unsignedLimit(opts.MaxInstanceValueWork, defaultMaxInstanceValueWork),
@@ -111,19 +110,19 @@ func NormalizeOptions(opts Options) (Limits, error) {
 // signedLimit returns the limit a signed option configures: def when the
 // option is zero. A negative option is recorded in negative, which keeps the
 // first one.
-func signedLimit[T int | int64](negative *error, name string, value, def T) T {
-	if value < 0 && *negative == nil {
-		*negative = optionError(optionNegativeMessage(name, int64(value)))
+func signedLimit[T int | int64](negative *error, name string, limit, def T) T {
+	if limit < 0 && *negative == nil {
+		*negative = optionError(optionNegativeMessage(name, int64(limit)))
 	}
-	if value <= 0 {
+	if limit <= 0 {
 		return def
 	}
-	return value
+	return limit
 }
 
-func unsignedLimit(value, def uint64) uint64 {
-	if value == 0 {
+func unsignedLimit(limit, def uint64) uint64 {
+	if limit == 0 {
 		return def
 	}
-	return value
+	return limit
 }

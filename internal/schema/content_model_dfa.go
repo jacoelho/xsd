@@ -252,7 +252,7 @@ func (c *deterministicModelCompilation) stateID(configs []dfaConfig) (uint32, er
 
 func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (uint32, error) {
 	if len(configs) > c.builder.limit {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	c.key = c.key[:0]
 	for _, config := range configs {
@@ -263,7 +263,7 @@ func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (
 		return id, nil
 	}
 	if len(c.states) >= c.builder.limit {
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
 	}
 	id, err := checkedSchemaUint32(len(c.states), "content model DFA state limit exceeded")
 	if err != nil {
@@ -289,7 +289,7 @@ func (c *deterministicModelCompilation) compileRows() error {
 		if err := c.builder.c.retained.spend(1); err != nil {
 			return err
 		}
-		row, err := c.deterministicRow(configs, c.stateIDNormalized)
+		row, err := c.deterministicRow(configs)
 		if err != nil {
 			return err
 		}
@@ -364,7 +364,7 @@ func (c *deterministicModelCompilation) table() []compiledModelRow {
 // per step, so a finished row stays under the 13.3 of a row in progress. The
 // states map entry and the keys slot of each state are fixed per state, so
 // MaxContentModelStates bounds them.
-func (c *deterministicModelCompilation) deterministicRow(configs []dfaConfig, stateID func([]dfaConfig) (uint32, error)) (compiledModelRow, error) {
+func (c *deterministicModelCompilation) deterministicRow(configs []dfaConfig) (compiledModelRow, error) {
 	var row compiledModelRow
 	c.groups = c.groups[:0]
 	clear(c.groupIndex)
@@ -386,7 +386,7 @@ func (c *deterministicModelCompilation) deterministicRow(configs []dfaConfig, st
 		row.Edges = make([]compiledModelEdge, 0, len(c.groups))
 	}
 	for i := range c.groups {
-		if err := c.appendTransition(&row, &c.groups[i], stateID); err != nil {
+		if err := c.appendTransition(&row, &c.groups[i]); err != nil {
 			return compiledModelRow{}, err
 		}
 	}
@@ -480,7 +480,7 @@ func (c *deterministicModelCompilation) applyActions(counters []uint32, actions 
 // of one position under different counter values share its transition without
 // competing.
 func (c *deterministicModelCompilation) checkSharedTermUPA(a, b contentParticle) error {
-	particles, overlap, err := c.builder.c.particlesOverlap(a, b)
+	particles, overlap, err := c.builder.c.analysis.Overlap(a, b)
 	if err != nil || !overlap {
 		return err
 	}
@@ -508,15 +508,12 @@ func (c *deterministicModelCompilation) group(edge dfaSourceEdge) (*dfaTransitio
 	return &c.groups[i], nil
 }
 
-func (c *deterministicModelCompilation) appendTransition(row *compiledModelRow, group *dfaTransitionSet, stateID func([]dfaConfig) (uint32, error)) error {
+func (c *deterministicModelCompilation) appendTransition(row *compiledModelRow, group *dfaTransitionSet) error {
 	if err := c.builder.spendDFAConfigs(len(group.Configs)); err != nil {
 		return err
 	}
 	group.Configs = c.normalize(group.Configs)
-	if len(group.Configs) > c.builder.limit {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
-	}
-	to, err := stateID(group.Configs)
+	to, err := c.stateIDNormalized(group.Configs)
 	if err != nil {
 		return err
 	}

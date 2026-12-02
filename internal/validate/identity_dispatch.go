@@ -4,12 +4,12 @@ import (
 	"cmp"
 	"slices"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 type identitySelectionCandidate struct {
 	selection  int
-	constraint xsdSchema.IdentityConstraintID
+	constraint schema.IdentityConstraintID
 }
 
 // Scratch is rebuilt from pending selections for each value. It never becomes
@@ -49,8 +49,8 @@ func (s *identityFieldDispatchScratch) prepareMatches(fields int) {
 	s.matched = slices.Grow(s.matched[:0], words)[:words]
 }
 
-func (s *identityFieldDispatchScratch) forConstraint(constraint xsdSchema.IdentityConstraintID) []identitySelectionCandidate {
-	start, _ := slices.BinarySearchFunc(s.selections, constraint, func(candidate identitySelectionCandidate, target xsdSchema.IdentityConstraintID) int {
+func (s *identityFieldDispatchScratch) forConstraint(constraint schema.IdentityConstraintID) []identitySelectionCandidate {
+	start, _ := slices.BinarySearchFunc(s.selections, constraint, func(candidate identitySelectionCandidate, target schema.IdentityConstraintID) int {
 		return cmp.Compare(candidate.constraint, target)
 	})
 	end := start
@@ -84,9 +84,9 @@ func (e *identityEvaluation) clearIdentityFieldMatches(matches []identityFieldMa
 	}
 }
 
-func (s *identityFieldDispatchScratch) reset(maxRetainedSlices int) {
-	s.selections = resetRetainedValues(s.selections, maxRetainedSlices)
+func (s *identityFieldDispatchScratch) reset() {
+	s.selections = resetRetainedValues(s.selections, maxRetainedSliceCap)
 	// Reset also runs while unwinding a panic that interrupted collection.
 	clear(s.matched)
-	s.matched = resetRetainedValues(s.matched, (maxRetainedSlices+63)/64)
+	s.matched = resetRetainedValues(s.matched, (maxRetainedSliceCap+63)/64)
 }

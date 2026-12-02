@@ -2,7 +2,6 @@ package schema
 
 import (
 	"github.com/jacoelho/xsd/internal/vocab"
-	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -39,7 +38,7 @@ func rejectUnsupportedVocabulary(n *schemaSyntaxNode) error {
 		return unsupportedAtSchemaNode(n, xsderrors.CodeUnsupportedXSD11, "XSD 1.1 feature "+n.Name.Local+" is not supported")
 	}
 	for _, attr := range n.Attrs {
-		if attr.Name.Space != "" || xmlstream.IsExpandedNamespaceName(attr.Name) {
+		if attr.Name.Space != "" {
 			continue
 		}
 		if isXSD11Attribute(n.Name.Local, attr.Name.Local) {

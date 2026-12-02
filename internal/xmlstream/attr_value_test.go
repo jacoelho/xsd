@@ -38,60 +38,57 @@ func TestReaderAttrValueMatrix(t *testing.T) {
 		{xml.Name{Space: "xsi", Local: "type"}, "p:t", true},
 		{xml.Name{Local: "split"}, "abcdefghij", true},
 	}
-	for _, lazy := range []bool{true, false} {
-		for _, skip := range []bool{true, false} {
-			for _, whole := range []bool{true, false} {
-				name := map[bool]string{true: "lazy", false: "eager"}[lazy] + "/" +
-					map[bool]string{true: "skip", false: "noskip"}[skip] + "/" +
-					map[bool]string{true: "whole", false: "split"}[whole]
-				t.Run(name, func(t *testing.T) {
-					t.Parallel()
-					var reader Reader
-					t.Cleanup(reader.Detach)
-					config := Config{LazyAttrValues: lazy, SkipOrdinaryAttrValues: skip}
-					if err := reader.Reset(&scriptedReader{reads: reads(whole)}, config); err != nil {
-						t.Fatal(err)
+	for _, skip := range []bool{true, false} {
+		for _, whole := range []bool{true, false} {
+			name := map[bool]string{true: "skip", false: "noskip"}[skip] + "/" +
+				map[bool]string{true: "whole", false: "split"}[whole]
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				var reader Reader
+				t.Cleanup(reader.Detach)
+				config := Config{SkipOrdinaryAttrValues: skip}
+				if err := reader.Reset(&scriptedReader{reads: reads(whole)}, config); err != nil {
+					t.Fatal(err)
+				}
+				token := mustNextToken(t, &reader)
+				// Namespace declarations and xmlns attributes precede expansion;
+				// compare by lexical name while the token is current.
+				if len(token.Start.Attr) != len(wants)+1 {
+					t.Fatalf("attribute count = %d, want %d", len(token.Start.Attr), len(wants)+1)
+				}
+				attrs := token.Start.Attr
+				offset := 0
+				for i := range attrs {
+					// The default namespace declaration xmlns="urn:d" is first.
+					if i == 0 {
+						value, err := reader.AttrValue(&attrs[0])
+						if err != nil || value != "urn:d" {
+							t.Fatalf("xmlns AttrValue() = %q, %v", value, err)
+						}
+						offset = 1
+						continue
 					}
-					token := mustNextToken(t, &reader)
-					// Namespace declarations and xmlns attributes precede expansion;
-					// compare by lexical name while the token is current.
-					if len(token.Start.Attr) != len(wants)+1 {
-						t.Fatalf("attribute count = %d, want %d", len(token.Start.Attr), len(wants)+1)
+					w := wants[i-offset]
+					if attrs[i].Name != w.name {
+						t.Fatalf("attribute %d name = %+v, want %+v", i, attrs[i].Name, w.name)
 					}
-					attrs := token.Start.Attr
-					offset := 0
-					for i := range attrs {
-						// The default namespace declaration xmlns="urn:d" is first.
-						if i == 0 {
-							value, err := reader.AttrValue(&attrs[0])
-							if err != nil || value != "urn:d" {
-								t.Fatalf("xmlns AttrValue() = %q, %v", value, err)
-							}
-							offset = 1
-							continue
+					value, err := reader.AttrValue(&attrs[i])
+					if skip && w.ordinary {
+						raw, retained := reader.AttrRawValue(&attrs[i])
+						if !errors.Is(err, errAttrValueSkipped) || value != "" || retained || raw != nil {
+							t.Fatalf("%v skipped AttrValue() = %q, %v; AttrRawValue() = %q, %v", w.name, value, err, raw, retained)
 						}
-						w := wants[i-offset]
-						if attrs[i].Name != w.name {
-							t.Fatalf("attribute %d name = %+v, want %+v", i, attrs[i].Name, w.name)
-						}
-						value, err := reader.AttrValue(&attrs[i])
-						if skip && w.ordinary {
-							raw, retained := attrs[i].RawValue()
-							if !errors.Is(err, errAttrValueSkipped) || value != "" || retained || raw != nil {
-								t.Fatalf("%v skipped AttrValue() = %q, %v; RawValue = %q, %v", w.name, value, err, raw, retained)
-							}
-							continue
-						}
-						if err != nil || value != w.value {
-							t.Fatalf("%v AttrValue() = %q, %v, want %q", w.name, value, err, w.value)
-						}
-						again, err := reader.AttrValue(&attrs[i])
-						if err != nil || again != value {
-							t.Fatalf("%v repeated AttrValue() = %q, %v, want %q", w.name, again, err, value)
-						}
+						continue
 					}
-				})
-			}
+					if err != nil || value != w.value {
+						t.Fatalf("%v AttrValue() = %q, %v, want %q", w.name, value, err, w.value)
+					}
+					again, err := reader.AttrValue(&attrs[i])
+					if err != nil || again != value {
+						t.Fatalf("%v repeated AttrValue() = %q, %v, want %q", w.name, again, err, value)
+					}
+				}
+			})
 		}
 	}
 }
@@ -99,7 +96,7 @@ func TestReaderAttrValueMatrix(t *testing.T) {
 func TestAttrValueDoesNotAllocateAfterMaterialization(t *testing.T) {
 	var reader Reader
 	t.Cleanup(reader.Detach)
-	if err := reader.Reset(strings.NewReader(`<r a="value"/>`), Config{LazyAttrValues: true}); err != nil {
+	if err := reader.Reset(strings.NewReader(`<r a="value"/>`), Config{}); err != nil {
 		t.Fatal(err)
 	}
 	token := mustNextToken(t, &reader)

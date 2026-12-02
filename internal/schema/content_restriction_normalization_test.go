@@ -41,7 +41,7 @@ func TestContentRestrictionSubstitutionNormalizationPreservesBuild(t *testing.T)
 						if len(particles) != 1 || particles[0].Kind != particleWildcard {
 							t.Fatal("base is not the expected single wildcard")
 						}
-						rt.Wildcards[particles[0].Wildcard] = wildcardRuntime{Mode: wildcardOther, Process: ProcessSkip, OtherThan: name.Namespace}
+						rt.Wildcards[particles[0].Wildcard] = wildcardComponent{Mode: wildcardOther, Process: ProcessSkip, OtherThan: name.namespace}
 					}
 					before := snapshotRestrictionBuild(rt)
 					semantics := restrictionModelSemantics(t, rt, unlimitedContentModelAnalysis(rt))
@@ -52,7 +52,7 @@ func TestContentRestrictionSubstitutionNormalizationPreservesBuild(t *testing.T)
 						}
 						return nil
 					}
-					analysis := mustContentModelAnalysis(t, rt, work)
+					analysis := newContentModelAnalysis(rt, work)
 					if warm {
 						_ = restrictionModelSemantics(t, rt, analysis)
 					}
@@ -107,7 +107,7 @@ func TestContentRestrictionChoiceWorkFailureAllowsRetry(t *testing.T) {
 		},
 	}
 	for i := range 5 {
-		fixture.elements = append(fixture.elements, QName{Namespace: emptyNamespaceID, Local: localNameID(i + 1)})
+		fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: localNameID(i + 1)})
 		fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{
 			Type: complexRef(0), Scope: declarationScopeNonGlobal,
 		})
@@ -127,7 +127,7 @@ func TestContentRestrictionRecursiveChoiceWorkFailureAllowsRetry(t *testing.T) {
 		{Kind: modelChoice, Occurs: one, Particles: []contentParticle{modelParticle(3, one), elementParticle(4, one)}},
 	})
 	for i := 3; i <= 4; i++ {
-		fixture.elements = append(fixture.elements, QName{Namespace: emptyNamespaceID, Local: localNameID(i)})
+		fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: localNameID(i)})
 		fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0), Scope: declarationScopeNonGlobal})
 	}
 	assertRestrictionWorkFailureAllowsRetry(t, fixture.build(), 4, 5)
@@ -137,21 +137,15 @@ func TestContentRestrictionEmptyAgainstEmptiableChoice(t *testing.T) {
 	t.Parallel()
 	one := occurrence{Min: 1, Max: 1}
 	for _, test := range []struct {
-		name      string
-		epsilon   bool
-		malformed bool
+		name    string
+		epsilon bool
 	}{
 		{name: "empty branch", epsilon: true},
 		{name: "required branch only"},
-		{name: "malformed base", epsilon: true, malformed: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			element := ElementID(1)
-			if test.malformed {
-				element = 99
-			}
-			children := []contentParticle{elementParticle(element, one)}
+			children := []contentParticle{elementParticle(1, one)}
 			if test.epsilon {
 				children = append(children, modelParticle(0, one))
 			}
@@ -163,10 +157,6 @@ func TestContentRestrictionEmptyAgainstEmptiableChoice(t *testing.T) {
 			rt := fixture.build()
 			err := validateContentRestriction(rt, 1, 2, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt))
 			switch {
-			case test.malformed:
-				if !isBuildDefect(err) {
-					t.Fatalf("restriction error = %v, want graph invariant", err)
-				}
 			case !test.epsilon:
 				if !isContentRestrictionMismatch(err) {
 					t.Fatalf("restriction error = %v, want nonemptiable base mismatch", err)
@@ -216,7 +206,7 @@ func TestContentRestrictionGroupParticleOccurrences(t *testing.T) {
 					{Kind: kind, Occurs: one, Particles: []contentParticle{modelParticle(0, base), elementParticle(3, one)}},
 					{Kind: kind, Occurs: one, Particles: []contentParticle{modelParticle(1, test.derived), elementParticle(3, one)}},
 				})
-				fixture.elements = append(fixture.elements, QName{Namespace: emptyNamespaceID, Local: 3})
+				fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: 3})
 				fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0), Scope: declarationScopeNonGlobal})
 				rt := fixture.build()
 				err := validateContentRestriction(rt, 2, 3, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt))
@@ -253,7 +243,7 @@ func assertRestrictionWorkFailureAllowsRetry(t *testing.T, rt *schemaBuild, base
 			}
 			return nil
 		}
-		analysis := mustContentModelAnalysis(t, rt, work)
+		analysis := newContentModelAnalysis(rt, work)
 		err := validateContentRestriction(rt, base, derived, work, analysis)
 		assertRestrictionBuildUnchanged(t, rt, before)
 		if err == nil {
@@ -317,7 +307,7 @@ func substitutionRestrictionFixture(t *testing.T, abstract bool) (rt *schemaBuil
 		if !ok {
 			t.Fatalf("type name %q missing", local)
 		}
-		typ, ok := c.rt.GlobalTypes[name].Complex()
+		typ, ok := c.rt.GlobalTypes[name].complexID()
 		if !ok {
 			t.Fatalf("type %q is not complex", local)
 		}
@@ -331,7 +321,7 @@ type restrictionBuildSnapshot struct {
 	models         []contentModelNode
 	elements       []elementDecl
 	complexTypes   []complexTypeMetadata
-	wildcards      []wildcardRuntime
+	wildcards      []wildcardComponent
 	substitutions  substitutionTable
 	globalElements map[QName]ElementID
 	globalTypes    map[QName]TypeID
@@ -342,7 +332,7 @@ func snapshotRestrictionBuild(rt *schemaBuild) restrictionBuildSnapshot {
 		models:         make([]contentModelNode, len(rt.Models)),
 		elements:       slices.Clone(rt.Elements),
 		complexTypes:   slices.Clone(rt.ComplexTypes),
-		wildcards:      make([]wildcardRuntime, len(rt.Wildcards)),
+		wildcards:      make([]wildcardComponent, len(rt.Wildcards)),
 		substitutions:  substitutionTable{spans: slices.Clone(rt.Substitutions.spans), entries: slices.Clone(rt.Substitutions.entries), byName: slices.Clone(rt.Substitutions.byName)},
 		globalElements: maps.Clone(rt.GlobalElements),
 		globalTypes:    maps.Clone(rt.GlobalTypes),
@@ -352,7 +342,11 @@ func snapshotRestrictionBuild(rt *schemaBuild) restrictionBuildSnapshot {
 	}
 	for i, declaration := range rt.Elements {
 		before.elements[i].Identity = slices.Clone(declaration.Identity)
-		before.elements[i].ValueConstraint = cloneValueConstraint(declaration.ValueConstraint)
+		if declaration.ValueConstraint != nil {
+			constraint := *declaration.ValueConstraint
+			constraint.ResolvedNames = slices.Clone(constraint.ResolvedNames)
+			before.elements[i].ValueConstraint = &constraint
+		}
 	}
 	for i, wildcard := range rt.Wildcards {
 		wildcard.Namespaces = slices.Clone(wildcard.Namespaces)
@@ -420,7 +414,7 @@ func TestContentRestrictionWildcardUsesAggregateMinimum(t *testing.T) {
 <xs:complexType name="Base"><xs:sequence><xs:any namespace="urn:allowed" minOccurs="1" maxOccurs="2" processContents="skip"/></xs:sequence></xs:complexType>
 <xs:complexType name="Derived"><xs:complexContent><xs:restriction base="t:Base"><xs:all>` + test.members + `</xs:all></xs:restriction></xs:complexContent></xs:complexType>
 </xs:schema>`
-			_, err := compileSources(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text))})
+			_, err := Compile(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text))})
 			if !test.invalid {
 				if err != nil {
 					t.Fatalf("Compile() error = %v", err)
@@ -484,7 +478,7 @@ func TestContentRestrictionImplicitChoiceOrdering(t *testing.T) {
 				}
 				fmt.Fprintf(&text, `<xs:complexType name="Base"><xs:choice>%s</xs:choice></xs:complexType>
 <xs:complexType name="Derived"><xs:complexContent><xs:restriction base="t:Base"><xs:choice>%s</xs:choice></xs:restriction></xs:complexContent></xs:complexType></xs:schema>`, test.base, test.derived)
-				_, err := compileSources(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text.String()))})
+				_, err := Compile(Options{}, []source.Source{source.Bytes("restriction.xsd", []byte(text.String()))})
 				if !test.invalid {
 					if err != nil {
 						t.Fatalf("Compile() error = %v", err)

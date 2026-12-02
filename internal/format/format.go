@@ -2,7 +2,6 @@
 package format
 
 import (
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -11,7 +10,6 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const (
@@ -31,17 +29,17 @@ var (
 
 // Options controls XML formatting resource limits.
 type Options struct {
-	// MaxDepth limits nested XML elements. Zero uses the default formatter limit.
-	MaxDepth int
-	// MaxNodes limits logical XML items processed by the formatter. Zero uses
+	// maxDepth limits nested XML elements. Zero uses the default formatter limit.
+	maxDepth int
+	// maxNodes limits logical XML items processed by the formatter. Zero uses
 	// the default formatter limit.
-	MaxNodes int
-	// MaxInputBytes limits bytes read from input. Zero uses the default formatter limit.
-	MaxInputBytes int64
+	maxNodes int
+	// maxInputBytes limits bytes read from input. Zero uses the default formatter limit.
+	maxInputBytes int64
 	// MaxOutputBytes limits bytes written to w. Zero uses the default formatter limit.
 	MaxOutputBytes int64
-	// MaxTokenBytes limits retained XML token payload bytes. Zero uses the default formatter limit.
-	MaxTokenBytes int64
+	// maxTokenBytes limits retained XML token payload bytes. Zero uses the default formatter limit.
+	maxTokenBytes int64
 }
 
 // XMLWithOptions writes a consistently indented XML document from the
@@ -53,32 +51,28 @@ type Options struct {
 // remain in the caller-owned input string; no generic XML tree or decoded
 // document representation is retained. Malformed input therefore writes
 // nothing. A nil result means the complete document was written; on a writer
-// failure or output limit, w may hold partial output.
+// failure or output limit, w may hold partial output. A writer failure is
+// returned as the writer returned it, or as [io.ErrShortWrite] for an
+// incomplete write. The text of any other failure is the whole report: it
+// has no classification and no input position.
 func XMLWithOptions(w io.Writer, input string, opts Options) error {
-	if w == nil {
-		return formatOptionErr(errors.New("nil writer"))
-	}
 	limits, err := normalizeFormatOptions(opts)
 	if err != nil {
-		return formatOptionErr(err)
+		return err
 	}
 	tape, err := analyze(input, limits)
 	if err != nil {
 		return err
 	}
-	writer := newMaxBytesWriter(w, limits.MaxOutputBytes, errFormatOutputLimit)
 	f := xmlFormatter{
-		w:     writer,
+		w:     newMaxBytesWriter(w, limits.MaxOutputBytes, errFormatOutputLimit),
 		input: input,
 		tape:  tape,
 	}
-	if err := f.format(); err != nil {
-		if errors.Is(err, errFormatOutputLimit) {
-			return formatLimitErr(0, 0, err)
-		}
-		return err
+	if err = f.format(); errors.Is(err, errFormatOutputLimit) {
+		return fmt.Errorf("MaxOutputBytes=%d exceeded: %w", limits.MaxOutputBytes, err)
 	}
-	return nil
+	return err
 }
 
 func newReader(input string, limits Options) (*xmlstream.Reader, error) {
@@ -93,97 +87,52 @@ func newReader(input string, limits Options) (*xmlstream.Reader, error) {
 func resetReader(reader *xmlstream.Reader, input string, limits Options) error {
 	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
 		Limits: xmlstream.Limits{
-			MaxInputBytes: limits.MaxInputBytes,
-			MaxTokenBytes: limits.MaxTokenBytes,
-			MaxDepth:      limits.MaxDepth,
+			MaxInputBytes: limits.maxInputBytes,
+			MaxTokenBytes: limits.maxTokenBytes,
+			MaxDepth:      limits.maxDepth,
 		},
-		CommentMode: xmlstream.CommentModeEmit,
-		EmitPI:      true,
+		CommentPI: xmlstream.CommentPIEmit,
 		// Ordinary attribute values are decoded from their source spans only
 		// during rendering. Namespace declarations and xml:space remain retained
 		// for namespace admission and layout decisions.
-		LazyAttrValues:         true,
 		SkipOrdinaryAttrValues: true,
 	})
 	if err != nil {
-		return readerError(reader, err, limits)
+		return readerError(err, limits)
 	}
 	return nil
 }
 
 // readerError is the one mapping of xmlstream reader failures, on both the
 // Reset and token paths.
-func readerError(reader *xmlstream.Reader, err error, limits Options) error {
+func readerError(err error, limits Options) error {
 	if xmlstream.IsMisuse(err) {
-		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
+		return fmt.Errorf("xml reader lifecycle misuse: %w", err)
 	}
-	line, col := reader.ErrorPos(err)
-	if feature, ok := xmlstream.UnsupportedFeatureOf(err); ok {
-		return xsderrors.WithLocation("", line, col, unsupportedFormatFeature(feature, err))
+	if limit, ok := xmlstream.LimitOf(err); ok {
+		return formatReaderLimitErr(limit, err, limits)
 	}
-	boundary, isBoundary := errors.AsType[*xmlstream.Error](err)
-	if !isBoundary {
-		return xmlFormatErr(line, col, err, limits)
-	}
-	switch {
-	case errors.Is(boundary, xmlstream.ErrNoRoot):
-		return xmlFormatErr(line, col, errors.New("XML document has no root element"), limits)
-	case errors.Is(boundary, xmlstream.ErrCDATOutsideRoot):
-		return xmlFormatErr(line, col, errors.New("CDATA section outside root element"), limits)
-	case errors.Is(boundary, xmlstream.ErrReferenceOutsideRoot):
-		return xmlFormatErr(line, col, errors.New("reference outside root element"), limits)
-	case errors.Is(boundary, xmlstream.ErrTextOutsideRoot):
-		return xmlFormatErr(line, col, errors.New("text outside root element"), limits)
-	}
-	return xmlFormatErr(line, col, boundary, limits)
-}
-
-// unsupportedFormatFeature gives each reader unsupported feature one format
-// code wherever the reader detects it.
-func unsupportedFormatFeature(feature xmlstream.UnsupportedFeature, err error) error {
-	switch feature {
-	case xmlstream.UnsupportedDTD:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedDTD, "", err)
-	case xmlstream.UnsupportedNonUTF8:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedNonUTF8, "XML documents must be UTF-8", err)
-	case xmlstream.UnsupportedXMLVersion:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
-	case xmlstream.UnsupportedEntityReference:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedExternal, "XML documents cannot reference undeclared entities", err)
-	}
-	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
+	return err
 }
 
 func normalizeFormatOptions(opts Options) (Options, error) {
-	if opts.MaxDepth < 0 {
-		return Options{}, errors.New("MaxDepth cannot be negative")
-	}
-	if opts.MaxNodes < 0 {
-		return Options{}, errors.New("MaxNodes cannot be negative")
-	}
-	if opts.MaxInputBytes < 0 {
-		return Options{}, errors.New("MaxInputBytes cannot be negative")
-	}
 	if opts.MaxOutputBytes < 0 {
 		return Options{}, errors.New("MaxOutputBytes cannot be negative")
 	}
-	if opts.MaxTokenBytes < 0 {
-		return Options{}, errors.New("MaxTokenBytes cannot be negative")
+	if opts.maxDepth == 0 {
+		opts.maxDepth = maxFormatDepth
 	}
-	if opts.MaxDepth == 0 {
-		opts.MaxDepth = maxFormatDepth
+	if opts.maxNodes == 0 {
+		opts.maxNodes = defaultMaxFormatNodes
 	}
-	if opts.MaxNodes == 0 {
-		opts.MaxNodes = defaultMaxFormatNodes
-	}
-	if opts.MaxInputBytes == 0 {
-		opts.MaxInputBytes = defaultMaxFormatInputBytes
+	if opts.maxInputBytes == 0 {
+		opts.maxInputBytes = defaultMaxFormatInputBytes
 	}
 	if opts.MaxOutputBytes == 0 {
 		opts.MaxOutputBytes = defaultMaxFormatOutputBytes
 	}
-	if opts.MaxTokenBytes == 0 {
-		opts.MaxTokenBytes = defaultMaxFormatTokenBytes
+	if opts.maxTokenBytes == 0 {
+		opts.maxTokenBytes = defaultMaxFormatTokenBytes
 	}
 	return opts, nil
 }
@@ -257,12 +206,11 @@ func (w *maxBytesWriter) record(want, n int, err, limitErr error) (int, error) {
 // formatAnalysis is the only formatter stage that counts processed nodes and
 // drives Reader admission. Rendering consumes only its complete tape.
 type formatAnalysis struct {
-	reader   *xmlstream.Reader
-	stack    []analysisFrame
-	tape     []formatEvent
-	nodes    int
-	maxNodes int
-	limits   Options
+	reader *xmlstream.Reader
+	stack  []analysisFrame
+	tape   []formatEvent
+	nodes  int
+	limits Options
 }
 
 type formatEvent struct {
@@ -279,7 +227,6 @@ type formatEvent struct {
 
 type analysisFrame struct {
 	handle              xmlstream.Handle
-	name                xml.Name
 	startEvent          int
 	preserve            bool
 	hasElement          bool
@@ -305,7 +252,7 @@ func analyze(input string, limits Options) ([]formatEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := formatAnalysis{reader: reader, limits: limits, maxNodes: limits.MaxNodes}
+	a := formatAnalysis{reader: reader, limits: limits}
 	if err := a.format(); err != nil {
 		reader.Detach()
 		return nil, err
@@ -318,7 +265,10 @@ func (a *formatAnalysis) format() error {
 	for {
 		tok, err := a.reader.Next()
 		if xmlstream.IsEOF(err) {
-			return a.finishEOF()
+			if completeErr := a.reader.Complete(); completeErr != nil {
+				return a.readerError(completeErr)
+			}
+			return nil
 		}
 		if err != nil {
 			return a.readerError(err)
@@ -327,18 +277,6 @@ func (a *formatAnalysis) format() error {
 			return err
 		}
 	}
-}
-
-func (a *formatAnalysis) finishEOF() error {
-	err := a.reader.Complete()
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, xmlstream.ErrUnclosedElements) && len(a.stack) > 0 {
-		line, col := a.reader.ErrorPos(err)
-		return xmlFormatErr(line, col, fmt.Errorf("unexpected EOF before end element </%s>", xmlQName(a.stack[len(a.stack)-1].name)), a.limits)
-	}
-	return a.readerError(err)
 }
 
 //nolint:gocognit // This dispatch owns one state transition per validated XML token.
@@ -359,14 +297,14 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 			return err
 		}
 	case xmlstream.KindComment, xmlstream.KindPI:
-		if err := a.appendNode(tok.Line, tok.Column); err != nil {
+		if err := a.appendNode(); err != nil {
 			return err
 		}
 		if len(a.stack) != 0 {
 			a.stack[len(a.stack)-1].hasNonElementLayout = true
 		}
 	default:
-		return xmlFormatErr(tok.Line, tok.Column, errors.New("unknown XML token"), a.limits)
+		return errors.New("unknown XML token")
 	}
 	a.tape = append(a.tape, formatEvent{
 		start:    tok.StartOffset,
@@ -391,7 +329,7 @@ func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
 	if err != nil {
 		return a.readerError(err)
 	}
-	if err := a.appendNode(tok.Line, tok.Column); err != nil {
+	if err := a.appendNode(); err != nil {
 		return err
 	}
 	startEvent := len(a.tape)
@@ -400,7 +338,6 @@ func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
 	}
 	a.stack = append(a.stack, analysisFrame{
 		handle:     handle,
-		name:       tok.Start.Name,
 		startEvent: startEvent,
 		preserve:   preserve,
 	})
@@ -428,7 +365,7 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 		// admitted here.
 		return true, nil
 	}
-	if err := a.appendNode(tok.Line, tok.Column); err != nil {
+	if err := a.appendNode(); err != nil {
 		return false, err
 	}
 	frame := &a.stack[len(a.stack)-1]
@@ -440,9 +377,9 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 	return true, nil
 }
 
-func (a *formatAnalysis) appendNode(line, col int) error {
-	if a.maxNodes > 0 && a.nodes+1 > a.maxNodes {
-		return formatLimitErr(line, col, errors.New("XML node limit exceeded"))
+func (a *formatAnalysis) appendNode() error {
+	if a.nodes+1 > a.limits.maxNodes {
+		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.maxNodes)
 	}
 	a.nodes++
 	return nil
@@ -468,7 +405,7 @@ func (f *xmlFormatter) renderEvent(event formatEvent) error {
 	case xmlstream.KindComment, xmlstream.KindPI:
 		return f.renderMisc(event)
 	default:
-		return xsderrors.InternalInvariant("format tape holds an unknown XML token", nil)
+		return errors.New("format tape holds an unknown XML token")
 	}
 }
 
@@ -517,7 +454,7 @@ func (f *xmlFormatter) renderChars(event formatEvent) error {
 	}
 	if !f.stack[len(f.stack)-1].inline {
 		if !event.layout {
-			return xsderrors.InternalInvariant("format tape holds content character data in a block element", nil)
+			return errors.New("format tape holds content character data in a block element")
 		}
 		return nil
 	}
@@ -553,7 +490,7 @@ func tokenIsInlineContent(tok *xmlstream.Token) bool {
 }
 
 func (a *formatAnalysis) readerError(err error) error {
-	return readerError(a.reader, err, a.limits)
+	return readerError(err, a.limits)
 }
 
 func (f analysisFrame) inline() bool {
@@ -573,7 +510,7 @@ func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr, inherited bool
 		}
 		value, err := a.reader.AttrValue(attr)
 		if err != nil {
-			return false, xsderrors.InternalInvariant("format reader skipped xml:space value", err)
+			return false, fmt.Errorf("format reader skipped xml:space value: %w", err)
 		}
 		switch value {
 		case vocab.XMLValuePreserve:
@@ -594,58 +531,23 @@ func hasXMLLineBreak(data []byte) bool {
 	return false
 }
 
-func xmlFormatErr(line, col int, err error, opts Options) error {
-	if err == nil {
-		return nil
-	}
-	if limitErr := classifyLimit(line, col, err, opts); limitErr != nil {
-		return limitErr
-	}
-	return formatXMLErr(line, col, err)
-}
-
-// classifyLimit returns the format.limit diagnostic for a reader limit, and
-// nil for any other error.
-func classifyLimit(line, col int, err error, opts Options) error {
-	if limit, ok := xmlstream.LimitOf(err); ok {
-		return formatReaderLimitErr(limit, line, col, err, opts)
-	}
-	return nil
-}
-
 // formatReaderLimitErr names the formatter option behind every reader limit.
 // The formatter configures no attribute limit, so LimitAttrs is an invariant
 // violation.
-func formatReaderLimitErr(limit xmlstream.Limit, line, col int, err error, opts Options) error {
+func formatReaderLimitErr(limit xmlstream.Limit, err error, opts Options) error {
 	var option string
 	var configured int64
 	switch limit {
 	case xmlstream.LimitInputBytes:
-		option, configured = "MaxInputBytes", opts.MaxInputBytes
+		option, configured = "MaxInputBytes", opts.maxInputBytes
 	case xmlstream.LimitTokenBytes:
-		option, configured = "MaxTokenBytes", opts.MaxTokenBytes
+		option, configured = "MaxTokenBytes", opts.maxTokenBytes
 	case xmlstream.LimitDepth:
-		option, configured = "MaxDepth", int64(opts.MaxDepth)
+		option, configured = "MaxDepth", int64(opts.maxDepth)
 	case xmlstream.LimitAttrs:
-		return xsderrors.InternalInvariant("format reader has no attribute limit", err)
+		return fmt.Errorf("format reader has no attribute limit: %w", err)
 	}
-	return formatLimitErr(line, col, fmt.Errorf("%s=%d exceeded: %w", option, configured, err))
-}
-
-func formatOptionErr(err error) error {
-	return formatErr(xsderrors.CodeFormatOption, 0, 0, err)
-}
-
-func formatXMLErr(line, col int, err error) error {
-	return formatErr(xsderrors.CodeFormatXML, line, col, err)
-}
-
-func formatLimitErr(line, col int, err error) error {
-	return formatErr(xsderrors.CodeFormatLimit, line, col, err)
-}
-
-func formatErr(code xsderrors.Code, line, col int, err error) error {
-	return xsderrors.WithLocation("", line, col, xsderrors.Format(code, "", err))
+	return fmt.Errorf("%s=%d exceeded: %w", option, configured, err)
 }
 
 func writeXMLIndent(w io.Writer, depth int) error {
@@ -658,6 +560,30 @@ func writeXMLIndent(w io.Writer, depth int) error {
 		}
 	}
 	return nil
+}
+
+// xmlTextEscape returns the reference written for b in text, or "" when b is
+// written as it is. It has no entry for a carriage return, which is a line end
+// when literal and data when referenced: each caller decides it.
+func xmlTextEscape(b byte) string {
+	switch b {
+	case '&':
+		return xmlEscapeAmp
+	case '<':
+		return xmlEscapeLT
+	case '>':
+		return "&gt;"
+	case '\'':
+		return "&#39;"
+	case '"':
+		return "&#34;"
+	case '\n':
+		return xmlEscapeLF
+	case '\t':
+		return "&#x9;"
+	default:
+		return ""
+	}
 }
 
 func xmlAttributeEscape(b byte) string {
@@ -677,11 +603,4 @@ func xmlAttributeEscape(b byte) string {
 	default:
 		return ""
 	}
-}
-
-func xmlQName(name xml.Name) string {
-	if name.Space == "" {
-		return name.Local
-	}
-	return name.Space + ":" + name.Local
 }

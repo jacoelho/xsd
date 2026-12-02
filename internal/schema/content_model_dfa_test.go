@@ -12,19 +12,6 @@ import (
 
 func unlimitedCompileContentModelWork(int) error { return nil }
 
-func mustContentModelAnalysis(
-	tb testing.TB,
-	rt *schemaBuild,
-	work contentModelWork,
-) *contentModelAnalysis {
-	tb.Helper()
-	analysis, err := newContentModelAnalysis(rt, work)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return analysis
-}
-
 func checkElementDeclarationsConsistent(rt *schemaBuild, model contentModelNode) error {
 	work := newWorkBudget(contentModelWorkBudget, 10_000)
 	checker := newElementDeclarationConsistencyChecker(rt, work.spend)
@@ -37,7 +24,7 @@ func TestCompileContentModelsBuildsWideDFA(t *testing.T) {
 
 	rt := compiledModelRuntimeFixture(t, modelChoice)
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+	analysis := newContentModelAnalysis(rt.build(), work.spend)
 	cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
 	model, err := cc.compileRootContentModel(0)
 	if err != nil {
@@ -73,7 +60,7 @@ func TestCompileContentModelExecutesNestedGroupsAsTheirFlatForm(t *testing.T) {
 
 		compile := func(id contentModelID) compiledModel {
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-			analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
 			model, err := cc.compileRootContentModel(id)
 			if err != nil {
@@ -125,13 +112,13 @@ func TestCompileContentModelExecutesReducedLaxAnyContentWithoutDFA(t *testing.T)
 			t.Parallel()
 			rt := compiledModelFixture{
 				models: test.models,
-				wildcards: map[WildcardID]wildcardRuntime{
+				wildcards: map[WildcardID]wildcardComponent{
 					lax:    {Mode: wildcardAny, Process: ProcessLax},
 					strict: {Mode: wildcardAny, Process: ProcessStrict},
 				},
 			}
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-			analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
+			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
 			model, err := cc.compileRootContentModel(0)
 			if err != nil {
@@ -173,9 +160,9 @@ func TestCheckContentModelsUPARejectsChoiceOverlap(t *testing.T) {
 		},
 	}
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
-	err = newContentModelUPACheck(rt.build(), 1, &work, testDependencyWork(), analysis).checkModel(0, namedComplexTypeLabel(name))
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel)
+	analysis := newContentModelAnalysis(rt.build(), work.spend)
+	err = newContentModelUPACheck(rt.build(), 1, &work, analysis).checkModel(0, namedComplexTypeLabel(name))
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 }
 
 func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
@@ -206,8 +193,8 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 			t.Parallel()
 			rt := compiledModelFixture{models: tt.models}
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-			analysis := mustContentModelAnalysis(t, rt.build(), work.spend)
-			err := newContentModelUPACheck(rt.build(), tt.visited, &work, testDependencyWork(), analysis).checkModel(0, namedComplexTypeLabel(QName{}))
+			analysis := newContentModelAnalysis(rt.build(), work.spend)
+			err := newContentModelUPACheck(rt.build(), tt.visited, &work, analysis).checkModel(0, namedComplexTypeLabel(QName{}))
 			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
@@ -216,7 +203,7 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 func TestCheckElementDeclarationsConsistentRejectsSameNameDifferentType(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: map[contentModelID]contentModelNode{
@@ -244,13 +231,13 @@ func TestCheckElementDeclarationsConsistentRejectsSameNameDifferentType(t *testi
 		},
 	}
 	err := checkElementDeclarationsConsistent(rt.build(), rt.models[0])
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 }
 
 func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: map[contentModelID]contentModelNode{
@@ -273,7 +260,7 @@ func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) 
 		},
 	}
 	build := rt.build()
-	typeName := QName{Namespace: emptyNamespaceID, Local: 2}
+	typeName := QName{namespace: emptyNamespaceID, local: 2}
 	build.ComplexTypes = make([]complexTypeMetadata, 2)
 	build.ComplexTypes[1] = complexTypeMetadata{Name: typeName, Scope: declarationScopeGlobal}
 	build.GlobalTypes = map[QName]TypeID{typeName: complexRef(1)}
@@ -285,7 +272,7 @@ func TestCheckElementDeclarationsConsistentAllowsSameNameSameType(t *testing.T) 
 func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -301,7 +288,7 @@ func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T)
 			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Nillable: true},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isContentRestrictionMismatch(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want mismatch", err)
 	}
@@ -310,8 +297,8 @@ func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T)
 func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 	t.Parallel()
 
-	headName := QName{Namespace: emptyNamespaceID, Local: 1}
-	memberName := QName{Namespace: emptyNamespaceID, Local: 2}
+	headName := QName{namespace: emptyNamespaceID, local: 1}
+	memberName := QName{namespace: emptyNamespaceID, local: 2}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -330,7 +317,7 @@ func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 			1: {memberName: 2},
 		},
 	}
-	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork)); err != nil {
+	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
 		t.Fatalf("runtime.ValidateContentRestriction() error = %v", err)
 	}
 }
@@ -338,7 +325,7 @@ func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -354,7 +341,7 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "derived")},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isContentRestrictionMismatch(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want mismatch", err)
 	}
@@ -363,7 +350,7 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -379,7 +366,7 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1   2   3")},
 		},
 	}
-	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork)); err != nil {
+	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
 		t.Fatalf("runtime.ValidateContentRestriction() error = %v", err)
 	}
 }
@@ -387,7 +374,7 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: emptyNamespaceID, Local: 1}
+	name := QName{namespace: emptyNamespaceID, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: restrictionModels(
@@ -404,7 +391,7 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
-	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork)); err != nil {
+	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
 		t.Fatalf("runtime.ValidateContentRestriction() error = %v", err)
 	}
 }
@@ -412,7 +399,7 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 1}
+	name := QName{namespace: 1, local: 1}
 	one := occurrence{Min: 1, Max: 1}
 	rt := compiledModelFixture{
 		models: map[contentModelID]contentModelNode{
@@ -433,11 +420,11 @@ func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 		elementRestrictions: map[ElementID]particleRestrictionElement{
 			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
 		},
-		wildcards: map[WildcardID]wildcardRuntime{
+		wildcards: map[WildcardID]wildcardComponent{
 			1: {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isContentRestrictionMismatch(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want mismatch", err)
 	}
@@ -456,13 +443,13 @@ func TestValidateContentRestrictionMissingModelIsInternalInvariant(t *testing.T)
 			},
 		},
 	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, mustContentModelAnalysis(t, rt.build(), unlimitedCompileContentModelWork))
+	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
 	if !isBuildDefect(err) {
 		t.Fatalf("ValidateContentRestriction() error = %v, want invariant", err)
 	}
 }
 
-func TestDeterministicRowCapsTransitionGroupBeforeStateLookup(t *testing.T) {
+func TestDeterministicRowRejectsTransitionGroupAboveStateLimit(t *testing.T) {
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 	b := &dfaBuilder{
 		c:     &contentModelCompiler{work: &work, retained: testDependencyWork()},
@@ -474,15 +461,8 @@ func TestDeterministicRowCapsTransitionGroupBeforeStateLookup(t *testing.T) {
 			},
 		}},
 	}
-	calledStateID := false
-	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}}, func([]dfaConfig) (uint32, error) {
-		calledStateID = true
-		return 0, nil
-	})
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
-	if calledStateID {
-		t.Fatal("deterministicRow called stateID after transition group exceeded limit")
-	}
+	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestDeterministicRowDeduplicatesTransitionGroupBeforeLimit(t *testing.T) {
@@ -497,16 +477,12 @@ func TestDeterministicRowDeduplicatesTransitionGroupBeforeLimit(t *testing.T) {
 			},
 		}},
 	}
-	var stateConfigs int
-	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}}, func(configs []dfaConfig) (uint32, error) {
-		stateConfigs = len(configs)
-		return 0, nil
-	})
+	row, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
 	if err != nil {
 		t.Fatalf("deterministicRow() error = %v", err)
 	}
-	if stateConfigs != 1 {
-		t.Fatalf("state configs = %d, want compacted duplicate", stateConfigs)
+	if len(row.Edges) != 1 {
+		t.Fatalf("row edges = %d, want the one transition of the duplicated edge", len(row.Edges))
 	}
 }
 
@@ -526,11 +502,8 @@ func TestDeterministicRowChargesRejectedGuards(t *testing.T) {
 			}},
 		}},
 	}
-	_, err := mustDeterministicModelCompilation(t, b).deterministicRow(
-		[]dfaConfig{{}},
-		func([]dfaConfig) (uint32, error) { return 0, nil },
-	)
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func mustDeterministicModelCompilation(t *testing.T, b *dfaBuilder) *deterministicModelCompilation {
@@ -559,7 +532,7 @@ func TestNormalizeFollowsChargesFollowEntryGuards(t *testing.T) {
 	work := newWorkBudget(contentModelWorkBudget, 3)
 	b := &dfaBuilder{c: &contentModelCompiler{work: &work, retained: testDependencyWork()}, follow: follow}
 	err = b.normalizeFollows()
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
 func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
@@ -598,7 +571,7 @@ func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
 			}
 			continue
 		}
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	}
 }
 
@@ -685,11 +658,11 @@ type compiledModelFixture struct {
 	elementNames        map[ElementID]QName
 	elementTypes        map[ElementID]TypeID
 	elementRestrictions map[ElementID]particleRestrictionElement
-	wildcards           map[WildcardID]wildcardRuntime
+	wildcards           map[WildcardID]wildcardComponent
 	substitutions       map[ElementID]map[QName]ElementID
 	simpleDerivations   map[SimpleTypeID]simpleTypeDerivation
-	complexDerivations  map[ComplexTypeID]complexTypeDerivation
-	anyType             ComplexTypeID
+	complexDerivations  map[complexTypeID]complexTypeDerivation
+	anyType             complexTypeID
 }
 
 func restrictionModels(base, derived contentParticle) map[contentModelID]contentModelNode {
@@ -747,7 +720,7 @@ func compiledModelRuntimeFixture(t *testing.T, kind modelKind) compiledModelFixt
 }
 
 func (f compiledModelFixture) build() *schemaBuild {
-	b := &schemaBuild{Models: fixtureMapSlice(f.models), Wildcards: fixtureMapSlice(f.wildcards), AnyType: f.anyType}
+	b := &schemaBuild{Models: fixtureMapSlice(f.models), Wildcards: fixtureMapSlice(f.wildcards), AnyType: f.anyType, typeWork: testDependencyWork()}
 	for i := range b.Models {
 		if !b.Models[i].NonUnitParticle {
 			b.Models[i].NonUnitParticle = slices.ContainsFunc(b.Models[i].Particles, nonUnitParticle)

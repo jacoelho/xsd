@@ -34,17 +34,15 @@ const (
 // array once, and the source. Every retained derived structure must be counted
 // here; a new retained table without a term here escapes admission.
 func (p *Pattern) RetainedBytes() uint64 {
-	if p == nil {
-		return 0
-	}
 	total := uint64(patternBytes) + uint64(len(p.source)) + runeRangeBytes*p.retainedRanges
 	switch p.mode {
 	case modeDFA:
 		return total + dfaBytes + dfaEntryBytes*uint64(cap(p.dfa.next)+cap(p.dfa.alphabet.pages)) +
 			dfaRunBytes*uint64(cap(p.dfa.alphabet.runs))
+	case modeLiteral:
+		return total + uint64(len(p.literal))
 	case modeLinear:
-		return total + linearAtomBytes*uint64(cap(p.linear.atoms)) + asciiSetBytes*uint64(cap(p.linear.ascii)) +
-			uint64(len(p.linear.literalText))
+		return total + linearAtomBytes*uint64(cap(p.linear.atoms)) + asciiSetBytes*uint64(cap(p.linear.ascii))
 	case modeBitset, modeGeneral:
 		total += instructionBytes * uint64(cap(p.states))
 		total += wordBytes * uint64(cap(p.closureBits))

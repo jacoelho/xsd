@@ -6,11 +6,10 @@ import (
 )
 
 func retainedCapacityOracle(p *Pattern) uint64 {
-	total := uint64(len(p.source))
+	total := uint64(len(p.source)) + uint64(len(p.literal))
 	if p.linear != nil {
 		total += uint64(cap(p.linear.atoms)) * uint64(unsafe.Sizeof(linearAtom{}))
 		total += uint64(cap(p.linear.ascii)) * uint64(unsafe.Sizeof(asciiSet{}))
-		total += uint64(len(p.linear.literalText))
 	}
 	total += uint64(cap(p.states)) * uint64(unsafe.Sizeof(instruction{}))
 	total += uint64(cap(p.closureBits)) * uint64(unsafe.Sizeof(uint64(0)))
@@ -30,7 +29,7 @@ func TestRetainedBytesCoversCapacityOfRetainedSlices(t *testing.T) {
 		name, source, mode string
 		compile            func(testing.TB, string) *Pattern
 	}{
-		{"literal", `abc`, "linear", mustCompile},
+		{"literal", `abc`, "literal", mustCompile},
 		{"table over ASCII", `(\d{3}-){2}[a-f]{4}`, "dfa", mustCompile},
 		{"table with pages", `[\p{L}\p{N}]{1,35}`, "dfa", mustCompile},
 		{"run-length", `[A-Z]{2}\d{4}`, "linear", mustCompileWithoutDFA},

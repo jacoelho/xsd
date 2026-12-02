@@ -288,7 +288,7 @@ func TestReaderSkippedProcessingInstructionErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			token, err := reader.Next()
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			wantKind := failureDocument
 			if test.readErr != nil {
 				wantKind = failureInput
@@ -318,9 +318,9 @@ func TestReaderSkippedProcessingInstructionErrors(t *testing.T) {
 
 func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 	input := "<r><?p " + strings.Repeat("?xé", 20000) + "?></r>"
-	for _, emit := range []bool{false, true} {
+	for _, mode := range []CommentPIMode{CommentPISkip, CommentPICharge, CommentPIEmit} {
 		var reader Reader
-		if err := reader.Reset(strings.NewReader(input), Config{EmitPI: emit, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
+		if err := reader.Reset(strings.NewReader(input), Config{CommentPI: mode, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
 			t.Fatal(err)
 		}
 		_ = mustNextToken(t, &reader)
@@ -329,13 +329,13 @@ func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		token, err := reader.Next()
-		if emit {
+		if mode != CommentPISkip {
 			if token != nil || !isLimit(err, LimitTokenBytes) {
-				t.Fatalf("emitted PI = %v, %v, want token limit", token, err)
+				t.Fatalf("charged PI = %v, %v, want token limit", token, err)
 			}
 			continue
 		}
-		if err != nil || token.Kind != KindEnd || token.End.Name.Local != "r" {
+		if err != nil || token.Kind != KindEnd || token.end.name.Local != "r" {
 			t.Fatalf("skipped PI = %v, %v, want root end", token, err)
 		}
 		if err := reader.endForTest(frame); err != nil {
@@ -354,12 +354,12 @@ func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 		}
 		token, err := reader.Next()
 		if limit < int64(len(input)) {
-			boundary, ok := errors.AsType[*Error](err)
+			boundary, ok := errors.AsType[*boundaryError](err)
 			if token != nil || !ok || classOf(boundary) != failureLimit || !isLimit(err, LimitInputBytes) {
 				t.Fatalf("limited PI = %v, %v, want input limit", token, err)
 			}
-			if _, nextErr := reader.Next(); !isLimit(nextErr, LimitInputBytes) {
-				t.Fatalf("repeated Next() = %v, lost input limit", nextErr)
+			if _, nextErr := reader.Next(); !IsMisuse(nextErr) {
+				t.Fatalf("Next() after the limit ended the input = %v, want misuse", nextErr)
 			}
 			continue
 		}
@@ -473,4 +473,66 @@ func textTokenLengths(tokens []recordedToken) []int {
 		}
 	}
 	return lengths
+}
+
+type statedLengthReader struct {
+	*strings.Reader
+
+	stated func(unread int) int
+}
+
+func (r statedLengthReader) Len() int {
+	return r.stated(r.Reader.Len())
+}
+
+func TestByteStreamDeliversInputWhateverLengthTheReaderStates(t *testing.T) {
+	stated := map[string]func(int) int{
+		"true":        func(n int) int { return n },
+		"zero":        func(int) int { return 0 },
+		"one":         func(int) int { return 1 },
+		"negative":    func(int) int { return -1 },
+		"overstated":  func(n int) int { return n + 3*xmlInputBufferSize },
+		"understated": func(n int) int { return n / 2 },
+	}
+	for _, size := range []int{1, xmlInitialInputBufferSize - 1, xmlInitialInputBufferSize, xmlInitialInputBufferSize + 1, 10000, xmlInputBufferSize, xmlInputBufferSize + 1, 3*xmlInputBufferSize + 7} {
+		input := strings.Repeat("abcdefghijklmnopq", size/17+1)[:size]
+		for name, stated := range stated {
+			t.Run(fmt.Sprintf("%d/%s", size, name), func(t *testing.T) {
+				var stream byteStream
+				stream.reset(statedLengthReader{Reader: strings.NewReader(input), stated: stated}, 0)
+				got := make([]byte, 0, size)
+				for {
+					c, err := stream.readByte()
+					if errors.Is(err, io.EOF) {
+						break
+					}
+					if err != nil {
+						t.Fatalf("readByte() after %d bytes error = %v", len(got), err)
+					}
+					got = append(got, c)
+				}
+				if string(got) != input {
+					t.Fatalf("read %d bytes, want the %d input bytes unchanged", len(got), size)
+				}
+			})
+		}
+	}
+}
+
+func TestByteStreamReadsStatedLengthInputIntoOneWindow(t *testing.T) {
+	input := strings.Repeat("x", 10000)
+	source := strings.NewReader(input)
+	allocs := testing.AllocsPerRun(10, func() {
+		source.Reset(input)
+		var stream byteStream
+		stream.reset(source, 0)
+		for {
+			if _, err := stream.readByte(); err != nil {
+				break
+			}
+		}
+	})
+	if allocs != 1 {
+		t.Fatalf("allocations reading a %d-byte strings.Reader = %v, want 1 window", len(input), allocs)
+	}
 }

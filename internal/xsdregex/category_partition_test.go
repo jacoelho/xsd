@@ -44,7 +44,7 @@ func TestGeneralCategoriesPartitionTheXMLCharacters(t *testing.T) {
 }
 
 func mustCategory(name string) rangeSet {
-	set, ok := categorySet(name)
+	set, ok := generalCategories[name]
 	if !ok {
 		panic("missing XSD category " + name)
 	}
@@ -76,7 +76,7 @@ func TestDigitAndWordEscapesKeepTheCharactersTheW3CCorpusPins(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Compile(%s): %v", test.pattern, err)
 		}
-		got, _, err := pattern.MatchStringWithScratch(string(test.char), unlimitedWork, nil)
+		got, _, err := pattern.MatchStringWithScratch(string(test.char), unlimitedWork, new(Scratch))
 		if err != nil || got != test.want {
 			t.Errorf("%s matches U+%04X = %v, %v; want %v", test.pattern, test.char, got, err, test.want)
 		}

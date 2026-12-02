@@ -40,7 +40,7 @@ func FuzzXSDRegexSyntax(f *testing.F) {
 		if pattern == nil {
 			t.Fatal("Compile returned nil pattern without error")
 		}
-		if _, _, err := pattern.MatchStringWithScratch("", unlimitedWork, nil); err != nil && !IsLimit(err) {
+		if _, _, err := pattern.MatchStringWithScratch("", unlimitedWork, new(Scratch)); err != nil && !IsLimit(err) {
 			t.Fatalf("MatchString(%q) returned unclassified error %T: %v", source, err, err)
 		}
 	})
@@ -69,11 +69,11 @@ func FuzzDFAMatchesFallback(f *testing.F) {
 		}
 		fallback := mustCompileWithoutDFA(t, source)
 		for name, match := range matchers() {
-			got, work, err := match(pattern, input, unlimitedWork, nil)
+			got, work, err := match(pattern, input, unlimitedWork, new(Scratch))
 			if err != nil {
 				t.Fatalf("%s DFA %q on %q: %v", name, source, input, err)
 			}
-			want, _, err := match(fallback, input, unlimitedWork, nil)
+			want, _, err := match(fallback, input, unlimitedWork, new(Scratch))
 			if err != nil {
 				t.Fatalf("%s %s runner %q on %q: %v", name, modeName(fallback), source, input, err)
 			}

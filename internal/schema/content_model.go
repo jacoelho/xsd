@@ -77,6 +77,9 @@ type contentModelNode struct {
 	// the table leaves it unset, so the check reads it only from a record it
 	// looks up by contentModelID (modelNeedsRuntimeSplitSeen).
 	NonUnitParticle bool
+	// dependencyDepth is set on the record a model group node compiles to;
+	// see componentScope.
+	dependencyDepth uint16
 }
 
 // chargedParticles returns the particles of model after charging work one
@@ -124,7 +127,7 @@ type contentModelRefLimits struct {
 }
 
 // particleRestrictionElement is the element-declaration projection needed to
-// evaluate particle restriction over frozen runtime metadata.
+// evaluate particle restriction.
 type particleRestrictionElement struct {
 	Identities IdentityConstraintIDs
 	Fixed      constraintIdentity
@@ -147,20 +150,6 @@ func modelParticle(id contentModelID, occurs occurrence) contentParticle {
 // wildcardParticle returns a wildcard particle with inactive fields pinned.
 func wildcardParticle(id WildcardID, occurs occurrence) contentParticle {
 	return contentParticle{Kind: particleWildcard, Occurs: occurs, Element: NoElement, Model: noContentModel, Wildcard: id}
-}
-
-// validateContentModelShape validates content-model metadata that does not
-// require cross-table ID lookup.
-func validateContentModelShape(model contentModelNode) error {
-	if err := validateContentModelKindShape(model); err != nil {
-		return err
-	}
-	for _, particle := range model.Particles {
-		if err := validateParticleShape(particle); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func validateContentModelKindShape(model contentModelNode) error {
@@ -237,9 +226,6 @@ type contentModelGraphFrame struct {
 // models form an acyclic graph. It enters every model once and reads its
 // particles through chargedParticles.
 func validateContentModelTable(models []contentModelNode, limits contentModelRefLimits, work contentModelWork) error {
-	if err := requireContentModelWork(work); err != nil {
-		return auditError("", err)
-	}
 	audit := contentModelTableAudit{
 		models: models,
 		work:   work,
@@ -321,20 +307,6 @@ func (a *contentModelTableAudit) advance() error {
 	case contentModelGraphChecking:
 		return xsderrors.InternalInvariant("content model graph contains cycle", nil)
 	case contentModelGraphChecked:
-	}
-	return nil
-}
-
-func spendContentModelWork(work contentModelWork) error {
-	if err := requireContentModelWork(work); err != nil {
-		return err
-	}
-	return work(1)
-}
-
-func requireContentModelWork(work contentModelWork) error {
-	if work == nil {
-		return newBuildDefect("content-model work budget is required")
 	}
 	return nil
 }

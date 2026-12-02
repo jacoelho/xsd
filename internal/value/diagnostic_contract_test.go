@@ -2,6 +2,7 @@ package value_test
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -14,42 +15,42 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound := func(text string) value.BoundFacet {
-		return value.BoundFacet{Lexical: text, Type: value.NoType, Present: true}
+	bound := func(text string) value.BoundText {
+		return value.BoundText{Lexical: text, Present: true}
 	}
 	for _, test := range []struct {
 		name, input, want string
 		primitive         value.PrimitiveKind
-		facets            value.FacetSpec
+		facets            value.FacetText
 		list              bool
 		integer           bool
 	}{
-		{name: "unicode length", input: "é", want: `value "é" has length 1 character; expected exactly 2`, facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}},
-		{name: "minimum length", input: "a", want: `value "a" has length 1 character; expected at least 2`, facets: value.FacetSpec{MinLength: value.CardinalityFacet{Value: 2, Present: true}}},
-		{name: "maximum length", input: "abc", want: `value "abc" has length 3 characters; expected at most 2`, facets: value.FacetSpec{MaxLength: value.CardinalityFacet{Value: 2, Present: true}}},
-		{name: "decoded binary length", primitive: value.PrimitiveBase64Binary, input: "YWI=", want: `value "YWI=" has length 2 bytes; expected exactly 1`, facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 1, Present: true}}},
-		{name: "list length", list: true, input: "1 2 3", want: `value "1 2 3" has length 3 items; expected exactly 2`, facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}},
-		{name: "total digits", primitive: value.PrimitiveDecimal, input: "004.2500", want: `value "004.2500" has 3 total digits; totalDigits permits at most 2`, facets: value.FacetSpec{TotalDigits: value.CardinalityFacet{Value: 2, Present: true}}},
-		{name: "fraction digits", primitive: value.PrimitiveDecimal, input: "004.2500", want: `value "004.2500" has 2 fractional digits; fractionDigits permits at most 1`, facets: value.FacetSpec{FractionDigits: value.CardinalityFacet{Value: 1, Present: true}}},
-		{name: "pattern", input: "other", want: `value "other" does not satisfy pattern groups ["[0-9]+"]`, facets: value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}}},
-		{name: "inclusive minimum", primitive: value.PrimitiveDecimal, input: "1", want: `value "1" does not satisfy minInclusive "2.0"`, facets: value.FacetSpec{MinInclusive: bound("2")}},
-		{name: "exclusive minimum", primitive: value.PrimitiveDecimal, input: "2", want: `value "2" does not satisfy minExclusive "2.0"`, facets: value.FacetSpec{MinExclusive: bound("2")}},
-		{name: "inclusive maximum", primitive: value.PrimitiveDecimal, input: "3", want: `value "3" does not satisfy maxInclusive "2.0"`, facets: value.FacetSpec{MaxInclusive: bound("2")}},
-		{name: "exclusive maximum", primitive: value.PrimitiveDecimal, input: "2", want: `value "2" does not satisfy maxExclusive "2.0"`, facets: value.FacetSpec{MaxExclusive: bound("2")}},
-		{name: "raw integer minimum", integer: true, primitive: value.PrimitiveDecimal, input: "9", want: `value "9" does not satisfy minInclusive "10"`, facets: value.FacetSpec{MinInclusive: bound("10")}},
-		{name: "raw integer maximum", integer: true, primitive: value.PrimitiveDecimal, input: "11", want: `value "11" does not satisfy maxInclusive "10"`, facets: value.FacetSpec{MaxInclusive: bound("10")}},
-		{name: "incomparable dateTime", primitive: value.PrimitiveDateTime, input: "2000-01-01T12:00:00", want: `value "2000-01-01T12:00:00" does not satisfy minInclusive "2000-01-01T12:00:00Z"`, facets: value.FacetSpec{MinInclusive: bound("2000-01-01T12:00:00Z")}},
-		{name: "incomparable duration", primitive: value.PrimitiveDuration, input: "P1Y", want: `value "P1Y" does not satisfy minInclusive "P365D"`, facets: value.FacetSpec{MinInclusive: bound("P365D")}},
-		{name: "duration components", primitive: value.PrimitiveDuration, input: "PT0S", want: `value "PT0S" does not satisfy minInclusive "P1Y2M3DT4H5M6.7S"`, facets: value.FacetSpec{MinInclusive: bound("P1Y2M3DT4H5M6.7S")}},
-		{name: "negative duration", primitive: value.PrimitiveDuration, input: "PT0S", want: `value "PT0S" does not satisfy maxInclusive "-P1Y2M3DT4H5M6.7S"`, facets: value.FacetSpec{MaxInclusive: bound("-P1Y2M3DT4H5M6.7S")}},
+		{name: "unicode length", input: "é", want: `value "é" has length 1 character; expected exactly 2`, facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}}},
+		{name: "minimum length", input: "a", want: `value "a" has length 1 character; expected at least 2`, facets: value.FacetText{MinLength: value.CardinalityFacet{Value: 2, Present: true}}},
+		{name: "maximum length", input: "abc", want: `value "abc" has length 3 characters; expected at most 2`, facets: value.FacetText{MaxLength: value.CardinalityFacet{Value: 2, Present: true}}},
+		{name: "decoded binary length", primitive: value.PrimitiveBase64Binary, input: "YWI=", want: `value "YWI=" has length 2 bytes; expected exactly 1`, facets: value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}}},
+		{name: "list length", list: true, input: "1 2 3", want: `value "1 2 3" has length 3 items; expected exactly 2`, facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}}},
+		{name: "total digits", primitive: value.PrimitiveDecimal, input: "004.2500", want: `value "004.2500" has 3 total digits; totalDigits permits at most 2`, facets: value.FacetText{TotalDigits: value.CardinalityFacet{Value: 2, Present: true}}},
+		{name: "fraction digits", primitive: value.PrimitiveDecimal, input: "004.2500", want: `value "004.2500" has 2 fractional digits; fractionDigits permits at most 1`, facets: value.FacetText{FractionDigits: value.CardinalityFacet{Value: 1, Present: true}}},
+		{name: "pattern", input: "other", want: `value "other" does not satisfy pattern groups ["[0-9]+"]`, facets: value.FacetText{Patterns: [][]*value.Pattern{{pattern}}}},
+		{name: "inclusive minimum", primitive: value.PrimitiveDecimal, input: "1", want: `value "1" does not satisfy minInclusive "2.0"`, facets: value.FacetText{MinInclusive: bound("2")}},
+		{name: "exclusive minimum", primitive: value.PrimitiveDecimal, input: "2", want: `value "2" does not satisfy minExclusive "2.0"`, facets: value.FacetText{MinExclusive: bound("2")}},
+		{name: "inclusive maximum", primitive: value.PrimitiveDecimal, input: "3", want: `value "3" does not satisfy maxInclusive "2.0"`, facets: value.FacetText{MaxInclusive: bound("2")}},
+		{name: "exclusive maximum", primitive: value.PrimitiveDecimal, input: "2", want: `value "2" does not satisfy maxExclusive "2.0"`, facets: value.FacetText{MaxExclusive: bound("2")}},
+		{name: "raw integer minimum", integer: true, primitive: value.PrimitiveDecimal, input: "9", want: `value "9" does not satisfy minInclusive "10"`, facets: value.FacetText{MinInclusive: bound("10")}},
+		{name: "raw integer maximum", integer: true, primitive: value.PrimitiveDecimal, input: "11", want: `value "11" does not satisfy maxInclusive "10"`, facets: value.FacetText{MaxInclusive: bound("10")}},
+		{name: "incomparable dateTime", primitive: value.PrimitiveDateTime, input: "2000-01-01T12:00:00", want: `value "2000-01-01T12:00:00" does not satisfy minInclusive "2000-01-01T12:00:00Z"`, facets: value.FacetText{MinInclusive: bound("2000-01-01T12:00:00Z")}},
+		{name: "incomparable duration", primitive: value.PrimitiveDuration, input: "P1Y", want: `value "P1Y" does not satisfy minInclusive "P365D"`, facets: value.FacetText{MinInclusive: bound("P365D")}},
+		{name: "duration components", primitive: value.PrimitiveDuration, input: "PT0S", want: `value "PT0S" does not satisfy minInclusive "P1Y2M3DT4H5M6.7S"`, facets: value.FacetText{MinInclusive: bound("P1Y2M3DT4H5M6.7S")}},
+		{name: "negative duration", primitive: value.PrimitiveDuration, input: "PT0S", want: `value "PT0S" does not satisfy maxInclusive "-P1Y2M3DT4H5M6.7S"`, facets: value.FacetText{MaxInclusive: bound("-P1Y2M3DT4H5M6.7S")}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			spec := atomicFacetType(test.primitive, test.facets)
 			switch {
 			case test.list:
-				spec = value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: test.facets}
+				spec = value.TypeText{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: test.facets}
 			case test.integer:
-				integer, ok := builtinTypeID("integer")
+				integer, ok := value.BuiltinTypeByName("integer")
 				if !ok {
 					t.Fatal("no builtin integer")
 				}
@@ -58,7 +59,7 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 				spec.Facets.Whitespace = value.WhitespaceFacet{}
 			}
 			program, id := enumerationDiagnosticProgram(t, spec)
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 					_, validationErr := diagnosticValidate(program, id, test.input, api, needs)
 					if !errors.Is(validationErr, value.ErrFacet) {
@@ -73,37 +74,91 @@ func TestTerminalFacetDiagnostics(t *testing.T) {
 	}
 }
 
+func TestPatternGroupsDiagnosticShowsAtMostEightPatternsAcrossGroups(t *testing.T) {
+	patterns := func(first, count int) []*value.Pattern {
+		group := make([]*value.Pattern, count)
+		for i := range group {
+			pattern, err := xsdregex.Compile("p" + strconv.Itoa(first+i))
+			if err != nil {
+				t.Fatal(err)
+			}
+			group[i] = pattern
+		}
+		return group
+	}
+	for _, test := range []struct {
+		name   string
+		groups [][]*value.Pattern
+		want   string
+	}{
+		{
+			name:   "eight patterns in two groups",
+			groups: [][]*value.Pattern{patterns(1, 3), patterns(4, 5)},
+			want:   `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8"]`,
+		},
+		{
+			name:   "a group cut at the eighth pattern",
+			groups: [][]*value.Pattern{patterns(1, 3), patterns(4, 6)},
+			want:   `["p1" or "p2" or "p3"] and ["p4" or "p5" or "p6" or "p7" or "p8", ...]`,
+		},
+		{
+			name:   "one group of nine patterns",
+			groups: [][]*value.Pattern{patterns(1, 9)},
+			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...]`,
+		},
+		{
+			name:   "a group after the eighth pattern",
+			groups: [][]*value.Pattern{patterns(1, 8), patterns(9, 1), patterns(10, 1)},
+			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8"] and ...`,
+		},
+		{
+			name:   "a cut group and a group after it",
+			groups: [][]*value.Pattern{patterns(1, 9), patterns(10, 1)},
+			want:   `["p1" or "p2" or "p3" or "p4" or "p5" or "p6" or "p7" or "p8", ...] and ...`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			program, id := enumerationDiagnosticProgram(t, atomicFacetType(value.PrimitiveString, value.FacetText{Patterns: test.groups}))
+			_, err := diagnosticValidate(program, id, "other", "string", 0)
+			want := `value "other" does not satisfy pattern groups ` + test.want
+			if !errors.Is(err, value.ErrFacet) || err.Error() != want {
+				t.Fatalf("Validate() = %v, want ErrFacet %q", err, want)
+			}
+		})
+	}
+}
+
 func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 	pattern, err := xsdregex.Compile(`[0-9]+`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	integer, ok := builtinTypeID("integer")
+	integer, ok := value.BuiltinTypeByName("integer")
 	if !ok {
 		t.Fatal("missing integer builtin")
 	}
-	boundedInteger := atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{MinInclusive: value.BoundFacet{LiteralSpec: value.LiteralSpec{Lexical: "10", Type: value.NoType}, Present: true}})
+	boundedInteger := atomicFacetType(value.PrimitiveDecimal, value.FacetText{MinInclusive: value.BoundText{Lexical: "10", Present: true}})
 	boundedInteger.Base = integer
 	for _, test := range []struct {
 		name, input, firstAccepted string
-		first                      value.TypeSpec
+		first                      value.TypeText
 	}{
-		{name: "enumeration", input: "waiting", firstAccepted: "ready", first: atomicFacetType(value.PrimitiveString, value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: "ready", Type: value.NoType}}})},
-		{name: "pattern", input: "other", firstAccepted: "123", first: atomicFacetType(value.PrimitiveString, value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}})},
+		{name: "enumeration", input: "waiting", firstAccepted: "ready", first: atomicFacetType(value.PrimitiveString, value.FacetText{Enumeration: []value.LiteralText{{Lexical: "ready"}}})},
+		{name: "pattern", input: "other", firstAccepted: "123", first: atomicFacetType(value.PrimitiveString, value.FacetText{Patterns: [][]*value.Pattern{{pattern}}})},
 		{name: "bound", input: "9", firstAccepted: "10", first: boundedInteger},
-		{name: "list item", input: "1 other", firstAccepted: "1 2", first: value.TypeSpec{Base: value.NoType, ListItem: integer}},
-		{name: "list length", input: "1 2 3", firstAccepted: "1 2", first: value.TypeSpec{Base: value.NoType, ListItem: integer, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}}},
+		{name: "list item", input: "1 other", firstAccepted: "1 2", first: value.TypeText{Base: value.NoType, ListItem: integer}},
+		{name: "list length", input: "1 2 3", firstAccepted: "1 2", first: value.TypeText{Base: value.NoType, ListItem: integer, Facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 			first := completeCanonicalProjectionType(t, builder, test.first)
 			fallback := value.BuiltinType(value.PrimitiveString)
-			union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{first, fallback}})
-			program, sealErr := sealAll(builder)
+			union := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{first, fallback}})
+			program, sealErr := value.SealAll(builder)
 			if sealErr != nil {
 				t.Fatal(sealErr)
 			}
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 					got, validationErr := diagnosticValidate(program, union, test.input, api, needs)
 					canonical := ""
@@ -124,10 +179,10 @@ func TestUnionRejectedMemberDiagnosticsAreTerminal(t *testing.T) {
 
 func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	integer, _ := builtinTypeID("integer")
-	union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), integer}})
-	list := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: integer})
-	program, err := sealAll(builder)
+	integer, _ := value.BuiltinTypeByName("integer")
+	union := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), integer}})
+	list := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: integer})
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,14 +194,14 @@ func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 		{union, "other", `value "other" does not match any union member; expected one of [xs:boolean, xs:integer]`},
 		{list, "1 other", `value "1 other" is not a valid list of xs:integer: invalid integer`},
 	} {
-		for _, api := range []string{"string", "bytes", "admitted"} {
+		for _, api := range []string{"string", "bytes"} {
 			_, validationErr := diagnosticValidate(program, test.id, test.input, api, 0)
 			if validationErr == nil || validationErr.Error() != test.want {
 				t.Fatalf("%s input=%q: error = %v, want %q", api, test.input, validationErr, test.want)
 			}
 		}
 	}
-	_, limitErr := program.Validate(union, strings.Repeat("x", 50), value.Resolver{}, 0, value.EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	_, limitErr := program.Validate(union, strings.Repeat("x", 50), value.Resolver{}, 0, value.EvaluationLimits{Work: 1, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	if !errors.Is(limitErr, value.ErrLimit) {
 		t.Fatalf("work error = %v, want terminal limit", limitErr)
 	}
@@ -155,21 +210,21 @@ func TestTerminalLexicalAndUnionDiagnostics(t *testing.T) {
 func TestConstrainedUnionDiagnostic(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	member := func(literal string) value.TypeID {
-		return completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetSpec{Enumeration: []value.LiteralSpec{{Lexical: literal, Type: value.NoType}}}))
+		return completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetText{Enumeration: []value.LiteralText{{Lexical: literal}}}))
 	}
 	ready, waiting := member("ready"), member("waiting")
-	union := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{ready, waiting}})
-	program, err := sealAll(builder)
+	union := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{ready, waiting}})
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, api := range []string{"string", "bytes", "admitted"} {
+	for _, api := range []string{"string", "bytes"} {
 		for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 			_, validationErr := diagnosticValidate(program, union, "bogus", api, needs)
 			if !errors.Is(validationErr, value.ErrFacet) {
 				t.Fatalf("%s needs=%d: error = %v, want facet failure", api, needs, validationErr)
 			}
-			for _, fact := range []string{`value "bogus"`, `does not match any union member`, `enumeration groups ["ready"]`, `enumeration groups ["waiting"]`} {
+			for _, fact := range []string{`value "bogus"`, `does not match any union member`, `enumeration ["ready"]`, `enumeration ["waiting"]`} {
 				if !strings.Contains(validationErr.Error(), fact) {
 					t.Errorf("%s needs=%d: diagnostic %q lacks %q", api, needs, validationErr, fact)
 				}
@@ -186,13 +241,13 @@ func TestConstrainedUnionDiagnostic(t *testing.T) {
 
 func TestListItemFacetDiagnostic(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	item := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetSpec{Length: value.CardinalityFacet{Value: 1, Present: true}}))
-	list := completeCanonicalProjectionType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: item, Facets: value.FacetSpec{Length: value.CardinalityFacet{Value: 2, Present: true}}})
-	program, err := sealAll(builder)
+	item := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}}))
+	list := completeCanonicalProjectionType(t, builder, value.TypeText{Base: value.NoType, ListItem: item, Facets: value.FacetText{Length: value.CardinalityFacet{Value: 2, Present: true}}})
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, api := range []string{"string", "bytes", "admitted"} {
+	for _, api := range []string{"string", "bytes"} {
 		for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
 			_, validationErr := diagnosticValidate(program, list, "a bb", api, needs)
 			if !errors.Is(validationErr, value.ErrFacet) {
@@ -217,11 +272,9 @@ func TestListItemFacetDiagnostic(t *testing.T) {
 func diagnosticValidate(program *value.Program, id value.TypeID, input, api string, needs value.Needs) (value.Value, error) {
 	switch api {
 	case "bytes":
-		return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
-	case "admitted":
-		return program.ValidateAdmitted(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		return program.ValidateBytes(id, []byte(input), value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	default:
-		return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		return program.Validate(id, input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
 	}
 }
 
@@ -231,26 +284,26 @@ func TestBoundLiteralMeetsBaseNonBoundFacetsBeforeBaseBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	base := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{
+	base := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveDecimal, value.FacetText{
 		Patterns:     [][]*value.Pattern{{pattern}},
-		MaxInclusive: value.BoundFacet{Lexical: "5", Type: value.NoType, Present: true},
+		MaxInclusive: value.BoundText{Lexical: "5", Present: true},
 	}))
 	const want = `value "9" does not satisfy pattern groups ["[0-5]"]`
-	err = builder.AdmitBoundLiteral(base, value.FacetMaxInclusive, "9")
+	_, err = builder.AdmitBound(base, value.FacetMaxInclusive, "9")
 	if !errors.Is(err, value.ErrFacet) || err.Error() != want {
-		t.Fatalf("AdmitBoundLiteral(%q) = %v, want ErrFacet %q", "9", err, want)
+		t.Fatalf("AdmitBound(%q) = %v, want ErrFacet %q", "9", err, want)
 	}
 }
 
 func TestOrderedBoundDiagnosticNamesNearestFailedBound(t *testing.T) {
-	bound := func(text string) value.BoundFacet {
-		return value.BoundFacet{Lexical: text, Type: value.NoType, Present: true}
+	bound := func(text string) value.BoundText {
+		return value.BoundText{Lexical: text, Present: true}
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	outer := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{
+	outer := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveDecimal, value.FacetText{
 		MinExclusive: bound("0"), MaxExclusive: bound("20"),
 	}))
-	innerSpec := atomicFacetType(value.PrimitiveDecimal, value.FacetSpec{
+	innerSpec := atomicFacetType(value.PrimitiveDecimal, value.FacetText{
 		MinExclusive: bound("5"), MaxExclusive: bound("10"),
 	})
 	innerSpec.Base = outer
@@ -263,13 +316,13 @@ func TestOrderedBoundDiagnosticNamesNearestFailedBound(t *testing.T) {
 		{name: "lower literal outside both bounds", lexical: "-1", facet: value.FacetMinExclusive, want: `value "-1" does not satisfy minExclusive "5.0"`},
 	} {
 		t.Run("bound literal "+test.name, func(t *testing.T) {
-			err := builder.AdmitBoundLiteral(inner, test.facet, test.lexical)
+			_, err := builder.AdmitBound(inner, test.facet, test.lexical)
 			if !errors.Is(err, value.ErrFacet) || err.Error() != test.want {
-				t.Fatalf("AdmitBoundLiteral(%q) = %v, want ErrFacet %q", test.lexical, err, test.want)
+				t.Fatalf("AdmitBound(%q) = %v, want ErrFacet %q", test.lexical, err, test.want)
 			}
 		})
 	}
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +332,7 @@ func TestOrderedBoundDiagnosticNamesNearestFailedBound(t *testing.T) {
 		{name: "below both lower bounds", input: "-3", want: `value "-3" does not satisfy minExclusive "5.0"`},
 	} {
 		t.Run("instance "+test.name, func(t *testing.T) {
-			for _, api := range []string{"string", "bytes", "admitted"} {
+			for _, api := range []string{"string", "bytes"} {
 				_, validationErr := diagnosticValidate(program, inner, test.input, api, 0)
 				if !errors.Is(validationErr, value.ErrFacet) || validationErr.Error() != test.want {
 					t.Fatalf("%s: diagnostic = %v, want %q", api, validationErr, test.want)

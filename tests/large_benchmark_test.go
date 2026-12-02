@@ -591,21 +591,6 @@ func largeBenchmarkSizesFromEnv(t *testing.T) []largeBenchmarkSize {
 	return []largeBenchmarkSize{{name: sizeLabel(n), bytes: n}}
 }
 
-func TestLargeBenchmarkDefaultSizesIncludeReadmeSizes(t *testing.T) {
-	t.Setenv("XSD_LARGE_SIZE_BYTES", "")
-	sizes := largeBenchmarkSizesFromEnv(t)
-	want := []largeBenchmarkSize{
-		{name: "20MB", bytes: 20 * 1024 * 1024},
-		{name: "100MB", bytes: 100 * 1024 * 1024},
-		{name: "500MB", bytes: 500 * 1024 * 1024},
-		{name: "1GB", bytes: 1 << 30},
-		{name: "2GB", bytes: 2 << 30},
-	}
-	if !slices.Equal(sizes, want) {
-		t.Fatalf("largeBenchmarkSizesFromEnv() = %#v, want %#v", sizes, want)
-	}
-}
-
 func TestLargeBenchmarkSizeOverrideUsesOneCustomSize(t *testing.T) {
 	t.Setenv("XSD_LARGE_SIZE_BYTES", "1048576")
 	sizes := largeBenchmarkSizesFromEnv(t)

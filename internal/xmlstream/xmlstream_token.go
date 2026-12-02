@@ -12,51 +12,42 @@ type StartElement struct {
 	Attr []Attr
 }
 
-// EndElement is a parsed XML end element.
-type EndElement struct {
-	// Name.Space is the lexical namespace prefix.
-	Name xml.Name
+// endElement is a parsed XML end element.
+type endElement struct {
+	// name.Space is the lexical namespace prefix.
+	name xml.Name
 }
 
 // errAttrValueSkipped reports that an attribute value was validated but not
 // retained because Config.SkipOrdinaryAttrValues was set.
 var errAttrValueSkipped = errors.New("xmlstream: attribute value skipped by reader configuration")
 
-// Attr is a parsed attribute. Its value may be backed by raw parser storage
-// that is valid only through the current token; read it with Reader.AttrValue,
+// Attr is a parsed attribute. Its value is backed by raw parser storage that
+// is valid only through the current token; read it with Reader.AttrValue,
 // which returns an owned string.
 type Attr struct {
 	// Name is lexical before Reader.Start and expanded after successful
 	// namespace admission. Namespace declarations use the XMLNS namespace URI
 	// in the expanded form.
-	Name        xml.Name
-	value       string
-	raw         []byte
+	Name  xml.Name
+	value string
+	// rawStart and rawEnd bound the decoded value in the tokenizer's
+	// attribute value buffer; they are equal for an empty or skipped value
+	// and for an attribute the tokenizer did not produce.
+	rawStart    uint32
+	rawEnd      uint32
 	localSymbol uint32
 	skipped     bool
 }
 
-// attrValue returns the owned value, materializing raw parser storage through
-// cache on first use.
-func (a *Attr) attrValue(cache *cache) (string, error) {
+// attrValue returns the owned value, materializing it from raw, the
+// tokenizer's attribute value buffer, through cache on first use.
+func (a *Attr) attrValue(cache *cache, raw []byte) (string, error) {
 	if a.skipped {
 		return "", errAttrValueSkipped
 	}
-	if a.value == "" && len(a.raw) != 0 {
-		a.value = cache.Intern(a.raw)
+	if a.value == "" && a.rawStart != a.rawEnd {
+		a.value = cache.Intern(raw[a.rawStart:a.rawEnd])
 	}
 	return a.value, nil
-}
-
-// RawValue returns the parser-owned raw value for a parser-produced attribute
-// whose value was retained. It reports (nil, false) for skipped, empty and
-// owned values. The result is valid only while the attribute's token is
-// current and must not be retained; tests/stream_boundary_test.go
-// (TestXMLStreamBorrowedValuesStayEphemeral) guards that boundary. Callers that
-// need the value beyond the token use Reader.AttrValue.
-func (a *Attr) RawValue() ([]byte, bool) {
-	if len(a.raw) == 0 {
-		return nil, false
-	}
-	return a.raw, true
 }

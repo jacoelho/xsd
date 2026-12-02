@@ -87,14 +87,14 @@ const (
 
 func (m WhitespaceMode) valid() bool { return m <= WhitespaceCollapse }
 
-// BuiltinKind identifies lexical rules attached to XSD-derived built-ins.
-type BuiltinKind uint8
+// builtinKind identifies lexical rules attached to XSD-derived built-ins.
+type builtinKind uint8
 
 const (
-	// BuiltinNone indicates that no derived builtin lexical rule applies.
-	BuiltinNone BuiltinKind = iota
-	// BuiltinInteger applies integer-family lexical rules.
-	BuiltinInteger
+	// builtinNoLexical indicates that no derived builtin lexical rule applies.
+	builtinNoLexical builtinKind = iota
+	// builtinIntegerLexical applies integer-family lexical rules.
+	builtinIntegerLexical
 	// builtinNameLexical applies xs:Name lexical rules.
 	builtinNameLexical
 	// builtinNCNameLexical applies xs:NCName lexical rules.
@@ -150,7 +150,7 @@ const (
 	NeedIdentity
 )
 
-// Has reports whether n includes every bit in want.
+// Has reports whether n includes any bit of want.
 func (n Needs) Has(want Needs) bool { return n&want != 0 }
 
 // primitiveValueNeed reports which projections a primitive parser must
@@ -166,8 +166,8 @@ const (
 	primitiveNeedIdentity
 )
 
-// Has reports whether n includes every primitive projection in want.
-func (n primitiveValueNeed) Has(want primitiveValueNeed) bool { return n&want != 0 }
+// has reports whether n includes any primitive projection of want.
+func (n primitiveValueNeed) has(want primitiveValueNeed) bool { return n&want != 0 }
 
 // ExpandedName is the namespace URI and local-name pair returned by QName
 // resolution. It is also the value-space payload retained for QName and
@@ -202,10 +202,9 @@ type Resolver struct {
 }
 
 // Scratch is caller-owned reusable matcher state. It may be reused
-// sequentially, but not concurrently, across Validate calls.
-type Scratch struct {
-	pattern xsdregex.Scratch
-}
+// sequentially, but not concurrently, across Validate calls. Every evaluation
+// requires one; its zero value is ready to use.
+type Scratch = xsdregex.Scratch
 
 // PatternAccount is caller-owned pattern work shared by many top-level
 // evaluations. Program.Validate mutates it through the pointer in
@@ -245,15 +244,6 @@ type EvaluationLimits struct {
 	PatternWork  uint64
 }
 
-// Reset clears reusable matcher storage while retaining only bounded
-// capacity.
-func (s *Scratch) Reset(maxRetainedRunes int) {
-	if s == nil {
-		return
-	}
-	s.pattern.Reset(maxRetainedRunes)
-}
-
 // orderedFacetRelation compares one value against another. Incomparable is
 // required for the partial orders of duration and timezone-absent temporals.
 type orderedFacetRelation uint8
@@ -282,8 +272,9 @@ func orderedFacetRelationFromInt(n int) orderedFacetRelation {
 
 func (r orderedFacetRelation) valid() bool { return r <= orderedFacetIncomparable }
 
-// compareFraction is the single fraction order for decimal, temporal and
-// duration digits. Fractions are normalized without trailing zeroes, and empty
+// compareFraction orders the fraction digits of decimal, temporal and duration
+// values; compareDecimalFractionText applies the same order to borrowed
+// decimal text. Fractions are normalized without trailing zeroes, and empty
 // means zero, so lexical order agrees with order after padding the shorter
 // fraction with zeroes.
 func compareFraction(a, b string) int {
@@ -331,8 +322,9 @@ func orderedFacetUpperRestricts(derivedExclusive, baseExclusive bool, relation o
 	return relation == orderedFacetLess || relation == orderedFacetEqual && (derivedExclusive || !baseExclusive)
 }
 
-// facetCardinalityValue is an optional unsigned facet value.
-type facetCardinalityValue struct {
+// CardinalityFacet is the source and effective form of an optional
+// non-negative facet value.
+type CardinalityFacet struct {
 	Value   uint32
 	Present bool
 }

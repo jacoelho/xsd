@@ -88,7 +88,7 @@ func TestXMLDeclarationAdmission(t *testing.T) {
 						t.Fatalf("error = %v, want %v", err, errUnsupportedNonUTF8)
 					}
 				default:
-					var xmlErr *Error
+					var xmlErr *boundaryError
 					if !errors.As(err, &xmlErr) || classOf(xmlErr) != failureDocument {
 						t.Fatalf("error = %v, want syntax error", err)
 					}
@@ -139,7 +139,7 @@ func TestXMLDeclarationPreviewBoundary(t *testing.T) {
 					}
 					_, err = reader.Next()
 				}
-				xerr, ok := errors.AsType[*Error](err)
+				xerr, ok := errors.AsType[*boundaryError](err)
 				if !ok || !errors.Is(err, errUnsupportedNonUTF8) || classOf(xerr) != failureUnsupported || xerr.line != 1 || xerr.column != test.column {
 					t.Fatalf("bom=%t end=%d %s: error = %#v, want unsupported encoding at 1:%d", bom != "", test.end, rc.name, err, test.column)
 				}

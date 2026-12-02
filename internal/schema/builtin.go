@@ -16,7 +16,8 @@ type builtinAttributeDefinition struct {
 }
 
 // builtinXSIAttributes is the only source of XSI attribute declarations:
-// source admission rejects them, and publication requires exactly these four.
+// source admission rejects them, and publication requires these four as
+// defined here.
 var builtinXSIAttributes = [...]builtinAttributeDefinition{
 	{local: vocab.XSIAttrType, typ: value.BuiltinType(value.PrimitiveQName)},
 	{local: vocab.XSIAttrNil, typ: value.BuiltinType(value.PrimitiveBoolean)},
@@ -32,33 +33,19 @@ func builtinXSIAttributeNames() []ExpandedName {
 	return names
 }
 
-func builtinXSIAttributeType(local string) (SimpleTypeID, bool) {
-	for _, attribute := range builtinXSIAttributes {
-		if attribute.local == local {
-			return attribute.typ, true
-		}
-	}
-	return NoSimpleType, false
-}
-
 func builtinSchemaLocationTypeSpec() value.TypeSpec {
 	return value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)}
 }
 
-// builtinAnyTypeLocalName returns the fixed local name for xs:anyType.
-func builtinAnyTypeLocalName() string {
-	return vocab.XSDValueAnyType
-}
-
 // builtinAnyTypeWildcard returns the lax ##any wildcard that xs:anyType uses
 // for both its attribute wildcard and its content particle.
-func builtinAnyTypeWildcard() wildcardRuntime {
-	return wildcardRuntime{Mode: wildcardAny, Process: ProcessLax}
+func builtinAnyTypeWildcard() wildcardComponent {
+	return wildcardComponent{Mode: wildcardAny, Process: ProcessLax}
 }
 
 // builtinAnyTypeWildcardShape reports whether w admits the elements or
 // attributes builtinAnyTypeWildcard admits, processed the same way.
-func builtinAnyTypeWildcardShape(w wildcardRuntime) bool {
+func builtinAnyTypeWildcardShape(w wildcardComponent) bool {
 	want := builtinAnyTypeWildcard()
 	return w.Mode == want.Mode && w.Process == want.Process
 }
@@ -85,7 +72,7 @@ func builtinAnyTypeContentParticle(wildcard WildcardID) contentParticle {
 // builtinAnyTypeContentParticleShape reports whether p, whose wildcard is in
 // wildcards, is the particle builtinAnyTypeContentParticle returns for a
 // wildcard of builtinAnyTypeWildcardShape.
-func builtinAnyTypeContentParticleShape(wildcards []wildcardRuntime, p contentParticle) bool {
+func builtinAnyTypeContentParticleShape(wildcards []wildcardComponent, p contentParticle) bool {
 	if p != builtinAnyTypeContentParticle(p.Wildcard) {
 		return false
 	}
@@ -118,17 +105,6 @@ type builtinDeclarationCounts struct {
 
 const builtinComplexTypeDeclarationCount = 1
 
-// builtinSimpleTypeCount returns the number of fixed value-program type IDs
-// represented by schema declaration records.
-func builtinSimpleTypeCount() int {
-	return int(builtinSchemaSimpleTypeCount)
-}
-
-// builtinComplexTypeCount returns the number of fixed complex declarations.
-func builtinComplexTypeCount() int {
-	return builtinComplexTypeDeclarationCount
-}
-
 // builtinGlobalTypeCount returns the number of fixed global type bindings.
 func builtinGlobalTypeCount() int {
 	return int(value.BuiltinTypeCount) + builtinComplexTypeDeclarationCount
@@ -137,7 +113,7 @@ func builtinGlobalTypeCount() int {
 // validateBuiltinDeclarationCounts validates the required fixed declaration
 // cardinalities seeded into every schema build.
 func validateBuiltinDeclarationCounts(counts builtinDeclarationCounts) error {
-	if counts.SimpleTypes < builtinSimpleTypeCount() ||
+	if counts.SimpleTypes < int(builtinSchemaSimpleTypeCount) ||
 		counts.Attributes < len(builtinXSIAttributes) ||
 		counts.ComplexTypes < builtinComplexTypeDeclarationCount ||
 		counts.Wildcards == 0 ||
@@ -149,8 +125,5 @@ func validateBuiltinDeclarationCounts(counts builtinDeclarationCounts) error {
 }
 
 func builtinAnyTypeQName(names *nameTable) (QName, bool) {
-	if names == nil {
-		return QName{}, false
-	}
 	return names.LookupQName(vocab.XSDNamespaceURI, vocab.XSDValueAnyType)
 }

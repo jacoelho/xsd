@@ -48,7 +48,7 @@ func FuzzReader(f *testing.F) {
 		for i, size := range chunks {
 			sizes[i] = int(size)
 		}
-		for _, config := range []Config{{}, {CommentMode: CommentModeEmit, EmitPI: true}} {
+		for _, config := range []Config{{}, {CommentPI: CommentPIEmit}} {
 			whole, wholeErr := recordReader(strings.NewReader(input), config, 4096)
 			chunked, chunkedErr := recordReader(newChunkedReader(strings.NewReader(input), sizes...), config, 4096)
 			// Neither config sets a token or input limit, and chunkedReader never makes
@@ -124,7 +124,6 @@ func sourcePosition(input string, offset int) (line, column int) {
 // are copied before the next read invalidates them.
 type recordedToken struct {
 	data        string
-	directive   string
 	attrs       string
 	name        xml.Name
 	startOffset int
@@ -227,7 +226,6 @@ func checkNameSymbols(symbols *spellingSymbols, name xml.Name, namespace, local 
 func recordToken(reader *Reader, tok *Token) recordedToken {
 	record := recordedToken{
 		data:        string(tok.Data),
-		directive:   string(tok.Content),
 		startOffset: tok.StartOffset,
 		endOffset:   tok.EndOffset,
 		line:        tok.Line,
@@ -250,7 +248,7 @@ func recordToken(reader *Reader, tok *Token) recordedToken {
 		}
 		record.attrs = attrs.String()
 	case KindEnd:
-		record.name = tok.End.Name
+		record.name = tok.end.name
 	case KindCharData, KindComment, KindPI:
 		// Data and Directive above carry these kinds' content.
 	}
@@ -262,7 +260,7 @@ func readerOutcome(err error) string {
 	if err == nil {
 		return "nil"
 	}
-	if xerr, ok := errors.AsType[*Error](err); ok {
+	if xerr, ok := errors.AsType[*boundaryError](err); ok {
 		return fmt.Sprintf("kind=%d at %d:%d: %v", classOf(xerr), xerr.line, xerr.column, err)
 	}
 	return err.Error()

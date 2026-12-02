@@ -5,9 +5,10 @@
 // to the referencing file. Bytes copies caller-owned schema bytes. Open defers
 // repeatable stream acquisition until compilation, where compilation limits
 // apply.
-// Compile uses only sources passed to it unless callers attach a Resolver with
-// SchemaSource.WithResolver. HTTP and network fetches are never performed by
-// default.
+// Compile reads only the sources passed to it, the local files a File source
+// reaches through xs:include and xs:import, and the sources a Resolver attached
+// with SchemaSource.WithResolver returns. HTTP and network fetches are never
+// performed by default.
 //
 // Compilation and validation are synchronous. Callers that need interruption
 // must provide resolver, opener, and reader implementations they can unblock.

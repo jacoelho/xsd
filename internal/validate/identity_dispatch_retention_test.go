@@ -5,18 +5,18 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 )
 
 func TestIdentityDispatchResetBoundsRetainedState(t *testing.T) {
 	t.Run("active slice at bound reset", func(t *testing.T) {
 		var evaluation identityEvaluation
-		evaluation.activeByConstraint = map[xsdSchema.IdentityConstraintID][]identityActiveScope{
+		evaluation.activeByConstraint = map[schema.IdentityConstraintID][]identityActiveScope{
 			1: make([]identityActiveScope, 1, maxRetainedSliceCap),
 		}
 
-		evaluation.reset(maxRetainedMapLen, maxRetainedSliceCap)
+		evaluation.reset()
 
 		active, retained := evaluation.activeByConstraint[1]
 		if !retained || len(active) != 0 || cap(active) != maxRetainedSliceCap {
@@ -181,9 +181,9 @@ func BenchmarkIdentityDispatchResetIncomplete(b *testing.B) {
 	}
 }
 
-func compileIdentityDispatchRuntimeForBenchmark(tb testing.TB, schema string) *xsdSchema.Schema {
+func compileIdentityDispatchRuntimeForBenchmark(tb testing.TB, xsdText string) *schema.Schema {
 	tb.Helper()
-	rt, err := compileSources([]source.Source{source.Bytes("identity-dispatch-benchmark.xsd", []byte(schema))})
+	rt, err := compileSources([]source.Source{source.Bytes("identity-dispatch-benchmark.xsd", []byte(xsdText))})
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func validateUnclosedIdentityDocument(t *testing.T, session *Session, document s
 	// This helper drives the parser directly, bypassing the validate entry
 	// that resets the document account.
 	session.session.patternTotal.Reset(session.session.limits.InstanceTotalPatternWork)
-	if err := session.session.resetParser(strings.NewReader(document)); err != nil {
+	if err := resetInstanceReader(&session.session.reader, strings.NewReader(document), &session.session.doc.xmlDocument, session.session.limits); err != nil {
 		t.Fatal(err)
 	}
 	if err := session.session.validateTokens(); err == nil {
@@ -226,24 +226,24 @@ func validateUnclosedIdentityDocument(t *testing.T, session *Session, document s
 }
 
 func identityDispatchRetentionSchema(shape string, size int) string {
-	var schema strings.Builder
-	schema.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root">`)
+	var xsdText strings.Builder
+	xsdText.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root">`)
 	if shape == "nested-scopes" {
-		schema.WriteString(`<xs:complexType><xs:sequence><xs:element ref="root" minOccurs="0"/></xs:sequence><xs:attribute name="id" type="xs:string"/></xs:complexType>`)
+		xsdText.WriteString(`<xs:complexType><xs:sequence><xs:element ref="root" minOccurs="0"/></xs:sequence><xs:attribute name="id" type="xs:string"/></xs:complexType>`)
 	} else {
-		schema.WriteString(`<xs:complexType><xs:attribute name="id" type="xs:string"/></xs:complexType>`)
+		xsdText.WriteString(`<xs:complexType><xs:attribute name="id" type="xs:string"/></xs:complexType>`)
 	}
 	constraintCount := size
 	if shape == "nested-scopes" {
 		constraintCount = 1
 	}
 	for i := range constraintCount {
-		schema.WriteString(`<xs:key name="k`)
-		schema.WriteString(strconv.Itoa(i))
-		schema.WriteString(`"><xs:selector xpath="."/><xs:field xpath="@id"/></xs:key>`)
+		xsdText.WriteString(`<xs:key name="k`)
+		xsdText.WriteString(strconv.Itoa(i))
+		xsdText.WriteString(`"><xs:selector xpath="."/><xs:field xpath="@id"/></xs:key>`)
 	}
-	schema.WriteString(`</xs:element></xs:schema>`)
-	return schema.String()
+	xsdText.WriteString(`</xs:element></xs:schema>`)
+	return xsdText.String()
 }
 
 func identityDispatchRetentionDocument(shape string, size int) string {

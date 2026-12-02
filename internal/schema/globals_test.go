@@ -3,7 +3,7 @@ package schema
 import (
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
 func TestGlobalLookupHelpers(t *testing.T) {
@@ -14,7 +14,7 @@ func TestGlobalLookupHelpers(t *testing.T) {
 	types := map[QName]TypeID{qnames["simple"]: simpleRef(0)}
 	derivations := newTypeDerivationReadForTest(
 		t,
-		[]simpleTypeDerivation{testSimpleType(valuepkg.Atomic, NoSimpleType)},
+		[]simpleTypeDerivation{testSimpleType(value.Atomic, NoSimpleType)},
 		[]complexTypeMetadata{{Derivation: derivationKindNone}},
 	)
 	if typ, ok := globalTypeByName(types, derivations, qnames["simple"]); !ok || typ != simpleRef(0) {
@@ -45,14 +45,13 @@ func TestNotationReadMap(t *testing.T) {
 	t.Parallel()
 
 	names, qnames := runtimeGlobalsFixture(t)
-	notations := map[QName]bool{qnames["notation"]: true, qnames["other"]: false}
-	read := newNotationReadMap(&names, notations)
+	read := newNotationReadMap(&names, map[QName]struct{}{qnames["notation"]: {}})
 	want := ExpandedName{Namespace: EmptyNamespaceURI, Local: "notation"}
 	if len(read) != 1 || !read[want] {
 		t.Fatalf("NewNotationReadMap() = %#v, want only %v", read, want)
 	}
-	if got := newNotationReadMap(&names, map[QName]bool{qnames["other"]: false}); got != nil {
-		t.Fatalf("NewNotationReadMap(false-only) = %#v, want nil", got)
+	if got := newNotationReadMap(&names, map[QName]struct{}{}); got != nil {
+		t.Fatalf("NewNotationReadMap(no notations) = %#v, want nil", got)
 	}
 }
 

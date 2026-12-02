@@ -12,9 +12,9 @@ func TestValidateBuiltinDeclarationCounts(t *testing.T) {
 	t.Parallel()
 
 	valid := builtinDeclarationCounts{
-		SimpleTypes:      builtinSimpleTypeCount(),
+		SimpleTypes:      int(builtinSchemaSimpleTypeCount),
 		Attributes:       4,
-		ComplexTypes:     builtinComplexTypeCount(),
+		ComplexTypes:     builtinComplexTypeDeclarationCount,
 		Wildcards:        1,
 		AttributeUseSets: 1,
 		Models:           1,
@@ -81,9 +81,11 @@ func TestBuiltinXSIAttributeDeclarations(t *testing.T) {
 		t.Fatal("schemaLocation list must be anonymous")
 	}
 	view, ok := c.rt.valueBuilder.TypeView(c.rt.Attributes[id].Type)
+	uses, _ := c.rt.valueBuilder.ConstructorUses(c.rt.Attributes[id].Type)
+	item, _ := uses.At(0)
 	if !ok || view.Variety != value.List || view.Base != value.AnySimpleTypeID ||
-		view.ListItem != value.BuiltinType(value.PrimitiveAnyURI) || view.Whitespace != value.WhitespaceCollapse {
-		t.Fatalf("schemaLocation type = %+v, want collapsed list of anyURI", view)
+		item != value.BuiltinType(value.PrimitiveAnyURI) || view.Whitespace != value.WhitespaceCollapse {
+		t.Fatalf("schemaLocation type = %+v with item %d, want collapsed list of anyURI", view, item)
 	}
 }
 
@@ -103,19 +105,6 @@ func TestPublicationRejectsIntrinsicXSIAttributeDrift(t *testing.T) {
 			delete(b.GlobalAttributes, q)
 			b.Attributes[id].Name = renamed
 			b.GlobalAttributes[renamed] = id
-		},
-		"extra XSI declaration": func(t *testing.T, b *schemaBuild, _ QName, _ AttributeID) {
-			t.Helper()
-			q, err := b.internQName(vocab.XSINamespaceURI, "other")
-			if err != nil {
-				t.Fatal(err)
-			}
-			id, err := nextAttributeID(len(b.Attributes))
-			if err != nil {
-				t.Fatal(err)
-			}
-			b.GlobalAttributes[q] = id
-			b.Attributes = append(b.Attributes, attributeDecl{Name: q, Type: value.BuiltinType(value.PrimitiveBoolean)})
 		},
 		"list final": func(_ *testing.T, b *schemaBuild, _ QName, _ AttributeID) {
 			b.SimpleTypes[builtinSchemaLocationTypeID].Final = DerivationRestriction
@@ -148,7 +137,7 @@ func TestIntrinsicTypesDoNotConsumeSourceNodeAllowance(t *testing.T) {
 		{1, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`},
 		{3, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="T"><xs:restriction base="xs:string"/></xs:simpleType></xs:schema>`},
 	} {
-		if _, err := compileSources(Options{MaxSchemaInstantiatedNodes: tt.limit}, []source.Source{source.Bytes("schema.xsd", []byte(tt.document))}); err != nil {
+		if _, err := Compile(Options{MaxSchemaInstantiatedNodes: tt.limit}, []source.Source{source.Bytes("schema.xsd", []byte(tt.document))}); err != nil {
 			t.Fatalf("Compile(MaxSchemaInstantiatedNodes=%d) error = %v", tt.limit, err)
 		}
 	}

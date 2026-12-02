@@ -31,8 +31,10 @@ It builds `bin/xmllint`, prints the libxml2 version, and runs the harness with
 `XSD_LARGE_RUNS=10` and `XSD_LARGE_LIBXML2=/usr/bin/xmllint`. Set `LIBXML2` to
 select another libxml2 executable explicitly, so it cannot be confused with the
 repository's Go binary, and `LARGE_RUNS` to change the sample count. The
-summary prints, per workload, each validator's CPU time, elapsed time, and peak
-RSS, and the Go-to-libxml2 CPU and RSS ratios.
+harness summarizes fewer than 20 samples by their upper median and 20 or more
+by their 95th percentile. Without `XSD_LARGE_RUNS` it takes 20 samples. The
+summary prints the statistic it used and, per workload, each validator's CPU
+time, elapsed time, and peak RSS, and the Go-to-libxml2 CPU and RSS ratios.
 
 Without `XSD_LARGE_LIBXML2` the harness measures `bin/xmllint` alone. For a
 smoke run, replace `XSD_LARGE_RUNS=10` with
@@ -42,12 +44,70 @@ to keep them in; remove that directory when finished.
 
 ## Session reuse
 
-For persistent workers with allocation-heavy overlapping bursts, measure one
-session per worker, reused sequentially. It avoids repeatedly discarding scratch
-when calls compete for the engine's single idle slot. Each session retains its
+For persistent workers with allocation-heavy bursts of more overlapping calls
+than the engine keeps idle sessions
+([Resource limits](RESOURCE_LIMITS.md#session-retention) gives that number),
+measure one session per worker, reused sequentially. A call that finds no idle
+session allocates its scratch, and a call that returns while the engine already
+holds its idle sessions discards its own. Each session retains its
 own bounded scratch; bound the worker count and compare retained heap, throughput,
-and allocations under both steady traffic and overlapping bursts. The
-`BenchmarkSessionOwnership` benchmarks cover these workloads.
+and allocations under both steady traffic and overlapping bursts.
+`BenchmarkSessionOwnershipSerial`, `BenchmarkSessionOwnershipSteady`,
+`BenchmarkSessionOwnershipOverlap` and `BenchmarkSessionOwnershipRetained`
+in the root package cover these workloads:
+
+```sh
+go test -run '^$' -bench '^BenchmarkSessionOwnership' -benchmem .
+```
+
+A session that has validated the 10 KB document of these benchmarks retains
+about 20 KB. On an Apple M2 Max, `BenchmarkSessionOwnershipRetained` reports
+about 20 KB of live heap for the engine after bursts of 16 overlapping calls
+(`engine-1`: its idle session and the readers of the benchmark; 15 to
+23 KB over ten runs), and 20, 79 and 322 KB for 1, 4 and 16 caller-owned
+sessions. [Resource limits](RESOURCE_LIMITS.md) gives the most a session can
+retain.
+
+## Benchmark packages
+
+A benchmark lives in the package it measures and calls that package's
+interface. The large generated workloads are the exception: they live in
+`tests` and run through the facade.
+
+| Package | Benchmarks |
+| --- | --- |
+| Root (`.`) | What the facade adds or exposes as a caller's choice: `BenchmarkCompileAndFirstSession`, `BenchmarkValidateConcurrent`, `BenchmarkEngineValidateReusableReader` and the four session-ownership benchmarks |
+| `internal/validate` | Instance validation on `validate.SessionPool` and `validate.Session`: element start, content models, attributes, simple values, identity constraints, recovery and session setup |
+| `internal/schema` | `schema.Compile`: content models, derivation, identity programs, source graphs, streaming sources and retained size |
+| `internal/xmlstream`, `internal/xsdregex`, `internal/value`, `internal/valuebench`, `internal/lex`, `internal/format`, `internal/uriref`, `cmd/wasmxsd` | The package's own parser, matcher, value program, formatter or adapter |
+| `tests` | The large generated workloads of the cross-validator comparison and the commit comparisons, in `large_benchmark_test.go` and `payments_benchmark_test.go` |
+
+Select a benchmark by its package and name:
+
+```sh
+go test -run '^$' -bench '^BenchmarkSessionElementStartWideVocabulary$' -benchmem -count 10 ./internal/validate
+go test -run '^$' -bench '^BenchmarkCompileRetainedContentModels$' -benchmem -count 10 ./internal/schema
+```
+
+`make bench` runs every benchmark of every package, and `make bench-smoke`
+runs each for two iterations.
+
+## Browser schema cache
+
+`web/js/benchmark-schema-cache.mjs` measures what the worker's schema cache
+saves in a browser: the time per edit of a validation round trip, formatting
+included, when the XSD text is unchanged and when it changes on every other
+edit. It drives headless Chromium against the local server, so it needs the
+browser test dependencies that the [README](../README.md#validate-in-a-browser)
+installs. Start the server in one terminal and run the script in another:
+
+```sh
+make web
+node web/js/benchmark-schema-cache.mjs
+```
+
+It prints ten samples of 100 edits for each mode as JSON. Set `XSD_BENCH_URL`
+to measure a page served at another address.
 
 ## Commit comparisons
 
@@ -60,8 +120,8 @@ commits can be compared on the same harness:
 | 13,000-transaction credit-transfer batch validation | `BenchmarkLargePaymentsValidation` (`tests`) |
 | 100,000-row identity validation | `BenchmarkLargeIdentityValidation` (`tests`) |
 | Peak in-document heap, identity | `BenchmarkLargeIdentityPeakHeap` (`tests`) |
-| Retained compiled engine | `BenchmarkCompileRetainedContentModels` (root) |
-| Element start cycling 256 and 1,024 distinct element and attribute names | `BenchmarkSessionElementStartWideVocabulary`, `BenchmarkSessionElementStartVocabularyBeyondNameCache` (root) |
+| Retained compiled schema | `BenchmarkCompileRetainedContentModels` (`internal/schema`) |
+| Element start cycling 256 and 1,024 distinct element and attribute names | `BenchmarkSessionElementStartWideVocabulary`, `BenchmarkSessionElementStartVocabularyBeyondNameCache` (`internal/validate`) |
 | Pattern matching per rune | `BenchmarkPatternStress` (`internal/xsdregex`) |
 | Pattern matching per value | `BenchmarkPatternValues`, `BenchmarkPatternValueRotation` (`internal/xsdregex`) |
 | Pattern compilation | `BenchmarkPatternValueCompile` (`internal/xsdregex`) |
@@ -79,7 +139,7 @@ schema text is reused.
 `BenchmarkLargeIdentityPeakHeap` reports `peak-HeapInuse-delta-B` and
 `peak-HeapInuse-B` from a 1 ms `HeapInuse` sampler with GC percent pinned to 100.
 `BenchmarkCompileRetainedContentModels` reports `retained-B/op`, the live-heap
-delta across `Compile` after two collections on each side. Each metric is the
+delta across `schema.Compile` after two collections on each side. Each metric is the
 median over iterations. Both benchmarks call `runtime.ReadMemStats` or
 `runtime.GC` inside the loop, so their `ns/op` is not a timing. The sampler is a
 lower bound on the true peak; run it at `-benchtime=1x` with several `-count`
@@ -93,6 +153,24 @@ length schemas restrict against each of 13 patterns, and
 consecutive matches run different patterns. `BenchmarkPatternValueCompile`
 compiles the same patterns; a change that speeds matching by building more at
 compile time shows its cost there.
+
+`benchstat` pairs results by package and name, and a benchmark keeps its name
+when it moves to another package. When the two commits hold a benchmark in
+different packages, as they do when one of them predates the move of the
+validation and compilation benchmarks out of the root package, ignore the
+package so the rows pair:
+
+```sh
+benchstat -ignore pkg base.txt head.txt
+```
+
+Across that move the timed code loses the facade's own allocations, so these
+differences are expected and are not a change in the library. A compile
+benchmark reports three fewer `allocs/op`, the source-slice copy, the session
+pool and the `Engine`. It reports two fewer when it compiles a slice of sources
+it reuses, which it clones on each iteration because `schema.Compile` reorders
+its argument, and one fewer when the compile fails. `retained-B/op` falls by 24 bytes. A benchmark
+that creates a session inside its timed loop reports one fewer per session.
 
 Function placement in the linked binary can move a benchmark by 1–2% when
 only unrelated packages change. Before attributing such a delta to a commit,

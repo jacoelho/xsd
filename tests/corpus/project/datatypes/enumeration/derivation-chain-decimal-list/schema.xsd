@@ -1,0 +1,19 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Decimals">
+    <xs:list itemType="xs:decimal"/>
+  </xs:simpleType>
+  <xs:simpleType name="Base">
+    <xs:restriction base="Decimals">
+      <xs:enumeration value="1 2 3"/>
+      <xs:enumeration value="4 5"/>
+      <xs:enumeration value="6"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Leaf">
+    <xs:restriction base="Base">
+      <xs:enumeration value="6.0"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="base" type="Base"/>
+  <xs:element name="leaf" type="Leaf"/>
+</xs:schema>

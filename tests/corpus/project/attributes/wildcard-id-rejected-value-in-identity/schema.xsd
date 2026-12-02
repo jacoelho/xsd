@@ -1,0 +1,11 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:attribute name="b" type="xs:ID"/>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="bad"><xs:complexType><xs:attribute name="a" type="xs:ID"/><xs:anyAttribute processContents="strict"/></xs:complexType></xs:element>
+      <xs:element name="good"><xs:complexType><xs:attribute name="b" type="xs:ID" use="required"/></xs:complexType></xs:element>
+      <xs:element name="ref"><xs:complexType><xs:attribute name="to" type="xs:IDREF" use="required"/></xs:complexType></xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:unique name="ids"><xs:selector xpath="bad | good"/><xs:field xpath="@b"/></xs:unique>
+  </xs:element>
+</xs:schema>

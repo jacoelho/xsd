@@ -4,6 +4,7 @@ import (
 	"io"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // CheckXMLWellFormed checks XML instance syntax without compiling or using a schema runtime.
@@ -12,8 +13,8 @@ func CheckXMLWellFormed(r io.Reader, opts Options) error {
 	if err != nil {
 		return err
 	}
-	// Separate field initialization avoids clearing the embedded input buffer
-	// again after the compiler allocates the zeroed checker.
+	// The checker is allocated zeroed on the heap. Assigning its field fills it
+	// in place; a composite literal is built on the stack and copied over it.
 	var c xmlWellFormedChecker
 	c.limits = limits
 	return c.check(r)
@@ -26,7 +27,7 @@ type xmlWellFormedChecker struct {
 }
 
 func (c *xmlWellFormedChecker) check(r io.Reader) error {
-	if err := resetInstanceReader(&c.reader, r, c.limits); err != nil {
+	if err := resetInstanceReader(&c.reader, r, &c.doc, c.limits); err != nil {
 		return err
 	}
 	defer c.reader.Detach()
@@ -47,7 +48,7 @@ func (c *xmlWellFormedChecker) checkTokens() error {
 
 func (c *xmlWellFormedChecker) finishTokenStream(err error) error {
 	if xmlstream.IsEOF(err) {
-		if completeErr := c.doc.Complete(&c.reader); completeErr != nil {
+		if completeErr := c.reader.Complete(); completeErr != nil {
 			return c.streamError(completeErr)
 		}
 		return nil
@@ -58,33 +59,15 @@ func (c *xmlWellFormedChecker) finishTokenStream(err error) error {
 func (c *xmlWellFormedChecker) checkToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
-		return c.start(tok.Line, tok.Column)
+		return c.doc.SyntaxStart(&c.reader, c.limits)
 	case xmlstream.KindEnd:
-		return c.end(tok.Line, tok.Column)
+		return c.doc.SyntaxEnd(&c.reader, c.limits)
 	case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
 		return nil
-	default:
 	}
-	return nil
-}
-
-func (c *xmlWellFormedChecker) start(line, col int) error {
-	translated, err := c.doc.PrepareStart(&c.reader, c.limits, line, col)
-	if err != nil {
-		return err
-	}
-	c.doc.CommitStart(translated, struct{}{})
-	return nil
-}
-
-func (c *xmlWellFormedChecker) end(line, col int) error {
-	if err := c.doc.ValidateEnd(&c.reader); err != nil {
-		return c.doc.EndError(err, line, col, c.limits)
-	}
-	return c.doc.CommitEnd(&c.reader)
+	return xsderrors.InternalInvariant("unknown xmlstream token kind", nil)
 }
 
 func (c *xmlWellFormedChecker) streamError(err error) error {
-	line, col := c.reader.ErrorPos(err)
-	return streamError(c.doc.context(line, col), err, c.limits)
+	return streamError(&c.reader, err, &c.doc, c.limits)
 }

@@ -24,7 +24,7 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | --- | ---: | --- |
 | `MaxSchemaDepth` | `256` | Max nested schema XML elements. |
 | `MaxSchemaAttributes` | `256` | Max attributes on one schema XML element. |
-| `MaxSchemaTokenBytes` | `4 MiB` | Max bytes the schema XML reader holds for one token (names, attribute values, PI and text payload, construction scratch), measured lexically, and max character data accumulated in one element across text tokens. It also scales literal evaluation work. |
+| `MaxSchemaTokenBytes` | `4 MiB` | Max bytes the schema XML reader holds for one token (names, attribute values, PI and text payload, construction scratch), measured lexically. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxSchemaTokenBytes`/176 exceeds this limit, so a value below 45,056 bytes admits fewer attributes than the default `MaxSchemaAttributes`. It also scales literal evaluation work. |
 | `MaxSchemaSourceBytes` | `64 MiB` | Max bytes read from each schema source. |
 | `MaxSchemaSources` | `1024` | Max explicit source descriptors, and, separately, max distinct schema documents loaded (explicit and resolver-loaded together). An unavailable include/import target loads nothing and is not counted; the document that exceeds the count is opened and closed without being read. |
 | `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes read from schema sources. Each document is charged when first loaded; an opener source reached again is reopened and charged again; a file source is read once; an in-memory source is compared by digest without charge. |
@@ -39,7 +39,7 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | `MaxSubstitutionClosureEntries` | `1_000_000` | Max aggregate transitive substitution-group relationships. |
 | `MaxSimpleUnionMemberEntries` | `1_000_000` | Max aggregate flattened simple-union members. |
 | `MaxSchemaPatternWork` | `536_870_912` | Max regular-expression matching work for one schema literal (enumeration, bound, fixed or default value), across all pattern facets, list items and union members. Same unit as `MaxInstancePatternWork`. Unsigned. |
-| `MaxSchemaTotalPatternWork` | `8_589_934_592` | Max regular-expression matching work summed over every schema-literal evaluation of one compilation. A facet literal can be charged for its base-type check and again for facet compilation; a fixed/default value is charged once. Same unit. |
+| `MaxSchemaTotalPatternWork` | `8_589_934_592` | Max regular-expression matching work summed over every schema-literal evaluation of one compilation. Each facet literal and each fixed or default value is evaluated and charged once. Same unit. |
 | `MaxSchemaPatternRetainedBytes` | `64 MiB` | Max estimated memory retained by compiled regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
 | `MaxSchemaPatternAnalysisSteps` | `268_435_456` | Max automaton-construction work spent compiling regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
 
@@ -48,6 +48,21 @@ Finite `minOccurs` and `maxOccurs` values cannot exceed `4294967295`.
 `MaxFiniteOccurs` can lower the finite `maxOccurs` cap;
 `maxOccurs="unbounded"` is unaffected.
 
+One bound on schema structure is fixed and is not an option: a chain of
+component dependencies holds at most 1,024 components. A simple type depends
+on its base, list item and union member types; an element or attribute
+declaration on its simple type; a complex type on its base type, on the model
+groups and element declarations of its content and on its attribute
+declarations and attribute groups; a model group on the groups and element
+declarations it holds; and an attribute group on the attribute declarations
+and attribute groups it names. A component declared inline counts like a named
+one. An element declaration does not depend on its complex type, so recursive
+content is not a chain. A longer chain reports `schema.limit` with the message
+`schema component dependency depth exceeds the fixed limit of 1024`, located
+at the reference that extends the chain past the bound, or at the component
+that declares the next one inline, whatever the names and the order of the
+declarations.
+
 `MaxContentModelAnalysisSteps` also bounds the heap that compiling a content
 model to its automaton uses, because each step admits a bounded amount of
 automaton state. A model group referenced many times is not copied: each
@@ -55,6 +70,10 @@ position followed by the first positions of a referenced group shares that
 group's set, each distinct follow set is built when a state first reaches it,
 and a state waiting for its row keeps only a compact key. A sequence compiled
 directly to a table shares one run of edges among the rows that take them.
+Overlap analysis compares each group's start particles once per group, and a
+group that holds no element, wildcard or choice without branches gets no
+position however many paths reach it; a choice without branches gets one
+position per path, so shared groups nested around one grow with the paths.
 
 In the shapes measured, the dominant term of that heap is the edges of the
 determinized automaton's rows. An edge is 32 bytes on every supported platform,
@@ -135,11 +154,13 @@ construction compiles is charged for the automaton's table alone. While a
 model compiles, the heap also holds that model's construction state, which
 `MaxContentModelAnalysisSteps` bounds as above, and its transient name indexes, so the peak is the retained tables
 plus one model's construction. The tables are built over published element
-IDs, so publication copies none of them. Name indexing also keeps, for the whole
-compilation, the member names of each substitution head an indexed edge
-names, at most the entries `MaxSubstitutionClosureEntries` caps. The dense
-dispatch indexes that publication adds to rows of at least 16 edges that own
-their index have their own fixed 4 MiB cap.
+IDs, so publication copies none of them. Name indexing keeps no copy of
+substitution members: each time an indexed edge or `xs:all` term names a
+substitution head, it
+reads the head's effective members from the substitution table, one
+`MaxContentModelAnalysisSteps` step for each, and none of its abstract or
+blocked members. The dense dispatch indexes that publication adds to rows of
+at least 16 edges that own their index have their own fixed 4 MiB cap.
 
 The peak heap measured for whole content models, below, includes keys, counter
 vectors, follow sets and scratch, and reaches about 4 bytes per step at most. In the
@@ -152,7 +173,7 @@ every later one:
 | A choice of 2,048 elements with `maxOccurs="unbounded"` | about 2 MiB | about 4 MiB |
 | A choice of 120 elements with `maxOccurs="16000"` | about 65 MiB | about 66 MiB |
 | A sequence of 1,060 optional elements with `maxOccurs="2"` | about 16 MiB | about 17 MiB |
-| A sequence of 2,060 optional elements, compiled directly to a table | about 3 MiB | about 5 MiB |
+| A sequence of 2,400 optional elements, compiled directly to a table | about 4 MiB | about 5 MiB |
 | A sequence of one required and 1,720 optional elements with `maxOccurs="unbounded"` | about 30 MiB | about 32 MiB |
 | A sequence of one required element and 1,900 optional wildcards, each of its own namespace, with `maxOccurs="unbounded"` | about 35 MiB | about 92 MiB |
 
@@ -188,6 +209,9 @@ default options; no test pins them:
 | Named simple type restricting `xs:string` | 2 | about 366 bytes |
 | Local element with an anonymous complex type holding one element | 4 | about 631 bytes |
 | Key with its selector and field | 3 | about 470 bytes |
+| Enumeration of a restriction of `xs:string` with 100,000 seven-byte values | 1 | about 42 bytes |
+| Enumeration of a restriction of `xs:int` with 100,000 seven-digit values | 1 | about 58 bytes |
+| Enumeration of a restriction of `xs:QName` with 100,000 eight-byte values in a five-byte namespace | 1 | about 65 bytes |
 | Element with `minOccurs="0"` and `maxOccurs="0"` and a simple type | 1 | none |
 | The same element with an anonymous simple type restricting `xs:string` by `xs:maxLength` | 4 | none |
 | The same element with an anonymous simple type restricting `xs:string` by a pattern and two enumerations | 6 | none |
@@ -226,10 +250,23 @@ same whatever facets it has. Both are still compiled and
 checked first, so their patterns and facet literals charge the pattern,
 storage, type-count and work limits as a reached type's do.
 
-A restriction that declares a bound, enumeration or pattern retains a copy of
-its base's entries on that side, and the copy is charged to the value storage
-budget derived from `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A
-restriction that adds nothing on a side shares its base's entries. A long
+Simple-type facets are charged to a value storage budget of twice
+`MaxSchemaTotalBytes` plus 1,024 bytes for each node
+`MaxSchemaInstantiatedNodes` allows; exceeding it reports `schema.limit`
+naming both options. A type slot is charged 512 bytes. An enumeration literal
+is charged 96 bytes, the longer of its lexical and canonical text, and its
+equality key; the key of a string, anyURI or base64Binary literal is its
+canonical text, charged once more, and any other key is an encoding of the
+value of about the size of its canonical text. A bound is charged its
+compiled record, 464 bytes on 64-bit platforms, and twice its text. A
+compiled schema keeps the key and the canonical text of an enumeration
+literal and an index entry when its type declares eight or more.
+
+A restriction that declares a bound or pattern retains a copy of its base's
+entries on that side, and the copy is charged to the same budget. A
+restriction that adds nothing on a side shares its base's entries. A
+restriction that declares an enumeration retains only its own literals, each
+of which is a value of its base. A long
 restriction chain in which each step adds a bound therefore retains memory
 quadratic in its depth; exceeding the budget reports `schema.limit` naming
 both options.
@@ -332,9 +369,9 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. |
 | `MaxIdentityTupleBytes` | `4 KiB` | Max canonical text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's canonical value length plus one byte between fields. This measures values, not stored bytes; stored keys add per-field framing. |
 | `MaxInstanceDepth` | `256` | Max nested XML elements. |
-| `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. |
+| `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. `MaxInstanceTokenBytes` bounds them too, at 23,831 with its default, so a higher value here needs a higher token limit. |
 | `MaxInstanceTextBytes` | `4 MiB` | Max retained character data bytes. |
-| `MaxInstanceTokenBytes` | `4 MiB` | Max parser-owned bytes for one XML token, including retained payload and active construction scratch. |
+| `MaxInstanceTokenBytes` | `4 MiB` | Max parser-owned bytes for one XML token, including retained payload and active construction scratch. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxInstanceTokenBytes`/176 exceeds this limit, whatever `MaxInstanceAttributes` allows. The decoded attribute values of one start tag are bounded at 4 GiB as well, which only a limit above 4 GiB can reach. |
 | `MaxInstanceBytes` | `64 MiB` | Max aggregate raw XML bytes read, including a UTF-8 BOM and XML declaration. |
 | `MaxInstanceValueWork` | `4_194_502_132_335` | Max cumulative lexical work per simple-value evaluation. Independent of schema compilation limits. |
 | `MaxInstancePatternWork` | `536_870_912` | Max regular-expression matching work per simple value, across all pattern facets, list items and union members. |
@@ -353,6 +390,25 @@ values set a finite work ceiling. Pattern matching is charged to its own budget,
 described below, not to this one.
 
 Enumeration membership is not charged against this budget.
+
+### Session retention
+
+A `Session` keeps its buffers between documents, and an `Engine` keeps at most
+one idle session that does the same. When a document ends, a session releases
+every buffer larger than 1 MiB, every slice longer than 4,096 elements and
+every map of more than 4,096 entries. Summed over the fields of a session at
+the default limits, what can stay is about 11 MiB of buffers, slices and maps;
+about 16 MiB of active-scope lists, reached only when a schema declares at
+least 4,096 identity constraints and documents nest each of them to
+`MaxInstanceDepth`; and the pattern storage described below, at most about
+11 MB. That is under 40 MiB for one session and under 40 MiB for the idle
+session of one engine. These are sums of capacities.
+`TestIdleSessionRetainsAtMostThePublishedBytes` in `internal/validate` holds
+one session to the per-session figure after documents that grow every capped
+structure past its cap and up to it; that session retains about 7 MB, and
+about 21 MB with every active-scope list filled to the default depth. A
+session that has validated the 10 KB document of
+`BenchmarkSessionOwnershipRetained` holds about 20 KB.
 
 ### Pattern matching cost
 
@@ -398,6 +454,20 @@ document's bytes, for as long as each member has a check on that text. When a
 later member needs the typed evaluator, that evaluator starts again from the
 first member. A pattern of an earlier member is then matched twice, and both
 matches are charged.
+
+Matching an NFA pattern needs working storage sized by the pattern, not by the
+value: 4 bytes per tracked state, 8 bytes per state of a machine with counters,
+and three thread lists of up to 8 bytes per tracked state. A session keeps that
+storage between documents, and an `Engine` keeps it in its idle session, so
+later documents do not allocate it again. The fixed state bound caps it at
+about 11 MB for one session, whatever the number of patterns: the storage is
+shared and sized by the largest pattern matched. Measured,
+`(a|b)*a(a|b){33000}` (99,007 states) keeps 1.5 MB and `(a|b){1,20000}`
+(80,000 states) 0.3 MB. Table and literal patterns need none. A run-length
+pattern needs storage sized by the value, 6 bytes per character and none for a
+value of up to 128 bytes; a session releases it at the end of a document when
+it was sized for more than 4,096 characters. Schema compilation keeps the same
+storage for the literals it evaluates and releases it when compilation ends.
 
 Exhaustion reports `validation.limit` naming `MaxInstancePatternWork` (or
 `schema.limit` naming `MaxSchemaPatternWork`). When the remaining aggregate

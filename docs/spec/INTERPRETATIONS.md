@@ -138,7 +138,7 @@ RecurseLax matching can share a target within a waived comparison; it does not
 acquire RecurseUnordered's separate injectivity rule. Membership, occurrence,
 block/final, type and wildcard restrictions remain independent. Source-order
 and declaration-order opponents protect this boundary. The bounded matching
-implementation and work accounting are documented at `ValidateContentRestriction`
+implementation and work accounting are documented at `validateContentRestriction`
 in [`internal/schema`](../../internal/schema/content_restriction.go), not in the
 historical proposal.
 
@@ -538,7 +538,7 @@ does not mean arbitrary processor choice.
 | <a id="bounds"></a>Bounds | Repeated equal exclusive endpoints have explicit allowance; do not substitute generic instance validity. A `minExclusive` or `maxExclusive` equal to the effective same facet of the base is admitted without base value-space membership, so the base's digit and enumeration facets and its bounds of that same facet do not apply to it. The valid-restriction clauses still compare it with the base's other bounds (`project/datatypes/bounds/exclusive-equal-maxExclusive-empty-base`), and the base pattern still applies to its spelling, as for every facet literal (`project/datatypes/bounds/exclusive-equal-maxExclusive-outside-base-pattern`). Restatement equality is value equality: for `time` the equality of [I-045](#i-045--a-time-value-is-its-timezone-normalized-time-of-day), and for `duration` value identity (Duration equality and order above). A `time` literal with the value of the base facet restates it on whatever day its spelling places it, so the base's enumeration does not apply to it (`project/datatypes/bounds/exclusive-equal-maxExclusive-time-earlier-day-outside-base-enumeration`, `project/datatypes/bounds/exclusive-equal-minExclusive-time-later-day-outside-base-enumeration` valid, as Xerces-J and .NET find; xmlschema and libxml2 reject them). The same-side clause of [I-049](#i-049--same-side-restriction-clauses-order-time-bounds-by-un-wrapped-time) still orders the restatement against the base bound by un-wrapped time: one spelled on the day that does not loosen the base is admitted (`project/datatypes/bounds/exclusive-equal-maxExclusive-time-same-spelling`, `project/datatypes/bounds/exclusive-equal-maxExclusive-time-earlier-day`, `project/datatypes/bounds/exclusive-equal-minExclusive-time-later-day`), and one spelled on the day that loosens it is rejected (`project/datatypes/bounds/exclusive-equal-maxExclusive-time-later-day`, `project/datatypes/bounds/exclusive-equal-maxExclusive-time-later-day-negative-offset`, `project/datatypes/bounds/exclusive-equal-minExclusive-time-earlier-day`), where Xerces-J accepts it. Incomparable restriction endpoints need their actual prohibited-comparison wording. Inherited opposite lower-bound kinds retain the same-datatype versus same-step scope question; no blanket rewrite/rejection follows. Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13 on `project/datatypes/bounds/exclusive-equal-*`: libxml2 requires a derived `minExclusive` or `maxExclusive` to lie strictly inside the same facet of the base, so it rejects every restatement, and also applies the base's enumeration and digit facets to it; xmlschema applies the base's enumeration, `totalDigits` and `fractionDigits` to a restatement, and does not take a `dateTime` restatement written in another timezone as equal; .NET does not compare a derived bound with a base bound of another kind (a `maxExclusive` or `minInclusive` against the base `minExclusive`) and does not apply the base pattern to a facet literal; Xerces-J applies clause 4 only through base value-space membership, so a restatement that empties the range passes, and it accepts the `time` restatements spelled on the day that loosens the base. |
 | URI / language / precision | No implicit percent decoding, case folding, normalization or absolutization establishes anyURI equality. No modern language registry rejection follows from its historical pattern. [Double extrema, overflow and documented precision](SOURCES.md#floating-point-source-versions) remain separately qualified. |
 | <a id="entity-member-selection"></a>ENTITY member selection / [10662](https://www.w3.org/Bugs/Public/show_bug.cgi?id=10662) | Full later ENTITY-context assessment is not adopted. In an `ENTITY|string` union a lexical NCName such as `missing` cannot prove normative string fallback: the later [Datatype Valid](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#cvc-datatype-valid) and [String Valid](https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-simple-type) rules separate datatype-valid member selection from ENTITY assessment against document declarations. The current unsupported ENTITY result occurs before facets, so making it immediately terminal could suppress legitimate fallback after an enclosing list or restricted union fails its datatype rules. A complete phase change would need nested value propagation and explicit facet-literal construction semantics; it is not selected under the DTD-unsupported contract. Conformance fallback witnesses use a non-NCName; NCName observations remain qualified evidence without conformance credit. |
-| <a id="observation-product-modality"></a>Observation / product / modality | Missing public canonical/PSVI/component output is unobservable, not covered. Product exclusions and resource/precision refusals are not datatype-invalid oracles. Compatibility recommendations, discouraged constructs and generic error/recovery permissions do not waive explicit must/conformance requirements or create rejection rules. A finite `minOccurs` or `maxOccurs` above 4294967295 is a library resource limit, the runtime `uint32` cap of [resource limits](../RESOURCE_LIMITS.md), not a validity rule: nonNegativeInteger admits it. `project/architecture-maxoccurs-above-uint32-is-schema-limit` (`maxOccurs="4294967296"`) is accepted by .NET 10.0.14 and xmlschema 4.3.2; `project/architecture-minoccurs-above-uint32-is-schema-limit` (`minOccurs="4294967296"`) is accepted by .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13. Xerces-J 2.12.2 rejects both at its own `int` limit, and libxml2 rejects the `maxOccurs` case. An XML version other than `1.0` is a product exclusion (`unsupported.xml_version`, [I-020](#i-020--xml-name-characters-follow-the-fifth-edition)), not invalidity: the `xml-1-1` instance of `project/xml/opt-out-instance-forms` is valid, as Xerces-J, xmlschema and libxml2 find, and .NET rejects the version number `1.1`. A `maxLength` above 4294967295 and a pattern whose compiled form exceeds the fixed compile bounds of [resource limits](../RESOURCE_LIMITS.md) are library resource limits too: xmlschema and libxml2 accept `project/schema-syntax/facet-values/maxlength-above-uint32`, and Xerces-J, .NET, xmlschema and libxml2 accept `project/schema-syntax/facet-values/pattern-above-compile-limit`. Below the limit, Xerces-J rejects `maxLength` and `maxOccurs` of 4294967295 at its `int` limit and libxml2 rejects that `maxOccurs`, which the library admits (`project/schema-syntax/facet-values/maxlength-uint32`, `project/schema-syntax/occurrence-values/max-uint32`). `project/architecture-derived-model-particles-exceed-dependency-budget` exceeds `MaxSchemaDependencySteps`, a library resource limit; xmlschema and libxml2 accept it. The W3C cases whose valid expectation the corpus replaces by such a refusal are measured on the same terms. `w3c/msMeta/Additional_w3c.xml/addB099`, `w3c/msMeta/Group_w3c.xml/groupF009v`, `w3c/msMeta/Group_w3c.xml/groupH009v`, `w3c/msMeta/Group_w3c.xml/groupJ009v`, `w3c/msMeta/Group_w3c.xml/groupL009v`, `w3c/msMeta/Group_w3c.xml/groupN009v`, `w3c/msMeta/Particles_w3c.xml/particlesZ033_a` and `w3c/msMeta/Particles_w3c.xml/particlesZ035_a` have a `minOccurs` or `maxOccurs` above 4294967295: .NET and xmlschema accept them, and Xerces-J and libxml2 reject the value as not a valid `nonNegativeInteger` at their own integer limits. `w3c/msMeta/Particles_w3c.xml/particlesZ033_d` exceeds the content-model DFA state limit, and `w3c/msMeta/Particles_w3c.xml/particlesZ036_b1`, `w3c/msMeta/Particles_w3c.xml/particlesZ036_b2` and `w3c/msMeta/Particles_w3c.xml/particlesZ036_c` exceed `MaxContentModelAnalysisSteps`; Xerces-J, .NET, xmlschema and libxml2 accept all four schemas, and Xerces-J then fails in its content-model builder on the instances of the three `particlesZ036` cases, so it gives no instance verdict. `w3c/msMeta/Additional_w3c.xml/addB194` exceeds `MaxContentModelAnalysisSteps` compiling the content model of its type `BUXDYORKPDNSSJGSZRIRKVXSFQNYMZQMDQRFEMNBDSIaESKJXZKYXJV`, a sequence repeated up to 3224 times of an element repeated up to 3503 times and a wildcard repeated up to 3198 times, and with a larger budget it exceeds the content-model DFA state limit; Xerces-J, .NET, xmlschema and libxml2 accept the schema. |
+| <a id="observation-product-modality"></a>Observation / product / modality | Missing public canonical/PSVI/component output is unobservable, not covered. Product exclusions and resource/precision refusals are not datatype-invalid oracles. Compatibility recommendations, discouraged constructs and generic error/recovery permissions do not waive explicit must/conformance requirements or create rejection rules. A finite `minOccurs` or `maxOccurs` above 4294967295 is a library resource limit, the runtime `uint32` cap of [resource limits](../RESOURCE_LIMITS.md), not a validity rule: nonNegativeInteger admits it. `project/architecture-maxoccurs-above-uint32-is-schema-limit` (`maxOccurs="4294967296"`) is accepted by .NET 10.0.14 and xmlschema 4.3.2; `project/architecture-minoccurs-above-uint32-is-schema-limit` (`minOccurs="4294967296"`) is accepted by .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13. Xerces-J 2.12.2 rejects both at its own `int` limit, and libxml2 rejects the `maxOccurs` case. The refusal applies only where the attribute's type is nonNegativeInteger and no rule of the start tag rejects the count whatever its magnitude. The schema for schemas narrows `minOccurs` and `maxOccurs` of `xs:all` and of an element directly in it to 0 or 1, so a larger count there is outside the type and is `schema.occurrence` (`project/schema-syntax/all-occurrence/own-max-above-uint32`, `project/schema-syntax/all-occurrence/own-min-above-uint32`, `project/schema-syntax/all-occurrence/member-min-above-uint32`, `project/schema-syntax/all-occurrence/member-max-above-uint32`, `w3c/msMeta/ModelGroups_w3c.xml/mgAa006`, `w3c/msMeta/ModelGroups_w3c.xml/mgAb006`); a `minOccurs` above `maxOccurs`, written or by default, is `schema.occurrence` too (`project/schema-syntax/occurrence-values/min-above-uint32-default-max`, `project/schema-syntax/occurrence-values/min-above-max-above-uint32`). A reference to an `xs:all` group takes that group's range ([All Group Limited](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited)) once the group it names resolves, so a larger count on it is `schema.occurrence` whatever its magnitude too (`project/schema-syntax/all-occurrence/reference-max-above-uint32`, `project/schema-syntax/all-occurrence/reference-min-above-uint32`). Xerces-J, .NET, xmlschema and libxml2 reject all eight project cases. Where neither rule applies the count is a limit: .NET and xmlschema accept `project/schema-syntax/occurrence-values/min-below-max-above-uint32` (`minOccurs="4294967296"`, `maxOccurs="4294967297"`), and Xerces-J and libxml2 reject the values at their own integer limits. An XML version other than `1.0` is a product exclusion (`unsupported.xml_version`, [I-020](#i-020--xml-name-characters-follow-the-fifth-edition)), not invalidity: the `xml-1-1` instance of `project/xml/opt-out-instance-forms` is valid, as Xerces-J, xmlschema and libxml2 find, and .NET rejects the version number `1.1`. A `maxLength` above 4294967295 and a pattern whose compiled form exceeds the fixed compile bounds of [resource limits](../RESOURCE_LIMITS.md) are library resource limits too: xmlschema and libxml2 accept `project/schema-syntax/facet-values/maxlength-above-uint32`, and Xerces-J, .NET, xmlschema and libxml2 accept `project/schema-syntax/facet-values/pattern-above-compile-limit`. Below the limit, Xerces-J rejects `maxLength` and `maxOccurs` of 4294967295 at its `int` limit and libxml2 rejects that `maxOccurs`, which the library admits (`project/schema-syntax/facet-values/maxlength-uint32`, `project/schema-syntax/occurrence-values/max-uint32`). `project/architecture-derived-model-particles-exceed-dependency-budget` exceeds `MaxSchemaDependencySteps`, a library resource limit; xmlschema and libxml2 accept it. A chain of 1,025 simple types, each a restriction of the next, a list of the head of such a chain, or a union of the next, is one component over the fixed component dependency depth of [resource limits](../RESOURCE_LIMITS.md), a library resource limit whichever way the type names sort (`project/dependency-depth-*-chain-1025-*`); Xerces-J, .NET and libxml2 accept those six schemas and the six of 1,024 types the library admits (`project/dependency-depth-*-chain-1024-*`). xmlschema gives no verdict on any of the twelve: it ends in a Python `RecursionError`, as it does on a restriction chain of 100 types and does not on one of 85. The W3C cases whose valid expectation the corpus replaces by such a refusal are measured on the same terms. `w3c/msMeta/Additional_w3c.xml/addB099`, `w3c/msMeta/Group_w3c.xml/groupF009v`, `w3c/msMeta/Group_w3c.xml/groupH009v`, `w3c/msMeta/Group_w3c.xml/groupJ009v`, `w3c/msMeta/Group_w3c.xml/groupL009v`, `w3c/msMeta/Group_w3c.xml/groupN009v`, `w3c/msMeta/Particles_w3c.xml/particlesZ033_a` and `w3c/msMeta/Particles_w3c.xml/particlesZ035_a` have a `minOccurs` or `maxOccurs` above 4294967295: .NET and xmlschema accept them, and Xerces-J and libxml2 reject the value as not a valid `nonNegativeInteger` at their own integer limits. `w3c/msMeta/Particles_w3c.xml/particlesZ033_d` exceeds the content-model DFA state limit, and `w3c/msMeta/Particles_w3c.xml/particlesZ036_b1`, `w3c/msMeta/Particles_w3c.xml/particlesZ036_b2` and `w3c/msMeta/Particles_w3c.xml/particlesZ036_c` exceed `MaxContentModelAnalysisSteps`; Xerces-J, .NET, xmlschema and libxml2 accept all four schemas, and Xerces-J then fails in its content-model builder on the instances of the three `particlesZ036` cases, so it gives no instance verdict. `w3c/msMeta/Additional_w3c.xml/addB194` exceeds `MaxContentModelAnalysisSteps` compiling the content model of its type `BUXDYORKPDNSSJGSZRIRKVXSFQNYMZQMDQRFEMNBDSIaESKJXZKYXJV`, a sequence repeated up to 3224 times of an element repeated up to 3503 times and a wildcard repeated up to 3198 times, and with a larger budget it exceeds the content-model DFA state limit; Xerces-J, .NET, xmlschema and libxml2 accept the schema. |
 
 Required XSD 1.0 result, WG interpretation, XSD 1.1 change, processor choice,
 unspecified behavior and unavailable observation remain distinct evidence
@@ -838,6 +838,7 @@ attribute, so it rejects a two-item value as more than one ID attribute. Cases:
 `project/attributes/wildcard-id-declared-lax`,
 `project/attributes/wildcard-id-declared-strict`,
 `project/attributes/wildcard-id-use-order`,
+`project/attributes/wildcard-id-rejected-value-in-identity`,
 `project/attributes/wildcard-id-effective-uses/*` (the declared use or the
 wildcard attribute is derived from `xs:ID`, or the use comes from an attribute
 group or a base type) and `project/identity/id-carriers/union-idref/*`.
@@ -1008,7 +1009,8 @@ verdict does not depend on root order:
 `project/namespace-declarations-xml-locationless-roots`,
 `project/namespace-declarations-xlink-locationless-roots` and their `-reversed`
 twins compile one source set in both root orders,
-`TestNamespaceAttributeSourceResolution` in `schema_namespace_attributes_test.go`
+`TestNamespaceAttributeSourceResolution` in
+`internal/schema/schema_namespace_attributes_external_test.go`
 compiles it through a resolver, and load-order dependence is
 a rejected alternative in [ARCHITECTURE.md](../../ARCHITECTURE.md). Xerces-J
 2.12.2 (`XMLSchemaFactory.newSchema(Source[])`) loads roots in order and
@@ -1070,6 +1072,10 @@ In element and attribute names the XML parsers of Xerces-J 2.12.2, .NET 10.0.14
 and xmlschema 4.3.2 reject U+02FF and U+037F as well as supplementary
 characters, and the parser of libxml2 2.9.13 admits all of them
 (`project/xml/qname-admission-fifth-edition-ranges`).
+In the regex `\c` class Xerces-J 2.12.2, .NET 10.0.14 and libxml2 2.9.13 reject
+U+0346 and U+203F after a name start, which only the Fifth Edition makes name
+characters, and xmlschema 4.3.2 accepts them
+(`project/datatypes/regex/conformance-shorthand-xml-name`).
 
 Accepted W3C expectations decide the edition, so the
 [processor tie-break](#processor-tie-break) does not apply.
@@ -2036,13 +2042,16 @@ alone, missing every descendant row, and counts a node reached through several
 field branches as several matches. libxml2 2.9.13 omits the context element
 from `.//.`. .NET 10.0.14 and xmlschema 4.3.2 follow the XPath meaning.
 Xerces-J also accepts a field `@a|@b` that selects two attributes of one
-element, whether or not either attribute has a fixed value, although clause 3
-asks for exactly one member; the other three reject it. For a field `./a/@x`
+element, whether or not either attribute has a fixed value, and a field
+`@a|c/@a` that selects an attribute of the element and an attribute of its
+child, whether an attribute use or an attribute wildcard admits them, although
+clause 3 asks for exactly one member; the other three reject it. For a field `./a/@x`
 Xerces-J reports equal `x` attributes of `a` elements nested below the child
 `a` as duplicates when the child itself has none, where the field selects no
 node.
 
-Cases: `project/identity/fixed-value-field/declared-attribute`,
+Cases: `project/identity/attribute-field-of-two-constraints/*`,
+`project/identity/fixed-value-field/declared-attribute`,
 `project/identity/fixed-value-field/string-attribute`,
 `project/identity/fixed-value-field/wildcard-attribute`,
 `project/identity/attribute-field-child-step/explicit-self-step`,
@@ -2318,7 +2327,14 @@ attribute's value is validated against the ·memberTypes· in the order in which
 they appear in the definition until a match is found"
 ([§2.5.1.3](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes)).
 A QName member that rejects the literal, for an unbound prefix or by its
-pattern, yields to the next member.
+pattern, yields to the next member. Values of two primitive types are never
+equal (§2.2.1: value spaces not related by restriction or union have no equal
+values), so the anyURI value `x` is not the string value `x`.
+
+A restriction's enumeration literals are values of its base
+([enumeration valid restriction](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction)),
+so a value equal to one of them satisfies every enumeration the base
+inherited: the nearest enumeration of a restriction chain decides.
 
 A timezoned temporal value is its normalized instant, so
 `2000-01-01T13:00:00+01:00` equals `2000-01-01T12:00:00Z`. A value without a
@@ -2334,12 +2350,16 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 
 - .NET does not compare list enumerations as whole list values. Minimal
   reproduction: enumeration `{a b, c d}` over a string list admits `a` and `c`
-  and rejects `a b` and ` a b `. It does not equate NaN with NaN, rejects
+  and rejects `a b` and ` a b `. Under a decimal list restricted to `6.0` it
+  admits `6 6`. It does not equate NaN with NaN, rejects
   hour 24 and equates `P1Y` with `P365D`.
 - .NET and xmlschema equate an untimezoned value with the timezoned value of
   the same clock (enumeration `2000-01-01Z` admits `2000-01-01` in both).
 - xmlschema does not round float literals to float precision before comparing
-  and compares NOTATION enumerations without resolving prefixes.
+  and compares NOTATION enumerations without resolving prefixes. It equates an
+  anyURI value with a string literal of the same characters: a union of a
+  one-character string and anyURI, enumerated `x`, admits ` x`, which only the
+  anyURI member validates.
 - libxml2 ignores the default namespace for an unprefixed NOTATION value, keeps
   a dateTime hour 24 distinct from the next day's midnight and does not
   normalize a zoned `time` for equality.
@@ -2363,7 +2383,9 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   `xmlns=""`.
 - Xerces-J gives the project result in every case listed.
 
-Cases: `project/datatypes/enumeration/large-group-decimal-list-value-space`,
+Cases: `project/datatypes/enumeration/derivation-chain-decimal-list`,
+`project/datatypes/enumeration/derivation-chain-string-anyuri-union`,
+`project/datatypes/enumeration/large-group-decimal-list-value-space`,
 `project/datatypes/enumeration/large-group-duration-value-space`,
 `project/datatypes/enumeration/large-group-float-zero-nan`,
 `project/datatypes/enumeration/large-group-list-literals`,
@@ -3402,3 +3424,177 @@ definition that nothing references, the built-in keeps the name, and a second
 declaration of the name is a duplicate.
 
 Cases: `project/composition/builtin-type-redeclaration/*`.
+
+## I-058 — URI composition is RFC 2396 section 5.2 with a closed list of repairs
+
+**Status:** referenced-standard exception, of the kind
+[I-020](#i-020--xml-name-characters-follow-the-fifth-edition) is for XML
+names. The
+[referenced-standard boundaries](SOURCES.md#referenced-standard-boundaries)
+pin RFC 2396 for URI references. Composing a reference with a base departs
+from the steps of
+[RFC 2396 §5.2](https://www.rfc-editor.org/rfc/rfc2396#section-5.2) in the
+five repairs listed here and in nothing else.
+
+`internal/uriref.Resolve` composes each `xml:base` value with the base in
+scope, and each `schemaLocation` with the base that results. Each repair is
+the rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986), whose
+[Appendix D.2](https://www.rfc-editor.org/rfc/rfc3986#appendix-D.2) says its
+algorithm was rewritten to "fix the following issues" of RFC 2396:
+
+1. **A reference with an empty path keeps the base path.** A reference that
+   has a query and no scheme, authority or path keeps the whole base path and
+   takes its own query: `?y` against `http://a/b/c/d;p?q` is
+   `http://a/b/c/d;p?y`. RFC 2396 step 6 merges it as a relative path, and
+   its Appendix C.1 gives `http://a/b/c/?y`. RFC 3986 §5.2.2 sets
+   `T.path = Base.path`, §5.4.1 gives `"?y" = "http://a/b/c/d;p?y"`, and D.2
+   lists: "Restored the behavior of [RFC1808] where, if the reference contains
+   an empty path and a defined query component, the target URI inherits the
+   base URI's path component." The base path is whatever follows the scheme
+   and authority, so the repair needs no hierarchy: `?new` against
+   `urn:root?old` is `urn:root?new`, and `xml:base="?y"` in a schema with
+   the local name `schemas/root.xsd` gives a custom resolver the base
+   `schemas/root.xsd?y`.
+2. **A slash joins a relative path to an authority whose path is empty.** `g`
+   against `http://a` is `http://a/g`. RFC 2396 step 6a copies nothing from
+   an empty base path, so steps 6b and 7 give `http://ag`, another authority.
+   RFC 3986 §5.2.3 returns "a string consisting of "/" concatenated with the
+   reference's path", and D.2 lists: "[RFC2396] section 5.2, step 6a, failed
+   to account for a base URI with no path."
+3. **A path without an authority does not begin with two slashes.** `y`
+   against `file:/.//x` is `file:/.//y`. RFC 2396 step 6c removes the `./`
+   and step 7 gives `file://y`, which reads `y` as an authority. The repair
+   writes `/.` before such a path. RFC 3986 §3.3: "When authority is not
+   present, the path cannot begin with two slash characters ("//")."
+4. **A relative path does not read as a scheme or an authority.** `0` against
+   `x/../a:/` is `./a:/0`, and against `.///` it is `.///0`. RFC 2396 steps
+   6c to 6f leave `a:/0`, which reads `a` as a scheme, and `//0`, which
+   reads `0` as an authority. The repair writes `./` before such a path.
+   RFC 3986 §4.2: "A path segment that contains a colon character (e.g.,
+   "this:that") cannot be used as the first segment of a relative-path
+   reference, as it would be mistaken for a scheme name. Such a segment must
+   be preceded by a dot-segment (e.g., "./this:that") to make a relative-path
+   reference." The case arises only against a base that is itself relative,
+   which RFC 2396 §5.1 does not provide for: a source name may be a relative
+   reference, and the same steps compose with it.
+5. **A reference without a path or a query names the base in scope.** An
+   `xml:base` that is empty or only a fragment leaves the base as it is, and
+   an empty `schemaLocation` names the document at that base: under
+   `xml:base="sub/types.xsd"`, `<xs:include schemaLocation=""/>` includes
+   `sub/types.xsd`. RFC 2396 step 2 calls such a reference "a reference to
+   the current document", which is the including document whatever
+   `xml:base` is in scope. RFC 3986 §5.2.2 resolves it as it does any
+   reference, to the base without its fragment; D.2 lists: "The
+   determination is now based on comparison to the base URI after
+   transforming a reference to absolute form, rather than on the format of
+   the reference itself."
+   [XML Base Second Edition §4.4](https://www.w3.org/TR/2009/REC-xmlbase-20090128/#same-document)
+   says that `xml:base=""` "does not reset the base URI to that of the
+   containing document".
+
+D.2 has no entry for repairs 3 and 4. They keep a composed reference parsing
+into the scheme and authority that steps 3 and 4 of RFC 2396 §5.2 say it
+inherits from the base, which the RFC 2396 grammar already requires: a
+`net_path` begins `//`, and a `rel_segment` holds no colon.
+
+**What is not adopted.** RFC 3986 is not the composition algorithm, and
+nothing else of it is taken:
+
+- Dot segments are removed as RFC 2396 removes them. Excess `..` segments
+  stay, so `../../../g` is `http://a/../g` where RFC 3986 gives
+  `http://a/g`, and the path of an absolute-path, network-path or
+  scheme-bearing reference is not normalised, so `/./g` is `http://a/./g`.
+  Both are the RFC 2396 Appendix C.2 results.
+- A reference that repeats the scheme of its base stays absolute: `http:g`
+  is `http:g`, the result both RFCs give a validating parser, not the
+  backwards-compatible `http://a/b/c/g`.
+- The grammar of a reference stays RFC 2396 as amended by RFC 2732
+  ([I-051](#i-051--a-bare-empty-authority-is-an-anyuri)).
+- [XML Base erratum E04](https://www.w3.org/2001/06/xmlbase-errata) is a
+  proposal of 2006, not an approved erratum. Repair 5 agrees with its
+  clarification of `xml:base=""` and `xml:base="#frag"`; its switch of the
+  reference definition to RFC 3986 and its redescription of the attribute
+  value are not adopted, and neither is XML Base Second Edition (2009), which
+  made them.
+
+**Opaque bases.** A base such as `urn:root` has no hierarchy. Repairs 1 and
+5 apply to it, since neither reads one. A reference with a non-empty relative
+path cannot be composed with it:
+[RFC 2396 §5](https://www.rfc-editor.org/rfc/rfc2396#section-5) says
+"documents can only make use of relative URI when their base URI fits within
+the `<hier_part>` syntax". A custom resolver then receives an empty base, and
+the built-in backend finds the location unavailable
+([I-053](#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
+A network-path or absolute-path reference composes by steps 4, 5 and 7, which
+read no base path: `//example.test/a` against `urn:root` is
+`urn://example.test/a`.
+
+**Why these repairs.** Walking the
+[processor tie-break](#processor-tie-break):
+
+- The specification text does not decide. Structures says nothing on how a
+  `schemaLocation` is resolved: it does not mention RFC 2396, a base URI or
+  `xml:base`.
+  [XML Base 2001 §3](https://www.w3.org/TR/2001/REC-xmlbase-20010627/#syntax)
+  reads an `xml:base` value "as a URI Reference as defined in RFC 2396", and
+  RFC 2396 §5.2 presents its steps as "an example algorithm". Applied as
+  written they give `http://ag` (repair 2) and `file://y` (repair 3), so the
+  steps are not the rule as they stand, and the text does not say which other
+  results are defects.
+- No adopted correction covers it, and no accepted W3C test-suite expectation
+  turns on it: no `schemaLocation` in the suite holds a query, and no schema
+  document of the suite carries an `xml:base`.
+- The measured processors disagree on repair 1, so Xerces-J decides it, and
+  .NET and libxml2 agree with it. Xerces-J also applies repair 2. On repair 5
+  only libxml2 has a result, as the others do not apply `xml:base` to a schema
+  document; libxml2 alone is weak evidence.
+
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+
+- **A query-only `schemaLocation`.** `main.xsd` holds
+  `<xs:include schemaLocation="?v=2"/>` and
+  `<xs:element name="root" type="T"/>`; beside it a file named
+  `main.xsd?v=2` defines `T` with the enumeration value `keeps-path`, and a
+  file named `?v=2` defines it with `drops-segment`. .NET keeps the base
+  path: it reads `main.xsd` again and reports "The global element 'root' has
+  already been declared". libxml2 keeps the base path: it loads the file named
+  `main.xsd?v=2` and accepts `<root>keeps-path</root>`. xmlschema joins a
+  location onto the directory of the including document, loads the file named
+  `?v=2` and accepts `<root>drops-segment</root>`. The Xerces-J adapter
+  reports the reference blocked, because its closure check resolves the
+  location with `java.net.URL`, which names the directory. Measured by a
+  diagnostic probe without that check, Xerces-J keeps the base path: it reads
+  `main.xsd` again under the name `main.xsd?v=2` and reports
+  sch-props-correct.2 for `root`.
+- **Xerces-J `XMLEntityManager.expandSystemId`**, the function that resolves
+  a location, by the same probe: `?y` against `http://a/b/c/d;p?q` is
+  `http://a/b/c/d;p?y`, `?y` against `http://a` is `http://a?y`, `?new`
+  against `urn:root?old` is `urn:root?new`, and `g` against `http://a` is
+  `http://a/g`. It keeps `http://a/../g` and `http://a/./g` as RFC 2396
+  Appendix C.2 gives them. It does not apply repair 3 (`file://y`), and it
+  composes a relative path with an opaque base (`child` against `urn:root`
+  is `urn:child`).
+- **`xml:base` on a schema document.** Xerces-J, .NET and xmlschema do not
+  apply it: with `xml:base="sub/"` on the `schema` element or on the
+  `include`, each resolves `schemaLocation="types.xsd"` beside the including
+  document. libxml2 applies it, keeps the base path under a query-only
+  `xml:base` (with `xml:base="?v=2"` in scope an empty `schemaLocation`
+  loads the file named `main.xsd?v=2`), and behaves as repair 5 says.
+
+The corpus holds repair 5 where its harness can:
+`project/composition/xml-base-same-document/empty-base` and
+`project/composition/xml-base-same-document/fragment-base`. The measurement
+tool rejects the xmlschema row for an empty `schemaLocation`, whose message
+spells the location `file://.`, so that half of repair 5 has no corpus case;
+`TestQueryOnlyXMLBaseKeepsTheBasePathInTheGenericIdentity` in
+`internal/schema` holds it. Repairs 1 to 4 have no corpus witness. Corpus
+sources are files, and the built-in backend represents no local path with a
+query, so a query-only location is an unavailable hint under either reading
+of repair 1; repairs 2 to 4 need a base the file backend never produces. The
+table tests of `internal/uriref` hold all five: one checks every example of
+RFC 2396 Appendix C.1 and C.2 and names the one example a repair changes.
+
+An accepted W3C test-suite expectation that pins `http://a/b/c/?y`, or a
+measurement in which Xerces-J and .NET apply `xml:base` to a schema document
+and merge a query-only value at the last slash, would return repair 1 to the
+Appendix C.1 result.

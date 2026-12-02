@@ -100,7 +100,7 @@ func validateSimpleTypeBuildOwnership(build *schemaBuild) error {
 func validateComplexTypeBuildOwnership(build *schemaBuild) error {
 	for i, typ := range build.ComplexTypes {
 		bound, ok := build.GlobalTypes[typ.Name]
-		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == complexRef(ComplexTypeID(i)), unnamed: typ.Name == noQName()}
+		ownership := typeOwnership{kind: "complex type", scope: typ.Scope, exact: ok && bound == complexRef(complexTypeID(i)), unnamed: typ.Name == noQName()}
 		if err := ownership.validate(); err != nil {
 			return err
 		}
@@ -159,16 +159,13 @@ func validateIdentityBuildOwnership(build *schemaBuild) error {
 }
 
 func validateNameTable(rt *schemaValidation) error {
-	if err := validateRuntimeNameTable(&rt.build.Names); err != nil {
+	if err := rt.build.Names.Validate(requiredRuntimeNamespaces, requiredRuntimeNames); err != nil {
 		return auditError("", err)
 	}
 	return nil
 }
 
 func validateRuntimeGlobals(rt *schemaValidation) error {
-	if rt == nil {
-		return xsderrors.InternalInvariant("runtime globals require schema", nil)
-	}
 	if err := validateGlobalAttributes(rt); err != nil {
 		return err
 	}
@@ -266,7 +263,7 @@ func validateRuntimeSimpleComponents(rt *schemaValidation) error {
 			return err
 		}
 	}
-	return rt.build.spendTypeDerivationWork(rt.build.droppedSimpleTypes.constructorUses)
+	return nil
 }
 
 func validateRuntimeDeclarationComponents(rt *schemaValidation) error {
@@ -311,7 +308,7 @@ func validateRuntimeWildcards(rt *schemaValidation) error {
 
 func validateRuntimeAttributeUseSets(rt *schemaValidation) error {
 	for i := range rt.build.AttributeUseSets {
-		if err := validateAttributeUseSetRuntime(rt, attributeUseSetID(i), rt.build.AttributeUseSets[i]); err != nil {
+		if err := validateAttributeUseSetRuntime(rt, rt.build.AttributeUseSets[i]); err != nil {
 			return err
 		}
 	}
@@ -338,7 +335,7 @@ func validateRuntimeComplexComponents(rt *schemaValidation) error {
 
 func validateRuntimeComplexTypeRecords(rt *schemaValidation) error {
 	for i := range rt.build.ComplexTypes {
-		if err := validateComplexTypeRecord(rt.build, ComplexTypeID(i), rt.build.ComplexTypes[i]); err != nil {
+		if err := validateComplexTypeRecord(rt.build, complexTypeID(i), rt.build.ComplexTypes[i]); err != nil {
 			return err
 		}
 	}
@@ -369,7 +366,7 @@ func validateMissingSimpleType(rt *schemaValidation) error {
 }
 
 func missingSimpleTypeID(rt *schemaValidation) (SimpleTypeID, error) {
-	missingName, hasMissingName := rt.build.Names.LookupQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName())
+	missingName, hasMissingName := rt.build.Names.LookupQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
 	sentinel := missingSimpleType(missingName)
 	expected := sentinel.decl
 	expected.Scope = declarationScopeNonGlobal
@@ -394,11 +391,13 @@ func missingSimpleTypeID(rt *schemaValidation) (SimpleTypeID, error) {
 // no enumeration. TypeView exposes no other facet, so the audit cannot see one.
 func completedAsIntrinsic(builder *value.Builder, id SimpleTypeID, want value.TypeSpec) bool {
 	view, ok := builder.TypeView(id)
-	if !ok || len(view.Union) != 0 || len(want.Union) != 0 || view.HasEnumeration {
+	if !ok || view.Variety == value.Union || len(want.Union) != 0 || view.HasEnumeration {
 		return false
 	}
 	if want.ListItem != value.NoType {
-		return view.Variety == value.List && view.ListItem == want.ListItem
+		uses, _ := builder.ConstructorUses(id)
+		item, isList := uses.At(0)
+		return view.Variety == value.List && isList && item == want.ListItem
 	}
 	whitespace := want.Facets.Whitespace
 	return view.Base == want.Base && (!whitespace.Present || view.Whitespace == whitespace.Mode)
@@ -419,7 +418,7 @@ func validateMissingSimpleTypeReferences(rt *schemaValidation, missingID SimpleT
 
 func validateMissingSimpleTypeComplexReferences(rt *schemaValidation, missingID SimpleTypeID) error {
 	for _, ct := range rt.build.ComplexTypes {
-		base, simpleBase := ct.Base.Simple()
+		base, simpleBase := ct.Base.simpleID()
 		if ct.TextType == missingID || (simpleBase && base == missingID) {
 			return xsderrors.InternalInvariant("missing simple type sentinel has invalid complex type reference", nil)
 		}
@@ -429,7 +428,7 @@ func validateMissingSimpleTypeComplexReferences(rt *schemaValidation, missingID 
 
 func validateMissingSimpleTypeGlobals(rt *schemaValidation, missingID SimpleTypeID) error {
 	for _, typ := range rt.build.GlobalTypes {
-		if simple, ok := typ.Simple(); ok && simple == missingID {
+		if simple, ok := typ.simpleID(); ok && simple == missingID {
 			return xsderrors.InternalInvariant("missing simple type sentinel is globally registered", nil)
 		}
 	}
@@ -526,7 +525,7 @@ func validateBuiltinAnyType(rt *schemaValidation) error {
 		return xsderrors.InternalInvariant("builtin anyType name is missing", nil)
 	}
 	typ, ok := rt.build.GlobalTypes[q]
-	id, isComplex := typ.Complex()
+	id, isComplex := typ.complexID()
 	if !ok || !isComplex || id != anyType {
 		return xsderrors.InternalInvariant("builtin anyType handle does not match global type", nil)
 	}
@@ -571,9 +570,6 @@ func validateElementDeclShape(rt *schemaValidation, decl elementDecl) error {
 	}); err != nil {
 		return auditError("", err)
 	}
-	if simple, ok := decl.Type.Simple(); ok {
-		return validateNotationTypeUse(rt.build, simple)
-	}
 	return nil
 }
 
@@ -581,9 +577,6 @@ func validateElementDeclValueConstraints(rt *schemaValidation, decl elementDecl)
 	defaultType, err := auditElementValueConstraintType(rt, decl)
 	if err != nil {
 		return err
-	}
-	if err := validateValueConstraintIdentity(rt.build, defaultType, decl.ValueConstraint, valueConstraintOwnerElementDeclaration); err != nil {
-		return auditError("", err)
 	}
 	return validateValueConstraintRuntime(rt, decl.ValueConstraint, defaultType, valueConstraintOwnerElementDeclaration)
 }
@@ -594,12 +587,6 @@ func validateAttributeDecl(rt *schemaValidation, decl attributeDecl) error {
 	}); err != nil {
 		return auditError("", err)
 	}
-	if err := checkNotationTypeUse(rt.build, decl.Type); err != nil {
-		return auditError("", err)
-	}
-	if err := validateValueConstraintIdentity(rt.build, decl.Type, decl.ValueConstraint, valueConstraintOwnerAttributeDeclaration); err != nil {
-		return auditError("", err)
-	}
 	return validateValueConstraintRuntime(rt, decl.ValueConstraint, decl.Type, valueConstraintOwnerAttributeDeclaration)
 }
 
@@ -607,16 +594,13 @@ func validateSimpleType(rt *schemaValidation, id SimpleTypeID, st simpleType) er
 	if !validSimpleFinalMask(st.Final) {
 		return xsderrors.InternalInvariant("simple type final mask contains invalid derivation", nil)
 	}
-	if rt.build.valueBuilder == nil {
-		return xsderrors.InternalInvariant("simple type has no value builder", nil)
-	}
 	if _, ok := rt.build.valueBuilder.InputRequirements(id); !ok {
 		return xsderrors.InternalInvariant("simple type has no admitted value definition", nil)
 	}
-	return validateNotationConstructorUses(rt.build, id)
+	return nil
 }
 
-func validateComplexTypeRecord(build *schemaBuild, id ComplexTypeID, ct complexTypeMetadata) error {
+func validateComplexTypeRecord(build *schemaBuild, id complexTypeID, ct complexTypeMetadata) error {
 	if err := validateComplexTypeRuntime(id, ct, build.Models, complexTypeRefLimits{
 		SimpleTypeCount:      len(build.SimpleTypes),
 		ComplexTypeCount:     len(build.ComplexTypes),
@@ -625,23 +609,17 @@ func validateComplexTypeRecord(build *schemaBuild, id ComplexTypeID, ct complexT
 	}); err != nil {
 		return auditError("", err)
 	}
-	if ct.TextType != NoSimpleType {
-		return validateNotationTypeUse(build, ct.TextType)
-	}
 	return nil
 }
 
-func validateAttributeUseSetRuntime(rt *schemaValidation, _ attributeUseSetID, set attributeUseSet) error {
+func validateAttributeUseSetRuntime(rt *schemaValidation, set attributeUseSet) error {
 	if set.Wildcard != NoWildcard && !validWildcardID(set.Wildcard, len(rt.build.Wildcards)) {
 		return xsderrors.InternalInvariant("attribute use set references invalid wildcard", nil)
 	}
-	if err := validateAttributeUseSetRecord(&rt.build.Names, rt.build, set); err != nil {
+	if err := validateAttributeUseSetRecord(&rt.build.Names, len(rt.build.SimpleTypes), set); err != nil {
 		return auditError("", err)
 	}
 	for _, use := range set.Uses {
-		if err := checkNotationTypeUse(rt.build, use.Type); err != nil {
-			return auditError("", err)
-		}
 		if err := validateValueConstraintRuntime(rt, use.ValueConstraint, use.Type, valueConstraintOwnerAttributeUse); err != nil {
 			return err
 		}
@@ -678,13 +656,4 @@ func validateValueConstraintRuntime(rt *schemaValidation, vc *valueConstraint, e
 		return auditError(label, err)
 	}
 	return nil
-}
-
-// ValueConstraintComplexType returns compiler-owned value-constraint metadata.
-func (rt *schemaBuild) ValueConstraintComplexType(id ComplexTypeID) (valueConstraintComplexType, bool) {
-	ct, ok := complexTypeByID(rt.ComplexTypes, id)
-	if !ok {
-		return valueConstraintComplexType{}, false
-	}
-	return newValueConstraintComplexTypeForComplexType(*ct), true
 }

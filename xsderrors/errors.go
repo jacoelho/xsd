@@ -1,11 +1,11 @@
 // Package xsderrors defines structured XSD diagnostics.
 //
-// A nil error, a nil [*Error], a nil [*Errors], and an [Errors] with no
-// children all mean "no diagnostic". Every function in this package treats them
-// alike: [NewErrors] drops them, [Flatten] omits them, [WithLocation] returns
-// nil for them, constructors discard them as causes, and the classifiers report
-// false. Errors from other packages, including wrappers, keep their identity and
-// cause chain; they are never unwrapped or replaced.
+// A nil error, a nil [*Error], and an [*Errors] that is nil or has no children
+// all mean "no diagnostic". Every function in this package treats them alike:
+// [NewErrors] drops them, [Flatten] omits them, [WithLocation] returns nil for
+// them, constructors discard them as causes, and the classifiers report false.
+// Errors from other packages, including wrappers, keep their identity and cause
+// chain; they are never unwrapped or replaced.
 //
 // Every constructor takes a message and a cause, and the diagnostic it returns
 // unwraps to that cause, so [errors.Is] and [errors.As] reach it. A code that
@@ -33,12 +33,10 @@ type Category string
 
 // Error categories.
 const (
-	CategorySchemaParse   Category = "schema_parse"
-	CategorySchemaCompile Category = "schema_compile"
-	CategoryUnsupported   Category = "unsupported"
-	CategoryValidation    Category = "validation"
-	CategoryFormat        Category = "format"
-	CategoryInternal      Category = "internal"
+	CategorySchema      Category = "schema"
+	CategoryUnsupported Category = "unsupported"
+	CategoryValidation  Category = "validation"
+	CategoryInternal    Category = "internal"
 )
 
 // Code is a stable machine-readable error code.
@@ -67,7 +65,6 @@ const (
 	// wherever the element appears outside xs:appinfo and xs:documentation,
 	// whatever its placement, attributes or content.
 	CodeUnsupportedRedefine Code = "unsupported.xs_redefine"
-	CodeUnsupportedRegex    Code = "unsupported.regex"
 	// CodeUnsupportedXMLVersion reports an XML declaration whose well-formed
 	// version is not "1.0". A malformed version is an XML well-formedness error.
 	CodeUnsupportedXMLVersion Code = "unsupported.xml_version"
@@ -102,29 +99,27 @@ const (
 	// read. It is inconclusive, never a validity result.
 	CodeValidationSession Code = "validation.session"
 	CodeValidationLimit   Code = "validation.limit"
-	CodeFormatXML         Code = "format.xml"
-	CodeFormatOption      Code = "format.option"
-	CodeFormatLimit       Code = "format.limit"
 	CodeInternalInvariant Code = "internal.invariant"
 )
 
-// Error is an immutable structured diagnostic returned by compile, validation,
-// and formatting operations.
+// Error is an immutable structured diagnostic returned by compile and
+// validation operations.
 //
 // Rejected: compatibility fields, aliases, and parallel constructors, because
 // they would preserve two representations and two location paths for the
 // same fact.
 type Error struct {
-	cause    error
-	category Category
-	code     Code
-	path     string
-	message  string
-	line     int
-	column   int
+	cause   error
+	code    Code
+	path    string
+	message string
+	line    int
+	column  int
 }
 
 // Errors is an immutable aggregate returned for multiple recoverable errors.
+// The error is a [*Errors], so an aggregate compares and hashes by identity
+// like a single diagnostic.
 //
 //nolint:errname // Errors is the established public aggregate name.
 type Errors struct {
@@ -136,7 +131,7 @@ func (e *Error) Category() Category {
 	if e == nil {
 		return ""
 	}
-	return e.category
+	return catalogEntry(e.code).category
 }
 
 // Code returns the stable machine-readable diagnostic code.
@@ -197,11 +192,7 @@ func (e *Error) Error() string {
 		return nilErrorString
 	}
 	var b strings.Builder
-	if e.code != "" {
-		b.WriteString(string(e.code))
-	} else {
-		b.WriteString(string(e.category))
-	}
+	b.WriteString(string(e.code))
 	if e.line > 0 {
 		fmt.Fprintf(&b, " at %d:%d", e.line, e.column)
 	}
@@ -227,8 +218,8 @@ func (e *Error) Unwrap() error {
 	return e.cause
 }
 
-func (e Errors) Error() string {
-	switch len(e.children) {
+func (e *Errors) Error() string {
+	switch e.Len() {
 	case 0:
 		return nilErrorString
 	case 1:
@@ -239,40 +230,53 @@ func (e Errors) Error() string {
 }
 
 // Unwrap returns an owned copy so callers cannot mutate the aggregate.
-func (e Errors) Unwrap() []error {
+func (e *Errors) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
 	return slices.Clone(e.children)
 }
 
 // Len returns the number of diagnostics in the aggregate.
-func (e Errors) Len() int {
+func (e *Errors) Len() int {
+	if e == nil {
+		return 0
+	}
 	return len(e.children)
 }
 
 // At returns diagnostic index, or nil when index is out of range.
-func (e Errors) At(index int) error {
-	if index < 0 || index >= len(e.children) {
+func (e *Errors) At(index int) error {
+	if index < 0 || index >= e.Len() {
 		return nil
 	}
 	return e.children[index]
 }
 
-// NewErrors returns nil, the sole non-nil error, or an immutable aggregate.
+// NewErrors returns nil, the sole non-nil error, or an immutable [*Errors]
+// aggregate.
 func NewErrors(children ...error) error {
-	owned := make([]error, 0, len(children))
+	count := 0
+	var sole error
 	for _, child := range children {
-		if isNilDiagnostic(child) {
-			continue
+		if !isNilDiagnostic(child) {
+			count++
+			sole = child
 		}
-		owned = append(owned, child)
 	}
-	switch len(owned) {
+	switch count {
 	case 0:
 		return nil
 	case 1:
-		return owned[0]
-	default:
-		return Errors{children: owned}
+		return sole
 	}
+	owned := make([]error, 0, count)
+	for _, child := range children {
+		if !isNilDiagnostic(child) {
+			owned = append(owned, child)
+		}
+	}
+	return &Errors{children: owned}
 }
 
 // Flatten returns an owned top-level diagnostic list for presentation. It
@@ -314,19 +318,11 @@ func assessConclusiveValidation(err error) validationAssessment {
 	}
 	switch direct := err.(type) { //nolint:errorlint // Classification depends on canonical public shapes.
 	case *Error:
-		if direct == nil {
-			return validationAbsent
-		}
 		if !isConclusiveValidationDiagnostic(direct) || !conclusiveDiagnosticCause(direct.cause) {
 			return validationInconclusive
 		}
 		return validationConclusive
-	case Errors:
-		return assessConclusiveValidationAggregate(direct.children)
 	case *Errors:
-		if direct == nil {
-			return validationAbsent
-		}
 		return assessConclusiveValidationAggregate(direct.children)
 	case interface{ Unwrap() []error }:
 		return assessConclusiveValidationAggregate(direct.Unwrap())
@@ -370,12 +366,7 @@ func conclusiveDiagnosticCause(cause error) bool {
 	switch direct := cause.(type) { //nolint:errorlint // Cause policy distinguishes aggregate and canonical diagnostics.
 	case *Error:
 		return assessConclusiveValidation(direct) == validationConclusive
-	case Errors:
-		return conclusiveDiagnosticAggregateCause(direct.children)
 	case *Errors:
-		if direct == nil {
-			return true
-		}
 		return conclusiveDiagnosticAggregateCause(direct.children)
 	case interface{ Unwrap() []error }:
 		return conclusiveDiagnosticAggregateCause(direct.Unwrap())
@@ -430,8 +421,6 @@ func appendFlattened(dst []error, err error) ([]error, bool) {
 	switch direct := err.(type) { //nolint:errorlint // Projection policy depends on direct public shapes.
 	case *Error:
 		return append(dst, direct), false
-	case Errors:
-		return appendFlattenedChildren(dst, direct.children), true
 	case *Errors:
 		return appendFlattenedChildren(dst, direct.children), true
 	case interface{ Unwrap() []error }:
@@ -468,9 +457,6 @@ func isNilDiagnostic(err error) bool {
 	if diagnostic, ok := err.(*Error); ok { //nolint:errorlint // Typed nil is a direct public value case.
 		return diagnostic == nil
 	}
-	if aggregate, ok := err.(Errors); ok { //nolint:errorlint // The zero aggregate represents no errors.
-		return len(aggregate.children) == 0
-	}
 	if aggregate, ok := err.(*Errors); ok { //nolint:errorlint // Typed nil and zero aggregates are absent diagnostics.
 		return aggregate == nil || len(aggregate.children) == 0
 	}
@@ -478,31 +464,28 @@ func isNilDiagnostic(err error) bool {
 }
 
 // IsUnsupported reports whether err represents an unsupported feature: whether
-// a [CategoryUnsupported] diagnostic is reachable through wrappers, aggregates
-// and diagnostic causes. The cause of an internal invariant is not searched,
-// because the invariant reports a defect of this module.
+// a diagnostic whose own category is [CategoryUnsupported] is reachable through
+// aggregates, joined errors and wrappers of other packages. The cause of a
+// diagnostic is never searched, because a cause explains its diagnostic and
+// does not reclassify it: a read failure whose reader returned an unsupported
+// diagnostic stays a read failure.
 func IsUnsupported(err error) bool {
 	if isNilDiagnostic(err) {
 		return false
 	}
 	switch x := any(err).(type) {
 	case *Error:
-		return isUnsupportedDiagnostic(x)
-	case Errors:
-		return slices.ContainsFunc(x.children, IsUnsupported)
+		return x.Category() == CategoryUnsupported
 	case *Errors:
 		return slices.ContainsFunc(x.children, IsUnsupported)
 	}
-	if x, ok := asDiagnostic(err); ok && isUnsupportedDiagnostic(x) {
+	if x, ok := asDiagnostic(err); ok && x.Category() == CategoryUnsupported {
 		return true
 	}
 	return isUnsupportedWrapper(err)
 }
 
 func asDiagnostic(err error) (*Error, bool) {
-	if isNilDiagnostic(err) {
-		return nil, false
-	}
 	if as, ok := err.(interface{ As(target any) bool }); ok {
 		var diagnostic *Error
 		if as.As(&diagnostic) {
@@ -510,13 +493,6 @@ func asDiagnostic(err error) (*Error, bool) {
 		}
 	}
 	return nil, false
-}
-
-func isUnsupportedDiagnostic(err *Error) bool {
-	if err == nil || err.category == CategoryInternal {
-		return false
-	}
-	return err.category == CategoryUnsupported || IsUnsupported(err.cause)
 }
 
 func isUnsupportedWrapper(err error) bool {
@@ -530,60 +506,28 @@ func isUnsupportedWrapper(err error) bool {
 }
 
 // ValidCategoryCode reports whether code belongs to category in the public
-// diagnostic catalog. CodeSchemaRead, CodeSchemaRoot and CodeSchemaLimit
-// belong to both schema categories; every other code belongs to exactly one
-// category.
+// diagnostic catalog. Every code belongs to exactly one category.
 func ValidCategoryCode(category Category, code Code) bool {
-	member := categoryMember(category)
-	return member != 0 && catalogEntry(code).categories&member != 0
+	return category != "" && catalogEntry(code).category == category
 }
 
-type categorySet uint8
-
-const (
-	schemaParseMember categorySet = 1 << iota
-	schemaCompileMember
-	unsupportedMember
-	validationMember
-	formatMember
-	internalMember
-)
-
-func categoryMember(category Category) categorySet {
-	switch category {
-	case CategorySchemaParse:
-		return schemaParseMember
-	case CategorySchemaCompile:
-		return schemaCompileMember
-	case CategoryUnsupported:
-		return unsupportedMember
-	case CategoryValidation:
-		return validationMember
-	case CategoryFormat:
-		return formatMember
-	case CategoryInternal:
-		return internalMember
-	}
-	return 0
-}
-
-// codeEntry is the catalog row of one code: the categories it belongs to and
-// whether it is semantic evidence of document invalidity.
+// codeEntry is the catalog row of one code: its category and whether it is
+// semantic evidence of document invalidity.
 type codeEntry struct {
-	categories categorySet
+	category   Category
 	conclusive bool
 }
 
 // catalogEntry is the only list of codes besides their declarations, so a
-// code cannot be added without its categories and disposition. An unknown
-// code belongs to no category.
+// code cannot be added without its category and disposition. An unknown code
+// belongs to no category.
 func catalogEntry(code Code) codeEntry {
 	switch code {
-	case CodeSchemaRead, CodeSchemaRoot, CodeSchemaLimit:
-		return codeEntry{categories: schemaParseMember | schemaCompileMember}
-	case CodeSchemaXML:
-		return codeEntry{categories: schemaParseMember}
-	case CodeSchemaDuplicate,
+	case CodeSchemaRead,
+		CodeSchemaRoot,
+		CodeSchemaLimit,
+		CodeSchemaXML,
+		CodeSchemaDuplicate,
 		CodeSchemaReference,
 		CodeSchemaFacet,
 		CodeSchemaOccurrence,
@@ -591,16 +535,15 @@ func catalogEntry(code Code) codeEntry {
 		CodeSchemaNoSources,
 		CodeSchemaInvalidAttribute,
 		CodeSchemaIdentity:
-		return codeEntry{categories: schemaCompileMember}
+		return codeEntry{category: CategorySchema}
 	case CodeUnsupportedDTD,
 		CodeUnsupportedExternal,
 		CodeUnsupportedEntity,
 		CodeUnsupportedNonUTF8,
 		CodeUnsupportedRedefine,
-		CodeUnsupportedRegex,
 		CodeUnsupportedXMLVersion,
 		CodeUnsupportedXSD11:
-		return codeEntry{categories: unsupportedMember}
+		return codeEntry{category: CategoryUnsupported}
 	case CodeValidationRoot,
 		CodeValidationElement,
 		CodeValidationAttribute,
@@ -610,17 +553,15 @@ func catalogEntry(code Code) codeEntry {
 		CodeValidationContent,
 		CodeValidationNil,
 		CodeValidationIdentity:
-		return codeEntry{categories: validationMember, conclusive: true}
+		return codeEntry{category: CategoryValidation, conclusive: true}
 	case CodeValidationXML,
 		CodeValidationRead,
 		CodeValidationOption,
 		CodeValidationSession,
 		CodeValidationLimit:
-		return codeEntry{categories: validationMember}
-	case CodeFormatXML, CodeFormatOption, CodeFormatLimit:
-		return codeEntry{categories: formatMember}
+		return codeEntry{category: CategoryValidation}
 	case CodeInternalInvariant:
-		return codeEntry{categories: internalMember}
+		return codeEntry{category: CategoryInternal}
 	}
 	return codeEntry{}
 }
@@ -634,19 +575,15 @@ func newDiagnostic(category Category, code Code, msg string, cause error) error 
 		if msg != "" {
 			mismatch += ": " + msg
 		}
-		return &Error{cause: cause, category: CategoryInternal, code: CodeInternalInvariant, message: mismatch}
+		return &Error{cause: cause, code: CodeInternalInvariant, message: mismatch}
 	}
-	return &Error{cause: cause, category: category, code: code, message: msg}
+	return &Error{cause: cause, code: code, message: msg}
 }
 
-// SchemaParse returns a schema parsing diagnostic.
-func SchemaParse(code Code, msg string, cause error) error {
-	return newDiagnostic(CategorySchemaParse, code, msg, cause)
-}
-
-// SchemaCompile returns a schema compilation diagnostic.
-func SchemaCompile(code Code, msg string, cause error) error {
-	return newDiagnostic(CategorySchemaCompile, code, msg, cause)
+// Schema returns a diagnostic for a schema that cannot be read, parsed or
+// compiled.
+func Schema(code Code, msg string, cause error) error {
+	return newDiagnostic(CategorySchema, code, msg, cause)
 }
 
 // WithLocation attaches missing source location fields to a direct diagnostic.
@@ -685,11 +622,6 @@ func Unsupported(code Code, msg string, cause error) error {
 // Validation returns a document validation diagnostic.
 func Validation(code Code, msg string, cause error) error {
 	return newDiagnostic(CategoryValidation, code, msg, cause)
-}
-
-// Format returns an XML formatting diagnostic.
-func Format(code Code, msg string, cause error) error {
-	return newDiagnostic(CategoryFormat, code, msg, cause)
 }
 
 // InternalInvariant returns an internal invariant diagnostic, which reports a

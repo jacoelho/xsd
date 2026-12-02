@@ -5,10 +5,10 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 )
 
-const referenceAnyType ComplexTypeID = 0
+const referenceAnyType complexTypeID = 0
 
 var referenceDerivationKinds = map[DerivationMask]derivationKind{
 	0:                     derivationKindNone,
@@ -27,7 +27,7 @@ type referenceTypeGraph struct {
 }
 
 type referenceSimpleType struct {
-	variety   valuepkg.Variety
+	variety   value.Variety
 	base      SimpleTypeID
 	members   []SimpleTypeID
 	listItem  SimpleTypeID
@@ -43,7 +43,7 @@ type referenceComplexType struct {
 
 func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 	g := referenceTypeGraph{
-		simple:  []referenceSimpleType{{variety: valuepkg.Atomic, base: NoSimpleType}},
+		simple:  []referenceSimpleType{{variety: value.Atomic, base: NoSimpleType}},
 		complex: []referenceComplexType{{}},
 		types:   []TypeID{simpleRef(0), complexRef(referenceAnyType)},
 	}
@@ -56,22 +56,22 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 			for k := range members {
 				members[k] = SimpleTypeID(rng.Uint32N(i))
 			}
-			g.simple = append(g.simple, referenceSimpleType{variety: valuepkg.Union, base: 0, members: members, hasFacets: rng.IntN(4) == 0, declares: false})
+			g.simple = append(g.simple, referenceSimpleType{variety: value.Union, base: 0, members: members, hasFacets: rng.IntN(4) == 0, declares: false})
 		case 1:
 			item := j
-			if g.simple[item].variety == valuepkg.List {
+			if g.simple[item].variety == value.List {
 				item = 0
 			}
-			g.simple = append(g.simple, referenceSimpleType{variety: valuepkg.List, base: 0, listItem: item})
+			g.simple = append(g.simple, referenceSimpleType{variety: value.List, base: 0, listItem: item})
 		default:
 			parent := g.simple[j]
-			declares := parent.variety == valuepkg.Union && !parent.hasFacets && rng.IntN(2) == 0
+			declares := parent.variety == value.Union && !parent.hasFacets && rng.IntN(2) == 0
 			g.simple = append(g.simple, referenceSimpleType{
 				variety:   parent.variety,
 				base:      j,
 				members:   parent.members,
 				listItem:  parent.listItem,
-				hasFacets: parent.variety == valuepkg.Union && (parent.hasFacets || declares),
+				hasFacets: parent.variety == value.Union && (parent.hasFacets || declares),
 				declares:  declares,
 			})
 		}
@@ -84,11 +84,11 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 			typ.base = simpleRef(SimpleTypeID(rng.Uint32N(simpleCount)))
 			typ.method = DerivationExtension
 		} else {
-			typ.base = complexRef(ComplexTypeID(rng.Uint32N(i)))
+			typ.base = complexRef(complexTypeID(rng.Uint32N(i)))
 			typ.method = []DerivationMask{DerivationExtension, DerivationRestriction}[rng.IntN(2)]
 		}
 		g.complex = append(g.complex, typ)
-		g.types = append(g.types, complexRef(ComplexTypeID(i)))
+		g.types = append(g.types, complexRef(complexTypeID(i)))
 	}
 	return g
 }
@@ -97,32 +97,32 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 // type 0 is xs:anySimpleType and the others follow the builtin types.
 func realSimple(id SimpleTypeID) SimpleTypeID {
 	if id == 0 {
-		return valuepkg.AnySimpleTypeID
+		return value.AnySimpleTypeID
 	}
-	return valuepkg.BuiltinTypeCount + id - 1
+	return value.BuiltinTypeCount + id - 1
 }
 
 func realType(t TypeID) TypeID {
-	if id, ok := t.Simple(); ok {
+	if id, ok := t.simpleID(); ok {
 		return simpleRef(realSimple(id))
 	}
 	return t
 }
 
-func (referenceTypeGraph) spec(typ referenceSimpleType) valuepkg.TypeSpec {
-	spec := valuepkg.TypeSpec{Base: valuepkg.NoType, ListItem: valuepkg.NoType}
+func (referenceTypeGraph) spec(typ referenceSimpleType) value.TypeSpec {
+	spec := value.TypeSpec{Base: value.NoType, ListItem: value.NoType}
 	switch {
-	case typ.base != 0 || typ.variety == valuepkg.Atomic:
+	case typ.base != 0 || typ.variety == value.Atomic:
 		spec.Base = realSimple(typ.base)
-	case typ.variety == valuepkg.List:
+	case typ.variety == value.List:
 		spec.ListItem = realSimple(typ.listItem)
-	case typ.variety == valuepkg.Union:
+	case typ.variety == value.Union:
 		for _, member := range typ.members {
 			spec.Union = append(spec.Union, realSimple(member))
 		}
 	}
-	if typ.declares || (typ.variety == valuepkg.Union && typ.hasFacets && typ.base == 0) {
-		spec.Facets.Enumeration = []valuepkg.LiteralSpec{{Lexical: "x", Type: valuepkg.NoType}}
+	if typ.declares || (typ.variety == value.Union && typ.hasFacets && typ.base == 0) {
+		spec.Facets = fixtureFacetStep()
 	}
 	return spec
 }
@@ -132,9 +132,9 @@ func (referenceTypeGraph) spec(typ referenceSimpleType) valuepkg.TypeSpec {
 // builder IDs.
 func (g referenceTypeGraph) build(t *testing.T) *schemaBuild {
 	t.Helper()
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	b := &schemaBuild{AnyType: referenceAnyType, valueBuilder: builder}
-	b.SimpleTypes = make([]simpleType, valuepkg.BuiltinTypeCount)
+	b.SimpleTypes = make([]simpleType, value.BuiltinTypeCount)
 	for i, typ := range g.simple {
 		if i == 0 {
 			continue
@@ -168,7 +168,7 @@ func (g referenceTypeGraph) simpleDerives(derived, base SimpleTypeID) bool {
 		}
 	}
 	b := g.simple[base]
-	if b.variety != valuepkg.Union || b.hasFacets {
+	if b.variety != value.Union || b.hasFacets {
 		return false
 	}
 	for _, m := range b.members {
@@ -184,22 +184,22 @@ func (g referenceTypeGraph) simpleDerives(derived, base SimpleTypeID) bool {
 // one's step to its base, and the simple type the walk ends in, or
 // NoSimpleType when it ends at anyType.
 type referenceChain struct {
-	types   []ComplexTypeID
+	types   []complexTypeID
 	methods []DerivationMask
 	core    SimpleTypeID
 }
 
-func (g referenceTypeGraph) complexChain(derived ComplexTypeID) referenceChain {
+func (g referenceTypeGraph) complexChain(derived complexTypeID) referenceChain {
 	chain := referenceChain{core: NoSimpleType}
 	for cur := derived; ; {
 		chain.types = append(chain.types, cur)
 		typ := g.complex[cur]
 		chain.methods = append(chain.methods, typ.method)
-		if next, ok := typ.base.Complex(); ok {
+		if next, ok := typ.base.complexID(); ok {
 			cur = next
 			continue
 		}
-		if core, ok := typ.base.Simple(); ok {
+		if core, ok := typ.base.simpleID(); ok {
 			chain.core = core
 		}
 		return chain
@@ -210,8 +210,8 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 	if derived == base {
 		return 0, true
 	}
-	if d, ok := derived.Simple(); ok {
-		if b, ok := base.Simple(); ok && g.simpleDerives(d, b) {
+	if d, ok := derived.simpleID(); ok {
+		if b, ok := base.simpleID(); ok && g.simpleDerives(d, b) {
 			return DerivationRestriction, true
 		}
 		if base == complexRef(referenceAnyType) {
@@ -219,7 +219,7 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 		}
 		return 0, false
 	}
-	d, _ := derived.Complex()
+	d, _ := derived.complexID()
 	chain := g.complexChain(d)
 	var steps DerivationMask
 	for i, cur := range chain.types {
@@ -234,7 +234,7 @@ func (g referenceTypeGraph) derivation(derived, base TypeID) (DerivationMask, bo
 	if base == complexRef(referenceAnyType) {
 		return steps | DerivationRestriction, true
 	}
-	b, ok := base.Simple()
+	b, ok := base.simpleID()
 	if !ok || !g.simpleDerives(chain.core, b) {
 		return 0, false
 	}
@@ -252,10 +252,10 @@ func (g referenceTypeGraph) substitutionBlocks(derived, base TypeID) DerivationM
 		return 0
 	}
 	var blocks DerivationMask
-	if b, ok := base.Complex(); ok {
+	if b, ok := base.complexID(); ok {
 		blocks = g.complex[b].block
 	}
-	d, ok := derived.Complex()
+	d, ok := derived.complexID()
 	if !ok {
 		return blocks
 	}
@@ -312,7 +312,7 @@ func TestTypeDerivationAgreesWithReferenceWalkOnGeneratedGraphs(t *testing.T) {
 func TestMissingSimpleTypeDerivesFromNothingButAnyType(t *testing.T) {
 	t.Parallel()
 
-	builder := valuepkg.NewBuilder(valuepkg.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +329,7 @@ func TestMissingSimpleTypeDerivesFromNothingButAnyType(t *testing.T) {
 	}
 	var scratch TypeDerivationScratch
 	missing := simpleRef(id)
-	for _, base := range []TypeID{simpleRef(valuepkg.BuiltinType(valuepkg.PrimitiveString)), simpleRef(valuepkg.AnySimpleTypeID)} {
+	for _, base := range []TypeID{simpleRef(value.BuiltinType(value.PrimitiveString)), simpleRef(value.AnySimpleTypeID)} {
 		if mask, ok := read.derivation(missing, base, &scratch); ok {
 			t.Errorf("missing type derives from %v with mask %02b", base, mask)
 		}

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -124,13 +124,13 @@ func automatonConstructionCases() []automatonConstructionCase {
 		{name: "wide-group-fan-out-11", schema: wideGroupFanOutSchema(256, 11), stepLimitErr: true, maxMiB: 32},
 		{name: "wide-group-fan-out-12", schema: wideGroupFanOutSchema(256, 12), stepLimitErr: true, maxMiB: 32},
 		{name: "counted-optional-sequence", schema: optionalSequenceSchema("", 1060, "2"), stepLimitErr: true, maxMiB: 32},
-		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2060, "1"), stepLimitErr: true, maxMiB: 32},
+		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2400, "1"), stepLimitErr: true, maxMiB: 32},
 		{name: "repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 1720, "unbounded"), stepLimitErr: true, maxMiB: 48},
 	}
 }
 
-func (tt automatonConstructionCase) compile() (*xsdSchema.Schema, error) {
-	return compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("automaton.xsd", []byte(tt.schema))})
+func (tt automatonConstructionCase) compile() (*schema.Schema, error) {
+	return schema.Compile(schema.Options{}, []source.Source{source.Bytes("automaton.xsd", []byte(tt.schema))})
 }
 
 func (tt automatonConstructionCase) check(tb testing.TB, err error) {
@@ -190,7 +190,7 @@ func BenchmarkCompileContentModelAutomata(b *testing.B) {
 func TestContentModelAutomatonConstructionPeakHeapIsBounded(t *testing.T) {
 	const bytesPerStep = 3
 	const sampledFloor = 8 << 20
-	limits, err := xsdSchema.NormalizeOptions(xsdSchema.Options{})
+	limits, err := schema.NormalizeOptions(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

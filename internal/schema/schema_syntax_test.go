@@ -117,28 +117,28 @@ func TestCheckTopLevelSchemaChild(t *testing.T) {
 		{name: "simple type named", body: `  <xs:simpleType name="T"><xs:restriction base="xs:string"/></xs:simpleType>`},
 		{name: "complex type named", body: `  <xs:complexType name="T"/>`},
 		{name: "attributeGroup named", body: `  <xs:attributeGroup name="Attrs"/>`},
-		{name: "unknown child", body: `  <xs:selector xpath="."/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "identity constraint must be inside element", wantLine: 2, wantCol: 3},
-		{name: "invalid child", body: `  <xs:foo/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "invalid top-level schema child \"foo\"", wantLine: 2, wantCol: 3},
-		{name: "simple type missing name", body: `  <xs:simpleType/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaReference, wantMsg: "top-level \"simpleType\" missing name", wantLine: 2, wantCol: 3},
-		{name: "attributeGroup ref", body: `  <xs:attributeGroup name="Attrs" ref="Other"/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"attributeGroup\" cannot have \"ref\"", wantLine: 2, wantCol: 3},
-		{name: "group minOccurs", body: `  <xs:group name="Group" minOccurs=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"group\" cannot have \"minOccurs\"", wantLine: 2, wantCol: 3},
-		{name: "attribute form", body: `  <xs:attribute name="Attr" form=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"attribute\" cannot have \"form\"", wantLine: 2, wantCol: 3},
-		{name: "element ref", body: `  <xs:element name="Root" ref="Other"/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"element\" cannot have \"ref\"", wantLine: 2, wantCol: 3},
-		{name: "group: first forbidden attribute in document order wins over missing name", body: `  <xs:group maxOccurs="" minOccurs="" ref=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"group\" cannot have \"maxOccurs\"", wantLine: 2, wantCol: 3},
-		{name: "attribute: first forbidden attribute in document order wins over missing name", body: `  <xs:attribute use="" form="" ref=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"attribute\" cannot have \"use\"", wantLine: 2, wantCol: 3},
-		{name: "element: first forbidden attribute in document order wins over missing name", body: `  <xs:element maxOccurs="" minOccurs="" form="" ref=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"element\" cannot have \"maxOccurs\"", wantLine: 2, wantCol: 3},
-		{name: "forbidden attr wins before later empty name", body: `  <xs:element ref="" name=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"element\" cannot have \"ref\"", wantLine: 2, wantCol: 3},
-		{name: "forbidden attr wins before later whitespace name", body: `  <xs:group minOccurs="" name=" "/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"group\" cannot have \"minOccurs\"", wantLine: 2, wantCol: 3},
-		{name: "empty name wins before later forbidden attr", body: `  <xs:element name="" ref=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "schema component name must be NCName", wantLine: 2, wantCol: 3},
-		{name: "unknown attr wins before later invalid name", body: `  <xs:element foo="x" name="1"/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "\"element\" cannot have attribute \"foo\"", wantLine: 2, wantCol: 3},
-		{name: "invalid xml:base wins before later unknown attr", body: `  <xs:element xml:base="%zz" foo="x" name="e"/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaReference, wantMsg: "invalid xml:base: invalid anyURI", wantLine: 2, wantCol: 3},
-		{name: "unknown attr wins before later schema namespace attr", body: `  <xs:element foo="x" xs:bar="" name="e"/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "\"element\" cannot have attribute \"foo\"", wantLine: 2, wantCol: 3},
-		{name: "reference attr wins before invalid name syntax", body: "  <xs:element name=\"x\"/>\n  <xs:complexType name=\"C\"><xs:sequence>\n    <xs:element ref=\"x\" name=\"a:b\"/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "element ref cannot have attribute \"name\"", wantLine: 4, wantCol: 5},
-		{name: "local definition name wins before its syntax", body: "  <xs:element name=\"x\">\n    <xs:complexType name=\"1\"/>\n  </xs:element>", wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "local complexType cannot have name", wantLine: 3, wantCol: 5},
-		{name: "earlier parent text wins before child attr", body: "  <xs:complexType name=\"C\"><xs:sequence>text\n    <xs:element name=\"a\" foo=\"1\"/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "xs:\"sequence\" cannot contain text", wantLine: 2, wantCol: 41},
-		{name: "earlier parent text wins before foreign child", body: "  <xs:complexType name=\"C\"><xs:sequence>text\n    <f:other/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "xs:\"sequence\" cannot contain text", wantLine: 2, wantCol: 41},
+		{name: "unknown child", body: `  <xs:selector xpath="."/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "identity constraint must be inside element", wantLine: 2, wantCol: 3},
+		{name: "invalid child", body: `  <xs:foo/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "invalid top-level schema child \"foo\"", wantLine: 2, wantCol: 3},
+		{name: "simple type missing name", body: `  <xs:simpleType/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaReference, wantMsg: "top-level \"simpleType\" missing name", wantLine: 2, wantCol: 3},
+		{name: "attributeGroup ref", body: `  <xs:attributeGroup name="Attrs" ref="Other"/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"attributeGroup\" cannot have \"ref\"", wantLine: 2, wantCol: 3},
+		{name: "group minOccurs", body: `  <xs:group name="Group" minOccurs=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"group\" cannot have \"minOccurs\"", wantLine: 2, wantCol: 3},
+		{name: "attribute form", body: `  <xs:attribute name="Attr" form=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"attribute\" cannot have \"form\"", wantLine: 2, wantCol: 3},
+		{name: "element ref", body: `  <xs:element name="Root" ref="Other"/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"element\" cannot have \"ref\"", wantLine: 2, wantCol: 3},
+		{name: "group: first forbidden attribute in document order wins over missing name", body: `  <xs:group maxOccurs="" minOccurs="" ref=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"group\" cannot have \"maxOccurs\"", wantLine: 2, wantCol: 3},
+		{name: "attribute: first forbidden attribute in document order wins over missing name", body: `  <xs:attribute use="" form="" ref=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"attribute\" cannot have \"use\"", wantLine: 2, wantCol: 3},
+		{name: "element: first forbidden attribute in document order wins over missing name", body: `  <xs:element maxOccurs="" minOccurs="" form="" ref=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"element\" cannot have \"maxOccurs\"", wantLine: 2, wantCol: 3},
+		{name: "forbidden attr wins before later empty name", body: `  <xs:element ref="" name=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"element\" cannot have \"ref\"", wantLine: 2, wantCol: 3},
+		{name: "forbidden attr wins before later whitespace name", body: `  <xs:group minOccurs="" name=" "/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "top-level \"group\" cannot have \"minOccurs\"", wantLine: 2, wantCol: 3},
+		{name: "empty name wins before later forbidden attr", body: `  <xs:element name="" ref=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "schema component name must be NCName", wantLine: 2, wantCol: 3},
+		{name: "unknown attr wins before later invalid name", body: `  <xs:element foo="x" name="1"/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "\"element\" cannot have attribute \"foo\"", wantLine: 2, wantCol: 3},
+		{name: "invalid xml:base wins before later unknown attr", body: `  <xs:element xml:base="%zz" foo="x" name="e"/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaReference, wantMsg: "invalid xml:base: invalid anyURI", wantLine: 2, wantCol: 3},
+		{name: "unknown attr wins before later schema namespace attr", body: `  <xs:element foo="x" xs:bar="" name="e"/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "\"element\" cannot have attribute \"foo\"", wantLine: 2, wantCol: 3},
+		{name: "reference attr wins before invalid name syntax", body: "  <xs:element name=\"x\"/>\n  <xs:complexType name=\"C\"><xs:sequence>\n    <xs:element ref=\"x\" name=\"a:b\"/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "element ref cannot have attribute \"name\"", wantLine: 4, wantCol: 5},
+		{name: "local definition name wins before its syntax", body: "  <xs:element name=\"x\">\n    <xs:complexType name=\"1\"/>\n  </xs:element>", wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "local complexType cannot have name", wantLine: 3, wantCol: 5},
+		{name: "earlier parent text wins before child attr", body: "  <xs:complexType name=\"C\"><xs:sequence>text\n    <xs:element name=\"a\" foo=\"1\"/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "xs:\"sequence\" cannot contain text", wantLine: 2, wantCol: 41},
+		{name: "earlier parent text wins before foreign child", body: "  <xs:complexType name=\"C\"><xs:sequence>text\n    <f:other/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "xs:\"sequence\" cannot contain text", wantLine: 2, wantCol: 41},
 		{name: "foreign attributes do not create forbidden presence", body: `  <xs:element name="Root" f:ref="" f:form="" f:minOccurs="" f:maxOccurs=""/>`},
-		{name: "start general attr wins before end text", body: `  <xs:element name="Root" foo="">text</xs:element>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "\"element\" cannot have attribute \"foo\"", wantLine: 2, wantCol: 3},
+		{name: "start general attr wins before end text", body: `  <xs:element name="Root" foo="">text</xs:element>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "\"element\" cannot have attribute \"foo\"", wantLine: 2, wantCol: 3},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			t.Parallel()
@@ -157,13 +157,13 @@ func TestCheckUnsupportedSchemaNode(t *testing.T) {
       <xs:element id="payloadID" name="0"/>
     </xs:appinfo>
   </xs:annotation>`},
-		{name: "non schema node", body: `  <f:other/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "foreign element \"other\" is not allowed in schema grammar", wantLine: 2, wantCol: 3},
-		{name: "schema namespace attribute", rootAttrs: ` xs:foo=""`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "schema namespace attribute \"foo\" is not allowed", wantLine: 1, wantCol: 1},
+		{name: "non schema node", body: `  <f:other/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "foreign element \"other\" is not allowed in schema grammar", wantLine: 2, wantCol: 3},
+		{name: "schema namespace attribute", rootAttrs: ` xs:foo=""`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaInvalidAttribute, wantMsg: "schema namespace attribute \"foo\" is not allowed", wantLine: 1, wantCol: 1},
 		{name: "redefine", body: `  <xs:redefine/>`, wantCat: xsderrors.CategoryUnsupported, wantCode: xsderrors.CodeUnsupportedRedefine, wantMsg: "xs:redefine is not supported", wantLine: 2, wantCol: 3},
 		{name: "top-level notation", body: `  <xs:notation name="N" public=""/>`},
 		{name: "nested notation", body: `  <xs:element name="Root">
     <xs:notation name="N" public=""/>
-  </xs:element>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "invalid element child \"notation\"", wantLine: 3, wantCol: 5},
+  </xs:element>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "invalid element child \"notation\"", wantLine: 3, wantCol: 5},
 		{name: "redefine wins before namespace attrs and names", body: `  <xs:redefine xs:foo="" id=""/>`, wantCat: xsderrors.CategoryUnsupported, wantCode: xsderrors.CodeUnsupportedRedefine, wantMsg: "xs:redefine is not supported", wantLine: 2, wantCol: 3},
 		{name: "redefine wins before invalid name", body: `  <xs:redefine name=""/>`, wantCat: xsderrors.CategoryUnsupported, wantCode: xsderrors.CodeUnsupportedRedefine, wantMsg: "xs:redefine is not supported", wantLine: 2, wantCol: 3},
 		{name: "redefine after declaration", body: "  <xs:element name=\"e\"/>\n  <xs:redefine schemaLocation=\"other.xsd\"/>", wantCat: xsderrors.CategoryUnsupported, wantCode: xsderrors.CodeUnsupportedRedefine, wantMsg: "xs:redefine is not supported", wantLine: 3, wantCol: 3},
@@ -172,15 +172,15 @@ func TestCheckUnsupportedSchemaNode(t *testing.T) {
 		{name: "redefine in facet", body: "  <xs:simpleType name=\"S\"><xs:restriction base=\"xs:string\"><xs:length value=\"1\">\n    <xs:redefine/>\n  </xs:length></xs:restriction></xs:simpleType>", wantCat: xsderrors.CategoryUnsupported, wantCode: xsderrors.CodeUnsupportedRedefine, wantMsg: "xs:redefine is not supported", wantLine: 3, wantCol: 5},
 		{name: "redefine in model group", body: "  <xs:complexType name=\"C\"><xs:sequence>\n    <xs:redefine/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategoryUnsupported, wantCode: xsderrors.CodeUnsupportedRedefine, wantMsg: "xs:redefine is not supported", wantLine: 3, wantCol: 5},
 		{name: "redefine wins over earlier text", body: "  <xs:complexType name=\"C\"><xs:sequence>text\n    <xs:redefine/>\n  </xs:sequence></xs:complexType>", wantCat: xsderrors.CategoryUnsupported, wantCode: xsderrors.CodeUnsupportedRedefine, wantMsg: "xs:redefine is not supported", wantLine: 3, wantCol: 5},
-		{name: "foreign rejection wins before namespace attrs and names", body: `  <f:other xs:foo="" id=""/>`, wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "foreign element \"other\" is not allowed in schema grammar", wantLine: 2, wantCol: 3},
+		{name: "foreign rejection wins before namespace attrs and names", body: `  <f:other xs:foo="" id=""/>`, wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: "foreign element \"other\" is not allowed in schema grammar", wantLine: 2, wantCol: 3},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			t.Parallel()
 			doc, err := parseSchemaStartFixture(t, fixture)
 			assertSchemaStartFixture(t, err, fixture)
 			if fixture.wantOpaque {
-				annotation := doc.root.firstXS(annotationChild)
-				if annotation == nil || len(annotation.children) != 0 || len(doc.arena) != 2 {
+				annotation := doc.root.firstXS(vocab.XSDElemAnnotation)
+				if annotation == nil || len(annotation.children) != 0 || retainedNodeCount(doc.root) != 2 {
 					t.Fatalf("opaque payload retained grammar nodes: %#v", doc)
 				}
 			}
@@ -196,19 +196,19 @@ func TestSchemaIDsAreUniqueInTheDocument(t *testing.T) {
 		{name: "distinct ids", rootAttrs: ` id="r"`, body: `  <xs:element name="a" id="a"/>` + "\n" + `  <xs:element name="b" id="b"/>`},
 		{name: "ids in annotation payload are not schema ids", body: `  <xs:annotation id="a"><xs:appinfo><f:x id="a"/><f:x id="a"/></xs:appinfo></xs:annotation>`},
 		{name: "second declaration of an id", body: `  <xs:element name="a" id="a"/>` + "\n" + `  <xs:element name="b" id="b"/>` + "\n" + `    <xs:element name="c" id="a"/>`,
-			wantCat: xsderrors.CategorySchemaCompile, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 4, wantCol: 5},
+			wantCat: xsderrors.CategorySchema, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 4, wantCol: 5},
 		{name: "id of the root declared again", rootAttrs: ` id="r"`, body: `  <xs:element name="a" id="r"/>`,
-			wantCat: xsderrors.CategorySchemaCompile, wantCode: invalidAttribute, wantMsg: `duplicate schema id "r"`, wantLine: 2, wantCol: 3},
+			wantCat: xsderrors.CategorySchema, wantCode: invalidAttribute, wantMsg: `duplicate schema id "r"`, wantLine: 2, wantCol: 3},
 		{name: "id declared again by a descendant", body: `  <xs:element name="a" id="a"><xs:complexType id="a"/></xs:element>`,
-			wantCat: xsderrors.CategorySchemaCompile, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 2, wantCol: 31},
+			wantCat: xsderrors.CategorySchema, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 2, wantCol: 31},
 		{name: "attribute written before the duplicate id wins", body: `  <xs:element name="a" id="a"/>` + "\n" + `  <xs:element name="b" nillable="x" id="a"/>`,
-			wantCat: xsderrors.CategorySchemaCompile, wantCode: invalidAttribute, wantMsg: `invalid boolean attribute "nillable"`, wantLine: 3, wantCol: 3},
+			wantCat: xsderrors.CategorySchema, wantCode: invalidAttribute, wantMsg: `invalid boolean attribute "nillable"`, wantLine: 3, wantCol: 3},
 		{name: "duplicate id wins over an attribute written after it", body: `  <xs:element name="a" id="a"/>` + "\n" + `  <xs:element name="b" id="a" nillable="x"/>`,
-			wantCat: xsderrors.CategorySchemaCompile, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 3, wantCol: 3},
+			wantCat: xsderrors.CategorySchema, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 3, wantCol: 3},
 		{name: "duplicate id wins over a later element", body: `  <xs:element name="a" id="a"/>` + "\n" + `  <xs:element name="b" id="a"/>` + "\n" + `  <xs:foo/>`,
-			wantCat: xsderrors.CategorySchemaCompile, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 3, wantCol: 3},
+			wantCat: xsderrors.CategorySchema, wantCode: invalidAttribute, wantMsg: `duplicate schema id "a"`, wantLine: 3, wantCol: 3},
 		{name: "earlier element wins over a duplicate id", body: `  <xs:element name="a" id="a"/>` + "\n" + `  <xs:foo/>` + "\n" + `  <xs:element name="b" id="a"/>`,
-			wantCat: xsderrors.CategorySchemaCompile, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: `invalid top-level schema child "foo"`, wantLine: 3, wantCol: 3},
+			wantCat: xsderrors.CategorySchema, wantCode: xsderrors.CodeSchemaContentModel, wantMsg: `invalid top-level schema child "foo"`, wantLine: 3, wantCol: 3},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			t.Parallel()
@@ -246,8 +246,8 @@ func TestValidateSchemaTargetNamespace(t *testing.T) {
 			if !ok {
 				t.Fatalf("ValidateSchemaTargetNamespace() error = %T %[1]v, want xsderrors.Error", err)
 			}
-			if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaInvalidAttribute || diag.Message() != tt.wantMsg {
-				t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute, tt.wantMsg)
+			if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaInvalidAttribute || diag.Message() != tt.wantMsg {
+				t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute, tt.wantMsg)
 			}
 		})
 	}
@@ -298,12 +298,12 @@ func TestSchemaAnnotationStartAttributes(t *testing.T) {
 		wantMsg  string
 	}{
 		{
-			name: "annotation allows id attr", local: annotationChild,
+			name: "annotation allows id attr", local: vocab.XSDElemAnnotation,
 			attrs:    []testSchemaAttr{testRawAttr("", vocab.XSDAttrID, "a1")},
 			validate: checkElementChildAttributes,
 		},
 		{
-			name: "annotation rejects local attr", local: annotationChild,
+			name: "annotation rejects local attr", local: vocab.XSDElemAnnotation,
 			attrs:    []testSchemaAttr{testRawAttr("", "foo", "")},
 			validate: checkElementChildAttributes, wantMsg: "\"annotation\" cannot have attribute \"foo\"",
 		},
@@ -336,8 +336,8 @@ func TestSchemaAnnotationStartAttributes(t *testing.T) {
 			if !ok {
 				t.Fatalf("start attribute check error = %T %[1]v, want structured diagnostic", err)
 			}
-			if issue.Category() != xsderrors.CategorySchemaCompile || issue.Code() != xsderrors.CodeSchemaInvalidAttribute || issue.Message() != tt.wantMsg {
-				t.Fatalf("diagnostic = {%s %s %q}, want {%s %s %q}", issue.Category(), issue.Code(), issue.Message(), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute, tt.wantMsg)
+			if issue.Category() != xsderrors.CategorySchema || issue.Code() != xsderrors.CodeSchemaInvalidAttribute || issue.Message() != tt.wantMsg {
+				t.Fatalf("diagnostic = {%s %s %q}, want {%s %s %q}", issue.Category(), issue.Code(), issue.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute, tt.wantMsg)
 			}
 			if issue.Path() != "annotation.xsd" || issue.Line() != 3 || issue.Column() != 5 {
 				t.Fatalf("location = {%q %d %d}, want {%q 3 5}", issue.Path(), issue.Line(), issue.Column(), "annotation.xsd")

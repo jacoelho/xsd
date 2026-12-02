@@ -5,21 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/validate"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func compileSources(opts xsdSchema.Options, sources []source.Source) (*xsdSchema.Schema, error) {
-	return xsdSchema.CompileMappedSources(opts, sources, func(src source.Source) source.Source { return src })
-}
-
-func mustCompile(t *testing.T, schema string) *xsdSchema.Schema {
+func mustCompile(t *testing.T, xsdText string) *schema.Schema {
 	t.Helper()
-	rt, err := compileSources(xsdSchema.Options{}, []source.Source{
-		source.Bytes("schema.xsd", []byte(schema)),
+	rt, err := schema.Compile(schema.Options{}, []source.Source{
+		source.Bytes("schema.xsd", []byte(xsdText)),
 	})
 
 	if err != nil {
@@ -28,7 +24,7 @@ func mustCompile(t *testing.T, schema string) *xsdSchema.Schema {
 	return rt
 }
 
-func engineRuntime(tb testing.TB, rt *xsdSchema.Schema) *xsdSchema.Schema {
+func engineRuntime(tb testing.TB, rt *schema.Schema) *schema.Schema {
 	tb.Helper()
 	if rt == nil {
 		tb.Fatal("nil runtime")
@@ -37,14 +33,14 @@ func engineRuntime(tb testing.TB, rt *xsdSchema.Schema) *xsdSchema.Schema {
 	return rt
 }
 
-func mustValidate(t *testing.T, rt *xsdSchema.Schema, doc string) {
+func mustValidate(t *testing.T, rt *schema.Schema, doc string) {
 	t.Helper()
 	if err := validateWithRuntime(rt, doc); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
 }
 
-func mustNotValidate(t *testing.T, rt *xsdSchema.Schema, doc string, code xsderrors.Code) {
+func mustNotValidate(t *testing.T, rt *schema.Schema, doc string, code xsderrors.Code) {
 	t.Helper()
 	err := validateWithRuntime(rt, doc)
 	if err == nil {
@@ -53,7 +49,7 @@ func mustNotValidate(t *testing.T, rt *xsdSchema.Schema, doc string, code xsderr
 	expectCode(t, err, code)
 }
 
-func validateWithRuntime(rt *xsdSchema.Schema, doc string) error {
+func validateWithRuntime(rt *schema.Schema, doc string) error {
 	session, err := validate.NewSessionPool(rt).NewSession(validate.Options{})
 	if err != nil {
 		return err

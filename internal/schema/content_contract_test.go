@@ -9,46 +9,43 @@ import (
 
 func TestNextContentQNameBounds(t *testing.T) {
 	t.Parallel()
-	build := contentContractBuild(t, []QName{{Namespace: 3, Local: math.MaxUint32 - 4}, {Namespace: 3, Local: math.MaxUint32 - 1}})
+	build := contentContractBuild(t, []QName{{namespace: 3, local: math.MaxUint32 - 4}, {namespace: 3, local: math.MaxUint32 - 1}})
 	rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
 	for _, test := range []struct {
 		name  string
 		input RuntimeName
 		want  ElementID
 	}{
-		{"first", RuntimeName{known: true, name: QName{Namespace: 3, Local: math.MaxUint32 - 4}}, 0},
-		{"last", RuntimeName{known: true, name: QName{Namespace: 3, Local: math.MaxUint32 - 1}}, 1},
-		{"different namespace", RuntimeName{known: true, name: QName{Namespace: 4, Local: math.MaxUint32 - 1}}, NoElement},
-		{"unknown namespace", RuntimeName{ns: "urn:unknown", known: false, name: QName{Namespace: 3, Local: math.MaxUint32 - 1}}, NoElement},
-		{"below", RuntimeName{known: true, name: QName{Namespace: 3, Local: 0}}, NoElement},
-		{"hole", RuntimeName{known: true, name: QName{Namespace: 3, Local: math.MaxUint32 - 2}}, NoElement},
+		{"first", RuntimeName{known: true, name: QName{namespace: 3, local: math.MaxUint32 - 4}}, 0},
+		{"last", RuntimeName{known: true, name: QName{namespace: 3, local: math.MaxUint32 - 1}}, 1},
+		{"different namespace", RuntimeName{known: true, name: QName{namespace: 4, local: math.MaxUint32 - 1}}, NoElement},
+		{"unknown namespace", RuntimeName{ns: "urn:unknown", known: false, name: QName{namespace: 3, local: math.MaxUint32 - 1}}, NoElement},
+		{"below", RuntimeName{known: true, name: QName{namespace: 3, local: 0}}, NoElement},
+		{"hole", RuntimeName{known: true, name: QName{namespace: 3, local: math.MaxUint32 - 2}}, NoElement},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			st := ContentState{model: 0, present: true}
-			transition, status := rt.NextContent(st, ContentInput{Name: test.input}, &ContentScratch{})
+			kind, element := rt.NextContent(&st, ContentInput{Name: test.input}, &ContentScratch{})
 			if test.want == NoElement {
-				if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
-					t.Fatalf("missing name = %+v/%v, want no match", transition, status)
+				if kind != ContentMatchNone || element != NoElement || st.state != 0 {
+					t.Fatalf("missing name = %v/%v state %d, want no match at state 0", kind, element, st.state)
 				}
 				return
 			}
-			kind, element := transition.Match()
-			if status != contentTransitionMatched || kind != ContentMatchDeclared || element != test.want {
-				t.Fatalf("named match = %v/%v/%v, want declared %v", status, kind, element, test.want)
-			}
-			if !transition.Commit(&st, &ContentScratch{}) || st.state != 1 {
-				t.Fatalf("commit = %+v, want state 1", st)
+			if kind != ContentMatchDeclared || element != test.want || st.state != 1 {
+				t.Fatalf("named match = %v/%v state %d, want declared %v at state 1", kind, element, st.state, test.want)
 			}
 		})
 	}
 	t.Run("above span", func(t *testing.T) {
 		t.Parallel()
-		lower := contentContractBuild(t, []QName{{Local: 10}, {Local: 11}})
+		lower := contentContractBuild(t, []QName{{local: 10}, {local: 11}})
 		runtime := contentContractSchema(lower, testCompiledModelReads(lower.CompiledContent.Models))
-		transition, status := runtime.NextContent(ContentState{model: 0, present: true}, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 12}}}, &ContentScratch{})
-		if status != ContentTransitionNoMatch || transition != (ContentTransition{}) {
-			t.Fatalf("above-span name = %+v/%v, want no match", transition, status)
+		st := ContentState{model: 0, present: true}
+		kind, element := runtime.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{local: 12}}}, &ContentScratch{})
+		if kind != ContentMatchNone || element != NoElement {
+			t.Fatalf("above-span name = %v/%v, want no match", kind, element)
 		}
 	})
 }
@@ -67,12 +64,11 @@ func TestNextContentExhaustedNamedCandidateContinuesToWildcard(t *testing.T) {
 			row.Edges = append(row.Edges, compiledModelEdge{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1})
 			build := contentContractBuildFor(names, model)
 			rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
-			rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardRuntime{Mode: wildcardAny, Process: ProcessSkip})}
+			rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 			st := ContentState{model: 0, count: 1, present: true}
-			transition, status := rt.NextContent(st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
-			kind, _ := transition.Match()
-			if status != contentTransitionMatched || kind != ContentMatchSkip || !transition.Commit(&st, &ContentScratch{}) || st.state != 1 {
-				t.Fatalf("exhausted named candidate = %+v/%v/%v, want wildcard exit", st, status, kind)
+			kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}, &ContentScratch{})
+			if kind != ContentMatchSkip || st.state != 1 {
+				t.Fatalf("exhausted named candidate = %+v/%v, want wildcard exit", st, kind)
 			}
 		})
 	}
@@ -96,9 +92,9 @@ func TestNextContentDuplicateNameKeepsCountedLoopAndExit(t *testing.T) {
 			rt := contentContractSchema(build, reads)
 			st := ContentState{model: 0, present: true}
 			for _, want := range []ContentState{{model: 0, count: 1, present: true}, {model: 0, count: 2, present: true}, {model: 0, state: 1, present: true}} {
-				transition, status := rt.NextContent(st, ContentInput{Name: RuntimeName{known: true, name: QName{Local: 1}}}, &ContentScratch{})
-				if status != contentTransitionMatched || !transition.Commit(&st, &ContentScratch{}) || st != want {
-					t.Fatalf("counted transition = %+v/%v, want %+v", st, status, want)
+				kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}, &ContentScratch{})
+				if kind != ContentMatchDeclared || st != want {
+					t.Fatalf("counted transition = %+v/%v, want %+v", st, kind, want)
 				}
 			}
 		})
@@ -112,7 +108,7 @@ func contentContractNames(count int) []QName {
 		if !ok {
 			panic("test local-name ID exceeds uint32")
 		}
-		names[i] = QName{Local: localNameID(local)}
+		names[i] = QName{local: localNameID(local)}
 	}
 	return names
 }
@@ -157,29 +153,29 @@ func TestNextContentWarmNamedDispatchAllocatesNothing(t *testing.T) {
 			edges := make([]compiledModelEdge, width)
 			for i := range width {
 				id := ElementID(i + 1)
-				names[id] = QName{Local: localNameID(i + 1)}
+				names[id] = QName{local: localNameID(i + 1)}
 				edges[i] = compiledModelEdge{Particle: elementParticle(id, occurrence{Min: 1, Max: 1}), To: 1}
 			}
 			model := compiledModel{Kind: compiledModelDFA, Rows: []compiledModelRow{{Edges: edges}, {Accept: true}}}
 			rt := publishedContentSchema(contentSchemaFixture{models: map[contentModelID]compiledModel{0: model}, elementNames: names})
 			initial := ContentState{model: 0, present: true}
-			input := ContentInput{Name: RuntimeName{known: true, name: QName{Local: localNameID(width)}}}
+			input := ContentInput{Name: RuntimeName{known: true, name: QName{local: localNameID(width)}}}
 			var scratch ContentScratch
-			transition, status := rt.NextContent(initial, input, &scratch)
+			next := initial
+			kind, element := rt.NextContent(&next, input, &scratch)
 			check := func() {
 				t.Helper()
-				kind, element := transition.Match()
-				if status != contentTransitionMatched || kind != ContentMatchDeclared || element != ElementID(width) {
-					t.Fatalf("named dispatch = %v/%v/%v, want declaration %d", status, kind, element, width)
+				if kind != ContentMatchDeclared || element != ElementID(width) {
+					t.Fatalf("named dispatch = %v/%v, want declaration %d", kind, element, width)
 				}
-				next := initial
-				if !transition.Commit(&next, &scratch) || next.state != 1 || rt.CompleteContent(next, &scratch) != ContentCompletionComplete {
-					t.Fatalf("named dispatch did not commit and complete: %+v", next)
+				if next.state != 1 || rt.CompleteContent(next, &scratch) != ContentCompletionComplete {
+					t.Fatalf("named dispatch did not advance and complete: %+v", next)
 				}
 			}
 			check()
 			allocs := testing.AllocsPerRun(100, func() {
-				transition, status = rt.NextContent(initial, input, &scratch)
+				next = initial
+				kind, element = rt.NextContent(&next, input, &scratch)
 			})
 			check()
 			if allocs != 0 {

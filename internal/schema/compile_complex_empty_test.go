@@ -90,7 +90,7 @@ func TestCanonicalComplexContentModelAllocatesEmptyRowForNonCanonicalInput(t *te
 				t.Fatalf("canonical empty model count = %d, want %d", len(c.rt.Models), before+1)
 			}
 			model := c.rt.Models[got]
-			if err := validateContentModelShape(model); err != nil {
+			if err := validateContentModelKindShape(model); err != nil {
 				t.Fatalf("canonical empty model shape invalid: %v", err)
 			}
 			if model.Kind != modelEmpty {
@@ -127,7 +127,7 @@ func TestCanonicalComplexContentModelAllocatesEmptyRowForNoModel(t *testing.T) {
 		t.Fatalf("canonical empty model count = %d, want %d", len(c.rt.Models), before+1)
 	}
 	model := c.rt.Models[got]
-	if err := validateContentModelShape(model); err != nil {
+	if err := validateContentModelKindShape(model); err != nil {
 		t.Fatalf("canonical empty model shape invalid: %v", err)
 	}
 	if model.Kind != modelEmpty {

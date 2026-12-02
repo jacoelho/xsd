@@ -10,17 +10,17 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 	t.Parallel()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	builtin := func(name string) value.TypeID {
-		id, ok := builtinTypeID(name)
+		id, ok := value.BuiltinTypeByName(name)
 		if !ok {
 			t.Fatalf("builtin %s missing", name)
 		}
 		return id
 	}
-	complete := func(spec value.TypeSpec) value.TypeID {
+	complete := func(spec value.TypeText) value.TypeID {
 		return completeCanonicalProjectionType(t, builder, spec)
 	}
 	listOf := func(item string) value.TypeID {
-		return complete(value.TypeSpec{Base: value.NoType, ListItem: builtin(item)})
+		return complete(value.TypeText{Base: value.NoType, ListItem: builtin(item)})
 	}
 	type shape struct {
 		name     string
@@ -69,13 +69,13 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 	}
 	shapes = append(shapes, shape{
 		name: "union(list(int),string)",
-		id: complete(value.TypeSpec{
+		id: complete(value.TypeText{
 			Base: value.NoType, ListItem: value.NoType,
 			Union: []value.TypeID{listOf("int"), builtin("string")},
 		}),
 		lexicals: []string{"1 2 3", "x", ""},
 	})
-	program, err := sealAll(builder)
+	program, err := value.SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,15 +83,15 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 		for _, lexical := range s.lexicals {
 			t.Run(s.name+"/"+lexical, func(t *testing.T) {
 				t.Parallel()
-				identity, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity, lawLimits(), nil)
+				identity, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Skipf("lexical not in the value space: %v", err)
 				}
-				canonical, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), nil)
+				canonical, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
-				both, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity|value.NeedCanonical, lawLimits(), nil)
+				both, err := program.Validate(s.id, lexical, lawResolver(), value.NeedIdentity|value.NeedCanonical, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -102,7 +102,7 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 				if got := both.IdentityTextBytes(); got != want {
 					t.Errorf("IdentityTextBytes() with canonical = %d, want %d", got, want)
 				}
-				without, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), nil)
+				without, err := program.Validate(s.id, lexical, lawResolver(), value.NeedCanonical, lawLimits(), new(value.Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -17,8 +17,10 @@ var errInvalid = errors.New("invalid anyURI")
 // [Parse] returns for its Raw spelling.
 //
 // Raw is the anyURI value and the spelling presented to custom resolvers.
-// Escaped exists only for built-in generic and file fallback, which may be
-// unable to represent a reference that a resolver accepts.
+// Escaped is the spelling that source identity and the built-in generic and
+// file fallback canonicalize, so the characters it encodes decide which source
+// names are one identity. The fallback may be unable to represent a reference
+// that a resolver accepts.
 type Reference struct {
 	raw                  string
 	layout               layout

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -22,13 +21,13 @@ func TestParseIdentityPaths(t *testing.T) {
 	if len(paths) != 3 {
 		t.Fatalf("path count = %d, want 3", len(paths))
 	}
-	if !identitySelectorPathProgramRead(paths[0]).Self() {
+	if !identitySelectorPathProgramRead(paths[0]).selectsSelf() {
 		t.Fatalf("first path = %#v, want self", paths[0])
 	}
 	if !paths[1].Descendant || len(paths[1].Steps) != 2 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") || paths[1].Steps[1].Name != xpaths.qname(t, "", "code") {
 		t.Fatalf("second path = %#v, want descendant row/code", paths[1])
 	}
-	if !paths[2].Steps[0].Wildcard || !paths[2].Steps[0].NamespaceSet || paths[2].Steps[0].Namespace != xpaths.namespace(t, "urn:p") {
+	if !paths[2].Steps[0].Wildcard || !paths[2].Steps[0].NamespaceSet || paths[2].Steps[0].Name.namespace != xpaths.namespace(t, "urn:p") {
 		t.Fatalf("third path = %#v, want p:*", paths[2])
 	}
 }
@@ -44,13 +43,13 @@ func TestParseIdentityFieldPaths(t *testing.T) {
 	if len(paths) != 3 {
 		t.Fatalf("path count = %d, want 3", len(paths))
 	}
-	if !identityFieldPathProgramRead(paths[0]).Self() || paths[0].Attribute != noQName() {
+	if !identityFieldPathProgramRead(paths[0]).selectsSelf() || paths[0].Attribute != noIdentityStep() {
 		t.Fatalf("first field path = %#v, want self", paths[0])
 	}
-	if !paths[1].Attr || paths[1].Attribute != xpaths.qname(t, "urn:p", "ref") || len(paths[1].Steps) != 1 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") {
+	if !paths[1].Attr || paths[1].Attribute != (identityStep{Name: xpaths.qname(t, "urn:p", "ref")}) || len(paths[1].Steps) != 1 || paths[1].Steps[0].Name != xpaths.qname(t, "", "row") {
 		t.Fatalf("second field path = %#v, want row/@p:ref", paths[1])
 	}
-	if !paths[2].Attr || !paths[2].AttrWildcard || !paths[2].AttrNamespaceSet || paths[2].AttrNamespace != xpaths.namespace(t, "urn:p") {
+	if !paths[2].Attr || paths[2].Attribute != namespaceNameTest(xpaths.namespace(t, "urn:p")) {
 		t.Fatalf("third field path = %#v, want attribute::p:*", paths[2])
 	}
 }
@@ -91,7 +90,7 @@ func TestParseIdentityPathShapes(t *testing.T) {
 			t.Fatalf("ParseIdentityPaths(%q) count = %d, want %d", tt.xpath, len(paths), len(tt.want))
 		}
 		for i, path := range paths {
-			got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identitySelectorPathProgramRead(path).Self()}
+			got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identitySelectorPathProgramRead(path).selectsSelf()}
 			if got != tt.want[i] {
 				t.Fatalf("ParseIdentityPaths(%q)[%d] = %+v, want %+v", tt.xpath, i, got, tt.want[i])
 			}
@@ -120,13 +119,13 @@ func TestParseIdentityPathShapes(t *testing.T) {
 			t.Fatalf("ParseIdentityFieldPaths(%q) count = %d, want 1", tt.xpath, len(paths))
 		}
 		path := paths[0]
-		got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identityFieldPathProgramRead(path).Self()}
+		got := shape{descendant: path.Descendant, steps: len(path.Steps), self: identityFieldPathProgramRead(path).selectsSelf()}
 		if got != tt.want || path.Attr != tt.attr {
 			t.Fatalf("ParseIdentityFieldPaths(%q) = %+v attr %v, want %+v attr %v", tt.xpath, got, path.Attr, tt.want, tt.attr)
 		}
-		wantAttribute := noQName()
+		wantAttribute := noIdentityStep()
 		if tt.attr {
-			wantAttribute = xpaths.qname(t, "", "id")
+			wantAttribute = identityStep{Name: xpaths.qname(t, "", "id")}
 		}
 		if path.Attribute != wantAttribute {
 			t.Fatalf("ParseIdentityFieldPaths(%q) attribute = %v, want %v", tt.xpath, path.Attribute, wantAttribute)
@@ -150,7 +149,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("| a")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -159,7 +158,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("| @a")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -168,7 +167,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("./")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -177,7 +176,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("a//a")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -186,7 +185,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector(".//")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -195,7 +194,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("./ /.")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -204,7 +203,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("./")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -213,7 +212,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("child::")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -222,7 +221,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("child :: .")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -231,7 +230,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("child::.")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -240,7 +239,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("attribute::")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -249,7 +248,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.selector("@*")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaIdentity,
 		},
 		{
@@ -258,7 +257,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("t: *")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 		},
 		{
@@ -267,7 +266,7 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 				_, err := xpaths.field("@p:*")
 				return err
 			},
-			category: xsderrors.CategorySchemaCompile,
+			category: xsderrors.CategorySchema,
 			code:     xsderrors.CodeSchemaReference,
 		},
 	}
@@ -280,10 +279,11 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 	}
 }
 
-// identityXPathFixture binds the prefixes it holds, parses paths with them, and
-// interns their names into its own name table.
+// identityXPathFixture parses paths against the namespace scope of a start tag
+// that declares the prefixes it holds, and interns their names into its own
+// name table.
 type identityXPathFixture struct {
-	prefixes map[string]string
+	resolver tagIdentityPrefixResolver
 	names    nameTable
 }
 
@@ -293,19 +293,27 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &identityXPathFixture{prefixes: prefixes, names: names}
-}
-
-func (f *identityXPathFixture) ResolveIdentityPrefix(prefix string) (string, error) {
-	ns, ok := f.prefixes[prefix]
-	if !ok {
-		return "", xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(prefix), nil)
+	var tag strings.Builder
+	tag.WriteString("<selector")
+	for prefix, ns := range prefixes {
+		tag.WriteString(" xmlns:" + prefix + "=\"" + ns + "\"")
 	}
-	return ns, nil
+	tag.WriteString("/>")
+	reader := new(xmlstream.Reader)
+	if err := reader.Reset(strings.NewReader(tag.String()), xmlstream.Config{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := reader.Start(); err != nil {
+		t.Fatal(err)
+	}
+	return &identityXPathFixture{resolver: tagIdentityPrefixResolver{node: &schemaSyntaxNode{scope: reader}}, names: names}
 }
 
 func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
-	syntax, err := parseIdentityPaths(xpath, f)
+	syntax, err := parseIdentityPaths(xpath, f.resolver)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +321,7 @@ func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
 }
 
 func (f *identityXPathFixture) field(xpath string) ([]identityFieldPath, error) {
-	syntax, err := parseIdentityFieldPaths(xpath, f)
+	syntax, err := parseIdentityFieldPaths(xpath, f.resolver)
 	if err != nil {
 		return nil, err
 	}
@@ -358,10 +366,10 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 	if err != nil {
 		t.Fatalf("parseSchemaDocument() error = %v", err)
 	}
-	key := doc.node(doc.node(doc.root.children[0]).children[0])
-	selector := testSemanticSource[*schemaIdentityXPathSource](t, &doc.node(key.children[0]).semantic)
-	code := testSemanticSource[*schemaIdentityXPathSource](t, &doc.node(key.children[1]).semantic)
-	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, &doc.node(key.children[2]).semantic)
+	key := doc.root.children[0].children[0]
+	selector := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[0].semantic)
+	code := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[1].semantic)
+	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[2].semantic)
 
 	for _, unrelated := range [][]string{nil, {"cell", "code", "row", "id", "urn:outer"}} {
 		names, err := newRuntimeNameTable(0)
@@ -406,10 +414,10 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 		if got := selectorPaths[1]; !got.Descendant || len(got.Steps) != 1 || got.Steps[0].Name != name("", "cell") {
 			t.Fatalf("selector path 1 = %#v, want .//cell in no namespace despite the default and target namespaces", got)
 		}
-		if got := codePaths[0]; !got.Attr || got.Attribute != name("urn:outer", "id") || len(got.Steps) != 1 || got.Steps[0].Name != name("urn:outer", "code") {
+		if got := codePaths[0]; !got.Attr || got.Attribute != (identityStep{Name: name("urn:outer", "id")}) || len(got.Steps) != 1 || got.Steps[0].Name != name("urn:outer", "code") {
 			t.Fatalf("first field path = %#v, want {urn:outer}code/@{urn:outer}id", got)
 		}
-		if got := wildcardPaths[0]; !got.Attr || !got.AttrWildcard || !got.AttrNamespaceSet || got.AttrNamespace != outer {
+		if got := wildcardPaths[0]; !got.Attr || got.Attribute != namespaceNameTest(outer) {
 			t.Fatalf("second field path = %#v, want attribute::{urn:outer}*", got)
 		}
 	}
@@ -455,7 +463,7 @@ func allocatedBytes(f func()) uint64 {
 }
 
 func TestMalformedIdentityPathIsRejectedWithoutAllocatingPerSeparator(t *testing.T) {
-	resolver := newIdentityXPathFixture(t, nil)
+	resolver := newIdentityXPathFixture(t, nil).resolver
 	const separators = 100_000
 	// The smallest heap allocation is 8 bytes, so one allocation per separator
 	// exceeds this bound eightfold. TotalAlloc is process-wide; the slack
@@ -518,7 +526,7 @@ func TestIdentityPathsRetainCapacityForAcceptedStepsNotForSeparators(t *testing.
 	if len(fields) != 1 || cap(fields) > factor {
 		t.Fatalf("field paths len %d cap %d, want 1 path and capacity at most %d", len(fields), cap(fields), factor)
 	}
-	if steps := fields[0].Steps; len(steps) != 1 || steps[0].Name != xpaths.qname(t, "", "a") || cap(steps) > factor || fields[0].Attribute != xpaths.qname(t, "", "b") {
+	if steps := fields[0].Steps; len(steps) != 1 || steps[0].Name != xpaths.qname(t, "", "a") || cap(steps) > factor || fields[0].Attribute != (identityStep{Name: xpaths.qname(t, "", "b")}) {
 		t.Fatalf("field path = %+v (steps cap %d), want a/@b with step capacity at most %d", fields[0], cap(steps), factor)
 	}
 }

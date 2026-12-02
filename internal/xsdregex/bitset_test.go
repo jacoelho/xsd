@@ -2,25 +2,6 @@ package xsdregex
 
 import "testing"
 
-func TestBitCount(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		mask, want uint64
-	}{
-		{0, 0},
-		{1, 1},
-		{1 << 63, 1},
-		{0x8000000000000001, 2},
-		{0x5555555555555555, 32},
-		{0xfffffffffffffffe, 63},
-		{0xffffffffffffffff, 64},
-	} {
-		if got := bitCount(tc.mask); got != tc.want {
-			t.Errorf("bitCount(%x) = %d, want %d", tc.mask, got, tc.want)
-		}
-	}
-}
-
 func TestBitsetMatchExactLimits(t *testing.T) {
 	t.Parallel()
 	pattern := mustCompileWithoutDFA(t, `(a|aa)*b`)

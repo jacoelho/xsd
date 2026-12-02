@@ -64,22 +64,21 @@ func BenchmarkLexicalTokenComparisons(b *testing.B) {
 	}
 	for _, tc := range []struct {
 		name, raw string
-		bits      int
 		invalid   bool
 	}{
-		{"FloatBytesINF", "INF", 64, false},
-		{"FloatBytesNegINF", "-INF", 64, false},
-		{"FloatBytesNaN", "NaN", 64, false},
-		{"FloatBytesFinite32", "1.234567E+10", 32, false},
-		{"FloatBytesFinite64", "-1.23456789012345E-20", 64, false},
-		{"FloatBytesMalformedShort", "INX", 64, true},
-		{"FloatBytesMalformedLong", strings.Repeat("1", longTokenPrefix) + "X", 64, true},
+		{"FloatBytesINF", "INF", false},
+		{"FloatBytesNegINF", "-INF", false},
+		{"FloatBytesNaN", "NaN", false},
+		{"FloatBytesFinite32", "1.234567E+10", false},
+		{"FloatBytesFinite64", "-1.23456789012345E-20", false},
+		{"FloatBytesMalformedShort", "INX", true},
+		{"FloatBytesMalformedLong", strings.Repeat("1", longTokenPrefix) + "X", true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			raw := []byte(tc.raw)
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := validateFloatLexical(raw, tc.bits); (err != nil) != tc.invalid {
+				if err := validateFloatLexical(raw); (err != nil) != tc.invalid {
 					b.Fatalf("unexpected float result: %v", err)
 				}
 			}
@@ -109,7 +108,7 @@ func BenchmarkLexicalTokenComparisons(b *testing.B) {
 		i := 0
 		b.ReportAllocs()
 		for b.Loop() {
-			if err := validateFloatLexical(tokens[i], 64); err != nil {
+			if err := validateFloatLexical(tokens[i]); err != nil {
 				b.Fatal(err)
 			}
 			i++

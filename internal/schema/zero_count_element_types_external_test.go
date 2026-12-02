@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 func TestLiveSimpleTypesBesideZeroCountSimpleTypesReportAsWithoutThem(t *testing.T) {
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="T"><xs:restriction><xs:simpleType><xs:restriction base="xs:int"><xs:maxInclusive value="50"/></xs:restriction></xs:simpleType><xs:minInclusive value="10"/></xs:restriction></xs:simpleType>
   <xs:complexType name="B"><xs:simpleContent><xs:extension base="xs:string"/></xs:simpleContent></xs:complexType>
   <xs:element name="root"><xs:complexType><xs:sequence>
@@ -22,9 +22,9 @@ func TestLiveSimpleTypesBesideZeroCountSimpleTypesReportAsWithoutThem(t *testing
 	const unreached = `<xs:element name="z1" minOccurs="0" maxOccurs="0"><xs:simpleType><xs:restriction base="xs:int"><xs:maxInclusive value="5"/></xs:restriction></xs:simpleType></xs:element>
     <xs:element name="z2" minOccurs="0" maxOccurs="0"><xs:complexType><xs:simpleContent><xs:restriction base="B"><xs:enumeration value="no"/></xs:restriction></xs:simpleContent></xs:complexType></xs:element>
     <xs:element name="z3" minOccurs="0" maxOccurs="0"><xs:complexType><xs:attribute name="a"><xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[0-9]"/></xs:restriction></xs:simpleType></xs:attribute></xs:complexType></xs:element>`
-	compile := func(t *testing.T, unreached string) *xsdSchema.Schema {
+	compile := func(t *testing.T, unreached string) *schema.Schema {
 		t.Helper()
-		return mustCompile(t, strings.Replace(schema, "UNREACHED", unreached, 1))
+		return mustCompile(t, strings.Replace(xsdText, "UNREACHED", unreached, 1))
 	}
 	with, without := compile(t, unreached), compile(t, "")
 	for _, test := range []struct {

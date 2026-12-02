@@ -98,17 +98,14 @@ const publishedRunRepeated uint32 = 1 << 31
 // index of each DFA row with at least compiledDFARowIndexMinEdges edges and
 // the term index of each xs:all model with at least as many terms. A row is
 // indexed only when no name selects two of its edges. The rows that are
-// windows of one edge run share one index of the run. Each substitution
-// head's member names are computed once per analysis and kept for the
-// analysis, at most the schema's substitution closure. A table names
+// windows of one edge run share one index of the run. A table names
 // declarations by their IDs in elements, which the analysis maps back to
 // build IDs to read names and substitution members.
 type dfaRowIndexAnalysis struct {
-	rt            *schemaBuild
-	elements      *publishedElements
-	work          contentModelWork
-	retained      *workBudget
-	substitutions map[ElementID][]QName
+	rt       *schemaBuild
+	elements *publishedElements
+	work     contentModelWork
+	retained *workBudget
 }
 
 // newDFARowIndexAnalysis charges index traversal to work and each installed
@@ -119,16 +116,15 @@ type dfaRowIndexAnalysis struct {
 // is not installed is never charged.
 func newDFARowIndexAnalysis(rt *schemaBuild, elements *publishedElements, work contentModelWork, retained *workBudget) *dfaRowIndexAnalysis {
 	return &dfaRowIndexAnalysis{
-		rt:            rt,
-		elements:      elements,
-		work:          work,
-		retained:      retained,
-		substitutions: make(map[ElementID][]QName),
+		rt:       rt,
+		elements: elements,
+		work:     work,
+		retained: retained,
 	}
 }
 
 // over returns an analysis of tables numbered by elements that shares a's
-// budgets and substitution member names.
+// budgets.
 func (a *dfaRowIndexAnalysis) over(elements *publishedElements) *dfaRowIndexAnalysis {
 	over := *a
 	over.elements = elements
@@ -139,7 +135,7 @@ func (a *dfaRowIndexAnalysis) over(elements *publishedElements) *dfaRowIndexAnal
 // edge run the model's rows are windows of, or nil when each row owns its
 // edges.
 func (a *dfaRowIndexAnalysis) indexModel(model *compiledModelRead, run []compiledModelEdgeRead) error {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return err
 	}
 	switch model.Kind {
@@ -157,7 +153,7 @@ func (a *dfaRowIndexAnalysis) indexModel(model *compiledModelRead, run []compile
 
 func (a *dfaRowIndexAnalysis) indexRows(rows []compiledModelRowRead) error {
 	for i := range rows {
-		if err := spendContentModelWork(a.work); err != nil {
+		if err := a.work(1); err != nil {
 			return err
 		}
 		if err := a.indexRow(&rows[i]); err != nil {
@@ -226,7 +222,9 @@ func uniqueNames(names map[QName]uint32) func(QName, uint32) bool {
 }
 
 type runNames struct {
-	last   map[QName]uint32
+	last map[QName]uint32
+	// counts holds the position count of each name at more than one run
+	// position; it stays nil for a run without repeated names.
 	counts map[QName]uint32
 	// nextRepeat[p] is the nearest position after p of a name that also
 	// occurs at or after p, or math.MaxUint32.
@@ -237,12 +235,12 @@ type runNames struct {
 
 func (n *runNames) add(name QName, pos uint32) bool {
 	prev, seen := n.last[name]
-	switch {
-	case !seen:
-		n.counts[name] = 1
-	case prev != pos:
+	if seen && prev != pos {
 		n.nextRepeat[prev] = min(n.nextRepeat[prev], pos)
-		n.counts[name]++
+		if n.counts == nil {
+			n.counts = make(map[QName]uint32)
+		}
+		n.counts[name] = max(n.counts[name], 1) + 1
 	}
 	n.last[name] = pos
 	return true
@@ -260,9 +258,7 @@ func (n *runNames) holdsNoRepeat(row *compiledModelRowRead) bool {
 func (n *runNames) indexDataSize() int {
 	size := 1 + len(n.wildcards)
 	for _, count := range n.counts {
-		if count > 1 {
-			size += 1 + int(count)
-		}
+		size += 1 + int(count)
 	}
 	return size
 }
@@ -274,7 +270,6 @@ func (a *dfaRowIndexAnalysis) scanRunNames(run []compiledModelEdgeRead) (*runNam
 	}
 	names := &runNames{
 		last:       make(map[QName]uint32, len(run)),
-		counts:     make(map[QName]uint32, len(run)),
 		nextRepeat: make([]uint32, len(run)),
 		wildcards:  wildcards,
 	}
@@ -343,10 +338,10 @@ func (a *dfaRowIndexAnalysis) indexRunWindows(rows []compiledModelRowRead, run [
 }
 
 func (a *dfaRowIndexAnalysis) indexRunMap(rows []compiledModelRowRead, run []compiledModelEdgeRead, names *runNames, size int, indexable func(*compiledModelRowRead) bool) error {
-	if err := a.retained.spend(len(names.counts) + size); err != nil {
+	if err := a.retained.spend(len(names.last) + size); err != nil {
 		return err
 	}
-	index := runIndex{counts: names.counts, nameToEdge: make(map[QName]uint32, len(names.counts)), data: make([]uint32, size)}
+	index := runIndex{counts: names.counts, nameToEdge: make(map[QName]uint32, len(names.last)), data: make([]uint32, size)}
 	if err := index.addWildcards(names.wildcards); err != nil {
 		return err
 	}
@@ -360,7 +355,7 @@ func (a *dfaRowIndexAnalysis) indexRunMap(rows []compiledModelRowRead, run []com
 func (a *dfaRowIndexAnalysis) hasWideRow(rows []compiledModelRowRead) (bool, error) {
 	wide := false
 	for i := range rows {
-		if err := spendContentModelWork(a.work); err != nil {
+		if err := a.work(1); err != nil {
 			return false, err
 		}
 		wide = wide || len(rows[i].Edges) >= compiledDFARowIndexMinEdges
@@ -401,7 +396,7 @@ func (b *runIndex) addWildcards(positions []uint32) error {
 
 func (b *runIndex) add(name QName, pos uint32) bool {
 	count := b.counts[name]
-	if count == 1 {
+	if count == 0 {
 		b.nameToEdge[name] = pos
 		return true
 	}
@@ -420,29 +415,21 @@ func (b *runIndex) add(name QName, pos uint32) bool {
 }
 
 // indexDenseRun installs a dense index of a run without wildcards whose
-// names, each at its one position, share one namespace and span at most twice
-// as many local name IDs as there are names. Each slot holds a run position
-// plus one, so the index grows with the run's names, as the map would.
+// names, each at its one position, qualify by denseNameBounds.span. Each slot
+// holds a run position plus one, so the index grows with the run's names, as
+// the map would.
 func (a *dfaRowIndexAnalysis) indexDenseRun(rows []compiledModelRowRead, runLen int, positions map[QName]uint32, indexable func(*compiledModelRowRead) bool) (bool, error) {
-	if len(positions) < 2 {
-		return false, nil
-	}
 	bounds, valid := scanDenseIndexBounds(positions, runLen)
 	if !valid {
 		return false, xsderrors.InternalInvariant("run index name position is outside its run", nil)
 	}
-	span := uint64(bounds.maxLocal) - uint64(bounds.minLocal) + 1
-	if bounds.mixed || span > 2*uint64(len(positions)) {
+	span := bounds.span(len(positions))
+	if span == 0 {
 		return false, nil
 	}
-	data := make([]uint32, span+denseEdgeSlotsOffset)
+	data := newDenseIndexData(bounds, span, positions)
 	if err := a.retained.spend(len(data)); err != nil {
 		return false, err
-	}
-	data[denseNamespaceOffset] = uint32(bounds.namespace)
-	data[denseMinLocalOffset] = uint32(bounds.minLocal)
-	for name, pos := range positions {
-		data[uint64(name.Local)-uint64(bounds.minLocal)+denseEdgeSlotsOffset] = pos + 1
 	}
 	installRunIndex(rows, indexable, publishedDFAIndex{data: data}, publishedDFARunDense)
 	return true, nil
@@ -472,11 +459,11 @@ func (a *dfaRowIndexAnalysis) indexAllTerms(model *compiledModelRead) error {
 	return nil
 }
 
-// collectElementNames passes the name of element and of each of its
+// collectElementNames passes the name of element and of each of its effective
 // substitution members, with pos, to add, charging one unit of work for each,
 // and stops when add reports false.
 func (a *dfaRowIndexAnalysis) collectElementNames(published publishedElementID, pos uint32, add func(QName, uint32) bool) (bool, error) {
-	if err := spendContentModelWork(a.work); err != nil {
+	if err := a.work(1); err != nil {
 		return false, err
 	}
 	element, ok := a.elements.buildID(published)
@@ -490,40 +477,19 @@ func (a *dfaRowIndexAnalysis) collectElementNames(published publishedElementID, 
 	if !add(name, pos) {
 		return false, nil
 	}
-	members, err := a.substitutionNames(element)
-	if err != nil {
-		return false, err
-	}
-	for _, member := range members {
-		if err := spendContentModelWork(a.work); err != nil {
+	return a.collectSubstitutionNames(element, pos, add)
+}
+
+func (a *dfaRowIndexAnalysis) collectSubstitutionNames(head ElementID, pos uint32, add func(QName, uint32) bool) (bool, error) {
+	for _, entry := range a.rt.Substitutions.effectiveEntries(head) {
+		if err := a.work(1); err != nil {
 			return false, err
 		}
-		if !add(member, pos) {
+		if !add(entry.name, pos) {
 			return false, nil
 		}
 	}
 	return true, nil
-}
-
-func (a *dfaRowIndexAnalysis) substitutionNames(id ElementID) ([]QName, error) {
-	if names, ok := a.substitutions[id]; ok {
-		return names, nil
-	}
-	var names []QName
-	var workErr error
-	a.rt.Substitutions.ForEachEntry(id, func(name QName, _ ElementID) bool {
-		workErr = spendContentModelWork(a.work)
-		if workErr != nil {
-			return false
-		}
-		names = append(names, name)
-		return true
-	})
-	if workErr != nil {
-		return nil, workErr
-	}
-	a.substitutions[id] = names
-	return names, nil
 }
 
 // compiledCountingException reports whether overlapping counted-row edges are

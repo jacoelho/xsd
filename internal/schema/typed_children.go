@@ -6,7 +6,7 @@ package schema
 // tag; see childOrderFor.
 
 import (
-	"github.com/jacoelho/xsd/internal/lex"
+	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -21,9 +21,9 @@ type contentDerivationSource struct {
 func contentDerivationOf(n *schemaNode, container string) (contentDerivationSource, error) {
 	for child := range n.xsdChildren() {
 		switch child.local {
-		case extensionChild:
+		case vocab.XSDElemExtension:
 			return contentDerivationSource{node: child, kind: derivationKindExtension}, nil
-		case restrictionChild:
+		case vocab.XSDElemRestriction:
 			return contentDerivationSource{node: child, kind: derivationKindRestriction}, nil
 		}
 	}
@@ -35,17 +35,9 @@ func contentDerivationOf(n *schemaNode, container string) (contentDerivationSour
 func topLevelGroupModel(n *schemaNode) (*schemaNode, error) {
 	for child := range n.xsdChildren() {
 		switch child.local {
-		case sequenceChild, choiceChild, allChild:
+		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll:
 			return child, nil
 		}
 	}
 	return nil, withSchemaCompileLocation(n, xsderrors.InternalInvariant("top-level group child order admitted no model group", nil))
-}
-
-func checkSchemaQNameParts(n *schemaNode, lexical string) (lex.QName, error) {
-	parts, err := parseQNameParts(lexical)
-	if err != nil {
-		return lex.QName{}, withSchemaCompileLocation(n, err)
-	}
-	return parts, nil
 }

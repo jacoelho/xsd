@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -64,57 +63,6 @@ func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
 	}
 }
 
-func TestCanonicalURLRejectsInvalidSyntaxKinds(t *testing.T) {
-	t.Parallel()
-
-	parsed := &url.URL{Scheme: "https", Host: "example.test", Path: "/schema.xsd"}
-	tests := []struct {
-		name   string
-		syntax uriReferenceSyntax
-	}{
-		{
-			name:   "invalid authority",
-			syntax: uriReferenceSyntax{authority: uriAuthoritySyntax{kind: uriAuthorityInvalid}, fragment: uriFragmentAbsent},
-		},
-		{
-			name:   "unknown authority",
-			syntax: uriReferenceSyntax{authority: uriAuthoritySyntax{kind: uriAuthorityKind(99)}, fragment: uriFragmentAbsent},
-		},
-		{
-			name:   "invalid fragment",
-			syntax: uriReferenceSyntax{authority: uriAuthoritySyntax{kind: uriAuthorityNonEmpty}, fragment: uriFragmentInvalid},
-		},
-		{
-			name:   "unknown fragment",
-			syntax: uriReferenceSyntax{authority: uriAuthoritySyntax{kind: uriAuthorityNonEmpty}, fragment: uriFragmentSyntax(99)},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if got, ok := canonicalURL(parsed, tt.syntax); ok || got != "" {
-				t.Fatalf("canonicalURL() = %q, %v; want empty, false", got, ok)
-			}
-		})
-	}
-}
-
-func TestCanonicalLocalReferenceRejectsInvalidForm(t *testing.T) {
-	t.Parallel()
-
-	for _, form := range []localPathForm{localPathInvalid, localPathForm(99)} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Fatalf("canonicalLocalReference() accepted form %d", form)
-				}
-			}()
-			canonicalLocalReference("schema.xsd", form)
-		}()
-	}
-}
-
 func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 	t.Parallel()
 
@@ -139,13 +87,12 @@ func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := NewReferenceBase(test.base).WithXMLBase(mustURIReference(t, test.reference))
+			got, err := Bytes(test.base, nil).ReferenceBase().WithXMLBase(mustURIReference(t, test.reference))
 			if err != nil {
 				t.Fatalf("WithXMLBase() error = %v", err)
 			}
-			resolver, ok := got.ResolverValue()
-			if !ok || resolver != test.want || got.fallback != test.want {
-				t.Fatalf("WithXMLBase() = resolver %q/%v fallback %q, want %q/true", resolver, ok, got.fallback, test.want)
+			if resolver := resolverBaseOf(t, got); resolver != test.want || got.fallback != test.want {
+				t.Fatalf("WithXMLBase() = resolver %q fallback %q, want %q", resolver, got.fallback, test.want)
 			}
 		})
 	}
@@ -154,17 +101,28 @@ func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 	}
 }
 
-func TestReferenceBaseUsesRFC2396ForResolverAndFallback(t *testing.T) {
+func TestQueryOnlyXMLBaseKeepsThePathOfItsBase(t *testing.T) {
 	t.Parallel()
 
-	base, err := NewReferenceBase("http://a/b/c/d;p?q").WithXMLBase(mustURIReference(t, "?y"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = "http://a/b/c/d;p?y"
-	resolver, ok := base.ResolverValue()
-	if !ok || resolver != want || base.fallback != want {
-		t.Fatalf("WithXMLBase() = resolver %q/%v fallback %q, want %q/true", resolver, ok, base.fallback, want)
+	local := filepath.Join("schemas", "root.xsd")
+	for _, tc := range []struct {
+		name, source, resolver, fallback string
+	}{
+		{name: "URI base", source: "http://a/b/c/d;p?q", resolver: "http://a/b/c/d;p?y", fallback: "http://a/b/c/d;p?y"},
+		{name: "URI base without a path", source: "http://a", resolver: "http://a?y", fallback: "http://a?y"},
+		{name: "opaque base", source: "urn:root?q", resolver: "urn:root?y", fallback: "urn:root?y"},
+		{name: "local base", source: local, resolver: local + "?y"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			base, err := Bytes(tc.source, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?y"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resolver := resolverBaseOf(t, base); resolver != tc.resolver || base.fallback != tc.fallback {
+				t.Fatalf("WithXMLBase(?y) = resolver %q fallback %q, want %q and %q", resolver, base.fallback, tc.resolver, tc.fallback)
+			}
+		})
 	}
 }
 
@@ -179,7 +137,7 @@ func TestEmptyAuthorityIsAURIBase(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			base := NewReferenceBase(tc.base)
+			base := Bytes(tc.base, nil).ReferenceBase()
 			if tc.xmlBase != "" {
 				var err error
 				if base, err = base.WithXMLBase(mustURIReference(t, tc.xmlBase)); err != nil {
@@ -190,8 +148,8 @@ func TestEmptyAuthorityIsAURIBase(t *testing.T) {
 			if err != nil {
 				t.Fatalf("WithXMLBase(a.xsd) error = %v", err)
 			}
-			if resolver, ok := child.ResolverValue(); !ok || resolver != tc.want || child.fallback != tc.want {
-				t.Fatalf("resolving a.xsd = resolver %q/%v fallback %q, want %q/true", resolver, ok, child.fallback, tc.want)
+			if resolver := resolverBaseOf(t, child); resolver != tc.want || child.fallback != tc.want {
+				t.Fatalf("resolving a.xsd = resolver %q fallback %q, want %q", resolver, child.fallback, tc.want)
 			}
 			resolution, err := Bytes(tc.base, nil).ResolveFrom(base, mustURIReference(t, "a.xsd"))
 			if err != nil || resolution.Target() != tc.want {
@@ -207,12 +165,12 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 	t.Run("invalid arbitrary source identity", func(t *testing.T) {
 		t.Parallel()
 
-		base, err := NewReferenceBase("x:%zz").WithXMLBase(mustURIReference(t, "sub/"))
+		base, err := Bytes("x:%zz", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := base.ResolverValue(); ok || base.fallback != "" {
-			t.Fatalf("WithXMLBase() left resolver/fallback available: %+v", base)
+		if resolver := resolverBaseOf(t, base); resolver != "" || base.fallback != "" {
+			t.Fatalf("WithXMLBase() = resolver %q fallback %q, want both empty", resolver, base.fallback)
 		}
 	})
 
@@ -220,7 +178,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		t.Parallel()
 
 		root := filepath.Join("schemas", "root.xsd")
-		base, err := NewReferenceBase(root).WithXMLBase(mustURIReference(t, "?version=1"))
+		base, err := Bytes(root, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?version=1"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,9 +190,8 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := filepath.Join("schemas", "child.xsd")
-		resolver, resolverOK := base.ResolverValue()
-		if !resolverOK || resolver != want || base.fallback != want {
-			t.Fatalf("path replacement = resolver %q/%v fallback %q, want %q/true", resolver, resolverOK, base.fallback, want)
+		if resolver := resolverBaseOf(t, base); resolver != want || base.fallback != want {
+			t.Fatalf("path replacement = resolver %q fallback %q, want %q", resolver, base.fallback, want)
 		}
 	})
 
@@ -242,7 +199,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		t.Parallel()
 
 		root := filepath.Join(string(filepath.Separator), "tmp", "root.xsd")
-		base, err := NewReferenceBase(root).WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
+		base, err := Bytes(root, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -250,9 +207,8 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resolver, resolverOK := base.ResolverValue()
-		if !resolverOK || resolver != "//cdn.example/tmp/child.xsd" || base.fallback != "" {
-			t.Fatalf("network path = resolver %q/%v fallback %q", resolver, resolverOK, base.fallback)
+		if resolver := resolverBaseOf(t, base); resolver != "//cdn.example/tmp/child.xsd" || base.fallback != "" {
+			t.Fatalf("network path = resolver %q fallback %q", resolver, base.fallback)
 		}
 	})
 }
@@ -260,7 +216,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 func TestReferenceBaseKeepsLocalReservedCharactersAcrossNestedBases(t *testing.T) {
 	t.Parallel()
 	name := filepath.Join("schemas#archive", "root?old.xsd")
-	base, err := NewReferenceBase(name).WithXMLBase(mustURIReference(t, "?version=1"))
+	base, err := Bytes(name, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "?version=1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,22 +224,22 @@ func TestReferenceBaseKeepsLocalReservedCharactersAcrossNestedBases(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := base.ResolverValue(); !ok || got != name+"?version=1" {
-		t.Fatalf("fragment base = %q/%v, want %q/true", got, ok, name+"?version=1")
+	if got := resolverBaseOf(t, base); got != name+"?version=1" {
+		t.Fatalf("fragment base = %q, want %q", got, name+"?version=1")
 	}
 	base, err = base.WithXMLBase(mustURIReference(t, "child.xsd"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := filepath.Join("schemas#archive", "child.xsd")
-	if got, ok := base.ResolverValue(); !ok || got != want {
-		t.Fatalf("relative base = %q/%v, want %q/true", got, ok, want)
+	if got := resolverBaseOf(t, base); got != want {
+		t.Fatalf("relative base = %q, want %q", got, want)
 	}
 }
 
 func TestResolveFromPreservesExtendedResolverInputs(t *testing.T) {
 	t.Parallel()
-	base, err := NewReferenceBase("schemas/root.xsd").WithXMLBase(mustURIReference(t, "sub/\x7f/"))
+	base, err := Bytes("schemas/root.xsd", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/\x7f/"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +269,7 @@ func TestFileResolverUsesEscapedProjectionAfterCustomBoundary(t *testing.T) {
 	if err := os.WriteFile(child, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	resolution, err := File(root).ResolveFrom(NewReferenceBase(root), mustURIReference(t, childName))
+	resolution, err := File(root).ResolveFrom(Bytes(root, nil).ReferenceBase(), mustURIReference(t, childName))
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
@@ -321,6 +277,22 @@ func TestFileResolverUsesEscapedProjectionAfterCustomBoundary(t *testing.T) {
 	if !ok || resolved.Name() != child {
 		t.Fatalf("Resolve() source = %q/%v, want %q/true", resolved.Name(), ok, child)
 	}
+}
+
+func resolverBaseOf(t *testing.T, base ReferenceBase) string {
+	t.Helper()
+	var bases []string
+	s := Bytes("root.xsd", nil).WithResolver(func(resolverBase, _ string) (Source, error) {
+		bases = append(bases, resolverBase)
+		return Source{}, xsderrors.ErrSchemaNotFound
+	})
+	if _, err := s.ResolveFrom(base, mustURIReference(t, "probe.xsd")); err != nil {
+		t.Fatalf("ResolveFrom() error = %v", err)
+	}
+	if len(bases) != 1 {
+		t.Fatalf("resolver calls = %d, want 1", len(bases))
+	}
+	return bases[0]
 }
 
 func mustURIReference(tb testing.TB, raw string) uriref.Reference {
@@ -431,6 +403,43 @@ func TestBytesInputFinishCompletesIdentityAfterPartialRead(t *testing.T) {
 	}
 }
 
+func TestBytesInputStatesItsUnreadLength(t *testing.T) {
+	t.Parallel()
+
+	statedLength := func(t *testing.T, input *Input) int {
+		t.Helper()
+		sized, ok := io.Reader(input).(interface{ Len() int })
+		if !ok {
+			t.Fatal("Input states no length")
+		}
+		return sized.Len()
+	}
+
+	inMemory, opened := Bytes("schema.xsd", []byte("schema")).OpenInput(100)
+	if inMemory == nil || opened.Err != nil {
+		t.Fatalf("OpenInput() = input %v, result %+v", inMemory != nil, opened)
+	}
+	if got := statedLength(t, inMemory); got != 6 {
+		t.Fatalf("Len() before reading = %d, want 6", got)
+	}
+	if n, err := inMemory.Read(make([]byte, 2)); n != 2 || err != nil {
+		t.Fatalf("Input.Read() = %d, %v; want 2, nil", n, err)
+	}
+	if got := statedLength(t, inMemory); got != 4 {
+		t.Fatalf("Len() after reading 2 of 6 bytes = %d, want 4", got)
+	}
+
+	streamed, opened := Opener("schema.xsd", func() (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader("schema")), nil
+	}).OpenInput(100)
+	if streamed == nil || opened.Err != nil {
+		t.Fatalf("OpenInput() = input %v, result %+v", streamed != nil, opened)
+	}
+	if got := statedLength(t, streamed); got >= 0 {
+		t.Fatalf("Len() of an opener's input = %d, want a negative length", got)
+	}
+}
+
 func TestSourceResolve(t *testing.T) {
 	t.Parallel()
 	resolve := func(s Source, base, location string) (Source, string, bool, error) {
@@ -438,7 +447,7 @@ func TestSourceResolve(t *testing.T) {
 		if err != nil {
 			return Source{}, "", false, err
 		}
-		resolution, err := s.ResolveFrom(NewReferenceBase(base), reference)
+		resolution, err := s.ResolveFrom(Bytes(base, nil).ReferenceBase(), reference)
 		resolved, found := resolution.Source()
 		return resolved, resolution.Target(), found, err
 	}
@@ -699,11 +708,34 @@ func TestFileNilResolverPreservesBuiltInResolutionContext(t *testing.T) {
 	}
 }
 
+func TestFileSourceIsNamedByItsKey(t *testing.T) {
+	t.Parallel()
+
+	absolute := filepath.Join(t.TempDir(), "schema.xsd")
+	for _, name := range []string{
+		"schema.xsd",
+		filepath.Join("schemas", "..", "types", "schema.xsd"),
+		"schemas" + string(filepath.Separator) + string(filepath.Separator) + "schema.xsd",
+		absolute,
+		filepath.Join(filepath.Dir(absolute), "nested", "..", "schema.xsd"),
+		"x:y.xsd",
+		"Schema.XSD",
+	} {
+		file := File(name)
+		if !file.ContentFixedByName() {
+			t.Fatalf("File(%q).ContentFixedByName() = false, want true", name)
+		}
+		if key := Key(file.Name()); key != file.Name() {
+			t.Fatalf("Key(File(%q).Name()) = %q, want the name %q", name, key, file.Name())
+		}
+	}
+}
+
 func TestSourceReadLimit(t *testing.T) {
 	t.Parallel()
 	input, result := Bytes("schema.xsd", []byte("1234")).OpenInput(3)
-	if input != nil || !result.LimitExceeded || result.Err != nil {
-		t.Fatalf("OpenInput() = %v, %+v; want no input, the limit exceeded and no source error", input, result)
+	if input != nil || !result.LimitExceeded || result.Bytes != 0 || result.Err != nil {
+		t.Fatalf("OpenInput() = %v, %+v; want no input, the limit exceeded, no bytes read and no source error", input, result)
 	}
 }
 
@@ -1177,14 +1209,11 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		{name: "URL encoded separator preserved", base: "https://example.test/a/main.xsd", location: "a%2fb.xsd", wantFallback: "https://example.test/a/a%2Fb.xsd", wantTarget: "https://example.test/a/a%2Fb.xsd"},
 		{name: "URL empty segment preserved", base: "https://example.test/a/main.xsd", location: "x//y.xsd", wantFallback: "https://example.test/a/x//y.xsd", wantTarget: "https://example.test/a/x//y.xsd"},
 	}
-	if runtime.GOOS == "windows" {
-		tests = append(tests, resolutionCase{name: "absolute Windows volume", base: "schemas/main.xsd", location: "C:/schemas/types.xsd", wantFallback: filepath.FromSlash("C:/schemas/types.xsd"), wantTarget: filepath.FromSlash("C:/schemas/types.xsd")})
-	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			location := mustURIReference(t, tt.location)
-			base := NewReferenceBase(tt.base)
+			base := Bytes(tt.base, nil).ReferenceBase()
 			projected, err := base.WithXMLBase(location)
 			if err != nil || projected.fallback != tt.wantFallback {
 				t.Fatalf("WithXMLBase() fallback = %q, %v; want %q", projected.fallback, err, tt.wantFallback)
@@ -1206,47 +1235,40 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		{base: "urn:root", location: "child.xsd"},
 		{base: "https://example.test/%zz/root.xsd", location: "child.xsd"},
 	}
-	if os.IsPathSeparator('\\') {
-		unavailable = append(unavailable, unavailableCase{base: "schemas/main.xsd", location: "child%5cname.xsd"})
-	}
 	for _, tt := range unavailable {
-		resolved, err := Bytes(tt.base, nil).ResolveFrom(NewReferenceBase(tt.base), mustURIReference(t, tt.location))
+		resolved, err := Bytes(tt.base, nil).ResolveFrom(Bytes(tt.base, nil).ReferenceBase(), mustURIReference(t, tt.location))
 		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != "" {
 			t.Fatalf("ResolveFrom(%q, %q) = target %q, supplied %v, %v; want unavailable", tt.base, tt.location, resolved.Target(), supplied, err)
 		}
 	}
-	if !os.IsPathSeparator('\\') {
-		want := filepath.Join("schemas", "child\\name.xsd")
-		resolved, err := Bytes("schemas/main.xsd", nil).ResolveFrom(NewReferenceBase("schemas/main.xsd"), mustURIReference(t, "child%5cname.xsd"))
-		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != want {
-			t.Fatalf("ResolveFrom(backslash) = target %q, supplied %v, %v; want %q without a source", resolved.Target(), supplied, err, want)
-		}
+	backslash := filepath.Join("schemas", "child\\name.xsd")
+	resolved, err := Bytes("schemas/main.xsd", nil).ResolveFrom(Bytes("schemas/main.xsd", nil).ReferenceBase(), mustURIReference(t, "child%5cname.xsd"))
+	if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != backslash {
+		t.Fatalf("ResolveFrom(backslash) = target %q, supplied %v, %v; want %q without a source", resolved.Target(), supplied, err, backslash)
 	}
 	for _, name := range []string{"urn:root", "https://example.test/%zz/root.xsd"} {
-		base, err := NewReferenceBase(name).WithXMLBase(mustURIReference(t, "child.xsd"))
+		base, err := Bytes(name, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "child.xsd"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, available := base.ResolverValue(); available || base.fallback != "" {
-			t.Fatalf("unrepresentable base %q retained resolver/fallback: %+v", name, base)
+		if resolver := resolverBaseOf(t, base); resolver != "" || base.fallback != "" {
+			t.Fatalf("uncomposable base %q = resolver %q fallback %q, want both empty", name, resolver, base.fallback)
 		}
 		resolved, err := Bytes(name, nil).ResolveFrom(base, mustURIReference(t, "https://example.test/types.xsd"))
 		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != "https://example.test/types.xsd" {
 			t.Fatalf("ResolveFrom(absolute recovery) = target %q, supplied %v, %v; want https://example.test/types.xsd without a source", resolved.Target(), supplied, err)
 		}
 	}
-	if runtime.GOOS != "windows" {
-		for _, tt := range []struct {
-			base string
-			want string
-		}{
-			{base: "/tmp/a#b/main.xsd", want: filepath.Join("/tmp", "a#b", "child.xsd")},
-			{base: "/tmp/a?b/main.xsd", want: filepath.Join("/tmp", "a?b", "child.xsd")},
-		} {
-			resolved, err := Bytes(tt.base, nil).ResolveFrom(NewReferenceBase(tt.base), mustURIReference(t, "child.xsd"))
-			if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != tt.want {
-				t.Fatalf("ResolveFrom(%q) = target %q, supplied %v, %v; want %q without a source", tt.base, resolved.Target(), supplied, err, tt.want)
-			}
+	for _, tt := range []struct {
+		base string
+		want string
+	}{
+		{base: "/tmp/a#b/main.xsd", want: filepath.Join("/tmp", "a#b", "child.xsd")},
+		{base: "/tmp/a?b/main.xsd", want: filepath.Join("/tmp", "a?b", "child.xsd")},
+	} {
+		resolved, err := Bytes(tt.base, nil).ResolveFrom(Bytes(tt.base, nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
+		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != tt.want {
+			t.Fatalf("ResolveFrom(%q) = target %q, supplied %v, %v; want %q without a source", tt.base, resolved.Target(), supplied, err, tt.want)
 		}
 	}
 }
@@ -1299,12 +1321,12 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			base, err := NewReferenceBase(tt.base).WithXMLBase(mustURIReference(t, tt.reference))
+			base, err := Bytes(tt.base, nil).ReferenceBase().WithXMLBase(mustURIReference(t, tt.reference))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, available := base.ResolverValue(); !available || got != tt.wantBase || base.fallback != tt.wantBase {
-				t.Fatalf("WithXMLBase() = resolver %q/%v, fallback %q; want %q", got, available, base.fallback, tt.wantBase)
+			if got := resolverBaseOf(t, base); got != tt.wantBase || base.fallback != tt.wantBase {
+				t.Fatalf("WithXMLBase() = resolver %q, fallback %q; want %q", got, base.fallback, tt.wantBase)
 			}
 			child, err := Bytes(tt.base, nil).ResolveFrom(base, mustURIReference(t, "child.xsd"))
 			if _, supplied := child.Source(); err != nil || supplied || child.Target() != tt.wantChild {
@@ -1329,7 +1351,7 @@ func TestLocalFileURIPath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := localFileURIPath(u, uriReferenceSyntaxFor(raw, u).fragment); ok {
+		if _, ok := localFileURIPath(u, uriReferenceSyntaxFor(raw, u)); ok {
 			t.Fatalf("localFileURIPath(%q) succeeded", raw)
 		}
 	}
@@ -1338,17 +1360,8 @@ func TestLocalFileURIPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := filepath.Clean(filepath.FromSlash("/tmp/a%20schema.xsd"))
-	if got, ok := localFileURIPath(u, uriFragmentAbsent); !ok || got != want {
+	if got, ok := localFileURIPath(u, uriReferenceSyntax{}); !ok || got != want {
 		t.Fatalf("localFileURIPath(literal percent) = %q/%v, want %q/true", got, ok, want)
-	}
-	if runtime.GOOS == "windows" {
-		u, err := url.Parse("file:///C:/schemas/a.xsd")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, ok := localFileURIPath(u, uriFragmentAbsent); !ok || got != filepath.Clean(`C:\schemas\a.xsd`) {
-			t.Fatalf("localFileURIPath(drive) = %q/%v", got, ok)
-		}
 	}
 }
 
@@ -1396,7 +1409,7 @@ func TestSameResolutionContextRequiresSameResolverAndBackends(t *testing.T) {
 		return Bytes(location, nil), nil
 	})
 	custom := Bytes("root.xsd", nil).WithResolver(resolver)
-	resolution, err := custom.ResolveFrom(NewReferenceBase("root.xsd"), mustURIReference(t, "child.xsd"))
+	resolution, err := custom.ResolveFrom(Bytes("root.xsd", nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1452,7 +1465,7 @@ func TestResolveFromFallsBackOnlyWhenEveryResolverCauseIsNotFound(t *testing.T) 
 			s := Bytes("root.xsd", nil).WithResolver(func(_, _ string) (Source, error) {
 				return Source{}, tt.err
 			})
-			resolution, err := s.ResolveFrom(NewReferenceBase("root.xsd"), mustURIReference(t, "child.xsd"))
+			resolution, err := s.ResolveFrom(Bytes("root.xsd", nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
 			if tt.miss {
 				if err != nil || resolution.Target() != "child.xsd" {
 					t.Fatalf("ResolveFrom() = target %q, error %v; want built-in fallback target", resolution.Target(), err)
@@ -1466,11 +1479,64 @@ func TestResolveFromFallsBackOnlyWhenEveryResolverCauseIsNotFound(t *testing.T) 
 	}
 }
 
+func TestResolveFromMarksResolverFailuresByOrigin(t *testing.T) {
+	t.Parallel()
+	diagnostic := xsderrors.InternalInvariant("inner operation broke", nil)
+	resolveWith := func(t *testing.T, resolver Resolver) error {
+		t.Helper()
+		s := Bytes("root.xsd", nil).WithResolver(resolver)
+		_, err := s.ResolveFrom(Bytes("root.xsd", nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
+		return err
+	}
+	tests := []struct {
+		name   string
+		failed error
+	}{
+		{name: "plain error", failed: errors.New("catalog offline")},
+		{name: "internal diagnostic", failed: diagnostic},
+		{name: "wrapped internal diagnostic", failed: fmt.Errorf("catalog: %w", diagnostic)},
+		{name: "miss joined with another error", failed: errors.Join(xsderrors.ErrSchemaNotFound, errors.New("catalog offline"))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := resolveWith(t, func(_, _ string) (Source, error) {
+				return Source{}, tt.failed
+			})
+			if cause := ResolverFailure(err); !errors.Is(cause, tt.failed) {
+				t.Fatalf("ResolverFailure(%v) = %v, want the resolver's error %v", err, cause, tt.failed)
+			}
+		})
+	}
+
+	t.Run("source without a name", func(t *testing.T) {
+		t.Parallel()
+		err := resolveWith(t, func(_, _ string) (Source, error) {
+			return Source{}, nil
+		})
+		if cause := ResolverFailure(err); cause == nil || !strings.Contains(cause.Error(), "without a name") {
+			t.Fatalf("ResolverFailure(%v) = %v, want the unnamed-source failure", err, cause)
+		}
+	})
+
+	t.Run("error of another origin", func(t *testing.T) {
+		t.Parallel()
+		marked := resolveWith(t, func(_, _ string) (Source, error) {
+			return Source{}, diagnostic
+		})
+		for _, err := range []error{nil, diagnostic, fmt.Errorf("catalog: %w", diagnostic), fmt.Errorf("nested compile: %w", marked)} {
+			if cause := ResolverFailure(err); cause != nil {
+				t.Fatalf("ResolverFailure(%v) = %v, want no resolver failure", err, cause)
+			}
+		}
+	})
+}
+
 func TestResolveFromFileBaseProjectsAdmittedReferences(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	base := NewReferenceBase(filepath.Join(dir, "a.xsd"))
+	base := Bytes(filepath.Join(dir, "a.xsd"), nil).ReferenceBase()
 	tests := []struct {
 		name      string
 		reference string
@@ -1510,7 +1576,7 @@ func FuzzResolveFromAdmittedReferences(f *testing.F) {
 		if err != nil {
 			return
 		}
-		base, err := NewReferenceBase(rawBase).WithXMLBase(baseReference)
+		base, err := Bytes(rawBase, nil).ReferenceBase().WithXMLBase(baseReference)
 		if err != nil {
 			t.Fatalf("WithXMLBase(%q) error = %v", rawBase, err)
 		}

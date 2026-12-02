@@ -19,23 +19,23 @@ const (
 // partial. floatRelation ranks equal exactly the values equalFloatValues
 // equates.
 type floatValue struct {
-	Canonical string
-	Value     float64
+	canonical string
+	value     float64
 }
 
 // parseFloatValue parses normalized as an XML Schema float/double primitive value.
 func parseFloatValue(kind PrimitiveKind, normalized string, needs primitiveValueNeed) (floatValue, error) {
 	bits, ok := floatBits(kind)
 	if !ok {
-		return floatValue{}, errors.New(msgInvalidFloatPrimitive)
+		return floatValue{}, errInvalidFloatPrimitive
 	}
 	value, err := parseFloatLexical(normalized, bits)
 	if err != nil {
 		return floatValue{}, err
 	}
-	out := floatValue{Value: value}
-	if needs.Has(primitiveNeedCanonical) {
-		out.Canonical = formatFloatCanonical(value, bits)
+	out := floatValue{value: value}
+	if needs.has(primitiveNeedCanonical) {
+		out.canonical = formatFloatCanonical(value, bits)
 	}
 	return out, nil
 }
@@ -145,7 +145,7 @@ func parseFloatLexical(s string, bits int) (float64, error) {
 		return math.NaN(), nil
 	}
 	if !floatLexicalOK(s) {
-		return 0, errors.New(msgInvalidFloat)
+		return 0, errInvalidFloat
 	}
 	v, err := strconv.ParseFloat(s, bits)
 	if err != nil {
@@ -153,7 +153,7 @@ func parseFloatLexical(s string, bits int) (float64, error) {
 		if errors.As(err, &numErr) && errors.Is(numErr.Err, strconv.ErrRange) {
 			return v, nil
 		}
-		return 0, errors.New(msgInvalidFloat)
+		return 0, errInvalidFloat
 	}
 	return v, nil
 }
@@ -175,8 +175,9 @@ func floatBits(kind PrimitiveKind) (int, bool) {
 }
 
 // validateFloatLexical validates raw as an XML Schema float/double lexical
-// value. bits must be 32 for xs:float or 64 for xs:double.
-func validateFloatLexical[T byteText](raw T, bits int) error {
+// value. The lexical space is the same for both, and a number out of range is
+// in it: it denotes an infinity or a zero.
+func validateFloatLexical[T byteText](raw T) error {
 	switch {
 	case string(raw) == xsdFloatINF,
 		string(raw) == xsdFloatNegINF,
@@ -184,14 +185,7 @@ func validateFloatLexical[T byteText](raw T, bits int) error {
 		return nil
 	}
 	if !floatLexicalOK(raw) {
-		return errors.New(msgInvalidFloat)
-	}
-	if _, err := strconv.ParseFloat(string(raw), bits); err != nil {
-		var numErr *strconv.NumError
-		if errors.As(err, &numErr) && errors.Is(numErr.Err, strconv.ErrRange) {
-			return nil
-		}
-		return errors.New(msgInvalidFloat)
+		return errInvalidFloat
 	}
 	return nil
 }

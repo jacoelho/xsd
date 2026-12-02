@@ -52,7 +52,7 @@ func buildElementType(t *testing.T, build *schemaBuild, local string) TypeID {
 
 func buildSimpleElementType(t *testing.T, build *schemaBuild, local string) SimpleTypeID {
 	t.Helper()
-	id, ok := buildElementType(t, build, local).Simple()
+	id, ok := buildElementType(t, build, local).simpleID()
 	if !ok {
 		t.Fatalf("element %q has no simple type", local)
 	}
@@ -61,7 +61,7 @@ func buildSimpleElementType(t *testing.T, build *schemaBuild, local string) Simp
 
 func buildComplexElementType(t *testing.T, build *schemaBuild, local string) *complexTypeMetadata {
 	t.Helper()
-	id, ok := buildElementType(t, build, local).Complex()
+	id, ok := buildElementType(t, build, local).complexID()
 	if !ok {
 		t.Fatalf("element %q has no complex type", local)
 	}
@@ -79,7 +79,7 @@ func buildFirstAttributeUseType(t *testing.T, build *schemaBuild, element string
 
 func buildGlobalSimpleType(t *testing.T, build *schemaBuild, local string) SimpleTypeID {
 	t.Helper()
-	id, ok := build.GlobalTypes[mustBuildQName(t, build, local)].Simple()
+	id, ok := build.GlobalTypes[mustBuildQName(t, build, local)].simpleID()
 	if !ok {
 		t.Fatalf("global type %q is not simple", local)
 	}
@@ -93,7 +93,7 @@ func discardedSimpleTypes(t *testing.T, rt *Schema) []SimpleTypeID {
 	var discarded []SimpleTypeID
 	for i := int(value.BuiltinTypeCount); i < len(rt.program.SimpleTypeUnavailable); i++ {
 		id := SimpleTypeID(i) // #nosec G115 -- i indexes the simple-type table.
-		_, err := rt.ValueProgram().Validate(id, "1", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		_, err := rt.ValueProgram().Validate(id, "1", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 		if errors.Is(err, value.ErrMetadata) {
 			discarded = append(discarded, id)
 		}
@@ -138,6 +138,16 @@ func buildTypeView(t *testing.T, build *schemaBuild, id SimpleTypeID) value.Type
 		t.Fatalf("simple type %d has no value definition", id)
 	}
 	return view
+}
+
+func buildListItem(t *testing.T, build *schemaBuild, id SimpleTypeID) SimpleTypeID {
+	t.Helper()
+	uses, ok := build.valueBuilder.ConstructorUses(id)
+	item, valid := uses.At(0)
+	if !ok || !valid || buildTypeView(t, build, id).Variety != value.List {
+		t.Fatalf("simple type %d is not a completed list", id)
+	}
+	return item
 }
 
 func TestUnreachedSimpleTypesPublishNoValueDefinition(t *testing.T) {
@@ -204,7 +214,7 @@ func TestZeroCountInlineTypeCreatingTheMissingTypeKeepsOnlyThePlaceholder(t *tes
 		t.Fatalf("simple types with z = %d, want %d as without z: z's inline list is dropped and the placeholder it created is kept", got, want)
 	}
 	g := build.Attributes[build.GlobalAttributes[mustBuildQName(t, build, "g")]].Type
-	item := buildTypeView(t, build, g).ListItem
+	item := buildListItem(t, build, g)
 	if !validSimpleTypeID(item, len(build.SimpleTypes)) || !build.SimpleTypes[item].Missing {
 		t.Fatalf("g's list item = %d of %d simple types, want the missing-type placeholder", item, len(build.SimpleTypes))
 	}
@@ -259,11 +269,16 @@ func TestPublicationRejectsAReadNamingAnUnreachedSimpleType(t *testing.T) {
 		}},
 		{name: "list item of a reached type", message: "sealing the value program: type", holder: func(t *testing.T, build *schemaBuild) SimpleTypeID {
 			t.Helper()
-			return buildTypeView(t, build, buildGlobalSimpleType(t, build, "L")).ListItem
+			return buildListItem(t, build, buildGlobalSimpleType(t, build, "L"))
 		}},
 		{name: "union member of a reached type", message: "sealing the value program: type", holder: func(t *testing.T, build *schemaBuild) SimpleTypeID {
 			t.Helper()
-			return buildTypeView(t, build, buildGlobalSimpleType(t, build, "U")).Union[1]
+			uses, ok := build.valueBuilder.ConstructorUses(buildGlobalSimpleType(t, build, "U"))
+			member, valid := uses.At(1)
+			if !ok || !valid {
+				t.Fatal("union U has no second member")
+			}
+			return member
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

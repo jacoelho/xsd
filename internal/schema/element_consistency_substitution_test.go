@@ -44,7 +44,7 @@ func TestElementConsistencyChargesExcludedMembersAndRetriesAfterFailure(t *testi
 			// A fresh test allowance isolates cache cleanup after failure. The
 			// production content-work budget remains sticky and is never reset.
 			remaining = 10_000
-			expectDiagnostic(t, checker.checkModel(model), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel)
+			expectDiagnostic(t, checker.checkModel(model), xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 		})
 	}
 }

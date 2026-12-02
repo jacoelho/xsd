@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/xsdregex"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestProgramReservesBuiltinsAndEvaluatesDecimalFacets(t *testing.T) {
@@ -13,12 +14,12 @@ func TestProgramReservesBuiltinsAndEvaluatesDecimalFacets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
-		Facets: FacetSpec{
-			MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "1.5", Type: NoType}, Present: true},
-			MaxExclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "4", Type: NoType}, Present: true},
+		Facets: FacetText{
+			MinInclusive: BoundText{Lexical: "1.5", Present: true},
+			MaxExclusive: BoundText{Lexical: "4", Present: true},
 		},
 	})
 	if err != nil {
@@ -27,18 +28,18 @@ func TestProgramReservesBuiltinsAndEvaluatesDecimalFacets(t *testing.T) {
 	if id != BuiltinTypeCount {
 		t.Fatalf("first user type = %d, want %d", id, BuiltinTypeCount)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(id, " 2.00 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(id, " 2.00 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.CanonicalText() != "2.0" || v.IdentityKey() == "" {
 		t.Fatalf("unexpected projections: canonical=%q identity=%q", v.CanonicalText(), v.IdentityKey())
 	}
-	if _, err := p.Validate(id, "4", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err := p.Validate(id, "4", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("exclusive upper facet should reject boundary")
 	}
 }
@@ -53,7 +54,7 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(item, TypeSpec{
+	err = CompleteText(b, item, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
 	})
@@ -64,7 +65,7 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(list, TypeSpec{
+	err = CompleteText(b, list, TypeText{
 		ListItem: item,
 		Base:     NoType,
 	})
@@ -75,31 +76,31 @@ func TestProgramListUnionAndPatternGroups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(union, TypeSpec{
+	err = CompleteText(b, union, TypeText{
 		Union:    []TypeID{item, BuiltinType(PrimitiveString)},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetSpec{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(list, " 1.0\t2.0 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(list, " 1.0\t2.0 ", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.CanonicalText() != "1.0 2.0" {
 		t.Fatalf("unexpected list canonical=%q", v.CanonicalText())
 	}
-	v, err = p.Validate(union, "2", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err = p.Validate(union, "2", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil || v.CanonicalText() != "2.0" || v.IdentityKey() != PrimitiveIdentityKey(PrimitiveDecimal, "2.0") {
 		t.Fatalf("union value = canonical %q, identity %q, err=%v; want the decimal member's 2.0", v.CanonicalText(), v.IdentityKey(), err)
 	}
-	if _, err := p.Validate(union, "no-two", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err := p.Validate(union, "no-two", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("pattern group should reject a nonmatching union value")
 	}
 }
@@ -110,7 +111,7 @@ func TestProgramListEnumerationRetainsOnlyFacetComparisonState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(item, TypeSpec{
+	err = CompleteText(b, item, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
 	})
@@ -121,25 +122,24 @@ func TestProgramListEnumerationRetainsOnlyFacetComparisonState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(list, TypeSpec{
+	err = CompleteText(b, list, TypeText{
 		Base:     NoType,
 		ListItem: item,
-		Facets: FacetSpec{Enumeration: []LiteralSpec{{
+		Facets: FacetText{Enumeration: []LiteralText{{
 			Lexical: "1.0 2.0",
-			Type:    NoType,
 		}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(list, "1 2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := p.Validate(list, "1 2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("list enumeration rejected equal value-space spelling: %v", err)
 	}
-	if _, err := p.Validate(list, "1 3", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err := p.Validate(list, "1 3", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("list enumeration accepted a different value")
 	}
 }
@@ -150,8 +150,8 @@ func TestProgramListDoesNotTreatUnicodeBytesAsWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(item, TypeSpec{
-		Facets:   FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
+	err = CompleteText(b, item, TypeText{
+		Facets:   FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
 	})
@@ -162,19 +162,19 @@ func TestProgramListDoesNotTreatUnicodeBytesAsWhitespace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(list, TypeSpec{
+	err = CompleteText(b, list, TypeText{
 		Base:     NoType,
 		ListItem: item,
-		Facets:   FacetSpec{Length: CardinalityFacet{Value: 1, Present: true}},
+		Facets:   FacetText{Length: CardinalityFacet{Value: 1, Present: true}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(list, "a\u0120b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := p.Validate(list, "a\u0120b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("Unicode list item was split as whitespace: %v", err)
 	}
 }
@@ -185,48 +185,23 @@ func TestProgramDoesNotMaterializeUnrequestedProjections(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.Validate(id, "2.00", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	v, err := p.Validate(id, "2.00", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.CanonicalText() != "" || v.IdentityKey() != "" || v.IDs() != "" || v.IDRefs() != "" {
 		t.Fatalf("unrequested projections were retained: %+v", v)
-	}
-}
-
-func TestProgramRejectsInvalidUTF8AndXMLCharacters(t *testing.T) {
-	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	id, err := b.Reserve()
-	if err != nil {
-		t.Fatalf("Reserve() error = %v", err)
-	}
-	err = b.Complete(id, TypeSpec{
-		Base:     BuiltinType(PrimitiveString),
-		ListItem: NoType,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := sealAll(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Validate(id, string([]byte{0xff}), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
-		t.Fatal("invalid UTF-8 was accepted")
-	}
-	if _, err := p.Validate(id, "a\x00b", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
-		t.Fatal("invalid XML character was accepted")
 	}
 }
 
@@ -236,7 +211,7 @@ func TestProgramEqualRequiresExplicitIdentityProjection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = stringBuilder.Complete(stringID, TypeSpec{
+	err = CompleteText(stringBuilder, stringID, TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
 	})
@@ -247,33 +222,33 @@ func TestProgramEqualRequiresExplicitIdentityProjection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = stringBuilder.Complete(decimalID, TypeSpec{
+	err = CompleteText(stringBuilder, decimalID, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(stringBuilder)
+	p, err := SealAll(stringBuilder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stringValue, err := p.Validate(stringID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	stringValue, err := p.Validate(stringID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
-	decimalValue, err := p.Validate(decimalID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	decimalValue, err := p.Validate(decimalID, "1", Resolver{}, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if stringValue.Equal(decimalValue) {
 		t.Fatal("string and decimal values with equal canonical text compared equal")
 	}
-	empty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	empty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherEmpty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	otherEmpty, err := p.Validate(stringID, "", Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +262,7 @@ func TestProgramEqualRequiresExplicitIdentityProjection(t *testing.T) {
 // any item type are equal.
 func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	complete := func(spec TypeSpec) TypeID {
+	complete := func(spec TypeText) TypeID {
 		t.Helper()
 		id, err := b.Reserve()
 		if err != nil {
@@ -296,21 +271,21 @@ func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
 		if spec.Base != NoType {
 			spec.Facets.Whitespace = WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}
 		}
-		if err := b.Complete(id, spec); err != nil {
+		if err := CompleteText(b, id, spec); err != nil {
 			t.Fatal(err)
 		}
 		return id
 	}
-	stringType := complete(TypeSpec{Base: BuiltinType(PrimitiveString), ListItem: NoType})
-	stringList := complete(TypeSpec{Base: NoType, ListItem: stringType})
-	decimalList := complete(TypeSpec{Base: NoType, ListItem: BuiltinType(PrimitiveDecimal)})
-	p, err := sealAll(b)
+	stringType := complete(TypeText{Base: BuiltinType(PrimitiveString), ListItem: NoType})
+	stringList := complete(TypeText{Base: NoType, ListItem: stringType})
+	decimalList := complete(TypeText{Base: NoType, ListItem: BuiltinType(PrimitiveDecimal)})
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	validate := func(id TypeID, lexical string) Value {
 		t.Helper()
-		v, err := p.Validate(id, lexical, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+		v, err := p.Validate(id, lexical, Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		if err != nil {
 			t.Fatalf("Validate(%q) error = %v", lexical, err)
 		}
@@ -356,62 +331,74 @@ func TestProgramCompilesForwardBaseFacetsBeforeDerived(t *testing.T) {
 	if derivedID != BuiltinTypeCount || baseID != BuiltinTypeCount+1 {
 		t.Fatalf("reserved IDs = %d, %d", derivedID, baseID)
 	}
-	if err := b.Complete(baseID, TypeSpec{
+	if err := CompleteText(b, baseID, TypeText{
 		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
-		Facets: FacetSpec{MinInclusive: BoundFacet{LiteralSpec: LiteralSpec{Lexical: "10", Type: NoType}, Present: true}},
+		Facets: FacetText{MinInclusive: BoundText{Lexical: "10", Present: true}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Complete(derivedID, TypeSpec{
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
+	if err := CompleteText(b, derivedID, TypeText{
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
 		Base:   baseID, ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = p.Validate(derivedID, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err = p.Validate(derivedID, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("derived type accepted value below forward base bound")
 	}
 }
 
-func TestProgramDepthLimitIsExplicit(t *testing.T) {
-	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
-	union, reserveErr := b.Reserve()
-	if reserveErr != nil {
-		t.Fatal(reserveErr)
+func TestBuilderMaxDepthBoundsDependencyDepthAtComplete(t *testing.T) {
+	limits := EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
+	unionOf := func(t *testing.T, b *Builder, member TypeID) (TypeID, error) {
+		t.Helper()
+		id, err := b.Reserve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id, CompleteText(b, id, TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{member}})
 	}
-	future, reserveErr := b.Reserve()
-	if reserveErr != nil {
-		t.Fatal(reserveErr)
-	}
-	if err := b.Complete(future, TypeSpec{Base: BuiltinType(PrimitiveString), ListItem: NoType}); err != nil {
-		t.Fatal(err)
-	}
-	if err := b.Complete(union, TypeSpec{Base: NoType, ListItem: NoType, Union: []TypeID{future}}); !errors.Is(err, ErrLimit) {
-		t.Fatalf("Complete error = %v, want ErrLimit", err)
-	}
-	b = NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
-	id, reserveErr := b.Reserve()
-	if reserveErr != nil {
-		t.Fatalf("Reserve() error = %v", reserveErr)
-	}
-	err := b.Complete(id, TypeSpec{
-		Base:     NoType,
-		ListItem: NoType,
-		Union:    []TypeID{BuiltinType(PrimitiveString)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := sealAll(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Validate(id, "x", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrLimit) {
-		t.Fatalf("Validate error = %v, want ErrLimit", err)
+	for _, test := range []struct {
+		name     string
+		maxDepth uint16
+		outer    error
+	}{
+		{name: "a union of a user union reaches depth one", maxDepth: 1, outer: ErrDepthLimit},
+		{name: "a union of a user union is below depth two", maxDepth: 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: test.maxDepth})
+			inner, err := unionOf(t, b, BuiltinType(PrimitiveString))
+			if err != nil {
+				t.Fatalf("Complete() of a union of xs:string = %v, want nil", err)
+			}
+			outer, err := unionOf(t, b, inner)
+			if !errors.Is(err, test.outer) {
+				t.Fatalf("Complete() of a union of that union = %v, want %v", err, test.outer)
+			}
+			valid := []TypeID{inner}
+			if test.outer == nil {
+				valid = append(valid, outer)
+			} else if err = CompleteText(b, outer, TypeText{Base: BuiltinType(PrimitiveString), ListItem: NoType}); err != nil {
+				t.Fatal(err)
+			}
+			p, err := SealAll(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range valid {
+				if _, err := p.Validate(id, "x", Resolver{}, 0, limits, new(Scratch)); err != nil {
+					t.Fatalf("Validate(%d, %q) = %v, want nil", id, "x", err)
+				}
+				if _, err := p.ValidateBytes(id, []byte("x"), Resolver{}, 0, limits, new(Scratch)); err != nil {
+					t.Fatalf("ValidateBytes(%d, %q) = %v, want nil", id, "x", err)
+				}
+			}
+		})
 	}
 }
 
@@ -421,7 +408,7 @@ func TestProgramEvaluationWorkLimitCountsUnionAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Union:    []TypeID{BuiltinType(PrimitiveDecimal), BuiltinType(PrimitiveString)},
 		Base:     NoType,
 		ListItem: NoType,
@@ -429,71 +416,30 @@ func TestProgramEvaluationWorkLimitCountsUnionAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "x", Resolver{}, 0, EvaluationLimits{Work: 4, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !errors.Is(err, ErrLimit) {
+	if _, err := p.Validate(id, "x", Resolver{}, 0, EvaluationLimits{Work: 4, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrLimit) {
 		t.Fatalf("Validate over union work budget = %v, want ErrLimit", err)
 	}
 }
 
-func TestProgramBoundsFacetDependencyDepthAndStorage(t *testing.T) {
-	if _, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxTypes: uint32(BuiltinTypeCount) - 1})); !errors.Is(err, ErrLimit) {
+func TestProgramBoundsTypeCountAndLiteralStorage(t *testing.T) {
+	if _, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxTypes: uint32(BuiltinTypeCount) - 1})); !errors.Is(err, ErrLimit) {
 		t.Fatalf("SealKeeping below builtin type budget = %v, want ErrLimit", err)
 	}
 
-	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: 1})
-	derived, err := b.Reserve()
-	if err != nil {
-		t.Fatalf("Reserve() error = %v", err)
-	}
-	err = b.Complete(derived, TypeSpec{
-		Base:     BuiltinType(PrimitiveDecimal),
-		ListItem: NoType,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if derived != BuiltinTypeCount {
-		t.Fatalf("derived id = %d, want %d", derived, BuiltinTypeCount)
-	}
-	base := BuiltinTypeCount + 1
-	fixtureType23, reserveErr23 := b.Reserve()
-	if reserveErr23 != nil {
-		t.Fatalf("Reserve() error = %v", reserveErr23)
-	}
-	if err := b.Complete(fixtureType23, TypeSpec{
-		Base:     BuiltinType(PrimitiveDecimal),
-		ListItem: NoType,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	fixtureType24, reserveErr24 := b.Reserve()
-	if reserveErr24 != nil {
-		t.Fatalf("Reserve() error = %v", reserveErr24)
-	}
-	if err := b.Complete(fixtureType24, TypeSpec{
-		Base:     BuiltinType(PrimitiveDecimal),
-		ListItem: NoType,
-		Facets: FacetSpec{MinInclusive: BoundFacet{
-			Present:     true,
-			LiteralSpec: LiteralSpec{Lexical: "1", Type: base},
-		}},
-	}); !errors.Is(err, ErrLimit) {
-		t.Fatalf("Complete facet dependency over depth budget = %v, want ErrLimit", err)
-	}
-
-	emptyLiterals := make([]LiteralSpec, 64)
-	b = NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 512 + 32*uint64(len(emptyLiterals)) - 1})
+	emptyLiterals := make([]LiteralText, 64)
+	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 512 + 32*uint64(len(emptyLiterals)) - 1})
 	fixtureType25, reserveErr25 := b.Reserve()
 	if reserveErr25 != nil {
 		t.Fatalf("Reserve() error = %v", reserveErr25)
 	}
-	if err := b.Complete(fixtureType25, TypeSpec{
+	if err := CompleteText(b, fixtureType25, TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
-		Facets:   FacetSpec{Enumeration: emptyLiterals},
+		Facets:   FacetText{Enumeration: emptyLiterals},
 	}); !errors.Is(err, ErrLimit) {
 		t.Fatalf("Complete oversized empty enumeration = %v, want ErrLimit", err)
 	}
@@ -505,7 +451,7 @@ func TestProgramRejectsMissingUnionMember(t *testing.T) {
 	if reserveErr != nil {
 		t.Fatalf("Reserve() error = %v", reserveErr)
 	}
-	if err := b.Complete(reservedID, TypeSpec{
+	if err := CompleteText(b, reservedID, TypeText{
 		Union:    []TypeID{NoType},
 		Base:     NoType,
 		ListItem: NoType,
@@ -520,22 +466,22 @@ func TestProgramQNameLengthFacetIsAlwaysSatisfied(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base:     BuiltinType(PrimitiveQName),
 		ListItem: NoType,
-		Facets:   FacetSpec{Length: CardinalityFacet{Value: 1, Present: true}},
+		Facets:   FacetText{Length: CardinalityFacet{Value: 1, Present: true}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	resolve := Resolver{QName: func(string) (ExpandedName, bool) {
 		return ExpandedName{Namespace: "urn:test", Local: "long-local"}, true
 	}}
-	if _, err := p.Validate(id, "p:long-local", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := p.Validate(id, "p:long-local", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("QName length facet rejected valid QName: %v", err)
 	}
 
@@ -544,10 +490,10 @@ func TestProgramQNameLengthFacetIsAlwaysSatisfied(t *testing.T) {
 	if reserveErr != nil {
 		t.Fatalf("Reserve() error = %v", reserveErr)
 	}
-	if err := b.Complete(reservedID, TypeSpec{
+	if err := CompleteText(b, reservedID, TypeText{
 		Base:     BuiltinType(PrimitiveDecimal),
 		ListItem: NoType,
-		Facets:   FacetSpec{Length: CardinalityFacet{Value: 1, Present: true}},
+		Facets:   FacetText{Length: CardinalityFacet{Value: 1, Present: true}},
 	}); err == nil {
 		t.Fatal("decimal length facet was accepted")
 	}
@@ -563,24 +509,24 @@ func TestProgramAcceptsCompiledXSDRegexPattern(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Base:     BuiltinType(PrimitiveString),
 		ListItem: NoType,
-		Facets: FacetSpec{
+		Facets: FacetText{
 			Patterns: [][]*Pattern{{pattern}},
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "aaa", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err := p.Validate(id, "aaa", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "b", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err := p.Validate(id, "b", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("compiled XSD pattern should reject b")
 	}
 }
@@ -600,7 +546,7 @@ func TestProgramQNameAndNotationResolver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(qname, TypeSpec{Base: BuiltinType(PrimitiveQName), ListItem: NoType})
+	err = CompleteText(b, qname, TypeText{Base: BuiltinType(PrimitiveQName), ListItem: NoType})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,19 +554,19 @@ func TestProgramQNameAndNotationResolver(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(notation, TypeSpec{Base: BuiltinType(PrimitiveNotation), ListItem: NoType})
+	err = CompleteText(b, notation, TypeText{Base: BuiltinType(PrimitiveNotation), ListItem: NoType})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, err := p.Validate(qname, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	q, err := p.Validate(qname, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil || q.CanonicalText() != "{urn:test}item" {
 		t.Fatalf("QName = %q, err=%v", q.CanonicalText(), err)
 	}
-	n, err := p.Validate(notation, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	n, err := p.Validate(notation, "p:item", resolve, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil || n.CanonicalText() != "{urn:test}item" {
 		t.Fatalf("NOTATION = %q, err=%v", n.CanonicalText(), err)
 	}
@@ -632,13 +578,13 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(notation, TypeSpec{
+	err = CompleteText(b, notation, TypeText{
 		Base: BuiltinType(PrimitiveNotation), ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -650,7 +596,7 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 			return namespace == "" && (local == "item" || local == "other")
 		},
 	}
-	item, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	item, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("declared unqualified NOTATION = %v", err)
 	}
@@ -661,11 +607,11 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 		t.Fatalf("NOTATION resolver calls = %q, want [/item]", resolved)
 	}
 
-	same, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	same, err := p.Validate(notation, "item", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("same unqualified NOTATION = %v", err)
 	}
-	other, err := p.Validate(notation, "other", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+	other, err := p.Validate(notation, "other", resolve, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatalf("different declared unqualified NOTATION = %v", err)
 	}
@@ -677,10 +623,10 @@ func TestProgramNotationOnlyResolverValidatesAndStoresExpandedName(t *testing.T)
 	}
 
 	undeclared := Resolver{Notation: func(string, string) bool { return false }}
-	if _, err := p.Validate(notation, "item", undeclared, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err := p.Validate(notation, "item", undeclared, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("undeclared unqualified NOTATION was accepted")
 	}
-	if _, err := p.Validate(notation, "p:item", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err == nil {
+	if _, err := p.Validate(notation, "p:item", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err == nil {
 		t.Fatal("prefixed NOTATION was accepted without a QName resolver")
 	}
 }
@@ -695,41 +641,41 @@ func TestIncrementalBuilderValidatesCompletedTypesBeforeSeal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = b.Complete(derived, TypeSpec{
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
+	if err = CompleteText(b, derived, TypeText{
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
 		Base:   base, ListItem: NoType,
 	}); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("Complete before base = %v, want ErrMetadata", err)
 	}
-	if err = b.Complete(base, TypeSpec{
+	if err = CompleteText(b, base, TypeText{
 		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = b.Validate(base, "2", Resolver{}, NeedCanonical, nil); err != nil {
+	if _, err = b.Validate(base, "2", Resolver{}, NeedCanonical); err != nil {
 		t.Fatalf("Validate completed base = %v", err)
 	}
-	if err = b.Complete(derived, TypeSpec{
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
+	if err = CompleteText(b, derived, TypeText{
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}},
 		Base:   base, ListItem: NoType,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = b.Validate(derived, "2", Resolver{}, 0, nil); err != nil {
+	if _, err = b.Validate(derived, "2", Resolver{}, 0); err != nil {
 		t.Fatalf("Validate completed derived = %v", err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = p.Validate(derived, "2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); err != nil {
+	if _, err = p.Validate(derived, "2", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("Validate sealed derived = %v", err)
 	}
 }
 
 func TestUnionPreservesEarlierUnsupportedMemberError(t *testing.T) {
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	entity, ok := builtinTypeID("ENTITY")
+	entity, ok := BuiltinTypeByName("ENTITY")
 	if !ok {
 		t.Fatal("missing ENTITY builtin")
 	}
@@ -737,18 +683,18 @@ func TestUnionPreservesEarlierUnsupportedMemberError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = b.Complete(id, TypeSpec{
+	err = CompleteText(b, id, TypeText{
 		Union: []TypeID{entity, BuiltinType(PrimitiveDecimal)},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := sealAll(b)
+	p, err := SealAll(b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Validate(id, "name", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil); !isUnsupported(err) {
+	if _, err := p.Validate(id, "name", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !xsderrors.IsUnsupported(err) {
 		t.Fatalf("union error = %v, want unsupported member error", err)
 	}
 }

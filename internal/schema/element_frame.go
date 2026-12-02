@@ -7,7 +7,8 @@ package schema
 //
 // SimpleContent is NoSimpleType when the effective type has no simple
 // content. TextContent carries the element declaration's default/fixed
-// constraint flags, and Content is the initial child content-model state.
+// constraint flags. Content is the initial child content-model state of a
+// complex type, which always has a content model, and zero for a simple type.
 type ElementFrameRead struct {
 	SimpleContent SimpleTypeID
 	TextContent   ElementTextContent

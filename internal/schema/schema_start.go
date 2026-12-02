@@ -19,11 +19,6 @@ func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, bool) {
 	return id, true
 }
 
-// Element returns validation start data for an element declaration.
-func (rt *Schema) Element(id ElementID) (ElementStartInfo, bool) {
-	return rt.program.Elements.start(id)
-}
-
 // ElementStart sets start to the start of an element governed by declaration
 // id at its declared type and returns the declaration. It reports false,
 // leaving start unspecified, when the schema publishes no declaration id or
@@ -33,14 +28,14 @@ func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo
 	if !ok {
 		return ElementStartInfo{}, false
 	}
-	return declaration, rt.startOfType(declaration.Type, declaration.Fixed, declaration.Fixed || declaration.Default, start)
+	return declaration, rt.startOfType(declaration.typ, declaration.Fixed, declaration.Fixed || declaration.hasDefault, start)
 }
 
 // TypeStart sets start to the start of an element assessed by typ, the
 // effective type after any xsi:type selection. elem is the governing
 // declaration, which owns the value constraint, or NoElement when none
 // governs. It reports false, leaving start unspecified, when typ or elem is
-// not published.
+// not published, or typ is a complex type without a published content model.
 func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) bool {
 	fixed, constrained, valid := rt.program.Elements.constraintFlags(elem)
 	if !valid {
@@ -50,10 +45,10 @@ func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) bool {
 }
 
 func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeStart) bool {
-	if id, ok := typ.Simple(); ok {
+	if id, ok := typ.simpleID(); ok {
 		return rt.simpleTypeStart(typ, id, fixed, constrained, start)
 	}
-	id, ok := typ.Complex()
+	id, ok := typ.complexID()
 	if !ok {
 		return false
 	}
@@ -94,17 +89,12 @@ func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constraine
 	if !valid {
 		return false
 	}
-	content, valid := rt.contentFrameForModel(noContentModel)
-	if !valid {
-		return false
-	}
 	*start = TypeStart{
 		Type: typ,
 		Info: TypeInfo{Unavailable: unavailable},
 		Frame: ElementFrameRead{
 			SimpleContent: id,
 			TextContent:   ElementTextContent{kind: contentSimple, fixed: fixed, constrained: constrained},
-			Content:       content,
 		},
 		EmptyAttributesComplete: true,
 	}
@@ -121,23 +111,18 @@ func (rt *Schema) LookupQName(ns, local string) (QName, bool) {
 	return rt.program.Names.LookupQName(ns, local)
 }
 
-// Namespace returns the namespace URI for id.
-func (rt *Schema) Namespace(id namespaceID) string {
-	return rt.program.Names.Namespace(id)
-}
-
 // SimpleTypeUnavailable reports whether id contains an intentionally absent
 // schema subcomponent. ok is false only for invalid published metadata.
 func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
-	if rt == nil || rt.program.Value == nil || !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
+	if !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
 		return false, false
 	}
 	return rt.program.SimpleTypeUnavailable[id], true
 }
 
-// TypeDerivationWithScratch reports how derived derives from base while reusing
+// TypeDerivation reports how derived derives from base while reusing
 // document-local union traversal storage.
-func (rt *Schema) TypeDerivationWithScratch(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
+func (rt *Schema) TypeDerivation(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
 	return rt.program.TypeDerivations.derivation(derived, base, scratch)
 }
 

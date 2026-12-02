@@ -41,7 +41,7 @@ func ExampleCompileWithOptions() {
 		MaxSchemaTokenBytes:           4 << 20,
 		MaxSchemaSourceBytes:          64 << 20,
 		MaxSchemaDependencySteps:      1_000_000,
-		MaxSchemaNames:                0,
+		MaxSchemaNames:                100_000,
 		MaxFiniteOccurs:               1_000_000,
 		MaxContentModelStates:         16_384,
 		MaxContentModelAnalysisSteps:  16_777_216,

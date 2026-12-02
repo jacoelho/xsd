@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -26,14 +26,14 @@ func TestOrdinaryAttributeWildcardRestrictionProcessing(t *testing.T) {
 				if content == "simpleContent" {
 					base = `<xs:simpleContent><xs:extension base="xs:string">` + base + `</xs:extension></xs:simpleContent>`
 				}
-				schema := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+				xsdText := fmt.Sprintf(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Base">%s</xs:complexType>
   <xs:complexType name="R"><xs:%s><xs:restriction base="Base">
     <xs:anyAttribute namespace="urn:u" processContents="%s"/>
   </xs:restriction></xs:%s></xs:complexType>
   <xs:element name="r" type="R"/>
 </xs:schema>`, base, content, tc.derived, content)
-				engine, err := compileSources(xsdSchema.Options{}, []source.Source{source.Bytes("ordinary-wildcard.xsd", []byte(schema))})
+				engine, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("ordinary-wildcard.xsd", []byte(xsdText))})
 				if tc.valid {
 					if err != nil {
 						t.Fatalf("Compile() error = %v", err)
@@ -41,7 +41,7 @@ func TestOrdinaryAttributeWildcardRestrictionProcessing(t *testing.T) {
 					mustValidate(t, engine, `<r/>`)
 					return
 				}
-				expectCategoryCode(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+				expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 				if engine != nil {
 					t.Fatal("Compile() returned an engine for weakened wildcard processing")
 				}

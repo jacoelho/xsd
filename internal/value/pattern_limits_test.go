@@ -20,7 +20,7 @@ func compilePattern(t *testing.T, source string) *xsdregex.Pattern {
 // patternWork returns the work xsdregex reports for one match.
 func patternWork(t *testing.T, pattern *xsdregex.Pattern, input string) uint64 {
 	t.Helper()
-	_, work, err := pattern.MatchStringWithScratch(input, xsdregex.MatchOptions{MaxWork: 1 << 30}, nil)
+	_, work, err := pattern.MatchStringWithScratch(input, xsdregex.MatchOptions{MaxWork: 1 << 30}, new(xsdregex.Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func patternWork(t *testing.T, pattern *xsdregex.Pattern, input string) uint64 {
 
 func patternBudget(t *testing.T, patternWork uint64) *evaluationBudget {
 	t.Helper()
-	budget, err := newEvaluationBudget(EvaluationLimits{Work: 1 << 30, PatternWork: patternWork, PatternTotal: testPatternTotal()})
+	budget, err := newEvaluationBudget(EvaluationLimits{Work: 1 << 30, PatternWork: patternWork, PatternTotal: PatternTotalForTest()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,13 +114,13 @@ func TestProgramValidatePatternWorkIsPerValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if completeErr := builder.Complete(id, TypeSpec{
+	if completeErr := CompleteText(builder, id, TypeText{
 		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetSpec{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Patterns: [][]*Pattern{{compilePattern(t, `[a-z]+`)}}},
+		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Patterns: [][]*Pattern{{compilePattern(t, `[a-z]+`)}}},
 	}); completeErr != nil {
 		t.Fatal(completeErr)
 	}
-	program, err := sealAll(builder)
+	program, err := SealAll(builder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,9 +131,9 @@ func TestProgramValidatePatternWorkIsPerValue(t *testing.T) {
 		limit uint64
 		ok    bool
 	}{{"at", work, true}, {"below", work - 1, false}} {
-		limits := EvaluationLimits{Work: 1 << 20, PatternWork: test.limit, PatternTotal: testPatternTotal()}
-		_, strErr := program.Validate(id, input, Resolver{}, 0, limits, nil)
-		_, rawErr := program.ValidateBytes(id, []byte(input), Resolver{}, 0, limits, nil)
+		limits := EvaluationLimits{Work: 1 << 20, PatternWork: test.limit, PatternTotal: PatternTotalForTest()}
+		_, strErr := program.Validate(id, input, Resolver{}, 0, limits, new(Scratch))
+		_, rawErr := program.ValidateBytes(id, []byte(input), Resolver{}, 0, limits, new(Scratch))
 		for _, err := range []error{strErr, rawErr} {
 			if test.ok != (err == nil) || (!test.ok && !errors.Is(err, ErrPatternLimit)) {
 				t.Errorf("%s: error = %v, want ok=%v", test.name, err, test.ok)
@@ -238,7 +238,7 @@ func TestPatternAccountSaturates(t *testing.T) {
 }
 
 func TestEvaluationRequiresPatternAccount(t *testing.T) {
-	program, err := sealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 20, MaxTotalPatternWork: 1 << 20}))
+	program, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 20, MaxTotalPatternWork: 1 << 20}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,18 +249,18 @@ func TestEvaluationRequiresPatternAccount(t *testing.T) {
 		"nil":  {Work: 1 << 20, PatternWork: 1},
 		"zero": {Work: 1 << 20, PatternWork: 1, PatternTotal: &zero},
 	} {
-		if _, err := program.Validate(builtinString, "x", Resolver{}, 0, limits, nil); !errors.Is(err, ErrMetadata) {
+		if _, err := program.Validate(builtinString, "x", Resolver{}, 0, limits, new(Scratch)); !errors.Is(err, ErrMetadata) {
 			t.Errorf("%s: error = %v, want ErrMetadata", name, err)
 		}
 	}
-	if _, err := program.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1 << 20, PatternWork: 1, PatternTotal: &funded}, nil); err != nil {
+	if _, err := program.Validate(builtinString, "x", Resolver{}, 0, EvaluationLimits{Work: 1 << 20, PatternWork: 1, PatternTotal: &funded}, new(Scratch)); err != nil {
 		t.Errorf("funded account: %v", err)
 	}
 }
 
 func TestBuilderWithoutTotalPatternWorkRejectsLiterals(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 20})
-	if _, err := builder.Validate(builtinString, "x", Resolver{}, 0, nil); !errors.Is(err, ErrMetadata) {
+	if _, err := builder.Validate(builtinString, "x", Resolver{}, 0); !errors.Is(err, ErrMetadata) {
 		t.Fatalf("error = %v, want ErrMetadata", err)
 	}
 }

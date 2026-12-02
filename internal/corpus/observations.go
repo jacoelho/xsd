@@ -39,7 +39,9 @@ func (p Provider) Known() bool {
 // Verdict is the raw verdict tools/oracles/run.sh prints for one provider.
 type Verdict string
 
-// The verdicts tools/oracles/run.sh documents.
+// The verdicts tools/oracles/run.sh documents. It prints schema-valid and
+// schema-invalid for a schema, valid, invalid and unassessed for an instance,
+// and blocked and error for either.
 const (
 	SchemaValid   Verdict = "schema-valid"
 	SchemaInvalid Verdict = "schema-invalid"
@@ -50,44 +52,16 @@ const (
 	Error         Verdict = "error"
 )
 
-// Outcome is what a verdict establishes about a phase: a validity, or the
-// reason it establishes none.
-type Outcome int
-
-// The outcomes of a verdict. An error verdict reads as blocked: the provider
-// produced no validity result on the frozen inputs.
-const (
-	OutcomeValid Outcome = iota + 1
-	OutcomeInvalid
-	OutcomeUnassessed
-	OutcomeBlocked
-)
-
-// Outcome maps the raw verdict to what it establishes. It reports false for a
-// verdict tools/oracles/run.sh does not print.
-func (v Verdict) Outcome() (Outcome, bool) {
+// Expectation returns the project expectation that the verdict's validity
+// matches, and false when the verdict measured no validity: the provider did
+// not assess the phase, was blocked or failed.
+func (v Verdict) Expectation() (Expectation, bool) {
 	switch v {
 	case SchemaValid, Valid:
-		return OutcomeValid, true
-	case SchemaInvalid, Invalid:
-		return OutcomeInvalid, true
-	case Unassessed:
-		return OutcomeUnassessed, true
-	case Blocked, Error:
-		return OutcomeBlocked, true
-	}
-	return 0, false
-}
-
-// Expectation returns the project expectation that the verdict's validity
-// matches, and false when the verdict measured no validity.
-func (v Verdict) Expectation() (Expectation, bool) {
-	switch o, _ := v.Outcome(); o {
-	case OutcomeValid:
 		return ExpectedValid, true
-	case OutcomeInvalid:
+	case SchemaInvalid, Invalid:
 		return ExpectedInvalid, true
-	case OutcomeUnassessed, OutcomeBlocked:
+	case Unassessed, Blocked, Error:
 	}
 	return "", false
 }
@@ -127,8 +101,9 @@ func parseRow(line string) (Row, error) {
 }
 
 // Validate returns an error if r has no observation line: if it lacks a case
-// or a phase, has an unknown provider or verdict, or holds a tab or a line
-// break in a field. A
+// or a phase, has an unknown provider or verdict, has a verdict
+// tools/oracles/run.sh prints only for the other kind of phase, or holds a tab
+// or a line break in a field. A
 // message names files relative to the mounted root, so a file URI or a path
 // through tests/corpus, the root's parent in every machine's checkout, is
 // rejected as a leaked absolute path.
@@ -145,7 +120,17 @@ func (r *Row) Validate() error {
 	case strings.Contains(r.Message, "file:/") || strings.Contains(r.Message, "tests/corpus/"):
 		return errors.New("an absolute path in its message")
 	}
-	if _, ok := r.Verdict.Outcome(); !ok {
+	switch r.Verdict {
+	case SchemaValid, SchemaInvalid:
+		if r.Phase != SchemaPhase {
+			return fmt.Errorf("schema verdict %q in instance phase %q", r.Verdict, r.Phase)
+		}
+	case Valid, Invalid, Unassessed:
+		if r.Phase == SchemaPhase {
+			return fmt.Errorf("instance verdict %q in the schema phase", r.Verdict)
+		}
+	case Blocked, Error:
+	default:
 		return fmt.Errorf("unknown verdict %q", r.Verdict)
 	}
 	return nil
@@ -198,7 +183,7 @@ func ObservationPath(caseID string) (string, error) {
 func (inv *Inventory) ObservationPaths() []string {
 	var paths []string
 	w3c := false
-	for _, name := range inv.Shards {
+	for _, name := range inv.shards {
 		if area, ok := strings.CutPrefix(name, SourceProject+"/"); ok {
 			paths = append(paths, areaObservationPath(area))
 		}

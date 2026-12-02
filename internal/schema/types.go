@@ -17,14 +17,14 @@ type localNameID uint32
 
 // QName identifies an expanded XML name through runtime name-table IDs.
 type QName struct {
-	Namespace namespaceID
-	Local     localNameID
+	namespace namespaceID
+	local     localNameID
 }
 
 // noQName returns the absent QName: the sentinel of runtime identity paths and
 // the name of an anonymous type, which interns no name.
 func noQName() QName {
-	return QName{Namespace: namespaceID(invalidID), Local: localNameID(invalidID)}
+	return QName{namespace: namespaceID(invalidID), local: localNameID(invalidID)}
 }
 
 // emptyNamespaceID is the name-table ID for the empty namespace URI.
@@ -35,8 +35,8 @@ const emptyNamespaceID namespaceID = 0
 // not need unchecked numeric conversions.
 type SimpleTypeID = value.TypeID
 
-// ComplexTypeID indexes a complex type in a runtime schema.
-type ComplexTypeID uint32
+// complexTypeID indexes a complex type in a runtime schema.
+type complexTypeID uint32
 
 // ElementID indexes an element declaration in a runtime schema.
 type ElementID uint32
@@ -124,7 +124,7 @@ const (
 	// NoSimpleType is the absent simple-type sentinel.
 	NoSimpleType = value.NoType
 	// noComplexType is the absent complex-type sentinel.
-	noComplexType ComplexTypeID = ComplexTypeID(invalidID)
+	noComplexType complexTypeID = complexTypeID(invalidID)
 	// NoElement is the absent element-declaration sentinel.
 	NoElement ElementID = ElementID(invalidID)
 	// noContentModel is the absent content-model sentinel.
@@ -186,12 +186,12 @@ func simpleRef(id SimpleTypeID) TypeID {
 }
 
 // complexRef returns a runtime reference to a complex type.
-func complexRef(id ComplexTypeID) TypeID {
+func complexRef(id complexTypeID) TypeID {
 	return TypeID{kind: typeComplex, id: uint32(id)}
 }
 
-// IsSimple reports whether t references the simple-type table.
-func (t TypeID) IsSimple() bool {
+// isSimple reports whether t references the simple-type table.
+func (t TypeID) isSimple() bool {
 	return t.kind == typeSimple
 }
 
@@ -200,27 +200,27 @@ func (t TypeID) IsComplex() bool {
 	return t.kind == typeComplex
 }
 
-// Simple returns the simple-type ID if t references a simple type.
-func (t TypeID) Simple() (SimpleTypeID, bool) {
-	if !t.IsSimple() {
+// simpleID returns the simple-type ID if t references a simple type.
+func (t TypeID) simpleID() (SimpleTypeID, bool) {
+	if !t.isSimple() {
 		return NoSimpleType, false
 	}
 	return SimpleTypeID(t.id), true
 }
 
-// Complex returns the complex-type ID if t references a complex type.
-func (t TypeID) Complex() (ComplexTypeID, bool) {
+// complexID returns the complex-type ID if t references a complex type.
+func (t TypeID) complexID() (complexTypeID, bool) {
 	if !t.IsComplex() {
 		return noComplexType, false
 	}
-	return ComplexTypeID(t.id), true
+	return complexTypeID(t.id), true
 }
 
 func validTypeID(typ TypeID, simpleCount, complexCount int) bool {
-	if id, ok := typ.Simple(); ok {
+	if id, ok := typ.simpleID(); ok {
 		return validSimpleTypeID(id, simpleCount)
 	}
-	if id, ok := typ.Complex(); ok {
+	if id, ok := typ.complexID(); ok {
 		return validComplexTypeID(id, complexCount)
 	}
 	return false
@@ -240,7 +240,7 @@ func validSimpleTypeID(id SimpleTypeID, n int) bool {
 }
 
 // validComplexTypeID reports whether id indexes a complex-type table of length n.
-func validComplexTypeID(id ComplexTypeID, n int) bool {
+func validComplexTypeID(id complexTypeID, n int) bool {
 	return validRuntimeID(uint32(id), n)
 }
 
@@ -345,7 +345,7 @@ func (rt *Schema) ResolveSymbols(namespace, local uint32, ns, name string) Runti
 	return RuntimeName{
 		ns:    ns,
 		local: name,
-		name:  QName{Namespace: namespaceID(namespace - 1), Local: localNameID(local - 1)},
+		name:  QName{namespace: namespaceID(namespace - 1), local: localNameID(local - 1)},
 		known: true,
 	}
 }
@@ -369,16 +369,40 @@ type identityConstraintSpec struct {
 
 // identityPath is one parsed selector XPath branch.
 type identityPath struct {
-	Steps      []IdentityStep
+	Steps      []identityStep
 	Descendant bool
 }
 
-// IdentityStep is one parsed identity XPath name test.
-type IdentityStep struct {
+// identityStep is one interned identity XPath name test, of an element step
+// or of the attribute a field path ends in. A QName test holds its name in
+// Name. The test * sets Wildcard and holds no name. The test prefix:* sets
+// Wildcard and NamespaceSet and holds the namespace in Name.Namespace, with no
+// local name.
+type identityStep struct {
 	Name         QName
 	Wildcard     bool
 	NamespaceSet bool
-	Namespace    namespaceID
+}
+
+// noIdentityStep is the name test of a path that tests no attribute.
+func noIdentityStep() identityStep {
+	return identityStep{Name: noQName()}
+}
+
+// matchesName reports whether the name test admits q, a name the schema
+// interned.
+func (s identityStep) matchesName(q QName) bool {
+	if !s.Wildcard {
+		return s.Name == q
+	}
+	return !s.NamespaceSet || s.Name.namespace == q.namespace
+}
+
+// matchesUninterned reports whether the name test admits a name in the
+// namespace URI ns that rt did not intern. A QName test holds an interned
+// name, so only a wildcard admits one.
+func (s identityStep) matchesUninterned(rt *Schema, ns string) bool {
+	return s.Wildcard && (!s.NamespaceSet || rt.program.Names.Namespace(s.Name.namespace) == ns)
 }
 
 // identityField is one identity field with all parsed XPath alternatives.
@@ -386,13 +410,12 @@ type identityField struct {
 	Paths []identityFieldPath
 }
 
-// identityFieldPath is one parsed field XPath branch.
+// identityFieldPath is one parsed field XPath branch. Attribute is the name
+// test of the attribute the branch ends in when Attr is set, and
+// noIdentityStep otherwise.
 type identityFieldPath struct {
-	Steps            []IdentityStep
-	Attribute        QName
-	AttrNamespace    namespaceID
-	Descendant       bool
-	Attr             bool
-	AttrWildcard     bool
-	AttrNamespaceSet bool
+	Steps      []identityStep
+	Attribute  identityStep
+	Descendant bool
+	Attr       bool
 }

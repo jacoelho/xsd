@@ -8,11 +8,7 @@ import (
 func unlimitedContentModelWork(int) error { return nil }
 
 func unlimitedContentModelAnalysis(rt *schemaBuild) *contentModelAnalysis {
-	analysis, err := newContentModelAnalysis(rt, unlimitedContentModelWork)
-	if err != nil {
-		panic(err)
-	}
-	return analysis
+	return newContentModelAnalysis(rt, unlimitedContentModelWork)
 }
 
 // testProjectedModel projects model to its published form without indexing

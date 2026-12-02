@@ -14,7 +14,7 @@ test("validates in a worker and renders valid and invalid outcomes", async ({ pa
   const pageErrors = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  await page.goto("/");
+  await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await expect(page.locator("#xsd-files")).toBeEnabled();
@@ -37,11 +37,25 @@ test("validates in a worker and renders valid and invalid outcomes", async ({ pa
   await expect(page.locator("#result-title")).toHaveText("1 validation error");
   await expect(page.locator("#result-body tbody tr")).toHaveCount(1);
   await expect(page.locator("#result-body")).toContainText("validation.facet");
+  await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveText(["1"]);
+  await expect(page.locator("#xsd-gutter .gutter-line.error")).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
 
+test("a schema diagnostic marks its line in the schema editor only", async ({ page }) => {
+  await page.goto("./");
+  const validate = page.locator("#validate-button");
+  await expect(validate).toBeEnabled({ timeout: 30_000 });
+  await page.locator("#xsd-editor").fill(schema.replace("xs:int", "xs:missing"));
+  await page.locator("#xml-editor").fill("<root><v>1</v></root>");
+  await validate.click();
+  await expect(page.locator("#result-title")).toHaveText("Validation failed");
+  await expect(page.locator("#xsd-gutter .gutter-line.error")).toHaveText(["5"]);
+  await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveCount(0);
+});
+
 test("changed XSD replaces the worker's previously compiled schema", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(schema);
@@ -59,7 +73,7 @@ test("changed XSD replaces the worker's previously compiled schema", async ({ pa
 });
 
 test("malformed XML renders assessment diagnostics without formatting", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(schema);
@@ -72,15 +86,44 @@ test("malformed XML renders assessment diagnostics without formatting", async ({
   await expect(page.locator("#xml-editor")).toHaveValue(malformed);
 });
 
+test("a valid document too large to reformat keeps its text and shows the reason", async ({ page }) => {
+  await page.goto("./");
+  const validate = page.locator("#validate-button");
+  await expect(validate).toBeEnabled({ timeout: 30_000 });
+  await page.locator("#xsd-editor").fill(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="v" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>`);
+  const compactLength = await page.evaluate(() => {
+    const editor = document.querySelector("#xml-editor");
+    editor.value = `<root>${"<v/>\n".repeat(250_000)}</root>`;
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    return editor.value.length;
+  });
+  expect(compactLength).toBe(1_250_013);
+
+  await validate.click();
+  await expect(page.locator("#result-title")).toHaveText("Valid XML");
+  await expect(page.locator("#result-body")).toContainText(
+    "Not reformatted: MaxOutputBytes=2097152 exceeded: XML formatted output byte limit exceeded",
+  );
+  expect(await page.evaluate(() => document.querySelector("#xml-editor").value.length)).toBe(compactLength);
+});
+
 test("timeout replaces a warmed WASM worker and the next schema is assessed", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
   await page.clock.install();
   const initial = await page.evaluate(async (xsd) => {
-    const { ValidationWorkerClient } = await import("/js/validation-worker.js");
+    const { ValidationWorkerClient } = await import("./js/validation-worker.js");
     window.dropValidation = false;
     window.workerGenerations = 0;
-    window.timeoutClient = new ValidationWorkerClient("/js/xsd-worker.js", {
+    window.timeoutClient = new ValidationWorkerClient("./js/xsd-worker.js", {
       workerFactory(url) {
         window.workerGenerations++;
         const worker = new Worker(url, { type: "module" });
@@ -139,7 +182,7 @@ test("a completed file read invalidates validation of the previous input", async
     };
   });
 
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(schema);
   await page.locator("#xml-editor").fill("<root><v>1</v></root>");
@@ -171,7 +214,7 @@ test("manual edits and Clear supersede pending file reads", async ({ page }) => 
     };
   });
 
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
 
   await page.locator("#xml-file").setInputFiles({
@@ -197,7 +240,7 @@ test("manual edits and Clear supersede pending file reads", async ({ page }) => 
 test("oversized pasted input skips syntax and line rendering", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
 
   await page.evaluate(() => {
@@ -214,7 +257,7 @@ test("oversized pasted input skips syntax and line rendering", async ({ page }) 
 });
 
 test("exact-size newline input has bounded line rendering", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
 
   const length = await page.evaluate(() => {

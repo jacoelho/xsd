@@ -32,8 +32,6 @@ type formatResponse struct {
 	Status responseStatus `json:"status"`
 	XML    string         `json:"xml,omitempty"`
 	Error  string         `json:"error,omitempty"`
-	Line   int            `json:"line,omitempty"`
-	Column int            `json:"column,omitempty"`
 }
 
 type validateResponse struct {
@@ -42,14 +40,23 @@ type validateResponse struct {
 	Errors []errorOutput  `json:"errors,omitempty"`
 }
 
+// diagnosticSource names the document a diagnostic's line belongs to. The page
+// marks that line in the editor of the same document.
+type diagnosticSource string
+
+const (
+	sourceXML diagnosticSource = "xml"
+	sourceXSD diagnosticSource = "xsd"
+)
+
 type errorOutput struct {
-	Category string `json:"category,omitempty"`
-	Code     string `json:"code,omitempty"`
-	Source   string `json:"source,omitempty"`
-	Path     string `json:"path,omitempty"`
-	Message  string `json:"message"`
-	Line     int    `json:"line,omitempty"`
-	Column   int    `json:"column,omitempty"`
+	Category string           `json:"category,omitempty"`
+	Code     string           `json:"code,omitempty"`
+	Source   diagnosticSource `json:"source,omitempty"`
+	Path     string           `json:"path,omitempty"`
+	Message  string           `json:"message"`
+	Line     int              `json:"line,omitempty"`
+	Column   int              `json:"column,omitempty"`
 }
 
 // validationAdapter owns the worker-local schema cache. A cached engine is
@@ -61,21 +68,15 @@ type validationAdapter struct {
 
 func formatXMLData(input string) formatResponse {
 	if input == "" {
-		return formatFailure("XML cannot be empty", 1, 1)
+		return formatFailure("XML cannot be empty")
 	}
 	if int64(len(input)) > maxXMLBytes {
-		return formatFailure(fmt.Sprintf("XML exceeds %s limit", byteLimit(maxXMLBytes)), 0, 0)
+		return formatFailure(fmt.Sprintf("XML exceeds %s limit", byteLimit(maxXMLBytes)))
 	}
 
 	var out strings.Builder
-	err := format.XMLWithOptions(&out, input, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
-	if err != nil {
-		resp := formatFailure(errorMessage(err), 0, 0)
-		if xerr, ok := errors.AsType[*xsderrors.Error](err); ok {
-			resp.Line = xerr.Line()
-			resp.Column = xerr.Column()
-		}
-		return resp
+	if err := format.XMLWithOptions(&out, input, format.Options{MaxOutputBytes: maxFormattedXMLBytes}); err != nil {
+		return formatFailure(err.Error())
 	}
 	return formatResponse{Status: statusOK, XML: out.String()}
 }
@@ -92,16 +93,16 @@ func (a *validationAdapter) validateXMLData(xmlText, xsdText string) validateRes
 	}
 	engine, compileErr := a.compile(xsdText)
 	if compileErr != nil {
-		schemaErrors := collectErrors(compileErr, "xsd")
+		schemaErrors := collectErrors(compileErr, sourceXSD)
 		if xmlErr := validate.CheckXMLWellFormed(strings.NewReader(xmlText), validate.Options(validateOptions())); xmlErr != nil {
-			xmlErrors := collectErrors(xmlErr, "xml")
+			xmlErrors := collectErrors(xmlErr, sourceXML)
 			return validationError(errors.Join(xmlErr, compileErr), append(xmlErrors, schemaErrors...))
 		}
 		return validationError(compileErr, schemaErrors)
 	}
 	err := engine.ValidateWithOptions(strings.NewReader(xmlText), validateOptions())
 	if err != nil {
-		diagnostics := collectErrors(err, "xml")
+		diagnostics := collectErrors(err, sourceXML)
 		if xsderrors.IsConclusiveValidation(err) {
 			return validationInvalid(diagnostics)
 		}
@@ -133,8 +134,8 @@ func (a *validationAdapter) compile(xsdText string) (*xsd.Engine, error) {
 	return engine, nil
 }
 
-func formatFailure(message string, line, column int) formatResponse {
-	return formatResponse{Status: statusError, Error: message, Line: line, Column: column}
+func formatFailure(message string) formatResponse {
+	return formatResponse{Status: statusError, Error: message}
 }
 
 func validationFailure(message string) validateResponse {
@@ -143,7 +144,7 @@ func validationFailure(message string) validateResponse {
 
 func validationError(err error, diagnostics []errorOutput) validateResponse {
 	message := "validation failed without diagnostics"
-	if err != nil && err.Error() != "" {
+	if err.Error() != "" {
 		message = err.Error()
 	}
 	response := validateResponse{Status: statusError, Error: message}
@@ -160,10 +161,7 @@ func validationInvalid(diagnostics []errorOutput) validateResponse {
 	return validateResponse{Status: statusInvalid, Errors: diagnostics}
 }
 
-func collectErrors(err error, source string) []errorOutput {
-	if err == nil {
-		return nil
-	}
+func collectErrors(err error, source diagnosticSource) []errorOutput {
 	items := xsderrors.Flatten(err)
 	out := make([]errorOutput, 0, len(items))
 	for _, item := range items {
@@ -172,7 +170,7 @@ func collectErrors(err error, source string) []errorOutput {
 	return out
 }
 
-func errorToOutput(err error, source string) errorOutput {
+func errorToOutput(err error, source diagnosticSource) errorOutput {
 	if xerr, ok := errors.AsType[*xsderrors.Error](err); ok {
 		return errorOutput{
 			Category: string(xerr.Category()),
@@ -188,9 +186,6 @@ func errorToOutput(err error, source string) errorOutput {
 }
 
 func xsdErrorMessage(err *xsderrors.Error) string {
-	if err == nil {
-		return ""
-	}
 	msg := err.Message()
 	if err.Cause() != nil {
 		if msg != "" {
@@ -202,13 +197,6 @@ func xsdErrorMessage(err *xsderrors.Error) string {
 		return err.Error()
 	}
 	return msg
-}
-
-func errorMessage(err error) string {
-	if xerr, ok := errors.AsType[*xsderrors.Error](err); ok {
-		return xsdErrorMessage(xerr)
-	}
-	return err.Error()
 }
 
 func byteLimit(n int64) string {

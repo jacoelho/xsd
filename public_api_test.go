@@ -11,22 +11,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestPublicTypesRemainRootDefined(t *testing.T) {
-	tests := []reflect.Type{
-		reflect.TypeFor[xsd.Engine](),
-		reflect.TypeFor[xsd.Session](),
-		reflect.TypeFor[xsd.CompileOptions](),
-		reflect.TypeFor[xsd.ValidateOptions](),
-		reflect.TypeFor[xsd.SchemaSource](),
-		reflect.TypeFor[xsd.ResolverFunc](),
-	}
-	for _, typ := range tests {
-		if got := typ.PkgPath(); got != "github.com/jacoelho/xsd" {
-			t.Fatalf("%s PkgPath = %q, want github.com/jacoelho/xsd", typ, got)
-		}
-	}
-}
-
 func TestUncreatedValidationReceiversReportCallerMisuse(t *testing.T) {
 	var zeroEngine xsd.Engine
 	var zeroSession xsd.Session
@@ -82,9 +66,9 @@ func TestPublicAggregateErrorsDoNotExposeInternalDiagnostics(t *testing.T) {
 		t.Fatalf("Compile() error = %v", err)
 	}
 	err = engine.Validate(strings.NewReader(`<root><a>x</a><b>y</b></root>`))
-	var errs xsderrors.Errors
-	if !errors.As(err, &errs) {
-		t.Fatalf("Validate() error type = %T, want xsderrors.Errors; err=%v", err, err)
+	errs, ok := errors.AsType[*xsderrors.Errors](err)
+	if !ok {
+		t.Fatalf("Validate() error type = %T, want *xsderrors.Errors; err=%v", err, err)
 	}
 	if errs.Len() != 3 {
 		t.Fatalf("xsderrors.Errors.Len() = %d, want 3; err=%v", errs.Len(), err)
@@ -95,6 +79,41 @@ func TestPublicAggregateErrorsDoNotExposeInternalDiagnostics(t *testing.T) {
 			t.Fatalf("xsderrors.Errors[%d] is nil", i)
 		}
 		assertPublicErrorTree(t, child)
+	}
+}
+
+func TestAggregateErrorComparesByIdentity(t *testing.T) {
+	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="n" type="xs:int" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>`)))
+	if err != nil {
+		t.Fatalf("Compile() error = %v", err)
+	}
+	const document = `<root><n>x</n><n>y</n></root>`
+	first := engine.Validate(strings.NewReader(document))
+	if aggregate, ok := errors.AsType[*xsderrors.Errors](first); !ok || aggregate.Len() != 2 {
+		t.Fatalf("Validate() = %T %v, want an aggregate of 2 diagnostics", first, first)
+	}
+	same := first
+	if first != same { //nolint:errorlint // Identity is the contract.
+		t.Error("an aggregate is not == to itself")
+	}
+	if _, found := map[error]struct{}{first: {}}[same]; !found {
+		t.Error("an aggregate used as a map key is not found again")
+	}
+	if !errors.Is(first, same) {
+		t.Error("errors.Is(aggregate, aggregate) = false")
+	}
+	second := engine.Validate(strings.NewReader(document))
+	if first == second { //nolint:errorlint // Identity is the contract.
+		t.Error("two validations returned the same aggregate")
 	}
 }
 
@@ -109,7 +128,7 @@ func assertPublicErrorTree(t *testing.T, err error) {
 			assertPublicErrorTree(t, e.Cause())
 		}
 	}
-	if e, ok := errors.AsType[xsderrors.Errors](err); ok {
+	if e, ok := errors.AsType[*xsderrors.Errors](err); ok {
 		for _, child := range xsderrors.Flatten(e) {
 			assertPublicErrorTree(t, child)
 		}

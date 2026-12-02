@@ -38,6 +38,38 @@ func TestHarness(t *testing.T) {
 	}
 }
 
+func TestUpstreamPhasesDeclareNoInconclusiveErrorCode(t *testing.T) {
+	for _, pin := range upstreamInconclusivePins(loadInventory(t, testDir(t))) {
+		t.Error(pin)
+	}
+}
+
+// upstreamInconclusivePins lists every W3C phase that declares an
+// inconclusive errorCode yet keeps its W3C expectation. There the upstream
+// rejection has an owner, so a refusal pinned in its place hides a
+// misclassified diagnostic. A refusal that replaces an upstream result is an
+// oracle.w3c correction, which makes the case measured and records its reason.
+func upstreamInconclusivePins(m corpus.Inventory) []string {
+	var pins []string
+	pinned := func(id, phase, code string, oracle map[string]corpus.Provenance) {
+		if _, corrected := oracle[corpus.SourceW3C]; !corrected && inconclusive(xsderrors.Code(code)) {
+			pins = append(pins, fmt.Sprintf("case %s phase %s declares errorCode %s, which is inconclusive, and keeps its W3C expectation", id, phase, code))
+		}
+	}
+	for _, tc := range m.Cases {
+		if tc.ExpectedSource != corpus.SourceW3C {
+			continue
+		}
+		if tc.Schema != nil {
+			pinned(tc.ID, corpus.SchemaPhase, tc.Schema.ErrorCode, tc.Schema.Oracle)
+		}
+		for _, inst := range tc.Instances {
+			pinned(tc.ID, inst.TestName, inst.ErrorCode, inst.Oracle)
+		}
+	}
+	return pins
+}
+
 type harnessRunCoverage struct {
 	schemaCases         int
 	schemaLessCases     int
@@ -189,8 +221,7 @@ func validateInstance(t *testing.T, dir string, engine *xsd.Engine, unsupported 
 // compileLocatedCategories are the categories of every compile diagnostic the
 // harness can produce: each is about schema document content.
 var compileLocatedCategories = []xsderrors.Category{
-	xsderrors.CategorySchemaParse,
-	xsderrors.CategorySchemaCompile,
+	xsderrors.CategorySchema,
 	xsderrors.CategoryUnsupported,
 }
 
@@ -226,10 +257,13 @@ func checkExpectedFailure(err error, code string) error {
 	if internal := internalHarnessError(err); internal != nil {
 		return fmt.Errorf("unexpected internal error: %w", internal)
 	}
+	xerr, ok := errors.AsType[*xsderrors.Error](err)
 	if code == "" {
+		if ok && inconclusive(xerr.Code()) {
+			return fmt.Errorf("failed with %s, which an expected-invalid phase accepts only as its declared errorCode: %w", xerr.Code(), err)
+		}
 		return nil
 	}
-	xerr, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok {
 		return fmt.Errorf("error is not *xsderrors.Error: %w", err)
 	}
@@ -237,6 +271,25 @@ func checkExpectedFailure(err error, code string) error {
 		return fmt.Errorf("error code = %s, want %s: %w", xerr.Code(), code, err)
 	}
 	return nil
+}
+
+// inconclusive reports whether code, the first diagnostic of a phase expected
+// invalid, is no evidence of that invalidity, so the phase accepts it only as
+// its declared errorCode. The xsderrors catalog decides it for validation
+// codes, except that a document that is not well-formed XML is the invalidity
+// the corpus expects. The catalog gives schema codes no disposition, so this
+// function owns theirs: a limit, a document that cannot be resolved or read,
+// and an empty source list refuse a schema without judging its content.
+func inconclusive(code xsderrors.Code) bool {
+	switch {
+	case code == xsderrors.CodeSchemaLimit, code == xsderrors.CodeSchemaRead, code == xsderrors.CodeSchemaNoSources:
+		return true
+	case code == xsderrors.CodeValidationXML:
+		return false
+	case xsderrors.ValidCategoryCode(xsderrors.CategoryValidation, code):
+		return !xsderrors.IsConclusiveValidation(xsderrors.Validation(code, "", nil))
+	}
+	return false
 }
 
 func internalHarnessError(err error) error {
@@ -248,10 +301,6 @@ func internalHarnessError(err error) error {
 			return diagnostic
 		}
 		switch wrapped := current.(type) { //nolint:errorlint // Traverse every unwrap branch, including causes of structured diagnostics.
-		case *xsderrors.Errors:
-			if wrapped != nil {
-				pending = append(pending, wrapped.Unwrap()...)
-			}
 		case interface{ Unwrap() []error }:
 			pending = append(pending, wrapped.Unwrap()...)
 		case interface{ Unwrap() error }:

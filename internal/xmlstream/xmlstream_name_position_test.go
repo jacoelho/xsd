@@ -46,7 +46,7 @@ func TestQualifiedNameErrorPosition(t *testing.T) {
 			t.Parallel()
 			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2)} {
 				_, err := recordReader(rc.open(test.input), Config{}, 0)
-				xerr, ok := errors.AsType[*Error](err)
+				xerr, ok := errors.AsType[*boundaryError](err)
 				if !ok || classOf(xerr) != failureDocument || !strings.Contains(err.Error(), "invalid XML qualified name") {
 					t.Fatalf("%s: error = %v, want qualified-name syntax error", rc.name, err)
 				}

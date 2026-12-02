@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 )
 
@@ -22,7 +22,7 @@ func BenchmarkRecordIdentityValueIDREFS(b *testing.B) {
 			if !ok {
 				b.Fatal("builtinTypeID(IDREFS) failed")
 			}
-			validated, err := program.Validate(id, benchmarkIDREFS(refs), value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, nil)
+			validated, err := program.Validate(id, benchmarkIDREFS(refs), value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -118,7 +118,7 @@ func (r *chunkCountingReader) Read(p []byte) (int, error) {
 }
 
 func BenchmarkNestedIdentityTablePropagation(b *testing.B) {
-	const constraint xsdSchema.IdentityConstraintID = 1
+	const constraint schema.IdentityConstraintID = 1
 	for _, depth := range []int{16, 64, 256} {
 		b.Run(fmt.Sprintf("depth_%d", depth), func(b *testing.B) {
 			keys := make([]string, depth)
@@ -131,7 +131,7 @@ func BenchmarkNestedIdentityTablePropagation(b *testing.B) {
 				for i := range scopes {
 					scopeDepth := i + 1
 					scopes[i].depth = scopeDepth
-					scopes[i].tables = map[xsdSchema.IdentityConstraintID]map[string]identityTableEntry{
+					scopes[i].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
 						constraint: {keys[i]: {node: uint64(scopeDepth), originDepth: scopeDepth}},
 					}
 				}
@@ -139,7 +139,7 @@ func BenchmarkNestedIdentityTablePropagation(b *testing.B) {
 				evaluation.scopes = scopes
 				for len(evaluation.scopes) > 1 {
 					last := len(evaluation.scopes) - 1
-					if _, err := evaluation.closeScopes(evaluation.scopes[last].depth, identityTestPaths, nil); err != nil {
+					if _, err := evaluation.closeScopes(evaluation.scopes[last].depth, identityTestPaths, func(err error) error { return err }); err != nil {
 						b.Fatal(err)
 					}
 				}

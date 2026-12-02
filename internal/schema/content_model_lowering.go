@@ -8,23 +8,10 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// modelChildKind is the compile-time projection of the child term being
-// admitted into a model group.
-type modelChildKind uint8
-
-const (
-	// modelChildElement admits an element particle.
-	modelChildElement modelChildKind = iota
-	// modelChildModel admits a nested model group particle.
-	modelChildModel
-	// modelChildWildcard admits a wildcard particle.
-	modelChildWildcard
-)
-
-// modelChildAdmission is the compile-time projection needed to validate a
-// model group child without exposing schema syntax to internal compile code.
+// modelChildAdmission is a child term offered to a model group: its particle
+// kind and, for a nested model group, the group's kind.
 type modelChildAdmission struct {
-	Kind      modelChildKind
+	Kind      particleKind
 	ModelKind modelKind
 }
 
@@ -42,23 +29,28 @@ func modelKindForLocal(local string) (modelKind, error) {
 	case vocab.XSDElemAll:
 		return modelAll, nil
 	default:
-		return 0, xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "unsupported model "+diagnostictext.Quote(local), nil)
+		return 0, xsderrors.Schema(xsderrors.CodeSchemaContentModel, "unsupported model "+diagnostictext.Quote(local), nil)
 	}
 }
 
 // modelChildAdmissionForModelKind classifies a compiled nested model group.
 func modelChildAdmissionForModelKind(kind modelKind) modelChildAdmission {
-	return modelChildAdmission{Kind: modelChildModel, ModelKind: kind}
+	return modelChildAdmission{Kind: particleModel, ModelKind: kind}
 }
 
 // validateModelGroupChildAdmission validates compile-time model group child
 // admission rules.
 func validateModelGroupChildAdmission(parent modelKind, child modelChildAdmission) error {
-	if parent == modelAll && child.Kind != modelChildElement {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)
+	switch child.Kind {
+	case particleElement, particleWildcard, particleModel:
+	default:
+		return xsderrors.InternalInvariant("content model child particle has unknown kind", nil)
 	}
-	if child.Kind == modelChildModel && child.ModelKind == modelAll {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in model groups", nil)
+	if parent == modelAll && child.Kind != particleElement {
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)
+	}
+	if child.Kind == particleModel && child.ModelKind == modelAll {
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in model groups", nil)
 	}
 	return nil
 }
@@ -100,30 +92,13 @@ func nonUnitParticle(p contentParticle) bool {
 // particles are omitted from the lowered model. The occurrence range of an
 // xs:all member was admitted at its start tag; see occurrenceAdmission.
 func appendParticle(work *workBudget, models []contentModelNode, model *contentModelNode, p contentParticle) error {
-	kind, err := modelParticleChildKind(p)
-	if err != nil {
-		return err
-	}
-	if err = validateModelGroupChildAdmission(model.Kind, modelChildAdmission{Kind: kind}); err != nil {
+	if err := validateModelGroupChildAdmission(model.Kind, modelChildAdmission{Kind: p.Kind}); err != nil {
 		return err
 	}
 	if p.Occurs.IsAbsent() {
 		return nil
 	}
 	return appendModelParticles(work, models, model, p)
-}
-
-func modelParticleChildKind(p contentParticle) (modelChildKind, error) {
-	switch p.Kind {
-	case particleElement:
-		return modelChildElement, nil
-	case particleWildcard:
-		return modelChildWildcard, nil
-	case particleModel:
-		return modelChildModel, nil
-	default:
-		return 0, xsderrors.InternalInvariant("content model child particle has unknown kind", nil)
-	}
 }
 
 // contentTypeParticle returns the particle of the {content type} whose model
@@ -154,15 +129,15 @@ func contentTypeParticle(rt *schemaBuild, add addContentModelFunc, id contentMod
 // the synthetic empty sequence of clause 2.1.4.
 func validateExtensionSequenceTerms(rt *schemaBuild, base contentModelID, effective effectiveContent) error {
 	if effective.model != noContentModel && rt.Models[effective.model].Kind == modelAll {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "complexContent extension cannot use xs:all", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot use xs:all", nil)
 	}
 	if rt.Models[base].Kind != modelAll {
 		return nil
 	}
 	if effective.model == noContentModel {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "mixed complexContent extension with empty content cannot extend an xs:all base: its content type is a sequence of the xs:all group and an empty sequence", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "mixed complexContent extension with empty content cannot extend an xs:all base: its content type is a sequence of the xs:all group and an empty sequence", nil)
 	}
-	return xsderrors.SchemaCompile(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to xs:all base", nil)
+	return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to xs:all base", nil)
 }
 
 // compileModelParticle lowers id, the root of a base type's {content type},

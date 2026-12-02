@@ -35,7 +35,7 @@ func TestFixedPatternLanguageAndReuse(t *testing.T) {
 			t.Run(test.source+"/"+label, func(t *testing.T) {
 				t.Parallel()
 				var reused Scratch
-				for _, scratch := range []*Scratch{nil, &reused, &reused} {
+				for _, scratch := range []*Scratch{new(Scratch), &reused, &reused} {
 					for representation, match := range fixedContractMatchers(pattern) {
 						matched, err := match(test.input, unlimitedWork, scratch)
 						if err != nil || matched != test.matched {
@@ -72,7 +72,7 @@ func TestFixedPatternResourceBoundaries(t *testing.T) {
 		{"", matchWorkLimitError, 9, false},
 	} {
 		var reused Scratch
-		for _, scratch := range []*Scratch{nil, &reused, &reused} {
+		for _, scratch := range []*Scratch{new(Scratch), &reused, &reused} {
 			for representation, match := range fixedContractMatchers(pattern) {
 				matched, err := match(test.input, MatchOptions{MaxWork: test.work}, scratch)
 				if test.failure != "" {

@@ -65,7 +65,7 @@ type builtinMeta struct {
 	variety    Variety
 	primitive  PrimitiveKind
 	whitespace WhitespaceMode
-	builtin    BuiltinKind
+	builtin    builtinKind
 	carriers   identityCarriers
 	fraction   bool
 }
@@ -82,19 +82,19 @@ var builtinMetadata = [...]builtinMeta{
 	{name: "NCName", base: builtinName, primitive: PrimitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical},
 	{name: "boolean", base: AnySimpleTypeID, primitive: PrimitiveBoolean, whitespace: WhitespaceCollapse},
 	{name: "decimal", base: AnySimpleTypeID, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse},
-	{name: "integer", base: builtinDecimal, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: BuiltinInteger, fraction: true},
-	{name: "nonPositiveInteger", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: BuiltinInteger, max: "0", fraction: true},
-	{name: "negativeInteger", base: builtinNonPositiveInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: BuiltinInteger, max: "-1", fraction: true},
-	{name: "nonNegativeInteger", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: BuiltinInteger, min: "0", fraction: true},
-	{name: "positiveInteger", base: builtinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "1", fraction: true, builtin: BuiltinInteger},
-	{name: "long", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-9223372036854775808", max: "9223372036854775807", fraction: true, builtin: BuiltinInteger},
-	{name: "int", base: builtinLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-2147483648", max: "2147483647", fraction: true, builtin: BuiltinInteger},
-	{name: "short", base: builtinInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-32768", max: "32767", fraction: true, builtin: BuiltinInteger},
-	{name: "byte", base: builtinShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-128", max: "127", fraction: true, builtin: BuiltinInteger},
-	{name: "unsignedLong", base: builtinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "18446744073709551615", fraction: true, builtin: BuiltinInteger},
-	{name: "unsignedInt", base: builtinUnsignedLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "4294967295", fraction: true, builtin: BuiltinInteger},
-	{name: "unsignedShort", base: builtinUnsignedInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "65535", fraction: true, builtin: BuiltinInteger},
-	{name: "unsignedByte", base: builtinUnsignedShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "255", fraction: true, builtin: BuiltinInteger},
+	{name: "integer", base: builtinDecimal, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, fraction: true},
+	{name: "nonPositiveInteger", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "0", fraction: true},
+	{name: "negativeInteger", base: builtinNonPositiveInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "-1", fraction: true},
+	{name: "nonNegativeInteger", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, min: "0", fraction: true},
+	{name: "positiveInteger", base: builtinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "1", fraction: true, builtin: builtinIntegerLexical},
+	{name: "long", base: builtinInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-9223372036854775808", max: "9223372036854775807", fraction: true, builtin: builtinIntegerLexical},
+	{name: "int", base: builtinLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-2147483648", max: "2147483647", fraction: true, builtin: builtinIntegerLexical},
+	{name: "short", base: builtinInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-32768", max: "32767", fraction: true, builtin: builtinIntegerLexical},
+	{name: "byte", base: builtinShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "-128", max: "127", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedLong", base: builtinNonNegativeInteger, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "18446744073709551615", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedInt", base: builtinUnsignedLong, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "4294967295", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedShort", base: builtinUnsignedInt, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "65535", fraction: true, builtin: builtinIntegerLexical},
+	{name: "unsignedByte", base: builtinUnsignedShort, primitive: PrimitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "255", fraction: true, builtin: builtinIntegerLexical},
 	{name: "float", base: AnySimpleTypeID, primitive: PrimitiveFloat, whitespace: WhitespaceCollapse},
 	{name: "double", base: AnySimpleTypeID, primitive: PrimitiveDouble, whitespace: WhitespaceCollapse},
 	{name: "duration", base: AnySimpleTypeID, primitive: PrimitiveDuration, whitespace: WhitespaceCollapse},
@@ -126,23 +126,24 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 	var definitions [BuiltinTypeCount]typeDef
 	for id, m := range builtinMetadata {
 		definitions[id] = typeDef{
-			variety:         m.variety,
-			primitive:       m.primitive,
-			whitespace:      m.whitespace,
-			builtin:         m.builtin,
-			carriers:        m.carriers,
-			needsQName:      m.primitive == PrimitiveQName || m.primitive == PrimitiveNotation,
-			needsQNameKnown: true,
-			base:            m.base,
-			listItem:        NoType,
-			facets:          builtinFacetProgram(m),
+			variety:    m.variety,
+			primitive:  m.primitive,
+			whitespace: m.whitespace,
+			builtin:    m.builtin,
+			carriers:   m.carriers,
+			needsQName: m.primitive == PrimitiveQName || m.primitive == PrimitiveNotation,
+			base:       m.base,
+			listItem:   NoType,
+			facets:     builtinFacetProgram(m),
 		}
 		if m.variety == List {
 			definitions[id].listItem = m.listItem
 		}
-		definitions[id].inputs = inputRequirements(&definitions[id])
 	}
 	prepareRawBuiltinValuePlans(&definitions)
+	for id := range definitions {
+		definitions[id].inputs = inputRequirements(&definitions[id], scansBorrowedText(&definitions[id]))
+	}
 	return definitions
 }
 
@@ -164,18 +165,23 @@ func builtinFacetProgram(m builtinMeta) facetProgram {
 		f.minLength = CardinalityFacet{Value: m.minLength, Present: true}
 	}
 	if m.min != "" {
-		if d, err := parseDecimalCanonical(m.min); err == nil {
-			f.present |= FacetMinInclusive
-			f.lower = append(f.lower, boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}})
-		}
+		f.present |= FacetMinInclusive
+		f.lower = append(f.lower, builtinBound(m.min))
 	}
 	if m.max != "" {
-		if d, err := parseDecimalCanonical(m.max); err == nil {
-			f.present |= FacetMaxInclusive
-			f.upper = append(f.upper, boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}})
-		}
+		f.present |= FacetMaxInclusive
+		f.upper = append(f.upper, builtinBound(m.max))
 	}
 	return f
+}
+
+// builtinBound returns the bound that text, a row of builtinMetadata, states.
+func builtinBound(text string) boundValue {
+	d, err := parseDecimalCanonical(text)
+	if err != nil {
+		panic("builtin bound " + text + ": " + err.Error())
+	}
+	return boundValue{value: atomicValue{kind: PrimitiveDecimal, decimal: d}}
 }
 
 // BuiltinType returns the canonical builtin ID for a primitive family.

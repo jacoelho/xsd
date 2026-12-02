@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 )
 
 // The oracle is IdentityPathProgramRead.Matches over every element path of the
@@ -49,12 +49,12 @@ func TestIdentityAttributeFieldBaseDepthsAreSound(t *testing.T) {
 			dispatch := rt.IdentityDispatch()
 			descendant, mostSteps := false, 0
 			for _, path := range paths {
-				descendant = descendant || path.Descendant()
-				mostSteps = max(mostSteps, path.StepCount())
+				descendant = descendant || path.DescendantForTest()
+				mostSteps = max(mostSteps, len(path.StepNamesForTest()))
 			}
 			for depth := range maxDepth + 1 {
 				lowest, highest := -1, -1
-				forEachIdentityNamePath(alphabet, depth, func(namePath []xsdSchema.RuntimeName) {
+				forEachIdentityNamePath(alphabet, depth, func(namePath []schema.RuntimeName) {
 					for base := range depth + 2 {
 						for index := range paths {
 							if !paths[index].Matches(rt, namePath, base, depth) {
@@ -94,7 +94,7 @@ func TestIdentityAttributeFieldBaseDepthsAreSound(t *testing.T) {
 func TestIdentityAttributeFieldBaseDepthsWithoutAttributeFieldsAreEmpty(t *testing.T) {
 	t.Parallel()
 
-	var dispatch xsdSchema.IdentityDispatchRead
+	var dispatch schema.IdentityDispatchRead
 	for _, depth := range []int{0, 1, 2, 256} {
 		if from, to := dispatch.AttributeFieldBaseDepths(depth); from != to {
 			t.Fatalf("zero dispatch at depth %d: window [%d, %d), want empty", depth, from, to)
@@ -132,7 +132,7 @@ func TestIdentityAttributeFieldBaseDepthsWhenDeep(t *testing.T) {
 	}
 }
 
-func publishedIdentityAttributeWindowSchema(t *testing.T, fields []string) *xsdSchema.Schema {
+func publishedIdentityAttributeWindowSchema(t *testing.T, fields []string) *schema.Schema {
 	t.Helper()
 	var b strings.Builder
 	b.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
@@ -154,12 +154,12 @@ func publishedIdentityAttributeWindowSchema(t *testing.T, fields []string) *xsdS
 	return rt
 }
 
-func publishedAttributeFieldPaths(t *testing.T, rt *xsdSchema.Schema) []xsdSchema.IdentityPathProgramRead {
+func publishedAttributeFieldPaths(t *testing.T, rt *schema.Schema) []schema.IdentityPathProgramRead {
 	t.Helper()
 	dispatch := rt.IdentityDispatch()
-	attributes := []xsdSchema.QName{mustQName(t, rt, "x"), mustQName(t, rt, "y")}
-	var paths []xsdSchema.IdentityPathProgramRead
-	appendFields := func(fields xsdSchema.IdentityCompiledFieldProgramReads) {
+	attributes := []schema.QName{mustQName(t, rt, "x"), mustQName(t, rt, "y")}
+	var paths []schema.IdentityPathProgramRead
+	appendFields := func(fields schema.IdentityCompiledFieldProgramReads) {
 		for fieldIndex := range fields.Len() {
 			field, ok := fields.At(fieldIndex)
 			if !ok {
@@ -174,7 +174,7 @@ func publishedAttributeFieldPaths(t *testing.T, rt *xsdSchema.Schema) []xsdSchem
 			}
 		}
 	}
-	for id := xsdSchema.IdentityConstraintID(0); ; id++ {
+	for id := schema.IdentityConstraintID(0); ; id++ {
 		if _, declared := rt.DiagnosticIdentityName(id); !declared {
 			break
 		}
@@ -190,10 +190,10 @@ func publishedAttributeFieldPaths(t *testing.T, rt *xsdSchema.Schema) []xsdSchem
 	return paths
 }
 
-func identityAttributeWindowNames(t *testing.T, rt *xsdSchema.Schema) []xsdSchema.RuntimeName {
+func identityAttributeWindowNames(t *testing.T, rt *schema.Schema) []schema.RuntimeName {
 	t.Helper()
 	locals := []string{"a", "b", "c", "other"}
-	names := make([]xsdSchema.RuntimeName, 0, len(locals))
+	names := make([]schema.RuntimeName, 0, len(locals))
 	for _, local := range locals {
 		name := rt.ResolveName("", local)
 		if _, ok := name.QName(); !ok {
@@ -206,9 +206,9 @@ func identityAttributeWindowNames(t *testing.T, rt *xsdSchema.Schema) []xsdSchem
 
 // forEachIdentityNamePath calls visit with every path of exactly depth names
 // drawn from alphabet. visit must not retain the slice.
-func forEachIdentityNamePath(alphabet []xsdSchema.RuntimeName, depth int, visit func([]xsdSchema.RuntimeName)) {
+func forEachIdentityNamePath(alphabet []schema.RuntimeName, depth int, visit func([]schema.RuntimeName)) {
 	digits := make([]int, depth)
-	path := make([]xsdSchema.RuntimeName, depth)
+	path := make([]schema.RuntimeName, depth)
 	for {
 		for index, digit := range digits {
 			path[index] = alphabet[digit]

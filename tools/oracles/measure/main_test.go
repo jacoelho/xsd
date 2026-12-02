@@ -5,12 +5,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -142,6 +143,20 @@ func TestRecordPartialRunKeepsW3COverrideRowsAndDropsRowsOfUnmeasuredW3CCases(t 
 	}
 	if got, want := readTestTree(t, "oracles/top-level.tsv"), rowLines(measured); got != want {
 		t.Fatalf("oracles/top-level.tsv = %q, want %q", got, want)
+	}
+}
+
+func TestBuildModeTakesNoMeasurementArgument(t *testing.T) {
+	for _, argv := range [][]string{
+		{"-build", "-cache", "/nonexistent"},
+		{"-build", "-j", "2"},
+		{"-build", "project/a"},
+		{"-cache", "/nonexistent", "-build"},
+		{"-j", "2", "-build"},
+	} {
+		if err := run(argv); err == nil {
+			t.Errorf("run(%q) = nil, want an argument error", argv)
+		}
 	}
 }
 
@@ -384,11 +399,46 @@ func TestCacheKeyCoversUndeclaredFilesUnderMountRoot(t *testing.T) {
 	})
 }
 
+func TestMountRootCoversDeclaredFiles(t *testing.T) {
+	installFakeDocker(t, countingRun(passingRun))
+	writeTestTree(t, map[string]string{
+		"corpus/case/main/a.xsd":     "<a/>",
+		"corpus/case/main/i.xml":     "<i/>",
+		"corpus/case/shared/dep.xsd": "<d/>",
+		"corpus/other/x.xsd":         "<x/>",
+	})
+	c := &corpus.Case{
+		ID:             "project/a",
+		ExpectedSource: corpus.SourceProject,
+		Schema:         &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.Document{{File: "corpus/case/main/a.xsd"}}},
+		Instances:      []corpus.Instance{{TestName: "i", File: "corpus/case/main/i.xml", Expected: corpus.ExpectedValid}},
+		Files:          []corpus.File{{File: "corpus/case/shared/dep.xsd", Role: "dependency"}},
+	}
+	m := &measurer{digest: testDigest, cache: t.TempDir()}
+
+	if _, err := m.measureCase(context.Background(), turn{slot: "slot"}, c); err != nil {
+		t.Fatalf("measureCase() error = %v", err)
+	}
+
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := filepath.EvalSymlinks(filepath.Join(wd, "tests", "corpus", "case"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"--root " + root + " tests/corpus/case/main/a.xsd",
+		"--root " + root + " tests/corpus/case/main/a.xsd tests/corpus/case/main/i.xml",
+	}
+	if got := runCalls(t); !slices.Equal(got, want) {
+		t.Fatalf("run.sh calls = %q, want %q", got, want)
+	}
+}
+
 func installFakeDocker(t *testing.T, runScript string) string {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake run.sh and docker are shell scripts")
-	}
 	dir := t.TempDir()
 	t.Chdir(dir)
 	calls := filepath.Join(dir, "docker-calls")
@@ -605,7 +655,7 @@ func TestParseRunReturnsRowsAndReportedVersions(t *testing.T) {
 		"libxml2\t?\terror\tno output\n" +
 		"xmlschema\t4.3.2\tblocked\tnon-file reference\n"
 
-	rows, versions, err := parseRun("project/a", "i", []byte(out))
+	run, err := parseRun("project/a", "i", corpus.Providers(), []byte(out))
 	if err != nil {
 		t.Fatalf("parseRun() error = %v", err)
 	}
@@ -616,12 +666,61 @@ func TestParseRunReturnsRowsAndReportedVersions(t *testing.T) {
 		{CaseID: "project/a", Phase: "i", Provider: corpus.LibXML2, Verdict: corpus.Error, Message: "no output"},
 		{CaseID: "project/a", Phase: "i", Provider: corpus.XMLSchema, Verdict: corpus.Blocked, Message: "non-file reference"},
 	}
-	if !slices.Equal(rows, wantRows) {
-		t.Errorf("rows = %+v, want %+v", rows, wantRows)
+	if !slices.Equal(run.rows, wantRows) {
+		t.Errorf("rows = %+v, want %+v", run.rows, wantRows)
 	}
 	wantVersions := map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2", corpus.DotNet: ".NET 10.0.14", corpus.XMLSchema: "4.3.2"}
-	if !maps.Equal(versions, wantVersions) {
-		t.Errorf("versions = %v, want %v", versions, wantVersions)
+	if !maps.Equal(run.versions, wantVersions) {
+		t.Errorf("versions = %v, want %v", run.versions, wantVersions)
+	}
+	if !run.errored {
+		t.Error("errored = false, want true for a run with an error verdict")
+	}
+}
+
+func TestParseRunYieldsNoRowForAProviderThePhaseIsNotMeasuredWith(t *testing.T) {
+	out := "oracle\tversion\tverdict\tmessage\n" +
+		"xerces\tXerces-J 2.12.2\tvalid\t\n" +
+		"dotnet\t.NET 10.0.14\tschema-invalid\ta.xsd:1: bad\n" +
+		"libxml2\t2.9.13\tschema-invalid\ta.xsd:1: bad\n" +
+		"xmlschema\t4.3.2\tinvalid\ti.xml:2: bad\n"
+	accepted := []corpus.Provider{corpus.Xerces, corpus.XMLSchema}
+
+	run, err := parseRun("project/a", "i", accepted, []byte(out))
+	if err != nil {
+		t.Fatalf("parseRun() error = %v", err)
+	}
+
+	wantRows := []corpus.Row{
+		{CaseID: "project/a", Phase: "i", Provider: corpus.Xerces, Verdict: corpus.Valid},
+		{CaseID: "project/a", Phase: "i", Provider: corpus.XMLSchema, Verdict: corpus.Invalid, Message: "i.xml:2: bad"},
+	}
+	if !slices.Equal(run.rows, wantRows) {
+		t.Errorf("rows = %+v, want %+v", run.rows, wantRows)
+	}
+	if len(run.versions) != 4 {
+		t.Errorf("versions = %v, want one for each provider that reported", run.versions)
+	}
+	if run.errored {
+		t.Error("errored = true for a run without an error verdict")
+	}
+
+	if _, err := parseRun("project/a", "i", corpus.Providers(), []byte(out)); err == nil || !strings.Contains(err.Error(), `schema verdict "schema-invalid" in instance phase "i"`) {
+		t.Errorf("parseRun() error = %v, want the schema verdict of a provider the instance is measured with refused", err)
+	}
+}
+
+func TestParseRunReportsAnErrorVerdictOfAProviderThePhaseIsNotMeasuredWith(t *testing.T) {
+	out := "oracle\tversion\tverdict\tmessage\n" +
+		"xerces\tXerces-J 2.12.2\tvalid\t\n" +
+		"dotnet\t?\terror\ttimeout\n" +
+		"libxml2\t2.9.13\tvalid\t\n" +
+		"xmlschema\t4.3.2\tvalid\t\n"
+
+	run, err := parseRun("project/a", "i", []corpus.Provider{corpus.Xerces}, []byte(out))
+
+	if err != nil || !run.errored || len(run.rows) != 1 {
+		t.Fatalf("parseRun() = %+v, %v; want one row and errored", run, err)
 	}
 }
 
@@ -639,7 +738,7 @@ func TestParseRunRejectsMalformedOutput(t *testing.T) {
 		{name: "substituted provider", out: header + "xerces\tv\tvalid\t\nxerces\tv\tvalid\t\nlibxml2\tv\tvalid\t\nxmlschema\tv\tvalid\t\n", want: "run.sh reported xerces twice"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, _, err := parseRun("project/a", corpus.SchemaPhase, []byte(tt.out)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := parseRun("project/a", "i", corpus.Providers(), []byte(tt.out)); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("parseRun() error = %v, want containing %q", err, tt.want)
 			}
 		})
@@ -712,13 +811,15 @@ func TestMeasureAllStartsNoCaseAfterTheFirstFailure(t *testing.T) {
 	}
 }
 
-// passingRun is a fake run.sh that prints a schema-valid verdict for every
-// provider.
-const passingRun = "printf 'oracle\\tversion\\tverdict\\tmessage\\n" +
-	"xerces\\tX\\tschema-valid\\t\\n" +
-	"dotnet\\tD\\tschema-valid\\t\\n" +
-	"libxml2\\tL\\tschema-valid\\t\\n" +
-	"xmlschema\\tP\\tschema-valid\\t\\n'\n"
+// passingRun is a fake run.sh that prints, for every provider, a schema-valid
+// verdict for a schema and a valid verdict when its last argument is an
+// instance.
+const passingRun = "verdict=schema-valid\ncase \"$*\" in *.xml) verdict=valid ;; esac\n" +
+	"printf 'oracle\\tversion\\tverdict\\tmessage\\n" +
+	"xerces\\tX\\t%s\\t\\n" +
+	"dotnet\\tD\\t%s\\t\\n" +
+	"libxml2\\tL\\t%s\\t\\n" +
+	"xmlschema\\tP\\t%s\\t\\n' \"$verdict\" \"$verdict\" \"$verdict\" \"$verdict\"\n"
 
 func TestMeasurePhaseRunsAndCachesOnlyOnACacheMiss(t *testing.T) {
 	installFakeDocker(t, countingRun(passingRun))
@@ -735,8 +836,7 @@ func TestMeasurePhaseRunsAndCachesOnlyOnACacheMiss(t *testing.T) {
 	cached := filepath.Join(m.cache, key[:2], key+".tsv")
 	measure := func() os.FileInfo {
 		t.Helper()
-		res := caseResult{versions: make(map[corpus.Provider]string)}
-		if _, err := m.measurePhase(context.Background(), "slot", c, corpus.SchemaPhase, "", &res); err != nil {
+		if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, corpus.SchemaPhase, "", corpus.Providers()); err != nil {
 			t.Fatalf("measurePhase() error = %v", err)
 		}
 		info, err := os.Stat(cached)
@@ -772,13 +872,180 @@ func TestMeasurePhaseFailsOnAnUnreadableCacheWithoutRunning(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(m.cache, key[:2], key+".tsv"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	res := caseResult{versions: make(map[corpus.Provider]string)}
 
-	if _, err := m.measurePhase(context.Background(), "slot", c, corpus.SchemaPhase, "", &res); err == nil || !strings.Contains(err.Error(), "read cache") {
+	if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, corpus.SchemaPhase, "", corpus.Providers()); err == nil || !strings.Contains(err.Error(), "read cache") {
 		t.Fatalf("measurePhase() error = %v, want a cache read failure", err)
 	}
 	if got := runCalls(t); got != nil {
 		t.Fatalf("run.sh calls = %q, want none", got)
+	}
+}
+
+// xmlschemaRun is a fake run.sh for a schema that every provider accepts
+// except xmlschema, whose version, verdict and message are line.
+func xmlschemaRun(line string) string {
+	return "printf 'oracle\\tversion\\tverdict\\tmessage\\n" +
+		"xerces\\tX\\tschema-valid\\t\\n" +
+		"dotnet\\tD\\tschema-valid\\t\\n" +
+		"libxml2\\tL\\tschema-valid\\t\\n" +
+		"xmlschema\\t" + line + "\\n'\n"
+}
+
+func xmlschemaRow(t *testing.T, results map[string]caseResult, id string) corpus.Row {
+	t.Helper()
+	rows := results[id].rows
+	i := slices.IndexFunc(rows, func(r corpus.Row) bool { return r.Provider == corpus.XMLSchema })
+	if i < 0 {
+		t.Fatalf("rows of %s = %v, want one of xmlschema", id, rows)
+	}
+	return rows[i]
+}
+
+func TestErroredPhaseIsCachedAfterItsRetry(t *testing.T) {
+	tests := []struct {
+		name    string
+		line    string
+		message string
+	}{
+		{name: "provider failure", line: "P\\terror\\tKeyError: k", message: "KeyError: k"},
+		{name: "time limit", line: "?\\terror\\ttimed out after 120s", message: "timed out after 120s"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			installFakeDocker(t, countingRun(xmlschemaRun(tt.line)))
+			cases := []*corpus.Case{schemaCase(t, "project/a")}
+			cache := t.TempDir()
+			measure := func() []corpus.Row {
+				t.Helper()
+				m := &measurer{digest: testDigest, cache: cache}
+				results, err := m.measureAll(context.Background(), []string{"slot-0", "slot-1"}, cases)
+				if err != nil {
+					t.Fatalf("measureAll() error = %v", err)
+				}
+				return results["project/a"].rows
+			}
+
+			first := measure()
+			second := measure()
+
+			want := corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Provider: corpus.XMLSchema, Verdict: corpus.Error, Message: tt.message}
+			if !slices.Contains(first, want) {
+				t.Fatalf("rows = %v, want %v among them", first, want)
+			}
+			if !slices.Equal(second, first) {
+				t.Fatalf("rows of the second measurement = %v, want those of the first, %v", second, first)
+			}
+			if got := runCalls(t); len(got) != 2 {
+				t.Fatalf("run.sh calls = %q, want two: the run beside other slots and the run alone", got)
+			}
+		})
+	}
+}
+
+func TestErroredPhaseOfASingleSlotMeasurementRunsOnce(t *testing.T) {
+	installFakeDocker(t, countingRun(xmlschemaRun("P\\terror\\tKeyError: k")))
+	cases := []*corpus.Case{schemaCase(t, "project/a")}
+	m := &measurer{digest: testDigest, cache: t.TempDir()}
+
+	results, err := m.measureAll(context.Background(), []string{"slot"}, cases)
+	if err != nil {
+		t.Fatalf("measureAll() error = %v", err)
+	}
+
+	if got := xmlschemaRow(t, results, "project/a"); got.Verdict != corpus.Error {
+		t.Fatalf("xmlschema row = %v, want the error verdict", got)
+	}
+	if got := runCalls(t); len(got) != 1 {
+		t.Fatalf("run.sh calls = %q, want one: no other slot ran beside it", got)
+	}
+}
+
+func TestErrorBesideOtherSlotsIsMeasuredAgainAlone(t *testing.T) {
+	installFakeDocker(t, countingRun(
+		"if [ $(wc -l < run-calls) -eq 1 ]; then\n"+
+			xmlschemaRun("?\\terror\\ttimed out after 120s")+
+			"else\n"+
+			xmlschemaRun("P\\tschema-valid\\t")+
+			"fi\n"))
+	cases := []*corpus.Case{schemaCase(t, "project/a")}
+	m := &measurer{digest: testDigest, cache: t.TempDir()}
+
+	results, err := m.measureAll(context.Background(), []string{"slot-0", "slot-1"}, cases)
+	if err != nil {
+		t.Fatalf("measureAll() error = %v", err)
+	}
+
+	if got := xmlschemaRow(t, results, "project/a"); got.Verdict != corpus.SchemaValid {
+		t.Fatalf("xmlschema row = %v, want the verdict of the run alone, schema-valid", got)
+	}
+	if got := runCalls(t); len(got) != 2 {
+		t.Fatalf("run.sh calls = %q, want two", got)
+	}
+}
+
+// runScriptSettings returns the name of every variable the real run.sh
+// expands from its environment. run.sh names the variables it assigns in lower
+// case, so an upper-case name it expands is one its caller sets.
+func runScriptSettings(t *testing.T) []string {
+	t.Helper()
+	script, err := os.ReadFile(filepath.Join("..", "run.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, match := range regexp.MustCompile(`\$\{?([A-Z][A-Z0-9_]*)`).FindAllSubmatch(script, -1) {
+		names = append(names, string(match[1]))
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	if len(names) == 0 {
+		t.Fatal("run.sh expands no variable of its environment")
+	}
+	return names
+}
+
+// settingsRunShSees runs runOracles on slot, with every variable of names set
+// to callerValue in the caller's environment, against a fake run.sh that
+// prints the variables of names it finds set. It returns what the fake saw.
+func settingsRunShSees(t *testing.T, names []string, callerValue, slot string) map[string]string {
+	t.Helper()
+	var fake strings.Builder
+	fake.WriteString("#!/bin/sh\n")
+	for _, name := range names {
+		fmt.Fprintf(&fake, "[ -z \"${%[1]s+set}\" ] || printf '%%s=%%s\\n' %[1]s \"$%[1]s\"\n", name)
+		t.Setenv(name, callerValue)
+	}
+	installFakeDocker(t, fake.String())
+
+	out, err := runOracles(context.Background(), slot, []string{"a.xsd"})
+	if err != nil {
+		t.Fatalf("runOracles() error = %v", err)
+	}
+	seen := make(map[string]string)
+	for line := range strings.Lines(string(out)) {
+		name, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		seen[name] = value
+	}
+	return seen
+}
+
+func TestRunOraclesPassesNoCallerVariableThatRunShReads(t *testing.T) {
+	const callerValue, slot = "from-the-caller", "measured-slot"
+
+	for name, value := range settingsRunShSees(t, runScriptSettings(t), callerValue, slot) {
+		if value != slot {
+			t.Errorf("run.sh reads %s and saw %q; want it unset or the slot image, never the caller's value", name, value)
+		}
+	}
+}
+
+func TestRunOraclesNamesTheSlotImageInAVariableRunShReads(t *testing.T) {
+	const callerValue, slot = "from-the-caller", "measured-slot"
+
+	seen := settingsRunShSees(t, runScriptSettings(t), callerValue, slot)
+
+	if !slices.Contains(slices.Collect(maps.Values(seen)), slot) {
+		t.Fatalf("run.sh saw %v; want one variable it reads to hold the slot image %q", seen, slot)
 	}
 }
 

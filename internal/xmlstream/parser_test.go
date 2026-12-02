@@ -25,7 +25,7 @@ func (p *parserTestHarness) next() (Token, error) {
 }
 
 // attrValue reads attr through the production accessor; a skipped value yields
-// ErrAttrValueSkipped text so assertions fail visibly.
+// the accessor's error text so assertions fail visibly.
 func (p *parserTestHarness) attrValue(attr *Attr) string {
 	value, err := p.reader.AttrValue(attr)
 	if err != nil {
@@ -77,7 +77,7 @@ func TestParserReusesReaderStorage(t *testing.T) {
 		t.Fatalf("drainReader() error = %v", err)
 	}
 
-	if err := reader.parser.reset(strings.NewReader(input), &reader.names, &reader.values, Config{}); err != nil {
+	if err := reader.parser.reset(strings.NewReader(input), &reader.names, Config{}); err != nil {
 		t.Fatalf("parser.reset() error = %v", err)
 	}
 	if err := reader.parser.next(&reader.token); err != nil {
@@ -122,7 +122,7 @@ func TestParserCoalescesLFRunAndPreservesFollowingToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if end.Kind != KindEnd || end.End.Name.Local != "r" {
+	if end.Kind != KindEnd || end.end.name.Local != "r" {
 		t.Fatalf("end token = %+v, want </r>", end)
 	}
 }

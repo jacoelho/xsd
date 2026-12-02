@@ -28,7 +28,7 @@ func TestReaderEndOwnershipErrorsRemainStateErrors(t *testing.T) {
 	if !errors.Is(matchErr, errInvalidFrame) {
 		t.Fatalf("MatchEnd with non-top frame = %v, want %v", matchErr, errInvalidFrame)
 	}
-	boundary, ok := errors.AsType[*Error](matchErr)
+	boundary, ok := errors.AsType[*boundaryError](matchErr)
 	if !ok || classOf(boundary) != failureMisuse {
 		t.Fatalf("MatchEnd error = %#v, want failureMisuse", matchErr)
 	}
@@ -39,7 +39,7 @@ func TestReaderEndOwnershipErrorsRemainStateErrors(t *testing.T) {
 	if !errors.Is(commitErr, errInvalidFrame) {
 		t.Fatalf("CommitEnd with non-top frame = %v, want %v", commitErr, errInvalidFrame)
 	}
-	boundary, ok = errors.AsType[*Error](commitErr)
+	boundary, ok = errors.AsType[*boundaryError](commitErr)
 	if !ok || classOf(boundary) != failureMisuse {
 		t.Fatalf("CommitEnd error = %#v, want failureMisuse", commitErr)
 	}

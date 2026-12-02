@@ -3657,6 +3657,64 @@
             "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-subchargroup",
             "clause": "character class subtraction in XML Schema Part 2"
           }
+        },
+        {
+          "testName": "upper-endpoint",
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/upper-endpoint.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-subchargroup",
+            "clause": "character class subtraction in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "retained-word",
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/retained-word.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-subchargroup",
+            "clause": "character class subtraction in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "excluded-lower-endpoint",
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/excluded-lower-endpoint.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-subchargroup",
+            "clause": "character class subtraction in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "every-excluded",
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/every-excluded.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-subchargroup",
+            "clause": "character class subtraction in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "excluded-interior",
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/excluded-interior.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-subchargroup",
+            "clause": "character class subtraction in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "uppercase-outside-base",
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/uppercase-outside-base.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-subchargroup",
+            "clause": "character class subtraction in XML Schema Part 2"
+          }
         }
       ],
       "files": [
@@ -3682,6 +3740,30 @@
         },
         {
           "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/upper-endpoint.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/retained-word.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/excluded-lower-endpoint.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/every-excluded.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/excluded-interior.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-subtraction-ascii/uppercase-outside-base.xml",
           "role": "instance"
         }
       ]
@@ -40961,6 +41043,7 @@
       },
       "schema": {
         "expected": "invalid",
+        "errorCode": "schema.facet",
         "documents": [
           {
             "file": "corpus/project/datatypes/regex/conformance-invalid-unknown-block/schema.xsd",
@@ -48302,6 +48385,159 @@
         },
         {
           "file": "corpus/project/datatypes/regex/conformance-block-basic-latin/bracket-two.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-block-basic-latin-repeated",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-block-basic-latin-repeated",
+        "conditions": [
+          "regex-publication:f22",
+          "regex-publication:f23",
+          "regex-publication:[36]",
+          "regex-publication:block:0000..007F;Basic Latin",
+          "appendix-a-final-join:D41",
+          "appendix-a-final-join:P38"
+        ],
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#charprop",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-catEsc",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-complEsc"
+        ],
+        "description": "A repeated block escape decides every character of the whole value: Basic Latin members through its last code point U+007F match, and one character outside the block anywhere rejects the value."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "clause": "regular expression grammar, block escapes \\p{IsBlock} (Appendix F) in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "ascii-word",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/ascii-word.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        },
+        {
+          "testName": "space",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/space.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        },
+        {
+          "testName": "last-member",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/last-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        },
+        {
+          "testName": "first-nonmember",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/first-nonmember.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        },
+        {
+          "testName": "latin-1",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/latin-1.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        },
+        {
+          "testName": "greek",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/greek.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        },
+        {
+          "testName": "trailing-nonmember",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/trailing-nonmember.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        },
+        {
+          "testName": "empty",
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/empty.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#nt-IsBlock",
+            "clause": "the block escape in XML Schema Part 2 Appendix F"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/ascii-word.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/space.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/last-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/first-nonmember.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/latin-1.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/greek.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/trailing-nonmember.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-block-basic-latin-repeated/empty.xml",
           "role": "instance"
         }
       ]
@@ -65721,6 +65957,193 @@
       ]
     },
     {
+      "id": "project/datatypes/regex/conformance-shorthand-xml-name",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-shorthand-xml-name",
+        "conditions": [
+          "regex-publication:f25",
+          "regex-publication:f26",
+          "regex-publication:l04",
+          "regex-publication:[37]",
+          "regex-publication:shorthand:\\i",
+          "regex-publication:shorthand:\\c",
+          "appendix-a-final-join:D41",
+          "appendix-a-final-join:P38"
+        ],
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc"
+        ],
+        "description": "The name pattern \\i\\c* applies the initial-name class to the first character only and the name class to the rest, with the Fifth Edition name characters of I-020."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "clause": "regular expression grammar, multi-character escapes \\i and \\c (Appendix F) in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "qualified",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/qualified.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "combining-mark",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/combining-mark.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-020"
+            },
+            "libxml2": {
+              "record": "I-020"
+            },
+            "xerces": {
+              "record": "I-020"
+            }
+          }
+        },
+        {
+          "testName": "connector",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/connector.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-020"
+            },
+            "libxml2": {
+              "record": "I-020"
+            },
+            "xerces": {
+              "record": "I-020"
+            }
+          }
+        },
+        {
+          "testName": "single-start",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/single-start.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "name-chars-after-start",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/name-chars-after-start.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leading-period",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/leading-period.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leading-digit",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/leading-digit.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inner-space",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/inner-space.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "empty",
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/empty.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#multicharesc",
+            "clause": "MultiCharEsc production and equivalence table in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/qualified.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/combining-mark.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/connector.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/single-start.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/name-chars-after-start.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/leading-period.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/leading-digit.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/inner-space.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-shorthand-xml-name/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/datatypes/regex/conformance-shorthand-not-name-char",
       "expectedSource": "project",
       "source": {
@@ -81201,6 +81624,407 @@
         },
         {
           "file": "corpus/project/datatypes/enumeration/large-group-derivation-chain/leaf-in-base-only.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/enumeration/derivation-chain-decimal-respelled",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A decimal restriction chain whose narrower enumeration respells a base literal, and a restriction of it that declares no enumeration: an instance must equal, by value, a literal of the nearest enumeration of its chain.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "base-other-literal",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-other-literal.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "base-outside",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-outside.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-respelled-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-respelled-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inheriting-respelled-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-respelled-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "inheriting-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-other-literal.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/base-outside.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-respelled-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/leaf-in-base-only.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-respelled-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-respelled/inheriting-in-base-only.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/enumeration/derivation-chain-decimal-outside-base",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A decimal restriction whose enumeration literal is not in its base enumeration: the literal is not a valid restriction of the base.",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-decimal-outside-base/schema.xsd"
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-outside-base/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.facet",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "clause": "enumeration-valid-restriction in XML Schema Part 2"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-outside-base/schema.xsd",
+          "role": "principal"
+        }
+      ],
+      "instances": []
+    },
+    {
+      "id": "project/datatypes/enumeration/derivation-chain-decimal-list",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A restriction chain over a list of decimals whose narrower enumeration respells one base literal: an instance must equal, item by item and by value, a literal of the nearest enumeration.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-decimal-list/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "base-items-by-value",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/base-items-by-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        },
+        {
+          "testName": "leaf-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-respelled-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-respelled-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-longer-base-literal",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-longer-base-literal.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-repeated-item",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-repeated-item.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-037"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/base-items-by-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-respelled-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-in-base-only.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-longer-base-literal.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-decimal-list/leaf-repeated-item.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/enumeration/derivation-chain-string-anyuri-union",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#rf-enumeration",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#enumeration-valid-restriction",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid"
+        ],
+        "description": "A restriction chain over a union of a one-character string and anyURI: a literal belongs to the member that accepted it, so an instance the anyURI member accepts does not equal a string literal with the same characters.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+          "clause": "cvc-enumeration-valid in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "base-uri-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-uri-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "base-padded-uri-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-padded-uri-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-string-member",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-string-member.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-in-base-only",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-in-base-only.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "leaf-uri-with-string-literal-characters",
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-uri-with-string-literal-characters.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-enumeration-valid",
+            "clause": "cvc-enumeration-valid in XML Schema Part 2"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-037"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-uri-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/base-padded-uri-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-string-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-in-base-only.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/enumeration/derivation-chain-string-anyuri-union/leaf-uri-with-string-literal-characters.xml",
           "role": "instance"
         }
       ]

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -14,18 +14,18 @@ func TestValidateFacetSource(t *testing.T) {
 	t.Parallel()
 
 	stringType := facetSource{
-		Variety:   valuepkg.Atomic,
-		Primitive: valuepkg.PrimitiveString,
+		Variety:   value.Atomic,
+		Primitive: value.PrimitiveString,
 	}
 	booleanType := facetSource{
-		Variety:   valuepkg.Atomic,
-		Primitive: valuepkg.PrimitiveBoolean,
+		Variety:   value.Atomic,
+		Primitive: value.PrimitiveBoolean,
 	}
 
 	tests := []struct {
 		name        string
 		source      facetSource
-		want        valuepkg.FacetMask
+		want        value.FacetMask
 		wantMessage string
 	}{
 		{
@@ -36,12 +36,12 @@ func TestValidateFacetSource(t *testing.T) {
 		{
 			name:   "admits allowed facet",
 			source: facetSource{Local: "length", Variety: stringType.Variety, Primitive: stringType.Primitive},
-			want:   valuepkg.FacetLength,
+			want:   value.FacetLength,
 		},
 		{
 			name:   "admits another allowed facet",
 			source: facetSource{Local: "pattern", Variety: booleanType.Variety, Primitive: booleanType.Primitive},
-			want:   valuepkg.FacetPattern,
+			want:   value.FacetPattern,
 		},
 	}
 	for _, tt := range tests {
@@ -110,7 +110,7 @@ func TestAdmitFacetValueDecidesOnlyTypeIndependentValues(t *testing.T) {
 		{element: "maxLength", value: "4294967295", want: facetValue{size: 4294967295}},
 		{element: "maxLength", value: "4294967296", wantCode: xsderrors.CodeSchemaLimit},
 		{element: "minLength", value: "-1", wantCode: xsderrors.CodeSchemaFacet},
-		{element: "whiteSpace", value: " replace ", want: facetValue{whitespace: valuepkg.WhitespaceReplace}},
+		{element: "whiteSpace", value: " replace ", want: facetValue{whitespace: value.WhitespaceReplace}},
 		{element: "whiteSpace", value: "trim", wantCode: xsderrors.CodeSchemaFacet},
 		{element: "minInclusive", value: "not a number", want: facetValue{}},
 		{element: "enumeration", value: "", want: facetValue{}},
@@ -123,7 +123,7 @@ func TestAdmitFacetValueDecidesOnlyTypeIndependentValues(t *testing.T) {
 
 			got, err := admitFacetValue(tt.element, tt.value, testSchemaPatterns(defaultPatternLimits))
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				return
 			}
 			if err != nil || got != tt.want {
@@ -139,13 +139,13 @@ func TestParseWhitespaceFacetValue(t *testing.T) {
 	tests := []struct {
 		name        string
 		value       string
-		want        valuepkg.WhitespaceMode
+		want        value.WhitespaceMode
 		wantMessage string
 	}{
-		{name: "preserve", value: "preserve", want: valuepkg.WhitespacePreserve},
-		{name: "replace", value: "replace", want: valuepkg.WhitespaceReplace},
-		{name: "collapse", value: "collapse", want: valuepkg.WhitespaceCollapse},
-		{name: "collapsed lexical", value: " \tcollapse\n", want: valuepkg.WhitespaceCollapse},
+		{name: "preserve", value: "preserve", want: value.WhitespacePreserve},
+		{name: "replace", value: "replace", want: value.WhitespaceReplace},
+		{name: "collapse", value: "collapse", want: value.WhitespaceCollapse},
+		{name: "collapsed lexical", value: " \tcollapse\n", want: value.WhitespaceCollapse},
 		{name: "invalid lexical", value: "trim", wantMessage: "invalid whiteSpace facet \"trim\""},
 	}
 	for _, tt := range tests {
@@ -173,8 +173,8 @@ func expectSchemaFacetMessage(t *testing.T, err error, message string) {
 	if !ok {
 		t.Fatalf("error = %T %[1]v, want xsderrors.Error", err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaFacet || diag.Message() != message {
-		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaFacet, message)
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaFacet || diag.Message() != message {
+		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaFacet, message)
 	}
 }
 
@@ -249,6 +249,6 @@ func TestFacetFixedIsAdmittedInEitherAttributeOrder(t *testing.T) {
 	}
 }
 
-func testAttr(local, value string) schemaAttribute {
-	return schemaAttribute{Name: xml.Name{Local: local}, Value: value}
+func testAttr(local, lexical string) schemaAttribute {
+	return schemaAttribute{Name: xml.Name{Local: local}, Value: lexical}
 }

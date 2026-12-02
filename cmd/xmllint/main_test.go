@@ -71,8 +71,13 @@ func TestRunHelpWritesUsageToStdout(t *testing.T) {
 	if code := runWithOpen([]string{"--help"}, &stdout, &stderr, nil); code != 0 {
 		t.Fatalf("runWithOpen() code = %d", code)
 	}
-	if stdout.String() != usage {
-		t.Fatalf("stdout = %q, want %q", stdout.String(), usage)
+	if !strings.HasPrefix(stdout.String(), "Usage: xmllint --schema PATH [options] XML\n") {
+		t.Fatalf("stdout = %q, want the usage line first", stdout.String())
+	}
+	for _, name := range []string{"-schema", "-max-errors", "-max-identity-entries", "-max-instance-bytes"} {
+		if !strings.Contains(stdout.String(), "\n  "+name+" ") {
+			t.Fatalf("stdout = %q, want a description of %s", stdout.String(), name)
+		}
 	}
 	if stderr.Len() != 0 {
 		t.Fatalf("stderr = %q, want silence", stderr.String())
@@ -191,22 +196,6 @@ func TestRunIgnoresReaderReturnedWithOpenError(t *testing.T) {
 	}
 	if reader.closes != 0 || reader.reads != 0 {
 		t.Fatalf("reader reads/closes = %d/%d, want 0/0", reader.reads, reader.closes)
-	}
-}
-
-func TestRunRejectsNilDocumentReaderWithoutError(t *testing.T) {
-	dir := t.TempDir()
-	schema := writeXMLLintTestFile(t, dir, "schema.xsd", xmllintTestSchema)
-
-	var stderr bytes.Buffer
-	code := runWithOpen([]string{"--schema", schema, "doc.xml"}, io.Discard, &stderr, func(string) (io.ReadCloser, error) {
-		return nil, nil //nolint:nilnil // The opener contract rejects a nil reader without an error.
-	})
-	if code != 3 {
-		t.Fatalf("runWithOpen() code = %d, stderr = %q", code, stderr.String())
-	}
-	if !strings.Contains(stderr.String(), "could not be validated") || !strings.Contains(stderr.String(), "document opener returned nil reader") {
-		t.Fatalf("runWithOpen() stderr = %q", stderr.String())
 	}
 }
 

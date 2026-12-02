@@ -4,7 +4,7 @@ import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/uriref"
-	valuepkg "github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -55,10 +55,10 @@ type optionalURI struct {
 
 // parseBooleanValue parses the value of the XML Schema boolean attribute
 // name.
-func parseBooleanValue(name, value string) (bool, error) {
-	parsed, err := valuepkg.ParseBooleanValue(lex.TrimXMLWhitespaceString(value))
+func parseBooleanValue(name, lexical string) (bool, error) {
+	parsed, err := value.ParseBooleanValue(lex.TrimXMLWhitespaceString(lexical))
 	if err != nil {
-		return false, xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, "invalid boolean attribute "+diagnostictext.Quote(name), nil)
+		return false, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid boolean attribute "+diagnostictext.Quote(name), nil)
 	}
 	return parsed, nil
 }
@@ -79,19 +79,19 @@ const (
 
 // parseFormDefault parses the elementFormDefault or attributeFormDefault
 // attribute named name and reports whether it is qualified.
-func parseFormDefault(name, value string) (bool, error) {
-	return parseForm(value, "invalid "+diagnostictext.Quote(name)+" value ")
+func parseFormDefault(name, lexical string) (bool, error) {
+	return parseForm(lexical, "invalid "+diagnostictext.Quote(name)+" value ")
 }
 
 // parseForm reports whether a form value is qualified. invalidPrefix starts
 // the diagnostic of a value that is neither form.
-func parseForm(value, invalidPrefix string) (bool, error) {
-	switch value {
+func parseForm(lexical, invalidPrefix string) (bool, error) {
+	switch lexical {
 	case vocab.XSDValueQualified:
 		return true, nil
 	case vocab.XSDValueUnqualified:
 		return false, nil
 	default:
-		return false, xsderrors.SchemaCompile(xsderrors.CodeSchemaInvalidAttribute, invalidPrefix+diagnostictext.Quote(value), nil)
+		return false, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, invalidPrefix+diagnostictext.Quote(lexical), nil)
 	}
 }

@@ -10,8 +10,8 @@ import (
 // simpleType is compiler-owned schema declaration metadata. It holds no
 // value structure: value.Builder owns the base, list item, union members,
 // variety, primitive, builtin kind and whitespace of every simple type, and
-// compiler reads of a completed type go through Builder.TypeView and
-// Builder.UnionHasFacets. Only the type being compiled is read from its
+// compiler reads of a completed type go through Builder.TypeView,
+// Builder.ConstructorUses and Builder.UnionHasFacets. Only the type being compiled is read from its
 // simpleTypeDraft.
 type simpleType struct {
 	Name    QName
@@ -21,6 +21,12 @@ type simpleType struct {
 
 	// Union admission derives this from completed members; restrictions preserve it.
 	unionContainsList bool
+
+	// dependencyDepth is the number of components on the longest dependency
+	// chain that starts at a named type, the type included. compileSimpleByQName
+	// sets it; see componentScope. An anonymous type is compiled once, where
+	// it is declared, and has none.
+	dependencyDepth uint16
 }
 
 // simpleTypeDraft is a simple type under construction: its declaration and
@@ -28,11 +34,13 @@ type simpleType struct {
 // A draft lives only between compiling a simple type and completing it; the
 // build stores the declaration alone.
 type simpleTypeDraft struct {
+	spec value.TypeSpec
+	decl simpleType
 	// restricted is the value structure of the base a restriction draft
-	// restricts; it is zero for a list or union definition.
-	restricted value.TypeView
-	spec       value.TypeSpec
-	decl       simpleType
+	// restricts, and restrictedUnionMembers the member count of that base
+	// when it is a union; both are zero for a list or union definition.
+	restricted             value.TypeView
+	restrictedUnionMembers int
 }
 
 // simpleTypeByID returns the declaration at id when it is within types.
@@ -43,8 +51,8 @@ func simpleTypeByID(types []simpleType, id SimpleTypeID) (*simpleType, bool) {
 	return &types[id], true
 }
 
-// missingSimpleTypeLocalName returns the local name used for unavailable types.
-func missingSimpleTypeLocalName() string { return "missing" }
+// missingSimpleTypeLocalName is the local name of the unavailable-type sentinel.
+const missingSimpleTypeLocalName = "missing"
 
 // missingSimpleType creates the unavailable-type sentinel. Missing keeps it
 // unavailable to every caller; its value record is a collapsed xs:string

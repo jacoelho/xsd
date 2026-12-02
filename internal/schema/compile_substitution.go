@@ -2,6 +2,7 @@ package schema
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -25,7 +26,7 @@ func (c *compiler) compileSubstitutions() error {
 	if err := compilation.finalizeElementConstraints(); err != nil {
 		return err
 	}
-	table, err := c.rt.buildSubstitutionTable(compilation.elements, c.limits.MaxSubstitutionClosureEntries)
+	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.rt.GlobalElements, c.limits.MaxSubstitutionClosureEntries, c.rt.spendTypeDerivationWork)
 	if err != nil {
 		return c.substitutionTableError(err, compilation.elements)
 	}
@@ -44,7 +45,7 @@ type substitutionCompilation struct {
 }
 
 func newSubstitutionCompilation(c *compiler) substitutionCompilation {
-	elements := c.elementCopies()
+	elements := slices.Clone(c.rt.Elements)
 	return substitutionCompilation{
 		compiler: c, elements: elements,
 		members:  make([][]ElementID, len(elements)),
@@ -129,7 +130,7 @@ func (s *substitutionCompilation) cycleError(member ElementID) error {
 		return err
 	}
 	name := s.elements[cycle].Name
-	return s.compiler.atGlobalElement(name, xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
+	return s.compiler.atGlobalElement(name, xsderrors.Schema(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
 }
 
 // atGlobalElement locates diagnostic at the declaration of the global element
@@ -170,7 +171,7 @@ func (s *substitutionCompilation) finalizeElementConstraint(pending pendingEleme
 
 func (c *compiler) substitutionTableError(err error, elements []elementDecl) error {
 	if limitErr, ok := errors.AsType[substitutionClosureLimitError](err); ok {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds MaxSubstitutionClosureEntries ("+strconv.Itoa(limitErr.Limit)+")", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds MaxSubstitutionClosureEntries ("+strconv.Itoa(limitErr.Limit)+")", nil)
 	}
 	if membership, ok := errors.AsType[substitutionMembershipError](err); ok &&
 		validElementID(membership.Member, len(elements)) && validElementID(membership.Head, len(elements)) {
@@ -231,11 +232,11 @@ func (c *compiler) typeQNameKnown(q QName) bool {
 }
 
 func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
-	return c.rt.namespaceURI(q.Namespace) != vocab.XSDNamespaceURI
+	return c.rt.Names.Namespace(q.namespace) != vocab.XSDNamespaceURI
 }
 
 func (c *compiler) simpleTypeQNameKnown(q QName) bool {
-	if c.rt.GlobalTypes[q].IsSimple() {
+	if c.rt.GlobalTypes[q].isSimple() {
 		return true
 	}
 	_, ok := c.simpleComponents[q]

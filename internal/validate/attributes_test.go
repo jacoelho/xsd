@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -75,16 +75,16 @@ func TestMatchAttributeWildcard(t *testing.T) {
   <xs:element name="skip"><xs:complexType><xs:anyAttribute processContents="skip"/></xs:complexType></xs:element>
   <xs:element name="local"><xs:complexType><xs:anyAttribute namespace="##local" processContents="strict"/></xs:complexType></xs:element>
 </xs:schema>`)
-	wildcard := func(local string) xsdSchema.WildcardID {
+	wildcard := func(local string) schema.WildcardID {
 		id, ok := rt.GlobalElement(resolveKnownNameForTest(t, rt, "urn:test", local))
 		if !ok {
 			t.Fatalf("missing element %s", local)
 		}
-		declaration, ok := rt.Element(id)
-		if !ok {
+		var start schema.TypeStart
+		if _, ok := rt.ElementStart(id, &start); !ok {
 			t.Fatalf("missing declaration %s", local)
 		}
-		uses, has, valid := rt.AttributeUseSetForType(declaration.Type)
+		uses, has, valid := rt.AttributeUseSetForType(start.Type)
 		if !has || !valid {
 			t.Fatalf("attribute uses for %s = has %v, valid %v", local, has, valid)
 		}
@@ -101,19 +101,19 @@ func TestMatchAttributeWildcard(t *testing.T) {
 	missingName := resolveKnownNameForTest(t, rt, "urn:test", "strict")
 	tests := []struct {
 		name     string
-		wildcard xsdSchema.WildcardID
-		rn       xsdSchema.RuntimeName
+		wildcard schema.WildcardID
+		rn       schema.RuntimeName
 		want     attributeWildcardMatch
 		valid    bool
 	}{
 		{
 			name:     "no wildcard",
-			wildcard: xsdSchema.NoWildcard,
+			wildcard: schema.NoWildcard,
 			valid:    true,
 		},
 		{
 			name:     "invalid wildcard",
-			wildcard: xsdSchema.WildcardID(999),
+			wildcard: schema.WildcardID(999),
 		},
 		{
 			name:     "namespace not allowed",
@@ -174,12 +174,12 @@ func TestRelativeNamespaceAttributeIsNotReservedOrDropped(t *testing.T) {
 
 	// A strict wildcard over the "xmlns" namespace makes a dropped attribute
 	// observable: keeping p:value requires a global declaration it lacks.
-	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root">
     <xs:complexType><xs:anyAttribute namespace="xmlns" processContents="strict"/></xs:complexType>
   </xs:element>
 </xs:schema>`
-	rt := compileRuntimeForTest(t, schema)
+	rt := compileRuntimeForTest(t, xsdText)
 	integrationSession, err := newSessionForTest(rt, Options{})
 	if err != nil {
 		t.Fatal(err)

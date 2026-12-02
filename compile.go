@@ -1,7 +1,7 @@
 package xsd
 
 import (
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/validate"
 )
 
@@ -22,7 +22,7 @@ type CompileOptions struct {
 	// MaxSchemaAttributes caps attributes on one schema XML element. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaAttributes int
-	// MaxSchemaTokenBytes caps the bytes held for one schema token and the text accumulated in one element. Zero uses the default.
+	// MaxSchemaTokenBytes caps the bytes held for one schema token. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaTokenBytes int64
 	// MaxSchemaSourceBytes caps bytes read from each schema source. Zero uses the default.
@@ -85,7 +85,7 @@ func Compile(sources ...SchemaSource) (*Engine, error) {
 
 // CompileWithOptions compiles schema sources with explicit resource limits.
 func CompileWithOptions(opts CompileOptions, sources ...SchemaSource) (*Engine, error) {
-	rt, err := xsdSchema.CompileMappedSources(xsdSchema.Options(opts), sources, internalSchemaSource)
+	rt, err := schema.Compile(schema.Options(opts), internalSchemaSources(sources))
 	if err != nil {
 		return nil, err
 	}

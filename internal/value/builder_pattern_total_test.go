@@ -9,11 +9,10 @@ import (
 	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
-// These are guards: Validate and Complete were already charged. The
-// compile-time proof that no uncharged path exists is the absence of any
-// Builder method that evaluates without the aggregate account.
-
-const patternTotalUnit = 2_000 // 1,000 ASCII runes against [a-z]+
+// patternTotalUnit is the documented cost of matching 1,000 ASCII characters
+// against a one-class repeat such as [a-z]+: 1,000 bytes plus 1,000
+// characters.
+const patternTotalUnit = 2_000
 
 func patternItemType(t *testing.T, builder *value.Builder) value.TypeID {
 	t.Helper()
@@ -25,9 +24,9 @@ func patternItemType(t *testing.T, builder *value.Builder) value.TypeID {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Complete(id, value.TypeSpec{
+	if err := value.CompleteText(builder, id, value.TypeText{
 		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-		Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}, Patterns: [][]*value.Pattern{{pattern}}},
+		Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}, Patterns: [][]*value.Pattern{{pattern}}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -40,47 +39,65 @@ func TestBuilderValidateChargesAggregatePatternAccount(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: patternTotalUnit})
 	id := patternItemType(t, builder)
 	input := strings.Repeat("a", 1_000)
-	if _, err := builder.Validate(id, input, value.Resolver{}, 0, nil); err != nil {
+	if _, err := builder.Validate(id, input, value.Resolver{}, 0); err != nil {
 		t.Fatalf("first Validate() error = %v", err)
 	}
-	_, err := builder.Validate(id, input, value.Resolver{}, 0, nil)
+	_, err := builder.Validate(id, input, value.Resolver{}, 0)
 	if !errors.Is(err, value.ErrPatternTotalLimit) || errors.Is(err, value.ErrPatternLimit) {
 		t.Fatalf("second Validate() error = %v, want ErrPatternTotalLimit and not ErrPatternLimit", err)
 	}
 }
 
-func TestBuilderCompleteChargesAggregatePatternAccount(t *testing.T) {
+func TestBuilderAdmitEnumerationChargesAggregatePatternAccount(t *testing.T) {
 	t.Parallel()
 
-	complete := func(total uint64) error {
+	admit := func(total uint64) error {
 		builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: total})
 		item := patternItemType(t, builder)
 		list, err := builder.Reserve()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if listErr := builder.Complete(list, value.TypeSpec{
-			Base: value.NoType, ListItem: item,
-		}); listErr != nil {
+		if listErr := builder.Complete(list, value.TypeSpec{Base: value.NoType, ListItem: item}); listErr != nil {
 			t.Fatal(listErr)
 		}
-		derived, err := builder.Reserve()
-		if err != nil {
-			t.Fatal(err)
+		_, err = builder.AdmitEnumeration(list, strings.Repeat("a", 1_000), value.Resolver{})
+		return err
+	}
+	if err := admit(patternTotalUnit); err != nil {
+		t.Fatalf("AdmitEnumeration() at the cost of one evaluation: %v", err)
+	}
+	if err := admit(patternTotalUnit - 1); !errors.Is(err, value.ErrPatternTotalLimit) {
+		t.Fatalf("AdmitEnumeration() at cost-1 error = %v, want ErrPatternTotalLimit", err)
+	}
+}
+
+func TestBuilderAdmitBoundChargesAggregatePatternAccount(t *testing.T) {
+	t.Parallel()
+
+	pattern, err := xsdregex.Compile("[0-9]+")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admit := func(total uint64) error {
+		builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: total})
+		base, reserveErr := builder.Reserve()
+		if reserveErr != nil {
+			t.Fatal(reserveErr)
 		}
-		return builder.Complete(derived, value.TypeSpec{
-			Base: list, ListItem: value.NoType,
-			Facets: value.FacetSpec{
-				Enumeration: []value.LiteralSpec{{Lexical: strings.Repeat("a", 1_000), Type: list}},
-			},
-		})
+		if completeErr := builder.Complete(base, value.TypeSpec{
+			Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+			Facets: value.FacetSpec{Patterns: [][]*value.Pattern{{pattern}}},
+		}); completeErr != nil {
+			t.Fatal(completeErr)
+		}
+		_, admitErr := builder.AdmitBound(base, value.FacetMinInclusive, strings.Repeat("1", 1_000))
+		return admitErr
 	}
-	// The item type's own Complete does no pattern work, so the measured
-	// single-evaluation cost of the literal is the unit.
-	if err := complete(patternTotalUnit); err != nil {
-		t.Fatalf("Complete() at measured cost: %v", err)
+	if err := admit(patternTotalUnit); err != nil {
+		t.Fatalf("AdmitBound() at the cost of one evaluation: %v", err)
 	}
-	if err := complete(patternTotalUnit - 1); !errors.Is(err, value.ErrPatternTotalLimit) {
-		t.Fatalf("Complete() at cost-1 error = %v, want ErrPatternTotalLimit", err)
+	if err := admit(patternTotalUnit - 1); !errors.Is(err, value.ErrPatternTotalLimit) {
+		t.Fatalf("AdmitBound() at cost-1 error = %v, want ErrPatternTotalLimit", err)
 	}
 }

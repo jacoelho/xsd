@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/xml"
 	"errors"
-	"maps"
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
@@ -71,16 +70,15 @@ type schemaSetLoader struct {
 }
 
 type loadedSchemaDocument struct {
-	doc *schemaDocument
-	// fileName is the name of the File source whose bytes were read and
-	// equal content; empty until one is read. A File edge with this name
-	// is not reread. Names are compared, not keys: a different spelling of
-	// the same key is reread and compared (conservative).
-	fileName     string
+	doc          *schemaDocument
 	sources      []source.Source
 	content      schemaContent
 	index        int
 	explicitRoot bool
+	// fileRead reports that a File source's bytes were read and equal
+	// content. source.File names a source by its key, so a later File edge to
+	// this document opens the same file and is not reread.
+	fileRead bool
 }
 
 // schemaContent identifies raw source bytes without retaining the source stream.
@@ -100,7 +98,7 @@ type schemaReferenceRequest struct {
 // locate places a failure of the reference at its element in the referring
 // document.
 func (r schemaReferenceRequest) locate(err error) error {
-	return withSchemaNodeLocation(r.referrer.Name(), r.ref.sourceNode(), err)
+	return withSchemaNodeLocation(r.referrer.Name(), r.ref.node, err)
 }
 
 // schemaSourceRequest asks the loader to read one source: an explicit one, or
@@ -131,30 +129,21 @@ const (
 )
 
 type schemaReference struct {
-	doc          *schemaDocument
+	node         *schemaNode
 	target       string
 	namespace    string
 	rootBase     uriref.Reference
 	localBase    uriref.Reference
 	location     uriref.Reference
-	nodeID       schemaNodeID
 	kind         schemaReferenceKind
 	hasLocation  bool
 	hasRootBase  bool
 	hasLocalBase bool
 }
 
-func (r *schemaReference) sourceNode() *schemaNode {
-	if r == nil || r.doc == nil {
-		return nil
-	}
-	return r.doc.node(r.nodeID)
-}
-
 type resolvedSchemaReference struct {
-	location string
-	target   int
-	kind     schemaReferenceKind
+	target int
+	kind   schemaReferenceKind
 }
 
 type resolvedSchemaReferenceSpan struct {
@@ -202,11 +191,11 @@ func newSchemaTargetContexts(documents []schemaSetDocument, limit, nodeLimit int
 
 func (c *schemaTargetContexts) checkAddLimits(sourceIndex int) error {
 	if len(c.queue) >= c.limit {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema target contexts exceed MaxSchemaTargetContexts", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema target contexts exceed MaxSchemaTargetContexts", nil)
 	}
 	nodes := c.nodeCounts[sourceIndex]
 	if nodes > c.nodeLimit-c.nodes {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema context nodes exceed MaxSchemaInstantiatedNodes", nil)
+		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema context nodes exceed MaxSchemaInstantiatedNodes", nil)
 	}
 	return nil
 }
@@ -262,9 +251,6 @@ func loadSchemaGraphOwned(
 	dependencyWork *workBudget,
 	patterns *schemaPatterns,
 ) (loadedSchemaGraph, error) {
-	if dependencyWork == nil {
-		return loadedSchemaGraph{}, xsderrors.InternalInvariant("schema dependency work budget is nil", nil)
-	}
 	l := schemaSetLoader{
 		limits:         limits,
 		byKey:          make(map[string]loadedSchemaDocument),
@@ -340,10 +326,7 @@ func (l *schemaSetLoader) loadOwned(ordered []source.Source) error {
 
 func sortSchemaSources(ordered []source.Source) {
 	slices.SortFunc(ordered, func(a, b source.Source) int {
-		if nameOrder := cmp.Compare(a.Name(), b.Name()); nameOrder != 0 {
-			return nameOrder
-		}
-		return cmp.Compare(source.Key(a.Name()), source.Key(b.Name()))
+		return cmp.Compare(a.Name(), b.Name())
 	})
 }
 
@@ -359,8 +342,7 @@ func (l *schemaSetLoader) follow(request schemaReferenceRequest, queue *[]schema
 // keys are distinct documents even when their bytes are identical (Structures
 // 1.1 §4.2.3), so their global components conflict under sch-props-correct.2.
 func (l *schemaSetLoader) appendDocuments() {
-	for _, sourceKey := range slices.Sorted(maps.Keys(l.byKey)) {
-		loaded := l.byKey[sourceKey]
+	for _, loaded := range l.byKey {
 		l.documents = append(l.documents, schemaSetDocument{
 			doc:          loaded.doc,
 			viewKey:      loaded.doc.key,
@@ -372,11 +354,7 @@ func (l *schemaSetLoader) appendDocuments() {
 
 func (l *schemaSetLoader) read(request schemaSourceRequest, queue *[]schemaReferenceRequest) error {
 	src := request.source
-	name := src.Name()
-	if name == "" {
-		return xsderrors.SchemaCompile(xsderrors.CodeSchemaRead, "schema source name is required", nil)
-	}
-	key := source.Key(name)
+	key := source.Key(src.Name())
 	if loaded, ok := l.byKey[key]; ok {
 		return l.readLoaded(request, key, loaded, queue)
 	}
@@ -400,7 +378,7 @@ func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string
 	if input != nil && len(l.byKey) >= l.limits.MaxSchemaSources {
 		// Not-found is known only after the open, so an unavailable target is
 		// never counted. The over-limit document is closed unread.
-		limitErr := request.locate(xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil))
+		limitErr := request.locate(xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil))
 		if closeErr := input.Discard(); closeErr != nil {
 			limitErr = errors.Join(limitErr, closeErr)
 		}
@@ -428,12 +406,12 @@ func (l *schemaSetLoader) parseNewSource(request schemaSourceRequest, key string
 // source's own open, read and close failures are joined to either.
 func (l *schemaSetLoader) admitSourceResult(request schemaSourceRequest, result source.ReadResult, readLimit, remaining int64) (bool, error) {
 	if result.Bytes > remaining || result.LimitExceeded && readLimit == remaining {
-		limitErr := request.locate(xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema sources exceed MaxSchemaTotalBytes", nil))
+		limitErr := request.locate(xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema sources exceed MaxSchemaTotalBytes", nil))
 		return false, withAcquireCause(limitErr, result.Err)
 	}
 	l.totalBytes += result.Bytes
 	if result.LimitExceeded {
-		limitErr := request.locate(xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema source "+diagnostictext.Quote(request.source.Name())+" exceeds MaxSchemaSourceBytes", nil))
+		limitErr := request.locate(xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source "+diagnostictext.Quote(request.source.Name())+" exceeds MaxSchemaSourceBytes", nil))
 		return false, withAcquireCause(limitErr, result.Err)
 	}
 	return classifySchemaAcquireResult(request, result)
@@ -456,7 +434,7 @@ func classifySchemaAcquireResult(request schemaSourceRequest, result source.Read
 	if !request.explicit() && result.OpenNotFound {
 		return true, nil
 	}
-	return false, request.locate(xsderrors.SchemaParse(xsderrors.CodeSchemaRead, "read schema "+diagnostictext.Quote(request.source.Name()), result.Err))
+	return false, request.locate(xsderrors.Schema(xsderrors.CodeSchemaRead, "read schema "+diagnostictext.Quote(request.source.Name()), result.Err))
 }
 
 func (l *schemaSetLoader) registerDocument(request schemaSourceRequest, key string, doc *schemaDocument, content schemaContent, queue *[]schemaReferenceRequest) error {
@@ -470,16 +448,12 @@ func (l *schemaSetLoader) registerDocument(request schemaSourceRequest, key stri
 	if err := l.bindPendingReferences(key); err != nil {
 		return err
 	}
-	fileName := ""
-	if src.ContentFixedByName() {
-		fileName = src.Name()
-	}
 	l.byKey[key] = loadedSchemaDocument{
 		doc:          doc,
 		sources:      []source.Source{src},
 		content:      content,
 		explicitRoot: request.explicit(),
-		fileName:     fileName,
+		fileRead:     src.ContentFixedByName(),
 	}
 	return l.enqueueReferences(src, doc, queue)
 }
@@ -496,8 +470,8 @@ func (l *schemaSetLoader) readLoaded(
 	if err != nil {
 		return err
 	}
-	if compared && loaded.fileName == "" && src.ContentFixedByName() {
-		loaded.fileName = src.Name()
+	if compared && src.ContentFixedByName() {
+		loaded.fileRead = true
 		l.byKey[key] = loaded
 	}
 	if sameSource {
@@ -531,7 +505,7 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 	// A File source already read for this document opens the same file
 	// again; rereading could only observe an on-disk change, which the
 	// first read is not protected against either.
-	if src.ContentFixedByName() && loaded.fileName != "" && src.Name() == loaded.fileName {
+	if src.ContentFixedByName() && loaded.fileRead {
 		return false, nil
 	}
 	remaining := l.limits.MaxSchemaTotalBytes - l.totalBytes
@@ -556,14 +530,14 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 }
 
 func sourceIdentityError(request schemaSourceRequest, key string) error {
-	return request.locate(xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "schema source identity resolves to different document content: "+diagnostictext.Quote(key), nil))
+	return request.locate(xsderrors.Schema(xsderrors.CodeSchemaReference, "schema source identity resolves to different document content: "+diagnostictext.Quote(key), nil))
 }
 
 func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocument, queue *[]schemaReferenceRequest) error {
 	refs := doc.references
 	referenceCount := len(refs)
 	if referenceCount > l.limits.MaxSchemaReferences-l.references {
-		return withSchemaCompileLocation(doc.root, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema references exceed MaxSchemaReferences", nil))
+		return withSchemaCompileLocation(doc.root, xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema references exceed MaxSchemaReferences", nil))
 	}
 	l.references += referenceCount
 	for i := range refs {
@@ -571,7 +545,7 @@ func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocume
 		if !ref.hasLocation {
 			continue
 		}
-		base, err := schemaReferenceBase(src.Name(), ref)
+		base, err := schemaReferenceBase(src, ref)
 		if err != nil {
 			return err
 		}
@@ -594,20 +568,22 @@ func (l *schemaSetLoader) resolveReference(request schemaReferenceRequest) (sour
 		return source.Source{}, false, l.bindUnopenedReference(request, target)
 	}
 	if request.ref.target != "" && request.ref.target != target {
-		return source.Source{}, false, schemaReferenceIdentityError(request)
+		return source.Source{}, false, request.locate(schemaReferenceIdentityConflict())
 	}
 	request.ref.target = target
 	return next, true, nil
 }
 
-// schemaResolutionError reports a failed reference resolution as a read
-// failure of the referencing document. An internal invariant is a defect of
-// this module, not of the read, so it is returned as it is.
+// schemaResolutionError reports a failure of the custom resolver as a read
+// failure of the referencing document, whatever the resolver's error holds.
+// Any other failure of resolution is this module's own diagnostic and is
+// returned as it is.
 func schemaResolutionError(request schemaReferenceRequest, err error) error {
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic.Code() == xsderrors.CodeInternalInvariant {
+	failure := source.ResolverFailure(err)
+	if failure == nil {
 		return err
 	}
-	return request.locate(xsderrors.SchemaParse(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), err))
+	return request.locate(xsderrors.Schema(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), failure))
 }
 
 // bindUnopenedReference handles a resolver answer that names an identity but
@@ -620,7 +596,7 @@ func (l *schemaSetLoader) bindUnopenedReference(request schemaReferenceRequest, 
 	}
 	if loaded, ok := l.byKey[target]; ok && loaded.doc != nil {
 		if request.ref.target != "" {
-			return schemaReferenceIdentityError(request)
+			return request.locate(schemaReferenceIdentityConflict())
 		}
 		request.ref.target = target
 		return nil
@@ -629,8 +605,8 @@ func (l *schemaSetLoader) bindUnopenedReference(request schemaReferenceRequest, 
 	return nil
 }
 
-func schemaReferenceIdentityError(request schemaReferenceRequest) error {
-	return request.locate(xsderrors.SchemaCompile(xsderrors.CodeSchemaReference, "schema reference resolves to different document identities across resolver contexts", nil))
+func schemaReferenceIdentityConflict() error {
+	return xsderrors.Schema(xsderrors.CodeSchemaReference, "schema reference resolves to different document identities across resolver contexts", nil)
 }
 
 func (l *schemaSetLoader) deferReferenceBinding(target string, ref *schemaReference) {
@@ -644,7 +620,7 @@ func (l *schemaSetLoader) bindPendingReferences(target string) error {
 	pending := l.pendingReferences[target]
 	for _, ref := range pending {
 		if ref.target != "" && ref.target != target {
-			return schemaCompileAt(ref.sourceNode(), xsderrors.CodeSchemaReference, "schema reference resolves to different document identities across resolver contexts")
+			return withSchemaCompileLocation(ref.node, schemaReferenceIdentityConflict())
 		}
 	}
 	for _, ref := range pending {
@@ -698,7 +674,7 @@ func (c schemaDocumentReferenceContext) reference(child *schemaNode) (schemaRefe
 		return schemaReference{}, false, withSchemaCompileLocation(child, xsderrors.InternalInvariant("include start tag admitted no schemaLocation", nil))
 	}
 	return schemaReference{
-		doc: child.doc, nodeID: child.id, kind: kind, namespace: admitted.Namespace,
+		node: child, kind: kind, namespace: admitted.Namespace,
 		location: admitted.SchemaLocation.Reference, hasLocation: admitted.SchemaLocation.Present,
 		rootBase: c.rootBase, hasRootBase: c.hasRootBase,
 		localBase: admitted.XMLBase.Reference, hasLocalBase: admitted.XMLBase.Present,
@@ -730,19 +706,19 @@ func schemaDocumentImports(refs []schemaReference) map[string]bool {
 	return imports
 }
 
-func schemaReferenceBase(name string, ref *schemaReference) (source.ReferenceBase, error) {
-	base := source.NewReferenceBase(name)
+func schemaReferenceBase(referrer source.Source, ref *schemaReference) (source.ReferenceBase, error) {
+	base := referrer.ReferenceBase()
 	if ref.hasRootBase {
 		resolved, err := base.WithXMLBase(ref.rootBase)
 		if err != nil {
-			return source.ReferenceBase{}, withSchemaNodeLocation(name, ref.doc.root, err)
+			return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), ref.node.doc.root, err)
 		}
 		base = resolved
 	}
 	if ref.hasLocalBase {
 		resolved, err := base.WithXMLBase(ref.localBase)
 		if err != nil {
-			return source.ReferenceBase{}, withSchemaNodeLocation(name, ref.sourceNode(), err)
+			return source.ReferenceBase{}, withSchemaNodeLocation(referrer.Name(), ref.node, err)
 		}
 		base = resolved
 	}
@@ -750,11 +726,7 @@ func schemaReferenceBase(name string, ref *schemaReference) (source.ReferenceBas
 }
 
 func withSchemaNodeLocation(path string, node *schemaNode, err error) error {
-	line, column := 0, 0
-	if node != nil {
-		line, column = node.line, node.column
-	}
-	return xsderrors.WithLocation(path, line, column, err)
+	return xsderrors.WithLocation(path, node.line, node.column, err)
 }
 
 // validateReferenceTargets is the authoritative src-import and src-include
@@ -804,9 +776,9 @@ func validateImportNamespace(effectiveTarget string, ref *schemaReference) error
 	}
 	switch {
 	case ref.namespace == "" && effectiveTarget == "":
-		return schemaCompileAt(ref.sourceNode(), xsderrors.CodeSchemaReference, "import without namespace requires enclosing schema targetNamespace")
+		return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "import without namespace requires enclosing schema targetNamespace")
 	case ref.namespace == effectiveTarget:
-		return schemaCompileAt(ref.sourceNode(), xsderrors.CodeSchemaReference, "import namespace cannot match enclosing schema targetNamespace")
+		return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "import namespace cannot match enclosing schema targetNamespace")
 	default:
 		return nil
 	}
@@ -819,11 +791,11 @@ func validateReferenceTarget(effectiveTarget string, ref *schemaReference, targe
 	switch ref.kind {
 	case schemaReferenceInclude:
 		if referencedTarget != "" && referencedTarget != effectiveTarget {
-			return schemaCompileAt(ref.sourceNode(), xsderrors.CodeSchemaReference, "included schema targetNamespace does not match including schema")
+			return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "included schema targetNamespace does not match including schema")
 		}
 	case schemaReferenceImport:
 		if referencedTarget != ref.namespace {
-			return schemaCompileAt(ref.sourceNode(), xsderrors.CodeSchemaReference, "import namespace does not match imported schema targetNamespace")
+			return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "import namespace does not match imported schema targetNamespace")
 		}
 	default:
 		return xsderrors.InternalInvariant("schema reference target validation received invalid edge kind", nil)
@@ -833,9 +805,6 @@ func validateReferenceTarget(effectiveTarget string, ref *schemaReference, targe
 
 func (g *loadedSchemaGraph) instantiateTargetContexts() error {
 	references, contexts := g.schemaTargetContextInputs()
-	if contexts.documents == nil {
-		return g.applyDeclaredTargetContexts()
-	}
 	if err := g.seedTargetContexts(&contexts); err != nil {
 		return err
 	}
@@ -849,16 +818,7 @@ func (g *loadedSchemaGraph) instantiateTargetContexts() error {
 		return err
 	}
 
-	return g.applyTargetContexts(contexts)
-}
-
-func (g *loadedSchemaGraph) applyDeclaredTargetContexts() error {
-	if limit := g.limits.MaxSchemaTargetContexts; len(g.documents) > limit {
-		return withSchemaCompileLocation(g.documents[limit].doc.root, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "schema target contexts exceed MaxSchemaTargetContexts", nil))
-	}
-	for i := range g.documents {
-		g.documents[i].effectiveTargetNS = g.documents[i].doc.defaults.TargetNamespace
-	}
+	g.applyTargetContexts(contexts)
 	return nil
 }
 
@@ -888,7 +848,10 @@ func (g *loadedSchemaGraph) seedUnassignedTargetContexts(contexts *schemaTargetC
 }
 
 func (g *loadedSchemaGraph) schemaTargetContextInputs() ([]resolvedSchemaReference, schemaTargetContexts) {
-	builder := schemaTargetContextInputBuilder{graph: g}
+	builder := schemaTargetContextInputBuilder{
+		graph:    g,
+		contexts: newSchemaTargetContexts(g.documents, g.limits.MaxSchemaTargetContexts, g.limits.MaxSchemaInstantiatedNodes),
+	}
 	for i, document := range g.documents {
 		builder.addDocument(i, document.doc)
 	}
@@ -906,9 +869,7 @@ func (b *schemaTargetContextInputBuilder) addDocument(index int, doc *schemaDocu
 	for _, ref := range doc.references {
 		b.addReference(ref)
 	}
-	if b.contexts.documents != nil {
-		b.contexts.documents[index].references = resolvedSchemaReferenceSpan{start: start, count: len(b.references) - start}
-	}
+	b.contexts.documents[index].references = resolvedSchemaReferenceSpan{start: start, count: len(b.references) - start}
 }
 
 func (b *schemaTargetContextInputBuilder) addReference(ref schemaReference) {
@@ -919,12 +880,9 @@ func (b *schemaTargetContextInputBuilder) addReference(ref schemaReference) {
 	if loaded.doc == nil {
 		return
 	}
-	if b.contexts.documents == nil {
-		b.contexts = newSchemaTargetContexts(b.graph.documents, b.graph.limits.MaxSchemaTargetContexts, b.graph.limits.MaxSchemaInstantiatedNodes)
-	}
 	target := loaded.index
 	b.references = append(b.references, resolvedSchemaReference{
-		location: ref.location.Raw(), target: target, kind: ref.kind,
+		target: target, kind: ref.kind,
 	})
 	if ref.kind == schemaReferenceImport {
 		b.contexts.documents[target].importTarget = true
@@ -961,7 +919,7 @@ func (g *loadedSchemaGraph) propagateTargetContext(contexts *schemaTargetContext
 	return nil
 }
 
-func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) error {
+func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) {
 	baseCount := len(g.documents)
 	var views []schemaSetDocument
 	for i := range baseCount {
@@ -976,7 +934,7 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) e
 		declaredTarget := document.doc.defaults.TargetNamespace
 		// A chameleon target is a view over the immutable source document. The
 		// effective target and adopted flag belong to the view, so the source
-		// arena and its namespace contexts are shared without cloning nodes.
+		// tree and its namespace contexts are shared without cloning nodes.
 		views = append(views, schemaSetDocument{
 			doc:               document.doc,
 			viewKey:           document.viewKey + "\x00" + context.target,
@@ -986,12 +944,11 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) e
 		})
 	}
 	g.documents = append(g.documents, views...)
-	return nil
 }
 
 func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {
 	namespace := name.Space
-	if ctx != nil && namespace == "" && ctx.adoptedTarget {
+	if namespace == "" && ctx.adoptedTarget {
 		namespace = ctx.effectiveTargetNS
 	}
 	return namespace
@@ -999,9 +956,6 @@ func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {
 
 func checkReferenceNamespace(ctx *schemaSetDocument, n *schemaNode, name xml.Name) (string, error) {
 	namespace := effectiveReferenceNamespace(ctx, name)
-	if ctx == nil {
-		return namespace, nil
-	}
 	// Adopted WG correction 1890 (I-006 in docs/spec/INTERPRETATIONS.md)
 	// exempts these namespaces from import licensing;
 	// ordinary component lookup still owns kind, existence and source authority.

@@ -1,0 +1,15 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:attribute name="a" type="xs:int"/>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="item" maxOccurs="unbounded"><xs:complexType>
+        <xs:sequence><xs:element name="c"><xs:complexType><xs:anyAttribute namespace="##local" processContents="lax"/></xs:complexType></xs:element></xs:sequence>
+        <xs:anyAttribute namespace="##local" processContents="lax"/>
+      </xs:complexType></xs:element>
+      <xs:element name="ref" minOccurs="0" maxOccurs="unbounded"><xs:complexType><xs:attribute name="to" type="xs:int"/></xs:complexType></xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:unique name="K1"><xs:selector xpath="item"/><xs:field xpath="@a|c/@a"/></xs:unique>
+    <xs:key name="K2"><xs:selector xpath="item"/><xs:field xpath="c/@a"/></xs:key>
+    <xs:keyref name="R" refer="K2"><xs:selector xpath="ref"/><xs:field xpath="@to"/></xs:keyref>
+  </xs:element>
+</xs:schema>

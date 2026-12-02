@@ -16,14 +16,14 @@ func validateBooleanLexical[T byteText](raw T) error {
 	if booleanLexicalOK(raw) {
 		return nil
 	}
-	return errBoolean
+	return errInvalidBoolean
 }
 
 // ParseBooleanValue parses raw as an XML Schema boolean value.
 func ParseBooleanValue[T byteText](raw T) (bool, error) {
 	value, ok := parseBooleanLexical(raw)
 	if !ok {
-		return false, errBoolean
+		return false, errInvalidBoolean
 	}
 	return value, nil
 }

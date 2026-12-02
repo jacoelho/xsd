@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -75,7 +76,7 @@ func TestAppendParticle(t *testing.T) {
 			}
 			err := appendParticle(testDependencyWork(), tt.models, &model, particle(tt.occurs))
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				return
 			}
 			if tt.wantErr != "" {
@@ -110,35 +111,35 @@ func TestValidateModelGroupChildAdmission(t *testing.T) {
 		{
 			name:   "sequence accepts element child",
 			parent: modelSequence,
-			child:  modelChildAdmission{Kind: modelChildElement},
+			child:  modelChildAdmission{Kind: particleElement},
 		},
 		{
 			name:   "all accepts element child",
 			parent: modelAll,
-			child:  modelChildAdmission{Kind: modelChildElement},
+			child:  modelChildAdmission{Kind: particleElement},
 		},
 		{
 			name:     "all rejects wildcard child",
 			parent:   modelAll,
-			child:    modelChildAdmission{Kind: modelChildWildcard},
+			child:    modelChildAdmission{Kind: particleWildcard},
 			wantCode: xsderrors.CodeSchemaContentModel,
 		},
 		{
 			name:     "all rejects nested model child",
 			parent:   modelAll,
-			child:    modelChildAdmission{Kind: modelChildModel, ModelKind: modelSequence},
+			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
 			wantCode: xsderrors.CodeSchemaContentModel,
 		},
 		{
 			name:     "sequence rejects all model child",
 			parent:   modelSequence,
-			child:    modelChildAdmission{Kind: modelChildModel, ModelKind: modelAll},
+			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelAll},
 			wantCode: xsderrors.CodeSchemaContentModel,
 		},
 		{
 			name:   "sequence accepts sequence model child",
 			parent: modelSequence,
-			child:  modelChildAdmission{Kind: modelChildModel, ModelKind: modelSequence},
+			child:  modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
 		},
 	}
 	for _, tt := range tests {
@@ -147,7 +148,7 @@ func TestValidateModelGroupChildAdmission(t *testing.T) {
 
 			err := validateModelGroupChildAdmission(tt.parent, tt.child)
 			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, tt.wantCode)
+				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				return
 			}
 			if err != nil {
@@ -165,10 +166,10 @@ func TestModelKindForLocal(t *testing.T) {
 		want        modelKind
 		wantMessage string
 	}{
-		{local: sequenceChild, want: modelSequence},
-		{local: choiceChild, want: modelChoice},
-		{local: allChild, want: modelAll},
-		{local: elementChild, wantMessage: "unsupported model \"element\""},
+		{local: vocab.XSDElemSequence, want: modelSequence},
+		{local: vocab.XSDElemChoice, want: modelChoice},
+		{local: vocab.XSDElemAll, want: modelAll},
+		{local: vocab.XSDElemElement, wantMessage: "unsupported model \"element\""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.local, func(t *testing.T) {
@@ -195,8 +196,8 @@ func expectSchemaContentModelMessage(t *testing.T, err error, message string) {
 	if !ok {
 		t.Fatalf("error = %T %[1]v, want xsderrors.Error", err)
 	}
-	if diag.Category() != xsderrors.CategorySchemaCompile || diag.Code() != xsderrors.CodeSchemaContentModel || diag.Message() != message {
-		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaContentModel, message)
+	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaContentModel || diag.Message() != message {
+		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel, message)
 	}
 }
 
@@ -249,7 +250,7 @@ func cloneContentModels(models []contentModelNode) []contentModelNode {
 func (s *contentModelLoweringFixture) addModel(model contentModelNode) (contentModelID, error) {
 	id, err := nextContentModelID(len(s.models))
 	if err != nil {
-		return noContentModel, xsderrors.SchemaCompile(xsderrors.CodeSchemaLimit, "content model limit exceeded", nil)
+		return noContentModel, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model limit exceeded", nil)
 	}
 	s.models = append(s.models, cloneContentModel(model))
 	return id, nil

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -83,7 +83,7 @@ func assertSingleIdentityLimit(t *testing.T, err error, message string) {
 	if !strings.Contains(err.Error(), message) {
 		t.Fatalf("Validate() error = %v, want %q", err, message)
 	}
-	if multiple, ok := errors.AsType[xsderrors.Errors](err); ok {
+	if multiple, ok := errors.AsType[*xsderrors.Errors](err); ok {
 		t.Fatalf("Validate() returned recoverable error collection: %v", multiple)
 	}
 }
@@ -200,7 +200,7 @@ func TestReusableSessionCleanupPreservesReturnedAggregateErrors(t *testing.T) {
 	}
 
 	validationErr := s.Validate(strings.NewReader(`<root><value>first</value><value>second</value></root>`))
-	errs, ok := errors.AsType[xsderrors.Errors](validationErr)
+	errs, ok := errors.AsType[*xsderrors.Errors](validationErr)
 	if !ok || errs.Len() != 2 {
 		t.Fatalf("Validate() error = %v, want two returned errors", validationErr)
 	}
@@ -230,7 +230,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 	s.doc.retainedPaths.nodes = make([]documentPathNode, 1, maxRetainedSliceCap+1)
 	s.doc.retainedPaths.namespaces = make([]string, 1, maxRetainedSliceCap+1)
 	s.doc.text = make([]byte, 1, maxRetainedBufferCap+1)
-	s.doc.identity.path = make([]xsdSchema.RuntimeName, 1, maxRetainedSliceCap+1)
+	s.doc.identity.path = make([]schema.RuntimeName, 1, maxRetainedSliceCap+1)
 	s.doc.allBits = make([]uint64, 1, maxRetainedSliceCap+1)
 	s.doc.identity.ids = map[string]retainedPath{"stale": explicitRetainedPath("/stale")}
 	s.doc.identity.entries = 1
@@ -246,7 +246,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 		cap(s.doc.allBits) != 0 {
 		t.Fatalf("reset retained oversized state")
 	}
-	if err := s.doc.identity.endDocument(&s.doc.xmlDocument, func(err error) error {
+	if err := s.doc.identity.checkIDRefs(&s.doc.xmlDocument, func(err error) error {
 		t.Fatalf("identity state retained after reset: %v", err)
 		return nil
 	}); err != nil {
@@ -257,7 +257,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 	var s session
 	s.doc.elements = make([]xmlDocumentElement[frame], 0, maxRetainedSliceCap)
-	s.doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:stale", Local: "stale"}}, frame{})
+	s.doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:stale", Local: "stale"}})
 	_ = s.doc.retainPathAtDepth(1)
 
 	s.reset()
@@ -278,8 +278,8 @@ func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 
 func TestSessionPathStringRendersCurrentPath(t *testing.T) {
 	var s session
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}}, frame{})
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "row"}}, frame{})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "row"}})
 
 	if got := s.doc.PathString(); got != "/root/row" {
 		t.Fatalf("pathString() = %q, want /root/row", got)
@@ -288,11 +288,11 @@ func TestSessionPathStringRendersCurrentPath(t *testing.T) {
 
 func TestSessionPopPathReturnsParentPath(t *testing.T) {
 	var s session
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}}, frame{})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
 	if got := s.doc.PathString(); got != "/root" {
 		t.Fatalf("pathString() = %q, want /root", got)
 	}
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "child"}}, frame{})
+	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "child"}})
 	if got := s.doc.PathString(); got != "/root/child" {
 		t.Fatalf("pathString() = %q, want /root/child", got)
 	}
@@ -442,7 +442,7 @@ func assertSessionDocumentStateReset(t *testing.T, s *session) {
 		}
 	}
 	for i, name := range s.doc.identity.path[:cap(s.doc.identity.path)] {
-		if name != (xsdSchema.RuntimeName{}) {
+		if name != (schema.RuntimeName{}) {
 			t.Fatalf("name path tail %d retains references: %+v", i, name)
 		}
 	}

@@ -15,7 +15,7 @@ func TestAttributeUseIdentityExhaustion(t *testing.T) {
 		t.Fatalf("last identity = %d, error = %v", id, err)
 	}
 	id, err := c.allocateAttributeUseID()
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if id != 0 || c.attributeUseCount != ^uint32(0) {
 		t.Fatalf("exhaustion reused an identity: returned %d, retained %d", id, c.attributeUseCount)
 	}
@@ -24,8 +24,8 @@ func TestAttributeUseIdentityExhaustion(t *testing.T) {
 func TestAttributeUseCompilationNormalMode(t *testing.T) {
 	t.Parallel()
 
-	first := QName{Namespace: 1, Local: 1}
-	second := QName{Namespace: 1, Local: 2}
+	first := QName{namespace: 1, local: 1}
+	second := QName{namespace: 1, local: 2}
 	rt := attributeUseMergeRuntime()
 
 	t.Run("appends new use", func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestAttributeUseCompilationNormalMode(t *testing.T) {
 			t.Fatal(err)
 		}
 		err := compilation.mergeUse(attributeUse{Name: first, Type: fixtureRestriction})
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaDuplicate)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaDuplicate)
 		want := []attributeUse{{Name: first, Type: fixtureRoot}}
 		if !slices.Equal(compilation.uses, want) {
 			t.Fatalf("rejected duplicate changed uses: %#v, want %#v", compilation.uses, want)
@@ -64,9 +64,9 @@ func TestAttributeUseCompilationNormalMode(t *testing.T) {
 func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 	t.Parallel()
 
-	first := QName{Namespace: 1, Local: 1}
-	second := QName{Namespace: 1, Local: 2}
-	foreign := QName{Namespace: 2, Local: 3}
+	first := QName{namespace: 1, local: 1}
+	second := QName{namespace: 1, local: 2}
+	foreign := QName{namespace: 2, local: 3}
 	rt := attributeUseMergeRuntime()
 
 	t.Run("replaces valid restricted use", func(t *testing.T) {
@@ -99,7 +99,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, uses, NoWildcard, derivationKindRestriction)
 
 		err := compilation.mergeUse(attributeUse{Name: first, Type: fixtureUnrelated})
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 		want := []attributeUse{{Name: first, Type: fixtureRoot, Required: true}}
 		if !slices.Equal(compilation.finalUses(), want) {
 			t.Fatalf("rejected restriction changed uses: %#v, want %#v", compilation.finalUses(), want)
@@ -125,7 +125,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 
 		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, NoWildcard, derivationKindRestriction)
 		err := compilation.mergeUse(attributeUse{Name: second, Type: fixtureRestriction})
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 		if compilation.uses != nil {
 			t.Fatalf("rejected restriction changed uses: %#v, want nil", compilation.uses)
 		}
@@ -136,7 +136,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 
 		compilation := newAttributeUseCompilation(nil, &compiler{rt: *rt.build()}, nil, 1, derivationKindRestriction)
 		err := compilation.mergeUse(attributeUse{Name: foreign, Type: fixtureRestriction})
-		expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 		if compilation.uses != nil {
 			t.Fatalf("rejected restriction changed uses: %#v, want nil", compilation.uses)
 		}
@@ -146,7 +146,7 @@ func TestAttributeUseCompilationRestrictionMode(t *testing.T) {
 func TestAttributeUseCompilationProhibitionPreservesExplicitUses(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 1}
+	name := QName{namespace: 1, local: 1}
 	rt := attributeUseMergeRuntime()
 	actual := attributeUse{Name: name, Type: fixtureRestriction}
 	for _, mode := range []derivationKind{derivationKindNone, derivationKindExtension, derivationKindRestriction} {
@@ -175,7 +175,7 @@ func TestAttributeUseCompilationProhibitionPreservesExplicitUses(t *testing.T) {
 func TestAttributeUseCompilationRestrictionWorkFailureAllowsRetry(t *testing.T) {
 	t.Parallel()
 
-	name := QName{Namespace: 1, Local: 1}
+	name := QName{namespace: 1, local: 1}
 	rt := attributeUseMergeRuntime()
 	c := &compiler{rt: *rt.build()}
 	exhausted := newWorkBudget(dependencyWorkBudget, 0)
@@ -183,7 +183,7 @@ func TestAttributeUseCompilationRestrictionWorkFailureAllowsRetry(t *testing.T) 
 	compilation := newAttributeUseCompilation(nil, c, []attributeUse{{Name: name, Type: fixtureRoot, Required: true}}, NoWildcard, derivationKindRestriction)
 
 	err := compilation.mergeUse(attributeUse{Name: name, Type: fixtureRestriction, Required: true})
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaLimit)
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	want := []attributeUse{{Name: name, Type: fixtureRoot, Required: true}}
 	if !slices.Equal(compilation.finalUses(), want) {
 		t.Fatalf("work failure changed uses: %#v, want %#v", compilation.finalUses(), want)
@@ -209,17 +209,17 @@ func TestAttributeUseRestrictionRejectsRequiredBaseOmission(t *testing.T) {
     <xs:attribute name="a" type="xs:string" use="prohibited"/>
   </xs:restriction></xs:complexContent></xs:complexType>
 </xs:schema>`
-	_, err := compileSources(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(document))})
-	expectDiagnostic(t, err, xsderrors.CategorySchemaCompile, xsderrors.CodeSchemaInvalidAttribute)
+	_, err := Compile(Options{}, []source.Source{source.Bytes("schema.xsd", []byte(document))})
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaInvalidAttribute)
 }
 
 func attributeUseMergeRuntime() compiledModelFixture {
 	return compiledModelFixture{
 		simpleDerivations: restrictionFixtureTypes(),
-		complexDerivations: map[ComplexTypeID]complexTypeDerivation{
+		complexDerivations: map[complexTypeID]complexTypeDerivation{
 			0: {Kind: derivationKindNone},
 		},
-		wildcards: map[WildcardID]wildcardRuntime{
+		wildcards: map[WildcardID]wildcardComponent{
 			1: {Mode: wildcardList, Namespaces: []namespaceID{1}, Process: processStrict},
 		},
 	}

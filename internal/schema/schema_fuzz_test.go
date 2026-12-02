@@ -3,7 +3,7 @@ package schema_test
 import (
 	"testing"
 
-	xsdSchema "github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 )
 
@@ -18,11 +18,11 @@ func FuzzSchemaParserLimits(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	f.Fuzz(func(t *testing.T, schema string) {
-		if len(schema) > 8192 {
+	f.Fuzz(func(t *testing.T, xsdText string) {
+		if len(xsdText) > 8192 {
 			t.Skip()
 		}
-		if _, err := compileSources(xsdSchema.Options{
+		if _, err := schema.Compile(schema.Options{
 			MaxSchemaDepth:        32,
 			MaxSchemaAttributes:   32,
 			MaxSchemaTokenBytes:   4096,
@@ -32,7 +32,7 @@ func FuzzSchemaParserLimits(f *testing.F) {
 			MaxContentModelStates: 256,
 		},
 			[]source.Source{
-				source.Bytes("fuzz.xsd", []byte(schema)),
+				source.Bytes("fuzz.xsd", []byte(xsdText)),
 			}); err != nil {
 			return
 		}

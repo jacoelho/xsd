@@ -82,6 +82,66 @@ project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equa
 project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equal	libxml2	valid	
 project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equal	xerces	valid	
 project/identity/attribute-field-namespace-wildcard	v-unqualified-attribute-equal	xmlschema	valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	distinct	dotnet	valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	distinct	libxml2	valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	distinct	xerces	valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	distinct	xmlschema	valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	schema	dotnet	schema-valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	schema	libxml2	schema-valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	schema	xerces	schema-valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	schema	xmlschema	schema-valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes	dotnet	invalid	two-nodes.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes	libxml2	invalid	two-nodes.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes	xerces	valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item)
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-duplicate-key	dotnet	invalid	two-nodes-duplicate-key.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-duplicate-key	libxml2	invalid	two-nodes-duplicate-key.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-duplicate-key	xerces	invalid	two-nodes-duplicate-key.xml:1:52: cvc-identity-constraint.4.2.2: Duplicate key value [7] found for identity constraint "K2" of element "root".
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-duplicate-key	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item[1])
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-keyref-resolves	dotnet	invalid	two-nodes-keyref-resolves.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-keyref-resolves	libxml2	invalid	two-nodes-keyref-resolves.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-keyref-resolves	xerces	valid	
+project/identity/attribute-field-of-two-constraints/attribute-use	two-nodes-keyref-resolves	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item)
+project/identity/attribute-field-of-two-constraints/lax-wildcard	distinct	dotnet	valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	distinct	libxml2	valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	distinct	xerces	valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	distinct	xmlschema	valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	schema	dotnet	schema-valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	schema	libxml2	schema-valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	schema	xerces	schema-valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	schema	xmlschema	schema-valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes	dotnet	invalid	two-nodes.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes	libxml2	invalid	two-nodes.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes	xerces	valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item)
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-duplicate-key	dotnet	invalid	two-nodes-duplicate-key.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-duplicate-key	libxml2	invalid	two-nodes-duplicate-key.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-duplicate-key	xerces	invalid	two-nodes-duplicate-key.xml:1:52: cvc-identity-constraint.4.2.2: Duplicate key value [7] found for identity constraint "K2" of element "root".
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-duplicate-key	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item[1])
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-keyref-resolves	dotnet	invalid	two-nodes-keyref-resolves.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-keyref-resolves	libxml2	invalid	two-nodes-keyref-resolves.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-keyref-resolves	xerces	valid	
+project/identity/attribute-field-of-two-constraints/lax-wildcard	two-nodes-keyref-resolves	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item)
+project/identity/attribute-field-of-two-constraints/strict-wildcard	distinct	dotnet	valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	distinct	libxml2	valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	distinct	xerces	valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	distinct	xmlschema	valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	schema	dotnet	schema-valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	schema	libxml2	schema-valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	schema	xerces	schema-valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	schema	xmlschema	schema-valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes	dotnet	invalid	two-nodes.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes	libxml2	invalid	two-nodes.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes	xerces	valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item)
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-duplicate-key	dotnet	invalid	two-nodes-duplicate-key.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-duplicate-key	libxml2	invalid	two-nodes-duplicate-key.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-duplicate-key	xerces	invalid	two-nodes-duplicate-key.xml:1:52: cvc-identity-constraint.4.2.2: Duplicate key value [7] found for identity constraint "K2" of element "root".
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-duplicate-key	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item[1])
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-keyref-resolves	dotnet	invalid	two-nodes-keyref-resolves.xml:1:22: The field 'a' is expecting at the most one value.
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-keyref-resolves	libxml2	invalid	two-nodes-keyref-resolves.xml:1: element c: Schemas validity error : Element 'c', attribute 'a': The XPath '@a|c/@a' of a field of unique identity-constraint 'K1' evaluates to a node-set with more than one member.
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-keyref-resolves	xerces	valid	
+project/identity/attribute-field-of-two-constraints/strict-wildcard	two-nodes-keyref-resolves	xmlschema	invalid	line None: XsdFieldSelector(path='@a|c/@a') field selects multiple values! (path /root/item)
 project/identity/attribute-field-union-depths	distinct	dotnet	valid	
 project/identity/attribute-field-union-depths	distinct	libxml2	valid	
 project/identity/attribute-field-union-depths	distinct	xerces	valid	
@@ -258,11 +318,11 @@ project/identity/default-idref-binding/defaults	attrRestrictedDefault-missing-ta
 project/identity/default-idref-binding/defaults	attrRestrictedDefault-missing-target	libxml2	valid	
 project/identity/default-idref-binding/defaults	attrRestrictedDefault-missing-target	xerces	valid	
 project/identity/default-idref-binding/defaults	attrRestrictedDefault-missing-target	xmlschema	invalid	line None: IDREF 'target' not found in XML document (path /root)
-project/identity/default-idref-binding/defaults	attrUnionDefault-known-target	dotnet	error	System.InvalidCastException: Unable to cast object of type 'System.Xml.Schema.XsdSimpleValue' to type 'System.String'.␊   at System.Xml.Schema.XmlSchemaValidator.CheckTokenizedTypes(XmlSchemaDatatype dtype, Object typedValue, Boolean attrValue)␊   at System.Xml.Schema.XmlSchemaValidator.GetUnspecifiedDefaultAttributes(ArrayList defaultAttributes, Boolean createNodeData)␊   at System.Xml.XsdValidatingReader.ValidateAttributes()␊   at System.Xml.XsdValidatingReader.ProcessElementEvent()␊   at System.Xml.XsdValidatingReader.Read()␊   at Program.Main(String[] args) in /src/Program.cs:line 176
+project/identity/default-idref-binding/defaults	attrUnionDefault-known-target	dotnet	error	System.InvalidCastException: Unable to cast object of type 'System.Xml.Schema.XsdSimpleValue' to type 'System.String'.␊   at System.Xml.Schema.XmlSchemaValidator.CheckTokenizedTypes(XmlSchemaDatatype dtype, Object typedValue, Boolean attrValue)␊   at System.Xml.Schema.XmlSchemaValidator.GetUnspecifiedDefaultAttributes(ArrayList defaultAttributes, Boolean createNodeData)␊   at System.Xml.XsdValidatingReader.ValidateAttributes()␊   at System.Xml.XsdValidatingReader.ProcessElementEvent()␊   at System.Xml.XsdValidatingReader.Read()␊   at Program.Main(String[] args) in /src/Program.cs:line 159
 project/identity/default-idref-binding/defaults	attrUnionDefault-known-target	libxml2	valid	
 project/identity/default-idref-binding/defaults	attrUnionDefault-known-target	xerces	valid	
 project/identity/default-idref-binding/defaults	attrUnionDefault-known-target	xmlschema	valid	
-project/identity/default-idref-binding/defaults	attrUnionDefault-missing-target	dotnet	error	System.InvalidCastException: Unable to cast object of type 'System.Xml.Schema.XsdSimpleValue' to type 'System.String'.␊   at System.Xml.Schema.XmlSchemaValidator.CheckTokenizedTypes(XmlSchemaDatatype dtype, Object typedValue, Boolean attrValue)␊   at System.Xml.Schema.XmlSchemaValidator.GetUnspecifiedDefaultAttributes(ArrayList defaultAttributes, Boolean createNodeData)␊   at System.Xml.XsdValidatingReader.ValidateAttributes()␊   at System.Xml.XsdValidatingReader.ProcessElementEvent()␊   at System.Xml.XsdValidatingReader.Read()␊   at Program.Main(String[] args) in /src/Program.cs:line 176
+project/identity/default-idref-binding/defaults	attrUnionDefault-missing-target	dotnet	error	System.InvalidCastException: Unable to cast object of type 'System.Xml.Schema.XsdSimpleValue' to type 'System.String'.␊   at System.Xml.Schema.XmlSchemaValidator.CheckTokenizedTypes(XmlSchemaDatatype dtype, Object typedValue, Boolean attrValue)␊   at System.Xml.Schema.XmlSchemaValidator.GetUnspecifiedDefaultAttributes(ArrayList defaultAttributes, Boolean createNodeData)␊   at System.Xml.XsdValidatingReader.ValidateAttributes()␊   at System.Xml.XsdValidatingReader.ProcessElementEvent()␊   at System.Xml.XsdValidatingReader.Read()␊   at Program.Main(String[] args) in /src/Program.cs:line 159
 project/identity/default-idref-binding/defaults	attrUnionDefault-missing-target	libxml2	valid	
 project/identity/default-idref-binding/defaults	attrUnionDefault-missing-target	xerces	valid	
 project/identity/default-idref-binding/defaults	attrUnionDefault-missing-target	xmlschema	invalid	line None: IDREF 'target' not found in XML document (path /root)
