@@ -170,9 +170,10 @@ type IdentityFieldDispatchRead struct {
 	field      int
 	constraint IdentityConstraintID
 	// widestRun is the most candidates one constraint has under the name test
-	// that holds the candidate. Every candidate of a name test carries it: it
-	// fits the padding of the record, where a header for each name test would
-	// widen every entry of the index.
+	// that holds the candidate. Every candidate of a name test carries it,
+	// where a header for each name test would widen every entry of the index:
+	// it fits the padding of the record on a 64-bit build and adds its four
+	// bytes on a 32-bit one.
 	widestRun uint32
 }
 
