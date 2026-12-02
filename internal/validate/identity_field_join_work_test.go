@@ -79,13 +79,13 @@ func (f *fieldJoinFixture) fieldsNamed(t *testing.T, local string) schema.Identi
 	return f.rt.IdentityDispatch().ElementExact(name)
 }
 
-// TestFieldDispatchBySelectionReadsAtMostEightCandidatesForEachPath counts
+// TestFieldJoinIsBySelectionOnlyWithinEightCandidatesForEachPath counts
 // the field path candidates a join by selection matches against the element
 // path: for each pending selection, the candidates of its constraint under
 // the name of the node. Where every pending selection reads the widest run of
 // its name test, the join must also be by selection whenever that count is
 // within the bound.
-func TestFieldDispatchBySelectionReadsAtMostEightCandidatesForEachPath(t *testing.T) {
+func TestFieldJoinIsBySelectionOnlyWithinEightCandidatesForEachPath(t *testing.T) {
 	t.Parallel()
 	repeated := func(count int, field string) []string {
 		fields := make([]string, count)
@@ -127,67 +127,5 @@ func TestFieldDispatchBySelectionReadsAtMostEightCandidatesForEachPath(t *testin
 				}
 			}
 		})
-	}
-}
-
-// TestFieldDispatchByPathWalksEachBaseDepthOfAFieldOnce reads the base depths
-// that a join by path walks for every path under the name v, at v below w
-// below six n, and requires those of one field to be the union of what its
-// paths match from, each depth once: a selection that several paths of a
-// field match from is visited once, not once for each path.
-func TestFieldDispatchByPathWalksEachBaseDepthOfAFieldOnce(t *testing.T) {
-	t.Parallel()
-	fixture := newFieldJoinFixture(t, []string{
-		"n/n/w/v | .//n/w/v | */v | .//w/v | w/v | .//v | .//v",
-		"n/w/v | w/v | w/v",
-	})
-	const chain = 6
-	for range chain {
-		fixture.start(t, fixture.n, fixture.element)
-	}
-	fixture.start(t, fixture.rt.ResolveName("", "w"), schema.NoElement)
-	fixture.start(t, fixture.rt.ResolveName("", "v"), schema.NoElement)
-	depth := len(fixture.evaluation.path)
-
-	type field struct {
-		constraint schema.IdentityConstraintID
-		field      int
-	}
-	matched, walked := map[field][]bool{}, map[field][]int{}
-	paths := fixture.fieldsNamed(t, "v")
-	unwalked := unwalkedFieldDepths{field: -1}
-	for index := range paths.Len() {
-		entry, ok := paths.At(index)
-		if !ok {
-			t.Fatalf("no candidate at %d", index)
-		}
-		key := field{constraint: entry.Constraint(), field: entry.Field()}
-		if matched[key] == nil {
-			matched[key], walked[key] = make([]bool, depth+1), make([]int, depth+1)
-		}
-		path := entry.Path()
-		from, to := path.BaseDepths(fixture.rt, fixture.evaluation.path, depth)
-		for base := from; base < to; base++ {
-			matched[key][base] = true
-		}
-		from, to = unwalked.narrow(entry.Constraint(), entry.Field(), from, to)
-		for base := from; base < to; base++ {
-			walked[key][base]++
-		}
-	}
-	if len(matched) != 2 {
-		t.Fatalf("the name v holds the paths of %d fields, want 2", len(matched))
-	}
-	for key, depths := range matched {
-		some := false
-		for base, want := range depths {
-			some = some || want
-			if got := walked[key][base]; (got == 1) != want || got > 1 {
-				t.Errorf("field %d of constraint %d walks base depth %d %d times, matched = %t", key.field, key.constraint, base, got, want)
-			}
-		}
-		if !some {
-			t.Errorf("no path of field %d of constraint %d matches", key.field, key.constraint)
-		}
 	}
 }

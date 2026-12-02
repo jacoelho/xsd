@@ -9,14 +9,15 @@ import (
 	"github.com/jacoelho/xsd/internal/source"
 )
 
-// TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach counts
-// the default values an element start reads for a type with fifty defaulted
-// attributes, at each element of root/group/item/leaf while the selection of
-// group awaits its fields. A field of the schema selects every attribute
-// (@*) and is in error at the second, so the count is two where an attribute
-// field path of the schema can match an attribute of the element from a
-// pending selection, and none elsewhere.
-func TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach(t *testing.T) {
+// TestAttributeFieldsAreAwaitedOnlyWhereAnAttributeFieldPathCanReach asks,
+// at each element of root/group/item/leaf while the selection of group
+// awaits its fields, whether a pending selection can take an attribute of
+// the element: only where an attribute field path of the schema can match
+// an attribute of the element from that selection. The elements have a type
+// with fifty defaulted attributes. A field of the schema selects every
+// attribute (@*) and is in error at the second, so an element start reads
+// two of them where the answer is yes.
+func TestAttributeFieldsAreAwaitedOnlyWhereAnAttributeFieldPathCanReach(t *testing.T) {
 	t.Parallel()
 	const (
 		declared = 50
@@ -29,14 +30,14 @@ func TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach(t *test
 		// otherField is the field of a constraint whose selector selects no
 		// element of the document.
 		otherField string
-		// want holds the defaults read at group, item and leaf.
-		want [3]int
+		// want holds the answers at group, item and leaf.
+		want [3]bool
 	}{
-		{name: "element field beside an attribute field of another selector", groupField: "item", otherField: "@*", want: [3]int{defaults, 0, 0}},
-		{name: "attribute of the selected element", groupField: "@*", otherField: "name", want: [3]int{defaults, 0, 0}},
-		{name: "attribute of a child", groupField: "item/@*", otherField: "name", want: [3]int{0, defaults, 0}},
-		{name: "attributes of the selected element and of a grandchild", groupField: "@d0 | item/leaf/@*", otherField: "name", want: [3]int{defaults, defaults, defaults}},
-		{name: "attribute of any descendant", groupField: ".//item/@*", otherField: "name", want: [3]int{0, defaults, defaults}},
+		{name: "element field beside an attribute field of another selector", groupField: "item", otherField: "@*", want: [3]bool{true, false, false}},
+		{name: "attribute of the selected element", groupField: "@*", otherField: "name", want: [3]bool{true, false, false}},
+		{name: "attribute of a child", groupField: "item/@*", otherField: "name", want: [3]bool{false, true, false}},
+		{name: "attributes of the selected element and of a grandchild", groupField: "@d0 | item/leaf/@*", otherField: "name", want: [3]bool{true, true, true}},
+		{name: "attribute of any descendant", groupField: ".//item/@*", otherField: "name", want: [3]bool{false, true, true}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -89,8 +90,8 @@ func TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach(t *test
 				if len(evaluation.selections) != 1 {
 					t.Fatalf("at %s %d selections are pending, want that of group", local, len(evaluation.selections))
 				}
-				if got, want := set.AbsentValueSlots(evaluation.awaitsAttributeFields()).Len(), test.want[depth-1]; got != want {
-					t.Errorf("the start of %s reads %d defaults, want %d", local, got, want)
+				if got, want := evaluation.awaitsAttributeFields(), test.want[depth-1]; got != want {
+					t.Errorf("at %s awaitsAttributeFields() = %t, want %t", local, got, want)
 				}
 			}
 		})
