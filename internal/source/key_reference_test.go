@@ -37,6 +37,39 @@ func TestAReferenceSpelledAsASourceNameResolvesToItsKey(t *testing.T) {
 	}
 }
 
+func TestABuiltinTargetIsItsOwnKey(t *testing.T) {
+	t.Parallel()
+	names := []string{
+		"http://h/a/b.xsd", "HTTP://H/a/../b.xsd", "http://h", "http://h/a.xsd#fragment", "http://U%7e!@h/a/b", "http://[::1]/a/b",
+		"http://h:abc/a.xsd", "file:///tmp/dir/root.xsd", "file:///tmp/root.xsd?q", "urn:root", "x:%zz", "foo:/a/b", "foo://",
+		"/tmp/dir/root.xsd", "dir/root.xsd",
+	}
+	references := []string{
+		"", "a.xsd", "../a.xsd", "../../../a.xsd", "sub/", "sub/.", "..", "a/..", "/abs/a.xsd", "///abs/a.xsd", "//H2/a.xsd", "?q", "a.xsd?q",
+		"a b.xsd", "é.xsd", "%41.xsd", "%2e%2e/a.xsd", ".//a.xsd", "./a:b", "urn:a", "http://X/%7e/../a.xsd", "http://U%7e!@H/a.xsd",
+		"http://É/a.xsd", "file:///tmp/a.xsd", "file:/tmp/a/", "FILE://LOCALHOST/tmp/a.xsd", "file:///tmp/a%2Fb", "file://remote/a.xsd",
+		"file:a", "file://localhost", "foo:/.//a.xsd", "foo:/a/..//b/",
+	}
+	for _, name := range names {
+		source := Bytes(name, nil)
+		for _, xmlBase := range references {
+			base, err := source.ReferenceBase().WithXMLBase(mustURIReference(t, xmlBase))
+			if err != nil {
+				t.Fatalf("WithXMLBase(%q) of %q error = %v", xmlBase, name, err)
+			}
+			for _, location := range references {
+				resolution, err := source.ResolveFrom(base, mustURIReference(t, location))
+				if err != nil {
+					t.Fatalf("ResolveFrom(%q) under %q and xml:base %q error = %v", location, name, xmlBase, err)
+				}
+				if target := resolution.Target(); target != "" && Key(target) != target {
+					t.Errorf("ResolveFrom(%q) under %q and xml:base %q = target %q, whose key is %q", location, name, xmlBase, target, Key(target))
+				}
+			}
+		}
+	}
+}
+
 func TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling(t *testing.T) {
 	t.Parallel()
 	shapes := []struct{ name, before, after string }{

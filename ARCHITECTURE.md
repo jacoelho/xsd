@@ -185,21 +185,24 @@ owns no XSD vocabulary or graph policy.
   base in scope, its base spelling is empty and the call is still made
   (`TestResolverIsConsultedWhenXMLBaseCannotBeComposed`). The built-in
   fallback has two outcomes for an admitted reference, an identity or
-  unavailable (the empty string); `net/url` is a projection that narrows what
-  the fallback represents and never rejects. `ReferenceBase.WithXMLBase` fails
+  unavailable (the empty string), and never rejects; `canonicalURI` states
+  which authorities it represents. `ReferenceBase.WithXMLBase` fails
   only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
 - A composition costs time and memory linear in the bytes of the base and the
   reference, whatever path segments those bytes spell, so this module composes
   only on request and keeps no base, and neither it nor `uriref` lists the
-  segments of a path (`removeURLDotSegments`, `removeRelativeDotSegments`).
-  `ReferenceBase.TextBytes` is the
-  size of both spellings, which the schema loader charges to its reference text
-  budget before it calls `WithXMLBase` or `ResolveFrom`; the bytes a
-  composition may allocate for each byte charged are published in
+  segments of a path: each writes its result once, into the buffer it removes
+  the dot segments in (`removeURLDotSegments`, `appendMergedPath`).
+  `ReferenceBase.CompositionBytes` is the size of both spellings of a base
+  and a reference, the built-in ones as XLink escaping lengthens them, which
+  the schema loader charges to its reference text budget before it calls
+  `WithXMLBase` or `ResolveFrom`; the bytes a composition may allocate for
+  each byte charged are published in
   [Compilation](docs/RESOURCE_LIMITS.md#compilation)
   (`TestACompositionAllocatesInProportionToItsCharge`). `ResolveFrom` hands
   the custom resolver the base and the location as they are and composes only
-  the built-in spelling of the location.
+  the built-in spelling of the location, which is the key of the document it
+  names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`).
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
   (`ResolverFailure`): the error the resolver returned, or its answer of a
   source without a name. The schema loader reports a marked failure as
@@ -214,13 +217,20 @@ owns no XSD vocabulary or graph policy.
   derives the bound from `MaxSchemaSourceBytes` and the remaining
   `MaxSchemaTotalBytes`, names and locates the limit and joins the source's
   errors to it.
-- `Key` and the built-in fallback canonicalize one spelling of a URI, the
-  XLink-escaped one, so a source named `urn:doc:é` is the document a
+- `Key` and the built-in fallback give a URI one identity spelling
+  (`canonicalURI`): its XLink-escaped spelling in the normal form of RFC 3986
+  section 6.2.2, which this module writes from the components `uriref`
+  parsed. A source named `urn:doc:é` is therefore the document a
   `schemaLocation="urn:doc:é"` resolves to
-  (`TestAReferenceSpelledAsASourceNameResolvesToItsKey`). Source names that
-  differ only by that escaping, such as `urn:a b` and `urn:a%20b`, are
-  therefore one identity, and different content under them is a
-  `schema.reference` error.
+  (`TestAReferenceSpelledAsASourceNameResolvesToItsKey`), and source names
+  that differ only by that escaping, such as `urn:a b` and `urn:a%20b`, are
+  one identity, under which different content is a `schema.reference` error.
+  Only the ASCII letters of a host change case, user information is
+  normalized like a path, and a source name that is not a URI reference is
+  its own key. The built-in backends represent no authority whose port is not
+  decimal digits, or whose host holds a colon outside an IP literal or an
+  escaped ASCII character
+  ([I-053](docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
 
 ### `internal/uriref`
 
@@ -231,13 +241,15 @@ RFC 2396 section 5.2 with the five repairs of
 one changes an RFC 2396 Appendix C result, a reference with an empty path
 keeping the base path. `Reference.Raw` is the
 datatype value (`internal/value`) and custom-resolver spelling;
-`Reference.Escaped` is the spelling `internal/source` canonicalizes for source
+`AppendEscaped` writes the spelling `internal/source` canonicalizes for source
 identity (`Key`) and for the built-in fallback, so the characters XLink
 escaping encodes decide which source names are one identity
 (`TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling`). Local source names and
 Unix paths never enter `Reference`; a scheme-bearing source name is parsed as
 a URI base and for its key. `HasScheme` is the one reading of the scheme
 grammar: `internal/source` classifies a source name as local or URI with it.
+`IndexDotSegment` is the one reading of a dot segment, which composition and
+identity each remove by their own rule.
 
 `Check`, which admits anyURI literals for `internal/value` and
 `internal/schema`, accepts exactly the references `Parse` accepts, including
@@ -1766,6 +1778,21 @@ graph preserves these ownership rules:
   ([I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
   and identity removes it, as RFC 3986 section 5.2.4 does, so the two are
   different rules that share only how they hold their segments.
+- Canonicalizing identities through `net/url` was rejected: it escapes and
+  unescapes a URL on each of its passes, so a composition allocated up to 72
+  bytes for each byte the reference text budget charged, 5.4 GiB for a 310 KB
+  document, and the hosts it accepts change with the Go release and its
+  compatibility settings, which would change document identity with them.
+  Reproducing its output in this module was rejected for the second reason.
+  It decodes and re-encodes user information, folds the case of a host by
+  Unicode, and rewrites a path that would read as an authority with `%2F`,
+  none of which RFC 3986 section 6.2.2 asks for, and the last gave
+  `foo:/.//x` the identity of the opaque `foo:%2F/x`. Keeping it for source
+  names `uriref` rejects was rejected: no reference resolves to such a name,
+  so canonicalizing it joins no document to it, and identity would have two
+  owners. Charging a reference three times its bytes instead of its escaped
+  length was rejected: it triples the charge of the text XLink escaping
+  leaves as it is.
 - Keeping source buffers for exact byte equality was rejected: it retains
   complete inputs, and reopening cannot recover prior bytes. Raw byte length
   plus SHA-256 identifies content.

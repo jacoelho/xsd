@@ -12,9 +12,9 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/uriref"
@@ -94,10 +94,29 @@ func newResolverBase(value string) resolverBase {
 	return resolverBase{value: value, kind: resolverBaseURI}
 }
 
-// TextBytes returns the bytes a composition against b reads: its
-// custom-resolver spelling and its built-in fallback spelling.
-func (b ReferenceBase) TextBytes() uint64 {
-	return uint64(len(b.resolver.value)) + uint64(len(b.fallback))
+// CompositionBytes returns the bytes that composing reference with b reads:
+// the base and the reference in the spelling a custom resolver receives, and
+// both again in the spelling the built-in backends compose, which XLink
+// escaping lengthens.
+func (b ReferenceBase) CompositionBytes(reference uriref.Reference) uint64 {
+	resolverBytes := uint64(len(b.resolver.value)) + uint64(len(reference.Raw()))
+	return resolverBytes + builtinBaseBytes(b.fallback) + escapedBytes(reference)
+}
+
+func escapedBytes(reference uriref.Reference) uint64 {
+	return uint64(reference.EscapedLen()) //nolint:gosec // A length is never negative.
+}
+
+func builtinBaseBytes(fallback string) uint64 {
+	if isLocalName(fallback) {
+		return uint64(len(fallback))
+	}
+	base, err := uriref.Parse(fallback)
+	if err != nil {
+		// Nothing composes with a name that is no URI reference.
+		return uint64(len(fallback))
+	}
+	return escapedBytes(base)
 }
 
 // WithXMLBase applies one xml:base value. Syntactically valid URI forms that
@@ -136,18 +155,26 @@ func fallbackWithoutFragment(fallback string) string {
 	return fallback
 }
 
-// builtinTarget returns the spelling the built-in backends give location, a
-// reference without a fragment, under b, or the empty string when they cannot
-// represent it. The custom-resolver spelling of b is not composed.
+// builtinTarget returns the key of the document that location, a reference
+// without a fragment, names to the built-in backends under b, or the empty
+// string when they cannot represent it. The custom-resolver spelling of b is
+// not composed.
 func (b ReferenceBase) builtinTarget(location uriref.Reference) (string, error) {
 	if location.Raw() == "" {
-		return fallbackWithoutFragment(b.fallback), nil
+		fallback := fallbackWithoutFragment(b.fallback)
+		if fallback == "" {
+			return "", nil
+		}
+		return Key(fallback), nil
 	}
 	fallback, err := resolveFallbackBase(b, location)
-	if err != nil {
+	if err != nil || fallback == "" {
 		return "", err
 	}
-	return fallbackWithoutFragment(fallback), nil
+	if isLocalName(fallback) {
+		return canonicalLocalPath(fallback), nil
+	}
+	return fallback, nil
 }
 
 func resolveFallbackBase(base ReferenceBase, reference uriref.Reference) (string, error) {
@@ -360,17 +387,12 @@ func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Referenc
 	if err != nil {
 		return Resolution{}, err
 	}
-	if target == "" {
-		return Resolution{}, nil
+	if s.context.localFileFallback && target != "" && isLocalName(target) {
+		resolved := File(target)
+		resolved.context.resolver = s.context.resolver
+		return Resolution{source: resolved, target: Key(resolved.name), supplied: true}, nil
 	}
-	if s.context.localFileFallback {
-		if file, ok := localSchemaFile(target); ok {
-			resolved := File(file)
-			resolved.context.resolver = s.context.resolver
-			return Resolution{source: resolved, target: Key(resolved.name), supplied: true}, nil
-		}
-	}
-	return Resolution{target: Key(target)}, nil
+	return Resolution{target: target}, nil
 }
 
 // ReadResult reports a bounded source acquisition. Bytes and Digest describe
@@ -456,28 +478,23 @@ const maxConsecutiveEmptySchemaReads = 100
 
 // Key canonicalizes a schema source name for loaded-document identity (see
 // I-019 in docs/spec/INTERPRETATIONS.md). Scheme-less names are canonicalized
-// as local paths without URI parsing. A URI name is canonicalized from its
-// escaped spelling, the one a reference to it resolves to, so a name and a
-// schemaLocation spelled alike give one key. URI names keep an explicit empty
-// authority, query, or fragment delimiter and the case of an IPv6 zone
-// identifier, because those spellings can name distinct resources.
+// as local paths without URI parsing. A name that is a URI reference has the
+// key a reference spelled like it resolves to, so a name and a schemaLocation
+// spelled alike give one key: the local path of a file URI that names one,
+// and otherwise the spelling canonicalURI states. Any other name is its own
+// key, and so is one whose authority the built-in backends do not represent.
 func Key(name string) string {
 	if isLocalName(name) {
 		return canonicalLocalPath(name)
 	}
-	spelling := name
-	if reference, err := uriref.Parse(name); err == nil {
-		spelling = reference.Escaped()
-	}
-	u, err := url.Parse(spelling)
+	reference, err := uriref.Parse(name)
 	if err != nil {
 		return name
 	}
-	syntax := uriReferenceSyntaxFor(spelling, u)
-	if file, ok := localFileURIPath(u, syntax); ok {
-		return file
+	if path, ok := localFileURIPath(reference.Parts()); ok {
+		return filepath.Clean(filepath.FromSlash(path))
 	}
-	if canonical, ok := canonicalURL(u, syntax); ok {
+	if canonical, ok := canonicalURI(reference); ok {
 		return canonical
 	}
 	return name
@@ -563,54 +580,29 @@ func localResolverBase(path string, query resolverQuery) resolverBase {
 
 // resolveLocalFallback receives a nonempty, fragmentless admitted reference.
 // URI-base composition belongs to uriref; this path only projects local and
-// absolute references into the built-in backend's escaped identity spelling.
-// net/url narrows what the backend represents and never rejects: the empty
-// result means the reference is unavailable to the backend.
+// absolute references into the identity spelling of the built-in backends.
+// It never rejects: the empty result means the reference is unavailable to
+// them.
 func resolveLocalFallback(base string, reference uriref.Reference) string {
-	escaped := reference.Escaped()
-	ref, err := url.Parse(escaped)
-	if err != nil {
-		return ""
+	parts := reference.Parts()
+	if !parts.HasScheme {
+		return resolveLocalReference(base, parts)
 	}
-	authority := parseURIAuthoritySyntax(escaped, ref.Scheme)
-	if ref.Scheme != "" {
-		return resolveAbsoluteReference(ref, authority)
+	if path, ok := localFileURIPath(parts); ok {
+		return canonicalLocalReference(filepath.FromSlash(path), path)
 	}
-	return resolveLocalReference(base, ref, authority)
-}
-
-func resolveAbsoluteReference(ref *url.URL, authority uriAuthoritySyntax) string {
-	syntax := uriReferenceSyntax{authority: authority}
-	if strings.EqualFold(ref.Scheme, "file") {
-		ref.Scheme = "file"
-		if !hasEncodedPathSeparator(ref.EscapedPath()) {
-			if file, ok := localFileURIPath(ref, syntax); ok {
-				return canonicalLocalReference(file, ref.Path)
-			}
-		}
-	}
-	canonical, ok := canonicalURL(ref, syntax)
-	if !ok {
-		return ""
-	}
+	canonical, _ := canonicalURI(reference)
 	return canonical
 }
 
-func resolveLocalReference(base string, ref *url.URL, authority uriAuthoritySyntax) string {
-	if authority.kind != uriAuthorityAbsent && (authority.kind != uriAuthorityEmpty || authority.escapedPath == "") {
+func resolveLocalReference(base string, ref uriref.Parts) string {
+	if ref.HasQuery || ref.HasAuthority && (ref.Authority != "" || ref.Path == "") {
 		return ""
 	}
-	if hasEncodedPathSeparator(ref.EscapedPath()) {
+	if hasEncodedPathSeparator(ref.Path) {
 		return ""
 	}
-	if ref.Host != "" || ref.RawQuery != "" || ref.ForceQuery {
-		return ""
-	}
-	refPath, err := url.PathUnescape(ref.EscapedPath())
-	if err != nil || strings.IndexByte(refPath, 0) >= 0 {
-		return ""
-	}
-	return resolveLocalReferencePath(base, refPath)
+	return resolveLocalReferencePath(base, percentDecoded(ref.Path))
 }
 
 func resolveLocalReferencePath(base, refPath string) string {
@@ -621,256 +613,228 @@ func resolveLocalReferencePath(base, refPath string) string {
 	return canonicalLocalReference(resolved, refPath)
 }
 
-type uriAuthorityKind uint8
-
-const (
-	uriAuthorityAbsent uriAuthorityKind = iota
-	uriAuthorityNonEmpty
-	uriAuthorityEmpty
-)
-
-type uriAuthoritySyntax struct {
-	escapedPath string
-	kind        uriAuthorityKind
-}
-
-func (a uriAuthoritySyntax) present() bool {
-	return a.kind == uriAuthorityNonEmpty || a.kind == uriAuthorityEmpty
-}
-
-// uriReferenceSyntax carries the delimiters of a URI that net/url does not
-// retain: an empty authority and the '#' of an empty fragment.
-type uriReferenceSyntax struct {
-	authority   uriAuthoritySyntax
-	hasFragment bool
-}
-
-func uriReferenceSyntaxFor(raw string, parsed *url.URL) uriReferenceSyntax {
-	return uriReferenceSyntax{
-		authority:   parseURIAuthoritySyntax(raw, parsed.Scheme),
-		hasFragment: strings.IndexByte(raw, '#') >= 0,
-	}
-}
-
-func canonicalURL(parsed *url.URL, syntax uriReferenceSyntax) (string, bool) {
-	u := *parsed
-	u.Scheme = strings.ToLower(u.Scheme)
-	u.Host = canonicalURIHost(u.Host)
-	if !canonicalizeURLPath(&u) {
+// localFileURIPath returns the path of the local file that uri, the parts of
+// a reference, names, with its escapes decoded: the path of a file URI that
+// has no query or fragment, not even an empty one, and no host but localhost.
+func localFileURIPath(uri uriref.Parts) (string, bool) {
+	if !strings.EqualFold(uri.Scheme, "file") || uri.HasQuery || uri.HasFragment {
 		return "", false
 	}
-	query, ok := canonicalEscapedComponent(u.RawQuery)
-	if !ok {
+	if uri.Authority != "" && !strings.EqualFold(uri.Authority, "localhost") {
 		return "", false
 	}
-	u.RawQuery = query
-	if !canonicalizeURLFragment(&u) {
+	if !strings.HasPrefix(uri.Path, "/") || hasEncodedPathSeparator(uri.Path) {
 		return "", false
 	}
-	canonical := preserveAuthoritySyntax(u.String(), &u, syntax.authority)
-	if syntax.hasFragment && u.Fragment == "" {
-		canonical += "#"
-	}
-	return canonical, true
+	return percentDecoded(uri.Path), true
 }
 
-func canonicalizeURLPath(u *url.URL) bool {
-	if u.Opaque != "" {
-		opaque, ok := canonicalEscapedComponent(u.Opaque)
-		if !ok {
-			return false
+// canonicalURI returns the identity spelling of reference, which has a scheme:
+// its XLink-escaped spelling in the normal form of RFC 3986 section 6.2.2.
+// The scheme and the host are in lower case, an escape is in upper case or,
+// when it spells an unreserved character, decoded, and a path that starts
+// with "/" has no dot segments. An authority, query or fragment that is
+// empty keeps its delimiter, which can name a distinct resource. It reports
+// false for an authority the built-in backends do not represent (I-053 in
+// docs/spec/INTERPRETATIONS.md).
+//
+// It costs time and memory in proportion to the bytes of that escaped
+// spelling: it writes the identity once, into the buffer it removes the dot
+// segments in, and returns reference's own spelling when that is the
+// identity.
+func canonicalURI(reference uriref.Reference) (string, bool) {
+	uri := reference.Parts()
+	canonical := make([]byte, 0, reference.EscapedLen()+len("/."))
+	canonical = appendLowerASCII(canonical, uri.Scheme)
+	canonical = append(canonical, ':')
+	if uri.HasAuthority {
+		var representable bool
+		canonical = append(canonical, "//"...)
+		if canonical, representable = appendCanonicalAuthority(canonical, uri.Authority); !representable {
+			return "", false
 		}
-		u.Opaque = opaque
-		return true
 	}
-	escaped, ok := canonicalEscapedComponent(u.EscapedPath())
-	if !ok {
-		return false
+	canonical = appendCanonicalPath(canonical, uri)
+	if uri.HasQuery {
+		canonical = append(canonical, '?')
+		canonical = appendCanonicalComponent(canonical, uri.Query)
 	}
-	escaped = removeURLDotSegments(escaped)
-	decoded, err := url.PathUnescape(escaped)
-	if err != nil {
-		return false
+	if uri.HasFragment {
+		canonical = append(canonical, '#')
+		canonical = appendCanonicalComponent(canonical, uri.Fragment)
 	}
-	u.Path = decoded
-	u.RawPath = escaped
-	if (&url.URL{Path: decoded}).EscapedPath() == escaped {
-		u.RawPath = ""
+	if string(canonical) == reference.Raw() {
+		return reference.Raw(), true
 	}
-	return true
+	return string(canonical), true
 }
 
-func canonicalizeURLFragment(u *url.URL) bool {
-	escapedFragment, ok := canonicalEscapedComponent(u.EscapedFragment())
-	if !ok {
-		return false
+// appendCanonicalAuthority appends authority with its user information
+// normalized like any other component and its host in lower case. It reports
+// false for what I-053 names: a port that is not decimal digits, and a host
+// that holds a colon outside an IP literal or an escape of an ASCII
+// character, which XLink escaping also writes for one RFC 2396 excludes.
+func appendCanonicalAuthority(dst []byte, authority string) ([]byte, bool) {
+	hostport := authority
+	if userinfo, rest, found := strings.CutLast(authority, "@"); found {
+		dst = appendCanonicalComponent(dst, userinfo)
+		dst = append(dst, '@')
+		hostport = rest
 	}
-	fragment, err := url.PathUnescape(escapedFragment)
-	if err != nil {
-		return false
+	host, port := splitPort(hostport)
+	if strings.TrimLeft(port, "0123456789") != "" {
+		return dst, false
 	}
-	u.Fragment = fragment
-	u.RawFragment = escapedFragment
-	if (&url.URL{Fragment: fragment}).EscapedFragment() == escapedFragment {
-		u.RawFragment = ""
+	start := len(dst)
+	dst = uriref.AppendEscaped(dst, host)
+	if !canonicalizeHost(dst[start:]) {
+		return dst, false
 	}
-	return true
+	if len(host) < len(hostport) {
+		dst = append(dst, ':')
+		dst = append(dst, port...)
+	}
+	return dst, true
 }
 
-func preserveAuthoritySyntax(canonical string, u *url.URL, authority uriAuthoritySyntax) string {
-	if !authority.present() || u.Opaque != "" || u.Host != "" || u.User != nil {
-		return canonical
+// splitPort splits hostport at the colon that starts its port. An IP
+// literal, which uriref admits only as a bracketed IPv6 address, holds
+// colons of its own and ends the host with its bracket.
+func splitPort(hostport string) (host, port string) {
+	colon := strings.LastIndexByte(hostport, ':')
+	if colon < 0 || strings.HasSuffix(hostport, "]") {
+		return hostport, ""
 	}
-	start := 0
-	if u.Scheme != "" {
-		start = len(u.Scheme) + 1
-	}
-	if strings.HasPrefix(canonical[start:], "//") {
-		return canonical
-	}
-	return canonical[:start] + "//" + canonical[start:]
+	return hostport[:colon], hostport[colon+1:]
 }
 
-func canonicalURIHost(host string) string {
-	if !strings.HasPrefix(host, "[") {
-		return strings.ToLower(host)
-	}
-	closingBracket := strings.LastIndexByte(host, ']')
-	if closingBracket < 0 {
-		return strings.ToLower(host)
-	}
-	literal := host[1:closingBracket]
-	zone := strings.IndexByte(literal, '%')
-	if zone < 0 {
-		return strings.ToLower(host)
-	}
-	return "[" + strings.ToLower(literal[:zone]) + literal[zone:] + host[closingBracket:]
-}
-
-// parseURIAuthoritySyntax reads the authority delimiter of raw. scheme is the
-// scheme net/url parsed from raw, so raw starts with it and a colon.
-func parseURIAuthoritySyntax(raw, scheme string) uriAuthoritySyntax {
-	rest := raw
-	if scheme != "" {
-		rest = raw[len(scheme)+len(":"):]
-	}
-	if !strings.HasPrefix(rest, "//") {
-		return uriAuthoritySyntax{kind: uriAuthorityAbsent}
-	}
-	hierarchy := rest[2:]
-	if end := strings.IndexAny(hierarchy, "?#"); end >= 0 {
-		hierarchy = hierarchy[:end]
-	}
-	if hierarchy == "" {
-		return uriAuthoritySyntax{kind: uriAuthorityEmpty}
-	}
-	if hierarchy[0] == '/' {
-		return uriAuthoritySyntax{kind: uriAuthorityEmpty, escapedPath: hierarchy}
-	}
-	return uriAuthoritySyntax{kind: uriAuthorityNonEmpty}
-}
-
-// removeURLDotSegments applies RFC 3986 path resolution without collapsing
-// empty segments, which remain identity-significant for hierarchical URIs. It
-// costs time and memory in proportion to the bytes of escaped, not to its
-// segments, for the reason uriref gives for its own removal: it holds the
-// segments that remain as the text they spell, joined by "/", so removing the
-// last of them truncates that text at its last "/".
-func removeURLDotSegments(escaped string) string {
-	if !hasDotSegment(escaped) {
-		return escaped
-	}
-	kept := make([]byte, 0, len(escaped))
-	segments := 0
-	last := ""
-	for segment := range strings.SplitSeq(escaped, "/") {
-		last = segment
-		switch segment {
-		case ".":
-		case "..":
-			// A lone empty segment is the root, which ".." does not leave.
-			if segments > 1 || len(kept) > 0 {
-				kept = kept[:max(bytes.LastIndexByte(kept, '/'), 0)]
-				segments--
+// canonicalizeHost rewrites host, an XLink-escaped host, in place and reports
+// whether the built-in backends represent it.
+func canonicalizeHost(host []byte) bool {
+	literal := bytes.HasPrefix(host, []byte("["))
+	for i := 0; i < len(host); i++ {
+		switch b := host[i]; {
+		case b == '%':
+			if hexValue(host[i+1]) < 8 {
+				return false
 			}
+			host[i+1], host[i+2] = upperHex[hexValue(host[i+1])], upperHex[hexValue(host[i+2])]
+			i += 2
+		case b == ':' && !literal:
+			return false
 		default:
+			host[i] = lowerASCII(b)
+		}
+	}
+	return true
+}
+
+func appendCanonicalPath(dst []byte, uri uriref.Parts) []byte {
+	start := len(dst)
+	dst = appendCanonicalComponent(dst, uri.Path)
+	if !strings.HasPrefix(uri.Path, "/") {
+		return dst
+	}
+	dst = dst[:start+len(removeURLDotSegments(dst[start:]))]
+	if !uri.HasAuthority && bytes.HasPrefix(dst[start:], []byte("//")) {
+		// RFC 3986 section 3.3: a path cannot begin with "//" when there is
+		// no authority.
+		dst = slices.Insert(dst, start, '/', '.')
+	}
+	return dst
+}
+
+// removeURLDotSegments applies RFC 3986 path resolution to path in place
+// without collapsing empty segments, which remain identity-significant for
+// hierarchical URIs. It costs time in proportion to the bytes of path, not to
+// its segments, and no memory: it holds the segments that remain as the text
+// they spell at the start of path, joined by "/", so removing the last of
+// them truncates that text at its last "/".
+func removeURLDotSegments(path []byte) []byte {
+	first := uriref.IndexDotSegment(path)
+	if first < 0 {
+		return path
+	}
+	kept, segments := path[:0], 0
+	if first > 0 {
+		// The segments before the first dot segment stay where they are.
+		kept = path[:first-1]
+		segments = bytes.Count(kept, []byte("/")) + 1
+	}
+	endsInDotSegment := false
+	for start := first; start <= len(path); {
+		end := len(path)
+		if next := bytes.IndexByte(path[start:], '/'); next >= 0 {
+			end = start + next
+		}
+		segment := path[start:end]
+		start = end + 1
+		endsInDotSegment = string(segment) == "." || string(segment) == ".."
+		switch {
+		case string(segment) == ".":
+		case string(segment) != "..":
 			kept = appendURLSegment(kept, segments, segment)
 			segments++
+		case segments > 1 || len(kept) > 0:
+			kept = kept[:max(bytes.LastIndexByte(kept, '/'), 0)]
+			segments--
 		}
 	}
-	if last == "." || last == ".." {
-		kept = appendURLSegment(kept, segments, "")
+	if endsInDotSegment {
+		kept = appendURLSegment(kept, segments, nil)
 	}
-	return string(kept)
+	return kept
 }
 
-func hasDotSegment(path string) bool {
-	for segment := range strings.SplitSeq(path, "/") {
-		if segment == "." || segment == ".." {
-			return true
-		}
-	}
-	return false
-}
-
-func appendURLSegment(kept []byte, segments int, segment string) []byte {
+// appendURLSegment appends segment, which may be a later part of the array
+// kept is in: the text kept holds is shorter than the text read before
+// segment.
+func appendURLSegment(kept []byte, segments int, segment []byte) []byte {
 	if segments > 0 {
 		kept = append(kept, '/')
 	}
 	return append(kept, segment...)
 }
 
-func canonicalEscapedComponent(escaped string) (string, bool) {
-	if !strings.Contains(escaped, "%") {
-		return escaped, true
+// appendCanonicalComponent appends component, a part of a Reference, as XLink
+// escaping spells it, with each escape in upper case or, when it spells an
+// unreserved character, decoded.
+func appendCanonicalComponent(dst []byte, component string) []byte {
+	start := len(dst)
+	dst = uriref.AppendEscaped(dst, component)
+	escaped := dst[start:]
+	if bytes.IndexByte(escaped, '%') < 0 {
+		return dst
 	}
-	var b strings.Builder
-	b.Grow(len(escaped))
+	canonical := escaped[:0]
 	for i := 0; i < len(escaped); i++ {
 		if escaped[i] != '%' {
-			b.WriteByte(escaped[i])
+			canonical = append(canonical, escaped[i])
 			continue
 		}
-		ok := appendCanonicalEscape(&b, escaped[i:])
-		if !ok {
-			return "", false
-		}
+		value := hexValue(escaped[i+1])<<4 | hexValue(escaped[i+2])
 		i += 2
+		if isURIUnreserved(value) {
+			canonical = append(canonical, value)
+			continue
+		}
+		canonical = append(canonical, '%', upperHex[value>>4], upperHex[value&0xf])
 	}
-	return b.String(), true
+	return dst[:start+len(canonical)]
 }
 
-func appendCanonicalEscape(b *strings.Builder, escaped string) bool {
-	if len(escaped) < 3 {
-		return false
-	}
-	hi, hiOK := hexValue(escaped[1])
-	lo, loOK := hexValue(escaped[2])
-	if !hiOK || !loOK {
-		return false
-	}
-	value := hi<<4 | lo
-	if isURIUnreserved(value) {
-		b.WriteByte(value)
-		return true
-	}
-	const upperHex = "0123456789ABCDEF"
-	b.WriteByte('%')
-	b.WriteByte(upperHex[value>>4])
-	b.WriteByte(upperHex[value&0xf])
-	return true
-}
+const upperHex = "0123456789ABCDEF"
 
-func hexValue(b byte) (byte, bool) {
+// hexValue returns the value of b, a hexadecimal digit of an escape that
+// uriref validated.
+func hexValue(b byte) byte {
 	switch {
-	case b >= '0' && b <= '9':
-		return b - '0', true
-	case b >= 'a' && b <= 'f':
-		return b - 'a' + 10, true
-	case b >= 'A' && b <= 'F':
-		return b - 'A' + 10, true
+	case b <= '9':
+		return b - '0'
+	case b <= 'F':
+		return b - 'A' + 10
 	default:
-		return 0, false
+		return b - 'a' + 10
 	}
 }
 
@@ -879,9 +843,55 @@ func isURIUnreserved(b byte) bool {
 		b >= '0' && b <= '9' || b == '-' || b == '.' || b == '_' || b == '~'
 }
 
+func lowerASCII(b byte) byte {
+	if b >= 'A' && b <= 'Z' {
+		return b + ('a' - 'A')
+	}
+	return b
+}
+
+func appendLowerASCII(dst []byte, text string) []byte {
+	for i := range len(text) {
+		dst = append(dst, lowerASCII(text[i]))
+	}
+	return dst
+}
+
+// hasEncodedPathSeparator reports whether path, a part of a Reference, spells
+// a "/" or a NUL that separates none of its segments: as an escape or, for a
+// NUL, as itself.
 func hasEncodedPathSeparator(path string) bool {
-	lower := strings.ToLower(path)
-	return strings.Contains(lower, "%2f") || strings.Contains(lower, "%00")
+	for i := 0; i < len(path); i++ {
+		switch path[i] {
+		case 0:
+			return true
+		case '%':
+			if value := hexValue(path[i+1])<<4 | hexValue(path[i+2]); value == '/' || value == 0 {
+				return true
+			}
+			i += 2
+		}
+	}
+	return false
+}
+
+// percentDecoded returns text, a part of a Reference, with each escape
+// replaced by the byte it spells.
+func percentDecoded(text string) string {
+	if strings.IndexByte(text, '%') < 0 {
+		return text
+	}
+	var decoded strings.Builder
+	decoded.Grow(len(text))
+	for i := 0; i < len(text); i++ {
+		if text[i] != '%' {
+			decoded.WriteByte(text[i])
+			continue
+		}
+		decoded.WriteByte(hexValue(text[i+1])<<4 | hexValue(text[i+2]))
+		i += 2
+	}
+	return decoded.String()
 }
 
 func canonicalLocalPath(name string) string {
@@ -953,30 +963,4 @@ func errorsAreOnly(causes []error, target error) bool {
 		}
 	}
 	return true
-}
-
-func localSchemaFile(resolved string) (string, bool) {
-	if isLocalName(resolved) {
-		return canonicalLocalPath(resolved), true
-	}
-	u, err := url.Parse(resolved)
-	if err != nil {
-		return "", false
-	}
-	return localFileURIPath(u, uriReferenceSyntaxFor(resolved, u))
-}
-
-// localFileURIPath returns the local filesystem path represented by u.
-// syntax carries the trailing '#' that net/url does not retain.
-func localFileURIPath(u *url.URL, syntax uriReferenceSyntax) (string, bool) {
-	if !strings.EqualFold(u.Scheme, "file") || u.User != nil || u.RawQuery != "" || u.ForceQuery || syntax.hasFragment || u.Fragment != "" {
-		return "", false
-	}
-	if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
-		return "", false
-	}
-	if hasEncodedPathSeparator(u.EscapedPath()) || u.Path == "" || strings.IndexByte(u.Path, 0) >= 0 {
-		return "", false
-	}
-	return filepath.Clean(filepath.FromSlash(u.Path)), true
 }

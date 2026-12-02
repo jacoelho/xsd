@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -42,7 +41,18 @@ func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
 		{name: "empty authority path", in: "foo:///schema.xsd", want: "foo:///schema.xsd"},
 		{name: "hierarchical uri", in: "https://example.test/schemas/../types.xsd", want: "https://example.test/types.xsd"},
 		{name: "URL case and unreserved escape", in: "HTTPS://EXAMPLE.test/%74ypes.xsd", want: "https://example.test/types.xsd"},
-		{name: "IPv6 address case preserves zone", in: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd", want: "http://[fe80::abcd%25Eth0]:8080/types.xsd"},
+		{name: "IPv6 address case", in: "HTTP://[FE80::ABCD]:8080/types.xsd", want: "http://[fe80::abcd]:8080/types.xsd"},
+		{name: "name that is no URI reference", in: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd", want: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd"},
+		{name: "user information keeps its case and reserved characters", in: "http://U%7e!%3a@EXAMPLE.test/types.xsd", want: "http://U~!%3A@example.test/types.xsd"},
+		{name: "host outside ASCII keeps its case", in: "http://É%c3%a9.TEST/types.xsd", want: "http://%C3%89%C3%A9.test/types.xsd"},
+		{name: "empty port", in: "http://EXAMPLE.test:/types.xsd", want: "http://example.test:/types.xsd"},
+		{name: "path that would read as an authority", in: "foo:/a/..//b.xsd", want: "foo:/.//b.xsd"},
+		{name: "opaque path keeps dot segments", in: "urn:a/../b/./c", want: "urn:a/../b/./c"},
+		{name: "port that is not a number", in: "HTTP://h:abc/types.xsd", want: "HTTP://h:abc/types.xsd"},
+		{name: "escaped ASCII in host", in: "HTTP://a%41b/types.xsd", want: "HTTP://a%41b/types.xsd"},
+		{name: "escaped percent sign in host", in: "HTTP://a%25b/types.xsd", want: "HTTP://a%25b/types.xsd"},
+		{name: "character XLink escaping encodes in host", in: "HTTP://a b/types.xsd", want: "HTTP://a b/types.xsd"},
+		{name: "colon in host", in: "FOO://a:b:80/types.xsd", want: "FOO://a:b:80/types.xsd"},
 		{name: "URL query unreserved escape", in: "https://example.test/types.xsd?q=%7e", want: "https://example.test/types.xsd?q=~"},
 		{name: "opaque unreserved escape", in: "urn:item%7e", want: "urn:item~"},
 		{name: "fragment unreserved escape", in: "https://example.test/types.xsd#%7e", want: "https://example.test/types.xsd#~"},
@@ -64,27 +74,42 @@ func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
 	}
 }
 
-func TestReferenceBaseTextBytesCountsBothSpellings(t *testing.T) {
+func TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference(t *testing.T) {
 	t.Parallel()
 
 	const name = "schemas/root.xsd"
 	base := Bytes(name, nil).ReferenceBase()
-	if got, want := base.TextBytes(), uint64(2*len(name)); got != want {
-		t.Fatalf("TextBytes() of a source name = %d, want %d", got, want)
-	}
 	composed, err := base.WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
 	if err != nil {
 		t.Fatalf("WithXMLBase() error = %v", err)
-	}
-	if got, want := composed.TextBytes(), uint64(len("//cdn.example/schemas/")); got != want {
-		t.Fatalf("TextBytes() of a base only a resolver can use = %d, want %d", got, want)
 	}
 	uncomposable, err := Bytes("urn:root", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/"))
 	if err != nil {
 		t.Fatalf("WithXMLBase() error = %v", err)
 	}
-	if got := uncomposable.TextBytes(); got != 0 {
-		t.Fatalf("TextBytes() of an uncomposable base = %d, want 0", got)
+	for _, tt := range []struct {
+		name      string
+		base      ReferenceBase
+		reference string
+		spellings []string
+	}{
+		{name: "source name", base: base, reference: "a.xsd", spellings: []string{name, "a.xsd", name, "a.xsd"}},
+		{name: "reference XLink escaping lengthens", base: base, reference: "é^.xsd", spellings: []string{name, "é^.xsd", name, "%C3%A9%5E.xsd"}},
+		{
+			name: "source name XLink escaping lengthens", base: Bytes("http://h/é/root.xsd", nil).ReferenceBase(), reference: "a.xsd",
+			spellings: []string{"http://h/é/root.xsd", "a.xsd", "http://h/%C3%A9/root.xsd", "a.xsd"},
+		},
+		{name: "source name that is no URI reference", base: Bytes("x:%zz", nil).ReferenceBase(), reference: "a.xsd", spellings: []string{"x:%zz", "a.xsd", "x:%zz", "a.xsd"}},
+		{name: "base only a resolver can use", base: composed, reference: "", spellings: []string{"//cdn.example/schemas/"}},
+		{name: "uncomposable base", base: uncomposable, reference: "a.xsd", spellings: []string{"a.xsd", "a.xsd"}},
+	} {
+		var want uint64
+		for _, spelling := range tt.spellings {
+			want += uint64(len(spelling))
+		}
+		if got := tt.base.CompositionBytes(mustURIReference(t, tt.reference)); got != want {
+			t.Errorf("CompositionBytes(%q) of a %s = %d, want %d, the bytes of %q", tt.reference, tt.name, got, want, tt.spellings)
+		}
 	}
 }
 
@@ -1247,6 +1272,9 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		{name: "file URI empty query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?", wantTarget: "file:///tmp/types.xsd?"},
 		{name: "URL encoded separator preserved", base: "https://example.test/a/main.xsd", location: "a%2fb.xsd", wantTarget: "https://example.test/a/a%2Fb.xsd"},
 		{name: "URL empty segment preserved", base: "https://example.test/a/main.xsd", location: "x//y.xsd", wantTarget: "https://example.test/a/x//y.xsd"},
+		{name: "URL user information", base: "https://U%7e!@EXAMPLE.test/a/main.xsd", location: "types.xsd", wantTarget: "https://U~!@example.test/a/types.xsd"},
+		{name: "URL host outside ASCII", base: "https://É.test/a/main.xsd", location: "types.xsd", wantTarget: "https://%C3%89.test/a/types.xsd"},
+		{name: "base path that would read as an authority", base: "foo:/a/..//b/main.xsd", location: "types.xsd", wantTarget: "foo:/.//b/types.xsd"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1273,9 +1301,16 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 	unavailable := []unavailableCase{
 		{base: "schemas/main.xsd", location: "child%2fname.xsd"},
 		{base: "schemas/main.xsd", location: "child%00name.xsd"},
+		{base: "schemas/main.xsd", location: "child\x00name.xsd"},
 		{base: "schemas/main.xsd", location: "child.xsd?"},
 		{base: "urn:root", location: "child.xsd"},
 		{base: "https://example.test/%zz/root.xsd", location: "child.xsd"},
+		{base: "schemas/main.xsd", location: "http://h:abc/child.xsd"},
+		{base: "schemas/main.xsd", location: "http://a%41b/child.xsd"},
+		{base: "schemas/main.xsd", location: "http://a%25b/child.xsd"},
+		{base: "schemas/main.xsd", location: "http://a b/child.xsd"},
+		{base: "schemas/main.xsd", location: "foo://a:b:80/child.xsd"},
+		{base: "http://h:abc/main.xsd", location: "child.xsd"},
 	}
 	for _, tt := range unavailable {
 		resolved, err := Bytes(tt.base, nil).ResolveFrom(Bytes(tt.base, nil).ReferenceBase(), mustURIReference(t, tt.location))
@@ -1328,52 +1363,84 @@ func allocatedBytes(f func()) uint64 {
 func TestACompositionAllocatesInProportionToItsCharge(t *testing.T) {
 	const (
 		textBytes = 256 << 10
-		// The bounds docs/RESOURCE_LIMITS.md publishes: for text that holds no
-		// escape and no character XLink escaping encodes, and for any text.
-		plainBytesPerChargedByte   = 12
-		escapedBytesPerChargedByte = 96
+		// The bound docs/RESOURCE_LIMITS.md publishes.
+		bytesPerChargedByte = 3
+		fixedBytes          = 256
 	)
-	for _, text := range []struct {
-		segment             string
-		bytesPerChargedByte uint64
-	}{
-		{segment: "/", bytesPerChargedByte: plainBytesPerChargedByte},
-		{segment: "a/", bytesPerChargedByte: plainBytesPerChargedByte},
-		{segment: "./", bytesPerChargedByte: plainBytesPerChargedByte},
-		{segment: "../", bytesPerChargedByte: plainBytesPerChargedByte},
-		{segment: "a/../", bytesPerChargedByte: plainBytesPerChargedByte},
-		{segment: "^/", bytesPerChargedByte: escapedBytesPerChargedByte},
-		{segment: "%5e/../", bytesPerChargedByte: escapedBytesPerChargedByte},
-		{segment: "é", bytesPerChargedByte: escapedBytesPerChargedByte},
-	} {
-		path := strings.Repeat(text.segment, textBytes/len(text.segment))
-		for _, tt := range []struct {
-			name      string
-			source    Source
-			reference uriref.Reference
+	repeat := func(unit string) string { return strings.Repeat(unit, textBytes/len(unit)) }
+	type shape struct{ name, source, reference string }
+	var shapes []shape
+	for _, segment := range []string{"/", "a/", "./", "../", "a/../", "^/", "%5e/../", "%7e/", "é"} {
+		path := repeat(segment)
+		shapes = append(shapes,
+			shape{name: fmt.Sprintf("base path of %q", segment), source: "http://h/" + path + "r.xsd", reference: "a.xsd"},
+			shape{name: fmt.Sprintf("reference path of %q", segment), source: "http://h/a/r.xsd", reference: path + "a.xsd"},
+			shape{name: fmt.Sprintf("file URI path of %q", segment), source: "file:///" + path + "r.xsd", reference: "a.xsd"},
+			shape{name: fmt.Sprintf("local reference path of %q", segment), source: "/d/r.xsd", reference: path + "a.xsd"},
+		)
+	}
+	shapes = append(shapes,
+		shape{name: "host", source: "http://" + repeat("H") + "/r.xsd", reference: "a.xsd"},
+		shape{name: "host outside ASCII", source: "http://" + repeat("é") + "/r.xsd", reference: "a.xsd"},
+		shape{name: "host the built-in backends do not represent", source: "http://" + repeat("^") + "/r.xsd", reference: "a.xsd"},
+		shape{name: "user information", source: "http://" + repeat("u^") + "@h/r.xsd", reference: "a.xsd"},
+		shape{name: "query", source: "http://h/r.xsd", reference: "a.xsd?" + repeat("^")},
+		shape{name: "absolute reference", source: "http://h/r.xsd", reference: "HTTP://H/" + repeat("%7e/../") + "a.xsd"},
+		shape{name: "authority reference", source: "http://h/r.xsd", reference: "//" + repeat("é") + "/a.xsd"},
+		shape{name: "local base", source: "/" + repeat("d/") + "r.xsd", reference: "a.xsd"},
+		shape{name: "source name that is no URI reference", source: "x:%zz" + repeat("^"), reference: "a.xsd"},
+		shape{name: "short URL", source: "http://example.com/schemas/main.xsd", reference: "../common/types.xsd"},
+		shape{name: "short URL XLink escaping lengthens", source: "http://example.com/schemas/main.xsd", reference: "é/types b.xsd"},
+		shape{name: "short local path", source: "/tmp/schemas/main.xsd", reference: "../common/types.xsd"},
+	)
+	for _, tt := range shapes {
+		source := Bytes(tt.source, nil)
+		reference := mustURIReference(t, tt.reference)
+		base := source.ReferenceBase()
+		composed, err := base.WithXMLBase(reference)
+		if err != nil {
+			t.Fatalf("WithXMLBase() of a %s error = %v", tt.name, err)
+		}
+		next := mustURIReference(t, "b.xsd")
+		for _, composition := range []struct {
+			name    string
+			charge  uint64
+			compose func() error
 		}{
-			{name: "base", source: Bytes("http://h/"+path+"r.xsd", nil), reference: mustURIReference(t, "a.xsd")},
-			{name: "reference", source: Bytes("http://h/a/r.xsd", nil), reference: mustURIReference(t, path+"a.xsd")},
+			{name: "WithXMLBase", charge: base.CompositionBytes(reference), compose: func() error { _, err := base.WithXMLBase(reference); return err }},
+			{name: "ResolveFrom", charge: base.CompositionBytes(reference), compose: func() error { _, err := source.ResolveFrom(base, reference); return err }},
+			{name: "WithXMLBase of the composed base", charge: composed.CompositionBytes(next), compose: func() error { _, err := composed.WithXMLBase(next); return err }},
+			{name: "ResolveFrom of the composed base", charge: composed.CompositionBytes(next), compose: func() error { _, err := source.ResolveFrom(composed, next); return err }},
+			{name: "ResolveFrom of the composed base itself", charge: composed.CompositionBytes(uriref.Reference{}), compose: func() error { _, err := source.ResolveFrom(composed, uriref.Reference{}); return err }},
 		} {
-			base := tt.source.ReferenceBase()
-			limit := text.bytesPerChargedByte * (base.TextBytes() + uint64(len(tt.reference.Raw())))
-			for _, composition := range []struct {
-				name    string
-				compose func() error
-			}{
-				{name: "WithXMLBase", compose: func() error { _, err := base.WithXMLBase(tt.reference); return err }},
-				{name: "ResolveFrom", compose: func() error { _, err := tt.source.ResolveFrom(base, tt.reference); return err }},
-			} {
-				allocated := allocatedBytes(func() {
-					if err := composition.compose(); err != nil {
-						t.Fatalf("%s() error = %v", composition.name, err)
-					}
-				})
-				if allocated > limit {
-					t.Errorf("%s with a %s of %q segments allocated %d bytes, want at most %d, %d for each byte charged", composition.name, tt.name, text.segment, allocated, limit, text.bytesPerChargedByte)
+			allocated := allocatedBytes(func() {
+				if err := composition.compose(); err != nil {
+					t.Fatalf("%s() error = %v", composition.name, err)
 				}
+			})
+			if limit := bytesPerChargedByte*composition.charge + fixedBytes; allocated > limit {
+				t.Errorf("%s with a %s allocated %d bytes for a charge of %d, want at most %d, %d for each byte charged and %d", composition.name, tt.name, allocated, composition.charge, limit, bytesPerChargedByte, fixedBytes)
 			}
 		}
+	}
+}
+
+func TestACanonicalReferenceIsItsOwnIdentityWithoutACopy(t *testing.T) {
+	source := Bytes("root.xsd", nil)
+	base := source.ReferenceBase()
+	reference := mustURIReference(t, "http://example.test/"+strings.Repeat("a/", 2<<10)+"types.xsd")
+	var resolution Resolution
+	allocations := testing.AllocsPerRun(10, func() {
+		var err error
+		if resolution, err = source.ResolveFrom(base, reference); err != nil {
+			t.Fatalf("ResolveFrom() error = %v", err)
+		}
+	})
+	if resolution.Target() != reference.Raw() {
+		t.Fatalf("ResolveFrom() = target %q, want the reference itself", resolution.Target())
+	}
+	if allocations > 1 {
+		t.Fatalf("ResolveFrom() made %v allocations, want at most the one it canonicalizes in", allocations)
 	}
 }
 
@@ -1387,7 +1454,7 @@ func TestRemoveURLDotSegmentsPreservesEmptySegments(t *testing.T) {
 		"/a//b/..": "/a//",
 		"///..":    "//",
 	} {
-		if got := removeURLDotSegments(in); got != want {
+		if got := string(removeURLDotSegments([]byte(in))); got != want {
 			t.Errorf("removeURLDotSegments(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -1437,7 +1504,7 @@ func TestRemoveURLDotSegmentsAgreesWithTheSegmentListRule(t *testing.T) {
 	t.Parallel()
 	for _, absolute := range absoluteSegmentPaths([]string{"", ".", "..", "a", "..."}, 7) {
 		for _, path := range []string{absolute, absolute[1:]} {
-			if got, want := removeURLDotSegments(path), segmentListURLDotSegmentRemoval(path); got != want {
+			if got, want := string(removeURLDotSegments([]byte(path))), segmentListURLDotSegmentRemoval(path); got != want {
 				t.Fatalf("removeURLDotSegments(%q) = %q, want %q", path, got, want)
 			}
 		}
@@ -1509,20 +1576,12 @@ func TestLocalFileURIPath(t *testing.T) {
 		"file:///tmp/schema.xsd#fragment",
 		"https://example.test/schema.xsd",
 	} {
-		u, err := url.Parse(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, ok := localFileURIPath(u, uriReferenceSyntaxFor(raw, u)); ok {
+		if _, ok := localFileURIPath(mustURIReference(t, raw).Parts()); ok {
 			t.Fatalf("localFileURIPath(%q) succeeded", raw)
 		}
 	}
-	u, err := url.Parse("file:///tmp/a%2520schema.xsd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := filepath.Clean(filepath.FromSlash("/tmp/a%20schema.xsd"))
-	if got, ok := localFileURIPath(u, uriReferenceSyntax{}); !ok || got != want {
+	const want = "/tmp/a%20schema.xsd"
+	if got, ok := localFileURIPath(mustURIReference(t, "file:///tmp/a%2520schema.xsd").Parts()); !ok || got != want {
 		t.Fatalf("localFileURIPath(literal percent) = %q/%v, want %q/true", got, ok, want)
 	}
 }

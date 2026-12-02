@@ -2,25 +2,20 @@
 // XML Schema 1.0 and XML Base.
 package uriref
 
-import (
-	"errors"
-	"strings"
-)
+import "errors"
 
 // errInvalid is returned when applying the XLink escaping procedure would
 // not produce an RFC 2396 URI reference, as amended by RFC 2732.
 var errInvalid = errors.New("invalid anyURI")
 
-// Reference is a validated URI reference. Raw retains the normalized XML
-// Schema value; Escaped materializes the URI spelling passed to URI backends.
-// The zero value is the valid empty reference. Every Reference is one that
-// [Parse] returns for its Raw spelling.
+// Reference is a validated URI reference. The zero value is the valid empty
+// reference. Every Reference is one that [Parse] returns for its Raw spelling.
 //
 // Raw is the anyURI value and the spelling presented to custom resolvers.
-// Escaped is the spelling that source identity and the built-in generic and
-// file fallback canonicalize, so the characters it encodes decide which source
-// names are one identity. The fallback may be unable to represent a reference
-// that a resolver accepts.
+// [AppendEscaped] gives the spelling that source identity and the built-in
+// generic and file fallback canonicalize, so the characters it encodes decide
+// which source names are one identity. The fallback may be unable to
+// represent a reference that a resolver accepts.
 type Reference struct {
 	raw                  string
 	layout               layout
@@ -53,32 +48,24 @@ func Parse(text string) (Reference, error) {
 // Raw returns the normalized XML Schema spelling.
 func (r Reference) Raw() string { return r.raw }
 
-// Escaped returns the RFC 2396 spelling obtained by applying XLink escaping.
-// It aliases Raw when no escaping is required.
-func (r Reference) Escaped() string {
-	if r.escapedLen == len(r.raw) {
-		return r.raw
-	}
-	var out strings.Builder
-	out.Grow(r.escapedLen)
-	for i := 0; i < len(r.raw); {
-		b := r.raw[i]
-		switch {
-		case b >= 0x80:
-			n := utf8SequenceLen(r.raw, i)
-			for _, encoded := range []byte(r.raw[i : i+n]) {
-				writeEscape(&out, encoded)
-			}
-			i += n
-		case escapedASCII.contains(b):
-			writeEscape(&out, b)
-			i++
-		default:
-			out.WriteByte(b)
-			i++
+// EscapedLen returns the length of the RFC 2396 spelling that XLink escaping
+// gives r, the bytes [AppendEscaped] appends for Raw.
+func (r Reference) EscapedLen() int { return r.escapedLen }
+
+// AppendEscaped appends text, a Reference's Raw or one of its Parts, to dst
+// as XLink escaping spells it: each byte of a character outside ASCII and
+// each ASCII character RFC 2396 excludes becomes an escape.
+func AppendEscaped(dst []byte, text string) []byte {
+	const hex = "0123456789ABCDEF"
+	for i := range len(text) {
+		b := text[i]
+		if b < 0x80 && !escapedASCII.contains(b) {
+			dst = append(dst, b)
+			continue
 		}
+		dst = append(dst, '%', hex[b>>4], hex[b&0x0f])
 	}
-	return out.String()
+	return dst
 }
 
 // HasFragment reports whether the fragment separator is present, including

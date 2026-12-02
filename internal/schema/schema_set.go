@@ -614,10 +614,10 @@ func referenceTextBound(limits Limits) uint64 {
 
 // chargeReferenceText charges one composition of reference with base before it
 // runs. A composition reads at most both spellings of the base and the
-// reference, and XLink escaping writes at most three bytes for one, so the
-// charge bounds the work of the composition and the base or target it returns.
+// reference, the built-in ones as XLink escaping lengthens them, so the charge
+// bounds the work of the composition and the base or target it returns.
 func (l *schemaSetLoader) chargeReferenceText(base source.ReferenceBase, reference uriref.Reference) error {
-	text := addBounded(base.TextBytes(), uint64(len(reference.Raw())))
+	text := base.CompositionBytes(reference)
 	if text > l.referenceText {
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema reference text budget from MaxSchemaTotalBytes="+strconv.FormatInt(l.limits.MaxSchemaTotalBytes, 10)+" and MaxSchemaReferences="+strconv.Itoa(l.limits.MaxSchemaReferences)+" exceeded", nil)
 	}

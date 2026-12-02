@@ -57,34 +57,34 @@ a `schema` element with the name of the source once for each resolver context
 that reads the document, the `xml:base` of an include or import with that
 result, and the `schemaLocation` with the base then in scope. Before each
 composition it charges the bytes of the value and the bytes of the base the
-value is applied to. A base counts in both of its spellings: the one a custom
-resolver receives and the built-in identity, which is empty when the built-in
-backends cannot represent the base. A reference without a `schemaLocation`
+value is applied to. Each counts in both of its spellings: the one a custom
+resolver receives, and the one the built-in backends compose, in which XLink
+escaping writes three bytes for each byte it encodes. The built-in spelling of
+a base is empty when the built-in backends cannot represent the base. A
+reference without a `schemaLocation`
 composes and charges nothing, and neither does the `xml:base` of a document
 that holds no reference with one. The first term of the budget covers the
 values, which are source text; the second covers source names, which are not.
 A name that a custom resolver returns is the caller's and is not charged.
 
 A composition does work linear in its charge, however its text divides into
-path segments, and returns at most three bytes for each byte charged, the cost
-of XLink escaping. It allocates at most 12 bytes for each byte charged when its
-text holds no escape and no character that XLink escaping encodes, and at most
-96 otherwise: the built-in identity is canonicalized through `net/url`, which
-escapes such text again on each of its passes.
+path segments, and allocates at most three bytes for each byte charged and 256
+bytes more, the base or identity it returns included.
 `TestACompositionAllocatesInProportionToItsCharge` in `internal/source` holds
-both bounds for bases and references of 256 KiB. A composed base is transient,
+that bound for bases and references that fill each URI component with 256 KiB.
+A composed base is transient,
 except the one of each document and resolver context, which the document's
 queued references share. The loader keeps the identity a reference resolved
 to until compilation ends when no document was supplied for it, so those
 identities are bounded by the budget too. A 310 KB document whose `schema`
 element has an `xml:base` of 256 KiB and which holds 1,200 includes stops at
-its 640th include under the defaults, having composed 320 MiB: with a local
+its 639th include under the defaults, having composed 320 MiB: with a local
 path as the base it allocated about 170 MiB, nearly all of it identities still
-held, and with an `http` URL about 660 MiB, with at most about 250 MiB of heap
+held, and with an `http` URL about 330 MiB, with at most about 220 MiB of heap
 in use, whether the 256 KiB are one path segment or 262,144 empty ones.
 With a base of `http://h/` followed by 256 KiB of `^/`, which XLink escaping
-doubles, it stopped at its 427th include after allocating about 5.3 GiB, with
-at most about 430 MiB of heap in use. These are one-off measurements with
+doubles, it stopped at its 426th include after allocating about 440 MiB, with
+at most about 280 MiB of heap in use. These are one-off measurements with
 Go 1.27.4 on darwin/arm64; no test pins them.
 `TestRootXMLBaseIsComposedOncePerDocument` and
 `TestComposedReferenceTextIsCharged` in `internal/schema` hold the sharing

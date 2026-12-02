@@ -83,14 +83,14 @@ func TestComposedReferenceTextIsCharged(t *testing.T) {
 	locations := numberedLocations(500)
 	doc := includeSchema(` xml:base="`+xmlBase+`"`, locations...)
 
-	// The root base charges both spellings of the source name and the
+	// The root base charges both spellings of the source name and of the
 	// xml:base value; each include charges both spellings of the composed
 	// base, which is the xml:base value under a name without a directory, and
-	// its location.
-	remaining := totalBytes + references*referenceTextBytesPerReference - (2*len(rootName) + len(xmlBase))
+	// of its location.
+	remaining := totalBytes + references*referenceTextBytesPerReference - (2*len(rootName) + 2*len(xmlBase))
 	admitted := 0
 	for _, location := range locations {
-		charge := 2*len(xmlBase) + len(location)
+		charge := 2*len(xmlBase) + 2*len(location)
 		if charge > remaining {
 			break
 		}
@@ -132,12 +132,12 @@ func TestReferenceTextBudgetAdmitsExactlyItsBytes(t *testing.T) {
 
 	const location = "a.xsd"
 	doc := includeSchema("", location)
-	if len(doc)%2 == 0 {
+	if len(doc)%2 == 1 {
 		doc = append(doc, '\n')
 	}
 	opts := schema.Options{MaxSchemaTotalBytes: int64(len(doc)), MaxSchemaReferences: 1}
 	budget := len(doc) + referenceTextBytesPerReference
-	nameBytes := (budget - len(location)) / 2
+	nameBytes := budget/2 - len(location)
 	compile := func(nameBytes int) error {
 		name := strings.Repeat("n", nameBytes)
 		_, err := schema.Compile(opts, []source.Source{source.Bytes(name, doc)})
@@ -145,12 +145,12 @@ func TestReferenceTextBudgetAdmitsExactlyItsBytes(t *testing.T) {
 	}
 
 	if err := compile(nameBytes); err != nil {
-		t.Fatalf("Compile(reference text of %d bytes, budget %d) error = %v", 2*nameBytes+len(location), budget, err)
+		t.Fatalf("Compile(reference text of %d bytes, budget %d) error = %v", 2*nameBytes+2*len(location), budget, err)
 	}
 	err := compile(nameBytes + 1)
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit || !strings.Contains(diagnostic.Error(), "MaxSchemaReferences=1") {
-		t.Fatalf("Compile(reference text of %d bytes, budget %d) error = %v, want %s naming MaxSchemaReferences", 2*nameBytes+2+len(location), budget, err, xsderrors.CodeSchemaLimit)
+		t.Fatalf("Compile(reference text of %d bytes, budget %d) error = %v, want %s naming MaxSchemaReferences", 2*nameBytes+2+2*len(location), budget, err, xsderrors.CodeSchemaLimit)
 	}
 }
 
