@@ -27,13 +27,31 @@ type instruction struct {
 	kind instructionKind
 }
 
-type patch struct {
-	pc    int
-	which uint8
+// exitList lists the transitions of a fragment that have no target yet. The
+// list is threaded through the transitions themselves, each holding the link
+// to the next until patch gives it a target, so joining two lists is one
+// assignment and a fragment allocates nothing (Cox, "Regular Expression
+// Matching Can Be Simple And Fast", https://swtch.com/~rsc/regexp/regexp1.html).
+//
+// first and last name transitions by reference: 2*pc+1 for the out of state
+// pc and 2*pc+2 for its out1. Zero is no transition, so the zero exitList is
+// empty. An unpatched transition holds -1 minus the reference of the next,
+// which is negative: a transition patch never reaches still fails the
+// matchers' check for a target below zero.
+type exitList struct {
+	first, last int
+}
+
+func outOf(pc int) exitList {
+	return exitList{first: 2*pc + 1, last: 2*pc + 1}
+}
+
+func out1Of(pc int) exitList {
+	return exitList{first: 2*pc + 2, last: 2*pc + 2}
 }
 
 type fragment struct {
-	outs  []patch
+	exits exitList
 	start int
 }
 
@@ -338,7 +356,7 @@ func (c *nfaCompiler) compileRoot(root *node) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if err := c.patch(whole.outs, accept); err != nil {
+	if err := c.patch(whole.exits, accept); err != nil {
 		return 0, err
 	}
 	return whole.start, nil
@@ -353,23 +371,39 @@ func (c *nfaCompiler) emit(instruction instruction) (int, error) {
 	return pc, nil
 }
 
-func (c *nfaCompiler) patch(outs []patch, target int) error {
+// transition returns the transition a reference of an exitList names.
+func (c *nfaCompiler) transition(reference int) *int {
+	state := &c.states[(reference-1)/2]
+	if reference%2 == 1 {
+		return &state.out
+	}
+	return &state.out1
+}
+
+// join returns the exits of a followed by those of b.
+func (c *nfaCompiler) join(a, b exitList) exitList {
+	if a.first == 0 {
+		return b
+	}
+	if b.first == 0 {
+		return a
+	}
+	*c.transition(a.last) = -1 - b.first
+	return exitList{first: a.first, last: b.last}
+}
+
+// patch gives every transition of exits the target, which empties the list.
+func (c *nfaCompiler) patch(exits exitList, target int) error {
 	if target < 0 || target >= len(c.states) {
 		return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA patch target"}
 	}
-	for _, out := range outs {
-		if out.pc < 0 || out.pc >= len(c.states) {
-			return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA patch source"}
+	for reference := exits.first; reference != 0; {
+		if reference < 0 || reference > 2*len(c.states) {
+			return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA exit list"}
 		}
-		instruction := &c.states[out.pc]
-		switch out.which {
-		case 0:
-			instruction.out = target
-		case 1:
-			instruction.out1 = target
-		default:
-			return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA patch field"}
-		}
+		transition := c.transition(reference)
+		reference = -1 - *transition
+		*transition = target
 	}
 	return nil
 }
@@ -399,7 +433,7 @@ func (c *nfaCompiler) compileEmpty() (fragment, error) {
 	if err != nil {
 		return fragment{}, err
 	}
-	return fragment{start: pc, outs: []patch{{pc: pc, which: 0}}}, nil
+	return fragment{start: pc, exits: outOf(pc)}, nil
 }
 
 func (c *nfaCompiler) compileSet(set rangeSet) (fragment, error) {
@@ -407,7 +441,7 @@ func (c *nfaCompiler) compileSet(set rangeSet) (fragment, error) {
 	if err != nil {
 		return fragment{}, err
 	}
-	return fragment{start: pc, outs: []patch{{pc: pc, which: 0}}}, nil
+	return fragment{start: pc, exits: outOf(pc)}, nil
 }
 
 func (c *nfaCompiler) compileConcat(children []*node) (fragment, error) {
@@ -423,10 +457,10 @@ func (c *nfaCompiler) compileConcat(children []*node) (fragment, error) {
 		if err != nil {
 			return fragment{}, err
 		}
-		if err := c.patch(result.outs, next.start); err != nil {
+		if err := c.patch(result.exits, next.start); err != nil {
 			return fragment{}, err
 		}
-		result.outs = next.outs
+		result.exits = next.exits
 	}
 	return result, nil
 }
@@ -448,7 +482,7 @@ func (c *nfaCompiler) compileAlt(children []*node) (fragment, error) {
 		if err != nil {
 			return fragment{}, err
 		}
-		result = fragment{start: split, outs: append(result.outs, next.outs...)}
+		result = fragment{start: split, exits: c.join(result.exits, next.exits)}
 	}
 	return result, nil
 }
@@ -487,10 +521,10 @@ func (c *nfaCompiler) compileRequired(child *node, minimum uint64) (fragment, er
 		if err != nil {
 			return fragment{}, err
 		}
-		if err := c.patch(result.outs, next.start); err != nil {
+		if err := c.patch(result.exits, next.start); err != nil {
 			return fragment{}, err
 		}
-		result.outs = next.outs
+		result.exits = next.exits
 	}
 	return result, nil
 }
@@ -504,13 +538,13 @@ func (c *nfaCompiler) compileUnboundedRepeat(result fragment, child *node) (frag
 	if err != nil {
 		return fragment{}, err
 	}
-	if err := c.patch(result.outs, split); err != nil {
+	if err := c.patch(result.exits, split); err != nil {
 		return fragment{}, err
 	}
-	if err := c.patch(body.outs, split); err != nil {
+	if err := c.patch(body.exits, split); err != nil {
 		return fragment{}, err
 	}
-	result.outs = []patch{{pc: split, which: 1}}
+	result.exits = out1Of(split)
 	return result, nil
 }
 
@@ -520,7 +554,7 @@ func (c *nfaCompiler) compileUnboundedRepeat(result fragment, child *node) (frag
 // earlier one, so all optional copies stay active even when the input admits
 // one iteration count.
 func (c *nfaCompiler) compileOptionalRepeats(result fragment, child *node, optional uint64) (fragment, error) {
-	var skips []patch
+	var skips exitList
 	for count := uint64(0); count < optional; count++ { //nolint:intrange,modernize // preserve uint64 repeat bounds
 		body, err := c.compile(child)
 		if err != nil {
@@ -530,13 +564,13 @@ func (c *nfaCompiler) compileOptionalRepeats(result fragment, child *node, optio
 		if err != nil {
 			return fragment{}, err
 		}
-		if err := c.patch(result.outs, split); err != nil {
+		if err := c.patch(result.exits, split); err != nil {
 			return fragment{}, err
 		}
-		result.outs = body.outs
-		skips = append(skips, patch{pc: split, which: 1})
+		result.exits = body.exits
+		skips = c.join(skips, out1Of(split))
 	}
-	result.outs = append(skips, result.outs...)
+	result.exits = c.join(skips, result.exits)
 	return result, nil
 }
 
@@ -551,14 +585,14 @@ func (c *nfaCompiler) compileCounter(bounds counter, child *node) (fragment, err
 	if err != nil {
 		return fragment{}, err
 	}
-	if err := c.patch(body.outs, head); err != nil {
+	if err := c.patch(body.exits, head); err != nil {
 		return fragment{}, err
 	}
 	c.states[head].out = body.start
 	id := int32(len(c.counters)) //nolint:gosec // counters are bounded by the state limit.
 	c.counters = append(c.counters, bounds)
 	c.regions = append(c.regions, counterRegion{first: head, end: len(c.states), counter: id})
-	return fragment{start: head, outs: []patch{{pc: head, which: 1}}}, nil
+	return fragment{start: head, exits: out1Of(head)}, nil
 }
 
 // repeatPlan chooses which repeats compile to a counter. unrolled is the state

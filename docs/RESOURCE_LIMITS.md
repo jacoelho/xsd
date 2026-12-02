@@ -379,7 +379,10 @@ overruns the option by at most the steps of one pattern.
 
 Measured on one machine, a table step takes 1 to 13 ns. An abandoned attempt
 costs at most about 0.75 ms and allocates about 1.6 MB, released when it ends;
-compiling an NFA at the 100,000-state bound costs about 6 ms and 30 MB. The
+compiling an NFA at the 100,000-state bound, `(a|b)*a(a|b){33000}`, costs
+about 6 ms and 28 MB. The depth of a pattern's groups does not multiply these
+costs: an alternation of 2,400 branches inside 1,000 nested optional groups
+allocates 2.1 MB to compile, against 1.8 MB inside 10. The
 default admits 2,048 patterns that each spend the table bound, such as
 `(a?){1,2000}`; they compile in about 1.4 s. The costliest shape measured per
 table step, `[a-c]{8190}`, spends 32,911 steps in 0.4 ms, so about 8,150 of

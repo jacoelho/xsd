@@ -341,6 +341,9 @@ type parser struct {
 	nodes uint64
 	// retainedRanges counts runeRange elements (by cap) of distinct backing arrays.
 	retainedRanges uint64
+	// nested reports that some concatenation or alternation holds one of its
+	// own kind, which splice has yet to dissolve.
+	nested bool
 }
 
 func newParser(source []rune, limits compileLimits) parser {
@@ -393,7 +396,53 @@ func (p *parser) parse() (*node, error) {
 	if p.pos != len(p.source) {
 		return nil, p.syntax("unexpected character")
 	}
+	if p.nested {
+		splice(root)
+	}
 	return root, nil
+}
+
+// splice replaces, throughout the tree under current, each concatenation held
+// by a concatenation and each alternation held by an alternation with its
+// children. The parser leaves a group nested in its parent, so each child
+// list is built here once, whatever the depth of the groups around it.
+//
+// Rejected: splicing as each group closes, which copies a list once per
+// enclosing group. Rejected: compiling the tree as nested, because the NFA
+// compiler emits the splits of an alternation in child order, so the states
+// and the match work of a pattern would depend on its redundant groups.
+func splice(current *node) {
+	if current.kind == nodeConcat || current.kind == nodeAlt {
+		if width := splicedWidth(current); width != len(current.children) {
+			current.children = appendSpliced(make([]*node, 0, width), current)
+		}
+	}
+	for _, child := range current.children {
+		splice(child)
+	}
+}
+
+func splicedWidth(current *node) int {
+	width := 0
+	for _, child := range current.children {
+		if child.kind == current.kind {
+			width += splicedWidth(child)
+		} else {
+			width++
+		}
+	}
+	return width
+}
+
+func appendSpliced(dst []*node, current *node) []*node {
+	for _, child := range current.children {
+		if child.kind == current.kind {
+			dst = appendSpliced(dst, child)
+		} else {
+			dst = append(dst, child)
+		}
+	}
+	return dst
 }
 
 func (p *parser) parseRegexp(end rune) (*node, error) {
@@ -408,7 +457,7 @@ func (p *parser) parseRegexp(end rune) (*node, error) {
 			break
 		}
 	}
-	return p.alt(branches...)
+	return p.alt(branches)
 }
 
 func (p *parser) parseBranch(end rune) (*node, error) {
@@ -424,7 +473,7 @@ func (p *parser) parseBranch(end rune) (*node, error) {
 		}
 		pieces = append(pieces, piece)
 	}
-	return p.concat(pieces...)
+	return p.concat(pieces)
 }
 
 func (p *parser) parsePiece() (*node, error) {
@@ -1027,46 +1076,55 @@ func (p *parser) setNode(set rangeSet) (*node, error) {
 	return p.newNode(nodeSet, set, nil, 0, 0)
 }
 
-func (p *parser) concat(children ...*node) (*node, error) {
-	flat := make([]*node, 0, len(children))
-	for _, child := range children {
-		if child == nil || child.kind == nodeEmpty {
-			continue
-		}
-		if child.kind == nodeConcat {
-			flat = append(flat, child.children...)
-		} else {
-			flat = append(flat, child)
+// concat concatenates the pieces of one branch, leaving out the empty ones.
+// It copies the pieces it keeps and alt its branches, so that a caller's list
+// of a few nodes stays on its stack.
+func (p *parser) concat(pieces []*node) (*node, error) {
+	count := 0
+	var only *node
+	for _, piece := range pieces {
+		if piece.kind != nodeEmpty {
+			count++
+			only = piece
 		}
 	}
-	if len(flat) == 0 {
+	switch count {
+	case 0:
 		return p.newNode(nodeEmpty, rangeSet{}, nil, 0, 0)
+	case 1:
+		return only, nil
 	}
-	if len(flat) == 1 {
-		return flat[0], nil
+	kept := make([]*node, 0, count)
+	for _, piece := range pieces {
+		if piece.kind != nodeEmpty {
+			kept = append(kept, piece)
+		}
 	}
-	return p.newNode(nodeConcat, rangeSet{}, flat, 0, 0)
+	return p.join(nodeConcat, kept)
 }
 
-func (p *parser) alt(children ...*node) (*node, error) {
-	flat := make([]*node, 0, len(children))
+// alt alternates the branches of one regular expression, of which there is at
+// least one.
+func (p *parser) alt(branches []*node) (*node, error) {
+	if len(branches) == 1 {
+		return branches[0], nil
+	}
+	kept := make([]*node, len(branches))
+	copy(kept, branches)
+	return p.join(nodeAlt, kept)
+}
+
+// join builds the concatenation or alternation of children, which it keeps.
+// A child of the same kind stays nested until splice, so a group costs its
+// own length here and not the length of what it holds.
+func (p *parser) join(kind nodeKind, children []*node) (*node, error) {
 	for _, child := range children {
-		if child == nil {
-			continue
-		}
-		if child.kind == nodeAlt {
-			flat = append(flat, child.children...)
-		} else {
-			flat = append(flat, child)
+		if child.kind == kind {
+			p.nested = true
+			break
 		}
 	}
-	if len(flat) == 0 {
-		return p.newNode(nodeEmpty, rangeSet{}, nil, 0, 0)
-	}
-	if len(flat) == 1 {
-		return flat[0], nil
-	}
-	return p.newNode(nodeAlt, rangeSet{}, flat, 0, 0)
+	return p.newNode(kind, rangeSet{}, children, 0, 0)
 }
 
 func (p *parser) repeat(child *node, minRepeat, maxRepeat uint64, unbounded bool) (*node, error) {
@@ -1085,10 +1143,10 @@ func (p *parser) repeat(child *node, minRepeat, maxRepeat uint64, unbounded bool
 	return repeat, nil
 }
 
-// newNode admits every AST constructor before allocating it, including nodes
-// that concat or alt later flatten away, so the node limit bounds the nodes
-// the parser allocates; setSteps bounds what its classes allocate. A failed
-// admission stops parsing at the current rune offset.
+// newNode admits every AST node before allocating it, including nodes that
+// splice later dissolves, so the node limit bounds the nodes the parser
+// allocates; setSteps bounds what its classes allocate. A failed admission
+// stops parsing at the current rune offset.
 func (p *parser) newNode(kind nodeKind, set rangeSet, children []*node, minRepeat, maxRepeat uint64) (*node, error) {
 	if p.nodes >= p.limits.nodes {
 		return nil, p.limit("compiled node count exceeds limit")

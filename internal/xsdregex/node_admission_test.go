@@ -21,6 +21,8 @@ func TestNodeAdmissionConstructorBoundaries(t *testing.T) {
 		{name: "repeat", source: "a*", input: "aaa", nodes: 2},
 		{name: "flattened concat", source: "a(bc)", input: "abc", nodes: 5},
 		{name: "flattened alt", source: "a|(b|c)", input: "b", nodes: 5},
+		{name: "group around a concat", source: "(ab)", input: "ab", nodes: 3},
+		{name: "groups around an alt", source: "((a|b))", input: "b", nodes: 3},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
