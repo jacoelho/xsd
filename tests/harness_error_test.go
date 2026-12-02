@@ -150,6 +150,7 @@ func TestInconclusiveCodesAreNoEvidenceOfInvalidity(t *testing.T) {
 	t.Parallel()
 	want := map[xsderrors.Code]bool{
 		xsderrors.CodeSchemaLimit:       true,
+		xsderrors.CodeSchemaOption:      true,
 		xsderrors.CodeSchemaRead:        true,
 		xsderrors.CodeSchemaNoSources:   true,
 		xsderrors.CodeValidationLimit:   true,

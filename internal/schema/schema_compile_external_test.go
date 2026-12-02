@@ -3532,22 +3532,6 @@ func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
 	}
 }
 
-func TestCompileOptionsRejectNegativeLimits(t *testing.T) {
-	schemaSource := source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))
-	tests := []schema.Options{
-		{MaxSchemaDepth: -1},
-		{MaxSchemaAttributes: -1},
-		{MaxSchemaTokenBytes: -1},
-		{MaxSchemaSourceBytes: -1},
-		{MaxSchemaNames: -1},
-		{MaxContentModelStates: -1},
-	}
-	for _, opts := range tests {
-		_, err := schema.Compile(opts, []source.Source{schemaSource})
-		expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
-	}
-}
-
 func TestPublishReplaysResolvedQNameValueConstraint(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
     xmlns:t="urn:test">

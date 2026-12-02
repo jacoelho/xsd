@@ -114,9 +114,3 @@ func TestPatternAnalysisStepsDefaultStopsTableDefeatingSchemas(t *testing.T) {
 	_, err := schema.Compile(schema.Options{}, []source.Source{patternsSource(patterns...)})
 	requireAnalysisLimit(t, err, defaultPatternAnalysisSteps)
 }
-
-func TestNegativePatternAnalysisStepsIsRejected(t *testing.T) {
-	t.Parallel()
-	err := compileAnalysis(-1, patternsSource("a"))
-	requireSchemaLimit(t, err, "MaxSchemaPatternAnalysisSteps")
-}

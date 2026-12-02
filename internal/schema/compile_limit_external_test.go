@@ -32,7 +32,7 @@ func TestNegativeCompileLimitNamesItsOption(t *testing.T) {
 			}
 			value.SetInt(-1)
 			_, err := schema.Compile(opts, []source.Source{})
-			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaOption)
 			if !strings.Contains(err.Error(), field.Name) {
 				t.Fatalf("Compile() error = %v, want option name %s", err, field.Name)
 			}

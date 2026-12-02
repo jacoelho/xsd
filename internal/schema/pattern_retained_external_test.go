@@ -189,8 +189,3 @@ func TestPatternRetainedBytesDefaultRejects(t *testing.T) {
 	_, err := schema.Compile(schema.Options{}, []source.Source{src(0, n+1)})
 	requireRetainedLimit(t, err, defaultPatternRetainedBytes)
 }
-
-func TestNegativePatternRetainedBytesIsRejected(t *testing.T) {
-	err := compileRetained(-1, patternsSource("a"))
-	requireSchemaLimit(t, err, "MaxSchemaPatternRetainedBytes")
-}

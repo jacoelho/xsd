@@ -172,7 +172,7 @@ func normalizeSchemaGraphLimits(opts Options, limits *Limits) error {
 		return err
 	}
 	if opts.MaxSchemaNames < 0 {
-		return limitError(optionMaxSchemaNames + " cannot be negative")
+		return negativeOptionError(optionMaxSchemaNames)
 	}
 	limits.MaxSchemaNames = opts.MaxSchemaNames
 	return nil
@@ -199,7 +199,7 @@ func normalizeCompilationLimits(opts Options, limits *Limits) error {
 
 func limitOrDefault(name string, value, def int) (int, error) {
 	if value < 0 {
-		return 0, limitError(name + " cannot be negative")
+		return 0, negativeOptionError(name)
 	}
 	if value == 0 {
 		return def, nil
@@ -216,7 +216,7 @@ func uintLimitOrDefault(value, def uint64) uint64 {
 
 func byteLimitOrDefault(name string, value, def int64) (int64, error) {
 	if value < 0 {
-		return 0, limitError(name + " cannot be negative")
+		return 0, negativeOptionError(name)
 	}
 	if value == 0 {
 		return def, nil
@@ -224,6 +224,6 @@ func byteLimitOrDefault(name string, value, def int64) (int64, error) {
 	return value, nil
 }
 
-func limitError(msg string) error {
-	return xsderrors.New(xsderrors.CodeSchemaLimit, msg, nil)
+func negativeOptionError(option string) error {
+	return xsderrors.New(xsderrors.CodeSchemaOption, option+" cannot be negative", nil)
 }

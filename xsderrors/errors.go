@@ -50,18 +50,22 @@ func (c Code) Category() Category {
 
 // Error codes.
 const (
-	CodeSchemaRead                Code = "schema.read"
-	CodeSchemaXML                 Code = "schema.xml"
-	CodeSchemaRoot                Code = "schema.root"
-	CodeSchemaDuplicate           Code = "schema.duplicate"
-	CodeSchemaReference           Code = "schema.reference"
-	CodeSchemaFacet               Code = "schema.facet"
-	CodeSchemaOccurrence          Code = "schema.occurrence"
-	CodeSchemaContentModel        Code = "schema.content_model"
-	CodeSchemaNoSources           Code = "schema.no_sources"
-	CodeSchemaInvalidAttribute    Code = "schema.invalid_attribute"
-	CodeSchemaIdentity            Code = "schema.identity"
-	CodeSchemaLimit               Code = "schema.limit"
+	CodeSchemaRead             Code = "schema.read"
+	CodeSchemaXML              Code = "schema.xml"
+	CodeSchemaRoot             Code = "schema.root"
+	CodeSchemaDuplicate        Code = "schema.duplicate"
+	CodeSchemaReference        Code = "schema.reference"
+	CodeSchemaFacet            Code = "schema.facet"
+	CodeSchemaOccurrence       Code = "schema.occurrence"
+	CodeSchemaContentModel     Code = "schema.content_model"
+	CodeSchemaNoSources        Code = "schema.no_sources"
+	CodeSchemaInvalidAttribute Code = "schema.invalid_attribute"
+	CodeSchemaIdentity         Code = "schema.identity"
+	CodeSchemaLimit            Code = "schema.limit"
+	// CodeSchemaOption reports a compile option that is not a legal value,
+	// such as a negative limit. No source was opened; it says nothing about
+	// the schema.
+	CodeSchemaOption              Code = "schema.option"
 	CodeUnsupportedDTD            Code = "unsupported.dtd"
 	CodeUnsupportedExternalEntity Code = "unsupported.external_entity"
 	CodeUnsupportedEntity         Code = "unsupported.entity"
@@ -508,6 +512,7 @@ func catalogEntry(code Code) codeEntry {
 	case CodeSchemaRead,
 		CodeSchemaRoot,
 		CodeSchemaLimit,
+		CodeSchemaOption,
 		CodeSchemaXML,
 		CodeSchemaDuplicate,
 		CodeSchemaReference,

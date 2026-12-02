@@ -254,11 +254,12 @@ func checkExpectedFailure(err error, code string) error {
 // its declared errorCode. The xsderrors catalog decides it for validation
 // codes, except that a document that is not well-formed XML is the invalidity
 // the corpus expects. The catalog gives schema codes no disposition, so this
-// function owns theirs: a limit, a document that cannot be resolved or read,
-// and an empty source list refuse a schema without judging its content.
+// function owns theirs: a limit, an illegal option, a document that cannot be
+// resolved or read, and an empty source list refuse a schema without judging
+// its content.
 func inconclusive(code xsderrors.Code) bool {
 	switch {
-	case code == xsderrors.CodeSchemaLimit, code == xsderrors.CodeSchemaRead, code == xsderrors.CodeSchemaNoSources:
+	case code == xsderrors.CodeSchemaLimit, code == xsderrors.CodeSchemaOption, code == xsderrors.CodeSchemaRead, code == xsderrors.CodeSchemaNoSources:
 		return true
 	case code == xsderrors.CodeValidationXML:
 		return false

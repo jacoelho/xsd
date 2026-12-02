@@ -953,7 +953,9 @@ Cross-module contracts:
   sessions alike. `NormalizeOptions` is the only producer of `Limits`: the
   helper that defaults a signed option also rejects a negative one, so every
   limit is positive and no consumer reads zero or a negative value as
-  unlimited.
+  unlimited. A rejected option is `validation.option`, as a rejected compile
+  option is `schema.option` from `schema.NormalizeOptions`; `validation.limit`
+  and `schema.limit` report only a limit that was reached.
 - Instance diagnostics are located by their owner. A site attaches a location
   only when it holds one the session cannot derive: stored identity
   locations, reader-positioned stream errors, and parent-content diagnostics

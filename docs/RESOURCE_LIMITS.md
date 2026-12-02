@@ -3,8 +3,10 @@
 Defaults bound schema compilation and document validation: per-value limits
 cap one value, and aggregate pattern-work limits cap a whole document or
 compilation. Set only the limits
-you need to change. Zero selects the default except where stated below;
-negative signed limits are errors.
+you need to change. Zero selects the default except where stated below. A
+negative signed limit is an error of the option, reported as `schema.option`
+by compilation and `validation.option` by validation before anything is read;
+`schema.limit` and `validation.limit` mean a limit was reached.
 
 ## Compilation
 

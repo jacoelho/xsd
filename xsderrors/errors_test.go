@@ -323,6 +323,7 @@ var catalogCategories = map[Code]Category{
 	"schema.invalid_attribute":    CategorySchema,
 	"schema.identity":             CategorySchema,
 	"schema.limit":                CategorySchema,
+	"schema.option":               CategorySchema,
 	"unsupported.dtd":             CategoryUnsupported,
 	"unsupported.external_entity": CategoryUnsupported,
 	"unsupported.entity":          CategoryUnsupported,
