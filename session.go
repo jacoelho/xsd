@@ -11,7 +11,8 @@ type ValidateOptions struct {
 	// MaxErrors caps reported recoverable validation errors. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxErrors int
-	// MaxIdentityScopes caps active identity-constraint scopes. Zero uses the default.
+	// MaxIdentityScopes caps active identity-constraint scopes: the open elements whose
+	// declaration has identity constraints, at most MaxInstanceDepth at a time. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityScopes int
 	// MaxIdentityEntries caps stored identity entries and pending identity matches. Zero uses the default,

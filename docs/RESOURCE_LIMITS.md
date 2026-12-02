@@ -501,7 +501,7 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | Option | Default | Meaning |
 | --- | ---: | --- |
 | `MaxErrors` | `100` | Max collected recoverable validation errors. Once reached, validation stops semantic assessment but continues reading XML until a fatal error or the document end; a later fatal error takes precedence. |
-| `MaxIdentityScopes` | `10_000` | Max active identity-constraint scopes. |
+| `MaxIdentityScopes` | `10_000` | Max active identity-constraint scopes. A scope is one open element whose declaration has identity constraints, so at most `MaxInstanceDepth` are active at a time: this limit binds only when it is lower than the depth a document reaches, and the default binds only when `MaxInstanceDepth` is raised above 10,000. |
 | `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. A value above 2,147,483,647 means 2,147,483,647. |
 | `MaxIdentityTupleBytes` | `4 KiB` | Max canonical text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's canonical value length plus one byte between fields. This measures values, not stored bytes; stored keys add per-field framing. |
 | `MaxInstanceDepth` | `256` | Max nested XML elements. |
