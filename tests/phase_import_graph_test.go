@@ -269,7 +269,7 @@ func TestCheckImportAllowlist(t *testing.T) {
 
 func TestLibraryPackagesAreContextFree(t *testing.T) {
 	fset := token.NewFileSet()
-	for _, path := range productionLibraryGoFiles(t) {
+	for _, path := range productionLibraryGoFiles(t, repoRoot(t)) {
 		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatalf("parse %s: %v", path, err)
@@ -282,7 +282,7 @@ func TestLibraryPackagesAreContextFree(t *testing.T) {
 
 func TestLibraryPackagesAreReflectionFree(t *testing.T) {
 	fset := token.NewFileSet()
-	for _, path := range productionLibraryGoFiles(t) {
+	for _, path := range productionLibraryGoFiles(t, repoRoot(t)) {
 		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatalf("parse %s: %v", path, err)
@@ -299,7 +299,7 @@ func TestSchemaSourceIOOwnership(t *testing.T) {
 	sourceDir := filepath.Join(root, "internal", "source")
 	fset := token.NewFileSet()
 	var consumers []string
-	for _, path := range productionLibraryGoFiles(t) {
+	for _, path := range productionLibraryGoFiles(t, root) {
 		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatalf("parse %s: %v", path, err)
@@ -531,10 +531,10 @@ func isNetworkTransportImport(path string) bool {
 var testCommands = []string{"internal/schema/internal/compilework"}
 
 // productionLibraryGoFiles returns the non-test Go files of the facade,
-// xsderrors and the internal packages, the test commands excluded.
-func productionLibraryGoFiles(t *testing.T) []string {
+// xsderrors and the internal packages of the module at root, the test
+// commands excluded.
+func productionLibraryGoFiles(t *testing.T, root string) []string {
 	t.Helper()
-	root := repoRoot(t)
 	files := productionRootFiles(t, root)
 	skipped := make(map[string]bool, len(testCommands))
 	for _, dir := range []string{"internal", "xsderrors"} {
@@ -543,7 +543,7 @@ func productionLibraryGoFiles(t *testing.T) []string {
 				return err
 			}
 			if entry.IsDir() {
-				if skippedDirectory(entry.Name()) {
+				if goCommandIgnores(entry.Name()) {
 					return filepath.SkipDir
 				}
 				rel, relErr := filepath.Rel(root, path)

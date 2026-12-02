@@ -1,6 +1,7 @@
 package tests_test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -73,31 +74,18 @@ func TestDocumentsNameOnlyDeclaredGoIdentifiers(t *testing.T) {
 	root := repoRoot(t)
 	module := moduleDeclarations(t, root)
 	documents := 0
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			if path != root && skippedDirectory(entry.Name()) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if filepath.Ext(path) != ".md" || path == filepath.Join(root, "ARCHITECTURE.md") {
-			return nil
+	for _, path := range moduleMarkdownFiles(t, root) {
+		if path == filepath.Join(root, "ARCHITECTURE.md") {
+			continue
 		}
 		doc, err := os.ReadFile(path) //nolint:gosec // The test reads the Markdown files of the repository it walks.
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
 		documents++
 		for _, name := range staleQualifiedNames(qualifiedCodeNames(string(doc), module.packages), module.declared) {
 			t.Errorf("%s names `%s`, which no Go file in the module declares", path, name)
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	if documents == 0 {
 		t.Fatal("found no Markdown file")
@@ -234,7 +222,7 @@ func moduleDeclarations(t *testing.T, root string) moduleNames {
 			return err
 		}
 		if entry.IsDir() {
-			if path != root && skippedDirectory(entry.Name()) {
+			if path != root && goCommandIgnores(entry.Name()) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -273,29 +261,138 @@ func moduleDeclarations(t *testing.T, root string) moduleNames {
 	return moduleNames{packages: packages, declared: declared}
 }
 
-func TestSkippedDirectoryNamesEveryDirectoryThatHoldsNoModuleSource(t *testing.T) {
-	for name, want := range map[string]bool{
-		".git":         true,
-		"_examples":    true,
-		"testdata":     true,
-		"node_modules": true,
-		"bin":          true,
-		"internal":     false,
-		"binary":       false,
-		"tests":        false,
+func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
+	root := t.TempDir()
+	built := []string{"internal/validate/bin", "internal/validate/node_modules/dep", "xsderrors/bin"}
+	ignored := []string{"internal/.cache", "internal/_draft", "internal/validate/testdata"}
+	dirOf := make(map[string]string)
+	for i, dir := range slices.Concat(built, ignored) {
+		name := fmt.Sprintf("Fixture%d", i)
+		dirOf[name] = dir
+		writeFixtureFile(t, root, dir+"/fixture.go", "package fixture\n\nimport (\n\t_ \""+xmlStreamImport+"\"\n\t_ \""+xsderrorsImport+"\"\n)\n\nfunc "+name+"() {}\n")
+		writeFixtureFile(t, root, dir+"/fixture_test.go", "package fixture\n\nimport \"testing\"\n\nfunc Fuzz"+name+"(*testing.F) {}\n")
+		writeFixtureFile(t, root, dir+"/notes.md", "notes\n")
+	}
+	writeFixtureFile(t, root, installedDependencies+"/dep/notes.md", "notes\n")
+	for _, command := range testCommands {
+		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(command)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	relative := func(paths []string) []string {
+		dirs := make([]string, 0, len(paths))
+		for _, p := range paths {
+			rel, err := filepath.Rel(root, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dirs = append(dirs, filepath.ToSlash(rel))
+		}
+		return dirs
+	}
+	parents := func(files []string) []string {
+		dirs := make([]string, 0, len(files))
+		for _, file := range files {
+			dirs = append(dirs, filepath.Dir(file))
+		}
+		return dirs
+	}
+	for _, guard := range []struct {
+		name string
+		read func() []string
+	}{
+		{"moduleDeclarations", func() []string {
+			var dirs []string
+			for name := range moduleDeclarations(t, root).declared {
+				if dir, ok := dirOf[name]; ok {
+					dirs = append(dirs, dir)
+				}
+			}
+			return dirs
+		}},
+		{"moduleGoPackageDirs", func() []string {
+			return relative(moduleGoPackageDirs(t, root))
+		}},
+		{"internalInvariantCallerDirs", func() []string {
+			return relative(internalInvariantCallerDirs(t, root))
+		}},
+		{"declaredFuzzTargets", func() []string {
+			var dirs []string
+			for _, target := range declaredFuzzTargets(t, root) {
+				dirs = append(dirs, strings.TrimPrefix(target.pkg, "./"))
+			}
+			return dirs
+		}},
+		{"collectXMLStreamPackages", func() []string {
+			var dirs []string
+			for _, pkg := range collectXMLStreamPackages(t, root, token.NewFileSet()) {
+				dirs = append(dirs, pkg.dir)
+			}
+			return dirs
+		}},
+		{"productionLibraryGoFiles", func() []string {
+			return relative(parents(productionLibraryGoFiles(t, root)))
+		}},
+		{"moduleMarkdownFiles", func() []string {
+			return relative(parents(moduleMarkdownFiles(t, root)))
+		}},
 	} {
-		if got := skippedDirectory(name); got != want {
-			t.Errorf("skippedDirectory(%q) = %v, want %v", name, got, want)
+		got := guard.read()
+		slices.Sort(got)
+		if !slices.Equal(got, built) {
+			t.Errorf("%s read the directories %q, want %q", guard.name, got, built)
 		}
 	}
 }
 
-// skippedDirectory reports a directory that holds no source or document of the
-// module: one the go command ignores (a name starting with "." or "_", and
-// testdata), installed dependencies, and built tools.
-func skippedDirectory(name string) bool {
-	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") ||
-		name == "testdata" || name == "node_modules" || name == "bin"
+func writeFixtureFile(t *testing.T, root, name, content string) {
+	t.Helper()
+	path := filepath.Join(root, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// goCommandIgnores reports a directory name the go command leaves out of a
+// module's packages: one starting with "." or "_", and testdata. A guard that
+// walks Go source skips these directories and no other, so it reads every
+// package the go command builds.
+func goCommandIgnores(name string) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata"
+}
+
+// installedDependencies is the directory npm fills, relative to the
+// repository root. Its Markdown files are not documents of the module.
+const installedDependencies = "web/js/node_modules"
+
+// moduleMarkdownFiles returns the Markdown files under root, outside the
+// directories the go command ignores and installedDependencies.
+func moduleMarkdownFiles(t *testing.T, root string) []string {
+	t.Helper()
+	dependencies := filepath.Join(root, filepath.FromSlash(installedDependencies))
+	var files []string
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if path != root && (goCommandIgnores(entry.Name()) || path == dependencies) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if filepath.Ext(path) == ".md" {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }
 
 // addMemberNames adds the fields and methods of the struct and interface types

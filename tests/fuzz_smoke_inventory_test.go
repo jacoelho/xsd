@@ -126,7 +126,7 @@ func declaredFuzzTargets(t *testing.T, root string) []fuzzTarget {
 			return err
 		}
 		if entry.IsDir() {
-			if path != root && skippedDirectory(entry.Name()) {
+			if path != root && goCommandIgnores(entry.Name()) {
 				return filepath.SkipDir
 			}
 			return nil

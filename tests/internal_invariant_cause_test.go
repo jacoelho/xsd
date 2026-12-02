@@ -167,7 +167,7 @@ func internalInvariantCallerDirs(t *testing.T, root string) []string {
 		if !entry.IsDir() {
 			return nil
 		}
-		if p != root && skippedDirectory(entry.Name()) {
+		if p != root && goCommandIgnores(entry.Name()) {
 			return filepath.SkipDir
 		}
 		pkg, err := build.ImportDir(p, 0)

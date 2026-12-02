@@ -55,7 +55,7 @@ func collectXMLStreamPackages(t *testing.T, root string, fset *token.FileSet) []
 		}
 		slash := filepath.ToSlash(rel)
 		if entry.IsDir() {
-			if slash != "." && skippedDirectory(entry.Name()) {
+			if slash != "." && goCommandIgnores(entry.Name()) {
 				return filepath.SkipDir
 			}
 			switch slash {
