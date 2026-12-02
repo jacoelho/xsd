@@ -2,6 +2,7 @@ package value
 
 import (
 	"fmt"
+	"iter"
 	"slices"
 	"unsafe"
 
@@ -366,12 +367,8 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 		return ErrMetadata
 	}
 	d.dependencyDepth = depth
-	inherited, err := b.program.compileFacets(&d, spec.Facets)
-	if err != nil {
+	if err := b.program.compileFacets(&d, spec.Facets); err != nil {
 		return err
-	}
-	if inherited > b.maxStorage-b.storageUsed-charge {
-		return ErrStorageLimit
 	}
 	d.needsQName = b.program.typeNeedsQName(&d)
 	d.inputs = inputRequirements(&d, b.program.readsBorrowedText(&d))
@@ -380,7 +377,7 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	}
 	b.program.types[i] = d
 	b.program.complete[i] = completionCommitted
-	b.storageUsed += charge + inherited
+	b.storageUsed += charge
 	b.recordForwardReferences(id, &b.program.types[i])
 	return nil
 }
@@ -744,12 +741,13 @@ func (e *storageEstimate) addLiterals(literals []EnumerationLiteral) bool {
 	return true
 }
 
-// addPatterns charges what a type keeps of its pattern groups: the group
-// headers and one reference a pattern (clonePatterns). A compiled pattern's
-// own bytes belong to whoever compiled it and are not charged here.
+// addPatterns charges what a type keeps of the pattern groups it declares:
+// one patternGroup a group and one reference a pattern
+// (patternGroup.restrictedBy). A compiled pattern's own bytes belong to
+// whoever compiled it and are not charged here.
 func (e *storageEstimate) addPatterns(groups [][]*Pattern) bool {
 	for _, group := range groups {
-		if !e.add(patternGroupHeaderBytes) || !e.addCount(uint64(len(group)), patternReferenceBytes) {
+		if !e.add(patternGroupBytes) || !e.addCount(uint64(len(group)), patternReferenceBytes) {
 			return false
 		}
 	}
@@ -778,10 +776,11 @@ type facetProgram struct {
 	// enumeration, or nil; enumItemLimit and enumBase64 describe its literals.
 	// Rejected: holding the group by value, which saves its allocation but
 	// makes every type of a program 32 bytes larger, the builtins included.
-	enumeration    *enumerationGroup
+	enumeration *enumerationGroup
+	// patterns is the last pattern group a value must match, or nil.
+	patterns       *patternGroup
 	lower          sideBounds
 	upper          sideBounds
-	patterns       [][]*Pattern
 	raw            rawEvaluationKind
 	minLength      CardinalityFacet
 	fractionDigits CardinalityFacet
@@ -943,41 +942,28 @@ func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
 }
 
 // compileFacets installs the effective facet program of t, the type being
-// completed, and returns the storage retained for entries copied from its
-// base.
-func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
+// completed. A type shares with its base every facet entry it inherits, so
+// its spec charge (typeSpecStorage) covers what it retains.
+func (p *Program) compileFacets(t *typeDef, source FacetSpec) error {
 	declared := declaredFacets(source)
 	own := newFacetProgram(source, declared)
 	if sourceErr := validateFacetSource(*t, source, declared, own); sourceErr != nil {
-		return 0, sourceErr
+		return sourceErr
 	}
 	compileBounds(source, &own)
 	compileEnumeration(source, &own)
-	facets, inherited, err := p.inheritFacets(t, own)
-	if err != nil {
-		return 0, err
-	}
-	t.facets = facets
-	prepareRawValuePlans(p, t)
-	return inherited, nil
-}
-
-// inheritFacets returns the effective facet program of t and the storage
-// retained for entries copied from its base.
-func (p *Program) inheritFacets(t *typeDef, own facetProgram) (facetProgram, uint64, error) {
 	base, ok := p.typeDef(t.base)
 	if !ok {
-		return facetProgram{}, 0, ErrMetadata
+		return ErrMetadata
 	}
 	facets, err := deriveFacetProgram(*t, *base, own)
 	if err != nil {
-		return facetProgram{}, 0, err
+		return err
 	}
-	inherited, fits := inheritedFacetStorage(base.facets, own)
-	if !fits {
-		return facetProgram{}, 0, ErrStorageLimit
-	}
-	return facets, inherited, nil
+	facets.patterns = base.facets.patterns.restrictedBy(source.Patterns)
+	t.facets = facets
+	prepareRawValuePlans(p, t)
+	return nil
 }
 
 // newFacetProgram starts the facet program of the declared facets. The
@@ -993,7 +979,6 @@ func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 		maxLength:      source.MaxLength,
 		totalDigits:    source.TotalDigits,
 		fractionDigits: source.FractionDigits,
-		patterns:       clonePatterns(source.Patterns),
 	}
 }
 
@@ -1043,46 +1028,45 @@ func mergeFacetPrograms(base, own facetProgram) facetProgram {
 	if own.enumeration != nil {
 		out.enumeration, out.enumItemLimit, out.enumBase64 = own.enumeration, own.enumItemLimit, own.enumBase64
 	}
-	out.patterns = concatExact(base.patterns, own.patterns)
-	return out
-}
-
-// concatExact returns the entries of base followed by those of own, the
-// entries a type adds, which the caller holds in a slice without spare
-// capacity. It allocates only when both have entries: a restriction that adds
-// none shares its base's entries, and one whose base has none keeps its own.
-// The result has no spare capacity either, so the capacity that
-// inheritedFacetStorage charges is the capacity retained. Entries are never
-// appended into base, whose backing array other types share.
-func concatExact[T any](base, own []T) []T {
-	if len(own) == 0 {
-		return base
-	}
-	if len(base) == 0 {
-		return own
-	}
-	out := make([]T, len(base)+len(own))
-	copy(out, base)
-	copy(out[len(base):], own)
 	return out
 }
 
 const (
-	boundValueBytes         = uint64(unsafe.Sizeof(boundValue{}))
-	patternGroupHeaderBytes = uint64(unsafe.Sizeof([]*Pattern(nil)))
-	patternReferenceBytes   = uint64(unsafe.Sizeof((*Pattern)(nil)))
+	boundValueBytes       = uint64(unsafe.Sizeof(boundValue{}))
+	patternGroupBytes     = uint64(unsafe.Sizeof(patternGroup{}))
+	patternReferenceBytes = uint64(unsafe.Sizeof((*Pattern)(nil)))
 )
 
-// inheritedFacetStorage returns the storage that mergeFacetPrograms retains
-// for entries copied from base: base's pattern groups when own adds one. Own
-// entries are covered by the type's spec charge, and an inherited bound is
-// the record its declaring type was charged for.
-func inheritedFacetStorage(base, own facetProgram) (uint64, bool) {
-	var estimate storageEstimate
-	if len(own.patterns) != 0 && !estimate.addCount(uint64(len(base.patterns)), patternGroupHeaderBytes) {
-		return 0, false
+// patternGroup is one group of alternative patterns that a value must match
+// and the group before it: a restriction adds its groups to its base's by
+// naming them, so every type derived from a base shares the base's groups. A
+// group is not written once a type holds it.
+type patternGroup struct {
+	inherited    *patternGroup
+	alternatives []*Pattern
+}
+
+// restrictedBy returns the groups ending at g followed by groups, the groups
+// a restriction declares. It copies each, so the result shares no slice with
+// groups and holds no spare capacity.
+func (g *patternGroup) restrictedBy(groups [][]*Pattern) *patternGroup {
+	for _, group := range groups {
+		alternatives := make([]*Pattern, len(group))
+		copy(alternatives, group)
+		g = &patternGroup{inherited: g, alternatives: alternatives}
 	}
-	return estimate.total, true
+	return g
+}
+
+// baseFirst yields the alternatives of each group ending at g in the order a
+// value is matched against them: a base's groups before those a restriction
+// adds.
+func (g *patternGroup) baseFirst() iter.Seq[[]*Pattern] {
+	return func(yield func([]*Pattern) bool) { g.yieldBaseFirst(yield) }
+}
+
+func (g *patternGroup) yieldBaseFirst(yield func([]*Pattern) bool) bool {
+	return g == nil || g.inherited.yieldBaseFirst(yield) && yield(g.alternatives)
 }
 
 func overrideCardinality(base, own CardinalityFacet) CardinalityFacet {
@@ -1187,15 +1171,4 @@ func validTypeSpecForm(spec TypeSpec) bool {
 		forms++
 	}
 	return forms == 1
-}
-
-// clonePatterns returns a copy of in that shares no slice with it and has no
-// spare capacity.
-func clonePatterns(in [][]*Pattern) [][]*Pattern {
-	out := make([][]*Pattern, len(in))
-	for i := range in {
-		out[i] = make([]*Pattern, len(in[i]))
-		copy(out[i], in[i])
-	}
-	return out
 }

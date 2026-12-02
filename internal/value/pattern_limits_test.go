@@ -42,9 +42,11 @@ func applyPatterns(t *testing.T, groups [][]*Pattern, input string, limit uint64
 	t.Helper()
 	var scratch Scratch
 	stringBudget, bytesBudget := patternBudget(t, limit), patternBudget(t, limit)
+	var base *patternGroup
+	last := base.restrictedBy(groups)
 	return [2]error{
-		applyPatternFacets(groups, input, &scratch, stringBudget),
-		applyPatternFacetsBytes(groups, []byte(input), &scratch, bytesBudget),
+		applyPatternFacets(last, input, &scratch, stringBudget),
+		applyPatternFacetsBytes(last, []byte(input), &scratch, bytesBudget),
 	}
 }
 
@@ -96,6 +98,49 @@ func TestPatternGroupsShareOneBudget(t *testing.T) {
 	for path, err := range applyPatterns(t, groups, "abc", w-1) {
 		if !errors.Is(err, ErrPatternLimit) {
 			t.Fatalf("path=%d at sum-1: %v, want ErrPatternLimit", path, err)
+		}
+	}
+}
+
+func TestRestrictionMatchesItsBasePatternGroupsFirst(t *testing.T) {
+	inherited, declared := compilePattern(t, `[a-z]+`), compilePattern(t, `x`)
+	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 20, MaxTotalPatternWork: 1 << 62})
+	id := BuiltinType(PrimitiveString)
+	for _, pattern := range []*Pattern{inherited, declared} {
+		step, err := builder.Reserve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := CompleteText(builder, step, TypeText{Base: id, ListItem: NoType, Facets: FacetText{Patterns: [][]*Pattern{{pattern}}}}); err != nil {
+			t.Fatal(err)
+		}
+		id = step
+	}
+	program, err := SealAll(builder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const input = "abc"
+	inheritedWork, declaredWork := patternWork(t, inherited, input), patternWork(t, declared, input)
+	if declaredWork >= inheritedWork {
+		t.Fatalf("declared group costs %d and inherited group %d; the test needs the declared group cheaper", declaredWork, inheritedWork)
+	}
+	for _, test := range []struct {
+		name  string
+		limit uint64
+		want  error
+		text  string
+	}{
+		{name: "work for both groups", limit: inheritedWork + declaredWork, want: ErrFacet, text: `value "abc" does not satisfy pattern groups ["[a-z]+"] and ["x"]`},
+		{name: "work for the declared group alone", limit: declaredWork, want: ErrPatternLimit},
+	} {
+		limits := EvaluationLimits{Work: 1 << 20, PatternWork: test.limit, PatternTotal: PatternTotalForTest()}
+		_, stringErr := program.Validate(id, input, Resolver{}, 0, limits, new(Scratch))
+		_, bytesErr := program.ValidateBytes(id, []byte(input), Resolver{}, 0, limits, new(Scratch))
+		for path, err := range []error{stringErr, bytesErr} {
+			if !errors.Is(err, test.want) || test.text != "" && err.Error() != test.text {
+				t.Errorf("%s, path=%d: error = %v, want %v %s", test.name, path, err, test.want, test.text)
+			}
 		}
 	}
 }

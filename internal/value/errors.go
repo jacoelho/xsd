@@ -384,13 +384,14 @@ func diagnosticLength(t *typeDef, normal []byte, parsed *parsedValue) (uint64, s
 	return count, diagnosticLengthCharacters
 }
 
-// diagnosticPatternGroups lists groups, each a disjunction of its patterns,
-// showing at most diagnostictext.MaxAlternatives patterns over all of them.
-func diagnosticPatternGroups(groups [][]*Pattern) string {
+// diagnosticPatternGroups lists the groups ending at last, each a disjunction
+// of its patterns, showing at most diagnostictext.MaxAlternatives patterns
+// over all of them.
+func diagnosticPatternGroups(last *patternGroup) string {
 	var message strings.Builder
 	remaining := diagnostictext.MaxAlternatives
-	for i, group := range groups {
-		if i != 0 {
+	for group := range last.baseFirst() {
+		if message.Len() != 0 {
 			message.WriteString(" and ")
 		}
 		if remaining == 0 {
@@ -451,7 +452,7 @@ func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 	if f.enumeration != nil {
 		rules = append(rules, "enumeration "+diagnosticEnumeration(f.enumeration.literals))
 	}
-	if len(f.patterns) != 0 {
+	if f.patterns != nil {
 		rules = append(rules, "pattern groups "+diagnosticPatternGroups(f.patterns))
 	}
 	for _, side := range []struct {

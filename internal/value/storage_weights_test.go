@@ -62,9 +62,9 @@ func TestBuilderChargesAPatternReferenceItsDocumentedWeight(t *testing.T) {
 		t.Fatal(err)
 	}
 	// docs/RESOURCE_LIMITS.md: a type slot is 512 bytes, and a pattern facet
-	// is 24 bytes for each group and 8 bytes for each pattern, whatever the
+	// is 32 bytes for each group and 8 bytes for each pattern, whatever the
 	// length of the pattern.
-	const charge = uint64(512 + 24 + 8)
+	const charge = uint64(512 + 32 + 8)
 	complete := func(maxStorage uint64) error {
 		b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: maxStorage})
 		id, err := b.Reserve()

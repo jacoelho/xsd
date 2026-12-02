@@ -652,14 +652,14 @@ func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
 }
 
 func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
-	if len(f.patterns) == 0 && f.enumeration == nil {
+	if f.patterns == nil && f.enumeration == nil {
 		return nil
 	}
 	return applyPatternAndEnumerationBytes(f, text, scratch, budget)
 }
 
 func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
-	if len(f.patterns) != 0 {
+	if f.patterns != nil {
 		if err := applyPatternFacetsBytes(f.patterns, text, scratch, budget); err != nil {
 			return err
 		}
@@ -692,15 +692,22 @@ func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
 	return nil
 }
 
-func applyPatternFacetsBytes(patterns [][]*Pattern, lexical []byte, scratch *Scratch, budget *evaluationBudget) error {
-	for _, group := range patterns {
-		matched, err := matchPatternGroupBytes(group, lexical, scratch, budget)
-		if err != nil {
+// applyPatternFacetsBytes is applyPatternFacets for borrowed text.
+func applyPatternFacetsBytes(last *patternGroup, lexical []byte, scratch *Scratch, budget *evaluationBudget) error {
+	if last == nil {
+		return nil
+	}
+	if last.inherited != nil {
+		if err := applyPatternFacetsBytes(last.inherited, lexical, scratch, budget); err != nil {
 			return err
 		}
-		if !matched {
-			return errPatternFacet
-		}
+	}
+	matched, err := matchPatternGroupBytes(last.alternatives, lexical, scratch, budget)
+	if err != nil {
+		return err
+	}
+	if !matched {
+		return errPatternFacet
 	}
 	return nil
 }
@@ -1777,15 +1784,26 @@ func digitFacetViolation(f *facetProgram, total, fraction uint32) bool {
 		f.fractionDigits.Present && fraction > f.fractionDigits.Value
 }
 
-func applyPatternFacets(patterns [][]*Pattern, normalized string, scratch *Scratch, budget *evaluationBudget) error {
-	for _, group := range patterns {
-		matched, err := matchPatternGroupString(group, normalized, scratch, budget)
-		if err != nil {
+// applyPatternFacets matches normalized against every group ending at last, a
+// base's groups before those a restriction adds (patternGroup.baseFirst), and
+// stops at the first group that fails or exhausts budget. It nests one call a
+// group, and a restriction compiled from a schema declares one group, so
+// BuilderOptions.MaxDepth bounds the nesting for such a type.
+func applyPatternFacets(last *patternGroup, normalized string, scratch *Scratch, budget *evaluationBudget) error {
+	if last == nil {
+		return nil
+	}
+	if last.inherited != nil {
+		if err := applyPatternFacets(last.inherited, normalized, scratch, budget); err != nil {
 			return err
 		}
-		if !matched {
-			return errPatternFacet
-		}
+	}
+	matched, err := matchPatternGroupString(last.alternatives, normalized, scratch, budget)
+	if err != nil {
+		return err
+	}
+	if !matched {
+		return errPatternFacet
 	}
 	return nil
 }

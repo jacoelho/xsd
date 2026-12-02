@@ -301,8 +301,8 @@ equality key; the key of a string, anyURI or base64Binary literal is its
 canonical text, charged once more, and any other key is an encoding of the
 value of about the size of its canonical text. A bound is charged its
 compiled record, 464 bytes on 64-bit platforms, and twice its text. A pattern
-facet is charged the references its type holds, 24 bytes for each group of
-alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
+facet is charged what the type that declares it holds, 32 bytes for each group
+of alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
 pattern's own bytes are charged to `MaxSchemaPatternRetainedBytes`, once for
 each distinct pattern text. A
 compiled schema keeps the key and the canonical text of an enumeration
@@ -314,11 +314,11 @@ well, as [Validation](#validation) states.
 `TestListEnumerationValueAllocatesInProportionToItsText` in `internal/value`
 holds a list literal and a list value under an enumeration to these figures.
 
-A restriction that declares a pattern retains a copy of its base's pattern
-groups, and the copy is charged to the same budget. A restriction that adds
-no pattern shares its base's groups. A long restriction chain in which each
-step adds a pattern therefore retains memory quadratic in its depth;
-exceeding the budget reports `schema.limit` naming both options. A
+A restriction that declares a pattern retains only the groups it declares.
+Each group names the group before it, so every type derived from a base shares
+the base's groups, and the patterns of a restriction chain cost storage linear
+in its depth. A value is still matched against every group of its type, a
+base's before those a restriction adds. A
 restriction that declares an enumeration retains only its own literals, each
 of which is a value of its base. A restriction that declares a bound retains
 only that bound: a type holds the nearest declared bound of each kind,

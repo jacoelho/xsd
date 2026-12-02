@@ -588,11 +588,16 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   check covers the pairs that hold a bound the step declares, because the base
   proved the others when it completed; a step that declares no bound compares
   none.
-  `Builder` charges every retained allocation of a completed type, including
-  the pattern groups copied from its base, against `MaxStorageBytes`
-  (`ErrStorageLimit`); `internal/schema` derives that budget from
-  `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A restriction that
-  adds no pattern shares its base's groups. A type keeps on each side of its
+  `Builder` charges every retained allocation of a completed type against
+  `MaxStorageBytes` (`ErrStorageLimit`); `internal/schema` derives that budget
+  from `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A type holds
+  the last pattern group a value must match, and each group names the group
+  before it (`patternGroup`). A restriction therefore retains only the groups
+  it declares, every type derived from a base shares the base's groups, and
+  the patterns of a restriction chain cost storage linear in its depth. A
+  value is matched against every group, a base's before those a restriction
+  adds, so the group that first fails or exhausts the pattern budget does not
+  depend on how the groups are stored. A type keeps on each side of its
   range the nearest declared bound of each kind, inclusive and exclusive
   (`sideBounds`), each the record of the step that declared it, so the bounds
   of a restriction chain cost storage linear in its depth. A value is ordered
@@ -1467,6 +1472,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/content_model_cost_external_test.go` | A choice without branches costs no more than its element twin. Content models from the oracle's generator, which then also makes content that is a choice without branches, several of them in one choice beside many distinct elements, and counts up to 20,000 on them with and without repeated groups around them, compile within the least `MaxContentModelStates`, `MaxContentModelAnalysisSteps` and `MaxSchemaDependencySteps` at which the same model compiles with one fresh element declaration added to each such choice; the least values are bisected. A twin that does not compile within 2^22 of each limit, or that Unique Particle Attribution rejects, is skipped |
 | `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model compiled without an automaton needs grow no faster than the pairs Unique Particle Attribution compares. When a choice or an `xs:all` group of distinctly named elements doubles from 200 to 400 members, or a sequence of optional particles does (distinctly named elements, those elements followed by a wildcard or by a substitution head, and wildcards of distinct namespaces), its least `MaxContentModelAnalysisSteps` may grow at most fivefold, and that of a sequence of required elements, whose members compete with none, at most 2.5-fold; each limit lies between the growth the rule allows and the growth one degree above it. It bounds charged work, which the compile-work row below does not see. It does not cover a sequence that repeats: each edge of each row of its automaton is charged the follow set of its position (`followStateID`), so its steps grow with the cube of its width with or without the pair check |
 | `internal/schema/bound_chain_compile_time_external_test.go` | Completing a type does not prove again the bound pairs its base proved: a chain of 1,000 restrictions of `xs:decimal`, or of `xs:time`, that each declare both bounds, followed by 100 restrictions of its end that declare no facet, compiles within five seconds |
+| `internal/value/facet_storage_test.go` | The storage a builder charges covers the facet entries its types retain, and the bounds and the pattern groups of a restriction chain cost storage linear in its depth: 200 steps that each declare a bound or a pattern group complete under 1,500 bytes a step |
 | `internal/value/restriction_chain_contract_test.go` | A type that keeps only the nearest bounds of its restriction chain decides as the whole chain does: on generated chains of every ordered builtin, with inclusive, exclusive and fixed bounds, a step is accepted exactly when it restricts the builtin and, alone, each bound an earlier step declared, and a value is accepted exactly when each declared bound alone accepts it |
 | `internal/schema/derivation_reference_test.go` | On generated simple and complex type graphs (restriction and list chains, unions with and without facets, complex extension and restriction, simple-content extension, block masks), the compile-time walk `deriveTypeMask`, the published derivation index and `substitutionTypeBlocks` agree for every pair with a reference walk of Type Derivation OK and Substitution Group OK (Transitive) clause 2.3; cyclic graphs are outside it |
 | `internal/schema/content_model_particle_reads_external_test.go` | A content model's particle list is read through `chargedParticles`, except by the functions it lists, each with the owner that charges the particles it reads. The list is followed to a fixpoint from the `Particles` field into every holder: a parameter of a static in-package call, including a variadic parameter it is spread into with an ellipsis; a variable, struct field or function result it is assigned, stored in a composite literal, or returned as; and an array, slice or map that holds it as an element, by an indexed assignment, an append or a literal (the continuation sets and their cache). A subslice, a container's element or range value, and a copy made by `copy` or by an append hold it too; the result of `chargedParticles` holds none. Copying a list's particles is a read at the source: the source of `copy`, and the operand or spread source of an append; the destination of `copy` and of an append is a write. A new function that reads a holder fails it, whether directly, through a package-level variable initializer, or through a list another function stored or returned, and so does a listed function that no longer exists or reads no particle list. A list passed to an interface method, a function value, or a variadic parameter without an ellipsis is read by the caller, and a list returned by a function that is exported, referenced other than as a callee, or a method named like an interface method is read by that function. Storing a container of lists in another container is a read. A slice that a particle a range loop takes from a list is appended to, or stored in by index or a literal, holds a list, so a list rebuilt that way (a merged continuation set, a model's wildcards) is followed. It does not catch an uncharged loop added inside a listed function, or a list rebuilt from particles taken by index or passed through a parameter or field and read past the function that rebuilds it |
@@ -2154,6 +2160,19 @@ graph preserves these ownership rules:
   `Builder.AdmitBound` refuses the literal, which is not a value of the base.
   On generated chains of every ordered primitive the nearest bounds decided
   each step and each value as the whole ancestry did.
+- Copying a base's pattern groups into each restriction that declares one was
+  rejected: the storage of a chain in which each step declares a pattern was
+  quadratic in its depth. So was a slice of references to shared groups in
+  each type, which still holds one entry for each inherited group. Appending
+  a restriction's groups into spare capacity after its base's was rejected
+  too: the second type derived from one base must copy, so a base with many
+  derived types stays quadratic.
+- Matching the nearest pattern group first, in a loop over the groups a type
+  names, was rejected in favour of one nested call a group. The nearest-first
+  order changes which group spends the pattern budget first, so a value that
+  fails one group and exhausts the budget on another would report the other
+  error. The nesting is bounded: a restriction compiled from a schema declares
+  one group, so it is at most the value dependency depth.
 - Keeping only the nearest bound of a side, of either kind, was rejected: a
   fixed `minInclusive` that a later `minExclusive` supersedes still forbids
   a later `minInclusive` of another value, so the bound of each kind stays.
