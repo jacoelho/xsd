@@ -213,7 +213,7 @@ use of a compiled set holds a 24-byte record in a slice that the allocator
 rounds up by at most 1.25, an entry of the set's index, a map entry of at most
 (12 + 1) × 16/7, about 30 bytes, and a 4-byte slot in the list of required
 uses and in the list of uses with a default or fixed value, so
-an inherited attribute use retains at most 70 bytes per step. The 104-byte
+an inherited attribute use retains at most 70 bytes per step. The 96-byte
 record of a default or fixed value is not part of that: a use, the declaration
 it references and every copy a derived type inherits share one, so source
 nodes bound those records and steps do not. A set's own 88-byte record and
@@ -290,7 +290,11 @@ value constraint and a distinct name therefore retains at most about
 node each at the default node limit, with names of up to seven bytes, are
 bounded at about 250 MiB and measured at about 246 MiB. Text is retained
 about once, at about 1.02 bytes per name or value byte, and a name that many
-components use is interned once; an anonymous type has no name. The figures below and in the next paragraph
+components use is interned once; an anonymous type has no name. A default or
+fixed value of QName or NOTATION items holds the namespace names of its
+schema document's declarations and no copy of them, so 100 such values in one
+60 KB namespace retain that name once
+(`TestValueConstraintsOfNamesShareTheirNamespaceName` in `internal/schema`). The figures below and in the next paragraph
 are measured approximations, taken with Go 1.27.3 on darwin/arm64 under the
 default options; no test pins them:
 
@@ -566,18 +570,24 @@ times the text. The equality key of a QName or NOTATION, in a list or alone,
 holds the number the schema's enumeration literals give its namespace and not
 the name, so membership copies no namespace name.
 
-A list writes the namespace name of its QName and NOTATION items once. Its
-canonical text and its identity hold a namespace name in
-full for the first item that resolves to it, and a number for every later
-item of that namespace. A list of such items therefore allocates in proportion
-to its text and its distinct namespace names, at most about 16 bytes for each
-byte of both, whether it is validated under an enumeration, compared with a
-fixed value, captured by an identity constraint or admitted as a literal.
-`TestListOfNamesAllocatesEachNamespaceOnce` in `internal/value` holds a list
-of 1,000 items to that figure, in one 64 KiB namespace and in a namespace for
-each item. `MaxIdentityTupleBytes`
-measures that canonical text, so it counts each distinct namespace name of a
-list once.
+A QName or NOTATION value copies no namespace name. It holds the name its
+namespace declaration gave, and a list holds each distinct name of its items
+once and writes the items by number. Validating such a value, with or without
+an enumeration, and comparing it with a fixed value therefore allocate in
+proportion to its text, at most about 16 bytes a byte, whatever the length of
+its namespace names; `TestValueOfNamesCopiesNoNamespaceName` in
+`internal/value` holds a QName and lists of 1,000 items in one and in two
+64 KiB namespaces to that figure. A list with a namespace for each item
+allocates for each of them, and admitting a list as an enumeration literal
+copies each distinct name once
+(`TestListOfNamesAllocatesEachNamespaceOnce`). An identity constraint key
+holds each distinct namespace name of its value once, and
+`MaxIdentityTupleBytes` counts it once: a list counts an item whose
+namespace an earlier item has by its local name alone. A diagnostic that
+quotes a value writes every name as `{namespace}local` and builds about
+1 KB of it at most, however long the value and its namespace names
+(`TestFixedValueDiagnosticReadsABoundedPartOfAListOfNames` in
+`internal/validate`).
 
 ### Session retention
 

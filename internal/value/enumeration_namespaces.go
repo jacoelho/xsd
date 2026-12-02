@@ -2,7 +2,6 @@ package value
 
 import (
 	"encoding/binary"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -99,15 +98,23 @@ func nameReferenceText(number uint32, local string) string {
 	if number == 0 {
 		return local
 	}
-	var digits [10]byte
 	var text strings.Builder
-	text.Grow(len(local) + len(strconv.AppendUint(digits[:0], uint64(number), 10)) + 2)
+	text.Grow(nameReferenceBytes(number, local))
 	writeNameReference(&text, number, local)
 	return text.String()
 }
 
+// nameReferenceBytes returns the length of what writeNameReference writes.
+func nameReferenceBytes(number uint32, local string) int {
+	if number == 0 {
+		return len(local)
+	}
+	var digits [10]byte
+	return 2 + len(strconv.AppendUint(digits[:0], uint64(number), 10)) + len(local)
+}
+
 // writeNameReference writes a QName or NOTATION value as an enumeration
-// literal retains it.
+// literal retains it and as a list value holds it (valueNamespace).
 func writeNameReference(b *strings.Builder, number uint32, local string) {
 	if number != 0 {
 		var digits [10]byte
@@ -133,43 +140,16 @@ func readNameReference(text string) (number uint32, rest string) {
 const literalTextBytes = diagnostictext.MaxEscapedValueBytes
 
 // quoteLiteral quotes for a diagnostic the canonical text of a literal that
-// retains text. It reads and builds at most literalTextBytes, whatever the
-// length of the literal and of its namespace names.
+// retains text, every name written "{namespace}local". It reads and builds at
+// most literalTextBytes, whatever the length of the literal and of its
+// namespace names.
 func (t *namespaceTable) quoteLiteral(text string) string {
 	if strings.IndexByte(text[:min(len(text), literalTextBytes)], nameReference) < 0 {
 		return diagnostictext.Quote(text)
 	}
 	var buffer [literalTextBytes]byte
-	return diagnostictext.Quote(t.appendCanonicalText(buffer[:0], text))
+	return diagnostictext.Quote(appendNamedText(buffer[:0], text, t.name, literalTextBytes))
 }
 
-// appendCanonicalText appends the canonical text of a literal that retains
-// text until dst holds literalTextBytes. It writes a namespace as
-// Value.CanonicalText does: in full for the first name that has it, and by
-// its order of first occurrence in the literal for a later one.
-func (t *namespaceTable) appendCanonicalText(dst []byte, text string) []byte {
-	var seenBuffer [8]uint32
-	seen := seenBuffer[:0]
-	for len(dst) < literalTextBytes && text != "" {
-		window := text[:min(len(text), literalTextBytes-len(dst))]
-		reference := strings.IndexByte(window, nameReference)
-		if reference < 0 {
-			return append(dst, window...)
-		}
-		dst = append(dst, text[:reference]...)
-		var number uint32
-		number, text = readNameReference(text[reference+1:])
-		if ordinal := slices.Index(seen, number); ordinal >= 0 {
-			dst = append(dst, listNameReference)
-			dst = strconv.AppendUint(dst, uint64(ordinal)+1, 10)
-			dst = append(dst, ':')
-			continue
-		}
-		seen = append(seen, number)
-		name := t.names[number-1]
-		dst = append(dst, '{')
-		dst = append(dst, name[:min(len(name), literalTextBytes)]...)
-		dst = append(dst, '}')
-	}
-	return dst
-}
+// name returns the name with number, which the table holds.
+func (t *namespaceTable) name(number uint32) string { return t.names[number-1] }

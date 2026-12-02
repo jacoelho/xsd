@@ -1,0 +1,109 @@
+package value
+
+import (
+	"strconv"
+	"strings"
+)
+
+// valueNamespace is one of the distinct namespace names of the QName and
+// NOTATION items of a list Value, linked in the order the list first has
+// them. The list writes those items by reference (writeNameReference): the
+// number of a name is its position here, counted from 1. A name is the string
+// the resolver returned, so a value copies no namespace name, however many of
+// its items have it; only CanonicalText, DiagnosticText and IdentityKey write
+// one. The nodes are immutable once the value is published.
+type valueNamespace struct {
+	next *valueNamespace
+	name string
+}
+
+// at returns the name with number, which the value has.
+func (n *valueNamespace) at(number uint32) string {
+	for ; number > 1; number-- {
+		n = n.next
+	}
+	return n.name
+}
+
+// equal reports whether n and other hold the same names in the same order.
+func (n *valueNamespace) equal(other *valueNamespace) bool {
+	for ; n != nil && other != nil; n, other = n.next, other.next {
+		if n.name != other.name {
+			return false
+		}
+	}
+	return n == other
+}
+
+// namedText returns the canonical text of a value that hasNamespaces, or its
+// start once that holds limit bytes: every name is written
+// "{namespace}local".
+func (v Value) namedText(limit int) string {
+	if v.flags&valueNamespacedAtom == 0 {
+		return string(appendNamedText(nil, v.canonical, v.namespaces.at, limit))
+	}
+	if v.flags&valueAtomCanonical == 0 {
+		return ""
+	}
+	if len(v.canonical) >= limit {
+		return "{" + v.canonical[:limit]
+	}
+	return "{" + v.canonical + "}" + v.identity
+}
+
+// namedIdentityKey returns the identity key of a value that hasNamespaces.
+// A list's key ends with its namespace names, each framed by its length, after
+// a byte that starts no item.
+func (v Value) namedIdentityKey() string {
+	var b strings.Builder
+	if v.flags&valueNamespacedAtom != 0 {
+		b.Grow(4 + len(v.canonical) + len(v.identity))
+		appendPrimitiveIdentityTag(&b, v.identityKind)
+		b.WriteByte('{')
+		b.WriteString(v.canonical)
+		b.WriteByte('}')
+		b.WriteString(v.identity)
+		return b.String()
+	}
+	size := 3 + len(v.identity)
+	for n := v.namespaces; n != nil; n = n.next {
+		size += len(n.name) + 21
+	}
+	b.Grow(size)
+	appendListIdentityTag(&b)
+	b.WriteString(v.identity)
+	b.WriteByte(listIdentityNamespaces)
+	var digits [20]byte
+	for n := v.namespaces; n != nil; n = n.next {
+		b.Write(strconv.AppendInt(digits[:0], int64(len(n.name)), 10))
+		b.WriteByte(':')
+		b.WriteString(n.name)
+	}
+	return b.String()
+}
+
+// listIdentityNamespaces follows the items of a list key that has namespace
+// names. An item starts with the decimal length of its frame, so the byte
+// starts none.
+const listIdentityNamespaces = '\x1f'
+
+// appendNamedText appends the canonical text that text stands for, text
+// writing its QName and NOTATION values by reference, and stops once dst
+// holds limit bytes. namespace returns the name a number refers to.
+func appendNamedText(dst []byte, text string, namespace func(number uint32) string, limit int) []byte {
+	for len(dst) < limit && text != "" {
+		window := text[:min(len(text), limit-len(dst))]
+		reference := strings.IndexByte(window, nameReference)
+		if reference < 0 {
+			return append(dst, window...)
+		}
+		dst = append(dst, text[:reference]...)
+		var number uint32
+		number, text = readNameReference(text[reference+1:])
+		name := namespace(number)
+		dst = append(dst, '{')
+		dst = append(dst, name[:min(len(name), limit)]...)
+		dst = append(dst, '}')
+	}
+	return dst
+}

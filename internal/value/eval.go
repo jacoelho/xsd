@@ -15,7 +15,14 @@ import (
 // Value is one validated value-space result. Its typed payload remains
 // private so callers cannot construct a value that bypasses parsing or facets.
 type Value struct {
-	canonical string
+	// namespaces holds the namespace names of the QName and NOTATION items
+	// of a list when canonical or identity was requested; canonical and
+	// identity then write each such item by reference (writeNameReference).
+	// A QName or NOTATION atom with a namespace (valueNamespacedAtom) holds
+	// its local name in identity and its namespace name in canonical. Either
+	// way the value holds the names its resolver returned and copies none.
+	namespaces *valueNamespace
+	canonical  string
 	// The immutable identity payload excludes framing until IdentityKey is used.
 	identity string
 	// projection holds the xs:ID projection followed by the xs:IDREF
@@ -43,6 +50,12 @@ const (
 	valueIDTyped
 	valueQualifiedNames
 	valueHasIdentity
+	// valueNamespacedAtom marks a QName or NOTATION atom with a namespace
+	// whose canonical or identity was requested, and valueAtomCanonical that
+	// canonical was. valueListNamespaces marks a list with namespaces.
+	valueNamespacedAtom
+	valueAtomCanonical
+	valueListNamespaces
 )
 
 // parsedValue is transient validation state. It is deliberately separate from
@@ -57,13 +70,16 @@ const (
 // remove redundant type transport.
 //
 // listKey is a list's enumeration key (enumerationKey), nil when no
-// enumeration can accept the list. The list builder owns it.
+// enumeration can accept the list, and namespaces the namespace names of the
+// list's QName and NOTATION items (listNamespaces). The list builder owns
+// both.
 type parsedValue struct {
 	canonical          string
 	identity           string
 	ids                string
 	idrefs             string
 	listKey            []byte
+	namespaces         *valueNamespace
 	atom               atomicValue
 	canonicalTextBytes int
 	typeID             TypeID
@@ -111,10 +127,31 @@ func (v Value) Type() TypeID { return v.typeID }
 
 // CanonicalText returns the canonical lexical projection when requested. A
 // QName or NOTATION value is written "{namespace}local", or "local" in no
-// namespace. A list writes a namespace name once: an item whose namespace an
-// earlier item had is "#n:local", n being the number of that namespace among
-// the distinct ones of the list, counted from 1 in order of first occurrence.
-func (v Value) CanonicalText() string { return v.canonical }
+// namespace. A value that has a namespace builds the text on every call, and
+// the text of a list holds the namespace name of every item, so it can be
+// many times as long as the lexical value: a diagnostic reads DiagnosticText.
+func (v Value) CanonicalText() string {
+	if !v.hasNamespaces() {
+		return v.canonical
+	}
+	return v.namedText(math.MaxInt)
+}
+
+// hasNamespaces reports whether v holds a namespace name apart from its
+// text.
+func (v Value) hasNamespaces() bool {
+	return v.flags&(valueNamespacedAtom|valueListNamespaces) != 0
+}
+
+// DiagnosticText returns the canonical text for diagnostictext.Quote: all of
+// it, or a start longer than Quote reads when the value has namespace names,
+// so that building it costs no more than a diagnostic shows.
+func (v Value) DiagnosticText() string {
+	if !v.hasNamespaces() {
+		return v.canonical
+	}
+	return v.namedText(literalTextBytes)
+}
 
 // HasQualifiedNames reports whether the accepted value contains QName or NOTATION values.
 func (v Value) HasQualifiedNames() bool { return v.flags&valueQualifiedNames != 0 }
@@ -123,13 +160,19 @@ func (v Value) HasQualifiedNames() bool { return v.flags&valueQualifiedNames != 
 func (v Value) HasIdentity() bool { return v.flags&valueHasIdentity != 0 }
 
 // IdentityTextBytes returns the byte length of v's canonical text when
-// HasIdentity is true, and 0 otherwise.
+// HasIdentity is true, and 0 otherwise. It counts each distinct namespace
+// name of a list of QName or NOTATION items once, as IdentityKey holds it:
+// an item whose namespace an earlier item has counts its local name alone.
 func (v Value) IdentityTextBytes() int { return v.identityTextBytes }
 
 // IdentityKey serializes the value-space identity projection when requested.
+// The key holds each distinct namespace name of the value once.
 func (v Value) IdentityKey() string {
 	if !v.HasIdentity() {
 		return ""
+	}
+	if v.hasNamespaces() {
+		return v.namedIdentityKey()
 	}
 	if v.flags&valueList != 0 {
 		return framedListIdentityKey(v.identity)
@@ -156,18 +199,14 @@ func (v Value) IDTyped() bool { return v.flags&valueIDTyped != 0 }
 // Equal compares values in their typed value space. It does not compare source
 // lexical or canonical spellings.
 func (v Value) Equal(other Value) bool {
-	if !v.HasIdentity() || !other.HasIdentity() {
+	// A list has no identity kind and frames each item with the item's, so
+	// empty lists of any item type are equal (I-017).
+	if v.flags&other.flags&valueHasIdentity == 0 || (v.flags^other.flags)&(valueList|valueNamespacedAtom) != 0 || v.identityKind != other.identityKind {
 		return false
 	}
-	if v.flags&valueList != other.flags&valueList {
-		return false
-	}
-	// List identities frame each item with its own primitive kind, so empty
-	// lists of any item type are equal (I-017).
-	if v.flags&valueList == 0 && v.identityKind != other.identityKind {
-		return false
-	}
-	return v.identity == other.identity
+	return v.identity == other.identity &&
+		(v.flags&valueNamespacedAtom == 0 || v.canonical == other.canonical) &&
+		v.namespaces.equal(other.namespaces)
 }
 
 // Validate validates lexical against an immutable type program. lexical is
@@ -1102,6 +1141,7 @@ func projectValue(v *parsedValue, needs Needs) Value {
 	}
 	if needs.Has(NeedIdentity) {
 		out.identity = v.identity
+		// A list's atom is the zero value, so a list has no identity kind.
 		out.identityKind = v.atom.kind
 		out.identityTextBytes = v.textBytes()
 		out.flags |= valueHasIdentity
@@ -1111,15 +1151,46 @@ func projectValue(v *parsedValue, needs Needs) Value {
 	}
 	if v.hasQualifiedNames() {
 		out.flags |= valueQualifiedNames
+		if needs&(NeedCanonical|NeedIdentity) != 0 {
+			v.projectNamespaces(&out, needs)
+		}
 	}
 	return out
 }
 
-// textBytes is the byte length of the canonical text. A list's canonical text
-// is built only on request, so the list builder keeps its length.
+// projectNamespaces gives out, the projection of v with a requested text,
+// the namespace names of v, which has QName or NOTATION values: those the
+// list builder linked, or the one of an atom.
+func (v *parsedValue) projectNamespaces(out *Value, needs Needs) {
+	if v.isList {
+		if v.namespaces != nil {
+			out.namespaces = v.namespaces
+			out.flags |= valueListNamespaces
+		}
+		return
+	}
+	namespace := v.atom.expandedName.Namespace
+	if namespace == "" {
+		return
+	}
+	out.canonical, out.identity = namespace, v.canonical
+	out.flags |= valueNamespacedAtom
+	if needs.Has(NeedCanonical) {
+		out.flags |= valueAtomCanonical
+	}
+}
+
+// textBytes is the byte length of the canonical text, with each distinct
+// namespace name of a list counted once: the list counts a QName or NOTATION
+// item as "{namespace}local" when no earlier item has its namespace, and as
+// "local" otherwise. A list's canonical text is built only on request, so the
+// list builder keeps its length.
 func (v *parsedValue) textBytes() int {
 	if v.isList {
 		return v.canonicalTextBytes
+	}
+	if namespace := v.atom.expandedName.Namespace; namespace != "" {
+		return len(namespace) + 2 + len(v.canonical)
 	}
 	return len(v.canonical)
 }
@@ -1136,7 +1207,6 @@ type evalOptions struct {
 	needs         Needs
 	keyEveryList  bool
 	enforceFacets bool
-	listItem      bool
 	// admitting marks the evaluation of an enumeration literal
 	// (Builder.AdmitEnumeration), which interns the namespace names of its
 	// QName and NOTATION values and writes their text by reference.
@@ -1204,9 +1274,6 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 		return err
 	}
 	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == builtinIntegerLexical) {
-		if (options.listItem || options.admitting) && value.hasQualifiedNames() {
-			return nil
-		}
 		value.canonical = atomicCanonical(t.builtin, &value.atom, normalized)
 	}
 	return nil
@@ -1317,9 +1384,6 @@ func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, op
 	// item is a value of its declared item type and must always satisfy that
 	// type's facets.
 	options.enforceFacets = true
-	// The list writes the text of a QName or NOTATION item
-	// (listValueBuilder.appendName), so evalAtomic builds none.
-	options.listItem = true
 	_, err := p.eval(t.listItem, field, options, item)
 	return err
 }
@@ -1347,9 +1411,8 @@ func (b *listValueBuilder) append(item *parsedValue) {
 	}
 }
 
-// appendName appends a QName or NOTATION item, whose text evalAtomic leaves
-// to the list (evalOptions.listItem): the list writes the item's namespace
-// name only for the first item that has it.
+// appendName appends a QName or NOTATION item, which the list writes by the
+// number of its namespace (listNamespaces).
 func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
 	if b.admitting {
 		b.appendAdmittedName(kind, name)
@@ -1362,22 +1425,28 @@ func (b *listValueBuilder) appendName(kind primitiveKind, name *ExpandedName) {
 	if !canonical && !identity {
 		return
 	}
-	item := listName{name: name}
-	if name.Namespace != "" {
-		item.number, item.repeated = b.namespaces.number(name.Namespace)
+	var number uint32
+	counted := len(name.Local)
+	switch {
+	case name.Namespace == "":
+	case b.namespaces.isFirst(name.Namespace):
+		number = 1
+	default:
+		var nameBytes int
+		number, nameBytes = b.namespaces.number(name.Namespace)
+		counted += nameBytes
 	}
 	if canonical {
 		b.separateCanonical()
-		item.writeText(&b.canonical)
+		writeNameReference(&b.canonical, number, name.Local)
 	}
 	if identity {
-		textBytes := item.textBytes()
 		if b.value.count > 1 {
 			b.value.canonicalTextBytes++
 		}
-		b.value.canonicalTextBytes += textBytes
-		appendPrimitiveIdentityItemFrame(&b.identity, kind, textBytes, &b.identityLength)
-		item.writeText(&b.identity)
+		b.value.canonicalTextBytes += counted
+		appendPrimitiveIdentityItemFrame(&b.identity, kind, nameReferenceBytes(number, name.Local), &b.identityLength)
+		writeNameReference(&b.identity, number, name.Local)
 	}
 }
 
@@ -1441,6 +1510,7 @@ func appendProjection(out *strings.Builder, text string) {
 
 func (b *listValueBuilder) finish() parsedValue {
 	b.value.canonical = b.canonical.String()
+	b.value.namespaces = b.namespaces.first
 	if b.needs.Has(NeedIdentity) {
 		b.value.identity = b.identity.String()
 		b.value.identityReady = true
@@ -1695,7 +1765,7 @@ func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) stri
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return atom.g.canonicalText()
 	case primitiveQName, primitiveNotation:
-		return formatExpandedName(atom.expandedName.Namespace, atom.expandedName.Local)
+		return atom.expandedName.Local
 	case primitiveDate, primitiveDateTime, primitiveFloat, primitiveDouble:
 		// Float and date parsers write requested text directly to parsedValue.
 	}
@@ -1727,13 +1797,6 @@ func valueIdentityCanonical(v *parsedValue) string {
 		return v.atom.g.identityCanonical()
 	}
 	return v.canonical
-}
-
-func formatExpandedName(ns, local string) string {
-	if ns == "" {
-		return local
-	}
-	return "{" + ns + "}" + local
 }
 
 func equalAtomic(a, b *atomicValue) bool {

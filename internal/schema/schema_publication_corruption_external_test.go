@@ -536,7 +536,7 @@ func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.Sim
 	if err != nil {
 		t.Fatalf("validate %q: %v", lexical, err)
 	}
-	return &schema.ValueConstraint{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated}
+	return &schema.ValueConstraint{Lexical: lexical, Value: validated}
 }
 
 func TestPublishRejectsInvalidWildcards(t *testing.T) {
@@ -623,44 +623,15 @@ func TestPublishRejectsInvalidWildcards(t *testing.T) {
 
 func TestPublishRejectsInconsistentValueConstraints(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string" default="abc"/></xs:schema>`
-	for _, mismatch := range []string{"canonical", "owner type"} {
-		t.Run(mismatch, func(t *testing.T) {
-			build := mutableSchemaBuild(t, xsdText)
-			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
-			vc := build.Elements[root].ValueConstraint
-			if mismatch == "canonical" {
-				vc.Canonical = "other"
-			} else {
-				validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(value.BuiltinBoolean, "true", value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
-				if err != nil {
-					t.Fatal(err)
-				}
-				vc.Lexical, vc.Canonical, vc.Value = "true", "true", validated
-			}
-			expectCategoryCode(t, validateSchemaBuild(build), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-		})
+	build := mutableSchemaBuild(t, xsdText)
+	root := build.GlobalElements[mustQName(t, &build.Names, "root")]
+	vc := build.Elements[root].ValueConstraint
+	validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(value.BuiltinBoolean, "true", value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestPublishRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:simpleType name="Code">
-    <xs:restriction base="xs:string">
-      <xs:enumeration value="A"/>
-    </xs:restriction>
-  </xs:simpleType>
-  <xs:element name="root" type="Code" default="A"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	defaultValue.Lexical = "B"
-	defaultValue.Canonical = "B"
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+	vc.Lexical, vc.Value = "true", validated
+	expectCategoryCode(t, validateSchemaBuild(build), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestPublishRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
@@ -980,10 +951,10 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	}
 	checkSlots(t)
 	uses[1].Required = false
-	uses[2].ValueConstraint.Canonical = "poison"
+	uses[2].ValueConstraint.Lexical = "poison"
 	uses[2].ValueConstraint = nil
 	uses[3].Required = false
-	uses[3].ValueConstraint.Canonical = "poison"
+	uses[3].ValueConstraint.Lexical = "poison"
 	uses[3].ValueConstraint = nil
 	checkSlots(t)
 	def, ok := read.UseAt(2)
@@ -1486,8 +1457,8 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 	}
 	for phase, label := range []string{"published", "after source alias mutation"} {
 		if phase == 1 {
-			fixedAlias.Lexical, fixedAlias.Canonical, fixedAlias.Value = "poison", "poison", value.Value{}
-			defaultAlias.Lexical, defaultAlias.Canonical, defaultAlias.Value = "poison", "poison", value.Value{}
+			fixedAlias.Lexical, fixedAlias.Value = "poison", value.Value{}
+			defaultAlias.Lexical, defaultAlias.Value = "poison", value.Value{}
 		}
 		for _, test := range tests {
 			t.Run(label+"/"+test.name, func(t *testing.T) {
@@ -1588,7 +1559,7 @@ func TestPublishRejectsMemberTypedConstraintCacheAndRetries(t *testing.T) {
 			constraint := tc.constraint(t, build)
 			original := constraint.Value
 			// An independently valid member payload preserves application text.
-			// Only the cached Value changes; lexical/canonical fields stay intact.
+			// Only the cached Value changes; the lexical field stays intact.
 			member := buildValueConstraint(t, build, builtinSimpleValueIDForTest(t, "string"), "owner-value").Value
 			constraint.Value = member
 			published, err := publishSchema(build)
@@ -1596,7 +1567,7 @@ func TestPublishRejectsMemberTypedConstraintCacheAndRetries(t *testing.T) {
 			if published != nil || !ok || diagnostic.Category() != xsderrors.CategoryInternal || diagnostic.Code() != xsderrors.CodeInternalInvariant || diagnostic.Message() != tc.context || diagnostic.Cause() == nil || diagnostic.Cause().Error() != "value type does not match owner type" {
 				t.Fatalf("member-typed cache publication = %v,%v; want contextual owner invariant", published, err)
 			}
-			if constraint.Value.Type() != member.Type() || constraint.Lexical != "owner-value" || constraint.Canonical != "owner-value" {
+			if constraint.Value.Type() != member.Type() || constraint.Lexical != "owner-value" {
 				t.Fatal("failed publication mutated constraint cache")
 			}
 			constraint.Value = original

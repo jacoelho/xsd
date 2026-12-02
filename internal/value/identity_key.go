@@ -53,8 +53,8 @@ const listIdentityTag = 0xff
 // ListIdentityKey builds the value-space identity key for a list. Each item
 // is length-framed so adjacent primitive keys cannot collide. Items are
 // expected to be the complete identity keys of atomic values other than QName
-// and NOTATION values, whose namespaces a list value writes once
-// (listNamespaces).
+// and NOTATION values, whose namespace names a list value holds apart from
+// its items (valueNamespace).
 func ListIdentityKey(items []string) string {
 	var b strings.Builder
 	// The exact size is not knowable without walking every item, but reserving

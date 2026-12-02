@@ -1,10 +1,15 @@
 package value_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
 )
+
+// lawNamespaceText is how canonical text writes the namespace lawResolver
+// binds to the prefix the samples use.
+const lawNamespaceText = "{urn:one}"
 
 func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 	t.Parallel()
@@ -96,6 +101,9 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := len(canonical.CanonicalText())
+				if repeats := strings.Count(canonical.CanonicalText(), lawNamespaceText) - 1; repeats > 0 {
+					want -= repeats * len(lawNamespaceText)
+				}
 				if got := identity.IdentityTextBytes(); got != want {
 					t.Errorf("IdentityTextBytes() with identity alone = %d, want %d (canonical %q)", got, want, canonical.CanonicalText())
 				}

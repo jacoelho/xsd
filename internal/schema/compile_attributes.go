@@ -116,10 +116,9 @@ func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueCon
 		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
 	}
 	return &valueConstraint{
-		Lexical:   constraint.Lexical,
-		Canonical: validated.CanonicalText(),
-		Value:     validated,
-		Fixed:     constraint.Fixed,
+		Lexical: constraint.Lexical,
+		Value:   validated,
+		Fixed:   constraint.Fixed,
 	}, nil
 }
 

@@ -301,9 +301,8 @@ func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaN
 func mixedContentConstraint(constraint *valueConstraint) *valueConstraint {
 	lexical := constraint.Lexical
 	return &valueConstraint{
-		Lexical:   lexical,
-		Canonical: lexical,
-		Value:     value.NewUntypedValue(lexical),
-		Fixed:     constraint.Fixed,
+		Lexical: lexical,
+		Value:   value.NewUntypedValue(lexical),
+		Fixed:   constraint.Fixed,
 	}
 }

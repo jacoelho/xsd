@@ -740,7 +740,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   discarded with the builder, so a literal allocates none of its own. A
   facet literal and a value constraint are each evaluated and charged once.
   Publication audits the shape of element and attribute value constraints
-  (owner type, canonical text, untyped mixed text) and never re-evaluates
+  (owner type, untyped mixed text) and never re-evaluates
   them or reads their text once per use. The
   account is passed by pointer from its owner at each call and never
   snapshotted, so the XSI identity path receives `EvaluationLimits` built from
@@ -780,18 +780,24 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   local name and owns the NOTATION declaration check. The namespace name is
   the resolver's: every one a resolver returns was decoded by an
   `xmlstream.Reader`, which rejects a namespace declaration that is not UTF-8,
-  so value does not validate it.
+  so value does not validate it. A `Value` holds the namespace names its
+  resolver returned and copies none: a QName or NOTATION atom keeps its
+  namespace and local name apart, and a list writes each such item by the
+  number of its namespace among the distinct ones it links
+  (`valueNamespace`, `listNamespaces`). Only `Value.CanonicalText`,
+  `Value.DiagnosticText` and `Value.IdentityKey` write a namespace name,
+  when called. Canonical text writes every name `{namespace}local`, so a
+  list's can be many times its lexical length; a diagnostic reads
+  `DiagnosticText`, which builds no more than `diagnostictext.Quote` shows.
 - **Equality.** Equality uses the value space (`Value.Equal`, `IdentityKey`).
   Text projections never define equality, and duration has no canonical form.
   Fixed-value checks (validate-owned) and schema value-constraint identity checks
   compare typed constraints with `Value.Equal` only; canonical text is compared only when a
   constraint has no value type.
   A list numbers the distinct namespace names of its QName and NOTATION items
-  in order of first occurrence (`listNamespaces`), and its canonical text and
-  identity write a name in full once and its number for every later item, so
-  each holds the list's text and its distinct namespace names. Equal lists
-  number alike, so both still agree with item-by-item equality;
-  `Value.CanonicalText` documents the text form.
+  in order of first occurrence. Equal lists number alike, so equal identity
+  text and equal names in order agree with item-by-item equality, and an
+  identity key holds each distinct name once.
 - **Enumeration namespaces.** A program numbers the distinct namespace names
   of the QName and NOTATION values among its enumeration literals
   (`namespaceTable`). `Builder.AdmitEnumeration` is the only writer and
@@ -1528,7 +1534,9 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/list_retention_test.go` | A list value under an enumeration and a list literal being admitted allocate at most the bytes for each byte of their text that `docs/RESOURCE_LIMITS.md` publishes, for a list of integers and for the item with the longest key for its text; a list value equals a list literal exactly when their items are equal in order, and a list of more items than every literal is still validated item by item |
 | `internal/xmlstream/namespace_name_test.go`, `internal/value/qualified_value_test.go` | The reader rejects a namespace declaration whose value is not UTF-8 and reports the names it accepts as UTF-8; value accepts the namespace name its resolver returns without validating it |
 | `internal/value/enumeration_namespaces_test.go` | 100 enumeration literals in one 60 KB namespace, QNames and lists of them, compile under a storage limit that charges the namespace name once and allocate about one copy of it; a name in a namespace no literal has is rejected; the diagnostic lists each literal's canonical text |
-| `internal/value/list_names_test.go` | A list of QName items allocates at most the bytes for each byte of its text and of its distinct namespace names that `docs/RESOURCE_LIMITS.md` publishes, when admitted as a literal and when validated under an enumeration, with canonical text and with an identity, in one long namespace and in a namespace for each item; over every list of up to three names drawn from four namespaces, two lists are equal, share an identity key, share canonical text and satisfy each other's enumeration exactly when their items are equal in order, whichever prefix spells a namespace |
+| `internal/value/list_names_test.go` | A list of QName items allocates at most the bytes for each byte of its text and of its distinct namespace names that `docs/RESOURCE_LIMITS.md` publishes, when admitted as a literal and when validated under an enumeration, with canonical text and with an identity, in one long namespace and in a namespace for each item; its canonical text writes every name in full and its identity text bytes count a namespace once; over every list of up to three names drawn from four namespaces, two lists are equal, share an identity key, share canonical text and satisfy each other's enumeration exactly when their items are equal in order, whichever prefix spells a namespace |
+| `internal/value/value_names_test.go`, `internal/schema/value_constraint_names_test.go` | A QName, a list in one 64 KiB namespace and a list in two allocate in proportion to their text alone with canonical text and an identity, and compare equal without allocating; values that differ in a namespace name, in the order of two, or in being a list differ in identity key and are unequal; each of 100 default or fixed values of names in 60 KB namespaces, on attributes, elements and lists, adds at most 8 KiB to what compiling the schema allocates |
+| `internal/validate/fixed_names_diagnostic_external_test.go` | A fixed-value mismatch on a QName or a list of QNames, element or attribute, quotes every name as `{namespace}local`; one on a list of 2,000 items in a 60 KB namespace allocates at most eight times the document |
 | `internal/value/benchmark_placement_test.go` | Every benchmark `internal/value` declares calls an unexported function or method that a non-test file of the package declares, matched by name; a benchmark that calls only the exported interface, reaches unexported code only through a test helper, or is declared by the external test package fails, and belongs in `internal/valuebench` |
 | `tests/test_only_exports_test.go` | Every exported package-level identifier of an internal package, and every exported field of a struct type of one that the consumed surface mentions, belongs to the surface another package consumes: production code of another package names it, in the host or js/wasm build, or it is a type that the signature or exported fields of a consumed identifier mention, or the signature of an exported method that production code of another package calls, or a constant of such a type that shares a declaration with a constant production code of another package names: a consumer that names one member of a set leaves the others to a default, and a constant alone in its declaration that no consumer names is its package's own. A type that only an exported method no other package calls mentions fails, and its fields are still checked, since another package can hold its values. An identifier or field only tests use, or only its own package uses, fails, so tests reach a module only through its real surface and no export exists that no consumer asked for. The one test package that consumes is `tests`, for `internal/corpus` alone: that package exists for the corpus harness, so the harness's uses of it count as production uses of another package, and its uses of every other package stay test uses. A command that only tests build and run, as `tests/phase_import_graph_test.go` lists them, is test code under any file name, so an export only it and tests use fails. An exported method of an exported type is consumed when production code of another package names it, or when it satisfies an interface its receiver is used as, decided from types: production code converts the receiver type to an interface declared outside the method's package that has the method (or to an interface of its own package whose method is consumed), or converts it to any interface that code outside its package, of the module or of a standard-library package the module imports, asserts to an interface having the method, as `fmt` reaches `String` and `errors` reaches `Unwrap`. Any other use inside its own package consumes nothing, so a method only its own package calls fails. An exported method of an unexported type or interface, whose receiver no other package can name, is consumed when production code of any package, its own included, names it, or by the same interface rules, so one only tests name fails. A field is named by a selector, by a promoted selector that passes through it, by a composite literal of its struct, keyed or not, and by a conversion between its struct and another struct type; production code of any package that hands a struct to `encoding/json` or `encoding/xml` consumes its exported fields not tagged `-`, and a struct tag alone consumes nothing. A consumed field must also be read by production code of some package, its own included: by a selector that is not only stored to, a conversion from its struct, a comparison of its struct with `==` or `!=`, or an encoder; a field another package sets and nothing reads fails. A field another package declares with an enumeration type of an internal package fails when every production read of it is an argument to a function or method of the type's package: the field carries a value only to hand it back, and the owner can answer from what it holds. An enumeration type has at least two constants and no value that production code converts from a value that is not a constant, which keeps out an ID type with a few well-known IDs, whose values are handles; a value copied to a variable first is not followed, which can only hide a field. The constants of one type in one parenthesised declaration, in any package of the module that declares the type, are all exported or all unexported, so a consumer can name every member of a set it handles or none; a second allowlist names the members that differ on purpose, such as a sentinel no consumer can hold, and a set without a type of its own or a member moved to its own declaration is not seen. The allowlist names intended exceptions with a reason, and an entry that matches nothing fails as stale. A field of an unexported struct type is checked when the consumed surface mentions the type, as a result, a field, an alias or a method, since another package then holds its values; a field of a struct type the surface does not mention is not reported on its own. A receiver used as an interface only as a type argument, a map key, a range variable or a comparison operand, an interface asserted only by reflection, by the method's own package or by a standard-library package the module does not import, and an asserted interface whose signatures hold function types with different parameter names are not recognised, each of which can only report a method; a struct that reaches an encoder through an interface-typed variable, field or result, a type parameter or a function of another package is not followed, and a read by a map keyed on the struct or by other reflection is not seen, each of which can only report a field; and an external test package whose other imports see the plain package variant is type-checked leniently, which can only hide a finding; the `tests` package, whose uses of `internal/corpus` are production uses, is type-checked strictly, since an unresolved use there would report one |
 | `make lint` | The linter policy of `.golangci.yml` holds for every Go file of the module: it runs on the host build of every package and on the js/wasm build of `cmd/wasmxsd`, source and tests, whose bridge files no host build compiles |
@@ -2402,6 +2410,18 @@ condition on a job or step and no path filter on a trigger.
   and 412 MB with canonical text or an identity. Publishing that growth as an
   exception, or rejecting such a value at a new byte limit, was rejected
   because numbering the namespaces removes the growth and refuses no value.
+  Writing each distinct name once into the value's own text was rejected too:
+  every value and every default or fixed value then copied its namespace
+  names, so 100 fixed QName attributes in one 60 KB namespace retained 6.6 MB
+  and each instance value compared with one allocated the name again. Showing
+  the numbered form in diagnostics was rejected: a reader cannot resolve
+  `#1:b`, so text is expanded where it is shown and bounded there. Keeping a
+  schema-side copy of a constraint's canonical text beside its `Value` was
+  rejected: for a value of names it is the expanded text, and for any other
+  it is the string the value already holds. A linked name for an atom was
+  rejected for the 24-byte allocation it adds to each value; a namespace
+  string field in `Value` was rejected because it grows every value by 16
+  bytes and the record of every default or fixed value past its size class.
   Numbering by item prefix, so that a repeated prefix skips the resolver, was
   rejected: two prefixes can bind one namespace, and the compiler's resolver
   records every name it resolves for a value constraint. Finding a namespace

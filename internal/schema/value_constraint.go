@@ -15,10 +15,9 @@ import (
 // union, never the member that accepted the text; publication rejects a
 // member-typed cache even when that member accepts the same lexical value.
 type valueConstraint struct {
-	Lexical   string
-	Canonical string
-	Value     value.Value
-	Fixed     bool
+	Lexical string
+	Value   value.Value
+	Fixed   bool
 }
 
 // sourceValueConstraint returns the unvalidated constraint that the default
@@ -110,25 +109,22 @@ func (vc *valueConstraint) fixedConstraint() *valueConstraint {
 // valueConstraintValidation is the runtime projection needed to validate cached
 // value-constraint shape and owner type references.
 type valueConstraintValidation struct {
-	Lexical   string
-	Canonical string
-	Value     value.Value
+	Lexical string
+	Value   value.Value
 }
 
 // ValueConstraintRead exposes prevalidated default/fixed value data to
 // validation without exposing compiler-owned pointer storage.
 type ValueConstraintRead struct {
 	application string
-	canonical   string
 	value       value.Value
 }
 
 // newValueConstraintRead returns the immutable validation read projection for
 // one prevalidated value constraint.
-func newValueConstraintRead(application, canonical string, v value.Value) ValueConstraintRead {
+func newValueConstraintRead(application string, v value.Value) ValueConstraintRead {
 	return ValueConstraintRead{
 		application: application,
-		canonical:   canonical,
 		value:       v,
 	}
 }
@@ -139,16 +135,15 @@ func newValueConstraintReadFromConstraint(vc *valueConstraint) (ValueConstraintR
 	if vc == nil {
 		return ValueConstraintRead{}, false
 	}
-	application := valueConstraintApplication(vc.Lexical, vc.Canonical, vc.Value)
-	return newValueConstraintRead(application, vc.Canonical, vc.Value), true
+	return newValueConstraintRead(valueConstraintApplication(vc.Lexical, vc.Value), vc.Value), true
 }
 
-func valueConstraintApplication(lexical, canonical string, v value.Value) string {
+func valueConstraintApplication(lexical string, v value.Value) string {
 	if v.HasQualifiedNames() {
 		// Expanded QName/NOTATION projections are not lexical XML values.
 		return lexical
 	}
-	return canonical
+	return v.CanonicalText()
 }
 
 // ApplicationText returns the lexical spelling for applying the constraint.
@@ -159,7 +154,13 @@ func (v ValueConstraintRead) ApplicationText() string {
 
 // CanonicalText returns the canonical text used for fixed-value comparison.
 func (v ValueConstraintRead) CanonicalText() string {
-	return v.canonical
+	return v.value.CanonicalText()
+}
+
+// DiagnosticText returns the canonical text a diagnostic quotes
+// (value.Value.DiagnosticText).
+func (v ValueConstraintRead) DiagnosticText() string {
+	return v.value.DiagnosticText()
 }
 
 // Value returns the cached canonical value.
@@ -215,10 +216,19 @@ func fixedValueConstraintEqual(base, derived *valueConstraint, spend func(steps 
 	if base == nil || derived == nil {
 		return false, nil
 	}
-	if err := spend(min(len(base.Canonical), len(derived.Canonical)) / fixedValueComparisonBytesPerStep); err != nil {
+	if err := spend(min(base.comparedBytes(), derived.comparedBytes()) / fixedValueComparisonBytesPerStep); err != nil {
 		return false, err
 	}
 	return fixedValueEqual(base, derived), nil
+}
+
+// comparedBytes returns the length of the text of vc that fixedValueEqual
+// can read.
+func (vc *valueConstraint) comparedBytes() int {
+	if vc.Value.Type() == value.NoType {
+		return len(vc.Value.CanonicalText())
+	}
+	return vc.Value.IdentityTextBytes()
 }
 
 // fixedValueEqual compares untyped (mixed or anySimpleType-free) constraints
@@ -226,7 +236,12 @@ func fixedValueConstraintEqual(base, derived *valueConstraint, spend func(steps 
 // equality, so no lexical or canonical fallback applies.
 func fixedValueEqual(base, derived *valueConstraint) bool {
 	if base.Value.Type() == value.NoType || derived.Value.Type() == value.NoType {
-		return base.Canonical == derived.Canonical
+		// The canonical text of a QName or NOTATION value is no lexical
+		// form, so untyped text never equals it.
+		if base.Value.HasQualifiedNames() || derived.Value.HasQualifiedNames() {
+			return false
+		}
+		return base.Value.CanonicalText() == derived.Value.CanonicalText()
 	}
 	return base.Value.Equal(derived.Value)
 }
@@ -235,9 +250,8 @@ func fixedValueEqual(base, derived *valueConstraint) bool {
 // prevalidated value constraint.
 func newValueConstraintValidation(vc *valueConstraint) valueConstraintValidation {
 	return valueConstraintValidation{
-		Lexical:   vc.Lexical,
-		Canonical: vc.Canonical,
-		Value:     vc.Value,
+		Lexical: vc.Lexical,
+		Value:   vc.Value,
 	}
 }
 
@@ -317,11 +331,8 @@ func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mix
 // is independent of datatype replay.
 func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation, expected SimpleTypeID) error {
 	if expected == NoSimpleType {
-		if vc.Value.CanonicalText() != vc.Canonical {
-			return newBuildDefect("canonical value mismatch")
-		}
 		if vc.Value.Type() != value.NoType ||
-			vc.Canonical != vc.Lexical ||
+			vc.Value.CanonicalText() != vc.Lexical ||
 			vc.Value.IDs() != "" ||
 			vc.Value.IDRefs() != "" ||
 			vc.Value.HasIdentity() {
@@ -335,9 +346,6 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 	}
 	if vc.Value.Type() != expected {
 		return newBuildDefect("value type does not match owner type")
-	}
-	if vc.Value.CanonicalText() != vc.Canonical {
-		return newBuildDefect("canonical value mismatch")
 	}
 	return nil
 }

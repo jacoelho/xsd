@@ -3727,7 +3727,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 
 	attrs := &aliases.AttributeUseSets[attrSetID]
 	codeSlot := attrs.Index[codeName]
-	attrs.Uses[codeSlot].ValueConstraint.Canonical = "CA"
+	attrs.Uses[codeSlot].ValueConstraint.Lexical = "CA"
 	attrs.Uses[attrs.Index[idName]].Required = false
 	attrs.Uses[codeSlot].ValueConstraint = nil
 

@@ -125,7 +125,7 @@ func nameListResolver() Resolver {
 	}}
 }
 
-func TestListOfNamesWritesARepeatedNamespaceByNumber(t *testing.T) {
+func TestListOfNamesWritesEveryNameInFullAndCountsANamespaceOnce(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	listID, err := builder.Reserve()
 	if err != nil {
@@ -143,12 +143,15 @@ func TestListOfNamesWritesARepeatedNamespaceByNumber(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "{urn:a}x #1:y z {urn:b}w #2:v #1:u"
+	const want = "{urn:a}x {urn:a}y z {urn:b}w {urn:b}v {urn:a}u"
 	if got.CanonicalText() != want {
 		t.Fatalf("canonical text = %q, want %q", got.CanonicalText(), want)
 	}
-	if got.IdentityTextBytes() != len(want) {
-		t.Fatalf("identity text bytes = %d, want %d", got.IdentityTextBytes(), len(want))
+	if got.DiagnosticText() != want {
+		t.Fatalf("diagnostic text = %q, want %q", got.DiagnosticText(), want)
+	}
+	if counted := len("{urn:a}x y z {urn:b}w v u"); got.IdentityTextBytes() != counted {
+		t.Fatalf("identity text bytes = %d, want %d", got.IdentityTextBytes(), counted)
 	}
 }
 

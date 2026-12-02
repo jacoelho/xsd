@@ -186,7 +186,9 @@ func equalExpandedNames(a, b ExpandedName) bool {
 // QNameResolver resolves one lexical QName into an expanded name. The boolean
 // reports whether the lexical value was resolved in the active namespace
 // context. The namespace name is the resolver's to vouch for: it is one an XML
-// reader decoded, and value does not validate it.
+// reader decoded, and value does not validate it. A Value holds the string
+// returned, not a copy, so a resolver that returns one string for a namespace
+// lets every value in it share the name.
 type QNameResolver func(string) (ExpandedName, bool)
 
 // Resolver supplies the context-sensitive QName and NOTATION decisions that

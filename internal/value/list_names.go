@@ -1,38 +1,40 @@
 package value
 
-import (
-	"strconv"
-	"strings"
-)
-
 // listNamespaces numbers the distinct namespace names of the QName and
-// NOTATION items of one list from 1, in order of first occurrence. The list
-// writes a namespace name in full for the first item that has it and its
-// number for every later one (listName), so its canonical text and identity
-// hold each distinct name once. Equal lists number their namespaces alike, so
-// the numbers keep two lists equal exactly when their items are. The empty
-// namespace name has no number.
+// NOTATION items of one list from 1, in order of first occurrence, and links
+// them for the value (valueNamespace). The list writes every such item by the
+// number of its namespace, so its canonical text and identity copy no name.
+// Equal lists number their namespaces alike, so the numbers and the names
+// keep two lists equal exactly when their items are. The empty namespace name
+// has no number.
 //
 // first serves a list of one namespace without the map. A lookup compares or
 // hashes the name, so it reads the name's bytes unless the resolver returned
 // the string first holds.
 type listNamespaces struct {
 	rest  map[string]uint32
-	first string
+	first *valueNamespace
+	last  *valueNamespace
 }
 
-// number returns the number of namespace, which is not empty, and whether an
-// earlier item of the list had it.
-func (n *listNamespaces) number(namespace string) (number uint32, repeated bool) {
-	switch n.first {
-	case "":
-		n.first = namespace
-		return 1, false
-	case namespace:
-		return 1, true
+// isFirst reports whether namespace is the list's first, whose number is 1.
+// It is the whole lookup for all but the first item of a list in one
+// namespace.
+func (n *listNamespaces) isFirst(namespace string) bool {
+	return n.first != nil && n.first.name == namespace
+}
+
+// number returns the number of namespace, which is neither empty nor the
+// list's first, and the bytes the list counts for the name
+// (parsedValue.textBytes): none when an earlier item of the list had it.
+func (n *listNamespaces) number(namespace string) (number uint32, nameBytes int) {
+	if n.first == nil {
+		n.first = &valueNamespace{name: namespace}
+		n.last = n.first
+		return 1, len(namespace) + 2
 	}
-	if number, repeated = n.rest[namespace]; repeated {
-		return number, true
+	if earlier, seen := n.rest[namespace]; seen {
+		return earlier, 0
 	}
 	if n.rest == nil {
 		n.rest = make(map[string]uint32)
@@ -40,51 +42,7 @@ func (n *listNamespaces) number(namespace string) (number uint32, repeated bool)
 	//nolint:gosec // A list holds at most MaxUint32 items (evalListField), so its distinct namespaces fit.
 	number = uint32(len(n.rest)) + 2
 	n.rest[namespace] = number
-	return number, false
-}
-
-// listName is one QName or NOTATION item as its list writes it. number is the
-// item's namespace in listNamespaces, 0 for the empty name, and repeated
-// reports that an earlier item had that namespace.
-type listName struct {
-	name     *ExpandedName
-	number   uint32
-	repeated bool
-}
-
-// listNameReference starts the text of an item with a repeated namespace. No
-// other item text starts with it: a local name is an NCName, and a namespace
-// written in full follows "{".
-const listNameReference = '#'
-
-// textBytes returns the length of what writeText writes.
-func (n listName) textBytes() int {
-	switch {
-	case n.name.Namespace == "":
-		return len(n.name.Local)
-	case !n.repeated:
-		return len(n.name.Namespace) + 2 + len(n.name.Local)
-	}
-	var digits [10]byte
-	return 2 + len(strconv.AppendUint(digits[:0], uint64(n.number), 10)) + len(n.name.Local)
-}
-
-// writeText writes the item's canonical text, which is also its identity
-// spelling: formatExpandedName for the first item of a namespace, and
-// "#n:local" for an item whose namespace is the list's n-th.
-func (n listName) writeText(b *strings.Builder) {
-	if !n.repeated {
-		if n.name.Namespace != "" {
-			b.WriteByte('{')
-			b.WriteString(n.name.Namespace)
-			b.WriteByte('}')
-		}
-		b.WriteString(n.name.Local)
-		return
-	}
-	var digits [10]byte
-	b.WriteByte(listNameReference)
-	b.Write(strconv.AppendUint(digits[:0], uint64(n.number), 10))
-	b.WriteByte(':')
-	b.WriteString(n.name.Local)
+	n.last.next = &valueNamespace{name: namespace}
+	n.last = n.last.next
+	return number, len(namespace) + 2
 }

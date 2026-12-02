@@ -224,7 +224,7 @@ func (p *attributeValuePlan) fixedMismatch(ctx startContext, actual value.Value,
 	switch p.request.fixed {
 	case fixedByText:
 		if lexical != p.fixed.CanonicalText() {
-			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.CanonicalText()))
+			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.DiagnosticText()))
 		}
 	case fixedByValue:
 		equal, valid := fixedValueEqual(actual, p.fixed.Value())
@@ -232,7 +232,7 @@ func (p *attributeValuePlan) fixedMismatch(ctx startContext, actual value.Value,
 			return xsderrors.InternalInvariant("fixed attribute value-space identity is missing", nil)
 		}
 		if !equal {
-			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.CanonicalText()))
+			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.DiagnosticText()))
 		}
 	case noFixedValue:
 	}

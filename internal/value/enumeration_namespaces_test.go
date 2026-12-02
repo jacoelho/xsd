@@ -128,7 +128,7 @@ func TestEnumerationDiagnosticWritesTheCanonicalTextOfALiteralOfNames(t *testing
 	}{
 		{names, "a:y", `value "a:y" is not one of ["{urn:b}x", "{urn:a}x", "y"]`},
 		{names, "z:x", `value "z:x" is not one of ["{urn:b}x", "{urn:a}x", "y"]`},
-		{lists, "a:x z:y", `value "a:x z:y" is not one of ["{urn:a}x {urn:b}y #1:z w #2:v", "{urn:b}x"]`},
+		{lists, "a:x z:y", `value "a:x z:y" is not one of ["{urn:a}x {urn:b}y {urn:a}z w {urn:b}v", "{urn:b}x"]`},
 	} {
 		_, err := program.Validate(test.id, test.lexical, resolver, 0, limits, new(Scratch))
 		if err == nil || !strings.HasSuffix(err.Error(), test.want) {

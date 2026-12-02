@@ -23,11 +23,11 @@ func TestAttributeUseRead(t *testing.T) {
 	fixedValue := testQNameValue(t, "urn:fixed")
 	defaultValue := testQNameValue(t, "urn:default")
 	fixed := &valueConstraint{
-		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: fixedValue,
+		Lexical: "p:item", Value: fixedValue,
 		Fixed: true,
 	}
 	def := &valueConstraint{
-		Lexical: "p:item", Canonical: "{urn:default}item", Value: defaultValue,
+		Lexical: "p:item", Value: defaultValue,
 	}
 	constraints := publishedValueConstraints{}
 	use := newAttributeUseRead(&names, attributeUse{
@@ -89,7 +89,7 @@ func TestAttributeDeclRead(t *testing.T) {
 	}
 	v := testQNameValue(t, "urn:fixed")
 	fixed := &valueConstraint{
-		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: v,
+		Lexical: "p:item", Value: v,
 		Fixed: true,
 	}
 	def := *fixed
@@ -252,7 +252,7 @@ func TestAttributeUseSetReadDerivesOrderedSlots(t *testing.T) {
 			{Name: first},
 			{Name: second, Required: true},
 			{Name: third, ValueConstraint: &valueConstraint{}},
-			{Name: fourth, Required: true, ValueConstraint: &valueConstraint{Canonical: "fixed", Fixed: true}},
+			{Name: fourth, Required: true, ValueConstraint: &valueConstraint{Fixed: true}},
 		}, required: []uint32{1, 3}, constraints: []uint32{2, 3}},
 	}
 	for _, test := range tests {
@@ -559,7 +559,7 @@ func TestValidateAttributeUseRestriction(t *testing.T) {
 func attributeUseConstraintForTest(tb testing.TB, typeName, lexical string) *valueConstraint {
 	tb.Helper()
 	validated := builtinValueForTest(tb, typeName, lexical)
-	return &valueConstraint{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated}
+	return &valueConstraint{Lexical: lexical, Value: validated}
 }
 
 func fixedAttributeUseConstraintForTest(tb testing.TB, typeName, lexical string) *valueConstraint {
