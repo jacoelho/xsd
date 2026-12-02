@@ -10,8 +10,13 @@ import (
 	"github.com/jacoelho/xsd/internal/value"
 )
 
+// auditStringEnumerationSizes are the enumeration sizes
+// BenchmarkAuditStringEnumerationValidation measures; at these
+// BenchmarkEnumerationKindValidation leaves the same shape to it.
+var auditStringEnumerationSizes = []int{8, 32, 64, 512, 1024}
+
 func BenchmarkAuditStringEnumerationValidation(b *testing.B) {
-	for _, size := range []int{8, 32, 64, 512, 1024} {
+	for _, size := range auditStringEnumerationSizes {
 		for _, shape := range []string{"short", "commonprefix"} {
 			program, id, values := auditStringEnumerationProgram(b, size, shape)
 			for _, position := range []string{"first", "last", "miss"} {
