@@ -38,9 +38,10 @@
 // runs of the cases it measures, so every phase of them runs and the cache
 // holds that run afterwards. An empty -cache directory measures again too, but
 // leaves the default cache as it was. Every run
-// has run.sh's default time limit, which is an image input and so part of the
-// digest; the measurement passes run.sh no setting from its caller's
-// environment.
+// has run.sh's default time limit and its memory limit, which are image inputs
+// and so part of the digest; the measurement passes run.sh no setting from its
+// caller's environment. The runs of -j slots may together hold -j times that
+// memory limit.
 package main
 
 import (

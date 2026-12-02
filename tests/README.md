@@ -108,7 +108,8 @@ independent Python xmlschema result.
    run). Pass every `schema.documents` root in manifest order and a `--root`
    covering the dependency closure, then record the provider versions it
    reports with the results. The image runs without network on a read-only
-   mount of the root. The Xerces-J, .NET and xmlschema adapters report
+   mount of the root, within the memory limit `--help` states; a provider
+   that exceeds it reports `error`. The Xerces-J, .NET and xmlschema adapters report
    non-file references and documents outside the root as `blocked`; libxml2
    blocks network references but can read image files outside the root, and
    accepts one root, reporting `blocked` for more. Record an unavailable implementation and its
