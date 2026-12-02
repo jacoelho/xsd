@@ -335,9 +335,9 @@ func (c *compiler) simpleTypeHolders() simpleTypeHolderCounts {
 // remaining one. The value builder refuses the removal when a remaining simple
 // type names a removed type or the placeholder's old ID; the caller guarantees
 // that no other build record does. Their names stay interned and their
-// charges stay spent, and publication still makes its per-type charges for
-// them (droppedSimpleTypeCharges), so dropping changes no diagnostic or limit
-// verdict.
+// charges stay spent, and publication still makes its per-type charge for
+// them (schemaBuild.droppedSimpleTypes), so dropping changes no diagnostic or
+// limit verdict.
 func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
 	if next < value.BuiltinTypeCount || !validSimpleTypeID(next, len(c.rt.SimpleTypes)) {
 		return xsderrors.InternalInvariant("dropped simple types start outside the user simple types", nil)
@@ -346,11 +346,7 @@ func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
 	if c.missingSimple != NoSimpleType && c.missingSimple >= next {
 		keep = c.missingSimple
 	}
-	builder := c.rt.valueBuilder
-	if err := c.chargeDroppedSimpleTypes(builder, next, keep); err != nil {
-		return err
-	}
-	if err := builder.Truncate(next, keep); err != nil {
+	if err := c.rt.valueBuilder.Truncate(next, keep); err != nil {
 		return xsderrors.InternalInvariant("dropping simple types from the value builder", err)
 	}
 	last := next
@@ -360,21 +356,10 @@ func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
 		c.missingSimple = next
 		last++
 	}
+	c.rt.droppedSimpleTypes += len(c.rt.SimpleTypes) - int(last)
 	clear(c.rt.SimpleTypes[last:])
 	c.rt.SimpleTypes = c.rt.SimpleTypes[:last]
 	c.rt.simpleTypeUnavailable = c.rt.simpleTypeUnavailable[:last]
-	return nil
-}
-
-func (c *compiler) chargeDroppedSimpleTypes(builder *value.Builder, next, keep SimpleTypeID) error {
-	for id := next; int(id) < len(c.rt.SimpleTypes); id++ {
-		if id == keep {
-			continue
-		}
-		if err := c.rt.droppedSimpleTypes.add(builder, id); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 

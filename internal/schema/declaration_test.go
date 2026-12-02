@@ -129,14 +129,6 @@ func TestValidateAttributeDeclRuntime(t *testing.T) {
 	if !ok {
 		t.Fatal("missing item QName")
 	}
-	xmlnsName, ok := names.LookupQName("", "xmlns")
-	if !ok {
-		t.Fatal("missing xmlns QName")
-	}
-	xsiName, ok := names.LookupQName(XSINamespaceURI, "bad")
-	if !ok {
-		t.Fatal("missing xsi QName")
-	}
 	limits := declRefLimits{SimpleTypeCount: 1}
 	tests := []struct {
 		name    string
@@ -156,16 +148,6 @@ func TestValidateAttributeDeclRuntime(t *testing.T) {
 			name:    "invalid type",
 			decl:    attributeDecl{Name: validName, Type: 1},
 			wantErr: "attribute declaration references invalid name or type",
-		},
-		{
-			name:    "xmlns name",
-			decl:    attributeDecl{Name: xmlnsName, Type: 0},
-			wantErr: "attribute cannot be named xmlns",
-		},
-		{
-			name:    "xsi namespace",
-			decl:    attributeDecl{Name: xsiName, Type: 0},
-			wantErr: "attribute target namespace cannot be XMLSchema-instance",
 		},
 	}
 	for _, tt := range tests {
@@ -311,14 +293,7 @@ func TestSourceValueConstraint(t *testing.T) {
 func declarationNameTable(t *testing.T) nameTable {
 	t.Helper()
 
-	names, err := newNameTable(8,
-		[]string{EmptyNamespaceURI, XSINamespaceURI},
-		[]ExpandedName{
-			{Local: "item"},
-			{Local: "xmlns"},
-			{Namespace: XSINamespaceURI, Local: "bad"},
-		},
-	)
+	names, err := newNameTable(8, []string{EmptyNamespaceURI}, []ExpandedName{{Local: "item"}})
 	if err != nil {
 		t.Fatalf("NewNameTable() error = %v", err)
 	}

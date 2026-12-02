@@ -104,19 +104,6 @@ func TestPublicationRejectsIntrinsicXSIAttributeDrift(t *testing.T) {
 			b.Attributes[id].Name = renamed
 			b.GlobalAttributes[renamed] = id
 		},
-		"extra XSI declaration": func(t *testing.T, b *schemaBuild, _ QName, _ AttributeID) {
-			t.Helper()
-			q, err := b.internQName(vocab.XSINamespaceURI, "other")
-			if err != nil {
-				t.Fatal(err)
-			}
-			id, err := nextAttributeID(len(b.Attributes))
-			if err != nil {
-				t.Fatal(err)
-			}
-			b.GlobalAttributes[q] = id
-			b.Attributes = append(b.Attributes, attributeDecl{Name: q, Type: value.BuiltinType(value.PrimitiveBoolean)})
-		},
 		"list final": func(_ *testing.T, b *schemaBuild, _ QName, _ AttributeID) {
 			b.SimpleTypes[builtinSchemaLocationTypeID].Final = DerivationRestriction
 		},

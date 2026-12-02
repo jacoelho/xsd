@@ -14,7 +14,7 @@ type schemaBuild struct {
 	GlobalIdentities map[QName]IdentityConstraintID
 	GlobalTypes      map[QName]TypeID
 	// typeWork charges derivation traversals to the compiler's dependency
-	// budget while this mutable build is being compiled or published.
+	// budget while this mutable build is being compiled.
 	typeWork *workBudget
 	// valueBuilder owns canonical simple-type construction until publication.
 	// It is private compiler state and never escapes as a mutable object.
@@ -43,30 +43,12 @@ type schemaBuild struct {
 	// keeping only these; builtins are always kept.
 	ReachableSimpleTypes []bool
 	Names                nameTable
-	droppedSimpleTypes   droppedSimpleTypeCharges
-	AnyType              complexTypeID
-}
-
-// droppedSimpleTypeCharges is what publication would have charged for the
-// simple types dropSimpleTypesFrom removed. Publication spends it, so removing
-// a type changes no limit verdict.
-type droppedSimpleTypeCharges struct {
-	types           int
-	constructorUses int
-}
-
-// add records the publication charges of simple type id: one
-// MaxContentModelAnalysisSteps step, as publishSchema spends for each simple
-// type, and one MaxSchemaDependencySteps step for each of its source
-// constructor uses (sourceConstructorUses).
-func (c *droppedSimpleTypeCharges) add(builder *value.Builder, id SimpleTypeID) error {
-	uses, err := sourceConstructorUses(builder, id)
-	if err != nil {
-		return err
-	}
-	c.types++
-	c.constructorUses += uses.Len()
-	return nil
+	// droppedSimpleTypes counts the simple types dropSimpleTypesFrom removed.
+	// newSchemaProgram charges one MaxContentModelAnalysisSteps step for each,
+	// as for a simple type it publishes, so removing a type changes no limit
+	// verdict.
+	droppedSimpleTypes int
+	AnyType            complexTypeID
 }
 
 // schemaProgram is the immutable validation representation produced by one

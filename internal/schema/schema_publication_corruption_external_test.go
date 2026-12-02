@@ -910,21 +910,6 @@ func TestPublishRejectsIdentityKindReferMismatch(t *testing.T) {
 			},
 		},
 		{
-			name: "keyref references keyref",
-			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
-				t.Helper()
-				rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "kr1")]].Refer = rt.GlobalIdentities[mustQName(t, &rt.Names, "kr2")]
-			},
-		},
-		{
-			name: "keyref field count drift",
-			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
-				t.Helper()
-				kr := &rt.Identities[rt.GlobalIdentities[mustQName(t, &rt.Names, "kr1")]]
-				kr.Fields = append(kr.Fields, schema.IdentityField{})
-			},
-		},
-		{
 			name: "missing selector",
 			mutate: func(t *testing.T, rt *schema.SchemaBuild) {
 				t.Helper()
@@ -1111,91 +1096,6 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	mustNotValidate(t, engine, `<root required="r"/>`, xsderrors.CodeValidationAttribute)
 	mustNotValidate(t, engine, `<root required="r" inherited="poison"/>`, xsderrors.CodeValidationAttribute)
 	mustValidate(t, engine, `<root required="r" inherited="fixed"/>`)
-}
-
-func TestPublishRejectsIDAttributeSchemaInvariantDrift(t *testing.T) {
-	t.Run("attribute declaration value constraint", func(t *testing.T) {
-		rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:attribute name="a" type="xs:string"/>
-</xs:schema>`)
-		if err := validateSchemaBuild(rt); err != nil {
-			t.Fatalf("ValidateSchema() before mutation error = %v", err)
-		}
-		attr := rt.GlobalAttributes[mustQName(t, &rt.Names, "a")]
-		rt.Attributes[attr].Type = builtinSimpleValueIDForTest(t, "ID")
-		rt.Attributes[attr].ValueConstraint = buildValueConstraint(t, rt, builtinSimpleValueIDForTest(t, "ID"), "abc")
-		err := validateSchemaBuild(rt)
-		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	})
-	t.Run("element declaration value constraint", func(t *testing.T) {
-		rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root" type="xs:string"/>
-</xs:schema>`)
-		if err := validateSchemaBuild(rt); err != nil {
-			t.Fatalf("ValidateSchema() before mutation error = %v", err)
-		}
-		root := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-		rt.Elements[root].Type = schema.SimpleRef(builtinSimpleValueIDForTest(t, "ID"))
-		rt.Elements[root].ValueConstraint = buildValueConstraint(t, rt, builtinSimpleValueIDForTest(t, "ID"), "abc")
-		err := validateSchemaBuild(rt)
-		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	})
-	t.Run("attribute use value constraint", func(t *testing.T) {
-		rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:attribute name="a" type="xs:string"/></xs:complexType>
-  </xs:element>
-</xs:schema>`)
-		if err := validateSchemaBuild(rt); err != nil {
-			t.Fatalf("ValidateSchema() before mutation error = %v", err)
-		}
-		set := rootBuildAttributeUseSet(t, rt)
-		set.Uses[0].Type = builtinSimpleValueIDForTest(t, "ID")
-		set.Uses[0].ValueConstraint = buildValueConstraint(t, rt, builtinSimpleValueIDForTest(t, "ID"), "abc")
-		err := validateSchemaBuild(rt)
-		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	})
-	t.Run("multiple ID attribute uses", func(t *testing.T) {
-		rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType>
-      <xs:attribute name="a" type="xs:ID"/>
-      <xs:attribute name="b" type="xs:string"/>
-    </xs:complexType>
-  </xs:element>
-</xs:schema>`)
-		if err := validateSchemaBuild(rt); err != nil {
-			t.Fatalf("ValidateSchema() before mutation error = %v", err)
-		}
-		set := rootBuildAttributeUseSet(t, rt)
-		set.Uses[1].Type = builtinSimpleValueIDForTest(t, "ID")
-		err := validateSchemaBuild(rt)
-		expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	})
-}
-
-func TestPublishRejectsBareNotationElementValueConstraint(t *testing.T) {
-	rt := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:notation name="gif" public="image/gif"/>
-  <xs:simpleType name="N"><xs:restriction base="xs:NOTATION"><xs:enumeration value="gif"/></xs:restriction></xs:simpleType>
-  <xs:element name="root" type="N"/>
-</xs:schema>`)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	root := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	notationQName, ok := rt.Names.LookupQName(vocab.XSDNamespaceURI, "NOTATION")
-	if !ok {
-		t.Fatal("missing NOTATION builtin QName")
-	}
-	notationID, ok := rt.GlobalTypes[notationQName].Simple()
-	if !ok {
-		t.Fatal("NOTATION builtin is not a simple type")
-	}
-	rt.Elements[root].Type = schema.SimpleRef(notationID)
-	rt.Elements[root].ValueConstraint = buildValueConstraint(t, rt, notationID, "gif")
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestPublishRejectsZeroTypeID(t *testing.T) {

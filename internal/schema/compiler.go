@@ -521,7 +521,7 @@ func validateAttributeUseFixedValueAtNode(
 }
 
 func (c *compiler) validateAttributeUseSet(set attributeUseSet) error {
-	if err := validateAttributeUseSetRecord(&c.rt.Names, &c.rt, set); err != nil {
+	if err := checkAttributeUseSetIdentity(&c.rt, set); err != nil {
 		return invalidAttributeError(err)
 	}
 	return nil

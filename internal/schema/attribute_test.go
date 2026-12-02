@@ -325,13 +325,12 @@ func TestValidateAttributeUseSetRecord(t *testing.T) {
 	t.Parallel()
 
 	names, first, second := attributeUseNameTable(t)
-	rt, idTypes := attributeUseSetIDFixture(t)
-	type attributeUseSetCase struct {
+	const simpleTypeCount = 2
+	tests := []struct {
 		name    string
 		mutate  func(*attributeUseSet)
 		wantErr string
-	}
-	tests := []attributeUseSetCase{
+	}{
 		{
 			name: "valid",
 		},
@@ -352,7 +351,7 @@ func TestValidateAttributeUseSetRecord(t *testing.T) {
 		{
 			name: "invalid type",
 			mutate: func(set *attributeUseSet) {
-				set.Uses[0].Type = 99
+				set.Uses[0].Type = simpleTypeCount
 			},
 			wantErr: "attribute use references invalid name or type",
 		},
@@ -364,8 +363,58 @@ func TestValidateAttributeUseSetRecord(t *testing.T) {
 			wantErr: "attribute use index does not match use slice",
 		},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			set := validAttributeUseSet(first, second)
+			if tt.mutate != nil {
+				tt.mutate(&set)
+			}
+			err := validateAttributeUseSetRecord(&names, simpleTypeCount, set)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("ValidateAttributeUseSetRecord() error = %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("ValidateAttributeUseSetRecord() error = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestAttributeUseSetAdmitsOneIDTypedUseWithoutValueConstraint(t *testing.T) {
+	t.Parallel()
+
+	_, first, second := attributeUseNameTable(t)
+	rt, idTypes := attributeUseSetIDFixture(t)
+	type attributeUseSetCase struct {
+		name    string
+		mutate  func(*attributeUseSet)
+		wantErr string
+	}
+	tests := []attributeUseSetCase{
+		{
+			name: "no ID-typed use",
+		},
+		{
+			name: "type outside the type table",
+			mutate: func(set *attributeUseSet) {
+				set.Uses[0].Type = 999
+			},
+			wantErr: "attribute use references invalid type",
+		},
+	}
 	for _, carrier := range idTypes {
 		tests = append(tests, attributeUseSetCase{
+			name: "one " + carrier.name + " attribute",
+			mutate: func(set *attributeUseSet) {
+				set.Uses[0].Type = carrier.id
+				set.Uses[0].ValueConstraint = nil
+			},
+		}, attributeUseSetCase{
 			name: carrier.name + " value constraint",
 			mutate: func(set *attributeUseSet) {
 				set.Uses[0].Type = carrier.id
@@ -390,15 +439,15 @@ func TestValidateAttributeUseSetRecord(t *testing.T) {
 			if tt.mutate != nil {
 				tt.mutate(&set)
 			}
-			err := validateAttributeUseSetRecord(&names, rt, set)
+			err := checkAttributeUseSetIdentity(rt, set)
 			if tt.wantErr == "" {
 				if err != nil {
-					t.Fatalf("ValidateAttributeUseSetRecord() error = %v", err)
+					t.Fatalf("checkAttributeUseSetIdentity() error = %v", err)
 				}
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("ValidateAttributeUseSetRecord() error = %v, want %q", err, tt.wantErr)
+				t.Fatalf("checkAttributeUseSetIdentity() error = %v, want %q", err, tt.wantErr)
 			}
 		})
 	}

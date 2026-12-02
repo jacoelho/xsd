@@ -73,7 +73,10 @@ func validateIdentityConstraintKind(identities []identityConstraintSpec, ic iden
 		}
 		return nil
 	case IdentityKeyRef:
-		return checkKeyrefReference(identities, ic)
+		if !validIdentityConstraintID(ic.Refer, len(identities)) {
+			return newBuildDefect("keyref references missing identity constraint")
+		}
+		return nil
 	default:
 		return newBuildDefect("identity constraint has invalid kind")
 	}

@@ -3,12 +3,10 @@ package schema_test
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -45,77 +43,5 @@ func TestNotationTypeUseRequiresEffectiveEnumeration(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestPublishSchemaRejectsBareNotationUseAndAllowsRetry(t *testing.T) {
-	const text = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:notation name="n" public="urn:n"/>
-  <xs:simpleType name="Alias"><xs:restriction base="xs:NOTATION"/></xs:simpleType>
-  <xs:simpleType name="E"><xs:restriction base="Alias"><xs:enumeration value="n"/></xs:restriction></xs:simpleType>
-  <xs:simpleType name="L"><xs:list itemType="E"/></xs:simpleType>
-  <xs:simpleType name="U"><xs:union memberTypes="E xs:integer"/></xs:simpleType>
-  <xs:attribute name="a" type="E"/>
-  <xs:complexType name="C"><xs:simpleContent><xs:extension base="E"><xs:attribute name="local" type="E"/></xs:extension></xs:simpleContent></xs:complexType>
-  <xs:element name="root" type="E"/>
-</xs:schema>`
-	mutations := []struct {
-		name   string
-		mutate func(*testing.T, *schema.SchemaBuild) func()
-	}{
-		{"element", func(t *testing.T, build *schema.SchemaBuild) func() {
-			t.Helper()
-			id := build.GlobalElements[mustQName(t, &build.Names, "root")]
-			old := build.Elements[id].Type
-			build.Elements[id].Type = schema.SimpleRef(value.BuiltinType(value.PrimitiveNotation))
-			return func() { build.Elements[id].Type = old }
-		}},
-		{"global attribute", func(t *testing.T, build *schema.SchemaBuild) func() {
-			t.Helper()
-			id := build.GlobalAttributes[mustQName(t, &build.Names, "a")]
-			old := build.Attributes[id].Type
-			build.Attributes[id].Type = value.BuiltinType(value.PrimitiveNotation)
-			return func() { build.Attributes[id].Type = old }
-		}},
-		{"local attribute", func(t *testing.T, build *schema.SchemaBuild) func() {
-			t.Helper()
-			id, _ := build.GlobalTypes[mustQName(t, &build.Names, "C")].Complex()
-			set := &build.AttributeUseSets[build.ComplexTypes[id].Attrs]
-			old := set.Uses[0].Type
-			set.Uses[0].Type = value.BuiltinType(value.PrimitiveNotation)
-			return func() { set.Uses[0].Type = old }
-		}},
-		{"simple content", func(t *testing.T, build *schema.SchemaBuild) func() {
-			t.Helper()
-			id, _ := build.GlobalTypes[mustQName(t, &build.Names, "C")].Complex()
-			old := build.ComplexTypes[id].TextType
-			build.ComplexTypes[id].TextType = value.BuiltinType(value.PrimitiveNotation)
-			return func() { build.ComplexTypes[id].TextType = old }
-		}},
-	}
-	for _, tc := range mutations {
-		t.Run(tc.name, func(t *testing.T) {
-			build := mutableSchemaBuild(t, text)
-			restore := tc.mutate(t, build)
-			expected := mutableSchemaBuild(t, text)
-			tc.mutate(t, expected)
-			published, err := publishSchema(build)
-			expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-			if published != nil {
-				t.Fatal("PublishSchema() published a bare NOTATION use")
-			}
-			retained := func(current *schema.SchemaBuild) []any {
-				return []any{current.Names, current.GlobalTypes, current.GlobalElements, current.GlobalAttributes,
-					current.Elements, current.Attributes, current.ComplexTypes,
-					current.AttributeUseSets, current.Models, current.Notations, current.SimpleTypes}
-			}
-			if !reflect.DeepEqual(retained(build), retained(expected)) {
-				t.Fatal("PublishSchema() changed rejected construction records")
-			}
-			restore()
-			if _, err := publishSchema(build); err != nil {
-				t.Fatalf("PublishSchema() retry = %v", err)
-			}
-		})
 	}
 }

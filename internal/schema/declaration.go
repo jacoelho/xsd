@@ -95,19 +95,6 @@ func validateAttributeDeclRuntime(names *nameTable, decl attributeDecl, limits d
 	if !names.ValidQName(decl.Name) || !validSimpleTypeID(decl.Type, limits.SimpleTypeCount) {
 		return newBuildDefect("attribute declaration references invalid name or type")
 	}
-	if err := validateAttributeName(names, decl.Name); err != nil {
-		return err
-	}
-	// Start-tag admission rejects the name (checkAttributeDeclarationName);
-	// a published declaration named xmlns is a corrupted build.
-	if names.Local(decl.Name.local) == vocab.XMLNSPrefix {
-		return errors.New("attribute cannot be named xmlns")
-	}
-	if names.Namespace(decl.Name.namespace) == vocab.XSINamespaceURI {
-		if _, ok := builtinXSIAttributeType(names.Local(decl.Name.local)); !ok {
-			return errors.New("attribute target namespace cannot be XMLSchema-instance")
-		}
-	}
 	return nil
 }
 

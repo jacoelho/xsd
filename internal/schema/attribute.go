@@ -371,37 +371,38 @@ func (d AttributeDeclRead) FixedValue() (ValueConstraintRead, bool) {
 
 // validateAttributeUseSetRecord validates the uses and index of an
 // attribute-use set directly from runtime records.
-func validateAttributeUseSetRecord(names *nameTable, rt *schemaBuild, set attributeUseSet) error {
+func validateAttributeUseSetRecord(names *nameTable, simpleTypeCount int, set attributeUseSet) error {
 	if len(set.Index) != len(set.Uses) {
 		return newBuildDefect("attribute use set index size does not match uses")
 	}
-	audit := attributeUseSetAudit{names: names, rt: rt, set: set}
 	for i, use := range set.Uses {
-		if err := audit.validateUse(i, use); err != nil {
+		if err := validateAttributeUseRuntime(names, simpleTypeCount, set.Index, i, use); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-type attributeUseSetAudit struct {
-	names   *nameTable
-	rt      *schemaBuild
-	set     attributeUseSet
-	idAttrs int
-}
-
-func (a *attributeUseSetAudit) validateUse(index int, use attributeUse) error {
-	carriesID, err := validateAttributeUseRuntime(a.names, a.rt, a.set.Index, index, use)
-	if err != nil || !carriesID {
-		return err
-	}
-	if use.ValueConstraint != nil {
-		return errors.New("ID-typed attribute use stores value constraint")
-	}
-	a.idAttrs++
-	if a.idAttrs > 1 {
-		return errors.New("attribute use set stores multiple ID attributes")
+// checkAttributeUseSetIdentity checks the xs:ID rules of an attribute-use
+// set: a use whose type is or derives from xs:ID carries no value constraint,
+// and the set holds at most one such use.
+func checkAttributeUseSetIdentity(rt *schemaBuild, set attributeUseSet) error {
+	idAttrs := 0
+	for _, use := range set.Uses {
+		carriesID, ok := rt.SimpleTypeCarriesID(use.Type)
+		if !ok {
+			return newBuildDefect("attribute use references invalid type")
+		}
+		if !carriesID {
+			continue
+		}
+		if use.ValueConstraint != nil {
+			return errors.New("ID-typed attribute use stores value constraint")
+		}
+		idAttrs++
+		if idAttrs > 1 {
+			return errors.New("attribute use set stores multiple ID attributes")
+		}
 	}
 	return nil
 }
@@ -437,21 +438,20 @@ func validateAttributeUseRestriction(
 
 func validateAttributeUseRuntime(
 	names *nameTable,
-	rt *schemaBuild,
+	simpleTypeCount int,
 	index map[QName]uint32,
 	i int,
 	use attributeUse,
-) (carriesID bool, err error) {
-	carriesID, ok := rt.SimpleTypeCarriesID(use.Type)
-	if !names.ValidQName(use.Name) || !ok {
-		return false, newBuildDefect("attribute use references invalid name or type")
+) error {
+	if !names.ValidQName(use.Name) || !validSimpleTypeID(use.Type, simpleTypeCount) {
+		return newBuildDefect("attribute use references invalid name or type")
 	}
 	slot, ok := newUint32Index(i)
 	if !ok {
-		return false, newBuildDefect("attribute use slot is invalid")
+		return newBuildDefect("attribute use slot is invalid")
 	}
 	if indexed, ok := index[use.Name]; !ok || indexed != slot {
-		return false, newBuildDefect("attribute use index does not match use slice")
+		return newBuildDefect("attribute use index does not match use slice")
 	}
-	return carriesID, nil
+	return nil
 }

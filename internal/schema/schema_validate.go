@@ -263,7 +263,7 @@ func validateRuntimeSimpleComponents(rt *schemaValidation) error {
 			return err
 		}
 	}
-	return rt.build.spendTypeDerivationWork(rt.build.droppedSimpleTypes.constructorUses)
+	return nil
 }
 
 func validateRuntimeDeclarationComponents(rt *schemaValidation) error {
@@ -568,9 +568,6 @@ func validateElementDeclShape(rt *schemaValidation, decl elementDecl) error {
 	}); err != nil {
 		return auditError("", err)
 	}
-	if simple, ok := decl.Type.simpleID(); ok {
-		return validateNotationTypeUse(rt.build, simple)
-	}
 	return nil
 }
 
@@ -579,9 +576,6 @@ func validateElementDeclValueConstraints(rt *schemaValidation, decl elementDecl)
 	if err != nil {
 		return err
 	}
-	if err := validateValueConstraintIdentity(rt.build, defaultType, decl.ValueConstraint, valueConstraintOwnerElementDeclaration); err != nil {
-		return auditError("", err)
-	}
 	return validateValueConstraintRuntime(rt, decl.ValueConstraint, defaultType, valueConstraintOwnerElementDeclaration)
 }
 
@@ -589,12 +583,6 @@ func validateAttributeDecl(rt *schemaValidation, decl attributeDecl) error {
 	if err := validateAttributeDeclRuntime(&rt.build.Names, decl, declRefLimits{
 		SimpleTypeCount: len(rt.build.SimpleTypes),
 	}); err != nil {
-		return auditError("", err)
-	}
-	if err := checkNotationTypeUse(rt.build, decl.Type); err != nil {
-		return auditError("", err)
-	}
-	if err := validateValueConstraintIdentity(rt.build, decl.Type, decl.ValueConstraint, valueConstraintOwnerAttributeDeclaration); err != nil {
 		return auditError("", err)
 	}
 	return validateValueConstraintRuntime(rt, decl.ValueConstraint, decl.Type, valueConstraintOwnerAttributeDeclaration)
@@ -607,7 +595,7 @@ func validateSimpleType(rt *schemaValidation, id SimpleTypeID, st simpleType) er
 	if _, ok := rt.build.valueBuilder.InputRequirements(id); !ok {
 		return xsderrors.InternalInvariant("simple type has no admitted value definition", nil)
 	}
-	return validateNotationConstructorUses(rt.build, id)
+	return nil
 }
 
 func validateComplexTypeRecord(build *schemaBuild, id complexTypeID, ct complexTypeMetadata) error {
@@ -619,9 +607,6 @@ func validateComplexTypeRecord(build *schemaBuild, id complexTypeID, ct complexT
 	}); err != nil {
 		return auditError("", err)
 	}
-	if ct.TextType != NoSimpleType {
-		return validateNotationTypeUse(build, ct.TextType)
-	}
 	return nil
 }
 
@@ -629,13 +614,10 @@ func validateAttributeUseSetRuntime(rt *schemaValidation, set attributeUseSet) e
 	if set.Wildcard != NoWildcard && !validWildcardID(set.Wildcard, len(rt.build.Wildcards)) {
 		return xsderrors.InternalInvariant("attribute use set references invalid wildcard", nil)
 	}
-	if err := validateAttributeUseSetRecord(&rt.build.Names, rt.build, set); err != nil {
+	if err := validateAttributeUseSetRecord(&rt.build.Names, len(rt.build.SimpleTypes), set); err != nil {
 		return auditError("", err)
 	}
 	for _, use := range set.Uses {
-		if err := checkNotationTypeUse(rt.build, use.Type); err != nil {
-			return auditError("", err)
-		}
 		if err := validateValueConstraintRuntime(rt, use.ValueConstraint, use.Type, valueConstraintOwnerAttributeUse); err != nil {
 			return err
 		}

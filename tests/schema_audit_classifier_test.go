@@ -18,7 +18,6 @@ var auditFiles = map[string][]string{
 	"schema_validate.go": nil,
 	"schema_publish.go":  nil,
 	"content_model.go":   {"validateContentModelTable", "contentModelTableAudit"},
-	"notation_use.go":    {"validateNotationTypeUse", "validateNotationConstructorUses", "validateNotationConstructorEdge", "sourceConstructorUses"},
 	"reachability.go":    {"validatePublishedSimpleTypes"},
 }
 
@@ -35,7 +34,6 @@ var auditOutsideFunctions = map[string]bool{
 // failures as they are.
 var auditTypedCallees = map[string]bool{
 	"auditError":                true,
-	"spendTypeDerivationWork":   true,
 	"chargedParticles":          true,
 	"withSchemaCompileLocation": true,
 }
@@ -63,6 +61,11 @@ var auditRuleDeciders = map[string]bool{
 	"unionWildcard":                           true,
 	"intersectWildcard":                       true,
 	"wildcardNamespaceSubset":                 true,
+	"checkNotationTypeUse":                    true,
+	"checkKeyrefReference":                    true,
+	"validateValueConstraintIdentity":         true,
+	"checkAttributeUseSetIdentity":            true,
+	"validateAttributeDeclName":               true,
 }
 
 func TestPublicationAuditCallsNoRuleDecider(t *testing.T) {

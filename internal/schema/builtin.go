@@ -16,7 +16,8 @@ type builtinAttributeDefinition struct {
 }
 
 // builtinXSIAttributes is the only source of XSI attribute declarations:
-// source admission rejects them, and publication requires exactly these four.
+// source admission rejects them, and publication requires these four as
+// defined here.
 var builtinXSIAttributes = [...]builtinAttributeDefinition{
 	{local: vocab.XSIAttrType, typ: value.BuiltinType(value.PrimitiveQName)},
 	{local: vocab.XSIAttrNil, typ: value.BuiltinType(value.PrimitiveBoolean)},
@@ -30,15 +31,6 @@ func builtinXSIAttributeNames() []ExpandedName {
 		names[i] = ExpandedName{Namespace: vocab.XSINamespaceURI, Local: attribute.local}
 	}
 	return names
-}
-
-func builtinXSIAttributeType(local string) (SimpleTypeID, bool) {
-	for _, attribute := range builtinXSIAttributes {
-		if attribute.local == local {
-			return attribute.typ, true
-		}
-	}
-	return NoSimpleType, false
 }
 
 func builtinSchemaLocationTypeSpec() value.TypeSpec {
