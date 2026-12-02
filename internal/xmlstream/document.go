@@ -54,6 +54,7 @@ var (
 	errUnsupportedDTD       = errors.New("DTD declarations are not supported")
 	errInvalidFrame         = errors.New("XML frame is not owned by this reader")
 	errReaderState          = errors.New("XML reader is not active")
+	errNotEnded             = errors.New("XML input has not reached its end")
 	errPendingStart         = errors.New("XML start token must be admitted before advancing")
 	errPendingEnd           = errors.New("XML end token must be matched and committed before advancing")
 )
@@ -66,15 +67,17 @@ const (
 	rootClosed
 )
 
-// readerPhase is the lifecycle of a Reader's input. A document error from
-// Next, Start or MatchEnd ends the input through fail: the failed reader
-// holds its position and nothing else of the document, and accepts no further
-// token transition, only Reset and Detach.
+// readerPhase is the lifecycle of a Reader's input. Next ends an active input
+// when it returns io.EOF, and Complete accepts only an ended one. A document
+// error from Next, Start or MatchEnd ends the input through fail: the failed
+// reader holds its position and nothing else of the document, and accepts no
+// further token transition, only Reset and Detach.
 type readerPhase uint8
 
 const (
 	readerDetached readerPhase = iota
 	readerActive
+	readerEnded
 	readerFailed
 )
 
@@ -227,11 +230,11 @@ func validateConfig(config Config) error {
 // CommitEnd, before the next token can be acquired. On error or EOF, Next
 // returns a nil token. A rejected Next while a start or end admission is
 // pending leaves the current token available for the required retry. io.EOF itself is
-// returned only at a token boundary; call Complete after EOF to validate root
-// state.
+// returned only at a token boundary, and by every Next after it; call Complete
+// after EOF to validate root state.
 func (r *Reader) Next() (*Token, error) {
 	if r.phase != readerActive {
-		return nil, &boundaryError{misuse: true, cause: errReaderState}
+		return nil, r.inactiveNextError()
 	}
 	if r.pending.kind == pendingStart {
 		return nil, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingStart}
@@ -247,6 +250,7 @@ func (r *Reader) Next() (*Token, error) {
 			// EOF leaves no borrowed token or parser-owned slices reachable
 			// through the Reader.
 			r.token = Token{}
+			r.phase = readerEnded
 			return nil, io.EOF
 		}
 		r.fail()
@@ -262,6 +266,13 @@ func (r *Reader) Next() (*Token, error) {
 		return nil, err
 	}
 	return &r.token, nil
+}
+
+func (r *Reader) inactiveNextError() error {
+	if r.phase == readerEnded {
+		return io.EOF
+	}
+	return &boundaryError{misuse: true, cause: errReaderState}
 }
 
 func (r *Reader) acceptToken(tok *Token) error {
@@ -436,13 +447,11 @@ func (r *Reader) ErrorPos(err error) (line, column int) {
 // detached or failed reader resolves no prefix that a document declared.
 func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefix) }
 
-// Complete validates document topology at token-boundary EOF.
+// Complete validates document topology after Next has returned io.EOF. A call
+// at any other time is misuse.
 func (r *Reader) Complete() error {
-	if r.phase != readerActive {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errReaderState}
-	}
-	if r.pending.kind != pendingNone || r.lastStartSerial != 0 {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingEnd}
+	if r.phase != readerEnded {
+		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errNotEnded}
 	}
 	line, column := r.position()
 	switch r.root {

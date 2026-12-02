@@ -368,11 +368,7 @@ func TestXMLDocumentStateCompleteRejectsMissingAndPendingUnclosedRoot(t *testing
 		t.Fatal(err)
 	}
 	doc.CommitStart(start)
-	err = streamError(&doc.reader, doc.Complete(), &doc.xmlDocument, Limits{})
-	requireCode(t, err, xsderrors.CodeInternalInvariant)
-	if !strings.Contains(err.Error(), "end token must be matched and committed before advancing") {
-		t.Fatalf("Complete() error = %v, want pending end-token error", err)
-	}
+	requireCode(t, streamError(&doc.reader, doc.Complete(), &doc.xmlDocument, Limits{}), xsderrors.CodeInternalInvariant)
 }
 
 func TestXMLDocumentStatePathsStayLazyAndRecoverAcrossTransitions(t *testing.T) {

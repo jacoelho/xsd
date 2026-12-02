@@ -368,6 +368,9 @@ func TestReaderNamespaceDeclarationIdentityDoesNotCollideWithRelativeAttribute(t
 	if err := reader.endForTest(frame); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+		t.Fatalf("Next after document = %v, want EOF", err)
+	}
 	if err := reader.Complete(); err != nil {
 		t.Fatal(err)
 	}

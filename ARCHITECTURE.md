@@ -920,7 +920,9 @@ instance validation, and formatting share one `Reader` contract:
 - The reader owns document topology. It rejects a second root, an end tag
   with no open element and a duplicate expanded attribute name before a
   consumer acts on the token, so consumers keep no check of their own and
-  hold one frame for each open reader frame. `Reader.Complete`
+  hold one frame for each open reader frame. `Reader.Complete` answers only
+  after `Next` has returned `io.EOF`, which ends the input; a call before
+  that is misuse (`TestCompleteBeforeEndOfInputIsMisuse`). It
   reports `DocumentNoRoot` or `DocumentUnclosedElements` at the reader position, and
   schema and validate render it from `ErrorPos` in their single mapping, so
   they locate a rootless or unclosed document identically. Format reports no

@@ -2,9 +2,83 @@ package xmlstream
 
 import (
 	"encoding/xml"
+	"errors"
+	"io"
 	"strings"
 	"testing"
 )
+
+func TestCompleteBeforeEndOfInputIsMisuse(t *testing.T) {
+	for _, test := range []struct {
+		advance     func(*testing.T, *Reader)
+		name, input string
+	}{
+		{name: "before the first token", input: `<r/>`, advance: func(*testing.T, *Reader) {}},
+		{name: "start not admitted", input: `<r/>`, advance: func(t *testing.T, reader *Reader) {
+			t.Helper()
+			_ = mustNextToken(t, reader)
+		}},
+		{name: "root open", input: `<r></r>`, advance: func(t *testing.T, reader *Reader) {
+			t.Helper()
+			_ = mustNextToken(t, reader)
+			if _, _, err := reader.Start(); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "root closed with input unread", input: `<r/>junk`, advance: func(t *testing.T, reader *Reader) {
+			t.Helper()
+			_ = mustNextToken(t, reader)
+			frame, _, err := reader.Start()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, reader)
+			if err := reader.endForTest(frame); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var reader Reader
+			defer reader.Detach()
+			if err := reader.Reset(strings.NewReader(test.input), Config{}); err != nil {
+				t.Fatal(err)
+			}
+			test.advance(t, &reader)
+			if err := reader.Complete(); !IsMisuse(err) {
+				t.Fatalf("Complete before the end of input = %v, want misuse", err)
+			}
+		})
+	}
+}
+
+func TestEndedReaderRepeatsEOFAndCompletes(t *testing.T) {
+	var reader Reader
+	defer reader.Detach()
+	if err := reader.Reset(strings.NewReader(`<r/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	frame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	if err := reader.endForTest(frame); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if token, err := reader.Next(); token != nil || !errors.Is(err, io.EOF) {
+			t.Fatalf("Next at the end of input = %v, %v, want io.EOF", token, err)
+		}
+		if err := reader.Complete(); err != nil {
+			t.Fatalf("Complete after io.EOF = %v", err)
+		}
+	}
+	if _, _, err := reader.Start(); !IsMisuse(err) {
+		t.Fatalf("Start after io.EOF = %v, want misuse", err)
+	}
+}
 
 func TestReaderIsTerminalAfterADocumentError(t *testing.T) {
 	for _, test := range []struct {
