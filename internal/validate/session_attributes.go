@@ -45,7 +45,7 @@ func (s *session) validateOwnedSimpleValue(id schema.SimpleTypeID, lexical strin
 }
 
 func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
-	seen := newAttributeSeenWithScratch(set.UseCount(), &s.attributeSeen)
+	seen := s.attributePresence.begin(set)
 	ctx := s.startContext(line, col)
 	for i := range attrs {
 		if err := s.validateAttribute(ctx, set, &seen, &attrs[i], line, col); err != nil {

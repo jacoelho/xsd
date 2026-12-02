@@ -65,16 +65,17 @@ func (s *Session) Validate(r io.Reader) error {
 // Per-document state lives in doc; everything else is retained across
 // documents: options, the reader buffer and parser.
 //
-// Validation work buffers (the value scratch) live here, never in the
-// immutable schema, so one sealed schema serves concurrent sessions.
+// Validation work buffers (the value scratch and attribute presence) live
+// here, never in the immutable schema, so one sealed schema serves concurrent
+// sessions.
 type session struct {
-	rt            *schema.Schema
-	valueResolver value.Resolver
-	doc           documentState
-	valueScratch  value.Scratch
-	attributeSeen []bool
-	reader        xmlstream.Reader
-	limits        Limits
+	rt                *schema.Schema
+	valueResolver     value.Resolver
+	doc               documentState
+	valueScratch      value.Scratch
+	attributePresence attributePresence
+	reader            xmlstream.Reader
+	limits            Limits
 	// patternTotal is the pattern-work account of the document in progress; it
 	// is reset at every validate entry and passed by pointer at each call.
 	patternTotal value.PatternAccount
@@ -208,6 +209,7 @@ func (s *session) reset() {
 	// Matcher storage sized by the schema's patterns stays; the bound applies
 	// to storage sized by a value.
 	s.valueScratch.Reset(maxRetainedSliceCap)
+	s.attributePresence.release(maxRetainedSliceCap)
 	// Identity values point into the document-owned retained-path store.
 	// Clear them before resetting that store.
 	identity := s.doc.identity
@@ -308,7 +310,7 @@ func (s *session) discardSemanticState() {
 	s.doc.discardRetainedPaths()
 	s.doc.allBits = nil
 	s.doc.text = nil
-	s.attributeSeen = nil
+	s.attributePresence = attributePresence{}
 }
 
 // start assesses one element start. An error ends the document: the session
