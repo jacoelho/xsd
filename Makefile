@@ -111,16 +111,22 @@ $(BIN)/staticcheck: go.mod Makefile | $(BIN)
 lint-config: $(BIN)/golangci-lint
 	$(BIN)/golangci-lint config verify
 
+# The one package with files that only the js/wasm build compiles.
+JS_WASM_PACKAGE := ./cmd/wasmxsd
+
+# The host pass cannot see the js/wasm files of $(JS_WASM_PACKAGE), source or
+# tests, so the linter policy also runs on that build of the package.
 .PHONY: lint
 lint: lint-config lint-workflows lint-test-only-code
 	$(BIN)/golangci-lint run
+	GOOS=js GOARCH=wasm $(BIN)/golangci-lint run $(JS_WASM_PACKAGE)/...
 
 # Unexported production code reached only by tests is unused once tests are
-# excluded. The host build cannot see cmd/wasmxsd's js/wasm callers, so that
-# package is checked by the js/wasm pass.
+# excluded. The host build cannot see the js/wasm callers of
+# $(JS_WASM_PACKAGE), so that package is checked by the js/wasm pass.
 .PHONY: lint-test-only-code
 lint-test-only-code: $(BIN)/golangci-lint
-	$(BIN)/golangci-lint run --tests=false --enable-only unused $(shell go list -f '{{.Dir}}' ./... | grep -v '/cmd/wasmxsd$$' | sed 's|^$(CURDIR)|.|')
+	$(BIN)/golangci-lint run --tests=false --enable-only unused $(shell go list -f '{{.Dir}}' ./... | grep -v '$(JS_WASM_PACKAGE:.%=%)$$' | sed 's|^$(CURDIR)|.|')
 	GOOS=js GOARCH=wasm $(BIN)/golangci-lint run --tests=false --enable-only unused ./...
 
 .PHONY: lint-workflows

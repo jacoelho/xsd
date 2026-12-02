@@ -10,30 +10,30 @@ import (
 )
 
 func TestJSStringArgumentAcceptsPrimitiveString(t *testing.T) {
-	value, errText := jsStringArgument(js.ValueOf("root"), "XML", 4)
-	if errText != "" || value != "root" {
-		t.Fatalf("jsStringArgument() = %q, %q; want root, empty error", value, errText)
+	value, err := jsStringArgument(js.ValueOf("root"), "XML", 4)
+	if err != nil || value != "root" {
+		t.Fatalf("jsStringArgument() = %q, %v; want root, no error", value, err)
 	}
 }
 
 func TestJSStringArgumentAllowsBoundedUTF8ExpansionForExactAPIByteCheck(t *testing.T) {
-	value, errText := jsStringArgument(js.ValueOf("€"), "XML", 3)
-	if errText != "" || value != "€" {
-		t.Fatalf("jsStringArgument() = %q, %q; want euro sign, empty error", value, errText)
+	value, err := jsStringArgument(js.ValueOf("€"), "XML", 3)
+	if err != nil || value != "€" {
+		t.Fatalf("jsStringArgument() = %q, %v; want euro sign, no error", value, err)
 	}
 }
 
 func TestJSStringArgumentRejectsOversizePrimitiveBeforeConversion(t *testing.T) {
-	value, errText := jsStringArgument(js.ValueOf("root"), "XML", 3)
-	if value != "" || errText != "XML exceeds 3 bytes limit" {
-		t.Fatalf("jsStringArgument() = %q, %q; want empty value and byte-limit error", value, errText)
+	value, err := jsStringArgument(js.ValueOf("root"), "XML", 3)
+	if value != "" || err == nil || err.Error() != "XML exceeds 3 bytes limit" {
+		t.Fatalf("jsStringArgument() = %q, %v; want empty value and byte-limit error", value, err)
 	}
 }
 
 func TestJSStringArgumentRejectsNonStringBeforeBoxing(t *testing.T) {
-	value, errText := jsStringArgument(js.ValueOf(42), "XML", 3)
-	if value != "" || errText != "XML must be a string" {
-		t.Fatalf("jsStringArgument() = %q, %q; want empty value and type error", value, errText)
+	value, err := jsStringArgument(js.ValueOf(42), "XML", 3)
+	if value != "" || err == nil || err.Error() != "XML must be a string" {
+		t.Fatalf("jsStringArgument() = %q, %v; want empty value and type error", value, err)
 	}
 }
 
@@ -59,7 +59,7 @@ func TestFormatXMLJSRejectsInvalidArguments(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var response formatResponse
-			decodeJSResponse(t, formatXMLJS(js.Undefined(), tt.args), &response)
+			decodeJSResponse(t, formatXMLJS(tt.args), &response)
 			if response.Status != statusError || response.Error != tt.wantErr {
 				t.Fatalf("formatXMLJS() error = %q, want %q", response.Error, tt.wantErr)
 			}
@@ -69,7 +69,7 @@ func TestFormatXMLJSRejectsInvalidArguments(t *testing.T) {
 
 func TestFormatXMLJSReturnsSerializedFormatResponse(t *testing.T) {
 	var response formatResponse
-	decodeJSResponse(t, formatXMLJS(js.Undefined(), []js.Value{js.ValueOf(`<root/>`)}), &response)
+	decodeJSResponse(t, formatXMLJS([]js.Value{js.ValueOf(`<root/>`)}), &response)
 	if response.Status != statusOK || response.Error != "" || response.XML != `<root></root>` {
 		t.Fatalf("formatXMLJS() = %+v, want formatted XML response", response)
 	}
@@ -116,7 +116,7 @@ func TestValidateXMLJSRejectsInvalidArguments(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var response validateResponse
-			decodeJSResponse(t, (&validationAdapter{}).validateXMLJS(js.Undefined(), tt.args), &response)
+			decodeJSResponse(t, (&validationAdapter{}).validateXMLJS(tt.args), &response)
 			if response.Status != statusError || response.Error != tt.wantErr {
 				t.Fatalf("(&validationAdapter{}).validateXMLJS() error = %q, want %q", response.Error, tt.wantErr)
 			}
@@ -127,18 +127,14 @@ func TestValidateXMLJSRejectsInvalidArguments(t *testing.T) {
 func TestValidateXMLJSReturnsSerializedValidationResponse(t *testing.T) {
 	args := []js.Value{js.ValueOf(`<root><v>1</v></root>`), js.ValueOf(testSchema)}
 	var response validateResponse
-	decodeJSResponse(t, (&validationAdapter{}).validateXMLJS(js.Undefined(), args), &response)
+	decodeJSResponse(t, (&validationAdapter{}).validateXMLJS(args), &response)
 	if response.Status != statusValid || response.Error != "" || len(response.Errors) != 0 {
 		t.Fatalf("(&validationAdapter{}).validateXMLJS() = %+v, want valid response", response)
 	}
 }
 
-func decodeJSResponse(t *testing.T, value any, response any) {
+func decodeJSResponse(t *testing.T, data string, response any) {
 	t.Helper()
-	data, ok := value.(string)
-	if !ok {
-		t.Fatalf("JS callback response type = %T, want string", value)
-	}
 	if err := json.Unmarshal([]byte(data), response); err != nil {
 		t.Fatalf("decode JS callback response %q: %v", data, err)
 	}
