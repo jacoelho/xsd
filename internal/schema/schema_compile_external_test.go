@@ -2016,15 +2016,34 @@ func TestResolvedSourceNameAndResolverErrorsRemainStructured(t *testing.T) {
 	}
 }
 
-func TestResolutionInternalInvariantIsNotReportedAsReadFailure(t *testing.T) {
+func TestResolverFailureCarryingAnInternalDiagnosticIsAReadFailure(t *testing.T) {
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:include schemaLocation="child.xsd"/>
 </xs:schema>`
-	resolver := source.Resolver(func(_, _ string) (source.Source, error) {
-		return source.Source{}, xsderrors.InternalInvariant("resolution broke its contract", nil)
-	})
-	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)})
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+	diagnostic := xsderrors.InternalInvariant("inner operation broke", nil)
+	tests := []struct {
+		name   string
+		failed error
+	}{
+		{name: "wrapped", failed: fmt.Errorf("catalog: %w", diagnostic)},
+		{name: "returned as it is", failed: diagnostic},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resolver := source.Resolver(func(_, _ string) (source.Source, error) {
+				return source.Source{}, tt.failed
+			})
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolver)})
+			expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaRead)
+			xerr, ok := errors.AsType[*xsderrors.Error](err)
+			if !ok || xerr.Path() != "root.xsd" || xerr.Line() != 2 {
+				t.Fatalf("Compile() error = %#v, want root.xsd:2", err)
+			}
+			if !errors.Is(xerr.Cause(), tt.failed) {
+				t.Fatalf("Compile() error cause = %#v, want the resolver's error %#v", xerr.Cause(), tt.failed)
+			}
+		})
+	}
 }
 
 func TestSchemaReferenceErrorsFollowSourceNameOrder(t *testing.T) {

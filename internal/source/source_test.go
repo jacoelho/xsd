@@ -1442,6 +1442,59 @@ func TestResolveFromFallsBackOnlyWhenEveryResolverCauseIsNotFound(t *testing.T) 
 	}
 }
 
+func TestResolveFromMarksResolverFailuresByOrigin(t *testing.T) {
+	t.Parallel()
+	diagnostic := xsderrors.InternalInvariant("inner operation broke", nil)
+	resolveWith := func(t *testing.T, resolver Resolver) error {
+		t.Helper()
+		s := Bytes("root.xsd", nil).WithResolver(resolver)
+		_, err := s.ResolveFrom(Bytes("root.xsd", nil).ReferenceBase(), mustURIReference(t, "child.xsd"))
+		return err
+	}
+	tests := []struct {
+		name   string
+		failed error
+	}{
+		{name: "plain error", failed: errors.New("catalog offline")},
+		{name: "internal diagnostic", failed: diagnostic},
+		{name: "wrapped internal diagnostic", failed: fmt.Errorf("catalog: %w", diagnostic)},
+		{name: "miss joined with another error", failed: errors.Join(xsderrors.ErrSchemaNotFound, errors.New("catalog offline"))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := resolveWith(t, func(_, _ string) (Source, error) {
+				return Source{}, tt.failed
+			})
+			if cause := ResolverFailure(err); !errors.Is(cause, tt.failed) {
+				t.Fatalf("ResolverFailure(%v) = %v, want the resolver's error %v", err, cause, tt.failed)
+			}
+		})
+	}
+
+	t.Run("source without a name", func(t *testing.T) {
+		t.Parallel()
+		err := resolveWith(t, func(_, _ string) (Source, error) {
+			return Source{}, nil
+		})
+		if cause := ResolverFailure(err); cause == nil || !strings.Contains(cause.Error(), "without a name") {
+			t.Fatalf("ResolverFailure(%v) = %v, want the unnamed-source failure", err, cause)
+		}
+	})
+
+	t.Run("error of another origin", func(t *testing.T) {
+		t.Parallel()
+		marked := resolveWith(t, func(_, _ string) (Source, error) {
+			return Source{}, diagnostic
+		})
+		for _, err := range []error{nil, diagnostic, fmt.Errorf("catalog: %w", diagnostic), fmt.Errorf("nested compile: %w", marked)} {
+			if cause := ResolverFailure(err); cause != nil {
+				t.Fatalf("ResolverFailure(%v) = %v, want no resolver failure", err, cause)
+			}
+		}
+	})
+}
+
 func TestResolveFromFileBaseProjectsAdmittedReferences(t *testing.T) {
 	t.Parallel()
 

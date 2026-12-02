@@ -574,14 +574,16 @@ func (l *schemaSetLoader) resolveReference(request schemaReferenceRequest) (sour
 	return next, true, nil
 }
 
-// schemaResolutionError reports a failed reference resolution as a read
-// failure of the referencing document. An internal invariant is a defect of
-// this module, not of the read, so it is returned as it is.
+// schemaResolutionError reports a failure of the custom resolver as a read
+// failure of the referencing document, whatever the resolver's error holds.
+// Any other failure of resolution is this module's own diagnostic and is
+// returned as it is.
 func schemaResolutionError(request schemaReferenceRequest, err error) error {
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic.Code() == xsderrors.CodeInternalInvariant {
+	failure := source.ResolverFailure(err)
+	if failure == nil {
 		return err
 	}
-	return request.locate(xsderrors.Schema(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), err))
+	return request.locate(xsderrors.Schema(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), failure))
 }
 
 // bindUnopenedReference handles a resolver answer that names an identity but

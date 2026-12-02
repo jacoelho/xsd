@@ -274,6 +274,10 @@ func (r Resolution) Target() string {
 // is exclusively not-found, in which case the built-in backends are tried. A
 // reference those backends cannot represent yields an empty Resolution, an
 // unavailable optional hint rather than an error.
+//
+// ResolverFailure tells the two origins of the error apart: a failure of the
+// custom resolver, or internal.invariant when uriref breaks its Resolve
+// contract.
 func (s Source) ResolveFrom(base ReferenceBase, location uriref.Reference) (Resolution, error) {
 	resolved, err := s.resolveWithCustomResolver(base, location)
 	if err != nil {
@@ -294,13 +298,33 @@ func (s Source) resolveWithCustomResolver(base ReferenceBase, location uriref.Re
 		if errorIsOnly(err, xsderrors.ErrSchemaNotFound) {
 			return Resolution{}, nil
 		}
-		return Resolution{}, err
+		return Resolution{}, &resolverError{cause: err}
 	}
 	if resolved.name == "" {
-		return Resolution{}, errors.New("schema resolver returned a source without a name")
+		return Resolution{}, &resolverError{cause: errors.New("schema resolver returned a source without a name")}
 	}
 	resolved.context.resolver = s.context.resolver
 	return Resolution{source: resolved, target: Key(resolved.name), supplied: true}, nil
+}
+
+// resolverError marks a failure of the custom resolver: the error it
+// returned, or its answer of a source without a name. Only
+// resolveWithCustomResolver builds one, so nothing a resolver returns can pass
+// for another failure of ResolveFrom, whatever its chain holds.
+type resolverError struct{ cause error }
+
+func (e *resolverError) Error() string { return e.cause.Error() }
+func (e *resolverError) Unwrap() error { return e.cause }
+
+// ResolverFailure returns the failure of the custom resolver that err, an
+// error of ResolveFrom, reports, and nil for every other error. Only err
+// itself is tested, never an error it wraps.
+func ResolverFailure(err error) error {
+	failure, ok := err.(*resolverError) //nolint:errorlint // origin boundary: the chain below is the resolver's.
+	if !ok {
+		return nil
+	}
+	return failure.cause
 }
 
 func (s Source) resolveWithBuiltins(base ReferenceBase, location uriref.Reference) (Resolution, error) {

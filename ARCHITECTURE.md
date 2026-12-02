@@ -186,6 +186,14 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   unavailable (the empty string); `net/url` is a projection that narrows what
   the fallback represents and never rejects. `ReferenceBase.WithXMLBase` fails
   only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
+- `Source.ResolveFrom` marks a failure of the custom resolver by its origin
+  (`ResolverFailure`): the error the resolver returned, or its answer of a
+  source without a name. The schema loader reports a marked failure as
+  `schema.read` at the reference with the resolver's error as cause, whatever
+  that error's chain holds, and returns any other failure of resolution as it
+  is, so a resolver that surfaces an earlier xsd diagnostic, an
+  `internal.invariant` included, is never taken for a defect of this module
+  (`TestResolverFailureCarryingAnInternalDiagnosticIsAReadFailure`).
 - An `Input` knows its byte bound, not which option set it: crossing the
   bound sets `ReadResult.LimitExceeded`, and `ReadResult.Err` holds only what
   the source's opener, reader and closer returned. The schema loader, which

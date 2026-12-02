@@ -372,7 +372,7 @@ func sourceFunctionAllowed(path, root, schemaDir, name string) bool {
 	if !strings.HasPrefix(path, schemaDir) {
 		return false
 	}
-	return name == "Key"
+	return name == "Key" || name == "ResolverFailure"
 }
 
 func sourceMethodAllowed(path, root, schemaDir string, fn *types.Func) bool {
