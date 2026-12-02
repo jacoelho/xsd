@@ -117,12 +117,6 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 	return nil
 }
 
-func (c *compiler) validateValue(id SimpleTypeID, lexical string, resolve value.QNameResolver, needs value.Needs) (value.Value, []resolvedValueName, error) {
-	recorder := valueConstraintResolver{resolve: resolve}
-	validated, err := c.rt.valueBuilder.Validate(id, lexical, c.valueResolver(recorder.resolveQName), needs)
-	return validated, recorder.names, err
-}
-
 // valueResolver is the name context of a schema literal: resolve reads the
 // namespace scope of the literal, and a notation is one the schema declares.
 func (c *compiler) valueResolver(resolve value.QNameResolver) value.Resolver {

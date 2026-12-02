@@ -708,9 +708,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   type that declares a pattern, sized by the largest pattern matched and
   discarded with the builder, so a literal allocates none of its own. A
   facet literal and a value constraint are each evaluated and charged once.
-  Publication audits element and attribute value
-  constraints structurally (shape, QName context, resolved-name proof
-  membership) and never re-evaluates them. The
+  Publication audits the shape of element and attribute value constraints
+  (owner type, canonical text, untyped mixed text) and never re-evaluates
+  them or reads their text once per use. The
   account is passed by pointer from its owner at each call and never
   snapshotted, so the XSI identity path receives `EvaluationLimits` built from
   the live session, not from `identityEvaluation.limits`. Each match runs with
@@ -1479,6 +1479,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/content_model_compile_work_external_test.go` with `internal/schema/internal/compilework` | For each content-model work family (restrictions of all, choice, sequence and wildcard bases, extension, wildcards in a sequence, group references, spliced groups, an emptiable base restricted to empty content, substitution groups in a choice, blocked substitution members under indexed rows, a repeated sequence group, and two rejected shapes: a choice ending in a wildcard restricting an all group, and a sequence of references to one repeated choice group), the statements of `internal/schema` per charged step of the added components may grow by at most the family's limit when the components grow sixteenfold; each limit lies between the family's measured growth and its growth under an uncharged loop one degree above its charged steps. A compiling family adds two components to one; a rejecting family has one rejected component, because compilation stops at its first rejection, and compares it at its least size with it grown to the family's size, each ending with the rejection the family declares (code and message substring) and measured up to that rejection. Every function the particle-list guard allows must execute more often with the added components of some family. It catches only uncharged work that grows faster than the charged steps of its component, so a quadratic loop in a family whose charged steps are quadratic passes, and so does a loop that matches charged growth. It does not see work in a for-clause condition or post statement, inside a library or builtin call, or in another package |
 | `internal/schema/attribute_derivation_work_external_test.go` with `internal/schema/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
 | `internal/schema/shared_attribute_group_work_external_test.go` with `internal/schema/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
+| `internal/schema/inherited_value_constraint_work_external_test.go` with `internal/schema/internal/compilework`, and `internal/schema/inherited_value_constraint_external_test.go` | A type that inherits an attribute use does no work that grows with the use's value constraint: the statements of `internal/schema` per charged step of two added extensions may grow by at most 1.4 when the inherited `xs:NMTOKENS` default grows from 64 to 4096 tokens, and 64 extensions of a base whose default holds 4096 tokens allocate at most 16 KiB each. The first has the measurement limits of the content-model row above and sees only this package; the second sees allocation in any package and no work that allocates nothing |
 | `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and `cmd/xsdweb/main_test.go` | Go adapter response/build contracts, input bounds, the site catalog as served and as published, and server shutdown lifecycle |
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
@@ -2013,6 +2014,13 @@ graph preserves these ownership rules:
   instead of the list or union. Replaying a deterministic check on unchanged
   input detects nothing, however cheap the check, and no production path
   mutates a build between compilation and publication.
+- Recording the QNames a value constraint resolved and auditing that record
+  at publication was rejected. Only the audit read the record, and it split
+  the constraint's text into fields once for every attribute use that shared
+  the constraint, inherited copies included, so compile time was uses times
+  literal bytes under no budget. Auditing each distinct constraint once, or
+  only constraints that recorded a name, was rejected too: either keeps a
+  record no published read or schema rule consumes.
 - Proving the content-model table again inside a rule decider was rejected.
   Particle Valid (Restriction) walked the whole graph of both operands before
   each comparison, checking record shapes, particle kinds, element scopes and

@@ -663,88 +663,6 @@ func TestPublishRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) 
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
-func TestPublishRejectsInvalidResolvedQNameReplay(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:t="urn:test">
-  <xs:element name="root" type="xs:QName" default="t:item"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	defaultValue.Lexical = "bad::item"
-	defaultValue.Canonical = schema.FormatExpandedName("urn:test", "item")
-	defaultValue.ResolvedNames = []schema.ResolvedValueName{{Lexical: defaultValue.Lexical, NS: "urn:test", Local: "item"}}
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-func TestPublishRejectsUnusedResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:t="urn:test">
-  <xs:element name="root" type="xs:QName" default="t:item"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	defaultValue.ResolvedNames = append(defaultValue.ResolvedNames, schema.ResolvedValueName{Lexical: "t:other", NS: "urn:test", Local: "other"})
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-// A union can record one field twice: the first member resolves the QName and
-// then fails its enumeration, and the second member resolves it again. The
-// structural proof rule checks membership, not counts, so this valid build must
-// pass; if the compiler records no duplicate, the test is a positive control.
-func TestPublishAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:t="urn:test">
-  <xs:simpleType name="Other">
-    <xs:restriction base="xs:QName"><xs:enumeration value="t:other"/></xs:restriction>
-  </xs:simpleType>
-  <xs:simpleType name="Item">
-    <xs:restriction base="xs:QName"><xs:enumeration value="t:item"/></xs:restriction>
-  </xs:simpleType>
-  <xs:simpleType name="U"><xs:union memberTypes="Other Item"/></xs:simpleType>
-  <xs:element name="root" type="U" default="t:item"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	t.Logf("recorded proof entries = %d", len(rt.Elements[rootID].ValueConstraint.ResolvedNames))
-}
-
-func TestPublishRejectsNondeterministicResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:p="urn:a">
-  <xs:simpleType name="QNames">
-    <xs:list itemType="xs:QName"/>
-  </xs:simpleType>
-  <xs:element name="root" type="QNames" default="p:x p:x"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	if len(defaultValue.ResolvedNames) != 2 {
-		t.Fatalf("resolved names = %d, want 2", len(defaultValue.ResolvedNames))
-	}
-	canonical := schema.FormatExpandedName("urn:a", "x") + " " + schema.FormatExpandedName("urn:b", "x")
-	defaultValue.ResolvedNames[1].NS = "urn:b"
-	defaultValue.Canonical = canonical
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
 func TestPublishRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="root" default="text">
@@ -757,22 +675,6 @@ func TestPublishRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
 	}
 	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
 	rt.Elements[rootID].ValueConstraint.Value = buildValueConstraint(t, rt, builtinSimpleValueIDForTest(t, "string"), "text").Value
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-func TestPublishRejectsMixedValueConstraintResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root" default="text">
-    <xs:complexType mixed="true"/>
-  </xs:element>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	rt.Elements[rootID].ValueConstraint.ResolvedNames = []schema.ResolvedValueName{{Lexical: "p:x", NS: "urn:test", Local: "x"}}
 	err := validateSchemaBuild(rt)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }

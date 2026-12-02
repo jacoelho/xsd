@@ -168,5 +168,5 @@ func TestDefaultAndFixedTogetherRejectedAtTheirSource(t *testing.T) {
 func valueConstraintIdentity(tb testing.TB, typeName, lexical string) constraintIdentity {
 	tb.Helper()
 	validated := builtinValueForTest(tb, typeName, lexical)
-	return constraintIdentity{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated, Present: true}
+	return constraintIdentity{Canonical: validated.CanonicalText(), Value: validated, Present: true}
 }

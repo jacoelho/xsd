@@ -112,32 +112,16 @@ func (c *compiler) validateAttributeValueConstraint(
 // validateValueConstraint validates constraint, which the component kind
 // names for owner, against id.
 func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, resolve value.QNameResolver, owner QName, kind string) (*valueConstraint, error) {
-	lexical := constraint.Lexical
-	validated, resolvedNames, err := c.validateValue(id, lexical, resolve, value.NeedCanonical|value.NeedIdentity)
+	validated, err := c.rt.valueBuilder.Validate(id, constraint.Lexical, c.valueResolver(resolve), value.NeedCanonical|value.NeedIdentity)
 	if err != nil {
 		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
 	}
-	canonical := validated.CanonicalText()
 	return &valueConstraint{
-		ResolvedNames: resolvedNames,
-		Lexical:       lexical,
-		Canonical:     canonical,
-		Value:         validated,
-		Fixed:         constraint.Fixed,
+		Lexical:   constraint.Lexical,
+		Canonical: validated.CanonicalText(),
+		Value:     validated,
+		Fixed:     constraint.Fixed,
 	}, nil
-}
-
-type valueConstraintResolver struct {
-	resolve value.QNameResolver
-	names   []resolvedValueName
-}
-
-func (r *valueConstraintResolver) resolveQName(lexical string) (value.ExpandedName, bool) {
-	name, ok := r.resolve(lexical)
-	if ok {
-		r.names = append(r.names, resolvedValueName{Lexical: lexical, NS: name.Namespace, Local: name.Local})
-	}
-	return name, ok
 }
 
 func schemaQNameResolver(n *schemaNode) value.QNameResolver {

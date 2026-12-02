@@ -3,7 +3,6 @@ package schema
 import (
 	"errors"
 
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -16,11 +15,10 @@ import (
 // union, never the member that accepted the text; publication rejects a
 // member-typed cache even when that member accepts the same lexical value.
 type valueConstraint struct {
-	Lexical       string
-	Canonical     string
-	ResolvedNames []resolvedValueName
-	Value         value.Value
-	Fixed         bool
+	Lexical   string
+	Canonical string
+	Value     value.Value
+	Fixed     bool
 }
 
 // sourceValueConstraint returns the unvalidated constraint that the default
@@ -112,10 +110,9 @@ func (vc *valueConstraint) fixedConstraint() *valueConstraint {
 // valueConstraintValidation is the runtime projection needed to validate cached
 // value-constraint shape and owner type references.
 type valueConstraintValidation struct {
-	Lexical          string
-	Canonical        string
-	Value            value.Value
-	HasResolvedNames bool
+	Lexical   string
+	Canonical string
+	Value     value.Value
 }
 
 // ValueConstraintRead exposes prevalidated default/fixed value data to
@@ -198,26 +195,12 @@ func (c ElementValueConstraints) DefaultValueConstraint() (ValueConstraintRead, 
 	return c.constraint.value, true
 }
 
-// resolvedValueName records one QName resolution proof entry captured while
-// validating a value constraint.
-type resolvedValueName struct {
-	Lexical string
-	NS      string
-	Local   string
-}
-
-func resolvedValueNameLexicalParts(lexical string) (lex.QName, bool) {
-	return lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
-}
-
 // constraintIdentity is the equality projection used when runtime rules
 // must prove that an inherited value constraint was preserved unchanged.
 type constraintIdentity struct {
-	Lexical       string
-	Canonical     string
-	ResolvedNames []resolvedValueName
-	Value         value.Value
-	Present       bool
+	Canonical string
+	Value     value.Value
+	Present   bool
 }
 
 // newValueConstraintIdentity returns the equality projection for a
@@ -226,18 +209,15 @@ func newValueConstraintIdentity(vc *valueConstraint) constraintIdentity {
 	if vc == nil {
 		return constraintIdentity{}
 	}
-	return cloneValueConstraintIdentity(constraintIdentity{
-		ResolvedNames: vc.ResolvedNames,
-		Lexical:       vc.Lexical,
-		Canonical:     vc.Canonical,
-		Value:         vc.Value,
-		Present:       true,
-	})
+	return constraintIdentity{
+		Canonical: vc.Canonical,
+		Value:     vc.Value,
+		Present:   true,
+	}
 }
 
 // fixedValueConstraintEqual reports whether two fixed value constraints carry
-// the same actual value. Exact lexical preservation is checked separately by
-// valueConstraintIdentityEqual.
+// the same actual value, whatever their lexical forms.
 func fixedValueConstraintEqual(base, derived constraintIdentity) bool {
 	if base.Present != derived.Present {
 		return false
@@ -262,10 +242,9 @@ func fixedValueEqual(base, derived constraintIdentity) bool {
 // prevalidated value constraint.
 func newValueConstraintValidation(vc *valueConstraint) valueConstraintValidation {
 	return valueConstraintValidation{
-		Lexical:          vc.Lexical,
-		Canonical:        vc.Canonical,
-		Value:            vc.Value,
-		HasResolvedNames: len(vc.ResolvedNames) != 0,
+		Lexical:   vc.Lexical,
+		Canonical: vc.Canonical,
+		Value:     vc.Value,
 	}
 }
 
@@ -352,8 +331,7 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 			vc.Canonical != vc.Lexical ||
 			vc.Value.IDs() != "" ||
 			vc.Value.IDRefs() != "" ||
-			vc.Value.HasIdentity() ||
-			vc.HasResolvedNames {
+			vc.Value.HasIdentity() {
 			return newBuildDefect("mixed value constraint is not untyped lexical text")
 		}
 		return nil
@@ -367,25 +345,6 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 	}
 	if vc.Value.CanonicalText() != vc.Canonical {
 		return newBuildDefect("canonical value mismatch")
-	}
-	return nil
-}
-
-// validateResolvedNameProof checks that each proof entry is a valid QName
-// field of the application text. Membership only: a union retry can record one
-// field more than once.
-func validateResolvedNameProof(application string, names []resolvedValueName) error {
-	fields := make(map[string]struct{})
-	for field := range lex.XMLFieldsSeq(application) {
-		fields[field] = struct{}{}
-	}
-	for _, entry := range names {
-		if _, ok := fields[entry.Lexical]; !ok {
-			return newBuildDefect("resolved name proof is not used by the value constraint")
-		}
-		if _, ok := resolvedValueNameLexicalParts(entry.Lexical); !ok {
-			return newBuildDefect("resolved name proof is not a valid QName")
-		}
 	}
 	return nil
 }

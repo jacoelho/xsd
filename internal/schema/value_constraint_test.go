@@ -54,7 +54,6 @@ func testQNameValue(t *testing.T, namespace string) value.Value {
 
 func fixedValueConstraintIdentity(lexical, canonical string, typ SimpleTypeID, identity string) constraintIdentity {
 	return constraintIdentity{
-		Lexical:   lexical,
 		Canonical: canonical,
 		Value:     testConstraintValue(lexical, canonical, typ, identity),
 		Present:   true,
@@ -93,10 +92,9 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 
 	v := testQNameValue(t, "urn:test")
 	vc := &valueConstraint{
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:test", Local: "item"}},
-		Lexical:       "p:item",
-		Canonical:     "p:item",
-		Value:         v,
+		Lexical:   "p:item",
+		Canonical: "p:item",
+		Value:     v,
 	}
 
 	read, ok := newValueConstraintReadFromConstraint(vc)
@@ -108,19 +106,15 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 	}
 
 	identity := newValueConstraintIdentity(vc)
-	identity.ResolvedNames[0].Local = "other"
-	if vc.ResolvedNames[0].Local != "item" {
-		t.Fatalf("NewValueConstraintIdentity aliased resolved names: %#v", vc.ResolvedNames)
-	}
-	if !identity.Present || identity.Lexical != "p:item" || identity.Canonical != "p:item" || !identity.Value.Equal(v) {
+	if !identity.Present || identity.Canonical != "p:item" || !identity.Value.Equal(v) {
 		t.Fatalf("NewValueConstraintIdentity() = %+v; want projected value", identity)
 	}
-	if identity := newValueConstraintIdentity(nil); identity.Present || len(identity.ResolvedNames) != 0 {
+	if identity := newValueConstraintIdentity(nil); identity.Present {
 		t.Fatalf("NewValueConstraintIdentity(nil) = %+v; want zero", identity)
 	}
 
 	validation := newValueConstraintValidation(vc)
-	if validation.Lexical != "p:item" || validation.Canonical != "p:item" || !validation.Value.Equal(v) || !validation.HasResolvedNames {
+	if validation.Lexical != "p:item" || validation.Canonical != "p:item" || !validation.Value.Equal(v) {
 		t.Fatalf("NewValueConstraintValidation() = %+v; want projected value", validation)
 	}
 }
@@ -175,13 +169,11 @@ func TestFixedValueConstraintEqual(t *testing.T) {
 		{
 			name: "untyped compares canonical text",
 			base: constraintIdentity{
-				Lexical:   "a  b",
 				Canonical: "a b",
 				Value:     value.NewUntypedValue("a b"),
 				Present:   true,
 			},
 			derived: constraintIdentity{
-				Lexical:   "a b",
 				Canonical: "a b",
 				Value:     value.NewUntypedValue("a b"),
 				Present:   true,
@@ -261,7 +253,6 @@ func TestValidateValueConstraintShape(t *testing.T) {
 		{"canonical mismatch", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, value.PrimitiveString, "other")}, stringID, "canonical value mismatch"},
 		{"valid mixed lexical", nil, valueConstraintValidation{Lexical: "text", Canonical: "text", Value: value.NewUntypedValue("text")}, NoSimpleType, ""},
 		{"mixed rejects typed value", nil, valueConstraintValidation{Lexical: "text", Canonical: "text", Value: testBuiltinValue(t, value.PrimitiveString, "text")}, NoSimpleType, "mixed value constraint is not untyped lexical text"},
-		{"mixed rejects identity payload", nil, valueConstraintValidation{Lexical: "text", Canonical: "text", Value: testBuiltinValue(t, value.PrimitiveString, "text"), HasResolvedNames: true}, NoSimpleType, "mixed value constraint is not untyped lexical text"},
 		{"invalid actual type", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, value.PrimitiveBoolean, "true")}, stringID, "value type does not match owner type"},
 		{"invalid expected type", rt, valid, 999, "value type does not match owner type"},
 		{"union owner rejects member actual type", rt, valid, unionID, "value type does not match owner type"},

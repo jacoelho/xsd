@@ -23,12 +23,10 @@ func TestAttributeUseRead(t *testing.T) {
 	defaultValue := testQNameValue(t, "urn:default")
 	fixed := &valueConstraint{
 		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: fixedValue,
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:fixed", Local: "item"}},
-		Fixed:         true,
+		Fixed: true,
 	}
 	def := &valueConstraint{
 		Lexical: "p:item", Canonical: "{urn:default}item", Value: defaultValue,
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:default", Local: "item"}},
 	}
 	use := newAttributeUseRead(&names, attributeUse{
 		Name: name, Type: 7, ValueConstraint: fixed, Required: true,
@@ -85,8 +83,7 @@ func TestAttributeDeclRead(t *testing.T) {
 	v := testQNameValue(t, "urn:fixed")
 	fixed := &valueConstraint{
 		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: v,
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:fixed", Local: "item"}},
-		Fixed:         true,
+		Fixed: true,
 	}
 	def := *fixed
 	def.Fixed = false

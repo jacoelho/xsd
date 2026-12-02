@@ -638,22 +638,17 @@ func auditElementValueConstraintType(rt *schemaValidation, decl elementDecl) (Si
 	return id, nil
 }
 
-// validateValueConstraintRuntime audits cached value-constraint shape, QName
-// context and resolved-name proof structurally; it never re-evaluates the
-// lexical value of any element or attribute value constraint, because
+// validateValueConstraintRuntime audits the shape of a cached value
+// constraint. It reads no text of the constraint but the comparison of its
+// value with its canonical text, so its work does not grow with the uses that
+// share one constraint, and it never re-evaluates the lexical value, because
 // compilation charged and proved that evaluation.
 func validateValueConstraintRuntime(rt *schemaValidation, vc *valueConstraint, expected SimpleTypeID, owner valueConstraintOwner) error {
 	if vc == nil {
 		return nil
 	}
-	label := owner.label() + " " + vc.kind().label()
-	cached := newValueConstraintValidation(vc)
-	if err := validateValueConstraintShape(rt.build, cached, expected); err != nil {
-		return auditError(label, err)
-	}
-	application := valueConstraintApplication(vc.Lexical, vc.Canonical, vc.Value)
-	if err := validateResolvedNameProof(application, vc.ResolvedNames); err != nil {
-		return auditError(label, err)
+	if err := validateValueConstraintShape(rt.build, newValueConstraintValidation(vc), expected); err != nil {
+		return auditError(owner.label()+" "+vc.kind().label(), err)
 	}
 	return nil
 }

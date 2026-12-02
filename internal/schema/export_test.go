@@ -199,7 +199,6 @@ type (
 	NamespaceID       = namespaceID
 	Occurrence        = occurrence
 	Particle          = contentParticle
-	ResolvedValueName = resolvedValueName
 	SimpleType        = simpleType
 	ValueConstraint   = valueConstraint
 	Wildcard          = wildcardComponent
@@ -207,10 +206,9 @@ type (
 )
 
 var (
-	ComplexRef                 = complexRef
-	SimpleRef                  = simpleRef
-	ModelParticle              = modelParticle
-	NewValueConstraintIdentity = newValueConstraintIdentity
+	ComplexRef    = complexRef
+	SimpleRef     = simpleRef
+	ModelParticle = modelParticle
 )
 
 // ResizeSimpleTypeAvailabilityForTest shortens or extends the simple type
