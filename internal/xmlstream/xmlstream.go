@@ -439,9 +439,8 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 		chunk, err := p.br.buffered()
 		if IsEOF(err) {
 			if borrowFirst {
-				handled, borrowErr := p.borrowCharData(dst, chunk, 0, line, col)
-				if handled {
-					return borrowErr
+				if appendErr := p.appendTokenByte(&p.textBuf, first); appendErr != nil {
+					return appendErr
 				}
 			}
 			dst.begin(KindCharData, line, col)
@@ -529,10 +528,12 @@ func isBorrowedASCIITextByte(b byte) bool {
 	return (b >= 0x20 && b < utf8.RuneSelf && b != '<' && b != '&' && b != ']') || b == '\t'
 }
 
-// borrowCharData returns a direct view into the input buffer when the complete
-// text token is already contiguous. It only returns at an XML markup boundary
-// or when the reader has reported terminal EOF; every other shape falls back to
-// the normalized token buffer before the next refill can overwrite the bytes.
+// borrowCharData returns a direct view into the input window when the window
+// that held the token's first byte holds the complete token: up to an XML
+// markup boundary, or up to an end of input that the read of that window
+// reported. No Read therefore runs between the first byte and the borrow; a
+// Read may overwrite the whole window even when it returns no bytes, so every
+// other shape falls back to the normalized token buffer.
 func (p *parser) borrowCharData(dst *Token, chunk []byte, n, line, col int) (bool, error) {
 	if n > len(chunk) || n < len(chunk) && chunk[n] != '<' {
 		return false, nil

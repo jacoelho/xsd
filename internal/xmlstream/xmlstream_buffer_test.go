@@ -536,3 +536,35 @@ func TestByteStreamReadsStatedLengthInputIntoOneWindow(t *testing.T) {
 		t.Fatalf("allocations reading a %d-byte strings.Reader = %v, want 1 window", len(input), allocs)
 	}
 }
+
+func TestTextAtEndOfInputIsNotReadFromALentWindow(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		input   string
+		fill    byte
+		text    string
+		failure DocumentFailure
+	}{
+		{name: "space, zero scratch", input: "<ab/> ", fill: 0x00, text: " "},
+		{name: "space, text scratch", input: "<ab/> ", fill: 'x', text: " "},
+		{name: "tab, zero scratch", input: "<ab/>\t", fill: 0x00, text: "\t"},
+		{name: "text, space scratch", input: "<ab/>x", fill: ' ', failure: DocumentTextOutsideRoot},
+		{name: "text, line feed scratch", input: "<ab/>x", fill: '\n', failure: DocumentTextOutsideRoot},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tokens, err := recordReader(&scratchReader{src: strings.NewReader(test.input), fill: test.fill}, Config{}, 0)
+			if test.failure != 0 {
+				if failure, ok := DocumentFailureOf(err); !ok || failure != test.failure {
+					t.Fatalf("lifecycle error = %v, want document failure %d", err, test.failure)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("lifecycle error = %v, want nil", err)
+			}
+			if len(tokens) != 3 || tokens[2].kind != KindCharData || tokens[2].data != test.text {
+				t.Fatalf("tokens = %+v, want start, end and character data %q", tokens, test.text)
+			}
+		})
+	}
+}

@@ -12,7 +12,8 @@ import (
 
 // FuzzReader exercises the public Reader lifecycle against arbitrary XML and
 // requires the token stream and final outcome to be independent of how the
-// input reader splits its bytes, and every token position to have line and
+// input reader splits its bytes and of what it writes to the part of a buffer
+// it does not fill, and every token position to have line and
 // column at least 1 and match the source position of the token's first byte,
 // with comments and processing instructions both discarded and emitted.
 // chunks cycles through read lengths; an empty chunks reads the whole input and
@@ -26,6 +27,7 @@ func FuzzReader(f *testing.F) {
 		`<root><a/><b attr="value">text</b></root>`,
 		`<p:r xmlns:p="urn:a" a="1" p:b="2"><c xmlns="urn:b" d="3" p:e="4"/></p:r>`,
 		"\n<root>\r\n<a/>\r<![CDATA[\n]]></root>",
+		`<root/> `,
 	} {
 		f.Add(seed, []byte(nil))
 		f.Add(seed, []byte{1})
@@ -51,10 +53,11 @@ func FuzzReader(f *testing.F) {
 		for _, config := range []Config{{}, {CommentPI: CommentPIEmit}} {
 			whole, wholeErr := recordReader(strings.NewReader(input), config, 4096)
 			chunked, chunkedErr := recordReader(newChunkedReader(strings.NewReader(input), sizes...), config, 4096)
+			scratched, scratchedErr := recordReader(scratchInput.open(input), config, 4096)
 			// Neither config sets a token or input limit, and chunkedReader never makes
 			// enough empty reads to trip no-progress, so every outcome is compared.
 			symboled, symboledErr := recordReaderSymbols(newSpellingSymbols(1), strings.NewReader(input), config, 4096)
-			for _, err := range []error{wholeErr, chunkedErr, symboledErr} {
+			for _, err := range []error{wholeErr, chunkedErr, scratchedErr, symboledErr} {
 				if errors.Is(err, errRecordedTokenLimit) {
 					t.Fatalf("Reader.Next emitted more than 4096 tokens for %d input bytes", len(input))
 				}
@@ -73,16 +76,24 @@ func FuzzReader(f *testing.F) {
 					t.Fatalf("token %d with name symbols = %+v, without = %+v", i, symboled[i], whole[i])
 				}
 			}
-			if got, want := readerOutcome(chunkedErr), readerOutcome(wholeErr); got != want {
-				t.Fatalf("chunked outcome = %s, whole outcome = %s", got, want)
-			}
-			if len(chunked) != len(whole) {
-				t.Fatalf("chunked tokens = %d, whole tokens = %d", len(chunked), len(whole))
+			for _, split := range []struct {
+				name   string
+				tokens []recordedToken
+				err    error
+			}{{"chunked", chunked, chunkedErr}, {"scratch", scratched, scratchedErr}} {
+				if got, want := readerOutcome(split.err), readerOutcome(wholeErr); got != want {
+					t.Fatalf("%s outcome = %s, whole outcome = %s", split.name, got, want)
+				}
+				if len(split.tokens) != len(whole) {
+					t.Fatalf("%s tokens = %d, whole tokens = %d", split.name, len(split.tokens), len(whole))
+				}
+				for i := range whole {
+					if split.tokens[i] != whole[i] {
+						t.Fatalf("token %d %s = %+v, whole = %+v", i, split.name, split.tokens[i], whole[i])
+					}
+				}
 			}
 			for i := range whole {
-				if chunked[i] != whole[i] {
-					t.Fatalf("token %d chunked = %+v, whole = %+v", i, chunked[i], whole[i])
-				}
 				if whole[i].line < 1 || whole[i].column < 1 || whole[i].contentLine < 1 || whole[i].contentCol < 1 {
 					t.Fatalf("token %d position = %d:%d, content position = %d:%d, want line and column at least 1", i, whole[i].line, whole[i].column, whole[i].contentLine, whole[i].contentCol)
 				}
@@ -305,7 +316,24 @@ var (
 	oneByteInput = readerCase{name: "one_byte", open: func(s string) io.Reader { return iotest.OneByteReader(strings.NewReader(s)) }}
 	halfInput    = readerCase{name: "half", open: func(s string) io.Reader { return iotest.HalfReader(strings.NewReader(s)) }}
 	dataErrInput = readerCase{name: "data_err", open: func(s string) io.Reader { return iotest.DataErrReader(strings.NewReader(s)) }}
+	scratchInput = readerCase{name: "scratch", open: func(s string) io.Reader { return &scratchReader{src: strings.NewReader(s)} }}
 )
+
+// scratchReader uses the part of each buffer it does not fill as scratch
+// space, which io.Reader permits: it overwrites every byte it does not return
+// with fill, the whole buffer on the read that reports the end of input.
+type scratchReader struct {
+	src  io.Reader
+	fill byte
+}
+
+func (r *scratchReader) Read(p []byte) (int, error) {
+	n, err := r.src.Read(p)
+	for i := n; i < len(p); i++ {
+		p[i] = r.fill
+	}
+	return n, err
+}
 
 func chunkedInput(size int) readerCase {
 	return readerCase{

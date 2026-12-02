@@ -92,7 +92,7 @@ func TestTokenPositionIsFirstBytePosition(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2)} {
+			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2), scratchInput} {
 				tokens, err := recordReader(rc.open(test.input), config, 0)
 				if err != nil {
 					t.Fatalf("%s: %v", rc.name, err)
@@ -186,7 +186,7 @@ func TestContentPosSkipsLeadingWhitespaceAfterDecoding(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2)} {
+			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2), scratchInput} {
 				var reader Reader
 				if err := reader.Reset(rc.open("<r>"+test.text+"</r>"), Config{}); err != nil {
 					t.Fatal(err)
@@ -225,7 +225,7 @@ func TestOutsideRootFailureLocatedAtFirstContentByte(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2)} {
+			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2), scratchInput} {
 				var reader Reader
 				if err := reader.Reset(rc.open("<r/>"+test.trailer), Config{}); err != nil {
 					t.Fatal(err)
