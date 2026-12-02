@@ -23,6 +23,9 @@ type identityConstraintActivity struct {
 	// lastSelection indexes the constraint's last pending selection, or is
 	// noIdentitySelection. identitySelection.prevSame continues the chain.
 	lastSelection int32
+	// referringScopes counts the open scopes that declare a keyref whose
+	// refer is the constraint.
+	referringScopes int32
 }
 
 // identityActivityIndex indexes identityDocument.activities. A constraint has

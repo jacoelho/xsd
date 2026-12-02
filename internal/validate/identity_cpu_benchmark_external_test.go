@@ -85,12 +85,7 @@ func BenchmarkIdentityCPUManySmallScopes(b *testing.B) {
 			pool := validate.NewSessionPool(compileSources(b, schema.Options{}, source.Bytes("many-scopes.xsd", []byte(identityCPUManyScopesSchema))))
 			valid := identityCPUManyScopesDocument(scopes, "")
 			unresolved := identityCPUManyScopesDocument(scopes, "missing")
-			// Identity entries accumulate across sibling scopes; each scope
-			// stores one key and one keyref entry.
-			session, err := pool.NewSession(validate.Options{
-				MaxInstanceBytes:   int64(max(len(valid), len(unresolved))),
-				MaxIdentityEntries: 5 * scopes,
-			})
+			session, err := pool.NewSession(validate.Options{MaxInstanceBytes: int64(max(len(valid), len(unresolved)))})
 			if err != nil {
 				b.Fatal(err)
 			}

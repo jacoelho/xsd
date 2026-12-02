@@ -131,11 +131,15 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		if !ok {
 			return xsderrors.InternalInvariant("identity scope metadata is invalid", nil)
 		}
-		if _, ok := e.dispatch.Program(id); !ok {
+		program, ok := e.dispatch.Program(id)
+		if !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
 		activity := &e.activities[e.constraintActivity(id)]
 		activity.scopes = append(activity.scopes, identityActiveScope{index: scopeIndex, order: order})
+		if program.Kind() == schema.IdentityKeyRef {
+			e.activities[e.constraintActivity(program.Refer())].referringScopes++
+		}
 	}
 	return nil
 }
@@ -145,26 +149,40 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints schema.IdentityConstraintIDs) {
 	for order := constraints.Len() - 1; order >= 0; order-- {
 		id, ok := constraints.At(order)
-		if !ok {
+		if !ok || !e.popActiveScope(id, identityActiveScope{index: scopeIndex, order: order}) {
 			continue
 		}
-		activity := e.activeConstraint(id)
-		if activity == nil || len(activity.scopes) == 0 {
-			continue
+		if program, ok := e.dispatch.Program(id); ok && program.Kind() == schema.IdentityKeyRef {
+			e.activeConstraint(program.Refer()).referringScopes--
 		}
-		last := len(activity.scopes) - 1
-		entry := activity.scopes[last]
-		if entry.index != scopeIndex || entry.order != order {
-			continue
-		}
-		activity.scopes[last] = identityActiveScope{}
-		activity.scopes = activity.scopes[:last]
 	}
+}
+
+func (e *identityEvaluation) popActiveScope(id schema.IdentityConstraintID, scope identityActiveScope) bool {
+	activity := e.activeConstraint(id)
+	if activity == nil || len(activity.scopes) == 0 {
+		return false
+	}
+	last := len(activity.scopes) - 1
+	if activity.scopes[last] != scope {
+		return false
+	}
+	activity.scopes[last] = identityActiveScope{}
+	activity.scopes = activity.scopes[:last]
+	return true
+}
+
+// readByOpenKeyref reports whether an open scope declares a keyref that
+// refers to the constraint.
+func (e *identityEvaluation) readByOpenKeyref(id schema.IdentityConstraintID) bool {
+	activity := e.activeConstraint(id)
+	return activity != nil && activity.referringScopes != 0
 }
 
 // closeScopes owns scope membership cleanup because activities is an
 // evaluator dispatch projection rather than canonical identity state. A scope
-// is removed from that projection before it is merged, cleared, and popped.
+// is removed from that projection before its tables are released or merged
+// and it is popped, so readByOpenKeyref counts its ancestors only.
 // Keyrefs are checked before tables complete. A failed close leaves the scope
 // registered with its tables uncompleted and its storage live until reset.
 func (e *identityEvaluation) closeScopes(depth int, paths pathSource, report func(error) error) (bool, error) {
@@ -176,9 +194,9 @@ func (e *identityEvaluation) closeScopes(depth int, paths pathSource, report fun
 			return true, err
 		}
 		invalid = invalid || scope.invalid
-		scope.completeTables()
+		e.completeTables(scope)
 		e.unregisterIdentityScope(index, scope.constraints)
-		e.propagateClosedIdentityScope()
+		e.closeScope(e.readByOpenKeyref)
 	}
 	return invalid, nil
 }
@@ -441,6 +459,7 @@ func (e *identityEvaluation) recycleActivities() ([]identityConstraintActivity, 
 		activity := &e.activities[index]
 		activity.scopes = resetRetainedValues(activity.scopes, maxRetainedSliceCap)
 		activity.lastSelection = noIdentitySelection
+		activity.referringScopes = 0
 	}
 	return e.activities, e.activityByConstraint
 }

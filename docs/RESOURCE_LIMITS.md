@@ -530,6 +530,16 @@ is an identity diagnostic. A schema whose field paths start with `.//` below
 a selector that starts with `.//` on an element that nests in itself is the
 case that reaches that product, and `MaxIdentityEntries` is its bound.
 
+`MaxIdentityEntries` counts the identity entries stored at one time. IDs and
+IDREFs stay to the end of the document. The rows of a key, unique or keyref
+stay while the element that declares the constraint is open. When that element
+ends, its keyref rows are released, and its key and unique rows are released
+unless an open ancestor declares a keyref that refers to their constraint and
+can still resolve against them; those rows stay until that ancestor ends. A
+document that repeats a scoped constraint under many elements is therefore
+bounded by its largest scope, not by its length, unless a keyref of an
+ancestor reads the constraint.
+
 Each value-evaluation visit charges its lexical byte length plus one. List items,
 union attempts, and a raw-byte attempt followed by typed fallback share the
 containing value's budget. Each new value starts a fresh budget. URI items in

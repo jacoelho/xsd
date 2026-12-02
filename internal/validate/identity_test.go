@@ -931,8 +931,8 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 		if got.originDepth != parentDepth || got.node != 1 || got.conflict {
 			t.Fatalf("published local entry = %+v, want parent origin depth/node and no conflict", got)
 		}
-		if state.entries != 2 {
-			t.Fatalf("entries = %d, want child and local tuples counted separately", state.entries)
+		if state.entries != 1 {
+			t.Fatalf("entries = %d, want 1: the local row replaces the inherited one", state.entries)
 		}
 	})
 }
@@ -1079,8 +1079,18 @@ func finishSelectionsForTest(
 	return nil
 }
 
+// closeIdentityScopesForTest closes the scopes at depth as if the root
+// declared a keyref to every constraint, so a scope below the root hands its
+// tables to its parent.
 func closeIdentityScopesForTest(s *identityState, depth int, report func(error) error) (bool, error) {
 	evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: *s}
+	if depth > 1 {
+		for _, scope := range evaluation.scopes {
+			for id := range scope.tables {
+				evaluation.activities[evaluation.constraintActivity(id)].referringScopes = 1
+			}
+		}
+	}
 	invalid, err := evaluation.closeScopes(depth, identityTestPaths, report)
 	*s = evaluation.identityState
 	return invalid, err

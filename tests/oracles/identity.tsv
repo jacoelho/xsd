@@ -206,6 +206,30 @@ project/identity/chameleon-xpath-name-tests	schema	dotnet	schema-valid
 project/identity/chameleon-xpath-name-tests	schema	libxml2	blocked	xmllint --schema accepts one schema root; 2 given
 project/identity/chameleon-xpath-name-tests	schema	xerces	schema-valid	
 project/identity/chameleon-xpath-name-tests	schema	xmlschema	schema-valid	
+project/identity/closed-scope-rows/root-keyref-reads-one	reference-to-no-row	dotnet	invalid	reference-to-no-row.xml:1:2: The Keyref 'root' cannot find the referred key or unique in scope.
+project/identity/closed-scope-rows/root-keyref-reads-one	reference-to-no-row	libxml2	invalid	reference-to-no-row.xml:18: Schemas validity error : Element 'r': No match found for key-sequence ['1600'] of keyref 'refs'.
+project/identity/closed-scope-rows/root-keyref-reads-one	reference-to-no-row	xerces	invalid	reference-to-no-row.xml:19:8: cvc-identity-constraint.4.3: Key 'refs' with value '1600' not found for identity constraint of element 'root'.
+project/identity/closed-scope-rows/root-keyref-reads-one	reference-to-no-row	xmlschema	invalid	line None: value ('1600',) not found for XsdUnique(name='u00') (path /root)
+project/identity/closed-scope-rows/root-keyref-reads-one	references-to-first-and-last-group	dotnet	invalid	references-to-first-and-last-group.xml:1:2: The Keyref 'root' cannot find the referred key or unique in scope.
+project/identity/closed-scope-rows/root-keyref-reads-one	references-to-first-and-last-group	libxml2	valid	
+project/identity/closed-scope-rows/root-keyref-reads-one	references-to-first-and-last-group	xerces	invalid	references-to-first-and-last-group.xml:19:8: cvc-identity-constraint.4.3: Key 'refs' with value '0000' not found for identity constraint of element 'root'.
+project/identity/closed-scope-rows/root-keyref-reads-one	references-to-first-and-last-group	xmlschema	invalid	line None: value ('0000',) not found for XsdUnique(name='u00') (path /root)
+project/identity/closed-scope-rows/root-keyref-reads-one	schema	dotnet	schema-valid	
+project/identity/closed-scope-rows/root-keyref-reads-one	schema	libxml2	schema-valid	
+project/identity/closed-scope-rows/root-keyref-reads-one	schema	xerces	schema-valid	
+project/identity/closed-scope-rows/root-keyref-reads-one	schema	xmlschema	schema-valid	
+project/identity/closed-scope-rows/scoped-uniques	duplicate-in-last-group	dotnet	invalid	duplicate-in-last-group.xml:17:1391: There is a duplicate key sequence '1598' for the 'u00' key or unique identity constraint.
+project/identity/closed-scope-rows/scoped-uniques	duplicate-in-last-group	libxml2	invalid	duplicate-in-last-group.xml:17: element i: Schemas validity error : Element 'i': Duplicate key-sequence ['1598'] in unique identity-constraint 'u63'.
+project/identity/closed-scope-rows/scoped-uniques	duplicate-in-last-group	xerces	invalid	duplicate-in-last-group.xml:17:1404: cvc-identity-constraint.4.1: Duplicate unique value [1598] found for identity constraint "u00" of element "g".
+project/identity/closed-scope-rows/scoped-uniques	duplicate-in-last-group	xmlschema	invalid	line None: duplicated value ('1598',) for XsdUnique(name='u01') (path /root/g[16]/i[100])
+project/identity/closed-scope-rows/scoped-uniques	rows-above-default-entries	dotnet	valid	
+project/identity/closed-scope-rows/scoped-uniques	rows-above-default-entries	libxml2	valid	
+project/identity/closed-scope-rows/scoped-uniques	rows-above-default-entries	xerces	valid	
+project/identity/closed-scope-rows/scoped-uniques	rows-above-default-entries	xmlschema	valid	
+project/identity/closed-scope-rows/scoped-uniques	schema	dotnet	schema-valid	
+project/identity/closed-scope-rows/scoped-uniques	schema	libxml2	schema-valid	
+project/identity/closed-scope-rows/scoped-uniques	schema	xerces	schema-valid	
+project/identity/closed-scope-rows/scoped-uniques	schema	xmlschema	schema-valid	
 project/identity/conformance-idrefs-repeated-builtin	distinct	dotnet	valid	
 project/identity/conformance-idrefs-repeated-builtin	distinct	libxml2	valid	
 project/identity/conformance-idrefs-repeated-builtin	distinct	xerces	valid	

@@ -2010,8 +2010,13 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   takes entries from a descendant.
 - .NET, xmlschema and libxml2 do not apply clause 4.2.3. xmlschema also accepts
   the key when the selected nillable element is nilled.
+- Xerces-J and xmlschema give an element whose repeated children each bind the
+  referenced constraint the entries of its last child alone: its keyref
+  resolves a row of the last child and misses a row of an earlier one, for a
+  key and for a unique, where clause 1 takes the entries of every child.
 
 Cases: `project/identity/joins-key-tables`, `project/identity/joins-unique-tables`,
+`project/identity/closed-scope-rows/*`,
 `project/identity/key-nillable-field-nilled`,
 `project/identity/selector-self-recursive-local-key-keyref`,
 `project/chameleon-defaults-and-identity`, `project/structures-field-cardinality-keyref`,

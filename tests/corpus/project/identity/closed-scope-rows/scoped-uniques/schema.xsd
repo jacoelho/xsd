@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="g" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="g">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="i" maxOccurs="unbounded">
+          <xs:complexType><xs:attribute name="id" type="xs:string" use="required"/></xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:unique name="u00"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u01"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u02"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u03"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u04"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u05"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u06"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u07"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u08"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u09"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u10"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u11"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u12"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u13"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u14"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u15"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u16"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u17"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u18"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u19"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u20"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u21"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u22"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u23"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u24"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u25"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u26"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u27"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u28"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u29"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u30"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u31"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u32"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u33"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u34"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u35"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u36"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u37"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u38"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u39"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u40"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u41"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u42"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u43"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u44"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u45"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u46"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u47"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u48"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u49"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u50"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u51"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u52"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u53"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u54"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u55"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u56"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u57"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u58"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u59"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u60"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u61"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u62"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+    <xs:unique name="u63"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:unique>
+  </xs:element>
+</xs:schema>

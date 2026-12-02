@@ -31125,6 +31125,141 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/identity/closed-scope-rows/scoped-uniques",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/closed-scope-rows/scoped-uniques/schema.xsd",
+        "description": "Sixty-four unique constraints declared on an element that repeats sixteen times, each instance holding a hundred rows: 102,400 rows in the document and 6,400 in any one scope. Each instance of the element is its own scope, so the document is valid, and a row repeated in the last scope is a duplicate there after the earlier scopes ended.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-key"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/closed-scope-rows/scoped-uniques/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "rows-above-default-entries",
+          "file": "corpus/project/identity/closed-scope-rows/scoped-uniques/rows-above-default-entries.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "duplicate-in-last-group",
+          "file": "corpus/project/identity/closed-scope-rows/scoped-uniques/duplicate-in-last-group.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/closed-scope-rows/scoped-uniques/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/closed-scope-rows/scoped-uniques/rows-above-default-entries.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/closed-scope-rows/scoped-uniques/duplicate-in-last-group.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/identity/closed-scope-rows/root-keyref-reads-one",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/closed-scope-rows/root-keyref-reads-one/schema.xsd",
+        "description": "Sixty-four unique constraints declared on an element that repeats sixteen times under a root whose keyref refers to the first of them. The rows of that constraint reach the node table of the root, where a reference to a row of the first or the last scope resolves and a reference to no row does not; the rows of the other sixty-three constraints end with their scope.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-key"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/closed-scope-rows/root-keyref-reads-one/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clauses 4.1 and 4.3 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "references-to-first-and-last-group",
+          "file": "corpus/project/identity/closed-scope-rows/root-keyref-reads-one/references-to-first-and-last-group.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 in XML Schema Part 1"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-031"
+            },
+            "dotnet": {
+              "record": "I-031"
+            },
+            "xmlschema": {
+              "record": "I-031"
+            }
+          }
+        },
+        {
+          "testName": "reference-to-no-row",
+          "file": "corpus/project/identity/closed-scope-rows/root-keyref-reads-one/reference-to-no-row.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/closed-scope-rows/root-keyref-reads-one/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/closed-scope-rows/root-keyref-reads-one/references-to-first-and-last-group.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/closed-scope-rows/root-keyref-reads-one/reference-to-no-row.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

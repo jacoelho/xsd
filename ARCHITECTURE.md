@@ -978,7 +978,14 @@ Cross-module contracts:
   a seed instead of reaching a caller.
   A nil reader and option errors have no document position by design.
   `MaxIdentityEntries` bounds stored entries, pending selector matches, and
-  pending field slots independently, as `ValidateOptions` documents.
+  pending field slots independently, as `ValidateOptions` documents. The
+  stored entries are the facts held at one time: the IDs and IDREFs of the
+  document and the key, unique and keyref rows of its frames. Only a keyref
+  of a scope that is still open resolves against the keys of a closed one, so
+  `identityState.closeScope` hands the table of a constraint to the frame of
+  the parent element only while an open scope declares a keyref that refers
+  to it, a count `registerIdentityScope` keeps for each constraint, and
+  returns every other row, and the scope's keyref rows, to the entry count.
   `MaxIdentityTupleBytes` is checked once, by `checkIdentityTextBytes`, on
   the canonical text length each field takes from `Value.IdentityTextBytes`;
   the stored key encoding does not enter the measure.
@@ -2649,6 +2656,15 @@ condition on a job or step and no path filter on a trigger.
   prove it.
 - Clearing every match word per value was rejected because sparse matches then
   cost work proportional to all field slots.
+- Handing the tables of every closed scope to its parent, up to the root, and
+  never returning an entry was replaced. Nothing but keyref resolution reads an
+  inherited row, so a valid document whose constraints are scoped to a
+  repeated element was refused once its closed scopes summed to
+  `MaxIdentityEntries` rows, and a caller who raised the limit bought heap
+  proportional to the document. Counting a row twice when a local row replaces
+  an inherited one, and keeping the count of rows a merge or a completion
+  removes, went with it: the count is the rows stored, so a released table
+  returns exactly what it took.
 - Propagating conflict markers to the nearest declared ancestor was rejected,
   because every intervening element completes its own inherited tables. Eager
   empty frames on every element were rejected in favour of sparse inherited

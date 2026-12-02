@@ -197,7 +197,11 @@ type identityFieldMatch struct {
 func (s *identityState) recycled() identityState {
 	for _, scope := range s.scopes {
 		s.retainScopeRefs(scope.refs)
-		s.retainRootTable(&scope)
+		if scope.holdsOneUnmergedTable() {
+			for _, table := range scope.tables {
+				s.retainTable(table)
+			}
+		}
 	}
 	s.fieldStaging.reset()
 	ids := s.ids
@@ -626,27 +630,34 @@ func (s *identityState) publishIdentityTuple(ctx startContext, rt *schema.Schema
 
 func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, scope *identityScope, sel identitySelection, key string, limits identityLimits) error {
 	table := scope.tables[sel.constraint]
-	if prev, exists := table[key]; exists && prev.originDepth == scope.depth {
+	prev, stored := table[key]
+	if stored && prev.originDepth == scope.depth {
 		return validation(startContext{Path: sel.pathString(ctx), Line: ctx.Line, Column: ctx.Column}, xsderrors.CodeValidationIdentity, identityDuplicateMessage(rt, sel.constraint, ctx.retainedPathString(prev.path)))
 	}
-	// Replacing a descendant slot publishes a distinct local identity fact.
-	if err := s.reserveEntry(ctx, limits); err != nil {
-		return err
+	// A local row that replaces an inherited one stores no further entry.
+	if !stored {
+		if err := s.reserveEntry(ctx, limits); err != nil {
+			return err
+		}
 	}
 	if table == nil {
-		if s.idleTable == nil {
-			table = make(map[string]identityTableEntry)
-		} else {
-			table = s.idleTable
-			s.idleTable = nil
-		}
-		if scope.tables == nil {
-			scope.tables = make(map[schema.IdentityConstraintID]map[string]identityTableEntry)
-		}
-		scope.tables[sel.constraint] = table
+		table = s.openTable(scope, sel.constraint)
 	}
 	table[key] = identityTableEntry{path: sel.retainedPath(ctx), node: sel.node, originDepth: scope.depth}
 	return nil
+}
+
+func (s *identityState) openTable(scope *identityScope, constraint schema.IdentityConstraintID) map[string]identityTableEntry {
+	table := s.idleTable
+	s.idleTable = nil
+	if table == nil {
+		table = make(map[string]identityTableEntry)
+	}
+	if scope.tables == nil {
+		scope.tables = make(map[schema.IdentityConstraintID]map[string]identityTableEntry)
+	}
+	scope.tables[constraint] = table
+	return table
 }
 
 // appendIdentityKeyRef retains ref, located at sel, for resolution when its
@@ -675,20 +686,22 @@ func (s *identityState) retainScopeRefs(refs []identityTupleRef) {
 	s.idleRefs = refs[:0]
 }
 
-// Unmerged root tables have never deleted entries. Their current cardinality
-// admits reuse; merged tables may have pruned a much larger conflict set.
-// This bounds cardinality, not Go map backing bytes. The idle table is handed
-// to a scope only after entry admission succeeds.
-func (s *identityState) retainRootTable(scope *identityScope) {
-	if scope.depth != 1 || scope.tablesMerged || len(scope.tables) != 1 {
+// holdsOneUnmergedTable reports whether the scope's tables are one table that
+// took no merge. Such a table has never deleted entries, so its cardinality
+// bounds its storage; a merged one may have pruned a much larger conflict set.
+func (scope *identityScope) holdsOneUnmergedTable() bool {
+	return len(scope.tables) == 1 && !scope.tablesMerged
+}
+
+// retainTable keeps the storage of a table no scope holds for one later
+// scope. It bounds cardinality, not Go map backing bytes. The idle table is
+// handed to a scope only after entry admission succeeds.
+func (s *identityState) retainTable(table map[string]identityTableEntry) {
+	if s.idleTable != nil || len(table) == 0 || len(table) > maxRetainedMapLen {
 		return
 	}
-	for _, table := range scope.tables {
-		if len(table) > 0 && len(table) <= maxRetainedMapLen {
-			clear(table)
-			s.idleTable = table
-		}
-	}
+	clear(table)
+	s.idleTable = table
 }
 
 func (s *identityState) selectionFields(sel identitySelection) []identityFieldValue {
@@ -767,11 +780,11 @@ func (s *identityState) declaredScopeCount() int {
 	return s.scopes[len(s.scopes)-1].declaredScopes
 }
 
-// completeTables excludes conflicting descendant tuples. mayHaveConflicts is a
-// conservative hint that lets clean tables skip the scan; once set it stays set
-// until completion, so dirty completion work is bounded by admitted entries
-// times instance depth.
-func (scope *identityScope) completeTables() {
+// completeTables excludes conflicting descendant tuples and returns their
+// entries to the count. mayHaveConflicts is a conservative hint that lets
+// clean tables skip the scan; once set it stays set until completion, so
+// dirty completion work is bounded by admitted entries times instance depth.
+func (s *identityState) completeTables(scope *identityScope) {
 	if !scope.mayHaveConflicts {
 		return
 	}
@@ -779,36 +792,52 @@ func (scope *identityScope) completeTables() {
 		for key, entry := range table {
 			if entry.conflict {
 				delete(table, key)
+				s.entries--
 			}
 		}
 	}
 	scope.mayHaveConflicts = false
 }
 
-// propagateClosedIdentityScope consumes an unregistered, completed frame.
-// Its immediate XML parent may be eligible only through these child bindings.
-// A parent without a frame gets a sparse inherited one, so their count is
-// bounded by instance depth. Propagation transfers or merges bindings without
-// charging or refunding admitted entries.
-func (s *identityState) propagateClosedIdentityScope() {
+// closeScope pops the last frame, which is completed and unregistered, and
+// returns its keyref rows to the entry count. Only a keyref of a scope that is
+// still open resolves against the keys of a closed one, so a table moves to
+// the frame of the parent element only while read reports such a keyref for
+// its constraint; any other table is released and its entries return to the
+// count. A parent without a frame gets a sparse inherited one, so their count
+// is bounded by instance depth.
+func (s *identityState) closeScope(read func(schema.IdentityConstraintID) bool) {
 	index := len(s.scopes) - 1
 	closed := s.scopes[index]
 	s.scopes[index] = identityScope{}
 	s.scopes = s.scopes[:index]
+	s.entries -= len(closed.refs)
 	s.retainScopeRefs(closed.refs)
-	s.retainRootTable(&closed)
-	parentDepth := closed.depth - 1
-	if parentDepth == 0 || len(closed.tables) == 0 {
+	reusable := closed.holdsOneUnmergedTable()
+	for id, table := range closed.tables {
+		if read(id) {
+			continue
+		}
+		s.entries -= len(table)
+		delete(closed.tables, id)
+		if reusable {
+			s.retainTable(table)
+		}
+	}
+	if len(closed.tables) == 0 {
 		return
 	}
+	parentDepth := closed.depth - 1
 	if len(s.scopes) == 0 || s.scopes[len(s.scopes)-1].depth < parentDepth {
 		parent := identityScope{depth: parentDepth, declaredScopes: s.declaredScopeCount()}
 		s.scopes = append(s.scopes, parent)
 	}
-	mergeIdentityTables(&s.scopes[len(s.scopes)-1], &closed)
+	s.mergeIdentityTables(&s.scopes[len(s.scopes)-1], &closed)
 }
 
-func mergeIdentityTables(dst, src *identityScope) {
+// mergeIdentityTables moves the tables of src into dst. Two rows with one key
+// become one, which returns an entry to the count.
+func (s *identityState) mergeIdentityTables(dst, src *identityScope) {
 	if len(src.tables) == 0 {
 		return
 	}
@@ -831,7 +860,9 @@ func mergeIdentityTables(dst, src *identityScope) {
 		if !parentIsLarger {
 			parent, child = child, parent
 		}
+		rows := len(parent) + len(child)
 		merged, conflict := mergeIdentityTable(parent, child, dst.depth)
+		s.entries -= rows - len(merged)
 		larger[id] = merged
 		dst.mayHaveConflicts = dst.mayHaveConflicts || conflict
 	}
