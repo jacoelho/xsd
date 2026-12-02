@@ -131,10 +131,20 @@ func schemaQNameResolver(n *schemaNode) value.QNameResolver {
 	}
 }
 
-func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) (attributeUseSetID, error) {
-	if id, ok, err := c.compileDirectAttributeGroupUse(ctx, parent, inherited, inheritedWildcard, mode); ok {
+// compileAttributeUses returns the attribute-use set of parent, which derives
+// from the set base by mode; base is noAttributeUseSet when parent inherits
+// nothing. A derivation that declares no attribute, attribute group or
+// attribute wildcard has the uses of base, and its wildcard too unless a
+// restriction drops it, so it takes the set base itself: it retains no copy
+// and is charged for none.
+func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNode, base attributeUseSetID, mode derivationKind) (attributeUseSetID, error) {
+	if id, ok, err := c.compileDirectAttributeGroupUse(ctx, parent, base, mode); ok {
 		return id, err
 	}
+	if c.inheritsAttributeUseSet(parent, base, mode) {
+		return base, nil
+	}
+	inherited, inheritedWildcard := c.rt.attributeUsesAndWildcardForCompilation(base)
 	compilation := newAttributeUseCompilation(ctx, c, inherited, inheritedWildcard, mode)
 	if err := compilation.addChildren(parent); err != nil {
 		return noAttributeUseSet, err
@@ -142,8 +152,24 @@ func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNo
 	return compilation.finish(parent)
 }
 
-func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) (attributeUseSetID, bool, error) {
-	if mode != derivationKindNone || len(inherited) != 0 || inheritedWildcard != NoWildcard {
+func (c *compiler) inheritsAttributeUseSet(parent *schemaNode, base attributeUseSetID, mode derivationKind) bool {
+	if base == noAttributeUseSet || (mode != derivationKindExtension && mode != derivationKindRestriction) {
+		return false
+	}
+	if mode == derivationKindRestriction && c.rt.AttributeUseSets[base].Wildcard != NoWildcard {
+		return false
+	}
+	for child := range parent.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemAttribute, vocab.XSDElemAttributeGroup, vocab.XSDElemAnyAttribute:
+			return false
+		}
+	}
+	return true
+}
+
+func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent *schemaNode, base attributeUseSetID, mode derivationKind) (attributeUseSetID, bool, error) {
+	if mode != derivationKindNone || base != noAttributeUseSet {
 		return noAttributeUseSet, false, nil
 	}
 	child, ok := soleAttributeGroupChild(parent)
@@ -653,7 +679,7 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	defer scope.leave(&err)
 	c.compilingAttrGrp[q] = true
 	defer delete(c.compilingAttrGrp, q)
-	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), nil, NoWildcard, derivationKindNone)
+	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), noAttributeUseSet, derivationKindNone)
 	if err != nil {
 		return noAttributeUseSet, err
 	}

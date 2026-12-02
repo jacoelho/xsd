@@ -351,7 +351,7 @@ func (c *compiler) compileDirectComplexType(ctx *schemaSetDocument, owner comple
 		return complexTypeMetadata{}, err
 	}
 	ct.ContentKind = content.variety
-	attrs, err := c.compileAttributeUses(ctx, n, nil, NoWildcard, derivationKindNone)
+	attrs, err := c.compileAttributeUses(ctx, n, noAttributeUseSet, derivationKindNone)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -433,8 +433,7 @@ func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner 
 		return complexTypeMetadata{}, err
 	}
 	ct.Content, ct.ContentKind = content.model, content.variety
-	baseUses, baseWildcard := c.rt.attributeUsesAndWildcardForCompilation(base.Attrs)
-	attrs, err := c.compileAttributeUses(ctx, child, baseUses, baseWildcard, derivationKindExtension)
+	attrs, err := c.compileAttributeUses(ctx, child, base.Attrs, derivationKindExtension)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -542,8 +541,7 @@ func (c *compiler) compileComplexContentRestriction(ctx *schemaSetDocument, owne
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	baseUses, baseWildcard := c.rt.attributeUsesAndWildcardForCompilation(base.Attrs)
-	attrs, err := c.compileAttributeUses(ctx, child, baseUses, baseWildcard, derivationKindRestriction)
+	attrs, err := c.compileAttributeUses(ctx, child, base.Attrs, derivationKindRestriction)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -579,8 +577,7 @@ func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexType
 	if err := c.admitNotationTypeUse(source.child, derivation.textType); err != nil {
 		return complexTypeMetadata{}, err
 	}
-	inheritedUses, inheritedWildcard := c.rt.attributeUsesAndWildcardForCompilation(ct.Attrs)
-	attrs, err := c.compileAttributeUses(ctx, source.child, inheritedUses, inheritedWildcard, derivation.kind)
+	attrs, err := c.compileAttributeUses(ctx, source.child, ct.Attrs, derivation.kind)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}

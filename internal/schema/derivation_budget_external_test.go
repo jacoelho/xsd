@@ -216,7 +216,7 @@ func TestRetainedAttributeUsesAreChargedToDependencyBudget(t *testing.T) {
 	extensions := `<xs:schema ` + xsNS + `><xs:complexType name="base">` + attributeList("a", 100) + `</xs:complexType>`
 	viaGroup := `<xs:schema ` + xsNS + `><xs:attributeGroup name="ag">` + attributeList("a", 100) + `</xs:attributeGroup>`
 	for i := range 100 {
-		extensions += fmt.Sprintf(`<xs:complexType name="d%d"><xs:complexContent><xs:extension base="base"/></xs:complexContent></xs:complexType>`, i)
+		extensions += fmt.Sprintf(`<xs:complexType name="d%d"><xs:complexContent><xs:extension base="base"><xs:attribute name="extra" type="xs:string"/></xs:extension></xs:complexContent></xs:complexType>`, i)
 		viaGroup += fmt.Sprintf(`<xs:complexType name="d%d"><xs:attributeGroup ref="ag"/><xs:attribute name="extra" type="xs:string"/></xs:complexType>`, i)
 	}
 	extensions += `<xs:element name="root" type="base"/></xs:schema>`

@@ -11,13 +11,14 @@ import (
 	"testing"
 )
 
-// attributeDerivationGrowthLimit lies above the measured growths of 0.95 for
-// extension and 1.02 for restriction.
+// attributeDerivationGrowthLimit lies above the measured growths of 0.90 for
+// extension and 1.01 for restriction.
 const attributeDerivationGrowthLimit = 1.4
 
 // attributeDerivationSchema returns a base type declaring the given number of
 // attributes and the given number of derived types, each extending it with
-// nothing or restricting it by redeclaring every attribute.
+// one attribute or restricting it by redeclaring every attribute, so each
+// holds an attribute-use set of its own.
 func attributeDerivationSchema(method string, derivations, attributes int) string {
 	var b strings.Builder
 	b.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">`)
@@ -27,7 +28,7 @@ func attributeDerivationSchema(method string, derivations, attributes int) strin
 	}
 	b.WriteString(`<xs:complexType name="B">` + uses.String() + `</xs:complexType>`)
 	for d := range derivations {
-		body := ""
+		body := `<xs:attribute name="x" type="xs:string"/>`
 		if method == "restriction" {
 			body = uses.String()
 		}
