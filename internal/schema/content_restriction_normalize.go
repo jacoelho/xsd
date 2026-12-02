@@ -75,7 +75,7 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	}
 	var members []contentParticle
 	var err error
-	v.rt.Substitutions.forEachEntryByName(p.Element, func(entry substitutionEntry) bool {
+	v.rt.Substitutions.forEachEntryByName(p.Element, func(entry rawSubstitutionEntry) bool {
 		err = n.appendActualMember(&members, entry)
 		return err == nil
 	})
@@ -94,7 +94,7 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	return n.substitutionChoice(p.Occurs, members)
 }
 
-func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, entry substitutionEntry) error {
+func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, entry rawSubstitutionEntry) error {
 	v := n.validator
 	if err := v.charge(); err != nil {
 		return err

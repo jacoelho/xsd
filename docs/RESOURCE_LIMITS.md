@@ -154,11 +154,12 @@ construction compiles is charged for the automaton's table alone. While a
 model compiles, the heap also holds that model's construction state, which
 `MaxContentModelAnalysisSteps` bounds as above, and its transient name indexes, so the peak is the retained tables
 plus one model's construction. The tables are built over published element
-IDs, so publication copies none of them. Name indexing also keeps, for the whole
-compilation, the member names of each substitution head an indexed edge
-names, at most the entries `MaxSubstitutionClosureEntries` caps. The dense
-dispatch indexes that publication adds to rows of at least 16 edges that own
-their index have their own fixed 4 MiB cap.
+IDs, so publication copies none of them. Name indexing keeps no copy of
+substitution members: each time an indexed edge names a substitution head, it
+reads the head's effective members from the substitution table, one
+`MaxContentModelAnalysisSteps` step for each, and none of its abstract or
+blocked members. The dense dispatch indexes that publication adds to rows of
+at least 16 edges that own their index have their own fixed 4 MiB cap.
 
 The peak heap measured for whole content models, below, includes keys, counter
 vectors, follow sets and scratch, and reaches about 4 bytes per step at most. In the

@@ -378,14 +378,14 @@ func (c *elementDeclarationConsistencyChecker) collectElementParticle(declaratio
 		return err
 	}
 	var err error
-	c.rt.Substitutions.forEachEntryByName(element, func(entry substitutionEntry) bool {
+	c.rt.Substitutions.forEachEntryByName(element, func(entry rawSubstitutionEntry) bool {
 		err = c.collectSubstitutionMember(declarations, entry)
 		return err == nil
 	})
 	return err
 }
 
-func (c *elementDeclarationConsistencyChecker) collectSubstitutionMember(declarations *elementDeclarationSet, entry substitutionEntry) error {
+func (c *elementDeclarationConsistencyChecker) collectSubstitutionMember(declarations *elementDeclarationSet, entry rawSubstitutionEntry) error {
 	// EDC includes the actual substitution group, but every raw member scan
 	// consumes work even when abstractness or blocking excludes that member.
 	if err := c.work(1); err != nil {

@@ -124,16 +124,9 @@ func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 	if got, ok := c.rt.Substitutions.MemberByName(head, memberName); !ok || got != member {
 		t.Fatalf("substitution lookup = %d/%v, want %d/true", got, ok, member)
 	}
-	var entries int
-	c.rt.Substitutions.ForEachEntry(head, func(name QName, got ElementID) bool {
-		entries++
-		if name != memberName || got != member {
-			t.Fatalf("substitution entry = %v/%d, want %v/%d", name, got, memberName, member)
-		}
-		return true
-	})
-	if entries != 1 {
-		t.Fatalf("substitution entries = %d, want 1", entries)
+	want := []substitutionEntry{{name: memberName, member: member}}
+	if got := c.rt.Substitutions.effectiveEntries(head); !slices.Equal(got, want) {
+		t.Fatalf("effective substitution entries = %v, want %v", got, want)
 	}
 }
 

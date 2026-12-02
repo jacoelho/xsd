@@ -669,12 +669,16 @@ func testSubstitutionTable(lookup map[ElementID]map[QName]ElementID, elementCoun
 	}
 	spans := make([]substitutionSpan, elementCount)
 	var entries []substitutionEntry
+	var start uint32
 	for head := range elementCount {
-		members := lookup[ElementID(head)]
-		spans[head] = substitutionSpan{start: len(entries), count: len(members)}
-		for name, member := range members {
-			entries = append(entries, substitutionEntry{name: name, member: member, effective: true})
+		span := substitutionSpan{start: start}
+		for name, member := range lookup[ElementID(head)] {
+			entries = append(entries, substitutionEntry{name: name, member: member})
+			span.effective++
 		}
+		span.count = span.effective
+		spans[head] = span
+		start += span.count
 	}
 	return newSubstitutionTable(spans, entries, compareQName)
 }

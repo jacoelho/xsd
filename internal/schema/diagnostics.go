@@ -365,7 +365,7 @@ func (p *contentExpectationProjection) namedElement(name QName) bool {
 // dropped alternatives and the rest of the head is not inspected.
 func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
 	valid := true
-	p.schema.program.Substitutions.forEachEntryByName(id, func(entry substitutionEntry) bool {
+	p.schema.program.Substitutions.forEachEntryByName(id, func(entry rawSubstitutionEntry) bool {
 		if !p.spend() {
 			return false
 		}

@@ -108,7 +108,7 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 	wantMembers := make(map[QName][]ExpandedName, len(build.GlobalElements))
 	for q, id := range build.GlobalElements {
 		wantGlobals[q] = buildName(id)
-		build.Substitutions.forEachEntryByName(id, func(entry substitutionEntry) bool {
+		build.Substitutions.forEachEntryByName(id, func(entry rawSubstitutionEntry) bool {
 			wantMembers[q] = append(wantMembers[q], buildName(entry.member))
 			return true
 		})
@@ -141,7 +141,7 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 			t.Errorf("published global %v names %v", wantGlobals[q], got)
 		}
 		var members []ExpandedName
-		schema.program.Substitutions.forEachEntryByName(id, func(entry substitutionEntry) bool {
+		schema.program.Substitutions.forEachEntryByName(id, func(entry rawSubstitutionEntry) bool {
 			members = append(members, publishedName(entry.member))
 			return true
 		})

@@ -258,9 +258,7 @@ func (n *runNames) holdsNoRepeat(row *compiledModelRowRead) bool {
 func (n *runNames) indexDataSize() int {
 	size := 1 + len(n.wildcards)
 	for _, count := range n.counts {
-		if count > 1 {
-			size += 1 + int(count)
-		}
+		size += 1 + int(count)
 	}
 	return size
 }
@@ -461,7 +459,7 @@ func (a *dfaRowIndexAnalysis) indexAllTerms(model *compiledModelRead) error {
 	return nil
 }
 
-// collectElementNames passes the name of element and of each of its
+// collectElementNames passes the name of element and of each of its effective
 // substitution members, with pos, to add, charging one unit of work for each,
 // and stops when add reports false.
 func (a *dfaRowIndexAnalysis) collectElementNames(published publishedElementID, pos uint32, add func(QName, uint32) bool) (bool, error) {
@@ -483,10 +481,7 @@ func (a *dfaRowIndexAnalysis) collectElementNames(published publishedElementID, 
 }
 
 func (a *dfaRowIndexAnalysis) collectSubstitutionNames(head ElementID, pos uint32, add func(QName, uint32) bool) (bool, error) {
-	for _, entry := range a.rt.Substitutions.entriesOf(head) {
-		if !entry.effective {
-			continue
-		}
+	for _, entry := range a.rt.Substitutions.effectiveEntries(head) {
 		if err := a.work(1); err != nil {
 			return false, err
 		}

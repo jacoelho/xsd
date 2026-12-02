@@ -482,7 +482,7 @@ type particleAcceptedNameCollector struct {
 	accepted *particleAcceptedNames
 }
 
-func (c *particleAcceptedNameCollector) collect(entry substitutionEntry) bool {
+func (c *particleAcceptedNameCollector) collect(entry rawSubstitutionEntry) bool {
 	c.err = c.analysis.work(1)
 	if c.err != nil {
 		return false

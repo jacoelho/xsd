@@ -34,24 +34,36 @@ var (
 // substitutionTable is the immutable substitution-group projection.
 // Compilation reads it over build element IDs, and publication copies it over
 // published element IDs (published). Its slices are intentionally private.
-// Each head's span of entries is in name-ID order for lookup; byName holds the
-// same span's entry positions in expanded-name order (namespace URI, then
-// local name), the order of every check that stops at its first failure and of
-// every diagnostic that lists members.
+// Each head's span of entries holds its effective members first and its
+// abstract and blocked members after them, each part in name-ID order, so a
+// lookup searches the effective part and no reader of it meets a member it
+// must skip. byName holds the same span's entry positions in expanded-name
+// order (namespace URI, then local name), the order of every check that stops
+// at its first failure and of every diagnostic that lists members.
 type substitutionTable struct {
 	spans   []substitutionSpan
 	entries []substitutionEntry
 	byName  []uint32
 }
 
+// substitutionSpan locates a head's entries: count entries from start, of
+// which the first effective are its effective members.
 type substitutionSpan struct {
-	start int
-	count int
+	start     uint32
+	effective uint32
+	count     uint32
 }
 
 type substitutionEntry struct {
-	name      QName
-	member    ElementID
+	name   QName
+	member ElementID
+}
+
+// rawSubstitutionEntry is one of a head's raw transitive entries with whether
+// it is effective, which the table holds as the entry's position in its span.
+type rawSubstitutionEntry struct {
+	substitutionEntry
+
 	effective bool
 }
 
@@ -83,43 +95,43 @@ func buildSubstitutionTable(
 	if err != nil {
 		return substitutionTable{}, err
 	}
-	counts := substitutionAncestorCounts(forest.affiliations)
-	spans, entries, next := allocateSubstitutionSpans(counts, forest.total)
-	populateSubstitutionEntries(entries, next, elements, forest.affiliations, edges)
+	spans := allocateSubstitutionSpans(forest.affiliations)
+	entries := populateSubstitutionEntries(spans, forest.total, elements, forest.affiliations, edges)
 	return newSubstitutionTable(spans, entries, func(a, b QName) int {
 		return compareQNameText(names, a, b)
 	}), nil
 }
 
-func substitutionAncestorCounts(affiliations []ElementID) []int {
-	counts := make([]int, len(affiliations))
+// allocateSubstitutionSpans returns each head's span with no member placed:
+// its count is the head's raw transitive members and its effective part is
+// empty. The closure limit bounds the counts' sum by maxUint32Index.
+func allocateSubstitutionSpans(affiliations []ElementID) []substitutionSpan {
+	spans := make([]substitutionSpan, len(affiliations))
 	for member := range affiliations {
 		for head := affiliations[member]; head != NoElement; head = affiliations[head] {
-			counts[head]++
+			spans[head].count++
 		}
 	}
-	return counts
-}
-
-func allocateSubstitutionSpans(counts []int, total int) ([]substitutionSpan, []substitutionEntry, []int) {
-	spans := make([]substitutionSpan, len(counts))
-	next := make([]int, len(counts))
-	start := 0
-	for head, count := range counts {
-		spans[head] = substitutionSpan{start: start, count: count}
-		next[head] = start
-		start += count
+	var start uint32
+	for head := range spans {
+		spans[head].start = start
+		start += spans[head].count
 	}
-	return spans, make([]substitutionEntry, total), next
+	return spans
 }
 
+// populateSubstitutionEntries fills total entries, each span's effective
+// members from its start and the others from its end, and records each
+// span's effective count.
 func populateSubstitutionEntries(
-	entries []substitutionEntry,
-	next []int,
+	spans []substitutionSpan,
+	total int,
 	elements []elementDecl,
 	affiliations []ElementID,
 	edges []substitutionEdge,
-) {
+) []substitutionEntry {
+	entries := make([]substitutionEntry, total)
+	excluded := make([]uint32, len(spans))
 	for member := range elements {
 		memberID := ElementID(member)
 		memberDecl := elements[member]
@@ -127,23 +139,28 @@ func populateSubstitutionEntries(
 		for current, head := memberID, affiliations[member]; head != NoElement; current, head = head, affiliations[head] {
 			methods |= edges[current].methods
 			blocks |= edges[current].blocks
-			pos := next[head]
-			entries[pos] = substitutionEntry{
-				name:      memberDecl.Name,
-				member:    memberID,
-				effective: substitutionEffective(elements[head], memberDecl, methods, blocks),
+			span := &spans[head]
+			var pos uint32
+			if substitutionEffective(elements[head], memberDecl, methods, blocks) {
+				pos = span.start + span.effective
+				span.effective++
+			} else {
+				excluded[head]++
+				pos = span.start + span.count - excluded[head]
 			}
-			next[head]++
+			entries[pos] = substitutionEntry{name: memberDecl.Name, member: memberID}
 		}
 	}
+	return entries
 }
 
 // newSubstitutionTable is the only constructor of a non-empty table. It takes
-// ownership of entries, sorts each span of them by name ID, and records their
-// order under compareNames, the expanded-name order, in byName. Sorting is
-// bounded by MaxSubstitutionClosureEntries, which buildSubstitutionTable checks
-// before any entry exists; it is not charged to derivation work, which is
-// bounded by direct edges.
+// ownership of entries, whose spans hold their effective members first, sorts
+// each part of each span by name ID, and records the span's order under
+// compareNames, the expanded-name order, in byName. Sorting is bounded by
+// MaxSubstitutionClosureEntries, which buildSubstitutionTable checks before
+// any entry exists; it is not charged to derivation work, which is bounded by
+// direct edges.
 func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry, compareNames func(a, b QName) int) substitutionTable {
 	ranked, rank := rankSubstitutionMembers(entries, compareNames)
 	position := make([]uint32, len(rank))
@@ -153,7 +170,8 @@ func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry,
 	}
 	for _, span := range spans {
 		spanEntries := entries[span.start : span.start+span.count]
-		slices.SortFunc(spanEntries, compareSubstitutionEntry)
+		slices.SortFunc(spanEntries[:span.effective], compareSubstitutionEntry)
+		slices.SortFunc(spanEntries[span.effective:], compareSubstitutionEntry)
 		spanByName := byName[span.start : span.start+span.count]
 		for i, entry := range spanEntries {
 			position[entry.member] = spanByName[i]
@@ -197,7 +215,8 @@ func rankSubstitutionMembers(entries []substitutionEntry, compareNames func(a, b
 // published returns the table over published element IDs, with its own
 // spans and entries and sharing byName with t. Every head and member is a
 // global declaration, which is reached, so each has a published ID unless the
-// build is corrupt. The numbering is monotone, so each span keeps its order.
+// build is corrupt. The numbering is monotone, so each part of a span keeps
+// its order.
 func (t substitutionTable) published(elements publishedElements) (substitutionTable, error) {
 	entries := make([]substitutionEntry, len(t.entries))
 	for i, entry := range t.entries {
@@ -229,49 +248,47 @@ func (t substitutionTable) published(elements publishedElements) (substitutionTa
 // forEachEntryByName iterates head's raw transitive entries in expanded-name
 // order until fn returns false. Abstract and blocked members are yielded with
 // effective false, so a compilation check charges for them and skips them.
-func (t substitutionTable) forEachEntryByName(head ElementID, fn func(substitutionEntry) bool) {
+func (t substitutionTable) forEachEntryByName(head ElementID, fn func(rawSubstitutionEntry) bool) {
 	span, ok := t.span(head)
-	if !ok || span.count == 0 {
+	if !ok {
 		return
 	}
+	effectiveEnd := span.start + span.effective
 	for _, position := range t.byName[span.start : span.start+span.count] {
-		if !fn(t.entries[position]) {
+		if !fn(rawSubstitutionEntry{substitutionEntry: t.entries[position], effective: position < effectiveEnd}) {
 			return
 		}
 	}
 }
 
-// ForEachEntry iterates effective name/member entries for head until fn returns
-// false.
-func (t substitutionTable) ForEachEntry(head ElementID, fn func(QName, ElementID) bool) {
-	for _, entry := range t.entriesOf(head) {
-		if entry.effective && !fn(entry.name, entry.member) {
-			return
-		}
-	}
-}
-
-// entriesOf returns head's raw transitive entries in member order, abstract
-// and blocked members included with effective false.
-func (t substitutionTable) entriesOf(head ElementID) []substitutionEntry {
+// effectiveEntries returns head's effective entries in name-ID order.
+func (t substitutionTable) effectiveEntries(head ElementID) []substitutionEntry {
 	span, ok := t.span(head)
 	if !ok {
 		return nil
 	}
-	return t.entries[span.start : span.start+span.count]
+	return t.effectivePart(span)
+}
+
+// effectivePart returns the effective entries of a span that span returned.
+// The slice's capacity ends with them, so an append cannot write another
+// entry.
+func (t substitutionTable) effectivePart(span substitutionSpan) []substitutionEntry {
+	end := span.start + span.effective
+	return t.entries[span.start:end:end]
 }
 
 // MemberByName returns the effective substitution member registered under head.
 func (t substitutionTable) MemberByName(head ElementID, name QName) (ElementID, bool) {
 	span, ok := t.span(head)
-	if !ok || span.count == 0 {
+	if !ok || span.effective == 0 {
 		return NoElement, false
 	}
-	entries := t.entries[span.start : span.start+span.count]
+	entries := t.effectivePart(span)
 	position, found := slices.BinarySearchFunc(entries, name, func(entry substitutionEntry, target QName) int {
 		return compareQName(entry.name, target)
 	})
-	if !found || !entries[position].effective {
+	if !found {
 		return NoElement, false
 	}
 	return entries[position].member, true
@@ -288,7 +305,7 @@ func (t substitutionTable) span(head ElementID) (substitutionSpan, bool) {
 		return substitutionSpan{}, false
 	}
 	span := t.spans[head]
-	if span.start < 0 || span.count < 0 || span.start > len(t.entries) || span.count > len(t.entries)-span.start {
+	if span.effective > span.count || uint64(span.start)+uint64(span.count) > uint64(len(t.entries)) {
 		return substitutionSpan{}, false
 	}
 	return span, true
@@ -326,9 +343,8 @@ func (t substitutionTable) spanNameOrderIsPermutation(span substitutionSpan, see
 	positions := t.byName[span.start : span.start+span.count]
 	permutation := true
 	marked := 0
-	for _, value := range positions {
-		position := int(value)
-		if position < span.start || position >= span.start+span.count || seen[position] {
+	for _, position := range positions {
+		if position < span.start || position-span.start >= span.count || seen[position] {
 			permutation = false
 			break
 		}

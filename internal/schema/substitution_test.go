@@ -34,7 +34,7 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 		t.Fatalf("BuildSubstitutionTable() error = %v", err)
 	}
 	var raw []ElementID
-	table.forEachEntryByName(0, func(entry substitutionEntry) bool {
+	table.forEachEntryByName(0, func(entry rawSubstitutionEntry) bool {
 		raw = append(raw, entry.member)
 		return true
 	})
@@ -46,10 +46,9 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 		t.Fatalf("raw members = %v, want expanded-name order %v", raw, wantRaw)
 	}
 	var effective []ElementID
-	table.ForEachEntry(0, func(_ QName, member ElementID) bool {
-		effective = append(effective, member)
-		return true
-	})
+	for _, entry := range table.effectiveEntries(0) {
+		effective = append(effective, entry.member)
+	}
 	if !slices.Equal(effective, []ElementID{2}) {
 		t.Fatalf("effective members under original head = %v, want [2]", effective)
 	}
@@ -120,13 +119,91 @@ func TestSubstitutionMembersOfEveryHeadIterateInExpandedNameOrderWhateverTheName
 		3: {5},
 	} {
 		var got []ElementID
-		table.forEachEntryByName(head, func(entry substitutionEntry) bool {
+		table.forEachEntryByName(head, func(entry rawSubstitutionEntry) bool {
 			got = append(got, entry.member)
 			return true
 		})
 		if !slices.Equal(got, want) {
 			t.Fatalf("forEachEntryByName(%d) = %v, want %v", head, got, want)
 		}
+	}
+}
+
+func TestSubstitutionTableHandsOutOnlyEffectiveMembersWhereverExcludedMembersSort(t *testing.T) {
+	t.Parallel()
+
+	interned := []ExpandedName{
+		{Namespace: "urn:a", Local: "head"},
+		{Namespace: "urn:a", Local: "f"},
+		{Namespace: "urn:a", Local: "e"},
+		{Namespace: "urn:a", Local: "d"},
+		{Namespace: "urn:a", Local: "c"},
+		{Namespace: "urn:a", Local: "b"},
+		{Namespace: "urn:a", Local: "a"},
+	}
+	abstract := []bool{false, true, false, false, true, false, true}
+	names, err := newNameTable(16, []string{EmptyNamespaceURI, "urn:a"}, interned)
+	if err != nil {
+		t.Fatalf("newNameTable() error = %v", err)
+	}
+	elements := make([]elementDecl, len(interned))
+	for i, name := range interned {
+		q, ok := names.LookupQName(name.Namespace, name.Local)
+		if !ok {
+			t.Fatalf("missing QName for %v", name)
+		}
+		elements[i] = elementDecl{Name: q, Type: complexRef(0), SubstitutionGroupAffiliation: 0, Abstract: abstract[i]}
+	}
+	elements[0].SubstitutionGroupAffiliation = NoElement
+	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
+	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 16, unboundedTypeDerivationWork)
+	if err != nil {
+		t.Fatalf("buildSubstitutionTable() error = %v", err)
+	}
+
+	wantEffective := []ElementID{2, 3, 5}
+	slices.SortFunc(wantEffective, func(a, b ElementID) int {
+		return compareQName(elements[a].Name, elements[b].Name)
+	})
+	var effective []ElementID
+	for _, entry := range table.effectiveEntries(0) {
+		effective = append(effective, entry.member)
+	}
+	if !slices.Equal(effective, wantEffective) {
+		t.Fatalf("effectiveEntries(head) = %v, want the concrete members in name-ID order %v", effective, wantEffective)
+	}
+	for id := ElementID(1); int(id) < len(elements); id++ {
+		got, ok := table.MemberByName(0, elements[id].Name)
+		if want := !abstract[id]; ok != want || (ok && got != id) {
+			t.Errorf("MemberByName(head, %s) = %d, %v; want found %v", interned[id].Local, got, ok, want)
+		}
+	}
+
+	type yielded struct {
+		member    ElementID
+		effective bool
+	}
+	var byName []yielded
+	table.forEachEntryByName(0, func(entry rawSubstitutionEntry) bool {
+		byName = append(byName, yielded{entry.member, entry.effective})
+		return true
+	})
+	wantByName := []yielded{{6, false}, {5, true}, {4, false}, {3, true}, {2, true}, {1, false}}
+	if !slices.Equal(byName, wantByName) {
+		t.Fatalf("forEachEntryByName(head) = %v, want every member in expanded-name order %v", byName, wantByName)
+	}
+
+	_ = append(table.effectiveEntries(0), substitutionEntry{member: 99})
+	if got, ok := table.MemberByName(0, elements[2].Name); !ok || got != 2 {
+		t.Fatalf("MemberByName(head, e) = %d, %v after an append to the effective entries; want 2, true", got, ok)
+	}
+	var after []yielded
+	table.forEachEntryByName(0, func(entry rawSubstitutionEntry) bool {
+		after = append(after, yielded{entry.member, entry.effective})
+		return true
+	})
+	if !slices.Equal(after, wantByName) {
+		t.Fatalf("forEachEntryByName(head) = %v after an append to the effective entries, want %v", after, wantByName)
 	}
 }
 
@@ -202,7 +279,7 @@ func TestBuildSubstitutionTableBoundsDerivationWorkByDirectEdges(t *testing.T) {
 		t.Fatalf("last member = %d,%v; want199,true", member, ok)
 	}
 	var rawCount int
-	table.forEachEntryByName(0, func(substitutionEntry) bool { rawCount++; return true })
+	table.forEachEntryByName(0, func(rawSubstitutionEntry) bool { rawCount++; return true })
 	if rawCount != 199 {
 		t.Fatalf("first head has%d members,want199", rawCount)
 	}
@@ -332,8 +409,8 @@ func TestPublishedSubstitutionTableNamesPublishedMembersAndLeavesTheBuildTable(t
 	t.Parallel()
 
 	table := newSubstitutionTable(
-		[]substitutionSpan{{}, {start: 0, count: 1}, {start: 1}},
-		[]substitutionEntry{{name: QName{local: 1}, member: 2, effective: true}},
+		[]substitutionSpan{{}, {start: 0, effective: 1, count: 1}, {start: 1}},
+		[]substitutionEntry{{name: QName{local: 1}, member: 2}},
 		compareQName,
 	)
 	build := schemaBuild{
@@ -350,7 +427,7 @@ func TestPublishedSubstitutionTableNamesPublishedMembersAndLeavesTheBuildTable(t
 		t.Fatalf("newSchemaProgram() error = %v", err)
 	}
 	var members []ElementID
-	reads.Substitutions.forEachEntryByName(0, func(entry substitutionEntry) bool {
+	reads.Substitutions.forEachEntryByName(0, func(entry rawSubstitutionEntry) bool {
 		members = append(members, entry.member)
 		return true
 	})
@@ -371,20 +448,15 @@ func TestSubstitutionTableSkipsValidatedEmptySpan(t *testing.T) {
 		compareQName,
 	)
 	called := false
-	table.forEachEntryByName(0, func(substitutionEntry) bool {
+	table.forEachEntryByName(0, func(rawSubstitutionEntry) bool {
 		called = true
 		return true
 	})
 	if called {
 		t.Fatal("forEachEntryByName() called callback for an empty span")
 	}
-	called = false
-	table.ForEachEntry(0, func(QName, ElementID) bool {
-		called = true
-		return true
-	})
-	if called {
-		t.Fatal("ForEachEntry() called callback for an empty span")
+	if got := table.effectiveEntries(0); len(got) != 0 {
+		t.Fatalf("effectiveEntries() = %v for an empty span, want none", got)
 	}
 	if got, ok := table.MemberByName(0, QName{local: 1}); ok || got != NoElement {
 		t.Fatalf("MemberByName() = %d, %v for empty span, want %d, false", got, ok, NoElement)
@@ -497,22 +569,33 @@ func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, ef
 	}
 	spans := make([]substitutionSpan, count)
 	var all []substitutionEntry
+	var start uint32
 	for head := range count {
-		entries := make(map[ElementID]substitutionEntry)
+		excluded := make(map[ElementID]substitutionEntry)
 		for _, id := range raw[ElementID(head)] {
 			var name QName
 			if validElementID(id, len(names)) {
 				name = names[id].Name
 			}
-			entries[id] = substitutionEntry{name: name, member: id}
+			excluded[id] = substitutionEntry{name: name, member: id}
 		}
+		members := make(map[ElementID]substitutionEntry)
 		for name, id := range effective[ElementID(head)] {
-			entries[id] = substitutionEntry{name: name, member: id, effective: true}
+			delete(excluded, id)
+			members[id] = substitutionEntry{name: name, member: id}
 		}
-		spans[head] = substitutionSpan{start: len(all), count: len(entries)}
-		for _, entry := range entries {
+		span := substitutionSpan{start: start}
+		for _, entry := range members {
 			all = append(all, entry)
+			span.effective++
 		}
+		span.count = span.effective
+		for _, entry := range excluded {
+			all = append(all, entry)
+			span.count++
+		}
+		spans[head] = span
+		start += span.count
 	}
 	return newSubstitutionTable(spans, all, compareQName)
 }

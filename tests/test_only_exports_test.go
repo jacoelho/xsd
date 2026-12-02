@@ -54,7 +54,12 @@ var testPackageConsumers = map[string]string{
 //
 // A method of an exported type is consumed when production code of another
 // package names it, or when it satisfies an interface that code outside its
-// package declares and production code uses its receiver as. Production code
+// package declares and production code uses its receiver as. An exported
+// method of an unexported type or interface is checked too, because the
+// unused lint counts an exported method of a used type as used whoever calls
+// it. No other package can name its receiver, so production code of its own
+// package consumes it by naming it, and a method only tests name fails; the
+// interface rules below apply to it as to any other method. Production code
 // of any package uses a type as an interface when it converts a value of the
 // type to the interface: as a call argument, an assigned or declared value, a
 // result, an element of a composite literal, a sent value, or by a conversion.
@@ -95,13 +100,14 @@ var testPackageConsumers = map[string]string{
 // increment, a range clause and a conversion to its struct only store to it,
 // so a field that another package sets and nothing reads fails.
 //
-// Methods of unexported types are not checked, nor are the fields of a struct
-// type written inside another type. A type that is used as an interface only
-// as a type argument, a map key, a range variable or a comparison operand, an
-// interface asserted by a standard-library package the module does not import
-// directly or by reflection, and an asserted interface whose signatures hold
-// function types with different parameter names, are not recognised, which
-// can only report a method, never hide one. A struct that reaches an encoder through
+// The fields of a struct type written inside another type are not checked. A
+// type that is used as an interface only as a type argument, a map key, a
+// range variable or a comparison operand, an interface asserted by a
+// standard-library package the module does not import directly or by
+// reflection, an interface that only the method's own package asserts, and an
+// asserted interface whose signatures hold function types with different
+// parameter names, are not recognised, which can only report a method, never
+// hide one. A struct that reaches an encoder through
 // an interface-typed variable, field or result, a type parameter or a
 // function of another package, a struct assigned to an unnamed struct type
 // without a conversion, and a read by a map keyed on the struct or by
@@ -341,6 +347,34 @@ var _ = area(Square{})
 type Source interface{ Next() int }
 
 func Drain(s Source) int { return s.Next() }
+
+func (hidden) OwnUsed() int { return 8 }
+
+var _ = hidden{}.OwnUsed()
+
+type failure struct{}
+
+func (failure) Error() string { return "" }
+
+func fail() error { return failure{} }
+
+type sizer interface{ Width() int }
+
+type cell struct{}
+
+func (cell) Width() int { return 0 }
+
+func width(s sizer) int { return s.Width() }
+
+var _ = width(cell{})
+
+type idler interface{ Rest() }
+
+type napper struct{}
+
+func (napper) Rest() {}
+
+var _ idler = napper{}
 `
 	const test = `package p
 
@@ -489,7 +523,11 @@ var _ = c.OtherTestOnly() + c.Row{}.OtherTestRead
 		"p.go:117:6: m/internal/p.Via is exported but used only inside its package",
 		"p.go:123:16: m/internal/p.Wrapped.Detail is exported but used only inside its package",
 		"p.go:40:22: m/internal/p.chained.Deep is exported but has no use",
+		"p.go:32:15: m/internal/p.hidden.Method is exported but used only by tests in m/internal/p",
+		"p.go:189:23: m/internal/p.idler.Rest is exported but has no use",
+		"p.go:38:15: m/internal/p.leaked.Chain is exported but has no use",
 		"p.go:34:27: m/internal/p.leaked.OwnOnly is exported but used only inside its package",
+		"p.go:193:15: m/internal/p.napper.Rest is exported but has no use",
 		"allowlist entry m/internal/p.Gone matches no export outside the consumed surface; remove it",
 	}
 	if !slices.Equal(got, want) {
@@ -700,7 +738,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 			continue
 		}
 		if key, ok := checkedExportKey(obj); ok {
-			u.use(key, obj.Pkg().Path(), false, site)
+			u.use(key, obj.Pkg().Path(), methodOfUnexportedType(obj), site)
 		}
 	}
 	var calls []siteCall
@@ -1592,26 +1630,21 @@ func packageTypeKey(obj *types.TypeName) (string, bool) {
 }
 
 // checkedExportKey identifies an exported package-level identifier, or an
-// exported method of an exported type, declared in an internal package.
+// exported method of a type, declared in an internal package.
 func checkedExportKey(obj types.Object) (string, bool) {
 	if obj == nil || obj.Pkg() == nil || !obj.Exported() || !internalPackage(obj.Pkg().Path()) {
 		return "", false
 	}
 	pkg := obj.Pkg().Path()
 	if f, ok := obj.(*types.Func); ok {
-		recv := f.Signature().Recv()
-		if recv == nil {
+		if f.Signature().Recv() == nil {
 			return pkg + "." + f.Name(), true
 		}
-		t := recv.Type()
-		if p, ok := t.(*types.Pointer); ok {
-			t = p.Elem()
-		}
-		named, ok := types.Unalias(t).(*types.Named)
-		if !ok || !named.Obj().Exported() {
+		recv, named := receiverType(f)
+		if !named {
 			return "", false
 		}
-		return pkg + "." + named.Obj().Name() + "." + f.Name(), true
+		return pkg + "." + recv.Name() + "." + f.Name(), true
 	}
 	if obj.Parent() != obj.Pkg().Scope() {
 		return "", false
@@ -1621,6 +1654,35 @@ func checkedExportKey(obj types.Object) (string, bool) {
 		return pkg + "." + obj.Name(), true
 	}
 	return "", false
+}
+
+// receiverType returns the declared type that the receiver of method f
+// names, or false for a function or a receiver that names none.
+func receiverType(f *types.Func) (*types.TypeName, bool) {
+	recv := f.Signature().Recv()
+	if recv == nil {
+		return nil, false
+	}
+	t := recv.Type()
+	if p, pointer := t.(*types.Pointer); pointer {
+		t = p.Elem()
+	}
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok {
+		return nil, false
+	}
+	return named.Obj(), true
+}
+
+// methodOfUnexportedType reports whether obj is a method whose receiver is an
+// unexported type, which only its own package can name.
+func methodOfUnexportedType(obj types.Object) bool {
+	f, ok := obj.(*types.Func)
+	if !ok {
+		return false
+	}
+	recv, named := receiverType(f)
+	return named && !recv.Exported()
 }
 
 // moduleGoPackageDirs returns every directory of the module holding a Go

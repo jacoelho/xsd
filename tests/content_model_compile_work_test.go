@@ -272,6 +272,30 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.9,
 	},
 	{
+		name: "blocked substitution members under indexed rows",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen + `<xs:element name="h" type="xs:string" block="substitution"/>`)
+			for i := range 16 * size {
+				fmt.Fprintf(&b, `<xs:element name="m%d" type="xs:string" substitutionGroup="t:h"/>`, i)
+			}
+			b.WriteString(`<xs:group name="G"><xs:choice><xs:element ref="t:h"/>`)
+			for i := range 7 {
+				fmt.Fprintf(&b, `<xs:element name="a%d"/>`, i)
+			}
+			b.WriteString(`</xs:choice></xs:group>`)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence>`, c)
+				b.WriteString(strings.Repeat(`<xs:group ref="t:G"/>`, size))
+				b.WriteString(`</xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 32, large: 512,
+		// Measured growth 1.01, and 2.54 when name indexing reads every member of the head, uncharged, at each indexed row; a head has sixteen members per reference so that reading them outweighs the charged work of a reference.
+		growthLimit: 1.5,
+	},
+	{
 		name: "repeated sequence group",
 		schema: func(components, size int) string {
 			var b strings.Builder
