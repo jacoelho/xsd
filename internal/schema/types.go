@@ -76,23 +76,23 @@ const (
 	DerivationExtension DerivationMask = 1 << iota
 	// DerivationRestriction blocks or records derivation by restriction.
 	DerivationRestriction
-	// derivationSubstitution blocks element substitution.
-	derivationSubstitution
-	// derivationList blocks derivation by list.
-	derivationList
-	// derivationUnion blocks derivation by union.
-	derivationUnion
+	// DerivationSubstitution blocks element substitution.
+	DerivationSubstitution
+	// DerivationList blocks derivation by list.
+	DerivationList
+	// DerivationUnion blocks derivation by union.
+	DerivationUnion
 )
 
 const (
 	// derivationComplexMask is the derivation set allowed for complex-type block/final.
 	derivationComplexMask = DerivationExtension | DerivationRestriction
 	// derivationBlockDefaultMask is the derivation set allowed for schema blockDefault.
-	derivationBlockDefaultMask = DerivationExtension | DerivationRestriction | derivationSubstitution
+	derivationBlockDefaultMask = DerivationExtension | DerivationRestriction | DerivationSubstitution
 	// derivationFinalDefaultMask is the derivation set allowed for schema finalDefault.
-	derivationFinalDefaultMask = DerivationExtension | DerivationRestriction | derivationList | derivationUnion
+	derivationFinalDefaultMask = DerivationExtension | DerivationRestriction | DerivationList | DerivationUnion
 	// derivationSimpleFinalMask is the derivation set allowed for simple-type final.
-	derivationSimpleFinalMask = DerivationRestriction | derivationList | derivationUnion
+	derivationSimpleFinalMask = DerivationRestriction | DerivationList | DerivationUnion
 )
 
 // validElementBlockMask reports whether mask is valid for an element block.

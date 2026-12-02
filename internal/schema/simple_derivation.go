@@ -32,9 +32,9 @@ func simpleTypeFinalMessage(derivation DerivationMask) string {
 	switch derivation {
 	case DerivationRestriction:
 		return "base simple type final blocks restriction"
-	case derivationList:
+	case DerivationList:
 		return "item simple type final blocks list"
-	case derivationUnion:
+	case DerivationUnion:
 		return "member simple type final blocks union"
 	default:
 		return "simple type final blocks derivation"

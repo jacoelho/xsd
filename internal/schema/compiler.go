@@ -771,7 +771,7 @@ func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName
 }
 
 func (c *compiler) admitListItemType(n *schemaNode, item SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), derivationList); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), DerivationList); err != nil {
 		return withSchemaCompileLocation(n, err)
 	}
 	reachesList, err := c.simpleListItemReachesList(item)
@@ -872,7 +872,7 @@ func (c *simpleUnionCompilation) addAnonymous(node *schemaNode) error {
 }
 
 func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), derivationUnion); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), DerivationUnion); err != nil {
 		return withSchemaCompileLocation(node, err)
 	}
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {

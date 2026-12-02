@@ -170,8 +170,6 @@ const (
 	DeclarationScopeGlobal    = declarationScopeGlobal
 	DeclarationScopeInvalid   = declarationScopeInvalid
 	DeclarationScopeNonGlobal = declarationScopeNonGlobal
-	DerivationList            = derivationList
-	DerivationSubstitution    = derivationSubstitution
 	ModelChoice               = modelChoice
 	ModelSequence             = modelSequence
 	NoAttributeUseSet         = noAttributeUseSet

@@ -607,7 +607,7 @@ func substitutionEffective(head, member elementDecl, mask, typeBlocks Derivation
 	if member.Abstract {
 		return false
 	}
-	if head.Block&derivationSubstitution != 0 {
+	if head.Block&DerivationSubstitution != 0 {
 		return false
 	}
 	return mask&head.Block == 0 && mask&typeBlocks == 0

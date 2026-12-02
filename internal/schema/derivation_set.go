@@ -69,11 +69,11 @@ func compileDerivationToken(token string) (DerivationMask, bool) {
 	case vocab.XSDElemRestriction:
 		return DerivationRestriction, true
 	case "substitution":
-		return derivationSubstitution, true
+		return DerivationSubstitution, true
 	case vocab.XSDElemList:
-		return derivationList, true
+		return DerivationList, true
 	case vocab.XSDElemUnion:
-		return derivationUnion, true
+		return DerivationUnion, true
 	default:
 		return 0, false
 	}
