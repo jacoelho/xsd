@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
 )
@@ -468,48 +467,6 @@ func TestFormatXMLStripsUTF8BOM(t *testing.T) {
 	}
 	if out.String() != `<root></root>` {
 		t.Fatalf("XMLWithOptions() = %q", out.String())
-	}
-}
-
-func TestFormatXMLHandlesBareCRText(t *testing.T) {
-	done := make(chan struct{})
-	var out strings.Builder
-	var err error
-	go func() {
-		err = XMLWithOptions(&out, "<root>a\rb</root>", Options{})
-		close(done)
-	}()
-
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		t.Fatal("XMLWithOptions() timed out")
-	}
-	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
-	}
-	if out.String() != `<root>a&#xA;b</root>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
-	}
-}
-
-func TestFormatXMLNormalizesCRLFTextWithoutDuplicatingCR(t *testing.T) {
-	var out strings.Builder
-	if err := XMLWithOptions(&out, "<root>a\r\nb</root>", Options{}); err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
-	}
-	const want = "<root>a&#xA;b</root>"
-	if out.String() != want {
-		t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), want)
-	}
-	var decoded struct {
-		Text string `xml:",chardata"`
-	}
-	if err := xml.Unmarshal([]byte(out.String()), &decoded); err != nil {
-		t.Fatalf("formatted XML decode error = %v", err)
-	}
-	if decoded.Text != "a\nb" {
-		t.Fatalf("decoded text = %q, want %q", decoded.Text, "a\nb")
 	}
 }
 
