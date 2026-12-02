@@ -119,6 +119,26 @@ func TestComponentDependencyDepthCountsChainsAcrossComponentKinds(t *testing.T) 
 				})
 			},
 		},
+		{
+			name: "complex type restriction, base complex type, model groups of the base",
+			schema: func(components int) string {
+				return schemaOf(func(b *strings.Builder) {
+					writeModelGroupChain(b, "B", components-2)
+					writeModelGroupChain(b, "D", 1)
+					writeRestrictionOfGroupContent(b)
+				})
+			},
+		},
+		{
+			name: "complex type restriction, model groups of the restriction",
+			schema: func(components int) string {
+				return schemaOf(func(b *strings.Builder) {
+					writeModelGroupChain(b, "B", 1)
+					writeModelGroupChain(b, "D", components-1)
+					writeRestrictionOfGroupContent(b)
+				})
+			},
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -247,6 +267,27 @@ func writeSimpleChain(b *strings.Builder, count int) string {
 	}
 	b.WriteString(dependencyChainComponents("restriction", count, referrerNamesSortFirst))
 	return "N0000"
+}
+
+// writeModelGroupChain declares count model groups named prefix0000 onwards,
+// each a sequence holding a reference to the next and the last an empty
+// sequence.
+func writeModelGroupChain(b *strings.Builder, prefix string, count int) {
+	for link := range count {
+		if link+1 == count {
+			fmt.Fprintf(b, `<xs:group name="%s%04d"><xs:sequence/></xs:group>`, prefix, link)
+			continue
+		}
+		fmt.Fprintf(b, `<xs:group name="%s%04d"><xs:sequence><xs:group ref="%s%04d"/></xs:sequence></xs:group>`, prefix, link, prefix, link+1)
+	}
+}
+
+// writeRestrictionOfGroupContent declares a complex type whose content is the
+// model group B0000 and a restriction of it whose content is the model group
+// D0000, so restriction checking reads both groups to their last link.
+func writeRestrictionOfGroupContent(b *strings.Builder) {
+	b.WriteString(`<xs:complexType name="Base"><xs:group ref="B0000"/></xs:complexType>`)
+	b.WriteString(`<xs:complexType name="Derived"><xs:complexContent><xs:restriction base="Base"><xs:group ref="D0000"/></xs:restriction></xs:complexContent></xs:complexType>`)
 }
 
 // writeGroupsSharingElement declares an element whose type heads a chain of
