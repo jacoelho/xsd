@@ -174,8 +174,8 @@ func TestLoadInventoryRejectsUndeclaredKeys(t *testing.T) {
 }
 
 func TestCaseMeasured(t *testing.T) {
-	override := func(original Expectation) map[string]Provenance {
-		return map[string]Provenance{SourceW3C: {Expected: original, Reason: "r"}}
+	override := func(original Expectation) map[Source]Provenance {
+		return map[Source]Provenance{SourceW3C: {Expected: original, Reason: "r"}}
 	}
 	for _, tt := range []struct {
 		name string
@@ -189,8 +189,8 @@ func TestCaseMeasured(t *testing.T) {
 			{TestName: "a", Expected: ExpectedValid},
 			{TestName: "b", Expected: ExpectedInvalid, Oracle: override(ExpectedValid)},
 		}}, want: true},
-		{name: "W3C case with a project correction only", c: Case{ExpectedSource: SourceW3C, Schema: &Schema{Expected: ExpectedInvalid, Oracle: map[string]Provenance{SourceProject: {Expected: ExpectedValid, Reason: "r"}}}}, want: false},
-		{name: "Xerces-J case with a W3C-keyed override", c: Case{ExpectedSource: sourceXercesJ, Schema: &Schema{Expected: ExpectedInvalid, Oracle: override(ExpectedValid)}}, want: false},
+		{name: "W3C case with a project correction only", c: Case{ExpectedSource: SourceW3C, Schema: &Schema{Expected: ExpectedInvalid, Oracle: map[Source]Provenance{SourceProject: {Expected: ExpectedValid, Reason: "r"}}}}, want: false},
+		{name: "Xerces-J case with a W3C-keyed override", c: Case{ExpectedSource: SourceXercesJ, Schema: &Schema{Expected: ExpectedInvalid, Oracle: override(ExpectedValid)}}, want: false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.c.Measured(); got != tt.want {

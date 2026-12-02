@@ -163,7 +163,7 @@ func TestBuildModeTakesNoMeasurementArgument(t *testing.T) {
 func TestSelectCasesAcceptsOnlyMeasuredCases(t *testing.T) {
 	inv := corpus.Inventory{Cases: []corpus.Case{
 		{ID: "project/a", ExpectedSource: corpus.SourceProject},
-		{ID: "w3c/s/t.xml/overridden", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Oracle: map[string]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "r"}}}},
+		{ID: "w3c/s/t.xml/overridden", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Oracle: map[corpus.Source]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "r"}}}},
 		{ID: "w3c/s/t.xml/upstream", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedValid}},
 	}}
 

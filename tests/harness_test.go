@@ -3,7 +3,6 @@ package tests_test
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,8 +20,8 @@ func TestHarness(t *testing.T) {
 	m := loadInventory(t, dir)
 	unsupported := readUnsupportedAllowlist(t, filepath.Join(dir, "unsupported.txt"))
 	var run harnessRunCoverage
-	for _, source := range manifestSources(m) {
-		t.Run(source, func(t *testing.T) {
+	for _, source := range corpus.Sources() {
+		t.Run(string(source), func(t *testing.T) {
 			for _, tc := range m.Cases {
 				if tc.ExpectedSource != source {
 					continue
@@ -51,7 +50,7 @@ func TestUpstreamPhasesDeclareNoInconclusiveErrorCode(t *testing.T) {
 // oracle.w3c correction, which makes the case measured and records its reason.
 func upstreamInconclusivePins(m corpus.Inventory) []string {
 	var pins []string
-	pinned := func(id, phase, code string, oracle map[string]corpus.Provenance) {
+	pinned := func(id, phase, code string, oracle map[corpus.Source]corpus.Provenance) {
 		if _, corrected := oracle[corpus.SourceW3C]; !corrected && inconclusive(xsderrors.Code(code)) {
 			pins = append(pins, fmt.Sprintf("case %s phase %s declares errorCode %s, which is inconclusive, and keeps its W3C expectation", id, phase, code))
 		}
@@ -115,21 +114,6 @@ func loadInventory(t *testing.T, dir string) corpus.Inventory {
 		t.Fatalf("LoadInventory() error = %v", err)
 	}
 	return inv
-}
-
-func manifestSources(m corpus.Inventory) []string {
-	seen := make(map[string]bool)
-	for _, tc := range m.Cases {
-		seen[tc.ExpectedSource] = true
-	}
-	sources := make([]string, 0, len(seen))
-	for _, source := range []string{"project", "xerces-j", "w3c"} {
-		if seen[source] {
-			sources = append(sources, source)
-			delete(seen, source)
-		}
-	}
-	return append(sources, slices.Sorted(maps.Keys(seen))...)
 }
 
 func runCase(t *testing.T, dir string, unsupported unsupportedAllowlist, tc corpus.Case, run *harnessRunCoverage) {
@@ -335,16 +319,16 @@ const (
 
 type unsupportedKey struct {
 	kind     string
-	source   string
+	source   corpus.Source
 	caseID   string
 	instance string
 }
 
 func (k unsupportedKey) String() string {
 	if k.kind == unsupportedInstance {
-		return strings.Join([]string{k.kind, k.source, k.caseID, k.instance}, "\t")
+		return strings.Join([]string{k.kind, string(k.source), k.caseID, k.instance}, "\t")
 	}
-	return strings.Join([]string{k.kind, k.source, k.caseID}, "\t")
+	return strings.Join([]string{k.kind, string(k.source), k.caseID}, "\t")
 }
 
 type unsupportedEntry struct {
@@ -403,7 +387,7 @@ func parseUnsupportedLine(fields []string) (unsupportedKey, string, error) {
 		if fields[1] == "" || fields[2] == "" || fields[3] == "" {
 			return unsupportedKey{}, "", errors.New("schema entry has empty field")
 		}
-		return unsupportedKey{kind: unsupportedSchema, source: fields[1], caseID: fields[2]}, fields[3], nil
+		return unsupportedKey{kind: unsupportedSchema, source: corpus.Source(fields[1]), caseID: fields[2]}, fields[3], nil
 	case unsupportedInstance:
 		if len(fields) != 5 {
 			return unsupportedKey{}, "", fmt.Errorf("instance entry has %d fields, want 5", len(fields))
@@ -411,7 +395,7 @@ func parseUnsupportedLine(fields []string) (unsupportedKey, string, error) {
 		if fields[1] == "" || fields[2] == "" || fields[3] == "" || fields[4] == "" {
 			return unsupportedKey{}, "", errors.New("instance entry has empty field")
 		}
-		return unsupportedKey{kind: unsupportedInstance, source: fields[1], caseID: fields[2], instance: fields[3]}, fields[4], nil
+		return unsupportedKey{kind: unsupportedInstance, source: corpus.Source(fields[1]), caseID: fields[2], instance: fields[3]}, fields[4], nil
 	default:
 		return unsupportedKey{}, "", fmt.Errorf("unknown kind %q", fields[0])
 	}

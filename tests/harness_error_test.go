@@ -126,7 +126,7 @@ func TestExpectedFailureAcceptsAnInconclusiveCodeOnlyAsItsDeclaredErrorCode(t *t
 }
 
 func TestUpstreamInconclusivePinsNameEveryUncorrectedW3CPhase(t *testing.T) {
-	correction := map[string]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "resource limit"}}
+	correction := map[corpus.Source]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "resource limit"}}
 	m := corpus.Inventory{Cases: []corpus.Case{
 		{ID: "w3c/s/pinned", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeSchemaLimit)}},
 		{ID: "w3c/s/corrected", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, ErrorCode: string(xsderrors.CodeSchemaLimit), Oracle: correction}},

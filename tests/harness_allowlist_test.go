@@ -21,10 +21,10 @@ func TestParseUnsupportedAllowlistAcceptsSchemaAndInstance(t *testing.T) {
 	if len(unsupported) != 2 {
 		t.Fatalf("len(unsupported) = %d, want 2", len(unsupported))
 	}
-	if err := unsupported.use(unsupportedKey{kind: unsupportedInstance, source: "w3c", caseID: "case-a", instance: "case-a.v"}, "unsupported.dtd"); err != nil {
+	if err := unsupported.use(unsupportedKey{kind: unsupportedInstance, source: corpus.SourceW3C, caseID: "case-a", instance: "case-a.v"}, "unsupported.dtd"); err != nil {
 		t.Fatalf("use() error = %v", err)
 	}
-	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, source: "w3c", caseID: "case-b"}, "unsupported.xsd_1_1"); err != nil {
+	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, source: corpus.SourceW3C, caseID: "case-b"}, "unsupported.xsd_1_1"); err != nil {
 		t.Fatalf("use() error = %v", err)
 	}
 }
@@ -70,14 +70,14 @@ func TestParseUnsupportedAllowlistRejectsBadLines(t *testing.T) {
 }
 
 func TestUnsupportedAllowlistUseRequiresKnownCode(t *testing.T) {
-	key := unsupportedKey{kind: unsupportedSchema, source: "w3c", caseID: "case"}
+	key := unsupportedKey{kind: unsupportedSchema, source: corpus.SourceW3C, caseID: "case"}
 	unsupported := unsupportedAllowlist{
 		key: {code: "unsupported.dtd"},
 	}
 	if err := unsupported.use(key, "unsupported.xsd_1_1"); err == nil {
 		t.Fatal("use() accepted wrong code")
 	}
-	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, source: "w3c", caseID: "other"}, "unsupported.dtd"); err == nil {
+	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, source: corpus.SourceW3C, caseID: "other"}, "unsupported.dtd"); err == nil {
 		t.Fatal("use() accepted unlisted key")
 	}
 	if err := unsupported.use(key, "unsupported.dtd"); err != nil {
@@ -119,7 +119,7 @@ func TestInvalidSchemaInstancesAreAccountedAsBlocked(t *testing.T) {
 	writeHarnessTestFile(t, filepath.Join(dir, "schema.xsd"), `<xs:schema`)
 	tc := corpus.Case{
 		ID:             "invalid-schema",
-		ExpectedSource: "project",
+		ExpectedSource: corpus.SourceProject,
 		Schema: &corpus.Schema{
 			Expected:  corpus.ExpectedInvalid,
 			Documents: []corpus.Document{{File: "schema.xsd"}},
