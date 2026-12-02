@@ -946,8 +946,11 @@ Cross-module contracts:
   validate owns all matching state, scopes, and tables, and enables identity
   evaluation only when some reachable element declaration owns a constraint.
   `IdentityPathProgramRead.BaseDepths` is the one reading of the depth rule
-  of selector and field paths: validate matches a path against the element
-  path once for a node and receives the base depths it matches from.
+  of selector and field paths: validate hands it a path and the element path
+  and receives the base depths the path matches from. A selector branch, and
+  a field path that field dispatch follows, is matched once for a node; the
+  join by selection matches a field path once for each pending selection of
+  its constraint, within the bound the next bullet gives.
 - No node pays for every pending selection. Field dispatch
   (`appendFieldMatches`) joins the field paths a node's name selects, the
   candidates of a name test, with the pending selections inside the
