@@ -73,6 +73,9 @@ func TestSchemaLocationHintsRejectMalformedHints(t *testing.T) {
 			err := checkHintForTest(t, tc.local, tc.value)
 			expectXSDCode(t, err, xsderrors.CodeValidationAttribute)
 			expectXSDMessage(t, err, tc.message)
+			if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic.Cause() != nil {
+				t.Fatalf("hint diagnostic has cause %v, want none", diagnostic.Cause())
+			}
 		})
 	}
 }
@@ -87,11 +90,12 @@ func TestSchemaLocationHintIsReportedExactlyWhenTheAttributeHasNoIdentityKey(t *
 		for _, value := range values {
 			hintErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).checkSchemaLocationHint(value)
 			identity, identityErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).identityKey(value)
-			if (hintErr == nil) != identity.present || (hintErr == nil) != (identityErr == nil) {
-				t.Errorf("%s=%q: hint error = %v, identity present = %t, identity error = %v", local, value, hintErr, identity.present, identityErr)
+			want := xsiKeyPresent
+			if hintErr != nil {
+				want = xsiKeyInvalid
 			}
-			if hintErr != nil && hintErr.Error() != identityErr.Error() {
-				t.Errorf("%s=%q: hint error = %v, identity error = %v", local, value, hintErr, identityErr)
+			if identityErr != nil || identity.state != want {
+				t.Errorf("%s=%q: hint error = %v, identity key state = %d, identity error = %v; want state %d and no identity error", local, value, hintErr, identity.state, identityErr, want)
 			}
 		}
 	}

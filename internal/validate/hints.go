@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -24,6 +25,9 @@ func (e *xsiEvaluation) checkSchemaLocationHint(lexical string) error {
 	if !declared {
 		return xsderrors.InternalInvariant("XSI schema-location hint is not declared", nil)
 	}
-	_, err = e.value(typ, lexical, 0)
-	return err
+	v, err := e.value(typ, lexical, 0)
+	if err != nil || !v.invalid {
+		return err
+	}
+	return validation(e.ctx, xsderrors.CodeValidationAttribute, invalidURIMessage("xsi:"+e.name.Local, lex.TrimXMLWhitespaceString(v.invalidItem)))
 }

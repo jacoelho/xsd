@@ -39,8 +39,6 @@ const (
 	msgUnclosedElement                = "unclosed element"
 	msgSimpleValueLimit               = "simple value validation limit exceeded"
 	msgInvalidSimpleContent           = "invalid simple content"
-	msgInvalidXSINil                  = "invalid xsi:nil value"
-	msgInvalidXSIType                 = "invalid xsi:type"
 	msgContentExpectationMetadata     = "content expectation metadata is invalid"
 	optionMaxInstanceBytes            = "MaxInstanceBytes"
 	optionMaxInstanceTokenBytes       = "MaxInstanceTokenBytes"

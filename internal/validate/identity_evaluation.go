@@ -732,20 +732,16 @@ func (e *identityEvaluation) captureXSIAttribute(target identityValueTarget, eva
 	defer e.releaseTarget()
 	identity, err := evaluation.identityKey(lexical)
 	if err != nil {
-		if invalidateErr := e.invalidateFields(e.matches); invalidateErr != nil {
-			return invalidateErr
-		}
-		if !xsderrors.IsConclusiveValidation(err) {
-			return err
-		}
-		// Start assessment owns XSI validity diagnostics; this conversion only
-		// derives the identity-field key.
-		return nil
+		return err
 	}
-	if !identity.present {
-		return nil
+	switch identity.state {
+	case xsiKeyPresent:
+		return e.captureFields(evaluation.ctx, e.rt, e.matches, identityFieldValue{value: identity.key, textBytes: identity.textBytes, state: identityFieldPresent})
+	case xsiKeyInvalid:
+		return e.invalidateFields(e.matches)
+	case xsiKeyUndeclared:
 	}
-	return e.captureFields(evaluation.ctx, e.rt, e.matches, identityFieldValue{value: identity.key, textBytes: identity.textBytes, state: identityFieldPresent})
+	return nil
 }
 
 func (e *identityEvaluation) validateTarget(target identityValueTarget) error {
