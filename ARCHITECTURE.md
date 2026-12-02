@@ -1090,9 +1090,10 @@ instance validation, and formatting share one `Reader` contract:
   and `source.Input` for an in-memory schema source
   (`TestBytesInputStatesItsUnreadLength`). A file or opener schema source
   states a negative length.
-- `CharacterDataKind` preserves lexical origin (literal text, references,
-  CDATA). Format uses it to keep CDATA whitespace; compile and validate treat
-  all kinds as character data.
+- A character-data token keeps its lexical origin (literal text, references,
+  CDATA) inside `internal/xmlstream`, which publishes one fact of it:
+  `Token.IsCDATA`. Format uses it to keep CDATA whitespace; compile and
+  validate treat every origin as character data.
 - Attribute values are read only through `Reader.AttrValue`, which returns an
   owned string while the attribute's token is current. A value skipped by
   `Config.SkipOrdinaryAttrValues` fails as misuse (`IsMisuse`) instead of

@@ -115,8 +115,8 @@ func TestParserCoalescesLFRunAndPreservesFollowingToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text.Kind != KindCharData || text.TextKind != CharacterDataText || string(text.Data) != "a\n\nb" {
-		t.Fatalf("text token = kind %v origin %v data %q, want text/text %q", text.Kind, text.TextKind, text.Data, "a\n\nb")
+	if text.Kind != KindCharData || text.textKind != characterDataText || string(text.Data) != "a\n\nb" {
+		t.Fatalf("text token = kind %v origin %v data %q, want text/text %q", text.Kind, text.textKind, text.Data, "a\n\nb")
 	}
 	end, err := parser.next()
 	if err != nil {
@@ -141,8 +141,8 @@ func TestParserASCIITextPreservesOriginAndSpan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text.Kind != KindCharData || text.TextKind != CharacterDataText || string(text.Data) != "text" {
-		t.Fatalf("text token = kind %v origin %v data %q, want text/text %q", text.Kind, text.TextKind, text.Data, "text")
+	if text.Kind != KindCharData || text.textKind != characterDataText || string(text.Data) != "text" {
+		t.Fatalf("text token = kind %v origin %v data %q, want text/text %q", text.Kind, text.textKind, text.Data, "text")
 	}
 	if text.StartOffset != 3 || text.EndOffset != 7 {
 		t.Fatalf("text span = [%d,%d], want [3,7]", text.StartOffset, text.EndOffset)

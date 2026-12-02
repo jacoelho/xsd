@@ -266,7 +266,7 @@ func newParserBenchmarkOracle(tokens, payload int, hash uint64) parserBenchmarkO
 func (d *parserBenchmarkDigest) addToken(token Token, reader *Reader, attributeMode parserBenchmarkAttributeMode) {
 	d.tokens++
 	d.addUint64(uint64(token.Kind))
-	d.addBool(token.TextKind == CharacterDataCDATA)
+	d.addBool(token.textKind == characterDataCDATA)
 	d.addName(token.Start.name)
 	d.addUint64(uint64(len(token.Start.Attr)))
 	for i := range token.Start.Attr {

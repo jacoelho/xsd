@@ -185,7 +185,7 @@ func writeSourceAttributeValue(w io.Writer, value string) error {
 //nolint:gocognit // One scan decodes each reference and escapes the text between them.
 func writeSourceText(w io.Writer, input string, event formatEvent) error {
 	raw := input[event.start:event.end]
-	if event.textKind == xmlstream.CharacterDataCDATA {
+	if event.cdata {
 		return writeNormalizedSource(w, raw)
 	}
 	start := 0

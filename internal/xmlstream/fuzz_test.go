@@ -144,7 +144,7 @@ type recordedToken struct {
 	contentLine int
 	contentCol  int
 	kind        TokenKind
-	textKind    CharacterDataKind
+	textKind    characterDataKind
 }
 
 var errRecordedTokenLimit = errors.New("recorded token limit exceeded")
@@ -242,7 +242,7 @@ func recordToken(reader *Reader, tok *Token) recordedToken {
 		line:        tok.Line,
 		column:      tok.Column,
 		kind:        tok.Kind,
-		textKind:    tok.TextKind,
+		textKind:    tok.textKind,
 	}
 	record.contentLine, record.contentCol = reader.ContentPos()
 	switch tok.Kind {

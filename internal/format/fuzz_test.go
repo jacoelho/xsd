@@ -188,7 +188,7 @@ func readDocument(input string) ([]documentItem, error) {
 				continue
 			}
 			item.text = string(tok.Data)
-			item.cdata = tok.TextKind == xmlstream.CharacterDataCDATA
+			item.cdata = tok.IsCDATA()
 			item.layout = !item.cdata && !open[len(open)-1].preserved &&
 				strings.Trim(item.text, xmlWhitespace) == "" && strings.ContainsAny(item.text, "\r\n")
 		case xmlstream.KindComment:

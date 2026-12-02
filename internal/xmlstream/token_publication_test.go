@@ -26,7 +26,7 @@ type publicationSnapshot struct {
 	Line        int
 	Column      int
 	Kind        TokenKind
-	TextKind    CharacterDataKind
+	TextKind    characterDataKind
 }
 
 func snapshotPublicationToken(token *Token) publicationSnapshot {
@@ -35,7 +35,7 @@ func snapshotPublicationToken(token *Token) publicationSnapshot {
 		AttrsNil: token.Start.Attr == nil, DataNil: token.Data == nil,
 		Data:        string(token.Data),
 		StartOffset: token.StartOffset, EndOffset: token.EndOffset,
-		Line: token.Line, Column: token.Column, Kind: token.Kind, TextKind: token.TextKind,
+		Line: token.Line, Column: token.Column, Kind: token.Kind, TextKind: token.textKind,
 	}
 	for _, attr := range token.Start.Attr {
 		result.Attrs = append(result.Attrs, publicationAttribute{Name: attr.Name, Value: attr.value})
@@ -54,7 +54,7 @@ func assertPublicationTokenZero(t *testing.T, token *Token) {
 	t.Helper()
 	if token.Start.name != (xml.Name{}) || token.Start.Attr != nil || token.end.name != (xml.Name{}) ||
 		token.Data != nil || token.StartOffset != 0 || token.EndOffset != 0 ||
-		token.Line != 0 || token.Column != 0 || token.Kind != KindStart || token.TextKind != CharacterDataInvalid {
+		token.Line != 0 || token.Column != 0 || token.Kind != KindStart || token.textKind != characterDataInvalid {
 		t.Fatalf("invalidated token is not zero: %+v", token)
 	}
 }
@@ -70,8 +70,8 @@ func assertPublicationInactive(t *testing.T, token *Token) {
 	if token.Kind != KindCharData && token.Data != nil {
 		t.Fatalf("inactive data payload: %q", token.Data)
 	}
-	if token.Kind != KindCharData && token.TextKind != CharacterDataInvalid {
-		t.Fatalf("inactive text origin: %v", token.TextKind)
+	if token.Kind != KindCharData && token.textKind != characterDataInvalid {
+		t.Fatalf("inactive text origin: %v", token.textKind)
 	}
 }
 
@@ -85,19 +85,19 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 		start int
 		end   int
 		kind  TokenKind
-		text  CharacterDataKind
+		text  characterDataKind
 	}
 	want := []event{
 		{kind: KindPI, start: 0, end: 9},
 		{kind: KindStart, name: xml.Name{Space: "p", Local: "r"}, attrs: []publicationAttribute{{Name: xml.Name{Space: "xmlns", Local: "p"}, Value: "urn:p"}, {Name: xml.Name{Local: "a"}, Value: "v"}}, start: 9, end: 36},
 		{kind: KindStart, name: xml.Name{Space: "p", Local: "c"}, attrs: []publicationAttribute{{Name: xml.Name{Local: "b"}, Value: "w"}}, start: 36, end: 48},
 		{kind: KindEnd, name: xml.Name{Space: "p", Local: "c"}, start: 36, end: 48},
-		{kind: KindCharData, data: "text", text: CharacterDataText, start: 48, end: 52},
+		{kind: KindCharData, data: "text", text: characterDataText, start: 48, end: 52},
 		{kind: KindPI, start: 52, end: 67},
 		{kind: KindPI, start: 67, end: 76},
 		{kind: KindComment, start: 76, end: 87},
-		{kind: KindCharData, data: "cdata", text: CharacterDataCDATA, start: 87, end: 104},
-		{kind: KindCharData, data: "ref&", text: CharacterDataReference, start: 104, end: 112},
+		{kind: KindCharData, data: "cdata", text: characterDataCDATA, start: 87, end: 104},
+		{kind: KindCharData, data: "ref&", text: characterDataReference, start: 104, end: 112},
 		{kind: KindStart, name: xml.Name{Local: "empty"}, start: 112, end: 120},
 		{kind: KindEnd, name: xml.Name{Local: "empty"}, start: 112, end: 120},
 		{kind: KindEnd, name: xml.Name{Space: "p", Local: "r"}, start: 120, end: 126},
@@ -125,8 +125,11 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 				}
 				held = token
 				assertPublicationInactive(t, token)
-				if token.Kind != expected.kind || string(token.Data) != expected.data || token.TextKind != expected.text || token.StartOffset != expected.start || token.EndOffset != expected.end {
+				if token.Kind != expected.kind || string(token.Data) != expected.data || token.textKind != expected.text || token.StartOffset != expected.start || token.EndOffset != expected.end {
 					t.Fatalf("event %d = %+v, want %+v", index, token, expected)
+				}
+				if got, want := token.IsCDATA(), expected.data == "cdata"; got != want {
+					t.Fatalf("event %d IsCDATA() = %t, want %t", index, got, want)
 				}
 				switch expected.kind {
 				case KindStart:

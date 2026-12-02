@@ -37,19 +37,19 @@ const (
 	maxByteStringCacheLen     = 256
 )
 
-// CharacterDataKind preserves the lexical origin needed to distinguish legal
+// characterDataKind preserves the lexical origin needed to distinguish legal
 // document whitespace from decoded references and CDATA sections.
-type CharacterDataKind uint8
+type characterDataKind uint8
 
 const (
-	// CharacterDataInvalid is not a character-data source.
-	CharacterDataInvalid CharacterDataKind = iota
-	// CharacterDataText contains only literal XML character data.
-	CharacterDataText
-	// CharacterDataReference contains at least one decoded entity or character reference.
-	CharacterDataReference
-	// CharacterDataCDATA comes from a CDATA section.
-	CharacterDataCDATA
+	// characterDataInvalid is not a character-data source.
+	characterDataInvalid characterDataKind = iota
+	// characterDataText contains only literal XML character data.
+	characterDataText
+	// characterDataReference contains at least one decoded entity or character reference.
+	characterDataReference
+	// characterDataCDATA comes from a CDATA section.
+	characterDataCDATA
 )
 
 // Token is one borrowed parser token. Consumers must treat the token and its
@@ -72,7 +72,12 @@ type Token struct {
 	Line     int
 	Column   int
 	Kind     TokenKind
-	TextKind CharacterDataKind
+	textKind characterDataKind
+}
+
+// IsCDATA reports whether t is character data from a CDATA section.
+func (t *Token) IsCDATA() bool {
+	return t.textKind == characterDataCDATA
 }
 
 // begin retires only the previous active payload. t must be zero or a produced
@@ -86,7 +91,7 @@ func (t *Token) begin(kind TokenKind, line, column int) {
 		t.end = endElement{}
 	case KindCharData:
 		t.Data = nil
-		t.TextKind = CharacterDataInvalid
+		t.textKind = characterDataInvalid
 	case KindPI, KindComment:
 	}
 	t.StartOffset = 0
@@ -396,7 +401,7 @@ func IsEOF(err error) bool { return err == io.EOF } //nolint:errorlint // identi
 func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 	p.textBuf = p.textBuf[:0]
 	cdataEnd := 0
-	kind := CharacterDataText
+	kind := characterDataText
 	borrowFirst := isBorrowedASCIITextByte(first)
 	switch first {
 	case '&':
@@ -404,7 +409,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 		if err := p.readCharDataReference(kind, line, col); err != nil {
 			return err
 		}
-		kind = CharacterDataReference
+		kind = characterDataReference
 	case '\r':
 		borrowFirst = false
 		if err := p.consumeLineFeed(); err != nil {
@@ -433,7 +438,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 				}
 			}
 			dst.begin(KindCharData, line, col)
-			dst.TextKind = kind
+			dst.textKind = kind
 			dst.Data = p.textBuf
 			return nil
 		}
@@ -477,7 +482,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 		}
 		if b == '<' {
 			dst.begin(KindCharData, line, col)
-			dst.TextKind = kind
+			dst.textKind = kind
 			dst.Data = p.textBuf
 			return nil
 		}
@@ -499,7 +504,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 			if err = p.readCharDataReference(kind, line, col); err != nil {
 				return err
 			}
-			kind = CharacterDataReference
+			kind = characterDataReference
 			cdataEnd = 0
 			continue
 		}
@@ -541,7 +546,7 @@ func (p *parser) borrowCharData(dst *Token, chunk []byte, n, line, col int) (boo
 	data := p.br.buf[start : start+length]
 	p.br.consumeBuffered(n)
 	dst.begin(KindCharData, line, col)
-	dst.TextKind = CharacterDataText
+	dst.textKind = characterDataText
 	dst.Data = data
 	return true, nil
 }
@@ -752,7 +757,7 @@ func (p *parser) readCDATAChunk(dst *Token, line, col int) error {
 func (p *parser) cdataToken(dst *Token, line, col, startOffset, endOffset int) {
 	dst.begin(KindCharData, line, col)
 	dst.Data = p.textBuf
-	dst.TextKind = CharacterDataCDATA
+	dst.textKind = characterDataCDATA
 	dst.StartOffset = startOffset
 	dst.EndOffset = endOffset
 }

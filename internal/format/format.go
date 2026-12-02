@@ -181,10 +181,10 @@ type formatAnalysis struct {
 }
 
 type formatEvent struct {
-	start    int
-	end      int
-	kind     xmlstream.TokenKind
-	textKind xmlstream.CharacterDataKind
+	start int
+	end   int
+	kind  xmlstream.TokenKind
+	cdata bool
 	// layout marks character data that only lays out its block parent.
 	layout bool
 	// inline is meaningful on start events only, and is final only after the
@@ -285,11 +285,11 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 		return errors.New("unknown XML token")
 	}
 	a.tape = append(a.tape, formatEvent{
-		start:    tok.StartOffset,
-		end:      tok.EndOffset,
-		kind:     tok.Kind,
-		textKind: tok.TextKind,
-		layout:   layout,
+		start:  tok.StartOffset,
+		end:    tok.EndOffset,
+		kind:   tok.Kind,
+		cdata:  tok.IsCDATA(),
+		layout: layout,
 	})
 	return nil
 }
@@ -460,7 +460,7 @@ func (f *xmlFormatter) prepareItem() error {
 }
 
 func tokenIsInlineContent(tok *xmlstream.Token) bool {
-	return tok.TextKind == xmlstream.CharacterDataCDATA || !lex.IsXMLWhitespaceBytes(tok.Data) || !hasXMLLineBreak(tok.Data)
+	return tok.IsCDATA() || !lex.IsXMLWhitespaceBytes(tok.Data) || !hasXMLLineBreak(tok.Data)
 }
 
 func (a *formatAnalysis) readerError(err error) error {

@@ -104,7 +104,7 @@ func TestCDATAChunkTokenLimit(t *testing.T) {
 func cdataTokens(tokens []recordedToken) []recordedToken {
 	var cdata []recordedToken
 	for _, tok := range tokens {
-		if tok.kind == KindCharData && tok.textKind == CharacterDataCDATA {
+		if tok.kind == KindCharData && tok.textKind == characterDataCDATA {
 			cdata = append(cdata, tok)
 		}
 	}

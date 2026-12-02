@@ -468,7 +468,7 @@ func TestTextRunIsOneTokenAtAnyBufferBoundary(t *testing.T) {
 func textTokenLengths(tokens []recordedToken) []int {
 	var lengths []int
 	for _, tok := range tokens {
-		if tok.kind == KindCharData && tok.textKind == CharacterDataText {
+		if tok.kind == KindCharData && tok.textKind == characterDataText {
 			lengths = append(lengths, len(tok.data))
 		}
 	}
