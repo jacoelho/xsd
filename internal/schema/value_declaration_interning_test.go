@@ -34,7 +34,7 @@ func internedDeclarationBytes(c *compiler, doc *schemaDocument) int {
 	total := 0
 	for _, symbol := range c.literalNames.symbols[doc] {
 		if symbol != 0 {
-			total += len(c.rt.Names.Namespace(namespaceID(symbol - 1)))
+			total += len(c.rt.Names.Namespace(namespaceOfSymbol(symbol)))
 		}
 	}
 	return total

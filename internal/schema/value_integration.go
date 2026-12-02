@@ -199,7 +199,7 @@ func (l *literalNames) notation(name value.ExpandedName) bool {
 	}
 	namespace := emptyNamespaceID
 	if name.Namespace != "" {
-		namespace = namespaceID(name.NamespaceID - 1)
+		namespace = namespaceOfSymbol(name.NamespaceID)
 	}
 	return l.build.notationDeclared(QName{namespace: namespace, local: local})
 }
@@ -240,7 +240,7 @@ func (rt *Schema) LookupValueName(name value.ExpandedName) (QName, bool) {
 	case uint64(id) > uint64(len(names.namespaces)):
 		return QName{}, false
 	default:
-		return QName{namespace: namespaceID(id - 1), local: local}, true
+		return QName{namespace: namespaceOfSymbol(id), local: local}, true
 	}
 }
 

@@ -325,6 +325,10 @@ func (rt *Schema) NamespaceSymbol(uri string) uint32 {
 
 func namespaceSymbol(id namespaceID) uint32 { return uint32(id) + 1 }
 
+// namespaceOfSymbol returns the namespace that symbol, a result of
+// namespaceSymbol, stands for.
+func namespaceOfSymbol(symbol uint32) namespaceID { return namespaceID(symbol - 1) }
+
 // LocalSymbol returns the symbol of a local name for ResolveSymbols.
 func (rt *Schema) LocalSymbol(local string) uint32 {
 	id, ok := rt.program.Names.localIndex[local]
@@ -347,7 +351,7 @@ func (rt *Schema) ResolveSymbols(namespace, local uint32, ns, name string) Runti
 	return RuntimeName{
 		ns:    ns,
 		local: name,
-		name:  QName{namespace: namespaceID(namespace - 1), local: localNameID(local - 1)},
+		name:  QName{namespace: namespaceOfSymbol(namespace), local: localNameID(local - 1)},
 		known: true,
 	}
 }
