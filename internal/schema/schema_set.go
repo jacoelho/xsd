@@ -26,6 +26,99 @@ type loadedSchemaGraph struct {
 	limits         Limits
 }
 
+// sourceNamespace identifies the namespace name that a document of the
+// schema set declares as its targetNamespace: one more than the position, in
+// plan order, of the first document that declares the name. Equal names have
+// one value and no namespace has zero, so planning compares values and reads
+// no name.
+type sourceNamespace uint32
+
+// undeclaredSourceNamespace is the namespace of an import whose name no
+// document of the set declares.
+const undeclaredSourceNamespace = ^sourceNamespace(0)
+
+// sourceNamespaceName returns the name namespace stands for among documents.
+func sourceNamespaceName(documents []schemaSetDocument, namespace sourceNamespace) string {
+	if namespace == 0 {
+		return ""
+	}
+	return documents[namespace-1].doc.defaults.TargetNamespace
+}
+
+// declaredTargetLinearLimit is the number of distinct target namespaces
+// declaredTargets finds by comparing names, before it indexes them.
+const declaredTargetLinearLimit = 8
+
+// declaredTargets finds the sourceNamespace of a name among the target
+// namespaces that documents declare. It holds the first few in place, so a
+// schema set of few namespaces allocates nothing to number them.
+type declaredTargets struct {
+	index     map[string]sourceNamespace
+	documents []schemaSetDocument
+	first     [declaredTargetLinearLimit]sourceNamespace
+	count     int
+}
+
+// find returns the sourceNamespace of name. It reads name once: against each
+// of the first few declared names, or to hash it.
+func (t *declaredTargets) find(name string) sourceNamespace {
+	if name == "" {
+		return 0
+	}
+	if t.index != nil {
+		if namespace, ok := t.index[name]; ok {
+			return namespace
+		}
+		return undeclaredSourceNamespace
+	}
+	for _, namespace := range t.first[:t.count] {
+		if sourceNamespaceName(t.documents, namespace) == name {
+			return namespace
+		}
+	}
+	return undeclaredSourceNamespace
+}
+
+// declare returns the sourceNamespace of the targetNamespace of the document
+// at position, which is the first to declare it unless an earlier one did.
+func (t *declaredTargets) declare(position int) sourceNamespace {
+	name := t.documents[position].doc.defaults.TargetNamespace
+	if namespace := t.find(name); namespace != undeclaredSourceNamespace {
+		return namespace
+	}
+	//nolint:gosec // MaxSchemaSources bounds the documents of a set far below 2^32.
+	namespace := sourceNamespace(position + 1)
+	if t.index == nil && t.count == len(t.first) {
+		t.index = make(map[string]sourceNamespace, 2*len(t.first))
+		for _, known := range t.first {
+			t.index[sourceNamespaceName(t.documents, known)] = known
+		}
+	}
+	if t.index != nil {
+		t.index[name] = namespace
+		return namespace
+	}
+	t.first[t.count] = namespace
+	t.count++
+	return namespace
+}
+
+// numberSourceNamespaces sets the sourceNamespace of the targetNamespace of
+// each document and of the namespace of each of its references. documents
+// are in plan order.
+func numberSourceNamespaces(documents []schemaSetDocument) {
+	targets := declaredTargets{documents: documents}
+	for i := range documents {
+		documents[i].declared = targets.declare(i)
+	}
+	for i := range documents {
+		references := documents[i].doc.references
+		for j := range references {
+			references[j].namespaceNumber = targets.find(references[j].namespace)
+		}
+	}
+}
+
 // locateSetWide locates a failure that belongs to no single document at the
 // first explicit root in plan order, which is by document name.
 func locateSetWide(documents []schemaSetDocument, err error) error {
@@ -39,11 +132,18 @@ func locateSetWide(documents []schemaSetDocument, err error) error {
 
 type schemaSetDocument struct {
 	doc               *schemaDocument
-	viewKey           string
 	imports           map[string]bool
 	effectiveTargetNS string
-	adoptedTarget     bool
-	explicitRoot      bool
+	// view numbers the views of a plan from one (applyTargetContexts), so a
+	// node of a document that several namespaces include is told apart in
+	// each without its namespace name (nodeKey).
+	view int
+	// declared and target number the targetNamespace of doc and
+	// effectiveTargetNS.
+	declared      sourceNamespace
+	target        sourceNamespace
+	adoptedTarget bool
+	explicitRoot  bool
 }
 
 // schemaSetLoader closes the source graph. byKey holds one parsed document and
@@ -135,14 +235,16 @@ const (
 )
 
 type schemaReference struct {
-	node         *schemaNode
-	target       string
-	namespace    string
-	localBase    uriref.Reference
-	location     uriref.Reference
-	kind         schemaReferenceKind
-	hasLocation  bool
-	hasLocalBase bool
+	node      *schemaNode
+	target    string
+	namespace string
+	localBase uriref.Reference
+	location  uriref.Reference
+	// namespaceNumber identifies namespace (numberSourceNamespaces).
+	namespaceNumber sourceNamespace
+	kind            schemaReferenceKind
+	hasLocation     bool
+	hasLocalBase    bool
 }
 
 type resolvedSchemaReference struct {
@@ -156,13 +258,13 @@ type resolvedSchemaReferenceSpan struct {
 }
 
 type schemaTargetContext struct {
-	target string
 	source int
+	target sourceNamespace
 }
 
 type schemaTargetDocumentState struct {
-	primary      string
 	references   resolvedSchemaReferenceSpan
+	primary      sourceNamespace
 	importTarget bool
 	hasPrimary   bool
 }
@@ -204,7 +306,7 @@ func (c *schemaTargetContexts) checkAddLimits(sourceIndex int) error {
 	return nil
 }
 
-func (c *schemaTargetContexts) add(sourceIndex int, target string) error {
+func (c *schemaTargetContexts) add(sourceIndex int, target sourceNamespace) error {
 	context := schemaTargetContext{source: sourceIndex, target: target}
 	document := &c.documents[sourceIndex]
 	if document.hasPrimary && document.primary == target {
@@ -276,6 +378,7 @@ func loadSchemaGraphOwned(
 		loaded.index = i
 		l.byKey[key] = loaded
 	}
+	numberSourceNamespaces(l.documents)
 	return loadedSchemaGraph{
 		byKey:          l.byKey,
 		documents:      l.documents,
@@ -350,7 +453,6 @@ func (l *schemaSetLoader) appendDocuments() {
 	for _, loaded := range l.byKey {
 		l.documents = append(l.documents, schemaSetDocument{
 			doc:          loaded.doc,
-			viewKey:      loaded.doc.key,
 			imports:      schemaDocumentImports(loaded.doc.references),
 			explicitRoot: loaded.explicitRoot,
 		})
@@ -791,7 +893,7 @@ func (g *loadedSchemaGraph) validateReferenceTargets() error {
 	for i := range g.documents {
 		view := &g.documents[i]
 		for j := range view.doc.references {
-			if err := g.validateViewReference(view.effectiveTargetNS, &view.doc.references[j]); err != nil {
+			if err := g.validateViewReference(view.target, &view.doc.references[j]); err != nil {
 				return err
 			}
 		}
@@ -799,7 +901,7 @@ func (g *loadedSchemaGraph) validateReferenceTargets() error {
 	return nil
 }
 
-func (g *loadedSchemaGraph) validateViewReference(effectiveTarget string, ref *schemaReference) error {
+func (g *loadedSchemaGraph) validateViewReference(effectiveTarget sourceNamespace, ref *schemaReference) error {
 	if err := validateImportNamespace(effectiveTarget, ref); err != nil {
 		return err
 	}
@@ -810,27 +912,27 @@ func (g *loadedSchemaGraph) validateViewReference(effectiveTarget string, ref *s
 	if !ok || loaded.doc == nil {
 		return nil
 	}
-	return validateReferenceTarget(effectiveTarget, ref, loaded.doc)
+	return validateReferenceTarget(effectiveTarget, ref, g.documents[loaded.index].declared)
 }
 
 // guaranteedTargetNamespace owns which view a document has regardless of how
 // it is reached: its declared targetNamespace, or the no-namespace view of an
 // explicit root. Import targets gain a view too, but that is known only once
 // the whole graph is loaded.
-func guaranteedTargetNamespace(declared string, explicitRoot bool) (string, bool) {
-	return declared, declared != "" || explicitRoot
+func guaranteedTargetNamespace(declared sourceNamespace, explicitRoot bool) (sourceNamespace, bool) {
+	return declared, declared != 0 || explicitRoot
 }
 
 // validateImportNamespace applies src-import 1.1 and 1.2 for a view whose
 // targetNamespace is effectiveTarget.
-func validateImportNamespace(effectiveTarget string, ref *schemaReference) error {
+func validateImportNamespace(effectiveTarget sourceNamespace, ref *schemaReference) error {
 	if ref.kind != schemaReferenceImport {
 		return nil
 	}
 	switch {
-	case ref.namespace == "" && effectiveTarget == "":
+	case ref.namespaceNumber == 0 && effectiveTarget == 0:
 		return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "import without namespace requires enclosing schema targetNamespace")
-	case ref.namespace == effectiveTarget:
+	case ref.namespaceNumber == effectiveTarget:
 		return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "import namespace cannot match enclosing schema targetNamespace")
 	default:
 		return nil
@@ -838,16 +940,16 @@ func validateImportNamespace(effectiveTarget string, ref *schemaReference) error
 }
 
 // validateReferenceTarget applies src-include 2.1 and src-import 3 for a view
-// whose targetNamespace is effectiveTarget.
-func validateReferenceTarget(effectiveTarget string, ref *schemaReference, target *schemaDocument) error {
-	referencedTarget := target.defaults.TargetNamespace
+// whose targetNamespace is effectiveTarget and a referenced document whose
+// targetNamespace is referencedTarget.
+func validateReferenceTarget(effectiveTarget sourceNamespace, ref *schemaReference, referencedTarget sourceNamespace) error {
 	switch ref.kind {
 	case schemaReferenceInclude:
-		if referencedTarget != "" && referencedTarget != effectiveTarget {
+		if referencedTarget != 0 && referencedTarget != effectiveTarget {
 			return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "included schema targetNamespace does not match including schema")
 		}
 	case schemaReferenceImport:
-		if referencedTarget != ref.namespace {
+		if referencedTarget != ref.namespaceNumber {
 			return schemaCompileAt(ref.node, xsderrors.CodeSchemaReference, "import namespace does not match imported schema targetNamespace")
 		}
 	default:
@@ -877,7 +979,7 @@ func (g *loadedSchemaGraph) instantiateTargetContexts() error {
 
 func (g *loadedSchemaGraph) seedTargetContexts(contexts *schemaTargetContexts) error {
 	for i, document := range g.documents {
-		target, guaranteed := guaranteedTargetNamespace(document.doc.defaults.TargetNamespace, document.explicitRoot)
+		target, guaranteed := guaranteedTargetNamespace(document.declared, document.explicitRoot)
 		if !guaranteed && !contexts.documents[i].importTarget {
 			continue
 		}
@@ -893,7 +995,7 @@ func (g *loadedSchemaGraph) seedUnassignedTargetContexts(contexts *schemaTargetC
 		if contexts.documents[i].hasPrimary {
 			continue
 		}
-		if err := contexts.add(i, ""); err != nil {
+		if err := contexts.add(i, 0); err != nil {
 			return withSchemaCompileLocation(g.documents[i].doc.root, err)
 		}
 	}
@@ -962,7 +1064,7 @@ func (g *loadedSchemaGraph) propagateTargetContext(contexts *schemaTargetContext
 		if ref.kind != schemaReferenceInclude {
 			continue
 		}
-		if g.documents[ref.target].doc.defaults.TargetNamespace != "" {
+		if g.documents[ref.target].declared != 0 {
 			continue
 		}
 		if err := contexts.add(ref.target, context.target); err != nil {
@@ -978,25 +1080,28 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) {
 	for i := range baseCount {
 		document := &g.documents[i]
 		state := contexts.documents[i]
-		declaredTarget := document.doc.defaults.TargetNamespace
-		document.effectiveTargetNS = state.primary
-		document.adoptedTarget = declaredTarget == "" && state.primary != ""
+		document.target = state.primary
+		document.effectiveTargetNS = sourceNamespaceName(g.documents, state.primary)
+		document.adoptedTarget = document.declared == 0 && state.primary != 0
 	}
 	for _, context := range contexts.additional {
 		document := &g.documents[context.source]
-		declaredTarget := document.doc.defaults.TargetNamespace
 		// A chameleon target is a view over the immutable source document. The
 		// effective target and adopted flag belong to the view, so the source
 		// tree and its namespace contexts are shared without cloning nodes.
 		views = append(views, schemaSetDocument{
 			doc:               document.doc,
-			viewKey:           document.viewKey + "\x00" + context.target,
 			imports:           document.imports,
-			effectiveTargetNS: context.target,
-			adoptedTarget:     declaredTarget == "" && context.target != "",
+			declared:          document.declared,
+			target:            context.target,
+			effectiveTargetNS: sourceNamespaceName(g.documents, context.target),
+			adoptedTarget:     document.declared == 0 && context.target != 0,
 		})
 	}
 	g.documents = append(g.documents, views...)
+	for i := range g.documents {
+		g.documents[i].view = i + 1
+	}
 }
 
 func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {

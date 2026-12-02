@@ -221,3 +221,48 @@ func TestDeclaringIdentityConstraintsChargesTheirNamespaceNameBeforeReadingIt(t 
 		})
 	}
 }
+
+// chameleonSources returns includers documents, each with a target namespace
+// of its own that has the length of namespace and differs from the others in
+// its last bytes, which all include the targetless document chameleon, with
+// the further targetless documents it includes.
+func chameleonSources(namespace string, includers int, chameleon string, included map[string]string) []source.Source {
+	const xs = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"`
+	target := func(i int) string { return namespace[:len(namespace)-3] + fmt.Sprintf("%03d", i) }
+	var main strings.Builder
+	main.WriteString(xs + ` targetNamespace="` + target(0) + `"><xs:include schemaLocation="chameleon.xsd"/>`)
+	sources := []source.Source{source.Bytes("chameleon.xsd", []byte(chameleon))}
+	for i := 1; i < includers; i++ {
+		name := fmt.Sprintf("includer%d.xsd", i)
+		main.WriteString(`<xs:import namespace="` + target(i) + `" schemaLocation="` + name + `"/>`)
+		sources = append(sources, source.Bytes(name, []byte(xs+` targetNamespace="`+target(i)+`"><xs:include schemaLocation="chameleon.xsd"/></xs:schema>`)))
+	}
+	main.WriteString("</xs:schema>")
+	for name, document := range included {
+		sources = append(sources, source.Bytes(name, []byte(document)))
+	}
+	return append(sources, source.Bytes("main.xsd", []byte(main.String())))
+}
+
+func TestCompilingAChameleonDocumentDoesNotReadTheNamespacesItIsIncludedIn(t *testing.T) {
+	const xs = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"`
+	t.Run("local declarations of a document included in two namespaces", func(t *testing.T) {
+		const locals = 1_500
+		var chameleon strings.Builder
+		chameleon.WriteString(xs + `><xs:complexType name="c"><xs:sequence>`)
+		for i := range locals {
+			fmt.Fprintf(&chameleon, `<xs:element name="e%d"><xs:complexType><xs:sequence><xs:element name="leaf" type="xs:string"/></xs:sequence></xs:complexType></xs:element>`, i)
+		}
+		chameleon.WriteString(`</xs:sequence></xs:complexType></xs:schema>`)
+		requireCompileTimeIndependentOfNamespaceLength(t, 1<<20, func(namespace string) []source.Source {
+			return chameleonSources(namespace, 2, chameleon.String(), nil)
+		})
+	})
+	t.Run("includes that reach one document from thirty namespaces", func(t *testing.T) {
+		const includes = 6_000
+		chameleon := xs + ">" + strings.Repeat(`<xs:include schemaLocation="inner.xsd"/>`, includes) + "</xs:schema>"
+		requireCompileTimeIndependentOfNamespaceLength(t, 256<<10, func(namespace string) []source.Source {
+			return chameleonSources(namespace, 30, chameleon, map[string]string{"inner.xsd": xs + `><xs:attribute name="a" type="xs:string"/></xs:schema>`})
+		})
+	})
+}

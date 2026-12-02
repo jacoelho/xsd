@@ -702,6 +702,13 @@ document holds eight bytes for each namespace binding in scope below its root
 element once a default, fixed or enumeration value names one, and nothing for
 the declarations of the root element.
 
+Planning a schema set reads a namespace name once for each document that
+spells it as its targetNamespace and once for each import that names it:
+the target namespaces a targetless document is included in, the check of
+each include and import in each of them, and every lookup of a node of such
+a document compare numbers
+(`TestCompilingAChameleonDocumentDoesNotReadTheNamespacesItIsIncludedIn`).
+
 ### Session retention
 
 A `Session` keeps its buffers between documents, and an `Engine` keeps at most

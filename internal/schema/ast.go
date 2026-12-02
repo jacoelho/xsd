@@ -27,17 +27,18 @@ type schemaDocument struct {
 	valueDeclarations uint64
 }
 
-// schemaNodeKey identifies a source node in one target-context view. Views
-// share the nodes of a document instead of copying the source tree.
+// schemaNodeKey identifies a source node in one target-context view, by the
+// number of the view (schemaSetDocument.view), or in none, with view zero.
+// Views share the nodes of a document instead of copying the source tree.
 type schemaNodeKey struct {
 	node *schemaNode
-	view string
+	view int
 }
 
 func nodeKey(ctx *schemaSetDocument, n *schemaNode) schemaNodeKey {
-	view := ""
+	view := 0
 	if ctx != nil {
-		view = ctx.viewKey
+		view = ctx.view
 	}
 	return schemaNodeKey{node: n, view: view}
 }
