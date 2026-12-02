@@ -143,7 +143,7 @@ func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string
 
 	name, ok := rt.ResolveName(ns, local).QName()
 	if !ok {
-		t.Fatalf("LookupQName(%q, %q) did not find compiled name", ns, local)
+		t.Fatalf("ResolveName(%q, %q).QName() did not find compiled name", ns, local)
 	}
 	typ, ok := rt.GlobalType(name)
 	if !ok {
