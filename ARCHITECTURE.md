@@ -194,12 +194,18 @@ owns no XSD vocabulary or graph policy.
   reference, whatever path segments those bytes spell, so this module composes
   only on request and keeps no base, and neither it nor `uriref` lists the
   segments of a path: each writes its result once, into the buffer it removes
-  the dot segments in (`removeURLDotSegments`, `appendMergedPath`).
-  `ReferenceBase.CompositionBytes` is the size of both spellings of a base
-  and a reference, the built-in ones as XLink escaping lengthens them, which
-  the schema loader charges to its reference text budget before it calls
-  `WithXMLBase` or `ResolveFrom`; the bytes a composition may allocate for
-  each byte charged are published in
+  the dot segments in (`removeURLDotSegments`, `appendMergedPath`), and a
+  local path is joined and decoded into one string that the path cleaner of
+  the standard library copies only when it changes it
+  (`localReferenceUnder`).
+  `ReferenceBase.CompositionBytes` is the size of a base and a reference in
+  the resolver spelling and again in the built-in one, as XLink escaping
+  lengthens it, which the schema loader charges to its reference text budget
+  before it calls `WithXMLBase` or `ResolveFrom`. Which base the built-in
+  backends compose a reference with is one decision (`builtinBase`) that the
+  composition and its charge both read, so a base is never read uncharged
+  (`TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference`). The
+  bytes a composition may allocate for each byte charged are published in
   [Compilation](docs/RESOURCE_LIMITS.md#compilation)
   (`TestACompositionAllocatesInProportionToItsCharge`). `ResolveFrom` hands
   the custom resolver the base and the location as they are and composes only
@@ -1938,7 +1944,18 @@ condition on a job or step and no path filter on a trigger.
   bytes read so far was rejected because the verdict would depend on load
   order. Charging a composed string after it is built was rejected: a
   composition the built-in backends cannot represent returns nothing to
-  charge after reading the whole base.
+  charge after reading the whole base. Charging the fallback of a base
+  whatever the composition reads was rejected: a local base with a query has
+  no fallback, and a reference with a path read its path uncharged.
+- Publishing three allocated bytes for each byte the reference text budget
+  charges was rejected: a URI composition writes the built-in spelling four
+  times, and a local one each spelling four times, which the allocator then
+  rounds up. Charging the built-in spelling twice to keep the constant was
+  rejected: the budget would admit a third fewer compositions to describe
+  two passes of this module. Cleaning local paths in a buffer this module
+  owns, two writes instead of four, was rejected: the URI composition would
+  still set the constant at four and a half, for a second cleaner that must
+  agree with the one of the standard library.
 - Listing the segments of a path to remove its dot segments was rejected: a
   list holds a string header for each segment, 16 bytes for a segment of one
   byte, and composing built two lists three times over, so a base of 256 KiB

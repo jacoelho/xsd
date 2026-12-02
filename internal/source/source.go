@@ -96,25 +96,43 @@ func newResolverBase(value string) resolverBase {
 
 // CompositionBytes returns the bytes that composing reference with b reads:
 // the base and the reference in the spelling a custom resolver receives, and
-// both again in the spelling the built-in backends compose, which XLink
-// escaping lengthens.
+// again in the spelling the built-in backends compose, which XLink escaping
+// lengthens: the reference and the base they compose it with (builtinBase).
 func (b ReferenceBase) CompositionBytes(reference uriref.Reference) uint64 {
 	resolverBytes := uint64(len(b.resolver.value)) + uint64(len(reference.Raw()))
-	return resolverBytes + builtinBaseBytes(b.fallback) + escapedBytes(reference)
+	return resolverBytes + builtinBaseBytes(b.builtinBase(reference.Parts())) + escapedBytes(reference)
+}
+
+// builtinBase returns the base the built-in backends compose reference with,
+// or the empty string when they compose it with none: a reference with a
+// scheme stands alone. Without a fallback, a reference with a path composes
+// with the local path of the resolver base, which an xml:base that holds a
+// query leaves. It is the one decision of which base text a composition
+// reads, for the composition and for its charge.
+func (b ReferenceBase) builtinBase(reference uriref.Parts) string {
+	switch {
+	case reference.HasScheme:
+		return ""
+	case b.fallback != "":
+		return b.fallback
+	case b.resolver.kind == resolverBaseLocal && reference.Path != "":
+		return b.resolver.localPath
+	}
+	return ""
 }
 
 func escapedBytes(reference uriref.Reference) uint64 {
 	return uint64(reference.EscapedLen()) //nolint:gosec // A length is never negative.
 }
 
-func builtinBaseBytes(fallback string) uint64 {
-	if isLocalName(fallback) {
-		return uint64(len(fallback))
+func builtinBaseBytes(builtinBase string) uint64 {
+	if isLocalName(builtinBase) {
+		return uint64(len(builtinBase))
 	}
-	base, err := uriref.Parse(fallback)
+	base, err := uriref.Parse(builtinBase)
 	if err != nil {
 		// Nothing composes with a name that is no URI reference.
-		return uint64(len(fallback))
+		return uint64(len(builtinBase))
 	}
 	return escapedBytes(base)
 }
@@ -161,7 +179,7 @@ func fallbackWithoutFragment(fallback string) string {
 // not composed.
 func (b ReferenceBase) builtinTarget(location uriref.Reference) (string, error) {
 	if location.Raw() == "" {
-		fallback := fallbackWithoutFragment(b.fallback)
+		fallback := fallbackWithoutFragment(b.builtinBase(location.Parts()))
 		if fallback == "" {
 			return "", nil
 		}
@@ -177,32 +195,23 @@ func (b ReferenceBase) builtinTarget(location uriref.Reference) (string, error) 
 	return fallback, nil
 }
 
+// resolveFallbackBase receives a nonempty, fragmentless admitted reference
+// and returns the identity spelling the built-in backends give it under base.
+// URI-base composition belongs to uriref. It rejects nothing of its own: the
+// empty result means the reference is unavailable to the built-in backends.
 func resolveFallbackBase(base ReferenceBase, reference uriref.Reference) (string, error) {
-	if base.fallback == "" {
-		return resolveFallbackWithoutBase(base, reference)
-	}
-	return resolveFallbackAgainst(base.fallback, reference)
-}
-
-func resolveFallbackWithoutBase(base ReferenceBase, reference uriref.Reference) (string, error) {
 	parts := reference.Parts()
 	if parts.HasScheme {
-		return resolveLocalFallback("", reference), nil
+		return uriFallback(reference), nil
 	}
-	if base.resolver.kind != resolverBaseLocal || parts.Path == "" {
+	builtinBase := base.builtinBase(parts)
+	switch {
+	case builtinBase == "":
 		return "", nil
+	case isLocalName(builtinBase):
+		return resolveLocalReference(builtinBase, parts), nil
 	}
-	return resolveFallbackAgainst(base.resolver.localPath, reference)
-}
-
-func resolveFallbackAgainst(fallbackBase string, reference uriref.Reference) (string, error) {
-	if isLocalName(fallbackBase) {
-		return resolveLocalFallback(fallbackBase, reference), nil
-	}
-	if reference.Parts().HasScheme {
-		return resolveLocalFallback("", reference), nil
-	}
-	baseReference, err := uriref.Parse(fallbackBase)
+	baseReference, err := uriref.Parse(builtinBase)
 	if err != nil {
 		return "", nil //nolint:nilerr // Arbitrary source names are identities, not schema-provided URI syntax.
 	}
@@ -213,7 +222,7 @@ func resolveFallbackAgainst(fallbackBase string, reference uriref.Reference) (st
 	if err != nil {
 		return "", uriResolveInvariant(err)
 	}
-	return resolveLocalFallback("", resolved), nil
+	return uriFallback(resolved), nil
 }
 
 func uriResolveInvariant(err error) error {
@@ -549,21 +558,14 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 		return uriResolverBase(reference)
 	}
 	query := resolverQuery{value: parts.Query, present: parts.HasQuery}
-	path := parts.Path
-	if path == "" {
+	if parts.Path == "" {
 		return localResolverBase(base.localPath, query)
 	}
-	if filepath.IsAbs(filepath.FromSlash(path)) {
-		path = filepath.FromSlash(path)
-	} else {
-		dir := filepath.Dir(base.localPath)
-		if localPathNamesDirectory(base.localPath) {
-			dir = base.localPath
-		}
-		path = filepath.Join(dir, filepath.FromSlash(path))
+	dir := base.localPath
+	if !localPathNamesDirectory(dir) {
+		dir = localDirectory(dir)
 	}
-	path = canonicalLocalReference(path, parts.Path)
-	return localResolverBase(path, query)
+	return localResolverBase(localReferenceUnder(dir, parts.Path), query)
 }
 
 func localResolverBase(path string, query resolverQuery) resolverBase {
@@ -579,23 +581,20 @@ func localResolverBase(path string, query resolverQuery) resolverBase {
 	}
 }
 
-// resolveLocalFallback receives a nonempty, fragmentless admitted reference.
-// URI-base composition belongs to uriref; this path only projects local and
-// absolute references into the identity spelling of the built-in backends.
-// It never rejects: the empty result means the reference is unavailable to
-// them.
-func resolveLocalFallback(base string, reference uriref.Reference) string {
-	parts := reference.Parts()
-	if !parts.HasScheme {
-		return resolveLocalReference(base, parts)
-	}
-	if path, ok := localFileURIPath(parts); ok {
+// uriFallback returns the identity spelling the built-in backends give
+// reference, which has a scheme, or the empty string when they cannot
+// represent it.
+func uriFallback(reference uriref.Reference) string {
+	if path, ok := localFileURIPath(reference.Parts()); ok {
 		return canonicalLocalReference(filepath.FromSlash(path), path)
 	}
 	canonical, _ := canonicalURI(reference)
 	return canonical
 }
 
+// resolveLocalReference returns the local path that ref, the parts of a
+// reference without a scheme, names beside the local name base, or the empty
+// string when ref names no local path.
 func resolveLocalReference(base string, ref uriref.Parts) string {
 	if ref.HasQuery || ref.HasAuthority && (ref.Authority != "" || ref.Path == "") {
 		return ""
@@ -603,15 +602,66 @@ func resolveLocalReference(base string, ref uriref.Parts) string {
 	if hasEncodedPathSeparator(ref.Path) {
 		return ""
 	}
-	return resolveLocalReferencePath(base, percentDecoded(ref.Path))
+	return localEscapedReferenceUnder(localDirectory(base), ref.Path)
 }
 
-func resolveLocalReferencePath(base, refPath string) string {
-	resolved := filepath.FromSlash(refPath)
-	if !filepath.IsAbs(resolved) {
-		resolved = filepath.Join(filepath.Dir(base), resolved)
+// localDirectory returns the text of name through its last separator, which
+// is empty when name holds no directory.
+func localDirectory(name string) string {
+	end := len(name)
+	for end > 0 && !os.IsPathSeparator(name[end-1]) {
+		end--
 	}
-	return canonicalLocalReference(resolved, refPath)
+	return name[:end]
+}
+
+// localReferenceUnder returns the canonical local path that ref, a
+// slash-separated path that is not empty, names under dir as it is spelled.
+// An absolute ref names itself.
+//
+// It joins into one string, which filepath.Clean copies only when it changes
+// it, so with the separator a directory keeps it allocates at most four
+// times the bytes of dir and ref, and once when they are clean.
+func localReferenceUnder(dir, ref string) string {
+	if dir == "" || filepath.IsAbs(filepath.FromSlash(ref)) {
+		return canonicalJoinedReference(ref, 0)
+	}
+	separator := separatorAfter(dir)
+	return canonicalJoinedReference(dir+separator+ref, len(dir)+len(separator))
+}
+
+// localEscapedReferenceUnder is localReferenceUnder for a ref whose escapes
+// spell the bytes of the path. It decodes ref into the string it joins.
+func localEscapedReferenceUnder(dir, ref string) string {
+	if strings.IndexByte(ref, '%') < 0 {
+		return localReferenceUnder(dir, ref)
+	}
+	if filepath.IsAbs(filepath.FromSlash(ref)) {
+		dir = ""
+	}
+	separator := separatorAfter(dir)
+	var joined strings.Builder
+	joined.Grow(len(dir) + len(separator) + len(ref))
+	joined.WriteString(dir)
+	joined.WriteString(separator)
+	writePercentDecoded(&joined, ref)
+	return canonicalJoinedReference(joined.String(), len(dir)+len(separator))
+}
+
+// separatorAfter returns the separator that joins a path to dir, which is
+// none when dir is empty or ends in one.
+func separatorAfter(dir string) string {
+	if dir == "" || os.IsPathSeparator(dir[len(dir)-1]) {
+		return ""
+	}
+	return string(filepath.Separator)
+}
+
+// canonicalJoinedReference canonicalizes joined, a slash-separated path whose
+// text from start is the reference that names it.
+func canonicalJoinedReference(joined string, start int) string {
+	joined = filepath.FromSlash(joined)
+	return canonicalLocalReference(joined, joined[start:])
 }
 
 // localFileURIPath returns the path of the local file that uri, the parts of
@@ -884,38 +934,46 @@ func percentDecoded(text string) string {
 	}
 	var decoded strings.Builder
 	decoded.Grow(len(text))
+	writePercentDecoded(&decoded, text)
+	return decoded.String()
+}
+
+func writePercentDecoded(dst *strings.Builder, text string) {
 	for i := 0; i < len(text); i++ {
 		if text[i] != '%' {
-			decoded.WriteByte(text[i])
+			dst.WriteByte(text[i])
 			continue
 		}
-		decoded.WriteByte(hexValue(text[i+1])<<4 | hexValue(text[i+2]))
+		dst.WriteByte(hexValue(text[i+1])<<4 | hexValue(text[i+2]))
 		i += 2
 	}
-	return decoded.String()
 }
 
 func canonicalLocalPath(name string) string {
 	cleaned := filepath.Clean(name)
-	if filepath.IsAbs(cleaned) {
-		return cleaned
+	return localNamePrefix(cleaned) + cleaned
+}
+
+// localNamePrefix returns the dot segment that keeps cleaned, a relative path
+// whose first segment reads as a scheme, a local name.
+func localNamePrefix(cleaned string) string {
+	if !filepath.IsAbs(cleaned) && uriref.HasScheme(filepath.ToSlash(cleaned)) {
+		return "." + string(filepath.Separator)
 	}
-	if uriref.HasScheme(filepath.ToSlash(cleaned)) {
-		return "." + string(filepath.Separator) + cleaned
-	}
-	return cleaned
+	return ""
 }
 
 // canonicalLocalReference canonicalizes name, the path a reference spelled
 // spelling resolved to. A spelling that names a directory keeps a trailing
 // separator, which filepath.Clean removes, so a later relative reference
-// resolves inside it.
+// resolves inside it. What it adds to the cleaned path it adds in one copy.
 func canonicalLocalReference(name, spelling string) string {
-	cleaned := canonicalLocalPath(name)
+	cleaned := filepath.Clean(name)
+	directory := ""
 	if localPathNamesDirectory(spelling) && !os.IsPathSeparator(cleaned[len(cleaned)-1]) {
-		cleaned += string(filepath.Separator)
+		directory = string(filepath.Separator)
 	}
-	return cleaned
+	return localNamePrefix(cleaned) + cleaned + directory
 }
 
 // localPathNamesDirectory reports whether name is spelled as a directory: it

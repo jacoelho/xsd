@@ -62,7 +62,11 @@ composition it charges the bytes of the value and the bytes of the base the
 value is applied to. Each counts in both of its spellings: the one a custom
 resolver receives, and the one the built-in backends compose, in which XLink
 escaping writes three bytes for each byte it encodes. The built-in spelling of
-a base is empty when the built-in backends cannot represent the base. A
+a base counts when the built-in backends compose the value with that base.
+They compose a value that has a scheme with no base, and compose nothing with
+a base they cannot represent, so neither counts it. A local path that an
+`xml:base` gave a query is such a base, yet they compose a value that has a
+path with that path, which counts. A
 reference without a `schemaLocation`
 composes and charges nothing, and neither does the `xml:base` of a document
 that holds no reference with one. The first term of the budget covers the
@@ -70,10 +74,16 @@ values, which are source text; the second covers source names, which are not.
 A name that a custom resolver returns is the caller's and is not charged.
 
 A composition does work linear in its charge, however its text divides into
-path segments, and allocates at most three bytes for each byte charged and 256
-bytes more, the base or identity it returns included.
+path segments, and allocates at most five bytes for each byte charged and 256
+bytes more, the base or identity it returns included. It writes a spelling at
+most four times: a local path joined, in the buffer its dot segments are
+removed in, as the copy of that buffer, and as the copy that gains the
+separator of a directory; a URI composed in a buffer and copied, then
+canonicalized in a buffer and copied. The Go allocator rounds each of those
+requests up by at most a quarter.
 `TestACompositionAllocatesInProportionToItsCharge` in `internal/source` holds
-that bound for bases and references that fill each URI component with 256 KiB.
+that bound for bases and references that fill each URI component or a local
+path with 1,100 bytes to 256 KiB.
 A composed base is transient,
 except the one of each document and resolver context, which the document's
 queued references share. The loader keeps the identity a reference resolved

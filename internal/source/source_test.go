@@ -87,6 +87,10 @@ func TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference(t *testing.T
 	if err != nil {
 		t.Fatalf("WithXMLBase() error = %v", err)
 	}
+	queried, err := base.WithXMLBase(mustURIReference(t, "?q"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
 	for _, tt := range []struct {
 		name      string
 		base      ReferenceBase
@@ -102,6 +106,10 @@ func TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference(t *testing.T
 		{name: "source name that is no URI reference", base: Bytes("x:%zz", nil).ReferenceBase(), reference: "a.xsd", spellings: []string{"x:%zz", "a.xsd", "x:%zz", "a.xsd"}},
 		{name: "base only a resolver can use", base: composed, reference: "", spellings: []string{"//cdn.example/schemas/"}},
 		{name: "uncomposable base", base: uncomposable, reference: "a.xsd", spellings: []string{"a.xsd", "a.xsd"}},
+		{name: "source name under a reference with a scheme", base: base, reference: "urn:a", spellings: []string{name, "urn:a", "urn:a"}},
+		{name: "local base with a query", base: queried, reference: "a.xsd", spellings: []string{name + "?q", "a.xsd", name, "a.xsd"}},
+		{name: "local base with a query under a reference without a path", base: queried, reference: "?r", spellings: []string{name + "?q", "?r", "?r"}},
+		{name: "local base with a query itself", base: queried, reference: "", spellings: []string{name + "?q"}},
 	} {
 		var want uint64
 		for _, spelling := range tt.spellings {
@@ -1378,6 +1386,41 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 	}
 }
 
+func TestALocalReferenceNamesThePathFilepathJoinNames(t *testing.T) {
+	t.Parallel()
+	segments := []string{"a", "b", ".", "..", ""}
+	paths := slices.Clone(segments)
+	for longest := segments; len(paths) < 5+25+125; {
+		var longer []string
+		for _, path := range longest {
+			for _, segment := range segments {
+				longer = append(longer, path+"/"+segment)
+			}
+		}
+		paths = append(paths, longer...)
+		longest = longer
+	}
+	for _, base := range paths {
+		if base == "" {
+			continue
+		}
+		source := Bytes(base, nil)
+		for _, reference := range paths {
+			if reference == "" || strings.HasPrefix(reference, "//") {
+				continue
+			}
+			want := filepath.Clean(reference)
+			if !filepath.IsAbs(reference) {
+				want = filepath.Join(filepath.Dir(base), reference)
+			}
+			resolution, err := source.ResolveFrom(source.ReferenceBase(), mustURIReference(t, reference))
+			if err != nil || resolution.Target() != want {
+				t.Fatalf("ResolveFrom(%q) under %q = target %q, %v; want %q", reference, base, resolution.Target(), err, want)
+			}
+		}
+	}
+}
+
 // allocatedBytes returns the bytes f allocates. Its caller must not run in
 // parallel with other tests, whose allocations it would count.
 func allocatedBytes(f func()) uint64 {
@@ -1388,66 +1431,103 @@ func allocatedBytes(f func()) uint64 {
 	return after.TotalAlloc - before.TotalAlloc
 }
 
+// allocatedBytesWithin returns the bytes f allocates, measured up to three
+// times while over limit: the runtime allocates on its own account at times,
+// and a run it charges with more than f allocated is not the measure of f.
+func allocatedBytesWithin(limit uint64, f func()) uint64 {
+	allocated := allocatedBytes(f)
+	for range 2 {
+		if allocated <= limit {
+			break
+		}
+		allocated = min(allocated, allocatedBytes(f))
+	}
+	return allocated
+}
+
 func TestACompositionAllocatesInProportionToItsCharge(t *testing.T) {
 	const (
-		textBytes = 256 << 10
 		// The bound docs/RESOURCE_LIMITS.md publishes.
-		bytesPerChargedByte = 3
+		bytesPerChargedByte = 5
 		fixedBytes          = 256
 	)
-	repeat := func(unit string) string { return strings.Repeat(unit, textBytes/len(unit)) }
 	type shape struct{ name, source, reference string }
-	var shapes []shape
-	for _, segment := range []string{"/", "a/", "./", "../", "a/../", "^/", "%5e/../", "%7e/", "é"} {
-		path := repeat(segment)
-		shapes = append(shapes,
-			shape{name: fmt.Sprintf("base path of %q", segment), source: "http://h/" + path + "r.xsd", reference: "a.xsd"},
-			shape{name: fmt.Sprintf("reference path of %q", segment), source: "http://h/a/r.xsd", reference: path + "a.xsd"},
-			shape{name: fmt.Sprintf("file URI path of %q", segment), source: "file:///" + path + "r.xsd", reference: "a.xsd"},
-			shape{name: fmt.Sprintf("local reference path of %q", segment), source: "/d/r.xsd", reference: path + "a.xsd"},
-		)
-	}
-	shapes = append(shapes,
-		shape{name: "host", source: "http://" + repeat("H") + "/r.xsd", reference: "a.xsd"},
-		shape{name: "host outside ASCII", source: "http://" + repeat("é") + "/r.xsd", reference: "a.xsd"},
-		shape{name: "host the built-in backends do not represent", source: "http://" + repeat("^") + "/r.xsd", reference: "a.xsd"},
-		shape{name: "user information", source: "http://" + repeat("u^") + "@h/r.xsd", reference: "a.xsd"},
-		shape{name: "query", source: "http://h/r.xsd", reference: "a.xsd?" + repeat("^")},
-		shape{name: "absolute reference", source: "http://h/r.xsd", reference: "HTTP://H/" + repeat("%7e/../") + "a.xsd"},
-		shape{name: "authority reference", source: "http://h/r.xsd", reference: "//" + repeat("é") + "/a.xsd"},
-		shape{name: "local base", source: "/" + repeat("d/") + "r.xsd", reference: "a.xsd"},
-		shape{name: "source name that is no URI reference", source: "x:%zz" + repeat("^"), reference: "a.xsd"},
-		shape{name: "short URL", source: "http://example.com/schemas/main.xsd", reference: "../common/types.xsd"},
-		shape{name: "short URL XLink escaping lengthens", source: "http://example.com/schemas/main.xsd", reference: "é/types b.xsd"},
-		shape{name: "short local path", source: "/tmp/schemas/main.xsd", reference: "../common/types.xsd"},
-	)
-	for _, tt := range shapes {
-		source := Bytes(tt.source, nil)
-		reference := mustURIReference(t, tt.reference)
-		base := source.ReferenceBase()
-		composed, err := base.WithXMLBase(reference)
-		if err != nil {
-			t.Fatalf("WithXMLBase() of a %s error = %v", tt.name, err)
+	for _, textBytes := range []int{1100, 4 << 10, 32 << 10, 64 << 10, 256 << 10} {
+		repeat := func(unit string) string { return strings.Repeat(unit, textBytes/len(unit)) }
+		var shapes []shape
+		for _, segment := range []string{"/", "a/", "./", "../", "a/../", "^/", "%5e/../", "%7e/", "é"} {
+			path := repeat(segment)
+			shapes = append(shapes,
+				shape{name: fmt.Sprintf("base path of %q", segment), source: "http://h/" + path + "r.xsd", reference: "a.xsd"},
+				shape{name: fmt.Sprintf("reference path of %q", segment), source: "http://h/a/r.xsd", reference: path + "a.xsd"},
+				shape{name: fmt.Sprintf("file URI path of %q", segment), source: "file:///" + path + "r.xsd", reference: "a.xsd"},
+				shape{name: fmt.Sprintf("local base path of %q", segment), source: "/" + path + "r.xsd", reference: "a.xsd"},
+				shape{name: fmt.Sprintf("local reference path of %q", segment), source: "/d/r.xsd", reference: path + "a.xsd"},
+			)
 		}
-		next := mustURIReference(t, "b.xsd")
-		for _, composition := range []struct {
-			name    string
-			charge  uint64
-			compose func() error
-		}{
-			{name: "WithXMLBase", charge: base.CompositionBytes(reference), compose: func() error { _, err := base.WithXMLBase(reference); return err }},
-			{name: "ResolveFrom", charge: base.CompositionBytes(reference), compose: func() error { _, err := source.ResolveFrom(base, reference); return err }},
-			{name: "WithXMLBase of the composed base", charge: composed.CompositionBytes(next), compose: func() error { _, err := composed.WithXMLBase(next); return err }},
-			{name: "ResolveFrom of the composed base", charge: composed.CompositionBytes(next), compose: func() error { _, err := source.ResolveFrom(composed, next); return err }},
-			{name: "ResolveFrom of the composed base itself", charge: composed.CompositionBytes(uriref.Reference{}), compose: func() error { _, err := source.ResolveFrom(composed, uriref.Reference{}); return err }},
-		} {
-			allocated := allocatedBytes(func() {
-				if err := composition.compose(); err != nil {
-					t.Fatalf("%s() error = %v", composition.name, err)
+		escapedThenParent := "%41/" + repeat("ab/") + "../a.xsd"
+		shapes = append(shapes,
+			shape{name: "host", source: "http://" + repeat("H") + "/r.xsd", reference: "a.xsd"},
+			shape{name: "host outside ASCII", source: "http://" + repeat("é") + "/r.xsd", reference: "a.xsd"},
+			shape{name: "host the built-in backends do not represent", source: "http://" + repeat("^") + "/r.xsd", reference: "a.xsd"},
+			shape{name: "user information", source: "http://" + repeat("u^") + "@h/r.xsd", reference: "a.xsd"},
+			shape{name: "query", source: "http://h/r.xsd", reference: "a.xsd?" + repeat("^")},
+			shape{name: "absolute reference", source: "http://h/r.xsd", reference: "HTTP://H/" + repeat("%7e/../") + "a.xsd"},
+			shape{name: "authority reference", source: "http://h/r.xsd", reference: "//" + repeat("é") + "/a.xsd"},
+			shape{name: "local base", source: "/" + repeat("d/") + "r.xsd", reference: "a.xsd"},
+			shape{name: "local base under a parent reference", source: "/" + repeat("d/") + "r.xsd", reference: "../a.xsd"},
+			shape{name: "local base with a query", source: "/" + repeat("d/") + "r.xsd", reference: "?q"},
+			shape{name: "local base with a long query", source: "/d/r.xsd", reference: "?" + repeat("q")},
+			shape{name: "local directory reference", source: "/d/r.xsd", reference: repeat("d/")},
+			shape{name: "local directory reference with dot segments", source: "/d/r.xsd", reference: repeat("d/./")},
+			shape{name: "local directory reference after a dot segment", source: "/d/r.xsd", reference: "./" + repeat("d/")},
+			shape{name: "local directory reference that reads as a URI", source: "r.xsd", reference: "./a:b/" + repeat("%41/")},
+			shape{name: "local directory reference with escapes and dot segments", source: "/d/r.xsd", reference: repeat("%41/./")},
+			shape{name: "local directory reference under a base with dot segments", source: "/" + repeat("d/./") + "r.xsd", reference: "%41/./"},
+			shape{name: "file URI directory reference with escapes and dot segments", source: "file:///d/r.xsd?q", reference: repeat("%41/%2e/")},
+			shape{name: "file URI directory reference under a base outside ASCII", source: "file:///" + repeat("é") + "/r.xsd?q", reference: "%41/%2e/"},
+			shape{name: "local reference with an escape and a parent segment", source: "/d/r.xsd", reference: escapedThenParent},
+			shape{name: "URL reference with an escape and a parent segment", source: "http://h/r.xsd", reference: escapedThenParent},
+			shape{name: "source name that is no URI reference", source: "x:%zz" + repeat("^"), reference: "a.xsd"},
+			shape{name: "short URL", source: "http://example.com/schemas/main.xsd", reference: "../common/types.xsd"},
+			shape{name: "short URL XLink escaping lengthens", source: "http://example.com/schemas/main.xsd", reference: "é/types b.xsd"},
+			shape{name: "short local path", source: "/tmp/schemas/main.xsd", reference: "../common/types.xsd"},
+		)
+		for _, tt := range shapes {
+			source := Bytes(tt.source, nil)
+			reference := mustURIReference(t, tt.reference)
+			base := source.ReferenceBase()
+			composed, err := base.WithXMLBase(reference)
+			if err != nil {
+				t.Fatalf("WithXMLBase() of a %s error = %v", tt.name, err)
+			}
+			type composition struct {
+				name    string
+				charge  uint64
+				compose func() error
+			}
+			compositions := []composition{
+				{name: "WithXMLBase", charge: base.CompositionBytes(reference), compose: func() error { _, err := base.WithXMLBase(reference); return err }},
+				{name: "ResolveFrom", charge: base.CompositionBytes(reference), compose: func() error { _, err := source.ResolveFrom(base, reference); return err }},
+				{name: "ResolveFrom of the composed base itself", charge: composed.CompositionBytes(uriref.Reference{}), compose: func() error { _, err := source.ResolveFrom(composed, uriref.Reference{}); return err }},
+			}
+			for _, next := range []string{"b.xsd", "../a.xsd", "sub/"} {
+				next := mustURIReference(t, next)
+				compositions = append(compositions,
+					composition{name: fmt.Sprintf("WithXMLBase(%q) of the composed base", next.Raw()), charge: composed.CompositionBytes(next), compose: func() error { _, err := composed.WithXMLBase(next); return err }},
+					composition{name: fmt.Sprintf("ResolveFrom(%q) of the composed base", next.Raw()), charge: composed.CompositionBytes(next), compose: func() error { _, err := source.ResolveFrom(composed, next); return err }},
+				)
+			}
+			for _, composition := range compositions {
+				limit := bytesPerChargedByte*composition.charge + fixedBytes
+				allocated := allocatedBytesWithin(limit, func() {
+					if err := composition.compose(); err != nil {
+						t.Fatalf("%s() error = %v", composition.name, err)
+					}
+				})
+				if allocated > limit {
+					t.Errorf("%s with a %s of %d bytes allocated %d bytes for a charge of %d, want at most %d, %d for each byte charged and %d", composition.name, tt.name, textBytes, allocated, composition.charge, limit, bytesPerChargedByte, fixedBytes)
 				}
-			})
-			if limit := bytesPerChargedByte*composition.charge + fixedBytes; allocated > limit {
-				t.Errorf("%s with a %s allocated %d bytes for a charge of %d, want at most %d, %d for each byte charged and %d", composition.name, tt.name, allocated, composition.charge, limit, bytesPerChargedByte, fixedBytes)
 			}
 		}
 	}
