@@ -48,6 +48,24 @@ func TestCompilePatternChainStorageIsLinearInDepth(t *testing.T) {
 	}
 }
 
+func TestCompileUnionRestrictionChainStorageIsLinearInDepth(t *testing.T) {
+	t.Parallel()
+
+	const (
+		members = 20000
+		depth   = 1000
+	)
+	// The value budget of the reduced options is 53 MB. The union holds 80 kB
+	// of member IDs, and a copy for each restriction would hold 80 MB.
+	reduced := schema.Options{MaxSchemaTotalBytes: 2 << 20, MaxSchemaInstantiatedNodes: 48000}
+	for _, facets := range []string{"", `<xs:pattern value="1"/>`} {
+		document := unionRestrictionChain(members, depth, facets)
+		if _, err := schema.Compile(reduced, []source.Source{source.Bytes("chain.xsd", []byte(document))}); err != nil {
+			t.Errorf("%d-deep chain of restrictions holding %q over a union of %d members under reduced options = %v", depth, facets, members, err)
+		}
+	}
+}
+
 func TestCompileValueStorageLimitNamesOptions(t *testing.T) {
 	t.Parallel()
 

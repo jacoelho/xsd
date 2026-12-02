@@ -37,10 +37,8 @@ type simpleTypeDraft struct {
 	spec value.TypeSpec
 	decl simpleType
 	// restricted is the value structure of the base a restriction draft
-	// restricts, and restrictedUnionMembers the member count of that base
-	// when it is a union; both are zero for a list or union definition.
-	restricted             value.TypeView
-	restrictedUnionMembers int
+	// restricts; it is zero for a list or union definition.
+	restricted value.TypeView
 }
 
 // simpleTypeByID returns the declaration at id when it is within types.

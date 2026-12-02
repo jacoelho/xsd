@@ -692,8 +692,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 }
 
 // restrictSimpleType derives a restriction step of baseID named name with the
-// facet children of parent, and charges the union members it carries. Errors
-// are located at at.
+// facet children of parent. Errors are located at at.
 func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	if err := checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
@@ -707,11 +706,6 @@ func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeI
 	}
 	if err = c.compileFacetChildren(parent, &st, baseID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
-	}
-	if st.restricted.Variety == value.Union {
-		if err = c.chargeSimpleUnionMemberEntries(at, st.restrictedUnionMembers); err != nil {
-			return simpleTypeDraft{}, err
-		}
 	}
 	return st, nil
 }

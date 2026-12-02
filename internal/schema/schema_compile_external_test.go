@@ -2811,17 +2811,17 @@ func TestSimpleUnionMemberEntryLimit(t *testing.T) {
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
-func TestSimpleUnionMemberEntryLimitIncludesRestrictions(t *testing.T) {
+func TestSimpleUnionMemberEntryLimitCountsNoRestrictionOfAUnion(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="u"><xs:union memberTypes="xs:int xs:string"/></xs:simpleType>
   <xs:simpleType name="r1"><xs:restriction base="u"/></xs:simpleType>
-  <xs:simpleType name="r2"><xs:restriction base="r1"/></xs:simpleType>
+  <xs:simpleType name="r2"><xs:restriction base="r1"><xs:pattern value="1"/></xs:restriction></xs:simpleType>
 </xs:schema>`
 	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(xsdText))} }
-	if _, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 6}, sourceFor()); err != nil {
-		t.Fatalf("Compile(exact restricted-union member entries) error = %v", err)
+	if _, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 2}, sourceFor()); err != nil {
+		t.Fatalf("Compile(the union's member entries) error = %v", err)
 	}
-	_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 5}, sourceFor())
+	_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 1}, sourceFor())
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 

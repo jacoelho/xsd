@@ -61,7 +61,7 @@ type CompileOptions struct {
 	// MaxSubstitutionClosureEntries caps aggregate transitive substitution-group relationships. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSubstitutionClosureEntries int
-	// MaxSimpleUnionMemberEntries caps aggregate flattened simple-union members. Zero uses the default.
+	// MaxSimpleUnionMemberEntries caps the aggregate flattened members of simple union definitions; a restriction of a union counts none. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSimpleUnionMemberEntries int
 	// MaxSchemaPatternWork caps regular-expression matching work for one schema literal. Zero uses the finite default.
