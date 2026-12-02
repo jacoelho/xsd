@@ -381,9 +381,11 @@ func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.Att
 }
 
 func (s *session) validateDefaultAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
-	// The pending selections are read as a field: a call here would cost
+	// The pending selections are read as a field, and the evaluator is asked
+	// only for a type with a default a field observes: a call here would cost
 	// every element start that reaches its attributes.
-	absent := set.AbsentValueSlots(len(s.doc.identity.selections) != 0)
+	fieldsPending := len(s.doc.identity.selections) != 0 && set.FieldsObserveAbsentValues() && s.doc.identity.awaitsAttributeFields()
+	absent := set.AbsentValueSlots(fieldsPending)
 	for slotIndex := range absent.Len() {
 		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, absent, slotIndex)); err != nil {
 			return err

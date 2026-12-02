@@ -106,6 +106,9 @@ func TestAbsentValueSlotsAreTheOnesValidationObserves(t *testing.T) {
 			if got := absentValueSlotNames(t, rt, &set, set.AbsentValueSlots(false)); !slices.Equal(got, test.always) {
 				t.Errorf("slots observed outside a selection = %v, want %v", got, test.always)
 			}
+			if got, want := set.FieldsObserveAbsentValues(), !slices.Equal(test.always, test.whileFields); got != want {
+				t.Fatalf("FieldsObserveAbsentValues() = %t, want %t", got, want)
+			}
 			if got := absentValueSlotNames(t, rt, &set, set.AbsentValueSlots(true)); !slices.Equal(got, test.whileFields) {
 				t.Errorf("slots observed while a selection awaits fields = %v, want %v", got, test.whileFields)
 			}

@@ -439,6 +439,15 @@ func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldNa
 	return e.collectedFieldMatches(matches)
 }
 
+// awaitsAttributeFields reports whether a pending selection can take an
+// attribute of the current element in a field: whether the window that
+// dispatchAttributeFieldMatches reads holds a selection. A helper shared
+// with it would add a call to every attribute dispatch.
+func (e *identityEvaluation) awaitsAttributeFields() bool {
+	start, end := e.selectionWindow(e.dispatch.AttributeFieldBaseDepths(len(e.path)))
+	return start != end
+}
+
 func (e *identityEvaluation) collectedFieldMatches(matches []identityFieldMatch) []identityFieldMatch {
 	if len(matches) > 1 {
 		sortIdentityFieldMatches(matches)

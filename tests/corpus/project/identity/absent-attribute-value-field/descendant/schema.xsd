@@ -1,0 +1,20 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p" targetNamespace="urn:p">
+  <xs:complexType name="box">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="box" type="p:box"/>
+      <xs:element name="cell">
+        <xs:complexType>
+          <xs:attribute name="a" type="xs:string" default="one"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:choice>
+  </xs:complexType>
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="row" type="p:box" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:unique name="descendant"><xs:selector xpath="row"/><xs:field xpath=".//@a"/></xs:unique>
+  </xs:element>
+</xs:schema>

@@ -296,14 +296,22 @@ func (s *AttributeUseSetRead) emptyAttributesComplete() bool {
 	return s.requiredLen == 0 && s.absentLen == 0
 }
 
+// FieldsObserveAbsentValues reports whether AbsentValueSlots depends on its
+// argument: whether a field path of the schema can select the name of a use
+// whose default or fixed value carries no document identity.
+func (s *AttributeUseSetRead) FieldsObserveAbsentValues() bool {
+	return !s.absentAllIdentity
+}
+
 // AbsentValueSlots returns, in slot order, the slots whose default or fixed
 // value validation can observe on an element that omits the attribute. The ID
 // and IDREF tables observe a value that carries document identity wherever
 // the element is. An identity-constraint field observes any other value, so
 // the slot of one a field path of the schema can select is returned only
 // while fieldsPending: while a selected node of the document awaits its
-// fields. A slot is listed only for an observer: no required use is returned,
-// and no use whose absent value nothing reads.
+// fields at a depth from which an attribute field path can reach the element.
+// A slot is listed only for an observer: no required use is returned, and no
+// use whose absent value nothing reads.
 func (s *AttributeUseSetRead) AbsentValueSlots(fieldsPending bool) AttributeUseSlots { //nolint:revive // fieldsPending is a fact of the document that the rule reads, not a mode of the caller.
 	absentEnd := s.requiredLen + s.absentLen
 	if fieldsPending || s.absentAllIdentity {

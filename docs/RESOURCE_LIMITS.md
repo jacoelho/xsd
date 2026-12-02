@@ -532,9 +532,13 @@ bytes before escaping, so retained diagnostic text is bounded by `MaxErrors`.
 An element start reads the attributes the element carries, the required uses
 of its type, and those default and fixed attribute values of its type that
 something can observe. A value that carries an ID or IDREF is always read. Any
-other value is read only while an element selected by an identity constraint
-awaits its fields, and only when some field path of the schema can select the
-attribute's name. Inside such a selection an element therefore costs the
+other value is read only when some field path of the schema can select the
+attribute's name, and only on an element that an attribute field path can
+reach from an element that an identity constraint selected and that awaits
+its fields: the selected element itself for a path such as `@a`, its
+children for `c/@a`, every element below it for `.//@a`. Reach is by depth
+and joins the attribute field paths of every constraint, whichever
+constraint selected the waiting element. An element so reached costs the
 field-selectable defaults of its type, each a node a field may select; no
 limit charges that product. A default or fixed value nothing can observe
 costs an element nothing, however many its type declares.

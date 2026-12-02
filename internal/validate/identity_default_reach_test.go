@@ -1,0 +1,103 @@
+package validate
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/source"
+)
+
+// TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach counts
+// the default values an element start reads for a type with fifty defaulted
+// attributes, at each element of root/group/item/leaf while the selection of
+// group awaits its fields. The schema names every attribute in a field (@*),
+// so the count is fifty where an attribute field path of the schema can match
+// an attribute of the element from a pending selection, and none elsewhere.
+func TestElementStartReadsFieldDefaultsOnlyWhereAnAttributeFieldCanReach(t *testing.T) {
+	t.Parallel()
+	const defaults = 50
+	tests := []struct {
+		name string
+		// groupField is the field of the constraint that selects group.
+		groupField string
+		// otherField is the field of a constraint whose selector selects no
+		// element of the document.
+		otherField string
+		// want holds the defaults read at group, item and leaf.
+		want [3]int
+	}{
+		{name: "element field beside an attribute field of another selector", groupField: "item", otherField: "@*", want: [3]int{defaults, 0, 0}},
+		{name: "attribute of the selected element", groupField: "@*", otherField: "name", want: [3]int{defaults, 0, 0}},
+		{name: "attribute of a child", groupField: "item/@*", otherField: "name", want: [3]int{0, defaults, 0}},
+		{name: "attributes of the selected element and of a grandchild", groupField: "@d0 | item/leaf/@*", otherField: "name", want: [3]int{defaults, defaults, defaults}},
+		{name: "attribute of any descendant", groupField: ".//item/@*", otherField: "name", want: [3]int{0, defaults, defaults}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var attributes strings.Builder
+			for i := range defaults {
+				fmt.Fprintf(&attributes, `<xs:attribute name="d%d" type="xs:string" default="x"/>`, i)
+			}
+			xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="wide">
+    <xs:sequence><xs:any processContents="lax" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>` + attributes.String() + `
+  </xs:complexType>
+  <xs:element name="group" type="wide"/>
+  <xs:element name="item" type="wide"/>
+  <xs:element name="leaf" type="wide"/>
+  <xs:element name="root">
+    <xs:complexType><xs:sequence><xs:element ref="group" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
+    <xs:unique name="groups"><xs:selector xpath="group"/><xs:field xpath="` + test.groupField + `"/></xs:unique>
+    <xs:unique name="others"><xs:selector xpath="other"/><xs:field xpath="` + test.otherField + `"/></xs:unique>
+  </xs:element>
+</xs:schema>`
+			rt, err := compileSources([]source.Source{source.Bytes("reach.xsd", []byte(xsdText))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wide, ok := rt.GlobalType(mustQNameForTest(t, rt, "wide"))
+			if !ok {
+				t.Fatal("GlobalType(wide) failed")
+			}
+			set, isComplex, ok := rt.AttributeUseSetForType(wide)
+			if !isComplex || !ok {
+				t.Fatal("AttributeUseSetForType(wide) failed")
+			}
+			if got := set.AbsentValueSlots(true).Len(); got != defaults {
+				t.Fatalf("a field can select %d defaults of the type, want %d", got, defaults)
+			}
+			evaluation := newIdentityEvaluationForTest(rt)
+			for depth, local := range []string{"root", "group", "item", "leaf"} {
+				name := resolveKnownNameForTest(t, rt, "", local)
+				element, ok := rt.GlobalElement(name)
+				if !ok {
+					t.Fatalf("GlobalElement(%s) failed", local)
+				}
+				if err := evaluation.startElement(identityElementStart{Context: identityTestContext("/root", 1, 1), Name: name, Element: element, Mode: elementAssessed}); err != nil {
+					t.Fatalf("startElement(%s) error = %v", local, err)
+				}
+				if depth == 0 {
+					continue
+				}
+				if len(evaluation.selections) != 1 {
+					t.Fatalf("at %s %d selections are pending, want that of group", local, len(evaluation.selections))
+				}
+				if got, want := set.AbsentValueSlots(evaluation.awaitsAttributeFields()).Len(), test.want[depth-1]; got != want {
+					t.Errorf("the start of %s reads %d defaults, want %d", local, got, want)
+				}
+			}
+		})
+	}
+}
+
+func mustQNameForTest(t *testing.T, rt *schema.Schema, local string) schema.QName {
+	t.Helper()
+	name, ok := rt.ResolveName("", local).QName()
+	if !ok {
+		t.Fatalf("the schema does not know the name %s", local)
+	}
+	return name
+}
