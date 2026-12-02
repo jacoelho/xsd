@@ -106,8 +106,9 @@ type classes struct {
 	count    int
 }
 
-// buildBudget meters DFA construction in steps of bounded cost, so compiling a
-// pattern costs at most a fixed amount whatever the DFA attempt finds.
+// buildBudget meters one phase of compiling a pattern in steps of bounded cost:
+// the set algebra of parsing, or DFA construction. Each phase costs at most a
+// fixed amount whatever the pattern holds.
 type buildBudget struct {
 	remaining uint64
 }

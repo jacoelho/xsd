@@ -147,7 +147,7 @@ func TestNodeAdmissionStopsParserAllocation(t *testing.T) {
 			err  error
 		)
 		allocs := testing.AllocsPerRun(3, func() {
-			p := parser{source: source, limits: options}
+			p := newParser(source, options)
 			root, err = p.parse()
 		})
 		if root != nil || !IsLimit(err) {
@@ -181,6 +181,9 @@ func (l compileLimits) withDefaults() compileLimits {
 	}
 	if l.depth == 0 {
 		l.depth = f.depth
+	}
+	if l.setSteps == 0 {
+		l.setSteps = f.setSteps
 	}
 	if l.dfaStates == 0 {
 		l.dfaStates = f.dfaStates

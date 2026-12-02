@@ -41,7 +41,7 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | `MaxSchemaPatternWork` | `536_870_912` | Max regular-expression matching work for one schema literal (enumeration, bound, fixed or default value), across all pattern facets, list items and union members. Same unit as `MaxInstancePatternWork`. Unsigned. |
 | `MaxSchemaTotalPatternWork` | `8_589_934_592` | Max regular-expression matching work summed over every schema-literal evaluation of one compilation. Each facet literal and each fixed or default value is evaluated and charged once. Same unit. |
 | `MaxSchemaPatternRetainedBytes` | `64 MiB` | Max estimated memory retained by compiled regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
-| `MaxSchemaPatternAnalysisSteps` | `268_435_456` | Max automaton-construction work spent compiling regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
+| `MaxSchemaPatternAnalysisSteps` | `268_435_456` | Max character-set and automaton-construction work spent compiling regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
 
 These limits apply to explicit sources and resolver-loaded includes/imports.
 Finite `minOccurs` and `maxOccurs` values cannot exceed `4294967295`.
@@ -330,7 +330,8 @@ side, whatever the depth of its type.
 Each pattern is compiled under fixed structural bounds that are not options:
 source 1 MiB, 100,000 AST nodes, 100,000 NFA states (a counted repeat is
 charged as if its body were written out once per iteration, even when it
-compiles to a counter), 1,000,000 retained character ranges, and nesting depth
+compiles to a counter), 1,000,000 retained character ranges, 4,194,304
+set-construction steps, and nesting depth
 1,024. The state bound applies only to a pattern that compiles to an NFA: a
 run-length matcher keeps one atom per repeat, whatever its count.
 Exceeding one reports `schema.limit`. These bound one compiled machine, not the
@@ -347,26 +348,50 @@ more than 256 classes of characters or divide the non-ASCII characters into
 more than 65,536 runs of one class, and one whose construction meets two
 automaton states with the same 64-bit hash.
 
-The steps an attempt spends, whether the table is kept or abandoned, are
-charged to `MaxSchemaPatternAnalysisSteps`, and a compilation whose distinct
-patterns spend more reports `schema.limit`. A literal and a pattern over the
-unrolled-state bound attempt no table and spend none. The fixed bound limits
-one pattern to 131,072 steps, but the number of distinct patterns is limited
-only by the schema's size, so without the aggregate a schema of short patterns
-that each defeat the table would compile in time proportional to their count.
+Building the character sets of a pattern is counted in set-construction steps.
+A multi-character escape such as `\d`, `\W` or `\p{L}` is built once for the
+pattern, and a character class unites its terms, keeps the XML characters of
+the result, and complements or subtracts as the class says. An intersection, a
+subtraction and a complement spend one step per character range of their two
+operands. A union of K terms spends each range of those terms once per level
+of its merge, which is one more than the number of bits of K. A class spends
+one step per term, and an escape it names again is not merged again: it spends
+one step per distinct escape the class already names. `[a-z]` spends 7 steps,
+`\d` 26, `[\s\S]` 39, `\p{L}` 689, `[\p{L}\p{N} ]` 4,121 and `[\w\W]` 5,900.
+A pattern over the bound cannot fall back to another matcher, so it reports
+`schema.limit`. Sets the compiled pattern keeps do not reach the bound: about
+850 classes `[\p{L}\p{N} ]` or `[^\p{L}]` in one pattern exceed the retained
+character-range bound first. The step bound stops a pattern that builds sets
+only to merge or subtract them away, such as more than about 830 classes
+`[\w\W]` or one class of more than about 210,000 single characters.
 
-Measured on one machine, a step takes 1 to 13 ns. An abandoned attempt costs at
-most about 0.75 ms and allocates about 1.6 MB, released when it ends; compiling
-an NFA at the 100,000-state bound costs about 6 ms and 30 MB. The default
-admits 2,048 patterns that each spend the per-pattern bound, such as
+The steps a pattern's sets and its table attempt spend, whether the table is
+kept or abandoned, are charged to `MaxSchemaPatternAnalysisSteps`, and a
+compilation whose distinct patterns spend more reports `schema.limit`. A
+pattern without a multi-character escape or a character class builds no set,
+and a literal and a pattern over the unrolled-state bound attempt no table;
+`abc` spends nothing. The fixed bounds limit one pattern to 4,194,304 steps
+for its sets and 131,072 for its table, but the number of distinct patterns is
+limited only by the schema's size, so without the aggregate a schema of short
+patterns that each defeat the table would compile in time proportional to
+their count. The steps are charged after a pattern compiles, so a compilation
+overruns the option by at most the steps of one pattern.
+
+Measured on one machine, a table step takes 1 to 13 ns. An abandoned attempt
+costs at most about 0.75 ms and allocates about 1.6 MB, released when it ends;
+compiling an NFA at the 100,000-state bound costs about 6 ms and 30 MB. The
+default admits 2,048 patterns that each spend the table bound, such as
 `(a?){1,2000}`; they compile in about 1.4 s. The costliest shape measured per
-step, `[a-c]{8190}`, spends 32,904 steps in 0.4 ms, so about 8,150 of them fit
-and compile in about 3.5 s. Lower the option to tighten that bound for schemas
+table step, `[a-c]{8190}`, spends 32,911 steps in 0.4 ms, so about 8,150 of
+them fit and compile in about 3.5 s. The default admits 62 patterns that each
+spend both fixed bounds. Lower the option to tighten that bound for schemas
 from untrusted sources. Ordinary patterns spend far less: the median pattern
-of the W3C and project corpora spends about 550 steps, the largest total of
-one compilation there is 131,072 (one abandoned pattern), and 3,000
+of the W3C and project corpora spends about 370 steps, the median for sets
+alone is about 20, and none spends more than 6,833 on its sets; the largest total of one
+compilation there is 131,095 (one abandoned pattern), and 3,000
 Unicode-category patterns `[\p{L}\p{N} ]{1,n}` with n from 1 to 3,000 spend
-about 133.5 million, half the default.
+about 145.9 million, 12.4 million of them on sets and just over half the
+default.
 
 The retained-bytes estimate of one pattern is 256 bytes of fixed overhead plus
 the source length. A table pattern adds 224 bytes, 2 bytes per table entry and
@@ -399,8 +424,8 @@ per-pattern NFA caps (about 13 MB each), about 3,900 tables at the entry
 bound, and about 6,000 Unicode-category patterns of the `[\p{L}\p{N} ]` class
 (about 10.7 KB each). `MaxSchemaPatternAnalysisSteps` does not bind before it
 for these: a table at the entry bound spends about 57,000 steps and
-`[\p{L}\p{N} ]{1,70}` about 24,500, so its default admits about 4,600 and
-10,900 of them. The largest aggregate observed across the W3C and project
+`[\p{L}\p{N} ]{1,70}` about 28,600, so its default admits about 4,600 and
+9,400 of them. The largest aggregate observed across the W3C and project
 corpora under default options is about 42 KB, so the default leaves large
 headroom.
 

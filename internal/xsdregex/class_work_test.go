@@ -1,0 +1,73 @@
+package xsdregex
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func parsedSet(t *testing.T, source string) rangeSet {
+	t.Helper()
+	p := newParser([]rune(source), fixedCompileLimits)
+	root, err := p.parse()
+	if err != nil || root.kind != nodeSet {
+		t.Fatalf("parse(%q) = %v, %v; want one set", source, root, err)
+	}
+	return root.set
+}
+
+func TestClassConstructionIsChargedAndBounded(t *testing.T) {
+	t.Parallel()
+
+	if pattern, err := Compile(strings.Repeat(`[\w\W]`, 99_000)); pattern != nil || !IsLimit(err) {
+		t.Errorf("Compile of 99,000 classes that each unite \\w and \\W = (%v, %v), want nil and a limit error", pattern != nil, err)
+	}
+
+	const classes = 8
+	named := uint64(len(parsedSet(t, `\w`).ranges) + len(parsedSet(t, `\W`).ranges))
+	if got := mustCompile(t, strings.Repeat(`[\w\W]`, classes)).AnalysisSteps(); got < classes*named {
+		t.Errorf("AnalysisSteps() of %d classes that each unite %d ranges = %d, want at least %d", classes, named, got, classes*named)
+	}
+
+	const repeats = 64_000
+	once := mustCompile(t, `[\w]`).AnalysisSteps()
+	repeated := mustCompile(t, "["+strings.Repeat(`\w`, repeats)+"]").AnalysisSteps()
+	if repeated > once+4*repeats {
+		t.Errorf("AnalysisSteps() of a class naming \\w %d times = %d, want at most %d: a repeated term is merged once", repeats, repeated, once+4*repeats)
+	}
+}
+
+func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{`\d`, `\P{L}`, `.`, `[abc]`, `[^a-z]`, `[\w\W]`, `[\p{L}-[a-z]]`, `[\d\d\s\d]`} {
+		limits := withoutDFA()
+		spent := mustCompileWithoutDFA(t, source).AnalysisSteps()
+		if spent == 0 {
+			t.Fatalf("%q builds its sets in no step", source)
+		}
+		limits.setSteps = spent
+		if _, err := compileWithLimits(source, limits); err != nil {
+			t.Errorf("%q under the %d set steps it spends: %v", source, spent, err)
+		}
+		limits.setSteps = spent - 1
+		_, err := compileWithLimits(source, limits)
+		if failure, ok := errors.AsType[*patternError](err); !ok || failure.Kind != errorLimit || failure.What != setStepLimitError {
+			t.Errorf("%q under %d set steps, one fewer than it spends: error = %v, want the set-step limit", source, spent-1, err)
+		}
+	}
+}
+
+func TestRepeatedClassTermsNameTheSameCharacters(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct{ repeated, once string }{
+		{`[\w\d\w\s\d\w]`, `[\w\d\s]`},
+		{`[\p{L}a\p{L}\p{Nd}\p{L}]`, `[a\p{L}\p{Nd}]`},
+		{`[^\s\s\S\s]`, `[^\s\S]`},
+		{`[\p{IsBasicLatin}\p{IsBasicLatin}-[\d\d]]`, `[\p{IsBasicLatin}-[\d]]`},
+	} {
+		if got, want := parsedSet(t, test.repeated), parsedSet(t, test.once); !slices.Equal(got.ranges, want.ranges) {
+			t.Errorf("%s holds %d ranges, %s holds %d; want the same characters", test.repeated, len(got.ranges), test.once, len(want.ranges))
+		}
+	}
+}

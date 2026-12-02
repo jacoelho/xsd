@@ -29,7 +29,7 @@ func repeatLanguageSources(body string) []string {
 
 func mustParse(t *testing.T, source string) *node {
 	t.Helper()
-	p := parser{source: []rune(source), limits: fixedCompileLimits}
+	p := newParser([]rune(source), fixedCompileLimits)
 	root, err := p.parse()
 	if err != nil {
 		t.Fatalf("parse %q: %v", source, err)

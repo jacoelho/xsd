@@ -30,8 +30,9 @@ const (
 	// from the per-pattern caps; docs/RESOURCE_LIMITS.md gives the derivation.
 	defaultMaxSchemaPatternRetainedBytes = int64(64 << 20)
 	// defaultMaxSchemaPatternAnalysisSteps admits 2,048 patterns that each
-	// spend the largest xsdregex.Pattern.AnalysisSteps;
-	// docs/RESOURCE_LIMITS.md gives the derivation.
+	// spend the xsdregex table-attempt step bound, or 62 that also spend its
+	// set-construction step bound; docs/RESOURCE_LIMITS.md gives the
+	// derivation.
 	defaultMaxSchemaPatternAnalysisSteps = 1 << 28
 )
 

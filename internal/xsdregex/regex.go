@@ -74,6 +74,10 @@ func IsInternal(err error) bool {
 // aggregate over patterns is admitted by the caller from
 // Pattern.RetainedBytes.
 //
+// setSteps bounds the set algebra of parsing: the steps the functions of
+// ranges.go spend, one per character-class term, and, for each escape among
+// the terms, one per escape set the class already holds.
+//
 // dfaStates, dfaEntries and dfaSteps bound the DFA attempt: the unrolled
 // machine it starts from, the table it retains and the construction work it
 // spends. A pattern over one of them is not rejected; it compiles to another
@@ -84,6 +88,7 @@ type compileLimits struct {
 	states         uint64
 	retainedRanges uint64
 	depth          uint64
+	setSteps       uint64
 	dfaStates      uint64
 	dfaEntries     uint64
 	dfaSteps       uint64
@@ -97,6 +102,7 @@ var fixedCompileLimits = compileLimits{
 	states:         100_000,
 	retainedRanges: 1_000_000,
 	depth:          1_024,
+	setSteps:       1 << 22,
 	dfaStates:      8_192,
 	dfaEntries:     8_192,
 	dfaSteps:       1 << 17,
@@ -188,23 +194,22 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if !utf8.ValidString(source) {
 		return nil, &patternError{Kind: errorSyntax, Offset: -1, What: "pattern is not valid UTF-8"}
 	}
-	p := parser{
-		source: []rune(source),
-		limits: options,
-	}
+	p := newParser([]rune(source), options)
 	root, err := p.parse()
 	if err != nil {
 		return nil, err
 	}
+	setSteps := options.setSteps - p.sets.remaining
 	atoms, isLinear := linearAtoms(root)
 	if literal, ok := linearLiteral(atoms); isLinear && ok {
-		return &Pattern{source: source, literal: literal, mode: modeLiteral}, nil
+		return &Pattern{source: source, literal: literal, mode: modeLiteral, analysisSteps: setSteps}, nil
 	}
 	plan := newRepeatPlan(root, p.nodes)
 	table, steps, err := compileDFA(root, plan.unrolled, options)
 	if err != nil {
 		return nil, err
 	}
+	steps += setSteps
 	if table != nil {
 		return &Pattern{source: source, dfa: table, mode: modeDFA, analysisSteps: steps}, nil
 	}
@@ -232,10 +237,12 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	return pattern, nil
 }
 
-// AnalysisSteps returns the steps Compile spent determinising the pattern,
-// whether or not the pattern kept the table. A literal and a pattern over the
-// DFA state bound spend none, and no pattern spends more than the DFA step
-// bound. The count depends only on the pattern text.
+// AnalysisSteps returns the steps Compile spent building the pattern's
+// character sets and determinising it, whether or not the pattern kept the
+// table. A pattern with no multi-character escape and no character class
+// builds no set, and a literal or a pattern over the DFA state bound attempts
+// no table. No pattern spends more than the two fixed step bounds together.
+// The count depends only on the pattern text.
 func (p *Pattern) AnalysisSteps() uint64 {
 	return p.analysisSteps
 }
@@ -327,14 +334,26 @@ type parser struct {
 	categorySets categorySetCache
 	source       []rune
 	limits       compileLimits
-	pos          int
-	depth        uint64
-	nodes        uint64
+	// sets holds what is left of limits.setSteps.
+	sets  buildBudget
+	pos   int
+	depth uint64
+	nodes uint64
 	// retainedRanges counts runeRange elements (by cap) of distinct backing arrays.
 	retainedRanges uint64
 }
 
+func newParser(source []rune, limits compileLimits) parser {
+	return parser{source: source, limits: limits, sets: buildBudget{remaining: limits.setSteps}}
+}
+
 const simpleSetCacheCapacity = 10 // d, D, s, S, w, W, i, I, c, and C.
+
+// escapeSetCapacity is the most distinct sets the multi-character escapes of
+// one parse name: every key of its two caches.
+func escapeSetCapacity() int {
+	return simpleSetCacheCapacity + categorySetCacheCapacity()
+}
 
 // namedCategorySet accepts the closed category and block catalogs. Both p/P
 // polarities are cached, so this is the exact maximum number of valid keys.
@@ -543,7 +562,11 @@ func (p *parser) parseClassAtom() (*node, error) {
 
 func (p *parser) parseDotAtom() (*node, error) {
 	p.pos++
-	return p.setNode(subtractSets(xmlCharacters, setFromRanges([]runeRange{{lo: '\n', hi: '\n'}, {lo: '\r', hi: '\r'}})))
+	set, err := p.charged(subtractSets(xmlCharacters, setFromRanges([]runeRange{{lo: '\n', hi: '\n'}, {lo: '\r', hi: '\r'}}), &p.sets))
+	if err != nil {
+		return nil, err
+	}
+	return p.setNode(set)
 }
 
 func (p *parser) parseEscapeAtom() (*node, error) {
@@ -579,58 +602,71 @@ func (p *parser) parseEscape() (rangeSet, bool, error) {
 	if set, ok := p.simpleSets[r]; ok {
 		return set, false, nil
 	}
-	escape := parseSimpleEscape(r)
-	if !escape.ok {
-		return rangeSet{}, false, p.syntax("invalid escape")
+	if literal, ok := singleCharEscape(r); ok {
+		return singletonSet(literal), true, nil
 	}
-	if !escape.literal {
-		if p.simpleSets == nil {
-			p.simpleSets = make(map[rune]rangeSet, simpleSetCacheCapacity)
-		}
-		p.simpleSets[r] = escape.set
+	set, err := p.multiCharEscape(r)
+	if err != nil {
+		return rangeSet{}, false, err
 	}
-	return escape.set, escape.literal, nil
+	if p.simpleSets == nil {
+		p.simpleSets = make(map[rune]rangeSet, simpleSetCacheCapacity)
+	}
+	p.simpleSets[r] = set
+	return set, false, nil
 }
 
-type simpleEscape struct {
-	set     rangeSet
-	literal bool
-	ok      bool
-}
-
-func parseSimpleEscape(r rune) (result simpleEscape) {
+func singleCharEscape(r rune) (rune, bool) {
 	switch r {
 	case 'n':
-		return simpleEscape{set: singletonSet('\n'), literal: true, ok: true}
+		return '\n', true
 	case 'r':
-		return simpleEscape{set: singletonSet('\r'), literal: true, ok: true}
+		return '\r', true
 	case 't':
-		return simpleEscape{set: singletonSet('\t'), literal: true, ok: true}
+		return '\t', true
 	case '\\', '|', '.', '?', '*', '+', '{', '}', '(', ')', '[', ']', '^', '-':
-		return simpleEscape{set: singletonSet(r), literal: true, ok: true}
-	case 'd':
-		return simpleEscape{set: intersectSets(decimalDigits, xmlCharacters), ok: true}
-	case 'D':
-		return simpleEscape{set: complementXML(decimalDigits), ok: true}
-	case 's':
-		return simpleEscape{set: xsdSpaceSet(), ok: true}
-	case 'S':
-		return simpleEscape{set: complementXML(xsdSpaceSet()), ok: true}
-	case 'w':
-		return simpleEscape{set: wordEscape, ok: true}
-	case 'W':
-		return simpleEscape{set: complementXML(wordEscape), ok: true}
-	case 'i':
-		return simpleEscape{set: xmlNameStartChars, ok: true}
-	case 'I':
-		return simpleEscape{set: complementXML(xmlNameStartChars), ok: true}
-	case 'c':
-		return simpleEscape{set: intersectSets(xmlNameChars, xmlCharacters), ok: true}
-	case 'C':
-		return simpleEscape{set: complementXML(xmlNameChars), ok: true}
+		return r, true
 	default:
-		return simpleEscape{}
+		return 0, false
 	}
+}
+
+func (p *parser) multiCharEscape(r rune) (rangeSet, error) {
+	switch r {
+	case 'd':
+		return p.charged(intersectSets(decimalDigits, xmlCharacters, &p.sets))
+	case 'D':
+		return p.charged(complementXML(decimalDigits, &p.sets))
+	case 's':
+		return xsdSpaces, nil
+	case 'S':
+		return p.charged(complementXML(xsdSpaces, &p.sets))
+	case 'w':
+		return wordEscape, nil
+	case 'W':
+		return p.charged(complementXML(wordEscape, &p.sets))
+	case 'i':
+		return xmlNameStartChars, nil
+	case 'I':
+		return p.charged(complementXML(xmlNameStartChars, &p.sets))
+	case 'c':
+		return p.charged(intersectSets(xmlNameChars, xmlCharacters, &p.sets))
+	case 'C':
+		return p.charged(complementXML(xmlNameChars, &p.sets))
+	default:
+		return rangeSet{}, p.syntax("invalid escape")
+	}
+}
+
+const setStepLimitError = "character-set construction exceeds step limit"
+
+// charged returns a set the set algebra built, or the limit failure of the
+// budget that refused it.
+func (p *parser) charged(set rangeSet, ok bool) (rangeSet, error) { //nolint:revive // ok is the second result of a set operation, not a mode of this function.
+	if !ok {
+		return rangeSet{}, p.limit(setStepLimitError)
+	}
+	return set, nil
 }
 
 func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
@@ -653,10 +689,15 @@ func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
 	if !ok {
 		return rangeSet{}, false, p.syntax("unknown category or block")
 	}
+	var err error
 	if kind == 'P' {
-		set = complementXML(set)
+		if set, err = p.charged(complementXML(set, &p.sets)); err != nil {
+			return rangeSet{}, false, err
+		}
 	}
-	set = intersectSets(set, xmlCharacters)
+	if set, err = p.charged(intersectSets(set, xmlCharacters, &p.sets)); err != nil {
+		return rangeSet{}, false, err
+	}
 	p.categorySets.store(kind, name, set)
 	return set, false, nil
 }
@@ -721,6 +762,13 @@ func (p *parser) parseClassBodyStep(polarity classPolarity, terms []classTerm) (
 	if err != nil {
 		return classBodyStep{}, err
 	}
+	return p.addClassTerm(terms, term)
+}
+
+func (p *parser) addClassTerm(terms []classTerm, term classTerm) (classBodyStep, error) {
+	if !p.sets.spend(1) {
+		return classBodyStep{}, p.limit(setStepLimitError)
+	}
 	return classBodyStep{terms: append(terms, term)}, nil
 }
 
@@ -736,7 +784,7 @@ func (p *parser) parseClassDash(polarity classPolarity, terms []classTerm) (clas
 		return classBodyStep{}, p.syntax("unescaped dash must begin or end a character group")
 	}
 	p.pos++
-	return classBodyStep{terms: append(terms, classTerm{set: singletonSet('-'), single: true})}, nil
+	return p.addClassTerm(terms, classTerm{set: singletonSet('-'), kind: termChar})
 }
 
 func (p *parser) finishClass(polarity classPolarity, terms []classTerm) (rangeSet, error) {
@@ -745,11 +793,15 @@ func (p *parser) finishClass(polarity classPolarity, terms []classTerm) (rangeSe
 	}
 	p.pos++
 	p.depth--
-	base := classTermsSet(terms)
-	if polarity == classNegated {
-		base = complementXML(base)
+	return p.classSet(polarity, terms)
+}
+
+func (p *parser) classSet(polarity classPolarity, terms []classTerm) (rangeSet, error) {
+	base, err := p.classTermsSet(terms)
+	if err != nil || polarity == classPositive {
+		return base, err
 	}
-	return base, nil
+	return p.charged(complementXML(base, &p.sets))
 }
 
 func (p *parser) parseClassSubtraction(polarity classPolarity, terms []classTerm) (rangeSet, error) {
@@ -763,12 +815,11 @@ func (p *parser) parseClassSubtraction(polarity classPolarity, terms []classTerm
 	}
 	p.pos++
 	p.depth--
-	base := classTermsSet(terms)
-	if polarity == classNegated {
-		base = complementXML(base)
+	base, err := p.classSet(polarity, terms)
+	if err != nil {
+		return rangeSet{}, err
 	}
-	base = subtractSets(base, subtracted)
-	return base, nil
+	return p.charged(subtractSets(base, subtracted, &p.sets))
 }
 
 // peek returns the rune offset positions past the cursor, or 0 past the end.
@@ -791,7 +842,7 @@ func (p *parser) parseClassTermAndRange(position classTermPosition) (classTerm, 
 		return classTerm{}, err
 	}
 	// A dash followed by `]`, `[` or `-[` belongs to the group, not a range.
-	if !term.single || p.peek(0) != '-' {
+	if term.kind != termChar || p.peek(0) != '-' {
 		return term, nil
 	}
 	if next := p.peek(1); next == 0 || next == ']' || next == '[' || p.dashBeforeSubtraction(1) {
@@ -805,15 +856,24 @@ func (p *parser) parseClassTermAndRange(position classTermPosition) (classTerm, 
 	if end.set.ranges[0].lo < term.set.ranges[0].lo {
 		return classTerm{}, p.syntax("descending character range")
 	}
-	term.set = setFromRanges([]runeRange{{lo: term.set.ranges[0].lo, hi: end.set.ranges[0].lo}})
-	term.single = false
-	return term, nil
+	return classTerm{set: rangeSet{ranges: []runeRange{{lo: term.set.ranges[0].lo, hi: end.set.ranges[0].lo}}}, kind: termRange}, nil
 }
 
 type classTerm struct {
-	set    rangeSet
-	single bool
+	set  rangeSet
+	kind classTermKind
 }
+
+// classTermKind says what a class term is: one character, which may begin a
+// range; a range; or a multi-character escape, whose set is one the parser
+// caches or the package holds, so two terms naming one escape share an array.
+type classTermKind uint8
+
+const (
+	termChar classTermKind = iota
+	termRange
+	termEscape
+)
 
 type classTermPosition uint8
 
@@ -840,7 +900,7 @@ func (p *parser) parseClassTerm(position classTermPosition) (classTerm, error) {
 			return classTerm{}, p.syntax("invalid character-class negation")
 		}
 		p.pos++
-		return classTerm{set: singletonSet('^'), single: true}, nil
+		return classTerm{set: singletonSet('^'), kind: termChar}, nil
 	case '[':
 		return classTerm{}, p.syntax("nested character class requires subtraction")
 	case '\\':
@@ -852,11 +912,14 @@ func (p *parser) parseClassTerm(position classTermPosition) (classTerm, error) {
 }
 
 func (p *parser) parseEscapedClassTerm() (classTerm, error) {
-	set, single, err := p.parseEscape()
+	set, literal, err := p.parseEscape()
 	if err != nil {
 		return classTerm{}, err
 	}
-	return classTerm{set: set, single: single}, nil
+	if literal {
+		return classTerm{set: set, kind: termChar}, nil
+	}
+	return classTerm{set: set, kind: termEscape}, nil
 }
 
 func (p *parser) parseLiteralClassTerm(r rune) (classTerm, error) {
@@ -864,7 +927,7 @@ func (p *parser) parseLiteralClassTerm(r rune) (classTerm, error) {
 	if !lex.IsXMLChar(r) {
 		return classTerm{}, p.syntax("character class contains a non-XML character")
 	}
-	return classTerm{set: singletonSet(r), single: true}, nil
+	return classTerm{set: singletonSet(r), kind: termChar}, nil
 }
 
 func (p *parser) parseClassRangeEnd() (classTerm, error) {
@@ -876,7 +939,7 @@ func (p *parser) parseClassRangeEnd() (classTerm, error) {
 		if err != nil {
 			return classTerm{}, err
 		}
-		if !term.single {
+		if term.kind != termChar {
 			return classTerm{}, p.syntax("character-class range endpoint is not a single character")
 		}
 		return term, nil
@@ -889,15 +952,56 @@ func (p *parser) parseClassRangeEnd() (classTerm, error) {
 	if !lex.IsXMLChar(r) {
 		return classTerm{}, p.syntax("character-class range contains a non-XML character")
 	}
-	return classTerm{set: singletonSet(r), single: true}, nil
+	return classTerm{set: singletonSet(r), kind: termChar}, nil
 }
 
-func classTermsSet(terms []classTerm) rangeSet {
-	sets := make([]rangeSet, len(terms))
-	for i, term := range terms {
-		sets[i] = term.set
+// classTermsSet unites the terms of one class and keeps the XML characters.
+func (p *parser) classTermsSet(terms []classTerm) (rangeSet, error) {
+	sets, err := p.classOperands(terms)
+	if err != nil {
+		return rangeSet{}, err
 	}
-	return intersectSets(unionMany(sets...), xmlCharacters)
+	union, err := p.charged(unionMany(sets, &p.sets))
+	if err != nil {
+		return rangeSet{}, err
+	}
+	return p.charged(intersectSets(union, xmlCharacters, &p.sets))
+}
+
+// classOperands lists the sets a class unites: the set of each escape once,
+// then the set of every other term. An escape named again is looked for among
+// the escape sets already listed, at most escapeSetCapacity of them and one
+// step each.
+func (p *parser) classOperands(terms []classTerm) ([]rangeSet, error) {
+	sets := make([]rangeSet, 0, operandCapacity(terms))
+	for _, term := range terms {
+		if term.kind != termEscape {
+			continue
+		}
+		if !p.sets.spend(len(sets)) {
+			return nil, p.limit(setStepLimitError)
+		}
+		if !holdsArray(sets, term.set) {
+			sets = append(sets, term.set)
+		}
+	}
+	for _, term := range terms {
+		if term.kind != termEscape {
+			sets = append(sets, term.set)
+		}
+	}
+	return sets, nil
+}
+
+// operandCapacity returns the most sets classOperands lists for terms.
+func operandCapacity(terms []classTerm) int {
+	escapes := 0
+	for _, term := range terms {
+		if term.kind == termEscape {
+			escapes++
+		}
+	}
+	return len(terms) - escapes + min(escapes, escapeSetCapacity())
 }
 
 // setNode is the only entry of sets into the AST. Each backing array is
@@ -982,8 +1086,9 @@ func (p *parser) repeat(child *node, minRepeat, maxRepeat uint64, unbounded bool
 }
 
 // newNode admits every AST constructor before allocating it, including nodes
-// that concat or alt later flatten away, so the node limit bounds parser
-// allocation. A failed admission stops parsing at the current rune offset.
+// that concat or alt later flatten away, so the node limit bounds the nodes
+// the parser allocates; setSteps bounds what its classes allocate. A failed
+// admission stops parsing at the current rune offset.
 func (p *parser) newNode(kind nodeKind, set rangeSet, children []*node, minRepeat, maxRepeat uint64) (*node, error) {
 	if p.nodes >= p.limits.nodes {
 		return nil, p.limit("compiled node count exceeds limit")

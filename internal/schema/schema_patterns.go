@@ -47,7 +47,7 @@ func (p *schemaPatterns) admit(text string) (*xsdregex.Pattern, error) {
 	if err != nil {
 		return nil, schemaRegexError(err)
 	}
-	if err := p.analysis.spend(int(pattern.AnalysisSteps())); err != nil { //nolint:gosec // AnalysisSteps is at most the fixed xsdregex step bound.
+	if err := p.analysis.spend(int(pattern.AnalysisSteps())); err != nil { //nolint:gosec // AnalysisSteps is at most the two fixed xsdregex step bounds together.
 		return nil, err
 	}
 	n := pattern.RetainedBytes()

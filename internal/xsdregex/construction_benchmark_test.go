@@ -26,6 +26,32 @@ func BenchmarkCompileRepeatedCategoryTerms(b *testing.B) {
 	}
 }
 
+// BenchmarkCompileSetConstruction compiles patterns that spend most of the
+// set-step bound, one per kind of step, and reports the steps so that the time
+// of one step can be read from the result.
+func BenchmarkCompileSetConstruction(b *testing.B) {
+	for _, test := range []struct{ name, source string }{
+		{name: "union of two escapes", source: strings.Repeat(`[\w\W]`, 800)},
+		{name: "union of single characters", source: "[" + strings.Repeat("a", 200_000) + "]"},
+		{name: "subtraction", source: strings.Repeat(`[a-[\w]]`, 2_400)},
+		{name: "repeated escape", source: "[" + strings.Repeat(`\w`, 500_000) + "]"},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			limits := withoutDFA()
+			var steps uint64
+			b.ReportAllocs()
+			for b.Loop() {
+				pattern, err := compileWithLimits(test.source, limits)
+				if err != nil {
+					b.Fatal(err)
+				}
+				steps = pattern.AnalysisSteps()
+			}
+			b.ReportMetric(float64(steps), "steps/op")
+		})
+	}
+}
+
 func BenchmarkCompileBitsetWhitespace(b *testing.B) {
 	const source = `(\s*[^\s]\s*)+`
 	pattern := mustCompileWithoutDFA(b, source)
@@ -63,7 +89,7 @@ func BenchmarkParseNodeAdmissionPrebuilt(b *testing.B) {
 		b.Run(test.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				p := parser{source: source, limits: options}
+				p := newParser(source, options)
 				root, err := p.parse()
 				if root != nil || !IsLimit(err) {
 					b.Fatalf("parse() = (%v, %v), want nil and limit", root, err)

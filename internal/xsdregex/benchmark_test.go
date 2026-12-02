@@ -11,9 +11,10 @@ func BenchmarkUnionManyRepeatedRanges(b *testing.B) {
 	for i := range sets {
 		sets[i] = base
 	}
+	budget := unboundedSets()
 	b.ReportAllocs()
 	for b.Loop() {
-		got := unionMany(sets...)
+		got := mustSet(unionMany(sets, budget))
 		if len(got.ranges) != len(base.ranges) {
 			b.Fatalf("unionMany() = %d ranges, want %d", len(got.ranges), len(base.ranges))
 		}

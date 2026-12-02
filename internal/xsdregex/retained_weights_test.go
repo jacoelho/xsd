@@ -54,6 +54,7 @@ func TestResourceLimitsDocStatesRetainedWeightsAndBounds(t *testing.T) {
 		fmt.Sprintf("%s NFA states", commaInt(f.states)),
 		fmt.Sprintf("%s retained character ranges", commaInt(f.retainedRanges)),
 		fmt.Sprintf("nesting depth %s", commaInt(f.depth)),
+		fmt.Sprintf("%s set-construction steps", commaInt(f.setSteps)),
 		fmt.Sprintf("%s unrolled states", commaInt(f.dfaStates)),
 		fmt.Sprintf("%s table entries", commaInt(f.dfaEntries)),
 		fmt.Sprintf("%s construction steps", commaInt(f.dfaSteps)),

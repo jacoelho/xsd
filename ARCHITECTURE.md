@@ -263,8 +263,8 @@ particles and models, compiled content-model tables, attribute-use sets and
 wildcard namespaces. `MaxContentModelAnalysisSteps` bounds the content-model
 work of the whole compilation, and through the work spent on one model the
 heap its automaton construction uses. `MaxSchemaPatternAnalysisSteps` bounds
-the steps `internal/xsdregex` spends building tables for the distinct pattern
-texts of the whole compilation. [RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)
+the steps `internal/xsdregex` spends building character sets and tables for
+the distinct pattern texts of the whole compilation. [RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)
 gives the bound per step. The admission comment above `appendWildcard`,
 `appendModelParticles` and `contentModelCompiler` state what is charged when a
 record is retained. Spent work is never refunded, and the builtin components
@@ -767,6 +767,13 @@ compile-bound failure as `schema.limit`. The state bound charges a counted
 repeat as if unrolled, whether or not it compiles to a counter; the
 `compileLimits` doc comment owns how that bounds every match-time state set.
 It never limits input length.
+Set algebra is metered where it runs: the union, intersection, subtraction and
+complement of `ranges.go` each take the parser's step budget and spend the
+ranges they read before reading them, so a set operation cannot be added
+without a budget to charge. A character class holds each escape set it names
+once, however often the class names it. A pattern over the fixed set-step
+bound is a limit failure, because its sets, unlike a table, cannot be left
+unbuilt.
 A pattern has one matcher, chosen at compile time from the pattern text alone.
 For a pattern other than a literal, Compile first builds the deterministic
 automaton as a table under three further fixed bounds (unrolled states, table
@@ -776,8 +783,9 @@ error and compiles to the run-length matcher or an NFA, which accept the same
 language. A table match reads each character once, needs no scratch, and costs
 at most twice the input bytes in work.
 Per-pattern bounds do not bound a compilation, whose distinct pattern texts
-only the schema's size limits. `Pattern.AnalysisSteps` reports the steps the
-table attempt spent, kept or abandoned, and `internal/schema` sums them over
+only the schema's size limits. `Pattern.AnalysisSteps` reports the steps spent
+building the pattern's sets and on its table attempt, kept or abandoned, and
+`internal/schema` sums them over
 distinct pattern texts against `MaxSchemaPatternAnalysisSteps`.
 Per-pattern bounds do not bound aggregate memory either. `Pattern.RetainedBytes` is
 the admitted measure: an estimate covering the table and its alphabet, or
@@ -2184,10 +2192,23 @@ graph preserves these ownership rules:
 
 ### Regular Expressions
 
-- Flattening repeated character-class ranges before merging was rejected
-  because temporary storage would scale with repeated inputs; a global
+- Merging every mention of an escape in a character class was rejected,
+  whether by flattening the ranges, whose temporary storage scales with the
+  mentions, or by merging their heads, whose work does:
+  `[\w\w…]` with 64,000 mentions read 53 million ranges to build the 839
+  of `\w`. A class keeps one set per escape it names. A global
   named-category cache was rejected because parser-local caching already has
   the needed bounded lifetime.
+- Leaving set construction unmetered was rejected: 99,000 classes `[a-[\w]]`,
+  792 KB of pattern, allocated about 2 GB that no option counted. Drawing its steps
+  from the table attempt's step bound was rejected: exhausting that bound
+  selects another matcher, so how a pattern writes its sets would decide which
+  matcher it gets, while sets that cannot be built must fail the pattern.
+  Charging a union one step per range whatever its size was rejected: a class
+  of a million single characters merges them through a heap twenty levels
+  deep, so one of its steps would cost several steps of a two-term class. Bounding sets
+  by the aggregate option alone was rejected because the option is charged
+  after a pattern compiles; the fixed bound is what limits the overrun.
 - Reading general categories from the `unicode` package was rejected: a Go
   release that updates its tables would change which documents are valid with
   no change in this repository.
