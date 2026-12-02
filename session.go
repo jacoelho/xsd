@@ -19,7 +19,8 @@ type ValidateOptions struct {
 	// and a value above 2,147,483,647 means 2,147,483,647.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityEntries int
-	// MaxIdentityTupleBytes caps the canonical text bytes of one identity entry. Zero uses the default.
+	// MaxIdentityTupleBytes caps the bytes of the values of one identity entry, as canonical text with
+	// each QName or NOTATION in a namespace counted as {namespace}local. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityTupleBytes int64
 	// MaxInstanceDepth caps nested XML elements. Zero uses the default.

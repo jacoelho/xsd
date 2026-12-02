@@ -1103,8 +1103,11 @@ Cross-module contracts:
   admission against the limit: an ID or IDREF value reserves its entry when
   it is staged, and a list that fails releases what it staged.
   `MaxIdentityTupleBytes` is checked once, by `checkIdentityTextBytes`, on
-  the text length each field takes from `Value.IdentityTextBytes`;
-  the stored key encoding does not enter the measure.
+  the identity text length each field takes from `Value.IdentityTextBytes`:
+  the length of the canonical text, or, for a value that holds a namespace
+  name and so has none, of its names written `{namespace}local`, a list
+  counting each distinct namespace name once. The stored key encoding does
+  not enter the measure.
 
 ### `internal/format`
 
