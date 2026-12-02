@@ -173,8 +173,11 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
 
 ## Corpus Contract
 
-- Every manifest path is relative to this directory.
-- Every referenced schema, instance, and auxiliary file resolves under `corpus/`.
+- Every manifest path is relative to this directory and slash-separated.
+- Every schema document, instance and `files` entry names its file by a path
+  under `corpus/` with no empty, `.` or `..` element, so one spelling names
+  one file. `internal/corpus` rejects any other path when it loads the
+  inventory, before a runner or the measurement command reads a file.
 - `source.w3cSuitePath` and `source.xercesJPath` are provenance only. Consumers MUST NOT need those paths to run the corpus.
 - A phase is the schema phase, named `schema`, or an instance phase, named by
   its `testName`, which is unique in its case. A phase's optional `rule` names
@@ -312,8 +315,8 @@ exceeds a size limit), about the source set, a nil reader and option errors
 have no document position and do not occur in the harness.
 
 Every entry in `schema.documents` is a compilation root, in manifest order. A
-present `schema` has at least one document, and every document and instance
-names a file.
+present `schema` has at least one document, and every document, instance and
+`files` entry names a file as the [Corpus Contract](#corpus-contract) requires.
 Entries listed only in `files` with role `dependency` are copied dependencies
 used through relative schema locations and are never promoted to roots.
 Instance file paths are independent validation inputs.

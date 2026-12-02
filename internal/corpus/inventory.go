@@ -162,7 +162,9 @@ func (c *Case) Phases() []Phase {
 
 // DeclaredFiles returns the slash-separated paths, relative to the tests
 // directory, of every file c declares: its schema roots, its instances and its
-// files entries, in that order. A file declared twice appears twice.
+// files entries, in that order. A file declared twice appears twice. Every
+// path of a case from LoadInventory is under corpus/ and has no empty, "." or
+// ".." element.
 func (c *Case) DeclaredFiles() []string {
 	var files []string
 	if c.Schema != nil {
@@ -301,10 +303,10 @@ func loadShard(fsys fs.FS, name string) ([]Case, error) {
 
 // validateCases checks the case invariants the tests/README.md Corpus Contract
 // states: unique case IDs prefixed by their expected source, known expected
-// values, an error code only on a phase expected invalid, a schema phase with
-// at least one root, unique schema roots and instance names, an instance file
-// per instance, well-formed provenance whose original expectation differs from
-// the effective one, and well-formed rules and differences.
+// values, an error code only on a phase expected invalid, every declared file
+// a path under corpus/, a schema phase with at least one root, unique schema
+// roots and instance names, well-formed provenance whose original expectation
+// differs from the effective one, and well-formed rules and differences.
 func validateCases(cases []Case) error {
 	ids := make(map[string]bool, len(cases))
 	for i := range cases {
@@ -329,6 +331,9 @@ func validateCase(c *Case) error {
 	if !strings.HasPrefix(c.ID, c.ExpectedSource+"/") {
 		return fmt.Errorf("case %q is not prefixed by its expectedSource %q", c.ID, c.ExpectedSource)
 	}
+	if err := validateDeclaredFiles(c); err != nil {
+		return err
+	}
 	if c.Schema != nil {
 		if err := validateDocuments(c.ID, c.Schema.Documents); err != nil {
 			return err
@@ -345,8 +350,25 @@ func validateCase(c *Case) error {
 	return nil
 }
 
-// validateInstances requires every instance a file and a unique test name
-// other than the schema phase's, since the name keys the instance phase.
+// corpusDir is the directory, relative to the tests directory, that holds
+// every file a case declares.
+const corpusDir = "corpus"
+
+// validateDeclaredFiles requires every file c declares, of any kind, to be a
+// path that names one file under corpusDir by one spelling: slash-separated,
+// with no empty, "." or ".." element. A consumer may then join a declared
+// path onto the tests directory and compare two of them as strings.
+func validateDeclaredFiles(c *Case) error {
+	for _, name := range c.DeclaredFiles() {
+		if !fs.ValidPath(name) || strings.ContainsRune(name, '\\') || !strings.HasPrefix(name, corpusDir+"/") {
+			return fmt.Errorf("case %q declares file %q, want a slash-separated path under %s/ with no empty, \".\" or \"..\" element", c.ID, name, corpusDir)
+		}
+	}
+	return nil
+}
+
+// validateInstances requires every instance a unique test name other than the
+// schema phase's, since the name keys the instance phase.
 func validateInstances(c *Case) error {
 	names := make(map[string]bool, len(c.Instances))
 	for _, inst := range c.Instances {
@@ -355,8 +377,6 @@ func validateInstances(c *Case) error {
 			return fmt.Errorf("case %q has instance test name %q", c.ID, inst.TestName)
 		case names[inst.TestName]:
 			return fmt.Errorf("case %q duplicates instance %q", c.ID, inst.TestName)
-		case inst.File == "":
-			return fmt.Errorf("case %q instance %q has no file", c.ID, inst.TestName)
 		}
 		names[inst.TestName] = true
 	}
@@ -369,10 +389,7 @@ func validateDocuments(id string, docs []Document) error {
 	}
 	files := make(map[string]bool, len(docs))
 	for _, doc := range docs {
-		switch {
-		case doc.File == "":
-			return fmt.Errorf("case %q has a schema document without a file", id)
-		case files[doc.File]:
+		if files[doc.File] {
 			return fmt.Errorf("case %q duplicates schema document %q", id, doc.File)
 		}
 		files[doc.File] = true

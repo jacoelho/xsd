@@ -53,8 +53,8 @@ func TestRecordMeasuresACaseOfAShardWithNoObservationFile(t *testing.T) {
 	const keptRow = "project/a\tschema\txerces\tschema-valid\t\n"
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/area"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 		corpus.ProfilePath:                `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 		"oracles/top-level.tsv":           keptRow,
 	})
@@ -85,7 +85,7 @@ func TestRecordPartialRunDropsRowsOfRemovedCases(t *testing.T) {
 	const keptRow = "project/a\tschema\txerces\tschema-valid\t\n"
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}},{"id":"project/renamed","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"r.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}},{"id":"project/renamed","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/r.xsd"}]}}]}`,
 		corpus.ProfilePath:                `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 		"oracles/top-level.tsv":           keptRow + "project/old-name\tschema\txerces\tschema-valid\t\n",
 	})
@@ -116,10 +116,10 @@ func TestRecordPartialRunKeepsW3COverrideRowsAndDropsRowsOfUnmeasuredW3CCases(t 
 	)
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","w3c/msMeta/Regex_w3c"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
 		"manifest/w3c/msMeta/Regex_w3c.json": `{"cases":[` +
-			`{"id":"w3c/msMeta/Regex_w3c.xml/overridden","expectedSource":"w3c","schema":{"expected":"invalid","documents":[{"file":"o.xsd"}],"oracle":{"w3c":{"expected":"valid","reason":"r"}}}},` +
-			`{"id":"w3c/msMeta/Regex_w3c.xml/upstream","expectedSource":"w3c","schema":{"expected":"valid","documents":[{"file":"u.xsd"}]}}]}`,
+			`{"id":"w3c/msMeta/Regex_w3c.xml/overridden","expectedSource":"w3c","schema":{"expected":"invalid","documents":[{"file":"corpus/o.xsd"}],"oracle":{"w3c":{"expected":"valid","reason":"r"}}}},` +
+			`{"id":"w3c/msMeta/Regex_w3c.xml/upstream","expectedSource":"w3c","schema":{"expected":"valid","documents":[{"file":"corpus/u.xsd"}]}}]}`,
 		corpus.ProfilePath:      `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 		"oracles/top-level.tsv": "",
 		"oracles/w3c.tsv":       overrideRow + upstreamRow,
@@ -193,8 +193,8 @@ func TestRecordRefusesAPartialRunAgainstAnotherProfileWithoutWriting(t *testing.
 			t.Chdir(t.TempDir())
 			writeTestTree(t, map[string]string{
 				corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/area"]}`,
-				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-				"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+				"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 				corpus.ProfilePath:                `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 				"oracles/top-level.tsv":           "project/a\tschema\txerces\tschema-valid\t\n",
 			})
@@ -503,8 +503,8 @@ func TestRecordAllRewritesEveryFileAndTheProfile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/area"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 		corpus.ProfilePath:                testProfile,
 		"oracles/top-level.tsv":           "project/a\tschema\txerces\tschema-invalid\told\nproject/removed\tschema\txerces\tschema-valid\t\n",
 		"oracles/area.tsv":                "project/area/b\tschema\txerces\tschema-invalid\told\n",
@@ -583,7 +583,7 @@ func TestRecordRefusesRowsOutsideTheMeasuredRowRuleWithoutWriting(t *testing.T) 
 			t.Chdir(t.TempDir())
 			writeTestTree(t, map[string]string{
 				corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level"]}`,
-				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]},"instances":[{"testName":"i1","file":"i1.xml","expected":"valid"}]}]}`,
+				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]},"instances":[{"testName":"i1","file":"corpus/i1.xml","expected":"valid"}]}]}`,
 				corpus.ProfilePath:                testProfile,
 				"oracles/top-level.tsv":           "",
 			})
@@ -621,8 +621,8 @@ func TestRecordWritesNothingWhenAnyOutputFileDoesNotValidate(t *testing.T) {
 			t.Chdir(t.TempDir())
 			writeTestTree(t, map[string]string{
 				corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/zz"]}`,
-				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-				"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+				"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 				corpus.ProfilePath:                testProfile,
 				"oracles/top-level.tsv":           "project/a\tschema\txerces\tschema-invalid\told\n",
 				"oracles/zz.tsv":                  "",
@@ -1053,8 +1053,8 @@ func TestRecordAllWritesTheProfileOnlyAfterEveryObservationFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/zz"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-		"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+		"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 		corpus.ProfilePath:                testProfile,
 		"oracles/top-level.tsv":           "",
 		"oracles/zz.tsv":                  "",
