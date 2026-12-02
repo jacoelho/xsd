@@ -123,6 +123,17 @@ func (in *Input) Read(p []byte) (int, error) {
 	return n, in.readResult(err)
 }
 
+// Len reports the unread length of an in-memory source, exact because
+// OpenInput refuses one longer than its bound, and a negative length, which
+// states nothing, for a streamed source. internal/xmlstream sizes its input
+// window from it.
+func (in *Input) Len() int {
+	if !in.hasStaticDigest {
+		return -1
+	}
+	return in.staticReader.Len()
+}
+
 // Finish drains unread input within the same bound, closes the source once,
 // detaches it, and returns a stable result on every subsequent call.
 func (in *Input) Finish() ReadResult {

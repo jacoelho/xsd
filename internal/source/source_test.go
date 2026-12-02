@@ -403,6 +403,43 @@ func TestBytesInputFinishCompletesIdentityAfterPartialRead(t *testing.T) {
 	}
 }
 
+func TestBytesInputStatesItsUnreadLength(t *testing.T) {
+	t.Parallel()
+
+	statedLength := func(t *testing.T, input *Input) int {
+		t.Helper()
+		sized, ok := io.Reader(input).(interface{ Len() int })
+		if !ok {
+			t.Fatal("Input states no length")
+		}
+		return sized.Len()
+	}
+
+	inMemory, opened := Bytes("schema.xsd", []byte("schema")).OpenInput(100)
+	if inMemory == nil || opened.Err != nil {
+		t.Fatalf("OpenInput() = input %v, result %+v", inMemory != nil, opened)
+	}
+	if got := statedLength(t, inMemory); got != 6 {
+		t.Fatalf("Len() before reading = %d, want 6", got)
+	}
+	if n, err := inMemory.Read(make([]byte, 2)); n != 2 || err != nil {
+		t.Fatalf("Input.Read() = %d, %v; want 2, nil", n, err)
+	}
+	if got := statedLength(t, inMemory); got != 4 {
+		t.Fatalf("Len() after reading 2 of 6 bytes = %d, want 4", got)
+	}
+
+	streamed, opened := Opener("schema.xsd", func() (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader("schema")), nil
+	}).OpenInput(100)
+	if streamed == nil || opened.Err != nil {
+		t.Fatalf("OpenInput() = input %v, result %+v", streamed != nil, opened)
+	}
+	if got := statedLength(t, streamed); got >= 0 {
+		t.Fatalf("Len() of an opener's input = %d, want a negative length", got)
+	}
+}
+
 func TestSourceResolve(t *testing.T) {
 	t.Parallel()
 	resolve := func(s Source, base, location string) (Source, string, bool, error) {

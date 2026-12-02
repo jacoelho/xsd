@@ -963,6 +963,17 @@ instance validation, and formatting share one `Reader` contract:
   the read and names the count, joined with the error returned beside it, so
   a reader that breaks the `io.Reader` contract never moves the window past
   its buffer.
+- The reader sizes its first input window from the unread length its input
+  states through `Len() int`, up to the 64 KiB window, and refills in place a
+  consumed window that holds the rest. An input that states no length, or a
+  negative one, starts at 4 KiB and doubles. A stated length decides only
+  window size and read count, never what is delivered
+  (`TestByteStreamDeliversInputWhateverLengthTheReaderStates`). Three inputs
+  state one: a caller's instance reader that has `Len`, such as
+  `*bytes.Reader` or `*strings.Reader`; the formatter's `*strings.Reader`;
+  and `source.Input` for an in-memory schema source
+  (`TestBytesInputStatesItsUnreadLength`). A file or opener schema source
+  states a negative length.
 - `CharacterDataKind` preserves lexical origin (literal text, references,
   CDATA). Format uses it to keep CDATA whitespace; compile and validate treat
   all kinds as character data.
