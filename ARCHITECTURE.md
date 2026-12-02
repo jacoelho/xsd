@@ -1550,6 +1550,9 @@ module-wide guard reads the source, import graph or documents of more than one
 package, so no package owns it; a guard that reads one package lives in that
 package, as the source guards of `internal/schema` do. The check of facade
 diagnostic names against `internal/validate` message text is such a guard. A
+guard of the facade's own files, or of its seam with the internal packages, is
+module-wide as well: the root package holds only tests of the facade's
+behavior, so a guard there would have to list itself as one. A
 test of the facade, including the external-module smoke test, lives in the
 root package. The third class is the large-document benchmarks of the next
 paragraph.
