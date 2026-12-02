@@ -697,10 +697,12 @@ through bounded compilation and matching. It does not translate patterns into a
 host regexp dialect. XML input admission belongs to `internal/xmlstream`, so
 match callers must pass valid UTF-8 XML text. Compilation uses fixed
 xsdregex-owned structural bounds (constants, not options; numbers in
-[RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)), because the NFA expands counted
-repeats and precomputes closures. The schema plane reports a compile-bound
-failure as `schema.limit`. The state bound limits the number of compiled
-states, and so every match-time state set; it never limits input length.
+[RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)), because the NFA expands or
+counts repeats and precomputes closures. The schema plane reports a
+compile-bound failure as `schema.limit`. The state bound charges a counted
+repeat as if unrolled, whether or not it compiles to a counter; the
+`compileLimits` doc comment owns how that bounds every match-time state set.
+It never limits input length.
 A pattern has one matcher, chosen at compile time from the pattern text alone.
 For a pattern other than a literal, Compile first builds the deterministic
 automaton as a table under three further fixed bounds (unrolled states, table
