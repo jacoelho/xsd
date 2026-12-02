@@ -1185,10 +1185,11 @@ Formatting flow:
 3. Rendering replays those spans from the caller's immutable string and never
    reports malformed input. Output failures are owned by `maxBytesWriter`: it
    returns the writer's error, `io.ErrShortWrite` (joined with that error when
-   there is one) for an incomplete or invalid count, or the output limit. Tape
-   spans rendering cannot read are owned by `invalidSpan`. Writer failures may
-   leave partial output; the WASM adapter discards its output builder on any
-   error and copies the failure text into its format response.
+   there is one) for an incomplete or invalid count, or the output limit, which
+   it words with the option and the value it enforces. Tape spans rendering
+   cannot read are owned by `invalidSpan`. Writer failures may leave partial
+   output; the WASM adapter discards its output builder on any error and
+   copies the failure text into its format response.
 4. Formatting does not belong in the root public `xsd` package.
 
 Diagnostics flow:

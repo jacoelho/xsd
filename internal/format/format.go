@@ -23,10 +23,6 @@ const (
 	xmlEscapeLF                 = "&#xA;"
 )
 
-var (
-	errFormatOutputLimit = errors.New("XML formatted output byte limit exceeded")
-)
-
 // Options controls XML formatting resource limits.
 type Options struct {
 	// maxDepth limits nested XML elements. Zero uses the default formatter limit.
@@ -67,14 +63,11 @@ func XMLWithOptions(w io.Writer, input string, opts Options) error {
 		return err
 	}
 	f := xmlFormatter{
-		w:     newMaxBytesWriter(w, limits.MaxOutputBytes, errFormatOutputLimit),
+		w:     newMaxBytesWriter(w, limits.MaxOutputBytes),
 		input: input,
 		tape:  tape,
 	}
-	if err = f.format(); errors.Is(err, errFormatOutputLimit) {
-		return fmt.Errorf("MaxOutputBytes=%d exceeded: %w", limits.MaxOutputBytes, err)
-	}
-	return err
+	return f.format()
 }
 
 func newReader(input string, limits Options) (*xmlstream.Reader, error) {
@@ -139,18 +132,18 @@ func normalizeFormatOptions(opts Options) (Options, error) {
 	return opts, nil
 }
 
-// maxBytesWriter is the single owner of output accounting. It reports every
-// incomplete delegated write as an error, including one whose writer returned
-// a nil error, so formatter success implies complete output.
+// maxBytesWriter is the single owner of output accounting and of the output
+// limit failure. It reports every incomplete delegated write as an error,
+// including one whose writer returned a nil error, so formatter success
+// implies complete output.
 type maxBytesWriter struct {
 	w   io.Writer
-	err error
 	max int64
 	n   int64
 }
 
-func newMaxBytesWriter(w io.Writer, maxBytes int64, err error) *maxBytesWriter {
-	return &maxBytesWriter{w: w, max: maxBytes, err: err}
+func newMaxBytesWriter(w io.Writer, maxBytes int64) *maxBytesWriter {
+	return &maxBytesWriter{w: w, max: maxBytes}
 }
 
 func (w *maxBytesWriter) WriteByte(value byte) error {
@@ -183,7 +176,7 @@ func (w *maxBytesWriter) admit(want int) (int, error) {
 	if int64(want) <= remaining {
 		return want, nil
 	}
-	return int(remaining), w.err
+	return int(remaining), fmt.Errorf("MaxOutputBytes=%d exceeded: XML formatted output byte limit exceeded", w.max)
 }
 
 // record accounts the n bytes a delegated write of want bytes reported. The

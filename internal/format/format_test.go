@@ -42,10 +42,13 @@ func (w *formatDualWriter) WriteString(s string) (int, error) {
 	return w.writeString(s)
 }
 
+func outputLimitText(limit int64) string {
+	return fmt.Sprintf("MaxOutputBytes=%d exceeded: XML formatted output byte limit exceeded", limit)
+}
+
 func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 	t.Parallel()
 
-	limitErr := errors.New("limit")
 	writeErr := errors.New("write")
 	tests := []struct {
 		name      string
@@ -56,12 +59,12 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 		wantN     int
 		wantErr   error
 		wantCause error
-		rejectErr error
+		wantLimit bool
 		wantBytes int64
 	}{
 		{name: "exact", max: 3, input: "abc", delegateN: 3, wantN: 3, wantBytes: 3},
-		{name: "crossed limit", max: 2, input: "€x", delegateN: 2, wantN: 2, wantErr: limitErr, wantBytes: 2},
-		{name: "crossed limit with writer error", max: 2, input: "abc", delegateN: 2, delegate: writeErr, wantN: 2, wantErr: writeErr, rejectErr: limitErr, wantBytes: 2},
+		{name: "crossed limit", max: 2, input: "€x", delegateN: 2, wantN: 2, wantLimit: true, wantBytes: 2},
+		{name: "crossed limit with writer error", max: 2, input: "abc", delegateN: 2, delegate: writeErr, wantN: 2, wantErr: writeErr, wantBytes: 2},
 		{name: "negative count", max: 3, input: "abc", delegateN: -1, wantErr: io.ErrShortWrite},
 		{name: "negative count with cause", max: 3, input: "abc", delegateN: -1, delegate: writeErr, wantErr: io.ErrShortWrite, wantCause: writeErr},
 		{name: "oversized count", max: 3, input: "abc", delegateN: 4, wantErr: io.ErrShortWrite},
@@ -85,7 +88,7 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 						write:       func(p []byte) (int, error) { return delegate(string(p)) },
 						writeString: delegate,
 					}
-					bounded := newMaxBytesWriter(underlying, tt.max, limitErr)
+					bounded := newMaxBytesWriter(underlying, tt.max)
 					var n int
 					var err error
 					if method == "Write" {
@@ -99,11 +102,11 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 							t.Fatalf("delegate calls = Write %d, WriteString %d", underlying.writes, underlying.strings)
 						}
 					}
-					if n != tt.wantN || !errors.Is(err, tt.wantErr) || (tt.wantCause != nil && !errors.Is(err, tt.wantCause)) {
-						t.Fatalf("result = %d, %v; want %d, %v with cause %v", n, err, tt.wantN, tt.wantErr, tt.wantCause)
+					if gotLimit := err != nil && err.Error() == outputLimitText(tt.max); gotLimit != tt.wantLimit {
+						t.Fatalf("result error = %v, output limit failure = %t, want %t", err, gotLimit, tt.wantLimit)
 					}
-					if tt.rejectErr != nil && errors.Is(err, tt.rejectErr) {
-						t.Fatalf("result error = %v, must not contain %v", err, tt.rejectErr)
+					if n != tt.wantN || (!tt.wantLimit && !errors.Is(err, tt.wantErr)) || (tt.wantCause != nil && !errors.Is(err, tt.wantCause)) {
+						t.Fatalf("result = %d, %v; want %d, %v with cause %v", n, err, tt.wantN, tt.wantErr, tt.wantCause)
 					}
 					wantDelegated := tt.input
 					if int64(len(wantDelegated)) > tt.max {
@@ -124,13 +127,12 @@ func TestMaxBytesWriterWriteAndWriteStringShareSemantics(t *testing.T) {
 func TestMaxBytesWriterExhaustionAndEmptyWrites(t *testing.T) {
 	t.Parallel()
 
-	limitErr := errors.New("limit")
 	var out strings.Builder
-	w := newMaxBytesWriter(&out, 1, limitErr)
+	w := newMaxBytesWriter(&out, 1)
 	if n, err := w.WriteString("a"); n != 1 || err != nil {
 		t.Fatalf("first WriteString() = %d, %v", n, err)
 	}
-	if n, err := w.WriteString("b"); n != 0 || !errors.Is(err, limitErr) {
+	if n, err := w.WriteString("b"); n != 0 || err == nil || err.Error() != outputLimitText(1) {
 		t.Fatalf("exhausted WriteString() = %d, %v", n, err)
 	}
 	if n, err := w.Write(nil); n != 0 || err != nil {
@@ -148,7 +150,7 @@ func TestMaxBytesWriterWritesStringsToAWriterWithoutWriteString(t *testing.T) {
 	t.Parallel()
 
 	var out strings.Builder
-	w := newMaxBytesWriter(formatWriterFunc(out.Write), 3, errors.New("limit"))
+	w := newMaxBytesWriter(formatWriterFunc(out.Write), 3)
 	if n, err := w.WriteString("abc"); n != 3 || err != nil {
 		t.Fatalf("WriteString() = %d, %v", n, err)
 	}
@@ -160,7 +162,6 @@ func TestMaxBytesWriterWritesStringsToAWriterWithoutWriteString(t *testing.T) {
 func TestMaxBytesWriterAccountsActualBytesBeforeNextLimit(t *testing.T) {
 	t.Parallel()
 
-	limitErr := errors.New("limit")
 	calls := 0
 	writer := formatWriterFunc(func(p []byte) (int, error) {
 		calls++
@@ -169,11 +170,11 @@ func TestMaxBytesWriterAccountsActualBytesBeforeNextLimit(t *testing.T) {
 		}
 		return len(p), nil
 	})
-	w := newMaxBytesWriter(writer, 2, limitErr)
+	w := newMaxBytesWriter(writer, 2)
 	if n, err := w.Write([]byte("ab")); n != 1 || err == nil {
 		t.Fatalf("first Write() = %d, %v", n, err)
 	}
-	if n, err := io.WriteString(w, "cd"); n != 1 || !errors.Is(err, limitErr) {
+	if n, err := io.WriteString(w, "cd"); n != 1 || err == nil || err.Error() != outputLimitText(2) {
 		t.Fatalf("second io.WriteString() = %d, %v", n, err)
 	}
 	if w.n != 2 {
@@ -935,11 +936,8 @@ func TestFormatXMLWithOptionsAllowsInputBytesAtLimit(t *testing.T) {
 func TestFormatXMLWithOptionsRejectsOutputBytesAfterPartialWrite(t *testing.T) {
 	var out strings.Builder
 	err := XMLWithOptions(&out, `<root><item/></root>`, Options{MaxOutputBytes: 8})
-	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
-	}
-	if !errors.Is(err, errFormatOutputLimit) {
-		t.Fatalf("XMLWithOptions() error = %v, want %v", err, errFormatOutputLimit)
+	if err == nil || err.Error() != outputLimitText(8) {
+		t.Fatalf("XMLWithOptions() error = %v, want %q", err, outputLimitText(8))
 	}
 	if out.Len() > 8 {
 		t.Fatalf("output len = %d, want <= 8", out.Len())
@@ -956,7 +954,7 @@ func TestFormatXMLReportsTheOutputLimitWhereverOutputIsCut(t *testing.T) {
 	}
 	for limit := int64(1); limit < int64(full.Len()); limit++ {
 		var out strings.Builder
-		want := fmt.Sprintf("MaxOutputBytes=%d exceeded: XML formatted output byte limit exceeded", limit)
+		want := outputLimitText(limit)
 		if err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit}); err == nil || err.Error() != want {
 			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, want)
 		}
