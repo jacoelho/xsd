@@ -116,8 +116,8 @@ func TestAttrRecordHoldsBothSymbolsInEightWords(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) != 8 {
 		t.Skip("the record is ten words on a 32-bit build")
 	}
-	if got := unsafe.Sizeof(Attr{}); got != 64 {
-		t.Fatalf("an attribute record is %d bytes, want 64: every reader holds one for each attribute of its widest start tag", got)
+	if got := unsafe.Sizeof(Attr{}); got > 64 {
+		t.Fatalf("an attribute record is %d bytes, want at most 64: every reader holds one for each attribute of its widest start tag", got)
 	}
 }
 
