@@ -68,7 +68,8 @@ type dfaNode struct {
 // a wildcard, or, for a choice without branches, a model particle naming the
 // choice (choiceWithoutBranchesNode); emptyChoices reports whether any
 // position is one. repeatedGroups counts the repeating groups that enclose
-// the particle being built.
+// the particle being built. leafSets is the chunk the next leaf takes its
+// sets from.
 type dfaBuilder struct {
 	c              *contentModelCompiler
 	states         map[string]uint32
@@ -76,6 +77,7 @@ type dfaBuilder struct {
 	rows           []dfaSourceRow
 	keys           []string
 	rowEntries     []dfaStateEntry
+	leafSets       []dfaLeafSets
 	key            []byte
 	follow         followTable
 	limit          int
@@ -1981,8 +1983,12 @@ func (b *dfaBuilder) sequenceNode(particles []contentParticle) (dfaNode, error) 
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
 	var counters dfaSetUnion[uint32]
-	for _, particle := range particles {
-		child, err := b.particleNode(particle)
+	for i, particle := range particles {
+		leaves := 0
+		for b.leafSetsFull() && leaves < leafSetChunk && i+leaves < len(particles) && particles[i+leaves].leaf() {
+			leaves++
+		}
+		child, err := b.particleNode(particle, leaves)
 		if err != nil {
 			return dfaNode{}, err
 		}
@@ -2013,13 +2019,18 @@ func concatNode(node, child dfaNode, first *dfaSetUnion[int], last *dfaSetUnion[
 	return node
 }
 
+//nolint:gocognit // The run of leaves is counted here, where particleNode charges each particle read; a helper would read the list uncharged.
 func (b *dfaBuilder) choiceNode(id contentModelID, particles []contentParticle) (dfaNode, error) {
 	var node dfaNode
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
 	var counters dfaSetUnion[uint32]
-	for _, particle := range particles {
-		child, err := b.particleNode(particle)
+	for i, particle := range particles {
+		leaves := 0
+		for b.leafSetsFull() && leaves < leafSetChunk && i+leaves < len(particles) && particles[i+leaves].leaf() {
+			leaves++
+		}
+		child, err := b.particleNode(particle, leaves)
 		if err != nil {
 			return dfaNode{}, err
 		}
@@ -2046,7 +2057,7 @@ func (b *dfaBuilder) choiceWithoutBranchesNode(id contentModelID) (dfaNode, erro
 		return dfaNode{}, err
 	}
 	b.emptyChoices = true
-	return b.leaf(modelParticle(id, occurrence{Min: 1, Max: 1})), nil
+	return b.leaf(modelParticle(id, occurrence{Min: 1, Max: 1}), 1), nil
 }
 
 // dfaSetUnion accumulates the union of normalized position, entry or counter
@@ -2082,7 +2093,10 @@ func (u *dfaSetUnion[E]) reset(elems []E) []E {
 	return slices.Clip(elems)
 }
 
-func (b *dfaBuilder) particleNode(p contentParticle) (dfaNode, error) {
+// particleNode builds the node of p. leaves is how many leaves, p first, its
+// group makes next, up to leafSetChunk; it is read when p is a leaf that
+// finds leafSets full.
+func (b *dfaBuilder) particleNode(p contentParticle, leaves int) (dfaNode, error) {
 	if err := b.c.work.spend(1); err != nil {
 		return dfaNode{}, err
 	}
@@ -2092,7 +2106,7 @@ func (b *dfaBuilder) particleNode(p contentParticle) (dfaNode, error) {
 		if err := b.c.work.spend(2); err != nil {
 			return dfaNode{}, err
 		}
-		node = b.leaf(p)
+		node = b.leaf(p, leaves)
 	case particleModel:
 		child, positioned, err := b.groupParticleNode(p)
 		if err != nil || !positioned {
@@ -2139,17 +2153,38 @@ func (b *dfaBuilder) particleModelNode(p contentParticle) (dfaNode, error) {
 	return b.modelNode(p.Model)
 }
 
-func (b *dfaBuilder) leaf(p contentParticle) dfaNode {
+// leaf gives p a position. When leafSets is full it starts a chunk for
+// leaves leaves, this one first.
+func (b *dfaBuilder) leaf(p contentParticle, leaves int) dfaNode {
 	pos := len(b.positions)
 	b.positions = appendDoubling(b.positions, p)
 	b.follow.addPosition()
-	sets := &dfaLeafSets{last: [1]dfaEntry{{Pos: pos}}, first: [1]int{pos}}
+	if b.leafSetsFull() {
+		b.leafSets = make([]dfaLeafSets, 0, leaves)
+	}
+	b.leafSets = append(b.leafSets, dfaLeafSets{last: [1]dfaEntry{{Pos: pos}}, first: [1]int{pos}})
+	sets := &b.leafSets[len(b.leafSets)-1]
 	return dfaNode{First: sets.first[:], Last: sets.last[:]}
 }
 
+func (b *dfaBuilder) leafSetsFull() bool { return len(b.leafSets) == cap(b.leafSets) }
+
+// dfaLeafSets holds the one-entry first and last sets of a leaf.
 type dfaLeafSets struct {
 	last  [1]dfaEntry
 	first [1]int
+}
+
+// leafSetChunk is the most leaves whose sets share one allocation. A chunk
+// is as long as the run of leaf particles that starts at its first leaf, up
+// to this many, and every number of dfaLeafSets up to eight fills an
+// allocator size class on 32-bit and 64-bit platforms, so the chunks
+// allocate the bytes their leaves would one by one.
+const leafSetChunk = 8
+
+// leaf reports whether particleNode makes a leaf of p.
+func (p contentParticle) leaf() bool {
+	return p.Kind == particleElement || p.Kind == particleWildcard
 }
 
 // addFollows makes every tail followed by every position of first.
