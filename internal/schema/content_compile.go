@@ -1798,7 +1798,7 @@ func (b *dfaBuilder) compileSourceRows() error {
 }
 
 // row charges the row of a state with entries, a step and its prefix
-// for each entry and for each edge what followStateID charges, admits the
+// for each entry and for each edge what admitFollowState charges, admits the
 // state each edge leads to, and returns the number of edges. entries must not
 // be the follow table's storage: admitting a state materializes into it.
 func (b *dfaBuilder) row(entries []dfaStateEntry) (int, error) {
@@ -1813,7 +1813,7 @@ func (b *dfaBuilder) row(entries []dfaStateEntry) (int, error) {
 		if e.Pos < 0 || e.Pos >= len(b.positions) {
 			return 0, xsderrors.InternalInvariant("content model DFA references invalid position", nil)
 		}
-		if _, err := b.followStateID(e.Pos); err != nil {
+		if err := b.admitFollowState(e.Pos); err != nil {
 			return 0, err
 		}
 		edges++
@@ -1865,37 +1865,35 @@ func (b *dfaBuilder) stateID(entries []dfaStateEntry) (uint32, error) {
 	return b.internState(b.follow.normalize(slices.Clone(entries)))
 }
 
-// followStateID returns the state of the follow set of pos. The reference
+// admitFollowState admits the state of the follow set of pos. The reference
 // that creates the follow class admits the set as a state and is charged the
 // whole set. A later reference reads the state from the class and costs its
 // row one edge, so it is charged the set up to dfaSourceEdgeSteps. Rows are
 // built in state order, so which reference creates a class, and the step at
 // which a limit is met, depend on the model alone.
-//
-//nolint:unparam // row admits the state and reads only the error; buildSourceRows reads the state from its class once every state is admitted.
-func (b *dfaBuilder) followStateID(pos int) (uint32, error) {
+func (b *dfaBuilder) admitFollowState(pos int) error {
 	ref, err := b.follow.class(pos)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if !ref.created {
 		if spendErr := b.c.work.spend(min(ref.class.charge, dfaSourceEdgeSteps)); spendErr != nil {
-			return 0, spendErr
+			return spendErr
 		}
 		if !ref.class.state.known {
-			return 0, xsderrors.InternalInvariant("content model follow class has no state", nil)
+			return xsderrors.InternalInvariant("content model follow class has no state", nil)
 		}
-		return ref.class.state.id, nil
+		return nil
 	}
 	if spendErr := b.c.work.spend(ref.class.charge); spendErr != nil {
-		return 0, spendErr
+		return spendErr
 	}
 	id, err := b.internState(ref.entries)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	ref.class.state = cachedID{id: id, known: true}
-	return id, nil
+	return nil
 }
 
 // internState returns the state of entries, which must be normalized,
@@ -2357,7 +2355,7 @@ func (b *dfaBuilder) newCounter() uint32 {
 	return slot
 }
 
-// normalizeFollows charges normalizing every follow set; followStateID
+// normalizeFollows charges normalizing every follow set; admitFollowState
 // materializes each set when a row first reaches it.
 func (b *dfaBuilder) normalizeFollows() error {
 	return b.follow.chargeNormalization(b.c.work.spend)

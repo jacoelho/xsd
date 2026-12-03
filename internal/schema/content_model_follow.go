@@ -286,7 +286,7 @@ func (t *followTable) class(pos int) (followClassRef, error) {
 }
 
 // state returns the state of the follow class of pos, which is known once a
-// source row has reached pos (dfaBuilder.followStateID).
+// source row has reached pos (dfaBuilder.admitFollowState).
 func (t *followTable) state(pos int) (uint32, bool) {
 	if pos < 0 || pos >= len(t.classOf) || !t.classOf[pos].known {
 		return 0, false

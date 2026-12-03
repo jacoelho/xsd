@@ -564,10 +564,10 @@ func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
 		}
 		work := newWorkBudget(contentModelWorkBudget, tc.budget)
 		b := &dfaBuilder{c: &contentModelCompiler{work: &work, retained: testDependencyWork()}, follow: follow, states: make(map[string]uint32), limit: 1}
-		_, err = b.followStateID(0)
+		err = b.admitFollowState(0)
 		if tc.fits {
 			if err != nil {
-				t.Fatalf("followStateID() with budget %d error = %v, want nil", tc.budget, err)
+				t.Fatalf("admitFollowState() with budget %d error = %v, want nil", tc.budget, err)
 			}
 			continue
 		}
