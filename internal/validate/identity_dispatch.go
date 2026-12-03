@@ -54,15 +54,23 @@ func (s *identityFieldMatchMarks) reset() {
 	s.matched = resetRetainedValues(s.matched, (maxRetainedSliceCap+63)/64)
 }
 
+// reserveActivities creates the activity storage of a document, sized for
+// constraints, unless the document already has it.
+func (e *identityEvaluation) reserveActivities(constraints int) {
+	if e.activityByConstraint != nil {
+		return
+	}
+	e.activityByConstraint = make(map[schema.IdentityConstraintID]identityActivityIndex, constraints)
+	e.activities = slices.Grow(e.activities, constraints)
+}
+
 // constraintActivity returns the index of the activity of a constraint,
 // which it creates on first use in a document.
 func (e *identityEvaluation) constraintActivity(id schema.IdentityConstraintID) identityActivityIndex {
 	if index, ok := e.activityByConstraint[id]; ok {
 		return index
 	}
-	if e.activityByConstraint == nil {
-		e.activityByConstraint = make(map[schema.IdentityConstraintID]identityActivityIndex)
-	}
+	e.reserveActivities(0)
 	index := identityActivityIndex(len(e.activities)) //nolint:gosec // One activity for each constraint ID, a uint32.
 	e.activities = append(e.activities, identityConstraintActivity{lastSelection: noIdentitySelection})
 	e.activityByConstraint[id] = index

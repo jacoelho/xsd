@@ -133,13 +133,10 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		return xsderrors.InternalInvariant("identity scope index is invalid", nil)
 	}
 	scope := e.scopes[scopeIndex]
-	if e.activityByConstraint == nil {
-		// A document's first scope uses every one of its constraints for the
-		// first time, so the storage starts at their number instead of
-		// growing to it.
-		e.activityByConstraint = make(map[schema.IdentityConstraintID]identityActivityIndex, scope.constraints.Len())
-		e.activities = slices.Grow(e.activities, scope.constraints.Len())
-	}
+	// A document's first scope uses every one of its constraints for the
+	// first time, so the storage starts at their number instead of growing to
+	// it.
+	e.reserveActivities(scope.constraints.Len())
 	hits := e.selectorHits[:0]
 	for order := range scope.constraints.Len() {
 		id, ok := scope.constraints.At(order)

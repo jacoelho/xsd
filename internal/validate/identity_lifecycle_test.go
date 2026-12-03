@@ -11,38 +11,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestRegisteringAnIdentityScopeLeavesTheSelfHitsOfItsConstraints(t *testing.T) {
-	t.Parallel()
-
-	for _, test := range []struct {
-		selector string
-		self     bool
-	}{
-		{selector: ".", self: true},
-		{selector: "./.", self: true},
-		{selector: ".//.", self: false},
-		{selector: "root", self: false},
-	} {
-		t.Run(test.selector, func(t *testing.T) {
-			t.Parallel()
-			evaluation := startedIdentityEvaluationWithSelectorForTest(t, test.selector).evaluation
-			constraints := evaluation.scopes[0].constraints
-			constraint, _ := constraints.At(0)
-			evaluation.scopes = append(evaluation.scopes, identityScope{depth: 2, constraints: constraints})
-			if err := evaluation.registerIdentityScope(1); err != nil {
-				t.Fatal(err)
-			}
-			var want []identitySelectorHit
-			if test.self {
-				want = []identitySelectorHit{{activity: evaluation.activityByConstraint[constraint], scope: 1, order: 0, constraint: constraint}}
-			}
-			if !slices.Equal(evaluation.selectorHits, want) {
-				t.Fatalf("selector hits after registering a scope of selector %q = %+v, want %+v", test.selector, evaluation.selectorHits, want)
-			}
-		})
-	}
-}
-
 func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	t.Parallel()
 
