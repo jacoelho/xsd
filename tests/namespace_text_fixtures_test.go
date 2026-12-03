@@ -71,6 +71,7 @@ func TestNamespaceTextFixtures(t *testing.T) {
 		// and namespaceTextRules.formatters.
 		constructors map[string]string
 		formatters   map[string]string
+		carriers     map[string]string
 		want         []string
 	}{
 		{
@@ -343,6 +344,7 @@ var _ = label
 			},
 			constructors: map[string]string{"errors.New": "an error of its text", "p: refusal": "an error that names its label"},
 			formatters:   map[string]string{"fmt.Sprintf": "formats its operands"},
+			carriers:     map[string]string{"p: located": "the error it is given"},
 			want:         append(unnamed("refuseUnnamed", "label"), "p: refusePaid reads only to build an error and names a payment"),
 		},
 		{
@@ -507,6 +509,85 @@ func run(t *table) error { return errors.Join(nested(t), beside(t), attribute(t)
 			},
 		},
 		{
+			name:    "a read that builds an error is counted unless the error is returned or assigned, through constructors and carriers alone",
+			imports: `"errors"; "fmt"`,
+			source: `
+func reject(found int, err error) error {
+	if found == 0 {
+		return err
+	}
+	return nil
+}
+
+func located(err error) error { return err }
+
+func dropped(found int, err error) error {
+	if found == 0 {
+		return err
+	}
+	return nil
+}
+
+func eager(t *table, ids []int) error {
+	for _, id := range ids {
+		if err := reject(id, errors.New("no declaration in " + t.name(id))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func eagerLocated(t *table, ids []int) error {
+	for _, id := range ids {
+		if err := reject(id, located(errors.New("no declaration in " + t.name(id)))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func described(t *table, id int) string { return errors.New("no declaration in " + t.name(id)).Error() }
+
+func printed(t *table, id int) string { return fmt.Sprint(errors.New("no declaration in " + t.name(id))) }
+
+func listed(t *table, id int) error { return dropped(id, errors.New("no declaration in " + t.name(id))) }
+
+func carried(t *table, id int) error { return (located(errors.New("no declaration in " + t.name(id)))) }
+
+func wrapped(t *table, id int) error {
+	return fmt.Errorf("refused: %w", located(errors.New("no declaration in " + t.name(id))))
+}
+
+func held(t *table, id int) error {
+	err := located(errors.New("no declaration in " + t.name(id)))
+	return err
+}
+
+var _ = []any{eager, eagerLocated, described, printed, listed, carried, wrapped, held}
+`,
+			readers: map[string]namespaceTextReader{
+				"p: eager":        paid(nil, "p: _"),
+				"p: eagerLocated": paid(nil, "p: _"),
+				"p: described":    paid(nil, "p: _"),
+				"p: printed":      paid(nil, "p: _"),
+				"p: listed":       {},
+				"p: carried":      {},
+				"p: wrapped":      {},
+				"p: held":         {},
+			},
+			constructors: map[string]string{"errors.New": "an error of its text", "fmt.Errorf": "an error of its format and operands"},
+			formatters:   map[string]string{"fmt.Sprint": "formats its operands"},
+			carriers:     map[string]string{"p: located": "the error it is given", "p: dropped": "the error it is given for nothing found"},
+			want: []string{
+				"p: eager makes the reads map[concatenates text:1]",
+				"p: eagerLocated makes the reads map[concatenates text:1]",
+				"p: described makes the reads map[concatenates text:1]",
+				"p: printed makes the reads map[concatenates text:1]",
+				"p: dropped is named as a carrier and returns nil: p.go:",
+				"fmt.Sprint is named as a formatter and no read of namespace text builds an error through it",
+			},
+		},
+		{
 			name:    "a call of a function that returns an error and whose callers pay is a read by the caller",
 			imports: `"errors"`,
 			source: `
@@ -563,7 +644,7 @@ func last(a string) int { return len(a) }
 			readers: namespaceTextFixtureDispatchReaders,
 		},
 		{
-			name:    "an entry, a seed, a copy, a mover, a constructor and a formatter that match nothing fail",
+			name:    "an entry, a seed, a copy, a mover, a constructor, a formatter and a carrier that match nothing fail",
 			imports: `"maps"; "slices"`,
 			seeds:   []string{"p: table.names", "p: table.missing"},
 			source: `
@@ -593,6 +674,7 @@ var _ = []any{compares, hashes, orders, idle, keep, keys}
 			movers:       map[string]string{"maps.Keys": "yields keys", "maps.Values": "yields values"},
 			constructors: map[string]string{"p: keep": "nothing"},
 			formatters:   map[string]string{"slices.Collect": "nothing"},
+			carriers:     map[string]string{"p: idle": "nothing"},
 			want: []string{
 				"seed p: table.missing names no field",
 				"p: compares names 2 of charge, callers and callerPays",
@@ -603,6 +685,7 @@ var _ = []any{compares, hashes, orders, idle, keep, keys}
 				"maps.Values is named as a mover and nothing calls it",
 				"p: keep is named as a constructor",
 				"slices.Collect is named as a formatter",
+				"p: idle is named as a carrier",
 			},
 		},
 	} {
@@ -626,7 +709,7 @@ var _ = []any{compares, hashes, orders, idle, keep, keys}
 			}
 			rules := namespaceTextRules{
 				module: "example.test", seeds: seeds, copies: fixture.copies, movers: fixture.movers,
-				constructors: fixture.constructors, formatters: fixture.formatters,
+				constructors: fixture.constructors, formatters: fixture.formatters, carriers: fixture.carriers,
 			}
 			failures := namespaceTextFailures(fset, info, []textFlowPackage{{pkg: pkg, dir: "p", files: []*ast.File{file}}}, rules, fixture.readers)
 			for _, want := range fixture.want {

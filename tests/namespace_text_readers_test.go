@@ -76,6 +76,16 @@ var namespaceTextFormatters = map[string]string{
 	"internal/diagnostictext.Quote":        "quotes its text",
 }
 
+// namespaceTextCarriers are the functions that return an error whenever they
+// are handed one (namespaceTextRules.carriers), with what each returns. A
+// diagnostic that is an argument of a call of any other function can be
+// dropped by it, so the reads that built it are counted.
+var namespaceTextCarriers = map[string]string{
+	"internal/schema: compiler.atGlobalElement":            "the diagnostic it is given at the declaration of the element, or an internal diagnostic",
+	"internal/schema: withSchemaCompileLocation":           "the error it is given, located",
+	"internal/validate: session.rejectUnassessedAttribute": "the reason it is given, or the failure of rejecting the identity value of the attribute",
+}
+
 // namespaceTextReader is what pays for the reads of namespace text that one
 // declaration makes.
 type namespaceTextReader struct {
@@ -354,11 +364,15 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    textSymbols,
 	},
 	"internal/validate: session.validateAttributeTypeAvailable": {},
-	"internal/validate: session.validateDeclaredAttribute":      {},
+	"internal/validate: session.validateDeclaredAttribute": {
+		reads:   map[string]int{"calls internal/validate: unavailableAttributeTypeMessage": 1},
+		callers: []string{"internal/validate: session.validateAttribute"},
+		paid:    textDiagnostic,
+	},
 	"internal/validate: session.validateSimpleTypeAttributes": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
+		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1, "calls internal/validate: simpleTypeAttributeMessage": 1},
 		callers: []string{"internal/validate: session.validateAttributes"},
-		paid:    textSymbols,
+		paid:    textSymbols + "; " + textDiagnostic,
 	},
 	"internal/validate: session.validateWildcardAttribute": {},
 	"internal/validate: simpleTypeAttributeMessage":        {reads: map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "concatenates text": 1}, callerPays: true},
@@ -468,7 +482,7 @@ func TestNamespaceTextReadersAreNamedWithWhatPaysForThem(t *testing.T) {
 	}
 	rules := namespaceTextRules{
 		module: module, seeds: namespaceTextSeeds, copies: namespaceTextCopies, movers: namespaceTextMovers,
-		constructors: namespaceTextConstructors, formatters: namespaceTextFormatters,
+		constructors: namespaceTextConstructors, formatters: namespaceTextFormatters, carriers: namespaceTextCarriers,
 	}
 	for _, failure := range namespaceTextFailures(fset, info, packages, rules, namespaceTextReaders) {
 		t.Error(strings.ReplaceAll(failure, root+"/", ""))
@@ -512,8 +526,8 @@ func namespaceTextFailures(fset *token.FileSet, info *types.Info, packages []tex
 		var out strings.Builder
 		for _, read := range reads {
 			fmt.Fprintf(&out, "\n\t%s: %s", read.position, read.reads)
-			if read.written != nil {
-				out.WriteString(" for an error of " + read.written[len(read.written)-1])
+			if at := slices.IndexFunc(read.written, func(function string) bool { _, constructs := rules.constructors[function]; return constructs }); at >= 0 {
+				out.WriteString(" for an error of " + read.written[at])
 			}
 			if read.path != "" {
 				fmt.Fprintf(&out, "\n\t\tthe text of %s", read.path)
@@ -584,6 +598,11 @@ func namespaceTextFailures(fset *token.FileSet, info *types.Info, packages []tex
 	for _, function := range slices.Sorted(maps.Keys(rules.formatters)) {
 		if !writes[function] {
 			failures = append(failures, fmt.Sprintf("%s is named as a formatter and no read of namespace text builds an error through it", function))
+		}
+	}
+	for _, function := range slices.Sorted(maps.Keys(rules.carriers)) {
+		if !writes[function] {
+			failures = append(failures, fmt.Sprintf("%s is named as a carrier and is handed no error built from namespace text", function))
 		}
 	}
 	return failures

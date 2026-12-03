@@ -46,6 +46,7 @@ type namespaceTextFlow struct {
 	// under the name the rules give it.
 	constructors map[*types.Func]string
 	formatters   map[*types.Func]string
+	carriers     map[*types.Func]string
 	// unbuilt is namespaceTextAnalysis.unbuilt.
 	unbuilt []string
 	// declared holds every function the analyzed packages declare.
@@ -97,8 +98,10 @@ type namespaceTextRead struct {
 	path string
 	node int
 	// written names the functions that write what the read yields into a
-	// diagnostic: the formatters it passes through, then the constructor.
-	// It is nil for a read that builds no diagnostic.
+	// diagnostic and hand the diagnostic on: the formatters it passes
+	// through, the constructor, then the constructors and carriers the
+	// diagnostic is an argument of. It is nil for a read that builds no
+	// diagnostic.
 	written []string
 }
 
@@ -191,6 +194,13 @@ type namespaceTextRules struct {
 	// they are handed: an argument of a call of one goes where the call
 	// goes.
 	formatters map[string]string
+	// carriers holds the functions, analyzed or not, that return an error
+	// whenever they are handed one: a diagnostic that is an argument of a
+	// call of one goes where the call goes. A diagnostic that is an
+	// argument of any other call can be dropped by it, so the reads that
+	// built it are counted. One that an analyzed package declares never
+	// returns nil; the analysis trusts the rest.
+	carriers map[string]string
 }
 
 // namespaceTextAnalysis is what an analysis found.
@@ -225,7 +235,7 @@ func analyzeNamespaceText(fset *token.FileSet, info *types.Info, packages []text
 	for _, p := range packages {
 		f.declare(p)
 	}
-	f.constructors, f.formatters = f.listed(rules.constructors), f.listed(rules.formatters)
+	f.constructors, f.formatters, f.carriers = f.listed(rules.constructors), f.listed(rules.formatters), f.listed(rules.carriers)
 	for _, p := range packages {
 		for _, file := range p.files {
 			f.file(p.dir, file)
@@ -335,6 +345,9 @@ func (f *namespaceTextFlow) file(dir string, file *ast.File) {
 			if name, listed := f.constructors[fn]; listed {
 				f.requireBuiltReturns(name, decl)
 			}
+			if name, listed := f.carriers[fn]; listed {
+				f.requireNoNilReturn(name, decl)
+			}
 			f.declaration(f.functionKey(fn), decl, fn.Signature())
 		case *ast.GenDecl:
 			for _, spec := range decl.Specs {
@@ -366,6 +379,27 @@ func (f *namespaceTextFlow) requireBuiltReturns(name string, decl *ast.FuncDecl)
 			for _, result := range n.Results {
 				if !f.builds(result) {
 					f.unbuilt = append(f.unbuilt, name+" is named as a constructor and returns "+types.ExprString(result)+", which it does not build there: "+at)
+				}
+			}
+		}
+		return true
+	})
+}
+
+// requireNoNilReturn records in unbuilt every return of nil by the carrier
+// decl, listed as name: there it drops the error it was handed.
+func (f *namespaceTextFlow) requireNoNilReturn(name string, decl *ast.FuncDecl) {
+	if decl.Body == nil {
+		return
+	}
+	ast.Inspect(decl.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.ReturnStmt:
+			for _, result := range n.Results {
+				if f.info.Types[result].IsNil() {
+					f.unbuilt = append(f.unbuilt, name+" is named as a carrier and returns nil: "+f.fset.Position(n.Pos()).String())
 				}
 			}
 		}
@@ -474,20 +508,25 @@ func (f *namespaceTextFlow) outside(name string) string {
 }
 
 // written follows the value of e, a child of the last of ancestors, to the
-// diagnostic it becomes part of, and returns the functions that write it
-// there: the formatters it is an argument of, then the constructor. The
-// value must get there within one expression, as an operand of a
+// diagnostic it becomes part of and that diagnostic to the statement that
+// returns or assigns it, and returns the functions on the way: the
+// formatters the value is an argument of, the constructor, then the
+// constructors and carriers the diagnostic is an argument of. The value must
+// get to the constructor within one expression, as an operand of a
 // concatenation or an argument of a formatter, so that it is evaluated only
-// when the constructor is called. It returns nil for a value that goes
-// anywhere else, whatever the calls around it return.
+// when the constructor is called, and the diagnostic must be the result of a
+// return or the value of an assignment, so that no call it is handed to
+// drops it. It returns nil for a value or a diagnostic that goes anywhere
+// else, whatever the calls around it return.
 func (f *namespaceTextFlow) written(e ast.Expr, ancestors []ast.Node) []string {
 	var through []string
+	built := false
 	for _, parent := range slices.Backward(ancestors) {
 		switch parent := parent.(type) {
 		case *ast.ParenExpr:
 			e = parent
 		case *ast.BinaryExpr:
-			if parent.Op != token.ADD || !isString(f.info.TypeOf(parent)) {
+			if built || parent.Op != token.ADD || !isString(f.info.TypeOf(parent)) {
 				return nil
 			}
 			e = parent
@@ -499,15 +538,25 @@ func (f *namespaceTextFlow) written(e ast.Expr, ancestors []ast.Node) []string {
 			if fn == nil {
 				return nil
 			}
-			if name, listed := f.constructors[fn.Origin()]; listed {
-				return append(through, name)
-			}
-			name, listed := f.formatters[fn.Origin()]
-			if !listed {
+			constructor, constructs := f.constructors[fn.Origin()]
+			formatter, formats := f.formatters[fn.Origin()]
+			carrier, carries := f.carriers[fn.Origin()]
+			switch {
+			case constructs:
+				through, built = append(through, constructor), true
+			case formats && !built:
+				through = append(through, formatter)
+			case carries && built:
+				through = append(through, carrier)
+			default:
 				return nil
 			}
-			through = append(through, name)
 			e = parent
+		case *ast.ReturnStmt, *ast.AssignStmt, *ast.ValueSpec:
+			if built {
+				return through
+			}
+			return nil
 		default:
 			return nil
 		}
