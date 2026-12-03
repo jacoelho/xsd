@@ -38,10 +38,10 @@ func (n *valueNamespace) equal(other *valueNamespace) bool {
 // written "{namespace}local", or its start once that holds literalTextBytes,
 // which bounds the names at looks up.
 func (v Value) namedText() string {
-	if v.flags&valueNamespacedAtom == 0 {
+	if !v.facts.has(valueNamespacedAtom) {
 		return string(appendNamedText(nil, v.canonical, v.namespaces.at, literalTextBytes))
 	}
-	if v.flags&valueAtomCanonical == 0 {
+	if !v.facts.has(valueAtomCanonical) {
 		return ""
 	}
 	if len(v.canonical) >= literalTextBytes {
@@ -55,9 +55,9 @@ func (v Value) namedText() string {
 // a byte that starts no item.
 func (v Value) namedIdentityKey() string {
 	var b strings.Builder
-	if v.flags&valueNamespacedAtom != 0 {
+	if v.facts.has(valueNamespacedAtom) {
 		b.Grow(4 + len(v.canonical) + len(v.identity))
-		appendPrimitiveIdentityTag(&b, v.identityKind)
+		appendPrimitiveIdentityTag(&b, v.facts.identityKind())
 		b.WriteByte('{')
 		b.WriteString(v.canonical)
 		b.WriteByte('}')

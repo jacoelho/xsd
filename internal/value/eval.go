@@ -27,12 +27,10 @@ type Value struct {
 	identity string
 	// projection holds the xs:ID projection followed by the xs:IDREF
 	// projection; idsLength splits them. A list or union value can carry both.
-	projection        string
-	identityTextBytes int
-	typeID            TypeID
-	idsLength         uint32
-	identityKind      primitiveKind
-	flags             valueFlags
+	projection string
+	facts      valueFacts
+	typeID     TypeID
+	idsLength  uint32
 }
 
 // NewUntypedValue constructs the lexical value used by mixed-content default
@@ -57,6 +55,50 @@ const (
 	valueAtomCanonical
 	valueListNamespaces
 )
+
+// valueFacts holds three facts of a Value in one word: its valueFlags in the
+// low byte, the primitive kind of its identity in the next, and above them
+// the byte length IdentityTextBytes returns. Every validation call returns a
+// Value by value, and one word here keeps a Value at 72 bytes on a 64-bit
+// platform and its results in ten registers: with the namespaces pointer and
+// these three as fields of their own, 80 bytes in twelve registers, those
+// calls measured about a tenth slower (BenchmarkUnprojectedProbeOpposing).
+// A length of maxIdentityTextBytes or more is held as maxIdentityTextBytes;
+// the heap of a Go program is smaller.
+type valueFacts uint64
+
+const (
+	valueFactsKindShift  = 8
+	valueFactsTextShift  = 16
+	maxIdentityTextBytes = 1<<48 - 1
+	// valueIdentityShape is what two equal values agree on beside their
+	// texts: being a list, being a QName or NOTATION atom with a namespace,
+	// and the identity kind.
+	valueIdentityShape = valueFacts(valueList|valueNamespacedAtom) | 0xff<<valueFactsKindShift
+)
+
+func (f valueFacts) has(flags valueFlags) bool { return f&valueFacts(flags) != 0 }
+
+func (f valueFacts) with(flags valueFlags) valueFacts { return f | valueFacts(flags) }
+
+func (f valueFacts) identityKind() primitiveKind {
+	//nolint:gosec // the conversion keeps the byte that holds the kind.
+	return primitiveKind(f >> valueFactsKindShift)
+}
+
+func (f valueFacts) identityTextBytes() int {
+	// withIdentity holds at most maxIdentityTextBytes, which an int holds on
+	// a 64-bit platform, and on a 32-bit one a length an int held.
+	return int(f >> valueFactsTextShift)
+}
+
+// withIdentity returns f with an identity of kind whose canonical text is
+// textBytes long.
+func (f valueFacts) withIdentity(kind primitiveKind, textBytes int) valueFacts {
+	//nolint:gosec // textBytes is a length, which is not negative.
+	length := min(uint64(textBytes), maxIdentityTextBytes)
+	return f | valueFacts(valueHasIdentity) | valueFacts(kind)<<valueFactsKindShift | valueFacts(length)<<valueFactsTextShift
+}
 
 // parsedValue is transient validation state. It is deliberately separate from
 // Value: primitive payloads are needed while parsing and checking facets, but
@@ -149,7 +191,7 @@ func (v Value) CanonicalText() string {
 // hasNamespaces reports whether v holds a namespace name apart from its
 // text.
 func (v Value) hasNamespaces() bool {
-	return v.flags&(valueNamespacedAtom|valueListNamespaces) != 0
+	return v.facts.has(valueNamespacedAtom | valueListNamespaces)
 }
 
 // DiagnosticText returns the text of the value for diagnostictext.Quote: the
@@ -165,10 +207,10 @@ func (v Value) DiagnosticText() string {
 }
 
 // HasQualifiedNames reports whether the accepted value contains QName or NOTATION values.
-func (v Value) HasQualifiedNames() bool { return v.flags&valueQualifiedNames != 0 }
+func (v Value) HasQualifiedNames() bool { return v.facts.has(valueQualifiedNames) }
 
 // HasIdentity reports whether the value-space identity projection was requested.
-func (v Value) HasIdentity() bool { return v.flags&valueHasIdentity != 0 }
+func (v Value) HasIdentity() bool { return v.facts.has(valueHasIdentity) }
 
 // IdentityTextBytes returns the byte length of v's text when HasIdentity is
 // true, and 0 otherwise: of its canonical text, or, for a value that holds a
@@ -176,7 +218,7 @@ func (v Value) HasIdentity() bool { return v.flags&valueHasIdentity != 0 }
 // "{namespace}local". It counts each distinct namespace name of a list of
 // QName or NOTATION items once, as IdentityKey holds it: an item whose
 // namespace an earlier item has counts its local name alone.
-func (v Value) IdentityTextBytes() int { return v.identityTextBytes }
+func (v Value) IdentityTextBytes() int { return v.facts.identityTextBytes() }
 
 // IdentityKey serializes the value-space identity projection when requested.
 // The key holds each distinct namespace name of the value once.
@@ -187,10 +229,10 @@ func (v Value) IdentityKey() string {
 	if v.hasNamespaces() {
 		return v.namedIdentityKey()
 	}
-	if v.flags&valueList != 0 {
+	if v.facts.has(valueList) {
 		return framedListIdentityKey(v.identity)
 	}
-	return primitiveIdentityKey(v.identityKind, v.identity)
+	return primitiveIdentityKey(v.facts.identityKind(), v.identity)
 }
 
 // IDs returns the space-separated xs:ID document-identity projection.
@@ -202,23 +244,23 @@ func (v Value) IDRefs() string { return v.projection[v.idsLength:] }
 // CarriesDocumentIdentity reports whether v has an ID or IDREF projection or
 // an ID-carrying type, the facts document identity records.
 func (v Value) CarriesDocumentIdentity() bool {
-	return v.projection != "" || v.flags&valueIDTyped != 0
+	return v.projection != "" || v.facts.has(valueIDTyped)
 }
 
 // IDTyped reports whether the validating type carries xs:ID (I-016),
 // independently of whether this value selected an ID member or item.
-func (v Value) IDTyped() bool { return v.flags&valueIDTyped != 0 }
+func (v Value) IDTyped() bool { return v.facts.has(valueIDTyped) }
 
 // Equal compares values in their typed value space. It does not compare source
 // lexical or canonical spellings.
 func (v Value) Equal(other Value) bool {
 	// A list has no identity kind and frames each item with the item's, so
 	// empty lists of any item type are equal (I-017).
-	if v.flags&other.flags&valueHasIdentity == 0 || (v.flags^other.flags)&(valueList|valueNamespacedAtom) != 0 || v.identityKind != other.identityKind {
+	if v.facts&other.facts&valueFacts(valueHasIdentity) == 0 || (v.facts^other.facts)&valueIdentityShape != 0 {
 		return false
 	}
 	return v.identity == other.identity &&
-		(v.flags&valueNamespacedAtom == 0 || v.canonical == other.canonical) &&
+		(v.facts&valueFacts(valueNamespacedAtom) == 0 || v.canonical == other.canonical) &&
 		v.namespaces.equal(other.namespaces)
 }
 
@@ -1107,7 +1149,7 @@ func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *ev
 
 func projectDocumentIdentity(out *Value, value *parsedValue, t *typeDef) error {
 	if t.carriers&carriesID != 0 {
-		out.flags |= valueIDTyped
+		out.facts = out.facts.with(valueIDTyped)
 	}
 	ids, idrefs := value.ids, value.idrefs
 	idsLength, err := checkedUint32(len(ids), ErrLimit)
@@ -1133,9 +1175,7 @@ func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluat
 	}
 	if request.needs.Has(NeedIdentity) {
 		out.identity = lexical
-		out.identityKind = primitiveString
-		out.identityTextBytes = len(lexical)
-		out.flags |= valueHasIdentity
+		out.facts = out.facts.withIdentity(primitiveString, len(lexical))
 	}
 	return out, true, nil
 }
@@ -1157,7 +1197,7 @@ func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string,
 	if err := parseNameAtomic(&name, &namespaceID, t.primitive, normalize(lexical, t.whitespace), request.resolver); err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
-	return Value{typeID: id, flags: valueQualifiedNames}, nil
+	return Value{typeID: id, facts: valueFacts(valueQualifiedNames)}, nil
 }
 
 func projectValue(v *parsedValue, needs Needs) Value {
@@ -1168,15 +1208,13 @@ func projectValue(v *parsedValue, needs Needs) Value {
 	if needs.Has(NeedIdentity) {
 		out.identity = v.identity
 		// A list's atom is the zero value, so a list has no identity kind.
-		out.identityKind = v.atom.kind
-		out.identityTextBytes = v.textBytes()
-		out.flags |= valueHasIdentity
+		out.facts = out.facts.withIdentity(v.atom.kind, v.textBytes())
 	}
 	if v.isList {
-		out.flags |= valueList
+		out.facts = out.facts.with(valueList)
 	}
 	if v.hasQualifiedNames() {
-		out.flags |= valueQualifiedNames
+		out.facts = out.facts.with(valueQualifiedNames)
 		if needs&(NeedCanonical|NeedIdentity) != 0 {
 			v.projectNamespaces(&out, needs)
 		}
@@ -1191,7 +1229,7 @@ func (v *parsedValue) projectNamespaces(out *Value, needs Needs) {
 	if v.isList {
 		if v.namespaces != nil {
 			out.namespaces = v.namespaces
-			out.flags |= valueListNamespaces
+			out.facts = out.facts.with(valueListNamespaces)
 		}
 		return
 	}
@@ -1200,9 +1238,9 @@ func (v *parsedValue) projectNamespaces(out *Value, needs Needs) {
 		return
 	}
 	out.canonical, out.identity = namespace, v.canonical
-	out.flags |= valueNamespacedAtom
+	out.facts = out.facts.with(valueNamespacedAtom)
 	if needs.Has(NeedCanonical) {
-		out.flags |= valueAtomCanonical
+		out.facts = out.facts.with(valueAtomCanonical)
 	}
 }
 
