@@ -52,7 +52,8 @@ var namespaceTextMovers = map[string]string{
 // built from their arguments whenever they are called
 // (namespaceTextRules.constructors), with what each builds. A function that
 // can return nil, or the error it was given, is not one: its caller names
-// the read and what pays for it.
+// the read and what pays for it. One declared in namespaceTextPackages fails
+// when a return of it is no call and no literal.
 var namespaceTextConstructors = map[string]string{
 	"errors.New":                                     "an error of its text",
 	"fmt.Errorf":                                     "an error of its format and operands",
@@ -63,7 +64,6 @@ var namespaceTextConstructors = map[string]string{
 	"internal/schema: schemaComponentMissingError":   "the diagnostic of an unknown component, which it names",
 	"internal/schema: schemaComponentRecursionError": "the diagnostic of a recursive reference, whose component it names",
 	"internal/schema: schemaTypeNameConflictError":   "the diagnostic of a duplicate type, which it names",
-	"internal/schema: wrapUnlessLimit":               "the error it is given, or one that wraps it under the context",
 	"internal/validate: attributeValidation":         "a located attribute diagnostic of its message",
 	"internal/validate: validation":                  "a located diagnostic of its message",
 }
@@ -260,9 +260,13 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: upaParticleText":                    {reads: map[string]int{"calls internal/schema: describeWildcard": 1, "calls internal/schema: nameTable.Format": 1, "hands text to fmt.Sprintf": 1}, callerPays: true},
 	"internal/schema: upaViolation":                       {},
 	"internal/schema: upaWildcardOverlapSuffix":           {reads: map[string]int{"calls internal/schema: compareNamespaceURI": 1, "concatenates text": 1, "hands text to internal/diagnostictext.Quote": 1}, callerPays: true},
-	"internal/schema: validateRetainedAncestorAttributes": {},
-	"internal/schema: wrapUnlessLimit":                    {},
-	"internal/validate: abstractElementMessage":           {reads: map[string]int{"concatenates text": 1, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
+	"internal/schema: validateRetainedAncestorAttributes": {
+		reads:   map[string]int{"calls internal/schema: schemaBuild.formatName": 1, "hands text to fmt.Sprintf": 1},
+		callers: []string{"internal/schema: validateComplexExtensionAttributeAncestry"},
+		paid:    "the name of the one attribute in the one retained ancestor attribute diagnostic of a compilation, written after the restriction of that attribute failed",
+	},
+	"internal/schema: wrapUnlessLimit":          {},
+	"internal/validate: abstractElementMessage": {reads: map[string]int{"concatenates text": 1, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
 	"internal/validate: appendDiagnosticPathSegment": {
 		reads:   map[string]int{"hands text to internal/diagnostictext.AppendEscaped": 1},
 		callers: []string{"internal/validate: elideDiagnosticPath", "internal/validate: renderDiagnosticPath", "internal/validate: xmlDocument.pathPrefix", "internal/validate: xmlDocument.pathStringWithChild"},
@@ -571,6 +575,7 @@ func namespaceTextFailures(fset *token.FileSet, info *types.Info, packages []tex
 			failures = append(failures, fmt.Sprintf("%s is named as a mover and nothing calls it", function))
 		}
 	}
+	failures = append(failures, analysis.unbuilt...)
 	for _, function := range slices.Sorted(maps.Keys(rules.constructors)) {
 		if !writes[function] {
 			failures = append(failures, fmt.Sprintf("%s is named as a constructor and no read of namespace text builds an error of it", function))

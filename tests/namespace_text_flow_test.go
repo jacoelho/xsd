@@ -46,6 +46,8 @@ type namespaceTextFlow struct {
 	// under the name the rules give it.
 	constructors map[*types.Func]string
 	formatters   map[*types.Func]string
+	// unbuilt is namespaceTextAnalysis.unbuilt.
+	unbuilt []string
 	// declared holds every function the analyzed packages declare.
 	declared map[string]bool
 
@@ -180,8 +182,10 @@ type namespaceTextRules struct {
 	// diagnostic built from their arguments whenever they are called. A read
 	// builds a diagnostic, and an entry does not count it, when what it
 	// yields is an argument of a call of one: the arguments are evaluated
-	// once for each diagnostic. The analysis trusts each never to return
-	// without one.
+	// once for each diagnostic. One that an analyzed package declares
+	// returns a call or a literal from every return, so it returns neither
+	// nil nor an error it was given; the analysis trusts what that call
+	// returns, and every constructor declared elsewhere.
 	constructors map[string]string
 	// formatters holds the functions that return text made of the text
 	// they are handed: an argument of a call of one goes where the call
@@ -198,6 +202,9 @@ type namespaceTextAnalysis struct {
 	declared map[string]bool
 	// missing holds the seeds that name no place.
 	missing []string
+	// unbuilt names each return of a listed constructor that is no call and
+	// no literal, with the constructor.
+	unbuilt []string
 }
 
 // analyzeNamespaceText follows the text of the seeds of rules through
@@ -254,7 +261,7 @@ func analyzeNamespaceText(fset *token.FileSet, info *types.Info, packages []text
 			reads = append(reads, read)
 		}
 	}
-	return namespaceTextAnalysis{reads: reads, uses: f.uses, declared: f.declared, missing: missing}
+	return namespaceTextAnalysis{reads: reads, uses: f.uses, declared: f.declared, missing: missing, unbuilt: f.unbuilt}
 }
 
 // listed returns the functions that names holds, each under its name there.
@@ -325,6 +332,9 @@ func (f *namespaceTextFlow) file(dir string, file *ast.File) {
 			if !ok {
 				continue
 			}
+			if name, listed := f.constructors[fn]; listed {
+				f.requireBuiltReturns(name, decl)
+			}
 			f.declaration(f.functionKey(fn), decl, fn.Signature())
 		case *ast.GenDecl:
 			for _, spec := range decl.Specs {
@@ -334,6 +344,47 @@ func (f *namespaceTextFlow) file(dir string, file *ast.File) {
 			}
 		}
 	}
+}
+
+// requireBuiltReturns records in unbuilt every return of the constructor
+// decl, listed as name, whose result is no call and no literal: nil, a
+// variable or a named result, which can be no diagnostic or one the
+// constructor was given.
+func (f *namespaceTextFlow) requireBuiltReturns(name string, decl *ast.FuncDecl) {
+	if decl.Body == nil {
+		return
+	}
+	ast.Inspect(decl.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.ReturnStmt:
+			at := f.fset.Position(n.Pos()).String()
+			if len(n.Results) == 0 {
+				f.unbuilt = append(f.unbuilt, name+" is named as a constructor and returns its named results: "+at)
+			}
+			for _, result := range n.Results {
+				if !f.builds(result) {
+					f.unbuilt = append(f.unbuilt, name+" is named as a constructor and returns "+types.ExprString(result)+", which it does not build there: "+at)
+				}
+			}
+		}
+		return true
+	})
+}
+
+// builds reports whether e is a call of a function or a literal.
+func (f *namespaceTextFlow) builds(e ast.Expr) bool {
+	switch e := ast.Unparen(e).(type) {
+	case *ast.CallExpr:
+		return !f.info.Types[ast.Unparen(e.Fun)].IsType()
+	case *ast.CompositeLit:
+		return true
+	case *ast.UnaryExpr:
+		_, literal := ast.Unparen(e.X).(*ast.CompositeLit)
+		return e.Op == token.AND && literal
+	}
+	return false
 }
 
 func (f *namespaceTextFlow) declaration(owner string, root ast.Node, signature *types.Signature) {

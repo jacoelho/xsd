@@ -402,6 +402,66 @@ var _ = []any{early, hashed, compared, unlisted, deferred, measured}
 			},
 		},
 		{
+			name:    "a constructor that returns nil, a variable, a conversion or its named results fails",
+			imports: `"errors"; "fmt"`,
+			source: `
+type refused struct{ label string }
+
+func (r *refused) Error() string { return r.label }
+
+func refusal(label string) error { return &refused{label: label} }
+
+func optional(label string) error {
+	if label == "" {
+		return nil
+	}
+	return errors.New("no declaration in " + label)
+}
+
+func wrapped(err error, label string) error {
+	if label == "" {
+		return (err)
+	}
+	return fmt.Errorf("%s: %w", label, err)
+}
+
+func named(label string) (err error) {
+	err = errors.New(label)
+	return
+}
+
+func converted(label string) error {
+	if label == "" {
+		return error(nil)
+	}
+	return errors.New(label)
+}
+
+func refuse(t *table) error { return refusal("in " + t.name(0)) }
+
+func refuseOptional(t *table) error { return optional("in " + t.name(0)) }
+
+func refuseWrapped(t *table, err error) error { return wrapped(err, "in "+t.name(0)) }
+
+func refuseNamed(t *table) error { return named("in " + t.name(0)) }
+
+func refuseConverted(t *table) error { return converted("in " + t.name(0)) }
+`,
+			readers: map[string]namespaceTextReader{
+				"p: refuse": {}, "p: refuseOptional": {}, "p: refuseWrapped": {}, "p: refuseNamed": {}, "p: refuseConverted": {},
+			},
+			constructors: map[string]string{
+				"p: refusal": "an error of its label", "p: optional": "nothing for no label", "p: wrapped": "the error it is given for no label",
+				"p: named": "an error of its label", "p: converted": "nothing for no label",
+			},
+			want: []string{
+				"p: optional is named as a constructor and returns nil, which it does not build there: p.go:",
+				"p: wrapped is named as a constructor and returns (err), which it does not build there: p.go:",
+				"p: named is named as a constructor and returns its named results: p.go:",
+				"p: converted is named as a constructor and returns error(nil), which it does not build there: p.go:",
+			},
+		},
+		{
 			name:    "a read in an argument of a call that returns an error and builds none is counted",
 			imports: `"errors"`,
 			source: `
