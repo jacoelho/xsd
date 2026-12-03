@@ -1868,9 +1868,9 @@ func (b *dfaBuilder) stateID(entries []dfaStateEntry) (uint32, error) {
 // admitFollowState admits the state of the follow set of pos. The reference
 // that creates the follow class admits the set as a state and is charged the
 // whole set. A later reference reads the state from the class and costs its
-// row one edge, so it is charged the set up to dfaSourceEdgeSteps. Rows are
-// built in state order, so which reference creates a class, and the step at
-// which a limit is met, depend on the model alone.
+// row one edge, so it is charged the set up to dfaSourceEdgeSteps. States
+// are admitted in order of their ids, so which reference creates a class, and
+// the step at which a limit is met, depend on the model alone.
 func (b *dfaBuilder) admitFollowState(pos int) error {
 	ref, err := b.follow.class(pos)
 	if err != nil {
