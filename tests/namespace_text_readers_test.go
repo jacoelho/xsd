@@ -130,9 +130,8 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: addNotation":                {},
 	"internal/schema: addSchemaComponent":         {},
 	"internal/schema: checkReferenceNamespace":    {reads: map[string]int{"compares text": 1, "hashes text": 1}, callerPays: true},
-	"internal/schema: compareExpandedName":        {reads: map[string]int{"calls internal/schema: compareNamespaceURI": 1}, callerPays: true},
 	"internal/schema: compareNamespaceURI":        {reads: map[string]int{"hands text to cmp.Compare": 1}, callerPays: true},
-	"internal/schema: compareQNameText":           {reads: map[string]int{"calls internal/schema: compareExpandedName": 1}, callerPays: true},
+	"internal/schema: compareQNameText":           {reads: map[string]int{"calls internal/schema: nameTable.compareNamespaces": 1}, callerPays: true},
 	"internal/schema: compareUPAParticles": {
 		reads:   map[string]int{"calls internal/schema: compareQNameText": 1, "hands text to strings.Compare": 1},
 		callers: []string{"internal/schema: upaPairText"},

@@ -13,16 +13,18 @@ func sortedQNames[T any](m map[QName]T, names nameTable) []QName {
 	})
 }
 
-// compareExpandedName is the expanded-name order: namespace URI, then local
-// name, both by text. It is the only definition of that order, used by every
-// diagnostic that lists or picks names and by every check that stops at its
-// first failure, so none of them depends on the order in which names were
-// interned.
-func compareExpandedName(a, b ExpandedName) int {
-	if n := compareNamespaceURI(a.Namespace, b.Namespace); n != 0 {
-		return n
+// compareExpandedName is the expanded-name order: namespace, then local
+// name by text. namespaces is the order of the namespaces of the two names:
+// compareNamespaceURI of their names, or the comparison of their ranks under
+// it, which reads neither name. It is the only definition of that order,
+// used by every diagnostic that lists or picks names and by every check
+// that stops at its first failure, so none of them depends on the order in
+// which names were interned.
+func compareExpandedName(namespaces int, localA, localB string) int {
+	if namespaces != 0 {
+		return namespaces
 	}
-	return cmp.Compare(a.Local, b.Local)
+	return cmp.Compare(localA, localB)
 }
 
 // compareNamespaceURI orders namespace URIs by text, the first key of
@@ -58,10 +60,8 @@ func (n *nameTable) namespaceRanks() []uint32 {
 	return ranks[:count:count]
 }
 
-// compareQNameText orders interned names a and b by compareExpandedName.
+// compareQNameText orders interned names a and b by compareExpandedName,
+// reading the names of their namespaces.
 func compareQNameText(names *nameTable, a, b QName) int {
-	return compareExpandedName(
-		ExpandedName{Namespace: names.Namespace(a.namespace), Local: names.Local(a.local)},
-		ExpandedName{Namespace: names.Namespace(b.namespace), Local: names.Local(b.local)},
-	)
+	return compareExpandedName(names.compareNamespaces(a.namespace, b.namespace), names.Local(a.local), names.Local(b.local))
 }

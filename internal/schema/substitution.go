@@ -109,10 +109,7 @@ func buildSubstitutionTable(
 	entries := populateSubstitutionEntries(spans, forest.total, elements, forest.affiliations, edges)
 	namespaceRank := names.namespaceRanks()
 	return newSubstitutionTable(spans, entries, elements, func(a, b QName) int {
-		if n := cmp.Compare(namespaceRank[a.namespace], namespaceRank[b.namespace]); n != 0 {
-			return n
-		}
-		return cmp.Compare(names.Local(a.local), names.Local(b.local))
+		return compareExpandedName(cmp.Compare(namespaceRank[a.namespace], namespaceRank[b.namespace]), names.Local(a.local), names.Local(b.local))
 	}), nil
 }
 

@@ -313,12 +313,11 @@ func (p *contentExpectationProjection) add(item ContentExpectation) {
 
 // compareContentExpectation orders alternatives of one kind, the kind each
 // contentExpectationRanking holds; result lists wildcards before element
-// names. It orders element names as compareExpandedName does and a
-// namespace by its rank among names, so it reads no namespace name.
+// names. It orders element names by compareExpandedName and a namespace by
+// its rank among names, so it reads no namespace name.
 func compareContentExpectation(names nameReadView, a, b ContentExpectation) int {
 	return cmp.Or(
-		names.compareNamespaces(a.namespace, b.namespace),
-		cmp.Compare(a.Name.Local, b.Name.Local),
+		compareExpandedName(names.compareNamespaces(a.namespace, b.namespace), a.Name.Local, b.Name.Local),
 		cmp.Compare(a.wildcard.mode, b.wildcard.mode),
 		names.compareNamespaces(a.wildcard.excluded, b.wildcard.excluded),
 		slices.CompareFunc(a.wildcard.namespaces, b.wildcard.namespaces, names.compareNamespaces),

@@ -1567,8 +1567,9 @@ Diagnostics flow:
 
    Name order is computed once by its owner and never by interned name ID.
    Expanded-name order, namespace URI then local name by text, has one
-   definition (`compareExpandedName` and its namespace key
-   `compareNamespaceURI`): the substitution table keeps each head's members in
+   definition (`compareExpandedName`, which takes the order of the two
+   namespaces: its namespace key `compareNamespaceURI`, or their ranks under
+   that key where no name may be read): the substitution table keeps each head's members in
    that order beside its name-ID lookup order, with the rank of every head
    and member in it while the schema compiles, so placing a head among its
    members compares ranks (`substitutionTable.namedBefore`); it orders the
