@@ -411,6 +411,7 @@ func TestPublishedSubstitutionTableNamesPublishedMembersAndLeavesTheBuildTable(t
 	table := newSubstitutionTable(
 		[]substitutionSpan{{}, {start: 0, effective: 1, count: 1}, {start: 1}},
 		[]substitutionEntry{{name: QName{local: 1}, member: 2}},
+		make([]elementDecl, 3),
 		compareQName,
 	)
 	build := schemaBuild{
@@ -445,6 +446,7 @@ func TestSubstitutionTableSkipsValidatedEmptySpan(t *testing.T) {
 	table := newSubstitutionTable(
 		[]substitutionSpan{{start: 0, count: 0}},
 		[]substitutionEntry{{member: 1}},
+		make([]elementDecl, 1),
 		compareQName,
 	)
 	called := false
@@ -597,7 +599,7 @@ func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, ef
 		spans[head] = span
 		start += span.count
 	}
-	return newSubstitutionTable(spans, all, compareQName)
+	return newSubstitutionTable(spans, all, make([]elementDecl, len(spans)), compareQName)
 }
 
 func TestSchemaPublicationRejectsASubstitutionNameOrderThatIsNotAPermutationOfEachSpan(t *testing.T) {
@@ -757,4 +759,26 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 			}
 		}
 	})
+}
+
+func TestSubstitutionTablePlacesAHeadAmongItsMembersByName(t *testing.T) {
+	t.Parallel()
+
+	const head, both ElementID = 0, 2
+	names := []QName{head: {local: 25}, 1: {local: 10}, both: {local: 30}, 3: {local: 20}, 4: {local: 40}}
+	elements := make([]elementDecl, len(names))
+	for id, name := range names {
+		elements[id].Name = name
+	}
+	table := newSubstitutionTable(
+		[]substitutionSpan{head: {start: 0, effective: 3, count: 3}, both: {start: 3, effective: 1, count: 1}, 4: {}},
+		[]substitutionEntry{{name: names[1], member: 1}, {name: names[both], member: both}, {name: names[3], member: 3}, {name: names[4], member: 4}},
+		elements,
+		compareQName,
+	)
+	for _, pair := range [][2]ElementID{{head, 1}, {head, both}, {head, 3}, {both, 4}} {
+		if got, want := table.namedBefore(pair[0], pair[1]), compareQName(names[pair[0]], names[pair[1]]) < 0; got != want {
+			t.Errorf("namedBefore(%d, %d) = %v, want %v, the order of their names", pair[0], pair[1], got, want)
+		}
+	}
 }

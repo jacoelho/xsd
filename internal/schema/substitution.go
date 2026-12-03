@@ -44,6 +44,16 @@ type substitutionTable struct {
 	spans   []substitutionSpan
 	entries []substitutionEntry
 	byName  []uint32
+	// nameRank orders the heads and members of a compiler's table by
+	// expanded name (namedBefore), so placing a head among its members
+	// reads no name. A published table has none.
+	nameRank []uint32
+}
+
+// namedBefore reports whether the expanded name of head sorts before that of
+// member, one of its members, in a compiler's table.
+func (t substitutionTable) namedBefore(head, member ElementID) bool {
+	return t.nameRank[head] < t.nameRank[member]
 }
 
 // substitutionSpan locates a head's entries: count entries from start, of
@@ -97,7 +107,7 @@ func buildSubstitutionTable(
 	}
 	spans := allocateSubstitutionSpans(forest.affiliations)
 	entries := populateSubstitutionEntries(spans, forest.total, elements, forest.affiliations, edges)
-	return newSubstitutionTable(spans, entries, func(a, b QName) int {
+	return newSubstitutionTable(spans, entries, elements, func(a, b QName) int {
 		return compareQNameText(names, a, b)
 	}), nil
 }
@@ -157,12 +167,13 @@ func populateSubstitutionEntries(
 // newSubstitutionTable is the only constructor of a non-empty table. It takes
 // ownership of entries, whose spans hold their effective members first, sorts
 // each span's effective part by name ID, and records the span's order under
-// compareNames, the expanded-name order, in byName. Sorting is bounded by
+// compareNames, the expanded-name order, in byName, and the place of each
+// head, which elements names, in that order. Sorting is bounded by
 // MaxSubstitutionClosureEntries, which buildSubstitutionTable checks before
 // any entry exists; it is not charged to derivation work, which is bounded by
 // direct edges.
-func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry, compareNames func(a, b QName) int) substitutionTable {
-	ranked, rank := rankSubstitutionMembers(entries, compareNames)
+func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry, elements []elementDecl, compareNames func(a, b QName) int) substitutionTable {
+	ranked, rank := rankSubstitutionNames(spans, entries, elements, compareNames)
 	position := make([]uint32, len(rank))
 	byName := make([]uint32, len(entries))
 	for i := range byName {
@@ -178,35 +189,47 @@ func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry,
 		}
 		slices.Sort(spanByName)
 		for i, r := range spanByName {
-			spanByName[i] = position[ranked[r].member]
+			spanByName[i] = position[ranked[r/2].member]
 		}
 	}
-	return substitutionTable{spans: spans, entries: entries, byName: byName}
+	return substitutionTable{spans: spans, entries: entries, byName: byName, nameRank: rank}
 }
 
-// rankSubstitutionMembers returns each distinct member of entries once, ordered
-// by compareNames and then by member ID, and the rank of each member ID in that
-// order, so spans sort by integer rank instead of comparing names again. A
-// member is in a span at most once, so its rank orders the span.
-func rankSubstitutionMembers(entries []substitutionEntry, compareNames func(a, b QName) int) ([]substitutionEntry, []uint32) {
-	var members ElementID
+// rankSubstitutionNames returns each distinct member of entries once, ordered
+// by compareNames and then by member ID, and a rank for every element that
+// orders the members and the heads of spans by name. The member at position i
+// has rank 2i+1, so spans sort by integer rank instead of comparing names
+// again; a member is in a span at most once, so its rank orders the span. A
+// head that is no member has rank 2i, where i members sort before it, which
+// places it among members without a rank of its own. Only a member has an odd
+// rank.
+func rankSubstitutionNames(spans []substitutionSpan, entries []substitutionEntry, elements []elementDecl, compareNames func(a, b QName) int) ([]substitutionEntry, []uint32) {
+	ranks := ElementID(len(spans)) //nolint:gosec // spans is an element-declaration table.
 	for _, entry := range entries {
-		members = max(members, entry.member+1)
+		ranks = max(ranks, entry.member+1)
 	}
-	seen := make([]bool, members)
+	rank := make([]uint32, ranks)
 	var ranked []substitutionEntry
 	for _, entry := range entries {
-		if !seen[entry.member] {
-			seen[entry.member] = true
+		if rank[entry.member] == 0 {
+			rank[entry.member] = 1
 			ranked = append(ranked, entry)
 		}
 	}
 	slices.SortFunc(ranked, func(a, b substitutionEntry) int {
 		return cmp.Or(compareNames(a.name, b.name), cmp.Compare(a.member, b.member))
 	})
-	rank := make([]uint32, members)
 	for i, entry := range ranked {
-		rank[entry.member] = uint32(i)
+		rank[entry.member] = 2*uint32(i) + 1 //nolint:gosec // MaxSubstitutionClosureEntries bounds the members of a table far below 2^31.
+	}
+	for head, span := range spans {
+		if span.count == 0 || rank[head] != 0 {
+			continue
+		}
+		before, _ := slices.BinarySearchFunc(ranked, elements[head].Name, func(member substitutionEntry, head QName) int {
+			return compareNames(member.name, head)
+		})
+		rank[head] = 2 * uint32(before) //nolint:gosec // before is at most the number of members.
 	}
 	return ranked, rank
 }

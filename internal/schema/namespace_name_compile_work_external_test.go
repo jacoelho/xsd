@@ -266,3 +266,28 @@ func TestCompilingAChameleonDocumentDoesNotReadTheNamespacesItIsIncludedIn(t *te
 		})
 	})
 }
+
+func TestRestrictingASubstitutionHeadDoesNotReadTheNamespacesOfItsMembers(t *testing.T) {
+	const (
+		members, restrictions = 150, 300
+		xs                    = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified"`
+	)
+	// The namespace of the head sorts after that of its members, so placing
+	// the head among them by name compares it with every one.
+	requireCompileTimeIndependentOfNamespaceLength(t, 1<<20, func(namespace string) []source.Source {
+		headNamespace, memberNamespace := namespace[:len(namespace)-1]+"z", namespace[:len(namespace)-1]+"a"
+		var head, member strings.Builder
+		member.WriteString(xs + ` xmlns:h="` + headNamespace + `" targetNamespace="` + memberNamespace + `"><xs:import namespace="` + headNamespace + `" schemaLocation="head.xsd"/>`)
+		for i := range members {
+			fmt.Fprintf(&member, `<xs:element name="m%d" substitutionGroup="h:head"/>`, i)
+		}
+		member.WriteString("</xs:schema>")
+		head.WriteString(xs + ` xmlns:h="` + headNamespace + `" targetNamespace="` + headNamespace + `"><xs:element name="head" type="xs:anyType"/>` +
+			`<xs:complexType name="base"><xs:sequence><xs:element ref="h:head" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType>`)
+		for i := range restrictions {
+			fmt.Fprintf(&head, `<xs:complexType name="d%d"><xs:complexContent><xs:restriction base="h:base"><xs:sequence><xs:element ref="h:head" minOccurs="0" maxOccurs="%d"/></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>`, i, i+1)
+		}
+		head.WriteString("</xs:schema>")
+		return []source.Source{source.Bytes("head.xsd", []byte(head.String())), source.Bytes("member.xsd", []byte(member.String()))}
+	})
+}
