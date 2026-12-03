@@ -1639,6 +1639,10 @@ func TestACompositionWritesEachSpellingAsOftenAsPublished(t *testing.T) {
 		{composition: "no location beside a local name the path cleaner rewrites", name: "./a:b//|d/|r.xsd", resolves: true, builtinWrites: 3},
 		{composition: "no location under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/|x//../|", resolves: true},
 		{composition: "no location beside a URI", name: "HTTP://H/|a/|r.xsd", resolves: true, builtinWrites: 2},
+		{composition: "location under a local base that is long for the resolver alone", name: "/d/r.xsd", xmlBase: "|a/%2e%2e/|", value: "b.xsd", resolves: true, builtinWrites: 1},
+		{composition: "location under a URI that is long for the resolver alone", name: "http://h/r.xsd", xmlBase: "|a/%2e%2e/|", value: "../b.xsd", resolves: true, builtinWrites: 4},
+		{composition: "location with a scheme beside a long local name", name: "/|d/|r.xsd", value: "HTTP://H/a/b.xsd", resolves: true, builtinWrites: 2},
+		{composition: "no location under a local base that is long for the resolver alone", name: "/d/r.xsd", xmlBase: "|a/%2e%2e/|", resolves: true},
 		{composition: "xml:base in normal form", name: "/d/r.xsd", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
 		{composition: "xml:base with a dot segment", name: "/d/r.xsd", value: "x/../|d/|", resolverWrites: 4, builtinWrites: 2},
 		{composition: "xml:base under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
@@ -1652,6 +1656,11 @@ func TestACompositionWritesEachSpellingAsOftenAsPublished(t *testing.T) {
 		{composition: "xml:base on another host", name: "/d/r.xsd", value: "//h/|a/|", builtinWrites: 1},
 		{composition: "xml:base with a scheme", name: "r.xsd", value: "HTTP://H/|a/|", builtinWrites: 2},
 		{composition: "xml:base under a URI", name: "http://H/|a/|r.xsd", value: "../b/", resolverWrites: 2, builtinWrites: 4},
+		{composition: "xml:base with a dot segment under a local base that is long for the resolver alone", name: "/d/r.xsd", xmlBase: "|a/%2e%2e/|", value: "x/../d/", resolverWrites: 4, builtinWrites: 1},
+		{composition: "xml:base with a dot segment under a local base that is long for the built-in backends alone", name: "/d/r.xsd", xmlBase: "|x//../|", value: "x/../d/", resolverWrites: 4, builtinWrites: 1},
+		{composition: "xml:base under the rest of a base that is long for the built-in backends alone", name: "/d/r.xsd", xmlBase: "|x//../|?q", value: "d/", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base under a URI that is long for the resolver alone", name: "http://h/r.xsd", xmlBase: "|a/%2e%2e/|", value: "../b/", resolverWrites: 2, builtinWrites: 4},
+		{composition: "xml:base with a scheme beside a long local name", name: "/|d/|r.xsd", value: "HTTP://H/a/", builtinWrites: 2},
 	} {
 		source := Bytes(repeatedText(tt.name, textBytes), nil)
 		base := source.ReferenceBase()

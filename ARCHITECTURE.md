@@ -223,7 +223,8 @@ owns no XSD vocabulary or graph policy.
   bytes a composition may allocate for each byte charged are published in
   [Compilation](docs/RESOURCE_LIMITS.md#compilation), with the writes of
   each spelling that each way of resolving a composition makes
-  (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each count;
+  (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each count,
+  by itself in a row whose base is long in one spelling alone;
   `TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the
   bound for the compositions generated from the parts of a source name and a
   value that reach each way a composition is resolved, and
@@ -1800,7 +1801,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
-| `internal/source/source_test.go` (`TestACompositionWritesEachSpellingAsOftenAsPublished`) | Each way of resolving a composition writes the resolver spelling and the built-in spelling exactly as often as its row states, for a text of 1 MiB: the counts [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes and the smaller ones of cheaper compositions. A write added to a path fails its row, and so does one removed, until the row and the published count follow |
+| `internal/source/source_test.go` (`TestACompositionWritesEachSpellingAsOftenAsPublished`) | Each way of resolving a composition writes the resolver spelling and the built-in spelling exactly as often as its row states, for a text of 1 MiB: the counts [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes and the smaller ones of cheaper compositions. A write added to a path fails its row, and so does one removed, until the row and the published count follow. A row asserts the bytes its two counts weigh together, which holds each count only where the spellings differ in length, so beside the rows whose text is as long in both, each published way has a row whose text is long in one spelling alone. A base of `a/%2e%2e/` repeated, of which the built-in backends keep nothing, and a long source name beside a value with a scheme, which they do not compose it with, hold the resolver count by itself; a base of `x//../` repeated, of which the resolver keeps nothing, holds the built-in count beside a composed directory and beside the rest of a base. The built-in counts beside a local source name that is not clean and beside a URI have no such row: the name is one text in both spellings, and the built-in spelling of a URI is longer than the resolver's only by its escapes. They are what the bytes of their row leave above a resolver count that another row holds by itself. With the two counts exchanged in the assertion a row of every `xml:base` way fails |
 | `internal/source/source_test.go` (`TestAnEnumeratedCompositionAllocatesInProportionToItsCharge`, `FuzzACompositionAllocatesInProportionToItsCharge`) | `WithXMLBase` allocates at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns, and `ResolveFrom` at most those bytes for the built-in part of that charge (`compositionCase.checkAllocation`). The test holds it for every generated composition (`enumeratedCompositions`): every value made of a head, a repeated unit and a tail from its lists, and for each value every set of its source name, the value and its second value that can be long, the empty set included, so each text is long alone and with each other. The text of a value chooses its source name, second value, source kind and size, so a part added to a list changes those of no other value. A way of resolving a composition is reached by a part in those lists and not by a row for one shape; the two compositions that exceeded the bound at an earlier revision are enumerated as well, at every size. The fuzz target holds it for what the fuzzer makes of a sample of them (`sampledCompositions`): the value each part ranks highest, and the two that exceeded the bound. The fuzzer runs every seed before it mutates one, inside the time `make fuzz-smoke` gives the target, so the seeds grow with the number of parts and not with its product, and a part added to a list takes one seed's time from the search |
 | `tests/ci_workflow_test.go` | `.github/workflows/test.yml` has no `if` key and no `paths` or `paths-ignore` filter, so a change to any file, a Markdown file included, runs every check of the workflow. It reads the keys as text and does not evaluate the workflow |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
@@ -2184,7 +2185,16 @@ condition on a job or step and no path filter on a trigger.
   would still have paid for the `./`, each reader for itself. Measuring
   `ResolveFrom` against the whole charge was rejected: it composes one
   spelling, and the length of the other hid seven writes wherever the two
-  were alike in length.
+  were alike in length. A row of the write counts whose text is as long in
+  both spellings holds the sum of its two counts for the same reason, so
+  each published way has a row whose base is long in one spelling alone.
+  Measuring the spellings apart, by calling `resolveResolverBase` and
+  `resolveFallbackBase` from the test, was rejected: `WithXMLBase` and
+  `ResolveFrom` reach a base that is long in one spelling, and a test of
+  the two functions fails a change that moves no write. Stating in the
+  documents that the test holds the writes of a row in total was rejected:
+  the published counts are for each spelling, and a write moved from one
+  to the other would pass where their lengths differ.
 - Listing the segments of a path to remove its dot segments was rejected: a
   list holds a string header for each segment, 16 bytes for a segment of one
   byte, and composing built two lists three times over, so a base of 256 KiB

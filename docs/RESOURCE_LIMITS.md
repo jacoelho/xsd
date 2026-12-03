@@ -115,8 +115,24 @@ after the path, and an empty one writes only the key of a source name that
 is not canonical: the cleaner copies it twice, and the `./` is written with
 the third.
 `TestACompositionWritesEachSpellingAsOftenAsPublished` in `internal/source`
-holds each count of the table, and the smaller counts of the cheaper
-compositions beside it, for a text of 1 MiB.
+holds the counts of the table, and the smaller counts of the cheaper
+compositions beside it, for a text of 1 MiB. A row of it asserts the bytes
+that its two counts weigh together, so a count is held by itself where one
+spelling alone is long. The two spellings of a base differ in length where
+the path cleaner and the URI normal form remove different segments: of
+`a/%2e%2e/` the cleaner keeps all and the normal form nothing, and of
+`x//../` the cleaner keeps nothing and the normal form `x/`. The test
+holds by itself the resolver count of every row of the table: under a base
+of which the built-in backends keep nothing, and for a value with a scheme
+beside a long source name, which they do not compose it with. Under a base
+of which the resolver keeps nothing it holds by itself the built-in count
+beside a composed directory, one write, and beside the rest of a base, two.
+No base is long for the built-in backends alone where they write most: a
+local source name that is not clean is one text in both spellings, and
+their spelling of a URI is longer than the resolver's only by its escapes.
+So the three and four built-in writes beside such a name, and the four
+beside a URI, are held as what the bytes of a row leave above a resolver
+count that another row holds by itself.
 `TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the bound
 of five bytes, for both spellings of an `xml:base` and for the built-in
 spelling of a `schemaLocation`, for source names and values built from the
