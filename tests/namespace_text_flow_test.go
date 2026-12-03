@@ -42,6 +42,10 @@ type namespaceTextFlow struct {
 	callerPaid map[string]bool
 	copies     map[string]string
 	movers     map[string]string
+	// constructors and formatters hold the functions the rules list, each
+	// under the name the rules give it.
+	constructors map[*types.Func]string
+	formatters   map[*types.Func]string
 	// declared holds every function the analyzed packages declare.
 	declared map[string]bool
 
@@ -65,9 +69,6 @@ type namespaceTextFlow struct {
 
 	owner     string
 	enclosing []*types.Signature
-	// visiting is the node being visited, below ancestors.
-	visiting  ast.Node
-	ancestors []ast.Node
 }
 
 type textFlowNode struct {
@@ -93,9 +94,10 @@ type namespaceTextRead struct {
 	// path is how the text reaches the read from a seed.
 	path string
 	node int
-	// diagnostic reports that the read is part of an argument of a call
-	// that returns an error: it writes the text into a diagnostic.
-	diagnostic bool
+	// written names the functions that write what the read yields into a
+	// diagnostic: the formatters it passes through, then the constructor.
+	// It is nil for a read that builds no diagnostic.
+	written []string
 }
 
 // textFlowDynamicCall is a call whose callee is a function value: a call of
@@ -127,6 +129,8 @@ type textFlowDispatch struct {
 	owner    string
 	recv     int
 	args     []int
+	// written is namespaceTextRead.written of a read the call makes.
+	written []string
 }
 
 type textFlowCallee struct {
@@ -172,6 +176,17 @@ type namespaceTextRules struct {
 	// movers holds the functions outside the analyzed packages that move
 	// the text they are handed without reading it.
 	movers map[string]string
+	// constructors holds the functions, analyzed or not, that return a
+	// diagnostic built from their arguments whenever they are called. A read
+	// builds a diagnostic, and an entry does not count it, when what it
+	// yields is an argument of a call of one: the arguments are evaluated
+	// once for each diagnostic. The analysis trusts each never to return
+	// without one.
+	constructors map[string]string
+	// formatters holds the functions that return text made of the text
+	// they are handed: an argument of a call of one goes where the call
+	// goes.
+	formatters map[string]string
 }
 
 // namespaceTextAnalysis is what an analysis found.
@@ -203,6 +218,7 @@ func analyzeNamespaceText(fset *token.FileSet, info *types.Info, packages []text
 	for _, p := range packages {
 		f.declare(p)
 	}
+	f.constructors, f.formatters = f.listed(rules.constructors), f.listed(rules.formatters)
 	for _, p := range packages {
 		for _, file := range p.files {
 			f.file(p.dir, file)
@@ -239,6 +255,29 @@ func analyzeNamespaceText(fset *token.FileSet, info *types.Info, packages []text
 		}
 	}
 	return namespaceTextAnalysis{reads: reads, uses: f.uses, declared: f.declared, missing: missing}
+}
+
+// listed returns the functions that names holds, each under its name there.
+// A call is matched by the declaration of its callee, whatever the call
+// site looks like.
+func (f *namespaceTextFlow) listed(names map[string]string) map[*types.Func]string {
+	listed := make(map[*types.Func]string)
+	if len(names) == 0 {
+		return listed
+	}
+	for _, objects := range []map[*ast.Ident]types.Object{f.info.Defs, f.info.Uses} {
+		for _, object := range objects {
+			fn, ok := object.(*types.Func)
+			if !ok {
+				continue
+			}
+			name := f.outside(f.functionKey(fn.Origin()))
+			if _, named := names[name]; named {
+				listed[fn.Origin()] = name
+			}
+		}
+	}
+	return listed
 }
 
 // declare records the fields of the struct types and the variables that p
@@ -312,7 +351,6 @@ func (f *namespaceTextFlow) declaration(owner string, root ast.Node, signature *
 			stack = stack[:len(stack)-1]
 			return true
 		}
-		f.visiting, f.ancestors = n, stack
 		f.visit(n, stack)
 		if literal, ok := n.(*ast.FuncLit); ok {
 			signature := signatureOf(f.info.TypeOf(literal))
@@ -364,15 +402,17 @@ func (f *namespaceTextFlow) move(from, to int, t types.Type) {
 	}
 }
 
+// read records a read by the declaration being visited that builds no
+// diagnostic.
 func (f *namespaceTextFlow) read(node int, pos token.Pos, reads string) {
-	f.record(f.owner, node, pos, reads, f.inDiagnostic())
+	f.record(f.owner, node, pos, reads, nil)
 }
 
-func (f *namespaceTextFlow) record(owner string, node int, pos token.Pos, reads string, diagnostic bool) {
+func (f *namespaceTextFlow) record(owner string, node int, pos token.Pos, reads string, written []string) {
 	position := f.fset.Position(pos)
 	f.reads = append(f.reads, namespaceTextRead{
 		owner: owner, position: position.String(), line: position.Filename + ":" + strconv.Itoa(position.Line),
-		reads: reads, node: node, diagnostic: diagnostic,
+		reads: reads, node: node, written: written,
 	})
 }
 
@@ -382,29 +422,54 @@ func (f *namespaceTextFlow) outside(name string) string {
 	return strings.TrimPrefix(name, f.module+"/")
 }
 
-// inDiagnostic reports whether the node being visited is, or is part of, a
-// call that returns an error, outside any function literal.
-func (f *namespaceTextFlow) inDiagnostic() bool {
-	returnsError := func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return false
+// written follows the value of e, a child of the last of ancestors, to the
+// diagnostic it becomes part of, and returns the functions that write it
+// there: the formatters it is an argument of, then the constructor. The
+// value must get there within one expression, as an operand of a
+// concatenation or an argument of a formatter, so that it is evaluated only
+// when the constructor is called. It returns nil for a value that goes
+// anywhere else, whatever the calls around it return.
+func (f *namespaceTextFlow) written(e ast.Expr, ancestors []ast.Node) []string {
+	var through []string
+	for _, parent := range slices.Backward(ancestors) {
+		switch parent := parent.(type) {
+		case *ast.ParenExpr:
+			e = parent
+		case *ast.BinaryExpr:
+			if parent.Op != token.ADD || !isString(f.info.TypeOf(parent)) {
+				return nil
+			}
+			e = parent
+		case *ast.CallExpr:
+			if !slices.Contains(parent.Args, e) || f.info.Types[ast.Unparen(parent.Fun)].IsType() {
+				return nil
+			}
+			fn := f.callee(parent).fn
+			if fn == nil {
+				return nil
+			}
+			if name, listed := f.constructors[fn.Origin()]; listed {
+				return append(through, name)
+			}
+			name, listed := f.formatters[fn.Origin()]
+			if !listed {
+				return nil
+			}
+			through = append(through, name)
+			e = parent
+		default:
+			return nil
 		}
-		t := f.info.TypeOf(call)
-		return t != nil && types.Identical(t, textFlowError)
 	}
-	if returnsError(f.visiting) {
-		return true
+	return nil
+}
+
+func isString(t types.Type) bool {
+	if t == nil {
+		return false
 	}
-	for _, n := range slices.Backward(f.ancestors) {
-		if _, literal := n.(*ast.FuncLit); literal {
-			return false
-		}
-		if returnsError(n) {
-			return true
-		}
-	}
-	return false
+	basic, ok := t.Underlying().(*types.Basic)
+	return ok && basic.Info()&types.IsString != 0
 }
 
 func signatureOf(t types.Type) *types.Signature {
@@ -859,7 +924,7 @@ func (f *namespaceTextFlow) visit(n ast.Node, stack []ast.Node) {
 	case *ast.CompositeLit:
 		f.literal(n)
 	case *ast.CallExpr:
-		f.call(n)
+		f.call(n, stack)
 	case *ast.Ident:
 		f.reference(n, stack)
 	}
@@ -972,10 +1037,6 @@ func (f *namespaceTextFlow) use(e ast.Expr, stack []ast.Node) {
 	if !f.text(e) || len(stack) == 0 {
 		return
 	}
-	isString := func() bool {
-		basic, ok := f.info.TypeOf(e).Underlying().(*types.Basic)
-		return ok && basic.Info()&types.IsString != 0
-	}
 	switch parent := stack[len(stack)-1].(type) {
 	case *ast.BinaryExpr:
 		other := parent.X
@@ -989,7 +1050,7 @@ func (f *namespaceTextFlow) use(e ast.Expr, stack []ast.Node) {
 			return
 		}
 		if parent.Op == token.ADD {
-			f.read(f.expr(e, 0), e.Pos(), "concatenates text")
+			f.record(f.owner, f.expr(e, 0), e.Pos(), "concatenates text", f.written(e, stack))
 			return
 		}
 		f.read(f.expr(e, 0), e.Pos(), "orders text")
@@ -1014,11 +1075,11 @@ func (f *namespaceTextFlow) use(e ast.Expr, stack []ast.Node) {
 				f.read(f.comparison(e), e.Pos(), "hashes text")
 				f.hashKeys(parent.X, e.Pos())
 			}
-		case isString():
+		case isString(f.info.TypeOf(e)):
 			f.read(f.expr(e, 0), e.Pos(), "reads the bytes of text")
 		}
 	case *ast.RangeStmt:
-		if parent.X == e && isString() {
+		if parent.X == e && isString(f.info.TypeOf(e)) {
 			f.read(f.expr(e, 0), e.Pos(), "reads the bytes of text")
 		}
 	case *ast.KeyValueExpr:
@@ -1222,7 +1283,7 @@ func (f *namespaceTextFlow) bindValues(signature *types.Signature, args []int) {
 	}
 }
 
-func (f *namespaceTextFlow) call(call *ast.CallExpr) {
+func (f *namespaceTextFlow) call(call *ast.CallExpr, stack []ast.Node) {
 	if f.info.Types[ast.Unparen(call.Fun)].IsType() {
 		f.conversion(call)
 		return
@@ -1244,13 +1305,16 @@ func (f *namespaceTextFlow) call(call *ast.CallExpr) {
 		}
 		f.bind(signature, recv, args)
 		if f.callerPaid[key] {
-			f.callerPaidCall(signature, key, call.Pos(), args)
+			f.callerPaidCall(f.owner, signature, key, call.Pos(), args, f.written(call, stack))
 		}
 		return
 	}
 	if c.fn != nil && c.recv != nil {
 		if _, declared := f.dirs[c.fn.Pkg()]; declared {
-			f.dispatched = append(f.dispatched, textFlowDispatch{receiver: f.info.TypeOf(c.recv), method: c.fn, call: call, owner: f.owner, recv: recv, args: args})
+			f.dispatched = append(f.dispatched, textFlowDispatch{
+				receiver: f.info.TypeOf(c.recv), method: c.fn, call: call, owner: f.owner, recv: recv, args: args,
+				written: f.written(call, stack),
+			})
 			return
 		}
 	}
@@ -1261,6 +1325,7 @@ func (f *namespaceTextFlow) call(call *ast.CallExpr) {
 	if _, moves := f.movers[name]; moves {
 		f.used(name, f.owner)
 	} else {
+		within := append(slices.Clip(stack), call)
 		for _, operand := range f.textOperands(c) {
 			if c.fn == nil && !textual(f.info.TypeOf(operand)) {
 				continue
@@ -1269,7 +1334,7 @@ func (f *namespaceTextFlow) call(call *ast.CallExpr) {
 				continue
 			}
 			for _, node := range f.operandNodes(operand) {
-				f.read(node, operand.Pos(), "hands text to "+f.outside(name))
+				f.record(f.owner, node, operand.Pos(), "hands text to "+f.outside(name), f.written(operand, within))
 			}
 		}
 	}
@@ -1447,11 +1512,11 @@ func textual(t types.Type) bool {
 	return bareText(t)
 }
 
-// callerPaidCall records the read a call of a function makes when its
-// callers pay for its reads. A function that takes text reads what it is
+// callerPaidCall records the read a call by owner of a function makes when
+// its callers pay for its reads. A function that takes text reads what it is
 // given, so the call is a read of the text among args; one that takes none
 // reads what it finds by a number, and every call is a read.
-func (f *namespaceTextFlow) callerPaidCall(signature *types.Signature, name string, pos token.Pos, args []int) {
+func (f *namespaceTextFlow) callerPaidCall(owner string, signature *types.Signature, name string, pos token.Pos, args []int, written []string) {
 	params := signature.Params()
 	takesText := false
 	for i, arg := range args {
@@ -1460,11 +1525,11 @@ func (f *namespaceTextFlow) callerPaidCall(signature *types.Signature, name stri
 		}
 		if textual(params.At(min(i, params.Len()-1)).Type()) {
 			takesText = true
-			f.read(arg, pos, "calls "+name)
+			f.record(owner, arg, pos, "calls "+name, written)
 		}
 	}
 	if !takesText {
-		f.read(-1, pos, "calls "+name)
+		f.record(owner, -1, pos, "calls "+name, written)
 	}
 }
 
@@ -1606,7 +1671,7 @@ func (f *namespaceTextFlow) link() {
 						f.edge(f.object(variable), result)
 					}
 					if f.holdsText(variable.Type()) {
-						f.record(d.owner, f.object(variable), d.call.Pos(), "hands to another package what a callback returns", false)
+						f.record(d.owner, f.object(variable), d.call.Pos(), "hands to another package what a callback returns", nil)
 					}
 				}
 				continue
@@ -1634,7 +1699,7 @@ func (f *namespaceTextFlow) link() {
 		if len(signatures) == 0 {
 			for _, node := range append([]int{d.recv}, d.args...) {
 				if node >= 0 {
-					f.record(d.owner, node, d.call.Pos(), "hands text to "+d.method.Name()+", which no analyzed type implements", false)
+					f.record(d.owner, node, d.call.Pos(), "hands text to "+d.method.Name()+", which no analyzed type implements", nil)
 				}
 			}
 		}
@@ -1649,8 +1714,7 @@ func (f *namespaceTextFlow) link() {
 			key := f.functionKey(implementation)
 			f.used(key, d.owner)
 			if f.callerPaid[key] {
-				f.owner = d.owner
-				f.callerPaidCall(signature, key, d.call.Pos(), d.args)
+				f.callerPaidCall(d.owner, signature, key, d.call.Pos(), d.args, d.written)
 			}
 		}
 	}

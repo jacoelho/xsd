@@ -20,8 +20,29 @@ type table struct {
 func (t *table) name(id int) string { return t.names[id] }
 `
 
+// namespaceTextFixtureDispatch reads through an interface method whose
+// implementation leaves its reads to its callers. A fixture appends the last
+// declaration of the file, which must not change what the read is.
+const namespaceTextFixtureDispatch = `
+type orderer interface{ before(a, b string) bool }
+
+type byText struct{}
+
+func (byText) before(a, b string) bool { return a < b }
+
+func dispatches(t *table, o orderer) bool { return o.before(t.name(0), t.name(1)) }
+
+func use(t *table) bool { return dispatches(t, byText{}) }
+`
+
+var namespaceTextFixtureDispatchReaders = map[string]namespaceTextReader{
+	"p: byText.before": {reads: map[string]int{"orders text": 1}, callerPays: true},
+	"p: dispatches":    {reads: map[string]int{"calls p: byText.before": 1}, callers: []string{"p: use"}, paid: "a bound"},
+}
+
 // TestNamespaceTextFixtures holds what the analysis reports as a read, what
-// it passes as a move, and what an entry of the readers must get right. Each
+// it passes as a move, which reads build an error, and what an entry of the
+// readers must get right. Each
 // want is a part of exactly one failure, and there are no other failures.
 func TestNamespaceTextFixtures(t *testing.T) {
 	fset := token.NewFileSet()
@@ -46,7 +67,11 @@ func TestNamespaceTextFixtures(t *testing.T) {
 		readers map[string]namespaceTextReader
 		copies  map[string]string
 		movers  map[string]string
-		want    []string
+		// constructors and formatters are namespaceTextRules.constructors
+		// and namespaceTextRules.formatters.
+		constructors map[string]string
+		formatters   map[string]string
+		want         []string
 	}{
 		{
 			name: "copying, selecting, slicing and measuring text reads none",
@@ -273,7 +298,7 @@ var _ = []any{intern, internUncharged, once, forEach}
 		},
 		{
 			name:    "a declaration that reads only to build an error is named and counts no read",
-			imports: `"errors"`,
+			imports: `"errors"; "fmt"`,
 			source: `
 func refuse(t *table, id int) error { return errors.New("no declaration in " + t.name(id)) }
 
@@ -281,18 +306,204 @@ func refuseUnnamed(t *table, id int) error { return errors.New("no declaration i
 
 func refusePaid(t *table, id int) error { return errors.New("no declaration in " + t.name(id)) }
 
+func located(err error) error { return err }
+
+func refuseFormatted(t *table, id int) error {
+	return located(errors.New(fmt.Sprintf("no declaration in %s", (t.name(id)))))
+}
+
+func quoted(name string) string { return "'" + name + "'" }
+
+func refusal(label string) error { return errors.New("no declaration in " + label) }
+
+func refuseQuoted(t *table, id int) error { return located(refusal("namespace " + quoted(t.name(id)))) }
+
+type labeler interface{ label(name string) string }
+
+type quoting struct{}
+
+func (quoting) label(name string) string { return "'" + name + "'" }
+
+func refuseLabeled(t *table, l labeler, id int) error {
+	return errors.New("no declaration in " + l.label(t.name(id)))
+}
+
 func label(t *table, id int) string { return "no declaration in " + t.name(id) }
 
 var _ = label
 `,
 			readers: map[string]namespaceTextReader{
-				"p: refuse":     {},
-				"p: refusePaid": {paid: "a bound"},
+				"p: quoting.label":   callerPays(map[string]int{"concatenates text": 1}),
+				"p: refuseLabeled":   {},
+				"p: refuse":          {},
+				"p: refusePaid":      {paid: "a bound"},
+				"p: refuseFormatted": {},
+				"p: quoted":          callerPays(map[string]int{"concatenates text": 1}),
+				"p: refuseQuoted":    {},
 			},
-			want: append(unnamed("refuseUnnamed", "label"), "p: refusePaid reads only to build an error and names a payment"),
+			constructors: map[string]string{"errors.New": "an error of its text", "p: refusal": "an error that names its label"},
+			formatters:   map[string]string{"fmt.Sprintf": "formats its operands"},
+			want:         append(unnamed("refuseUnnamed", "label"), "p: refusePaid reads only to build an error and names a payment"),
 		},
 		{
-			name:    "an entry, a seed, a copy and a mover that match nothing fail",
+			name:    "a read builds an error only as an argument of a constructor or of a formatter in one, within one expression",
+			imports: `"errors"; "fmt"; "strings"`,
+			source: `
+func early(t *table, id int) error {
+	message := "no declaration in " + t.name(id)
+	if id == 0 {
+		return nil
+	}
+	return errors.New(message)
+}
+
+func hashed(t *table, id int) error { return errors.New(fmt.Sprintf("%d", t.index[t.name(id)])) }
+
+func describe(equal bool) string {
+	if equal {
+		return "equal"
+	}
+	return "different"
+}
+
+func compared(t *table, id int) error { return errors.New(describe(t.name(id) == t.name(0))) }
+
+func unlisted(t *table, id int) error { return errors.New(strings.ToUpper(t.name(id))) }
+
+func deferred(t *table, id int) error {
+	return errors.New(func() string { return "no declaration in " + t.name(id) }())
+}
+
+func quoted(name string) string { return "'" + name + "'" }
+
+func measured(t *table, id int) error { return errors.New(fmt.Sprintf("%d", len(quoted(t.name(id))))) }
+
+var _ = []any{early, hashed, compared, unlisted, deferred, measured}
+`,
+			readers: map[string]namespaceTextReader{
+				"p: early":    paid(nil, "p: _"),
+				"p: hashed":   paid(nil, "p: _"),
+				"p: compared": paid(nil, "p: _"),
+				"p: unlisted": paid(nil, "p: _"),
+				"p: deferred": paid(nil, "p: _"),
+				"p: quoted":   callerPays(map[string]int{"concatenates text": 1}),
+				"p: measured": paid(nil, "p: _"),
+			},
+			constructors: map[string]string{"errors.New": "an error of its text"},
+			formatters:   map[string]string{"fmt.Sprintf": "formats its operands"},
+			want: []string{
+				"p: early makes the reads map[concatenates text:1]",
+				"p: hashed makes the reads map[hashes text:1]",
+				"p: compared makes the reads map[compares text:1]",
+				"p: unlisted makes the reads map[hands text to strings.ToUpper:1]",
+				"p: deferred makes the reads map[concatenates text:1]",
+				"p: measured makes the reads map[calls p: quoted:1]",
+				"fmt.Sprintf is named as a formatter and no read of namespace text builds an error through it",
+			},
+		},
+		{
+			name:    "a read in an argument of a call that returns an error and builds none is counted",
+			imports: `"errors"`,
+			source: `
+func check(found int) error {
+	if found == 0 {
+		return errors.New("none")
+	}
+	return nil
+}
+
+func wrap(err error) error { return err }
+
+func reject(found int, err error) error {
+	if found == 0 {
+		return err
+	}
+	return nil
+}
+
+func lookup(t *table, name string) int { return t.index[name] }
+
+func nested(t *table) error { return wrap(check(t.index[t.name(0)])) }
+
+func beside(t *table) error { return wrap(reject(lookup(t, t.name(0)), errors.New("rejected"))) }
+
+func attribute(t *table) error {
+	first := lookup(t, t.name(0))
+	return wrap(reject(first+lookup(t, t.name(1)), errors.New("rejected")))
+}
+
+func run(t *table) error { return errors.Join(nested(t), beside(t), attribute(t)) }
+`,
+			readers: map[string]namespaceTextReader{
+				"p: lookup":    callerPays(map[string]int{"hashes text": 1}),
+				"p: nested":    paid(nil, "p: run"),
+				"p: beside":    paid(nil, "p: run"),
+				"p: attribute": paid(map[string]int{"calls p: lookup": 1}, "p: run"),
+			},
+			want: []string{
+				"p: nested makes the reads map[hashes text:1]",
+				"p: beside makes the reads map[calls p: lookup:1]",
+				"p: attribute makes the reads map[calls p: lookup:2]",
+			},
+		},
+		{
+			name:    "a call of a function that returns an error and whose callers pay is a read by the caller",
+			imports: `"errors"`,
+			source: `
+func requireOrdered(a, b string) error {
+	if a >= b {
+		return errors.New("out of order")
+	}
+	return nil
+}
+
+func insertionIndex(t *table, ids []int, id int) int {
+	for i, other := range ids {
+		if requireOrdered(t.name(id), t.name(other)) == nil {
+			return i
+		}
+	}
+	return len(ids)
+}
+
+func insertionIndexUnpaid(t *table, ids []int, id int) int {
+	for i, other := range ids {
+		if requireOrdered(t.name(id), t.name(other)) == nil {
+			return i
+		}
+	}
+	return len(ids)
+}
+
+func use(t *table) int { return insertionIndex(t, nil, 0) + insertionIndexUnpaid(t, nil, 0) }
+`,
+			readers: map[string]namespaceTextReader{
+				"p: requireOrdered":       callerPays(map[string]int{"orders text": 1}),
+				"p: insertionIndex":       paid(map[string]int{"calls p: requireOrdered": 1}, "p: use"),
+				"p: insertionIndexUnpaid": {},
+			},
+			want: []string{
+				"p: insertionIndexUnpaid makes the reads map[calls p: requireOrdered:1]",
+				"p: insertionIndexUnpaid names 0 of charge, callers and callerPays",
+			},
+		},
+		{
+			name:    "a read through an interface method is decided where it is called, before a declaration that builds an error",
+			imports: `"errors"`,
+			source: namespaceTextFixtureDispatch + `
+func last(a string) error { return errors.New("x" + a) }
+`,
+			readers: namespaceTextFixtureDispatchReaders,
+		},
+		{
+			name: "a read through an interface method is decided where it is called, before a declaration that builds none",
+			source: namespaceTextFixtureDispatch + `
+func last(a string) int { return len(a) }
+`,
+			readers: namespaceTextFixtureDispatchReaders,
+		},
+		{
+			name:    "an entry, a seed, a copy, a mover, a constructor and a formatter that match nothing fail",
 			imports: `"maps"; "slices"`,
 			seeds:   []string{"p: table.names", "p: table.missing"},
 			source: `
@@ -318,8 +529,10 @@ var _ = []any{compares, hashes, orders, idle, keep, keys}
 				"p: orders":   callerPays(map[string]int{"orders text": 1}),
 				"p: idle":     paid(map[string]int{"compares text": 1}),
 			},
-			copies: map[string]string{"p: own": "returns the name it is given", "p: gone": "nothing"},
-			movers: map[string]string{"maps.Keys": "yields keys", "maps.Values": "yields values"},
+			copies:       map[string]string{"p: own": "returns the name it is given", "p: gone": "nothing"},
+			movers:       map[string]string{"maps.Keys": "yields keys", "maps.Values": "yields values"},
+			constructors: map[string]string{"p: keep": "nothing"},
+			formatters:   map[string]string{"slices.Collect": "nothing"},
 			want: []string{
 				"seed p: table.missing names no field",
 				"p: compares names 2 of charge, callers and callerPays",
@@ -328,6 +541,8 @@ var _ = []any{compares, hashes, orders, idle, keep, keys}
 				"p: _ reads namespace text and is not named",
 				"p: gone is named as a copy and is no function",
 				"maps.Values is named as a mover and nothing calls it",
+				"p: keep is named as a constructor",
+				"slices.Collect is named as a formatter",
 			},
 		},
 	} {
@@ -349,7 +564,10 @@ var _ = []any{compares, hashes, orders, idle, keep, keys}
 			if seeds == nil {
 				seeds = []string{"p: table.names"}
 			}
-			rules := namespaceTextRules{module: "example.test", seeds: seeds, copies: fixture.copies, movers: fixture.movers}
+			rules := namespaceTextRules{
+				module: "example.test", seeds: seeds, copies: fixture.copies, movers: fixture.movers,
+				constructors: fixture.constructors, formatters: fixture.formatters,
+			}
 			failures := namespaceTextFailures(fset, info, []textFlowPackage{{pkg: pkg, dir: "p", files: []*ast.File{file}}}, rules, fixture.readers)
 			for _, want := range fixture.want {
 				at := slices.IndexFunc(failures, func(failure string) bool { return strings.Contains(failure, want) })

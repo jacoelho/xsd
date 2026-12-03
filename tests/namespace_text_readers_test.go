@@ -48,11 +48,41 @@ var namespaceTextMovers = map[string]string{
 	"maps.Keys": "yields the keys of a map without hashing them",
 }
 
+// namespaceTextConstructors are the functions that return a diagnostic
+// built from their arguments whenever they are called
+// (namespaceTextRules.constructors), with what each builds. A function that
+// can return nil, or the error it was given, is not one: its caller names
+// the read and what pays for it.
+var namespaceTextConstructors = map[string]string{
+	"errors.New":                                     "an error of its text",
+	"fmt.Errorf":                                     "an error of its format and operands",
+	"xsderrors.New":                                  "a diagnostic of its message",
+	"xsderrors.InternalInvariant":                    "an internal diagnostic of its message",
+	"internal/schema: schemaCompileAt":               "a located diagnostic of its message",
+	"internal/schema: schemaComponentCycleError":     "the diagnostic of a cyclic component, which it names",
+	"internal/schema: schemaComponentMissingError":   "the diagnostic of an unknown component, which it names",
+	"internal/schema: schemaComponentRecursionError": "the diagnostic of a recursive reference, whose component it names",
+	"internal/schema: schemaTypeNameConflictError":   "the diagnostic of a duplicate type, which it names",
+	"internal/schema: wrapUnlessLimit":               "the error it is given, or one that wraps it under the context",
+	"internal/validate: attributeValidation":         "a located attribute diagnostic of its message",
+	"internal/validate: validation":                  "a located diagnostic of its message",
+}
+
+// namespaceTextFormatters are the functions that return text made of the
+// text they are handed (namespaceTextRules.formatters).
+var namespaceTextFormatters = map[string]string{
+	"fmt.Sprintf":                          "formats its operands",
+	"internal/diagnostictext.ExpandedName": "writes a namespace name and a local name as one expanded name",
+	"internal/diagnostictext.Quote":        "quotes its text",
+}
+
 // namespaceTextReader is what pays for the reads of namespace text that one
 // declaration makes.
 type namespaceTextReader struct {
 	// reads counts, for each kind of read, the lines of the declaration
-	// that make one outside the construction of an error. A declaration
+	// that make one outside the construction of an error: a read builds an
+	// error when what it yields is an argument of a call of one of
+	// namespaceTextConstructors (namespaceTextFlow.written). A declaration
 	// whose every read builds an error names none and no payment: it reads
 	// once for the error it returns.
 	reads map[string]int
@@ -127,13 +157,17 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: compiler.resolveIdentityConstraintRefer": {},
 	"internal/schema: compiler.resolveModelGroupRef":           {},
 	"internal/schema: compiler.substitutionMembershipError": {
-		reads:   map[string]int{"calls internal/schema: schemaBuild.elementTypeLabel": 2},
+		reads:   map[string]int{"calls internal/schema: schemaBuild.elementTypeLabel": 2, "calls internal/schema: schemaBuild.formatName": 2},
 		callers: []string{"internal/schema: compiler.substitutionTableError"},
-		paid:    "the type labels of the one substitution membership diagnostic of a compilation",
+		paid:    "the names and type labels of the one substitution membership diagnostic of a compilation",
 	},
 	"internal/schema: compiler.unresolvedTypeReference": {},
-	"internal/schema: compiler.validateValueConstraint": {},
-	"internal/schema: complexTypeLabel.label":           {reads: map[string]int{"calls internal/schema: nameTable.Format": 2, "concatenates text": 3, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
+	"internal/schema: compiler.validateValueConstraint": {
+		reads:   map[string]int{"calls internal/schema: schemaBuild.formatName": 1, "concatenates text": 1},
+		callers: []string{"internal/schema: compiler.validateAttributeValueConstraint", "internal/schema: compiler.validateElementValueConstraints"},
+		paid:    "the name of the declaration in the one value constraint diagnostic of a compilation, written after the value failed",
+	},
+	"internal/schema: complexTypeLabel.label": {reads: map[string]int{"calls internal/schema: nameTable.Format": 2, "concatenates text": 3, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
 	"internal/schema: declaredTargets.declare": {
 		reads:   map[string]int{"hashes text": 2},
 		callers: []string{"internal/schema: numberSourceNamespaces"},
@@ -258,7 +292,11 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/validate: session.assessXSIType", "internal/validate: session.selectRootXSIType"},
 		paid:    "one lookup for each xsi:type attribute; Schema.LookupValueName finds the namespace by the ID the resolver returned and hashes its name only for a value whose resolver gave none",
 	},
-	"internal/validate: session.acceptChild": {},
+	"internal/validate: session.acceptChild": {
+		reads:   map[string]int{"calls internal/validate: strictMissingChildIssue": 1},
+		callers: []string{"internal/validate: session.startType"},
+		paid:    textDiagnostic,
+	},
 	"internal/validate: session.assessElementStart": {
 		reads:   map[string]int{"calls internal/validate: elementStartDiagnosticIssue": 1},
 		callers: []string{"internal/validate: session.start"},
@@ -425,7 +463,10 @@ func TestNamespaceTextReadersAreNamedWithWhatPaysForThem(t *testing.T) {
 			t.Errorf("%s leaves its reads to callers outside the module, which the analysis does not see", owner)
 		}
 	}
-	rules := namespaceTextRules{module: module, seeds: namespaceTextSeeds, copies: namespaceTextCopies, movers: namespaceTextMovers}
+	rules := namespaceTextRules{
+		module: module, seeds: namespaceTextSeeds, copies: namespaceTextCopies, movers: namespaceTextMovers,
+		constructors: namespaceTextConstructors, formatters: namespaceTextFormatters,
+	}
 	for _, failure := range namespaceTextFailures(fset, info, packages, rules, namespaceTextReaders) {
 		t.Error(strings.ReplaceAll(failure, root+"/", ""))
 	}
@@ -450,9 +491,13 @@ func namespaceTextFailures(fset *token.FileSet, info *types.Info, packages []tex
 	found := make(map[string][]namespaceTextRead)
 	counted := make(map[string]map[string]int)
 	lines := make(map[[3]string]bool)
+	writes := make(map[string]bool)
 	for _, read := range analysis.reads {
 		found[read.owner] = append(found[read.owner], read)
-		if line := [3]string{read.owner, read.reads, read.line}; !read.diagnostic && !lines[line] {
+		for _, function := range read.written {
+			writes[function] = true
+		}
+		if line := [3]string{read.owner, read.reads, read.line}; read.written == nil && !lines[line] {
 			lines[line] = true
 			if counted[read.owner] == nil {
 				counted[read.owner] = make(map[string]int)
@@ -464,8 +509,8 @@ func namespaceTextFailures(fset *token.FileSet, info *types.Info, packages []tex
 		var out strings.Builder
 		for _, read := range reads {
 			fmt.Fprintf(&out, "\n\t%s: %s", read.position, read.reads)
-			if read.diagnostic {
-				out.WriteString(" for an error")
+			if read.written != nil {
+				out.WriteString(" for an error of " + read.written[len(read.written)-1])
 			}
 			if read.path != "" {
 				fmt.Fprintf(&out, "\n\t\tthe text of %s", read.path)
@@ -525,6 +570,16 @@ func namespaceTextFailures(fset *token.FileSet, info *types.Info, packages []tex
 	for _, function := range slices.Sorted(maps.Keys(rules.movers)) {
 		if len(analysis.uses[function]) == 0 {
 			failures = append(failures, fmt.Sprintf("%s is named as a mover and nothing calls it", function))
+		}
+	}
+	for _, function := range slices.Sorted(maps.Keys(rules.constructors)) {
+		if !writes[function] {
+			failures = append(failures, fmt.Sprintf("%s is named as a constructor and no read of namespace text builds an error of it", function))
+		}
+	}
+	for _, function := range slices.Sorted(maps.Keys(rules.formatters)) {
+		if !writes[function] {
+			failures = append(failures, fmt.Sprintf("%s is named as a formatter and no read of namespace text builds an error through it", function))
 		}
 	}
 	return failures
