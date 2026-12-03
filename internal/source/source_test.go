@@ -1494,59 +1494,108 @@ const (
 	compositionLongSecond
 )
 
-// compositionSeeds calls add with the compositions the fuzz target starts
-// from. Every value built from a head, a repeated unit and a tail is seeded
-// under one source name, before one second value, as one source kind and at
-// one size, and once for every set of those three texts that can be long.
-// The text of a value chooses its name, second value, kind and size, so a
-// part added to a list changes those of no other value. The compositions
-// that exceeded the bound at an earlier revision are seeded at every size.
-func compositionSeeds(add func(kind uint8, name, first, second string, textBytes uint32, long uint8)) {
-	names := []string{
+// The parts the compositions under test are built from. A value is a head, a
+// repeated unit and a tail; a way of resolving a composition is reached by a
+// part in these lists and not by a row for one shape.
+var (
+	compositionNames = []string{
 		"/d/r.xsd", "s/r.xsd", "r.xsd", "./r.xsd", "/./d/r.xsd", "../r.xsd", "s/", "./a:b/r.xsd", "/d/x/y/r.xsd",
 		"/|d/|r.xsd", "|d/|r.xsd", "/|d/./|r.xsd", "./a:b/|d/|r.xsd", "/|é|/r.xsd",
 		"http://h/a/r.xsd", "http://h/|a/../|r.xsd", "http://|é|/r.xsd", "http://|^|/r.xsd", "http://|u^|@h/r.xsd", "http://h/r.xsd?|^",
 		"file:///d/r.xsd", "file:///|%41/./|r.xsd", "file:///d/r.xsd?q", "file://localhost/|é/|r.xsd?q",
 		"urn:x:r", "x:%zz|^", "",
 	}
-	heads := []string{"", "./", "../", "/", "//localhost/", "//h/", "//^/", "http://h/", "HTTP://H/", "file:///", "a//", "%41/", "./a:b/", "?"}
-	units := []string{"/", "a/", "ab/", "./", "../", "a/../", "x//../", "^/", "%5e/../", "%7e/", "é", "%2e%2e/", "x%2Fy/", "%41/./", "%41/%2e/", "%00/", "q"}
-	tails := []string{"", "a.xsd", "../a.xsd", "..", "?q", "x%2Fy/", "sub/?q", "#f"}
-	seconds := []string{"b.xsd", "../a.xsd", "sub/", "./sub/?q", "?q", "../../", "x%2Fy/", "/abs/a.xsd", "|../|?q", "|d/|", "a//|%2e%2e/|../b.xsd"}
-	sizes := slices.Concat(
+	compositionHeads   = []string{"", "./", "../", "/", "//localhost/", "//h/", "//^/", "http://h/", "HTTP://H/", "file:///", "a//", "%41/", "./a:b/", "?"}
+	compositionUnits   = []string{"/", "a/", "ab/", "./", "../", "a/../", "x//../", "^/", "%5e/../", "%7e/", "é", "%2e%2e/", "x%2Fy/", "%41/./", "%41/%2e/", "%00/", "q"}
+	compositionTails   = []string{"", "a.xsd", "../a.xsd", "..", "?q", "x%2Fy/", "sub/?q", "#f"}
+	compositionSeconds = []string{"b.xsd", "../a.xsd", "sub/", "./sub/?q", "?q", "../../", "x%2Fy/", "/abs/a.xsd", "|../|?q", "|d/|", "a//|%2e%2e/|../b.xsd"}
+	compositionSizes   = slices.Concat(
 		slices.Repeat([]uint32{1100}, 12), slices.Repeat([]uint32{4 << 10}, 18), slices.Repeat([]uint32{32 << 10}, 30),
 		slices.Repeat([]uint32{64 << 10}, 3), []uint32{256 << 10},
 	)
-	kinds := []uint8{0, compositionKindFile, compositionKindResolver, compositionKindFile | compositionKindResolver}
-	seed := func(kind uint8, name, first, second string, textBytes uint32) {
-		for long := range uint8(compositionLongSecond << 1) {
-			if long&compositionLongName != 0 && !strings.Contains(name, "|") ||
-				long&compositionLongFirst != 0 && !strings.Contains(first, "|") ||
-				long&compositionLongSecond != 0 && !strings.Contains(second, "|") {
-				continue
+	compositionKinds = []uint8{0, compositionKindFile, compositionKindResolver, compositionKindFile | compositionKindResolver}
+)
+
+// A compositionCase is one composition the allocation bound is held for: the
+// kind of its source, the templates of its source name and of the two values
+// composed under it (repeatedText), the size a long text is filled to, and
+// which of the three texts are long.
+type compositionCase struct {
+	kind                uint8
+	name, first, second string
+	textBytes           uint32
+	long                uint8
+}
+
+// enumeratedCompositions calls add with every composition the allocation
+// bound is held for. Every value built from a head, a repeated unit and a
+// tail is composed under one source name, before one second value, as one
+// source kind and at one size, and once for every set of those three texts
+// that can be long. The text of a value chooses its name, second value, kind
+// and size, so a part added to a list changes those of no other value. The
+// compositions that exceeded the bound at an earlier revision follow.
+func enumeratedCompositions(add func(compositionCase)) {
+	for _, head := range compositionHeads {
+		for _, unit := range compositionUnits {
+			for _, tail := range compositionTails {
+				addValueCompositions(add, head+"|"+unit+"|"+tail)
 			}
-			add(kind, name, first, second, textBytes, long)
 		}
 	}
-	for _, head := range heads {
-		for _, unit := range units {
-			for _, tail := range tails {
-				first := head + "|" + unit + "|" + tail
-				seed(
-					kinds[textRank(first, "kind")%uint64(len(kinds))],
-					preferredText(first, names), first, preferredText(first, seconds),
-					sizes[textRank(first, "size")%uint64(len(sizes))],
-				)
-			}
-		}
+	addExceededCompositions(add)
+}
+
+// sampledCompositions calls add with the compositions the fuzz target
+// mutates from: of enumeratedCompositions, the value each head, unit and tail
+// ranks highest, and the compositions that exceeded the bound. Every part is
+// in one, and their number grows with the number of parts and not with its
+// product: the fuzzer runs every seed before it mutates one, within the time
+// make fuzz-smoke gives the target.
+func sampledCompositions(add func(compositionCase)) {
+	for _, head := range compositionHeads {
+		addValueCompositions(add, head+"|"+preferredText(head, compositionUnits)+"|"+preferredText(head, compositionTails))
 	}
+	for _, unit := range compositionUnits {
+		addValueCompositions(add, preferredText(unit, compositionHeads)+"|"+unit+"|"+preferredText(unit, compositionTails))
+	}
+	for _, tail := range compositionTails {
+		addValueCompositions(add, preferredText(tail, compositionHeads)+"|"+preferredText(tail, compositionUnits)+"|"+tail)
+	}
+	addExceededCompositions(add)
+}
+
+func addValueCompositions(add func(compositionCase), first string) {
+	addLongTextSets(add, compositionCase{
+		kind:      compositionKinds[textRank(first, "kind")%uint64(len(compositionKinds))],
+		name:      preferredText(first, compositionNames),
+		first:     first,
+		second:    preferredText(first, compositionSeconds),
+		textBytes: compositionSizes[textRank(first, "size")%uint64(len(compositionSizes))],
+	})
+}
+
+func addExceededCompositions(add func(compositionCase)) {
 	for _, exceeded := range []struct{ name, first, second string }{
 		{name: "r.xsd", first: "./a:b/|x//../|", second: "b.xsd"},
 		{name: "./a:b/r.xsd", first: "./a:b/a/?q", second: "|d/|"},
 	} {
-		for _, textBytes := range slices.Compact(slices.Clone(sizes)) {
-			seed(0, exceeded.name, exceeded.first, exceeded.second, textBytes)
+		for _, textBytes := range slices.Compact(slices.Clone(compositionSizes)) {
+			addLongTextSets(add, compositionCase{name: exceeded.name, first: exceeded.first, second: exceeded.second, textBytes: textBytes})
 		}
+	}
+}
+
+// addLongTextSets calls add with c once for every set of its three texts that
+// can be long, the empty set included.
+func addLongTextSets(add func(compositionCase), c compositionCase) {
+	for long := range uint8(compositionLongSecond << 1) {
+		if long&compositionLongName != 0 && !strings.Contains(c.name, "|") ||
+			long&compositionLongFirst != 0 && !strings.Contains(c.first, "|") ||
+			long&compositionLongSecond != 0 && !strings.Contains(c.second, "|") {
+			continue
+		}
+		c.long = long
+		add(c)
 	}
 }
 
@@ -1635,78 +1684,92 @@ func TestACompositionWritesEachSpellingAsOftenAsPublished(t *testing.T) {
 	}
 }
 
+func TestAnEnumeratedCompositionAllocatesInProportionToItsCharge(t *testing.T) {
+	enumeratedCompositions(func(c compositionCase) {
+		t.Run(fmt.Sprintf("%d,%q,%q,%q,%d,%d", c.kind, c.name, c.first, c.second, c.textBytes, c.long), c.checkAllocation)
+	})
+}
+
 func FuzzACompositionAllocatesInProportionToItsCharge(f *testing.F) {
+	sampledCompositions(func(c compositionCase) {
+		f.Add(c.kind, c.name, c.first, c.second, c.textBytes, c.long)
+	})
+	f.Fuzz(func(t *testing.T, kind uint8, name, first, second string, textBytes uint32, long uint8) {
+		compositionCase{kind: kind, name: name, first: first, second: second, textBytes: textBytes, long: long}.checkAllocation(t)
+	})
+}
+
+// checkAllocation fails t when a composition of c allocates more than
+// docs/RESOURCE_LIMITS.md publishes for its charge. It composes the first
+// value under the source name and the second under the base that leaves, then
+// the empty location and both values under those bases.
+func (c compositionCase) checkAllocation(t *testing.T) {
+	t.Helper()
 	const (
-		// The bound docs/RESOURCE_LIMITS.md publishes.
 		bytesPerChargedByte = 5
 		fixedBytes          = 256
 		maxTextBytes        = 256 << 10
 	)
-	compositionSeeds(func(kind uint8, name, first, second string, textBytes uint32, long uint8) {
-		f.Add(kind, name, first, second, textBytes, long)
-	})
 	notFound := func(string, string) (Source, error) { return Source{}, xsderrors.ErrSchemaNotFound }
-	f.Fuzz(func(t *testing.T, kind uint8, name, first, second string, textBytes uint32, long uint8) {
-		textBytesOf := func(text uint8) int {
-			if long&text == 0 {
-				return 1
-			}
-			return int(textBytes % (maxTextBytes + 1))
+	textBytesOf := func(text uint8) int {
+		if c.long&text == 0 {
+			return 1
 		}
-		name = repeatedText(name, textBytesOf(compositionLongName))
-		values := make([]uriref.Reference, 0, 2)
-		for i, template := range []string{first, second} {
-			value, err := uriref.Parse(repeatedText(template, textBytesOf(compositionLongFirst<<i)))
-			if err != nil {
-				return
-			}
-			values = append(values, value)
+		return int(c.textBytes % (maxTextBytes + 1))
+	}
+	name := repeatedText(c.name, textBytesOf(compositionLongName))
+	values := make([]uriref.Reference, 0, 2)
+	for i, template := range []string{c.first, c.second} {
+		value, err := uriref.Parse(repeatedText(template, textBytesOf(compositionLongFirst<<i)))
+		if err != nil {
+			return
 		}
-		source := Bytes(name, nil)
-		if kind&compositionKindFile != 0 {
-			source = File(name)
-		}
-		if kind&compositionKindResolver != 0 {
-			source = source.WithResolver(notFound)
-		}
-		compose := func(base ReferenceBase, value uriref.Reference) ReferenceBase {
-			var composed ReferenceBase
-			charge := base.CompositionBytes(value)
-			for _, composition := range []struct {
-				name    string
-				spelled string
-				charge  uint64
-				compose func() error
-			}{
-				{
-					name: "WithXMLBase", spelled: "both spellings", charge: charge,
-					compose: func() (err error) { composed, err = base.WithXMLBase(value); return err },
-				},
-				{
-					name: "ResolveFrom", spelled: "the built-in spelling", charge: charge - resolverSpellingBytes(base, value),
-					compose: func() error { _, err := source.ResolveFrom(base, value); return err },
-				},
-			} {
-				limit := bytesPerChargedByte*composition.charge + fixedBytes
-				allocated := allocatedBytesWithin(limit, func() {
-					if err := composition.compose(); err != nil {
-						t.Fatalf("%s() error = %v", composition.name, err)
-					}
-				})
-				if allocated > limit {
-					t.Errorf("%s(%.40q, %d bytes) under %.40q allocated %d bytes for a charge of %d for %s, want at most %d, %d for each byte charged and %d",
-						composition.name, value.Raw(), len(value.Raw()), resolverBaseOf(t, base), allocated, composition.charge, composition.spelled, limit, bytesPerChargedByte, fixedBytes)
+		values = append(values, value)
+	}
+	source := Bytes(name, nil)
+	if c.kind&compositionKindFile != 0 {
+		source = File(name)
+	}
+	if c.kind&compositionKindResolver != 0 {
+		source = source.WithResolver(notFound)
+	}
+	compose := func(base ReferenceBase, value uriref.Reference) ReferenceBase {
+		var composed ReferenceBase
+		charge := base.CompositionBytes(value)
+		for _, composition := range []struct {
+			name    string
+			spelled string
+			charge  uint64
+			compose func() error
+		}{
+			{
+				name: "WithXMLBase", spelled: "both spellings", charge: charge,
+				compose: func() (err error) { composed, err = base.WithXMLBase(value); return err },
+			},
+			{
+				name: "ResolveFrom", spelled: "the built-in spelling", charge: charge - resolverSpellingBytes(base, value),
+				compose: func() error { _, err := source.ResolveFrom(base, value); return err },
+			},
+		} {
+			limit := bytesPerChargedByte*composition.charge + fixedBytes
+			allocated := allocatedBytesWithin(limit, func() {
+				if err := composition.compose(); err != nil {
+					t.Fatalf("%s() error = %v", composition.name, err)
 				}
+			})
+			if allocated > limit {
+				t.Errorf("%s(%.40q, %d bytes) under %.40q allocated %d bytes for a charge of %d for %s, want at most %d, %d for each byte charged and %d",
+					composition.name, value.Raw(), len(value.Raw()), resolverBaseOf(t, base), allocated, composition.charge, composition.spelled, limit, bytesPerChargedByte, fixedBytes)
 			}
-			return composed
 		}
-		base := compose(source.ReferenceBase(), values[0])
-		compose(base, uriref.Reference{})
-		nested := compose(base, values[1])
-		compose(nested, uriref.Reference{})
-		compose(nested, values[0])
-		compose(nested, values[1])
-	})
+		return composed
+	}
+	base := compose(source.ReferenceBase(), values[0])
+	compose(base, uriref.Reference{})
+	nested := compose(base, values[1])
+	compose(nested, uriref.Reference{})
+	compose(nested, values[0])
+	compose(nested, values[1])
 }
 
 func TestACanonicalReferenceIsItsOwnIdentityWithoutACopy(t *testing.T) {

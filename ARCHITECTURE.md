@@ -224,16 +224,18 @@ owns no XSD vocabulary or graph policy.
   [Compilation](docs/RESOURCE_LIMITS.md#compilation), with the writes of
   each spelling that each way of resolving a composition makes
   (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each count;
-  `FuzzACompositionAllocatesInProportionToItsCharge` holds the bound, with
-  seeds generated from the parts of a source name and a value that reach
-  each way a composition is resolved). `ResolveFrom` hands
+  `TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the
+  bound for the compositions generated from the parts of a source name and a
+  value that reach each way a composition is resolved, and
+  `FuzzACompositionAllocatesInProportionToItsCharge` for the compositions
+  the fuzzer makes from a sample of them). `ResolveFrom` hands
   the custom resolver the base and the location as they are and composes only
   the built-in spelling of the location, which is the key of the document it
   names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`;
   `FuzzResolveFromAdmittedReferences` holds it, and that a key is its own
   key, for the names and references it generates). What it allocates is
   therefore bounded by the built-in part of the charge alone, which is how
-  the fuzz target measures it: the resolver spelling of a base can be a few
+  both measure it: the resolver spelling of a base can be a few
   bytes beside a built-in spelling of any length, where the path cleaner
   and the URI normal form remove different segments.
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
@@ -1799,7 +1801,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
 | `internal/source/source_test.go` (`TestACompositionWritesEachSpellingAsOftenAsPublished`) | Each way of resolving a composition writes the resolver spelling and the built-in spelling exactly as often as its row states, for a text of 1 MiB: the counts [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes and the smaller ones of cheaper compositions. A write added to a path fails its row, and so does one removed, until the row and the published count follow |
-| `internal/source/source_test.go` (`FuzzACompositionAllocatesInProportionToItsCharge`) | `WithXMLBase` allocates at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns, and `ResolveFrom` at most those bytes for the built-in part of that charge. The seeds are generated (`compositionSeeds`). It enumerates every value made of a head, a repeated unit and a tail from its lists, and for each value every set of its source name, the value and its second value that can be long, the empty set included, so each text is long alone and with each other. The text of a value chooses its source name, second value, source kind and size, so a part added to a list changes those of no other value. A way of resolving a composition is reached by a part in those lists and not by a row for one shape; the two compositions that exceeded the bound at an earlier revision are seeded as well, at every size. `make fuzz-smoke` mutates the seeds |
+| `internal/source/source_test.go` (`TestAnEnumeratedCompositionAllocatesInProportionToItsCharge`, `FuzzACompositionAllocatesInProportionToItsCharge`) | `WithXMLBase` allocates at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns, and `ResolveFrom` at most those bytes for the built-in part of that charge (`compositionCase.checkAllocation`). The test holds it for every generated composition (`enumeratedCompositions`): every value made of a head, a repeated unit and a tail from its lists, and for each value every set of its source name, the value and its second value that can be long, the empty set included, so each text is long alone and with each other. The text of a value chooses its source name, second value, source kind and size, so a part added to a list changes those of no other value. A way of resolving a composition is reached by a part in those lists and not by a row for one shape; the two compositions that exceeded the bound at an earlier revision are enumerated as well, at every size. The fuzz target holds it for what the fuzzer makes of a sample of them (`sampledCompositions`): the value each part ranks highest, and the two that exceeded the bound. The fuzzer runs every seed before it mutates one, inside the time `make fuzz-smoke` gives the target, so the seeds grow with the number of parts and not with its product, and a part added to a list takes one seed's time from the search |
 | `tests/ci_workflow_test.go` | `.github/workflows/test.yml` has no `if` key and no `paths` or `paths-ignore` filter, so a change to any file, a Markdown file included, runs every check of the workflow. It reads the keys as text and does not evaluate the workflow |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
@@ -2159,7 +2161,15 @@ condition on a job or step and no path filter on a trigger.
   size, was rejected: no seed had a long second value under a short first
   value, so an undersized buffer for the rest of a base allocated 5.12 bytes
   for each byte charged and passed every seed, and a part added to a list
-  moved the draws of every later value.
+  moved the draws of every later value. Seeding the fuzz target with every
+  enumerated composition was rejected: the fuzzer runs every seed before it
+  mutates one, and on four workers 7,272 seeds outlasted the ten seconds
+  `make fuzz-smoke` gives the target, which passed without a mutated input.
+  A longer time for that line was rejected: the enumeration and the search
+  would still share one budget, which each part added to a list spends by
+  the product of the lists. Failing the line when its output reports no
+  mutation was rejected: whether a run ends in its seeds depends on the load
+  of the host, so the check would fail a change that altered nothing.
 - Giving a canonical local path to the path cleaner as it is was rejected:
   the cleaner removes the `./` that keeps a relative path a local name, so
   it copied every such path twice and the `./` was written back with a

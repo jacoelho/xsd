@@ -117,13 +117,15 @@ the third.
 `TestACompositionWritesEachSpellingAsOftenAsPublished` in `internal/source`
 holds each count of the table, and the smaller counts of the cheaper
 compositions beside it, for a text of 1 MiB.
-`FuzzACompositionAllocatesInProportionToItsCharge` holds the bound of five
-bytes, for both spellings of an `xml:base` and for the built-in spelling of a
-`schemaLocation`, for source names and values built from the parts that
-reach each of those writes, as local, file URI and other URI names, for
-in-memory and file sources. The source name, the `xml:base` and the value
-composed under it are each filled to between 1,100 bytes and 256 KiB, alone
-and together, and `make fuzz-smoke` searches the values around them.
+`TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the bound
+of five bytes, for both spellings of an `xml:base` and for the built-in
+spelling of a `schemaLocation`, for source names and values built from the
+parts that reach each of those writes, as local, file URI and other URI
+names, for in-memory and file sources. The source name, the `xml:base` and
+the value composed under it are each filled to between 1,100 bytes and
+256 KiB, alone and together.
+`FuzzACompositionAllocatesInProportionToItsCharge` holds the same bound for
+the compositions `make fuzz-smoke` makes from a sample of those.
 A composed base is transient,
 except the one of each document and resolver context, which the document's
 queued references share. The loader keeps the identity a reference resolved
