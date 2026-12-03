@@ -82,6 +82,9 @@ func (c *compiler) declareIdentityConstraint(ctx *schemaSetDocument, node *schem
 	if err != nil {
 		return withSchemaCompileLocation(node, err)
 	}
+	if c.identityDeclared == nil {
+		c.identityDeclared = make(map[schemaNodeKey]IdentityConstraintID)
+	}
 	c.identityDeclared[key] = id
 	return nil
 }

@@ -670,11 +670,17 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 		return noAttributeUseSet, err
 	}
 	defer scope.leave(&err)
+	if c.compilingAttrGrp == nil {
+		c.compilingAttrGrp = make(map[QName]bool)
+	}
 	c.compilingAttrGrp[q] = true
 	defer delete(c.compilingAttrGrp, q)
 	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), noAttributeUseSet, derivationKindNone)
 	if err != nil {
 		return noAttributeUseSet, err
+	}
+	if c.attrGroupDone == nil {
+		c.attrGroupDone = make(map[QName]compiledAttributeGroup)
 	}
 	c.attrGroupDone[q] = compiledAttributeGroup{uses: id, dependencyDepth: scope.dependencyDepth()}
 	return id, nil
