@@ -483,7 +483,7 @@ func (c *compiler) completeModel(id contentModelID, model contentModelNode) {
 	c.rt.Models[id] = model
 }
 
-func (c *compiler) installFinalizedElements(elements []elementDecl, substitutions substitutionTable) {
+func (c *compiler) installFinalizedElements(elements []elementDecl, substitutions compileSubstitutionTable) {
 	c.rt.Elements = elements
 	c.rt.Substitutions = substitutions
 }

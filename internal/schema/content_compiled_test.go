@@ -708,7 +708,7 @@ func publishedContentSchema(s contentSchemaFixture) *Schema {
 
 	return &Schema{program: schemaProgram{
 		GlobalElements: s.globalElements,
-		Substitutions:  fixtureSubstitutions(elements, nil, s.substitutionLookup),
+		Substitutions:  fixtureSubstitutions(elements, nil, s.substitutionLookup).substitutionTable,
 		ComplexTypes:   complexTypes,
 		CompiledModels: testCompiledModelReads(models),
 		Elements:       newElementReadTable(elements, allReachable(len(elements))),

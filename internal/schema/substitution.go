@@ -44,15 +44,21 @@ type substitutionTable struct {
 	spans   []substitutionSpan
 	entries []substitutionEntry
 	byName  []uint32
-	// nameRank orders the heads and members of a compiler's table by
-	// expanded name (namedBefore), so placing a head among its members
-	// reads no name. A published table has none.
+}
+
+// compileSubstitutionTable is the substitution table of a schema being
+// compiled. nameRank orders its heads and members by expanded name, so placing
+// a head among its members reads no name. Its ranks are over compile-time
+// element IDs, so a published table has none.
+type compileSubstitutionTable struct {
+	substitutionTable
+
 	nameRank []uint32
 }
 
 // namedBefore reports whether the expanded name of head sorts before that of
-// member, one of its members, in a compiler's table.
-func (t substitutionTable) namedBefore(head, member ElementID) bool {
+// member, one of its members.
+func (t compileSubstitutionTable) namedBefore(head, member ElementID) bool {
 	return t.nameRank[head] < t.nameRank[member]
 }
 
@@ -87,23 +93,23 @@ func buildSubstitutionTable(
 	globals map[QName]ElementID,
 	maxClosureEntries int,
 	work func(int) error,
-) (substitutionTable, error) {
+) (compileSubstitutionTable, error) {
 	if maxClosureEntries < 0 {
-		return substitutionTable{}, newBuildDefect("substitution closure entry limit must be non-negative")
+		return compileSubstitutionTable{}, newBuildDefect("substitution closure entry limit must be non-negative")
 	}
 	forest, err := validateSubstitutionForest(names, elements, globals)
 	if err != nil {
-		return substitutionTable{}, err
+		return compileSubstitutionTable{}, err
 	}
 	if forest.total == 0 {
-		return substitutionTable{}, nil
+		return compileSubstitutionTable{}, nil
 	}
 	if limit := substitutionClosureLimit(maxClosureEntries); forest.total > limit {
-		return substitutionTable{}, substitutionClosureLimitError{Limit: limit}
+		return compileSubstitutionTable{}, substitutionClosureLimitError{Limit: limit}
 	}
 	edges, err := validateSubstitutionEdges(rt, elements, forest.affiliations, work)
 	if err != nil {
-		return substitutionTable{}, err
+		return compileSubstitutionTable{}, err
 	}
 	spans := allocateSubstitutionSpans(forest.affiliations)
 	entries := populateSubstitutionEntries(spans, forest.total, elements, forest.affiliations, edges)
@@ -175,7 +181,7 @@ func populateSubstitutionEntries(
 // direct edges. It calls compareNames for each member a logarithm of the
 // members times, so buildSubstitutionTable passes an order that compares the
 // ranks of two namespaces and reads the name of neither.
-func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry, elements []elementDecl, compareNames func(a, b QName) int) substitutionTable {
+func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry, elements []elementDecl, compareNames func(a, b QName) int) compileSubstitutionTable {
 	ranked, rank := rankSubstitutionNames(spans, entries, elements, compareNames)
 	position := make([]uint32, len(rank))
 	byName := make([]uint32, len(entries))
@@ -195,7 +201,7 @@ func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry,
 			spanByName[i] = position[ranked[r/2].member]
 		}
 	}
-	return substitutionTable{spans: spans, entries: entries, byName: byName, nameRank: rank}
+	return compileSubstitutionTable{spans: spans, entries: entries, byName: byName, nameRank: rank}
 }
 
 // rankSubstitutionNames returns each distinct member of entries once, ordered

@@ -19,7 +19,7 @@ type schemaBuild struct {
 	// valueBuilder owns canonical simple-type construction until publication.
 	// It is private compiler state and never escapes as a mutable object.
 	valueBuilder          *value.Builder
-	Substitutions         substitutionTable
+	Substitutions         compileSubstitutionTable
 	Models                []contentModelNode
 	AttributeUseSets      []attributeUseSet
 	Wildcards             []wildcardComponent

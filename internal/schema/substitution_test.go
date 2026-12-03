@@ -68,7 +68,7 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 			1: {Kind: compiledModelDFA, Rows: []compiledModelRow{{Edges: []compiledModelEdge{{Particle: elementParticle(1, occurrence{Min: 1, Max: 1}), To: 1}}}, {Accept: true}}},
 		},
 	})
-	published.program.Substitutions = table
+	published.program.Substitutions = table.substitutionTable
 	for _, excluded := range []struct {
 		model contentModelID
 		name  QName
@@ -561,7 +561,7 @@ func substitutionNameFixture(t *testing.T) (nameTable, map[string]QName) {
 	return names, qnames
 }
 
-func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, effective map[ElementID]map[QName]ElementID) substitutionTable {
+func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, effective map[ElementID]map[QName]ElementID) compileSubstitutionTable {
 	count := len(names)
 	for id := range raw {
 		count = max(count, int(id)+1)
@@ -623,7 +623,7 @@ func TestSchemaPublicationRejectsASubstitutionNameOrderThatIsNotAPermutationOfEa
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			build := schemaBuild{Substitutions: substitutionTable{spans: tt.spans, entries: entries, byName: slices.Clone(tt.byName)}}
+			build := schemaBuild{Substitutions: compileSubstitutionTable{spans: tt.spans, entries: entries, byName: slices.Clone(tt.byName)}}
 			expectDiagnostic(t, validateSchemaBuildIDDomain(&build), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 			if !slices.Equal(build.Substitutions.byName, tt.byName) {
 				t.Fatalf("name order after the audit = %v, want it unchanged, %v", build.Substitutions.byName, tt.byName)
@@ -634,7 +634,7 @@ func TestSchemaPublicationRejectsASubstitutionNameOrderThatIsNotAPermutationOfEa
 
 func TestSchemaPublicationAcceptsAndKeepsASubstitutionNameOrderThatPermutesEachSpan(t *testing.T) {
 	byName := []uint32{2, 0, 1, 4, 3}
-	build := schemaBuild{Substitutions: substitutionTable{
+	build := schemaBuild{Substitutions: compileSubstitutionTable{
 		spans:   []substitutionSpan{{start: 0, count: 3}, {start: 3, count: 2}, {start: 5}},
 		entries: make([]substitutionEntry, 5),
 		byName:  slices.Clone(byName),
