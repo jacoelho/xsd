@@ -2111,9 +2111,9 @@ condition on a job or step and no path filter on a trigger.
   bytes read so far was rejected because the verdict would depend on load
   order. Charging a composed string after it is built was rejected: a
   composition the built-in backends cannot represent returns nothing to
-  charge after reading the whole base. Charging the fallback of a base
-  whatever the composition reads was rejected: a local base with a query has
-  no fallback, and a reference with a path read its path uncharged.
+  charge after reading the whole base. Charging the built-in spelling of a
+  base to a reference with a scheme was rejected: the built-in backends
+  compose such a reference with no base (`builtinBase`).
 - Publishing three allocated bytes for each byte the reference text budget
   charges was rejected: a URI composition writes the built-in spelling four
   times, and a local one each spelling four times, which the allocator then
