@@ -177,9 +177,10 @@ const literalTextBytes = diagnostictext.MaxEscapedValueBytes
 // quoteLiteral quotes the diagnostic text of a literal that retains text,
 // every name written "{namespace}local". It reads and builds at
 // most literalTextBytes, whatever the length of the literal and of its
-// namespace names.
+// namespace names. No literal of a program without a table holds a
+// reference, so none is searched for one.
 func (t *namespaceTable) quoteLiteral(text string) string {
-	if strings.IndexByte(text[:min(len(text), literalTextBytes)], nameReference) < 0 {
+	if t == nil || strings.IndexByte(text[:min(len(text), literalTextBytes)], nameReference) < 0 {
 		return diagnostictext.Quote(text)
 	}
 	var buffer [literalTextBytes]byte
