@@ -23,6 +23,7 @@ import (
 var testOnlyExportAllowlist = map[string]string{
 	"github.com/jacoelho/xsd/internal/corpus.IndexPath":          "tests of the measure tool write an inventory tree and name its index file through the owner",
 	"github.com/jacoelho/xsd/internal/schema.Limits":             "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
+	"github.com/jacoelho/xsd/internal/timeratio.WithinControls":  "the timing tests of internal/schema, internal/validate and internal/value bound a workload by its controls through one owner",
 	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":   "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
 	"github.com/jacoelho/xsd/internal/validate.Limits":           "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
 	"github.com/jacoelho/xsd/internal/validate.NormalizeOptions": "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",

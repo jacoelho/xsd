@@ -706,8 +706,9 @@ items of a list by a number, not by its name. The reader reads a namespace
 name when it is declared, once more when a value first names a namespace the
 schema does not, and once when that declaration goes out of scope.
 `TestNameValueWorkDoesNotGrowWithNamespaceLength` in `internal/validate`
-holds 200,000 such values in 512 KiB namespaces to the time they take in
-16-byte ones. A session allocates about 400 bytes the first time a value
+holds 200,000 such values in 512 KiB namespaces to one and a half times the
+time they take in 256-byte ones plus the time of one of them in the 512 KiB
+ones. A session allocates about 400 bytes the first time a value
 names a namespace the schema does not, and an entry for each such namespace
 in scope. It allocates the same the first time a start tag has two
 attributes of one local name under different prefixes, or more than 16
@@ -724,7 +725,8 @@ by that number, and a wildcard admits or refuses a name by it.
 `TestAttributeNameWorkDoesNotGrowWithNamespaceLength` and
 `TestWildcardWorkDoesNotGrowWithNamespaceLength` in `internal/validate`
 hold 100,000 elements, and 100,000 with two attributes, in 512 KiB
-namespaces to the time they take in 16-byte ones. A local name of more than
+namespaces to one and a half times the time they take in 256-byte ones plus
+the time of one of them in the 512 KiB ones. A local name of more than
 256 bytes, which the reader keeps no number for, is looked up by its own
 text and its namespace still by number
 (`TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength`). Finding two attributes with one
@@ -755,9 +757,10 @@ undeclares, is read no more for coming back into scope.
 `TestCompilingNameLiteralsDoesNotReadTheirNamespaceNameForEachLiteral` in
 `internal/schema` holds the compile time of 80,000 enumeration literals and
 of a default value that lists 80,000 names, in a 2 MiB namespace, to at most
-three times their time in a 16-byte one plus 300 ms: in one namespace, under
-a prefix or a default namespace that every second literal declares again or
-undeclares, and under declarations below the root element. While it is
+one and a half times the time of compiling them in a 16-byte one plus one of
+them in the 2 MiB one: in one namespace, under a prefix or a default namespace that
+every second literal declares again or undeclares, and under declarations
+below the root element. While it is
 parsed, a schema
 document holds eight bytes for each namespace binding in scope below its root
 element once a default, fixed or enumeration value names one, and nothing for

@@ -307,6 +307,12 @@ linters:
         - pattern: ^filepath\.VolumeName$
           pkg: ^path/filepath$
           msg: Windows is not a target (AGENTS.md Project Contract), so a volume name is always empty
+        # A test that reads the clock can compare what it reads with a
+        # duration, which holds on one machine at one load. The exclusion
+        # below keeps the rule to test files.
+        - pattern: ^time\.(Now|Since)$
+          pkg: ^time$
+          msg: a test bounds the time of a workload by its controls through timeratio.WithinControls, which takes no duration
 
     gocritic:
       enabled-checks:
@@ -366,6 +372,10 @@ linters:
         linters:
           - govet
         text: "fieldalignment"
+      - path-except: _test\.go$
+        linters:
+          - forbidigo
+        text: "timeratio\\.WithinControls"
 
 formatters:
   enable:

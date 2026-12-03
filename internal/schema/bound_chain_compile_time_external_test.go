@@ -4,25 +4,27 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/timeratio"
 )
 
-// boundChain declares depth restrictions of base, each narrowing both bounds
-// of the step before it, then leaves restrictions of the last step that
-// declare no facet.
-func boundChain(base string, depth, leaves int, bounds func(step int) (lower, upper string)) string {
+// boundChains declares the given number of chains of depth restrictions of
+// base, each narrowing both bounds of the step before it, and leaves
+// restrictions of the last step of each chain that declare no facet.
+func boundChains(base string, chains, depth, leaves int, bounds func(step int) (lower, upper string)) string {
 	var b strings.Builder
 	b.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`)
-	for step := range depth {
-		lower, upper := bounds(step)
-		fmt.Fprintf(&b, `<xs:simpleType name="t%d"><xs:restriction base="%s"><xs:minInclusive value="%s"/><xs:maxInclusive value="%s"/></xs:restriction></xs:simpleType>`, step, base, lower, upper)
-		base = fmt.Sprintf("t%d", step)
-	}
-	for leaf := range leaves {
-		fmt.Fprintf(&b, `<xs:simpleType name="leaf%d"><xs:restriction base="%s"/></xs:simpleType>`, leaf, base)
+	for chain := range chains {
+		stepBase := base
+		for step := range depth {
+			lower, upper := bounds(step)
+			fmt.Fprintf(&b, `<xs:simpleType name="t%d_%d"><xs:restriction base="%s"><xs:minInclusive value="%s"/><xs:maxInclusive value="%s"/></xs:restriction></xs:simpleType>`, chain, step, stepBase, lower, upper)
+			stepBase = fmt.Sprintf("t%d_%d", chain, step)
+		}
+		for leaf := range leaves {
+			fmt.Fprintf(&b, `<xs:simpleType name="leaf%d_%d"><xs:restriction base="%s"/></xs:simpleType>`, chain, leaf, stepBase)
+		}
 	}
 	b.WriteString(`</xs:schema>`)
 	return b.String()
@@ -33,13 +35,9 @@ func clockTime(second int) string {
 }
 
 func TestCompileTimeDoesNotGrowWithInheritedBounds(t *testing.T) {
-	t.Parallel()
 	const (
-		depth, leaves = 1000, 100
-		// Proving every lower bound of a type's ancestry against every upper
-		// bound, for each type, takes over twenty seconds; proving the pairs a
-		// step adds takes a fraction of a second.
-		bound = 5 * time.Second
+		depth, leaves = 500, 50
+		controlChains = 5
 	)
 	tests := []struct {
 		base   string
@@ -50,15 +48,16 @@ func TestCompileTimeDoesNotGrowWithInheritedBounds(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.base, func(t *testing.T) {
-			t.Parallel()
-			document := boundChain(test.base, depth, leaves, test.bounds)
-			start := time.Now()
-			if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("s.xsd", []byte(document))}); err != nil {
-				t.Fatalf("Compile: %v", err)
+			compilingChains := func(chains, depth, leaves int) func() {
+				return compiling(t, []source.Source{source.Bytes("s.xsd", []byte(boundChains(test.base, chains, depth, leaves, test.bounds)))})
 			}
-			if elapsed := time.Since(start); elapsed > bound {
-				t.Fatalf("Compile took %v for a chain of %d steps declaring both bounds and %d restrictions of its end, want under %v", elapsed, depth, leaves, bound)
-			}
+			// The control declares as many types and bounds in five chains
+			// of a fifth of the depth. Proving every lower bound of a
+			// type's ancestry against every upper bound, for each type,
+			// takes over twenty times as long in the one chain as in the five.
+			timeratio.WithinControls(t,
+				compilingChains(1, depth, leaves),
+				compilingChains(controlChains, depth/controlChains, leaves/controlChains))
 		})
 	}
 }

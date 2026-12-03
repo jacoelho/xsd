@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/jacoelho/xsd/internal/timeratio"
 	"github.com/jacoelho/xsd/internal/validate"
 )
 
@@ -47,23 +47,6 @@ func identityWorkDocument(depth, leaves int, leaf string) string {
 	return b.String()
 }
 
-// fastestValidation returns the shortest of three validations of document,
-// which must be valid.
-func fastestValidation(t *testing.T, pool *validate.SessionPool, document string) time.Duration {
-	t.Helper()
-	best := time.Duration(-1)
-	for range 3 {
-		start := time.Now()
-		if err := pool.Validate(strings.NewReader(document), validate.Options{}); err != nil {
-			t.Fatalf("Validate() error = %v", err)
-		}
-		if elapsed := time.Since(start); best < 0 || elapsed < best {
-			best = elapsed
-		}
-	}
-	return best
-}
-
 func identityWorkPathAlternatives(count int) string {
 	paths := make([]string, count)
 	for i := range paths {
@@ -76,8 +59,8 @@ func identityWorkPathAlternatives(count int) string {
 // that no selection captures, below a chain of elements that holds hundreds
 // to tens of thousands of selections pending. The leaves may cost what they
 // cost below a chain of two, not a pass over the pending selections for each:
-// the bound is twenty times the chain alone plus the same leaves below the
-// short chain, where a pass for each leaf costs a hundred times or more.
+// the controls are the chain alone and the same leaves below the short
+// chain, and a pass for each leaf costs from nine to hundreds of times both.
 func TestIdentityWorkPerNodeDoesNotGrowWithPendingSelections(t *testing.T) {
 	const shallow = 2
 	tests := []struct {
@@ -98,13 +81,10 @@ func TestIdentityWorkPerNodeDoesNotGrowWithPendingSelections(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			pool := validate.NewSessionPool(compileSchema(t, identityWorkSchema(test.constraints, test.field)))
-			chain := fastestValidation(t, pool, identityWorkDocument(test.deep, 0, test.leaf))
-			leavesBelowShortChain := fastestValidation(t, pool, identityWorkDocument(shallow, test.leaves, test.leaf))
-			leavesBelowChain := fastestValidation(t, pool, identityWorkDocument(test.deep, test.leaves, test.leaf))
-			if limit := 20 * (chain + leavesBelowShortChain); leavesBelowChain > limit {
-				t.Fatalf("%d leaves below %d open elements took %v, want at most %v: the chain alone took %v and the leaves below %d elements %v",
-					test.leaves, test.deep, leavesBelowChain, limit, chain, shallow, leavesBelowShortChain)
+			validation := func(depth, leaves int) func() {
+				return validating(t, pool, identityWorkDocument(depth, leaves, test.leaf), validate.Options{}, 0)
 			}
+			timeratio.WithinControls(t, validation(test.deep, test.leaves), validation(test.deep, 0), validation(shallow, test.leaves))
 		})
 	}
 }
@@ -113,8 +93,8 @@ func TestIdentityWorkPerNodeDoesNotGrowWithPendingSelections(t *testing.T) {
 // one value that 31,125 pending selections of a keyref capture through a
 // field of ten thousand paths, each of which matches from every one of them.
 // The value may cost each selection once, as under a field of one path, not
-// once for each path: the bound is twenty times the same document under the
-// field of one path, where a visit for each path costs hundreds of times.
+// once for each path: the control is the same document under the field of
+// one path, and a visit for each path costs over a hundred times that.
 func TestIdentityWorkPerCapturedValueDoesNotGrowWithThePathsOfOneField(t *testing.T) {
 	const depth, paths = 250, 10000
 	schemaWithField := func(paths int) string {
@@ -134,21 +114,19 @@ func TestIdentityWorkPerCapturedValueDoesNotGrowWithThePathsOfOneField(t *testin
 </xs:schema>`
 	}
 	document := strings.Repeat("<n>", depth) + "<w><v>x</v></w>" + strings.Repeat("</n>", depth)
-	onePath := fastestValidation(t, validate.NewSessionPool(compileSchema(t, schemaWithField(1))), document)
-	manyPaths := fastestValidation(t, validate.NewSessionPool(compileSchema(t, schemaWithField(paths))), document)
-	if limit := 20 * onePath; manyPaths > limit {
-		t.Fatalf("a value below %d open elements took %v under a field of %d paths, want at most %v: under a field of one path it took %v",
-			depth, manyPaths, paths, limit, onePath)
+	validation := func(paths int) func() {
+		return validating(t, validate.NewSessionPool(compileSchema(t, schemaWithField(paths))), document, validate.Options{}, 0)
 	}
+	timeratio.WithinControls(t, validation(paths), validation(1))
 }
 
 // TestElementStartWorkDoesNotGrowWithDefaultsNoFieldCanReach validates three
 // thousand items below a selected element that awaits its field. A field of
 // another constraint names every default of their type, each in a path of
 // its own, and reaches only the element its selector selects, so no field
-// can take an attribute of an item and its defaults cost nothing: the bound
-// is ten times the same items of a type with two defaults, where reading two
-// thousand defaults for each item costs some fifty times.
+// can take an attribute of an item and its defaults cost nothing: the
+// control is the same items of a type with two defaults, and reading two
+// thousand defaults for each item costs over a hundred times that.
 func TestElementStartWorkDoesNotGrowWithDefaultsNoFieldCanReach(t *testing.T) {
 	const items = 3000
 	schemaWithDefaults := func(defaults int) string {
@@ -180,10 +158,8 @@ func TestElementStartWorkDoesNotGrowWithDefaultsNoFieldCanReach(t *testing.T) {
 </xs:schema>`
 	}
 	document := "<root><group><id>g</id>" + strings.Repeat("<item/>", items) + "</group></root>"
-	fewDefaults := fastestValidation(t, validate.NewSessionPool(compileSchema(t, schemaWithDefaults(2))), document)
-	manyDefaults := fastestValidation(t, validate.NewSessionPool(compileSchema(t, schemaWithDefaults(2000))), document)
-	if limit := 10 * fewDefaults; manyDefaults > limit {
-		t.Fatalf("%d items of a type with 2000 defaults took %v, want at most %v: of a type with two defaults they took %v",
-			items, manyDefaults, limit, fewDefaults)
+	validation := func(defaults int) func() {
+		return validating(t, validate.NewSessionPool(compileSchema(t, schemaWithDefaults(defaults))), document, validate.Options{}, 0)
 	}
+	timeratio.WithinControls(t, validation(2000), validation(2))
 }
