@@ -114,16 +114,46 @@ func TestNamespaceDeclarationNumbersEachDeclarationOnceForADocument(t *testing.T
 
 func TestStartNamespaceDeclarationIsTheDeclarationOfTheAdmittedElement(t *testing.T) {
 	t.Parallel()
-	const document = `<r xmlns="urn:d" xmlns:a="urn:1">` +
-		`<a:e/><e/>` +
-		`<n xmlns=""/>` +
-		`<a:s xmlns:a="urn:1"/><a:s xmlns:a="urn:1"/>` +
-		`<xml:x/>` +
-		`</r>`
 	var reader Reader
 	if got := reader.StartNamespaceDeclaration(); got != 0 {
 		t.Fatalf("StartNamespaceDeclaration() before a start = %d, want 0", got)
 	}
+	got := startNamespaceDeclarations(t, &reader, `<r xmlns="urn:d" xmlns:a="urn:1">`+
+		`<a:e/><e/>`+
+		`<n xmlns=""/>`+
+		`<a:s xmlns:a="urn:1"/><a:s xmlns:a="urn:1"/>`+
+		`<xml:x/>`+
+		`</r>`)
+	r, prefixed, unprefixed, none, first, second, xmlPrefixed := got[0], got[1], got[2], got[3], got[4], got[5], got[6]
+	if unprefixed != r || prefixed == r || r == 0 || prefixed == 0 {
+		t.Fatalf("declarations of r, a:e and e = %d, %d, %d, want one for r and e and another for a:e", r, prefixed, unprefixed)
+	}
+	if none != 0 {
+		t.Fatalf("declaration of an element in no namespace = %d, want 0", none)
+	}
+	if first == 0 || second == 0 || first == second || first == prefixed || second == prefixed {
+		t.Fatalf("declarations of two siblings that each declare the prefix of a:e again = %d, %d, want two that differ from each other and from %d", first, second, prefixed)
+	}
+	if xmlPrefixed != xmlPrefixDeclaration {
+		t.Fatalf("declaration of xml:x = %d, want %d", xmlPrefixed, xmlPrefixDeclaration)
+	}
+}
+
+func TestStartNamespaceDeclarationIsZeroWhereNoDefaultNamespaceIsDeclared(t *testing.T) {
+	t.Parallel()
+	var reader Reader
+	got := startNamespaceDeclarations(t, &reader, `<p:r xmlns:p="urn:p"><u/><p:v/><xml:w/></p:r>`)
+	if want := []uint64{got[0], 0, got[0], xmlPrefixDeclaration}; got[0] == 0 || !slices.Equal(got, want) {
+		t.Fatalf("declarations of p:r, u, p:v and xml:w = %v, want %v with a nonzero first", got, want)
+	}
+}
+
+// startNamespaceDeclarations reads document and returns what
+// StartNamespaceDeclaration gives each element, failing the test where that
+// differs from NamespaceDeclaration of the element's prefix or is not zero
+// after an end.
+func startNamespaceDeclarations(t *testing.T, reader *Reader, document string) []uint64 {
+	t.Helper()
 	if err := reader.Reset(strings.NewReader(document), Config{}); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +162,7 @@ func TestStartNamespaceDeclarationIsTheDeclarationOfTheAdmittedElement(t *testin
 	for {
 		token, err := reader.Next()
 		if errors.Is(err, io.EOF) {
-			break
+			return got
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -160,18 +190,5 @@ func TestStartNamespaceDeclarationIsTheDeclarationOfTheAdmittedElement(t *testin
 			}
 		case KindCharData, KindComment, KindPI:
 		}
-	}
-	r, prefixed, unprefixed, none, first, second, xmlPrefixed := got[0], got[1], got[2], got[3], got[4], got[5], got[6]
-	if unprefixed != r || prefixed == r || r == 0 || prefixed == 0 {
-		t.Fatalf("declarations of r, a:e and e = %d, %d, %d, want one for r and e and another for a:e", r, prefixed, unprefixed)
-	}
-	if none != 0 {
-		t.Fatalf("declaration of an element in no namespace = %d, want 0", none)
-	}
-	if first == 0 || second == 0 || first == second || first == prefixed || second == prefixed {
-		t.Fatalf("declarations of two siblings that each declare the prefix of a:e again = %d, %d, want two that differ from each other and from %d", first, second, prefixed)
-	}
-	if xmlPrefixed != xmlPrefixDeclaration {
-		t.Fatalf("declaration of xml:x = %d, want %d", xmlPrefixed, xmlPrefixDeclaration)
 	}
 }

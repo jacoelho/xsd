@@ -575,6 +575,33 @@ func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
 	}
 }
 
+func TestSourceRowsAreNotBuiltWhenAStateIsRefusedDuringAdmission(t *testing.T) {
+	t.Parallel()
+
+	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
+	one := occurrence{Min: 1, Max: 1}
+	b := &dfaBuilder{
+		c:         &contentModelCompiler{work: &work, retained: testDependencyWork()},
+		follow:    followTableOf(map[int][]int{0: {1}, 1: {2}, 2: {0}}),
+		states:    make(map[string]uint32),
+		positions: []contentParticle{elementParticle(1, one), elementParticle(2, one), elementParticle(3, one)},
+		limit:     2,
+	}
+	if err := b.normalizeFollows(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.stateID([]dfaStateEntry{{Pos: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	err := b.compileSourceRows()
+	if !errors.Is(err, errContentModelStateLimit) {
+		t.Fatalf("compileSourceRows() error = %v, want the state limit at the third state", err)
+	}
+	if b.rows != nil {
+		t.Fatalf("rows = %d of capacity %d after the refusal, want none allocated", len(b.rows), cap(b.rows))
+	}
+}
+
 // followTableOf returns a follow table in which each position of follows is
 // followed by exactly its positions, without guards or actions.
 func followTableOf(follows map[int][]int) followTable {
