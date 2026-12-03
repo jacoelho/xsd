@@ -1897,7 +1897,8 @@ func (b *dfaBuilder) admitFollowState(pos int) error {
 }
 
 // internState returns the state of entries, which must be normalized,
-// admitting it if it is new. A queued state keeps only its key.
+// admitting it if it is new. The id of a state is the index of its key in
+// b.keys.
 func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 	b.key = appendDFAStateKey(b.key[:0], entries)
 	if id, ok := b.states[string(b.key)]; ok {
