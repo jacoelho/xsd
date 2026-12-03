@@ -223,8 +223,12 @@ owns no XSD vocabulary or graph policy.
   bytes a composition may allocate for each byte charged are published in
   [Compilation](docs/RESOURCE_LIMITS.md#compilation), with the writes of
   each spelling that each way of resolving a composition makes
-  (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each count,
-  by itself in a row whose base is long in one spelling alone;
+  (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each
+  resolver count by itself, in a row whose text is long in that spelling
+  alone, and a built-in count by itself only beside a composed directory and
+  beside the rest of a base: the others are what the bytes of a row leave
+  above its resolver count, as the row of the test in
+  [Tests And Enforcement](#tests-and-enforcement) says;
   `TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the
   bound for the compositions generated from the parts of a source name and a
   value that reach each way a composition is resolved, and
