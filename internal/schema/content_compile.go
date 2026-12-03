@@ -74,7 +74,7 @@ type dfaBuilder struct {
 	states         map[string]uint32
 	positions      []contentParticle
 	rows           []dfaSourceRow
-	queue          []string
+	keys           []string
 	rowEntries     []dfaStateEntry
 	key            []byte
 	follow         followTable
@@ -1770,66 +1770,90 @@ func (b *dfaBuilder) appendRootEndFollows(last []dfaEntry) error {
 	return nil
 }
 
+// compileSourceRows admits the states the row of each admitted state leads
+// to, charging each row, and builds the rows once every state is admitted. A
+// content model that stops at a limit while its states are admitted has
+// therefore allocated no row.
 func (b *dfaBuilder) compileSourceRows() error {
-	for len(b.queue) != 0 {
-		key := b.queue[0]
-		b.queue[0] = ""
-		b.queue = b.queue[1:]
+	edges, accepts := 0, 0
+	// row appends the key of each state it admits, so keys grows under the
+	// loop.
+	state := 0
+	for state < len(b.keys) {
 		if err := b.c.work.spend(1); err != nil {
 			return err
 		}
-		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], key)
-		row, err := b.row(b.rowEntries)
+		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], b.keys[state])
+		rowEdges, err := b.row(b.rowEntries)
 		if err != nil {
 			return err
 		}
-		b.rows = appendDoubling(b.rows, row)
+		edges += rowEdges
+		accepts += len(b.rowEntries) - rowEdges
+		state++
 	}
-	return nil
+	return b.buildSourceRows(edges, accepts)
 }
 
-// row builds the source row of entries, which must not be the follow
-// table's storage: resolving each edge's target materializes into it.
-func (b *dfaBuilder) row(entries []dfaStateEntry) (dfaSourceRow, error) {
-	row := newDFASourceRow(entries)
+// row charges the row of a state with entries, a step and its prefix
+// for each entry and for each edge what followStateID charges, admits the
+// state each edge leads to, and returns the number of edges. entries must not
+// be the follow table's storage: admitting a state materializes into it.
+func (b *dfaBuilder) row(entries []dfaStateEntry) (int, error) {
+	edges := 0
 	for _, e := range entries {
-		p := b.follow.prefixes[e.Prefix]
-		if err := b.c.work.spend(p.len() + 1); err != nil {
-			return dfaSourceRow{}, err
+		if err := b.c.work.spend(b.follow.prefixes[e.Prefix].len() + 1); err != nil {
+			return 0, err
 		}
 		if e.Pos == dfaEndPos {
-			row.Accept = append(row.Accept, dfaAccept{Guards: p.guards})
 			continue
 		}
 		if e.Pos < 0 || e.Pos >= len(b.positions) {
-			return dfaSourceRow{}, xsderrors.InternalInvariant("content model DFA references invalid position", nil)
+			return 0, xsderrors.InternalInvariant("content model DFA references invalid position", nil)
 		}
-		to, err := b.followStateID(e.Pos)
-		if err != nil {
-			return dfaSourceRow{}, err
+		if _, err := b.followStateID(e.Pos); err != nil {
+			return 0, err
 		}
-		row.Edges = append(row.Edges, dfaSourceEdge{
-			Particle: b.positions[e.Pos],
-			Guards:   p.guards,
-			Actions:  p.actions,
-			To:       to,
-			Pos:      e.Pos,
-		})
+		edges++
 	}
-	return row, nil
+	return edges, nil
 }
 
-func newDFASourceRow(entries []dfaStateEntry) dfaSourceRow {
-	edges := 0
-	for _, e := range entries {
-		if e.Pos != dfaEndPos {
-			edges++
+// buildSourceRows builds the row of every state from its key: an accept for
+// each entry at dfaEndPos and an edge for each other entry, to the follow
+// state row admitted for its position. The rows share one array of the given
+// number of edges and one of the given number of accepts.
+func (b *dfaBuilder) buildSourceRows(edges, accepts int) error {
+	b.rows = make([]dfaSourceRow, len(b.keys))
+	rowEdges := make([]dfaSourceEdge, 0, edges)
+	rowAccepts := make([]dfaAccept, 0, accepts)
+	for state, key := range b.keys {
+		firstEdge, firstAccept := len(rowEdges), len(rowAccepts)
+		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], key)
+		for _, e := range b.rowEntries {
+			p := b.follow.prefixes[e.Prefix]
+			if e.Pos == dfaEndPos {
+				rowAccepts = append(rowAccepts, dfaAccept{Guards: p.guards})
+				continue
+			}
+			to, ok := b.follow.state(e.Pos)
+			if !ok {
+				return xsderrors.InternalInvariant("content model DFA position has no follow state", nil)
+			}
+			rowEdges = append(rowEdges, dfaSourceEdge{
+				Particle: b.positions[e.Pos],
+				Guards:   p.guards,
+				Actions:  p.actions,
+				To:       to,
+				Pos:      e.Pos,
+			})
+		}
+		b.rows[state] = dfaSourceRow{
+			Edges:  rowEdges[firstEdge:len(rowEdges):len(rowEdges)],
+			Accept: rowAccepts[firstAccept:len(rowAccepts):len(rowAccepts)],
 		}
 	}
-	if edges == 0 {
-		return dfaSourceRow{}
-	}
-	return dfaSourceRow{Edges: make([]dfaSourceEdge, 0, edges)}
+	return nil
 }
 
 func (b *dfaBuilder) stateID(entries []dfaStateEntry) (uint32, error) {
@@ -1845,6 +1869,8 @@ func (b *dfaBuilder) stateID(entries []dfaStateEntry) (uint32, error) {
 // row one edge, so it is charged the set up to dfaSourceEdgeSteps. Rows are
 // built in state order, so which reference creates a class, and the step at
 // which a limit is met, depend on the model alone.
+//
+//nolint:unparam // row admits the state and reads only the error; buildSourceRows reads the state from its class once every state is admitted.
 func (b *dfaBuilder) followStateID(pos int) (uint32, error) {
 	ref, err := b.follow.class(pos)
 	if err != nil {
@@ -1886,7 +1912,7 @@ func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 	}
 	key := string(b.key)
 	b.states[key] = id
-	b.queue = append(b.queue, key)
+	b.keys = append(b.keys, key)
 	return id, nil
 }
 

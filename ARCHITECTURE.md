@@ -2323,9 +2323,12 @@ condition on a job or step and no path filter on a trigger.
   naming the shared first set and its interned guard and action prefix
   (`followTable`), sibling entry sets are unioned by appending, and each
   distinct follow set is materialized once, into reused storage, when a state
-  first reaches it. A queued state keeps only its key, a varint pair of
-  position and prefix per entry, which its row decodes, so composed entries
-  exist only while one row is built. Keeping each materialized set until its
+  first reaches it. An admitted state keeps only its key, a varint pair of
+  position and prefix per entry. Its row is decoded from the key twice: once
+  to charge the row and admit the states it leads to, and once, after every
+  state is admitted, to build its edges. Composed entries therefore exist only
+  while one row is read, and a model that stops at a limit while its states
+  are admitted has allocated no row. Keeping each materialized set until its
   state's row was built was rejected: the start row of a sequence of optional
   elements reaches every position, so every follow set, at 56 bytes per entry,
   was live at once, 143 MiB for 1,700 positions. Direct compilation of a
@@ -2611,8 +2614,8 @@ condition on a job or step and no path filter on a trigger.
   about 100,000 edges. Such an edge is charged the set up to
   `dfaSourceEdgeSteps`, 32. One step per such edge was rejected because the
   edge is memory the step must pay for: a sequence of one required and 1,720
-  optional elements with `maxOccurs="unbounded"` then allocates 161 MiB
-  before it stops, against 40 MiB at 32 steps and the 48 MiB its test allows.
+  optional elements with `maxOccurs="unbounded"` then allocates 155 MiB
+  before it stops, against 31 MiB at 32 steps and the 48 MiB its test allows.
   Holding a row as the entries of its state, with no stored edge, would let
   such an edge cost one step; it was not taken because determinization reads
   every edge of a row once per counter configuration and its time is not
