@@ -229,6 +229,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 	s.doc.elements[0].pathMode = xmlPathLexical
 	s.doc.retainedPaths.nodes = make([]documentPathNode, 1, maxRetainedSliceCap+1)
 	s.doc.retainedPaths.namespaces = make([]string, 1, maxRetainedSliceCap+1)
+	s.doc.retainedPaths.expanded = make([]expandedSegment, 1, maxRetainedSliceCap+1)
 	s.doc.text = make([]byte, 1, maxRetainedBufferCap+1)
 	s.doc.identity.path = make([]schema.RuntimeName, 1, maxRetainedSliceCap+1)
 	s.doc.allBits = make([]uint64, 1, maxRetainedSliceCap+1)
@@ -241,6 +242,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 		cap(s.doc.elements) != 0 ||
 		cap(s.doc.retainedPaths.nodes) != 0 ||
 		cap(s.doc.retainedPaths.namespaces) != 0 ||
+		cap(s.doc.retainedPaths.expanded) != 0 ||
 		cap(s.doc.text) != 0 ||
 		cap(s.doc.identity.path) != 0 ||
 		cap(s.doc.allBits) != 0 {
