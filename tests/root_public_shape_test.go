@@ -108,6 +108,8 @@ var testsTestFiles = map[string]testsFileClass{
 	"harness_test.go":                   corpusHarness,
 	"internal_invariant_cause_test.go":  moduleWideGuard,
 	"large_benchmark_test.go":           largeDocumentBenchmark,
+	"namespace_text_fixtures_test.go":   moduleWideGuard,
+	"namespace_text_readers_test.go":    moduleWideGuard,
 	"oracle_observations_check_test.go": corpusHarness,
 	"oracle_observations_test.go":       corpusHarness,
 	"payments_benchmark_test.go":        largeDocumentBenchmark,
@@ -118,7 +120,6 @@ var testsTestFiles = map[string]testsFileClass{
 	"stream_borrow_fixtures_test.go":    moduleWideGuard,
 	"stream_boundary_test.go":           moduleWideGuard,
 	"test_only_exports_test.go":         moduleWideGuard,
-	"text_reader_owners_test.go":        moduleWideGuard,
 }
 
 func TestTestsFilesHaveAListedClass(t *testing.T) {
