@@ -194,6 +194,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			t.Parallel()
 			var evaluation identityEvaluation
 			evaluation.scopes = []identityScope{{depth: 1}, {depth: 2}}
+			evaluation.reserveActivities(0)
 			for id := keyID; id < 5; id++ {
 				evaluation.activities[evaluation.constraintActivity(id)].referringScopes++
 			}

@@ -70,7 +70,6 @@ func (e *identityEvaluation) constraintActivity(id schema.IdentityConstraintID) 
 	if index, ok := e.activityByConstraint[id]; ok {
 		return index
 	}
-	e.reserveActivities(0)
 	index := identityActivityIndex(len(e.activities)) //nolint:gosec // One activity for each constraint ID, a uint32.
 	e.activities = append(e.activities, identityConstraintActivity{lastSelection: noIdentitySelection})
 	e.activityByConstraint[id] = index
