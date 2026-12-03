@@ -29,6 +29,14 @@ const firstVerdict, rounds = 3, 12
 // within the bound, and fails when the twelfth is over it.
 func WithinControls(tb testing.TB, work func(), controls ...func()) {
 	tb.Helper()
+	withinMeasured(tb, elapsed, work, controls)
+}
+
+// withinMeasured is WithinControls over the time measure reports for each
+// run. elapsed is the only code that reads the clock, so a test of the verdict
+// states the time of every run.
+func withinMeasured(tb testing.TB, measure func(run func()) time.Duration, work func(), controls []func()) {
+	tb.Helper()
 	took := time.Duration(math.MaxInt64)
 	controlsTook := make([]time.Duration, len(controls))
 	for i := range controlsTook {
@@ -36,10 +44,10 @@ func WithinControls(tb testing.TB, work func(), controls ...func()) {
 	}
 	var controlTook time.Duration
 	for round := 1; round <= rounds; round++ {
-		took = min(took, elapsed(work))
+		took = min(took, measure(work))
 		controlTook = 0
 		for i, control := range controls {
-			controlsTook[i] = min(controlsTook[i], elapsed(control))
+			controlsTook[i] = min(controlsTook[i], measure(control))
 			controlTook += controlsTook[i]
 		}
 		if round >= firstVerdict && float64(took) <= ratio*float64(controlTook) {
