@@ -1535,43 +1535,64 @@ type compositionCase struct {
 // and size, so a part added to a list changes those of no other value. The
 // compositions that exceeded the bound at an earlier revision follow.
 func enumeratedCompositions(add func(compositionCase)) {
+	enumeratedValues(func(first string) { addLongTextSets(add, valueComposition(first)) })
+	addExceededCompositions(add)
+}
+
+func enumeratedValues(yield func(first string)) {
 	for _, head := range compositionHeads {
 		for _, unit := range compositionUnits {
 			for _, tail := range compositionTails {
-				addValueCompositions(add, head+"|"+unit+"|"+tail)
+				yield(head + "|" + unit + "|" + tail)
 			}
 		}
 	}
-	addExceededCompositions(add)
 }
 
 // sampledCompositions calls add with the compositions the fuzz target
 // mutates from: of enumeratedCompositions, the value each head, unit and tail
-// ranks highest, and the compositions that exceeded the bound. Every part is
-// in one, and their number grows with the number of parts and not with its
-// product: the fuzzer runs every seed before it mutates one, within the time
-// make fuzz-smoke gives the target.
+// ranks highest, the compositions that exceeded the bound, and the first
+// value that chooses each source name, second value, kind and size none of
+// those has. Every part is in one, and beside the compositions that exceeded
+// the bound there is at most one value for each part
+// (TestEveryCompositionPartIsInASampledComposition), not one for each
+// product of parts: the fuzzer runs every seed before it mutates one, within
+// the time make fuzz-smoke gives the target.
 func sampledCompositions(add func(compositionCase)) {
+	names, seconds := make(map[string]bool), make(map[string]bool)
+	sizes, kinds := make(map[uint32]bool), make(map[uint8]bool)
+	sample := func(c compositionCase) {
+		names[c.name], seconds[c.second], sizes[c.textBytes], kinds[c.kind] = true, true, true, true
+		add(c)
+	}
 	for _, head := range compositionHeads {
-		addValueCompositions(add, head+"|"+preferredText(head, compositionUnits)+"|"+preferredText(head, compositionTails))
+		addLongTextSets(sample, valueComposition(head+"|"+preferredText(head, compositionUnits)+"|"+preferredText(head, compositionTails)))
 	}
 	for _, unit := range compositionUnits {
-		addValueCompositions(add, preferredText(unit, compositionHeads)+"|"+unit+"|"+preferredText(unit, compositionTails))
+		addLongTextSets(sample, valueComposition(preferredText(unit, compositionHeads)+"|"+unit+"|"+preferredText(unit, compositionTails)))
 	}
 	for _, tail := range compositionTails {
-		addValueCompositions(add, preferredText(tail, compositionHeads)+"|"+preferredText(tail, compositionUnits)+"|"+tail)
+		addLongTextSets(sample, valueComposition(preferredText(tail, compositionHeads)+"|"+preferredText(tail, compositionUnits)+"|"+tail))
 	}
-	addExceededCompositions(add)
+	addExceededCompositions(sample)
+	enumeratedValues(func(first string) {
+		if c := valueComposition(first); !names[c.name] || !seconds[c.second] || !sizes[c.textBytes] || !kinds[c.kind] {
+			addLongTextSets(sample, c)
+		}
+	})
 }
 
-func addValueCompositions(add func(compositionCase), first string) {
-	addLongTextSets(add, compositionCase{
+// valueComposition returns the composition of the value first without a long
+// text: under the source name, before the second value, as the source kind
+// and at the size that its text chooses.
+func valueComposition(first string) compositionCase {
+	return compositionCase{
 		kind:      compositionKinds[textRank(first, "kind")%uint64(len(compositionKinds))],
 		name:      preferredText(first, compositionNames),
 		first:     first,
 		second:    preferredText(first, compositionSeconds),
 		textBytes: compositionSizes[textRank(first, "size")%uint64(len(compositionSizes))],
-	})
+	}
 }
 
 func addExceededCompositions(add func(compositionCase)) {
@@ -1706,6 +1727,47 @@ func FuzzACompositionAllocatesInProportionToItsCharge(f *testing.F) {
 	f.Fuzz(func(t *testing.T, kind uint8, name, first, second string, textBytes uint32, long uint8) {
 		compositionCase{kind: kind, name: name, first: first, second: second, textBytes: textBytes, long: long}.checkAllocation(t)
 	})
+}
+
+func TestEveryCompositionPartIsInASampledComposition(t *testing.T) {
+	type part struct{ list, text string }
+	sampled := make(map[part]bool)
+	values := make(map[string]bool)
+	sampledCompositions(func(c compositionCase) {
+		values[c.first] = true
+		if head, rest, enumerated := strings.Cut(c.first, "|"); enumerated {
+			unit, tail, _ := strings.Cut(rest, "|")
+			sampled[part{"head", head}], sampled[part{"unit", unit}], sampled[part{"tail", tail}] = true, true, true
+		}
+		sampled[part{"source name", c.name}], sampled[part{"second value", c.second}] = true, true
+		sampled[part{"size", fmt.Sprint(c.textBytes)}] = true
+		sampled[part{"kind", fmt.Sprint(c.kind)}] = true
+	})
+	var sizes, kinds []string
+	for _, size := range compositionSizes {
+		sizes = append(sizes, fmt.Sprint(size))
+	}
+	for _, kind := range compositionKinds {
+		kinds = append(kinds, fmt.Sprint(kind))
+	}
+	parts := make(map[part]bool)
+	for _, list := range []struct {
+		name  string
+		texts []string
+	}{
+		{"head", compositionHeads}, {"unit", compositionUnits}, {"tail", compositionTails},
+		{"source name", compositionNames}, {"second value", compositionSeconds}, {"size", sizes}, {"kind", kinds},
+	} {
+		for _, text := range list.texts {
+			parts[part{list.name, text}] = true
+			if !sampled[part{list.name, text}] {
+				t.Errorf("no sampled composition has the %s %q", list.name, text)
+			}
+		}
+	}
+	if exceeded := 2; len(values) > len(parts)+exceeded {
+		t.Errorf("the sample has %d values for %d parts, want at most one for each part and the %d that exceeded the bound", len(values), len(parts), exceeded)
+	}
 }
 
 // checkAllocation fails t when a composition of c allocates more than
