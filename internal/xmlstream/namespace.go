@@ -318,7 +318,6 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 	return nil
 }
 
-// sharesLocalName reports whether two of attrs have one local name.
 func sharesLocalName(attrs []Attr) bool {
 	for i := range attrs {
 		for j := range attrs[:i] {

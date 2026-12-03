@@ -2167,7 +2167,6 @@ func (b *dfaBuilder) leaf(p contentParticle, leaves int) dfaNode {
 
 func (b *dfaBuilder) leafSetsFull() bool { return len(b.leafSets) == cap(b.leafSets) }
 
-// dfaLeafSets holds the one-entry first and last sets of a leaf.
 type dfaLeafSets struct {
 	last  [1]dfaEntry
 	first [1]int
