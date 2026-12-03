@@ -63,6 +63,10 @@ type stack struct {
 	// admitted. Zero in either stands for a symbol the stack does not hold.
 	noNamespace      uint32
 	elementNamespace uint32
+	// elementBinding is the head of the binding that supplies the namespace
+	// of that element, zero when no binding does, and is read under the same
+	// condition.
+	elementBinding uint32
 }
 
 // scopedNamespaces numbers, from 1, the namespace names of the bindings in
@@ -510,11 +514,12 @@ func (s *stack) restoreActiveBindings(start, end int) {
 }
 
 func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
-	uri, symbol, ok := s.resolvePrefix(lexical.Prefix)
+	uri, binding, ok := s.resolvePrefix(lexical.Prefix)
 	if !ok {
 		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.Prefix))
 	}
-	s.elementNamespace = symbol
+	s.elementNamespace = binding.symbol
+	s.elementBinding = binding.head
 	return xml.Name{Space: uri, Local: lexical.Local}, nil
 }
 
@@ -632,25 +637,32 @@ func (s *stack) Lookup(prefix string) (string, bool) {
 	return uri, ok
 }
 
-// resolvePrefix resolves a namespace prefix in the active stack. symbol is
-// the symbol of the namespace, zero when the stack holds none: no symbols
-// are attached, or the prefix is xml, which no binding supplies.
-func (s *stack) resolvePrefix(prefix string) (uri string, symbol uint32, ok bool) {
+// namespaceBinding tells how the stack holds the namespace a prefix resolves
+// to. symbol is the symbol of the namespace, zero when the stack holds none:
+// no symbols are attached, or the prefix is xml, which no binding supplies.
+// head is the head of the binding that supplies the namespace, zero when
+// none does: the prefix is xml, or it is empty and no default namespace
+// declaration is in scope.
+type namespaceBinding struct {
+	symbol uint32
+	head   uint32
+}
+
+// resolvePrefix resolves a namespace prefix in the active stack.
+func (s *stack) resolvePrefix(prefix string) (uri string, binding namespaceBinding, ok bool) {
 	if prefix == vocab.XMLPrefix {
-		return vocab.XMLNamespaceURI, 0, true
+		return vocab.XMLNamespaceURI, namespaceBinding{}, true
 	}
-	if prefix == "" {
-		if s.defaultHead != 0 {
-			b := &s.bindings[s.defaultHead-1]
-			return b.URI, b.Symbol, true
+	head := s.defaultHead
+	if prefix != "" {
+		if head, ok = s.active[prefix]; !ok {
+			return "", namespaceBinding{}, false
 		}
-		return "", s.noNamespace, true
+	} else if head == 0 {
+		return "", namespaceBinding{symbol: s.noNamespace}, true
 	}
-	if head, ok := s.active[prefix]; ok {
-		b := &s.bindings[head-1]
-		return b.URI, b.Symbol, true
-	}
-	return "", 0, false
+	b := &s.bindings[head-1]
+	return b.URI, namespaceBinding{symbol: b.Symbol, head: head}, true
 }
 
 // scopedNamespace returns a number that tells the namespace bound to prefix
@@ -695,23 +707,31 @@ func (s *stack) declaration(prefix string) (uri string, number uint64, ok bool) 
 			return "", 0, false
 		}
 	}
+	uri, number = s.bindingDeclaration(head)
+	return uri, number, true
+}
+
+// bindingDeclaration returns the namespace name and the declaration number
+// of the binding head, both zero for no binding and for one that undeclares
+// the default namespace.
+func (s *stack) bindingDeclaration(head uint32) (uri string, number uint64) {
 	if head == 0 {
-		return "", 0, true
+		return "", 0
 	}
 	index := int(head - 1)
 	uri = s.bindings[index].URI
 	if uri == "" {
-		return "", 0, true
+		return "", 0
 	}
 	root := s.frames[0].bindingEnd
 	if index < root {
-		return uri, xmlPrefixDeclaration + uint64(head), true
+		return uri, xmlPrefixDeclaration + uint64(head)
 	}
 	if s.declared == nil {
 		s.declared = new(declarationNumbers)
 	}
 	//nolint:gosec // root is the length of a slice.
-	return uri, xmlPrefixDeclaration + uint64(root) + s.declared.count(s.frames[1:], root, s.serial, index-root), true
+	return uri, xmlPrefixDeclaration + uint64(root) + s.declared.count(s.frames[1:], root, s.serial, index-root)
 }
 
 // isLexicalNamespaceName reports whether name uses the parser's lexical

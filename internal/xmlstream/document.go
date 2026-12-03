@@ -433,7 +433,8 @@ func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefi
 // are attached (SetNameSymbols), or the prefix is xml, which no binding
 // supplies.
 func (r *Reader) LookupNamespace(prefix string) (uri string, symbol uint32, ok bool) {
-	return r.ns.resolvePrefix(prefix)
+	uri, binding, ok := r.ns.resolvePrefix(prefix)
+	return uri, binding.symbol, ok
 }
 
 // ScopedNamespace returns a number that tells the namespace bound to prefix
@@ -464,6 +465,14 @@ func (r *Reader) NamespaceDeclaration(prefix string) (uri string, declaration ui
 func (r *Reader) StartNamespaceDeclaration() uint64 {
 	if r.lastStartSerial == 0 {
 		return 0
+	}
+	// The binding of the element is known from its admission, so a session,
+	// which asks at every start whose path segment is written with its
+	// namespace, looks no prefix up. No binding supplies the xml prefix or
+	// the absence of a namespace.
+	if head := r.ns.elementBinding; head != 0 {
+		_, declaration := r.ns.bindingDeclaration(head)
+		return declaration
 	}
 	_, declaration, bound := r.ns.declaration(r.ns.currentLexical().Prefix)
 	if !bound {
