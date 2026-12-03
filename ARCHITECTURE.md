@@ -196,11 +196,16 @@ owns no XSD vocabulary or graph policy.
   segments of a path: each writes its result once, into the buffer it removes
   the dot segments in (`removeURLDotSegments`, `appendMergedPath`). A
   reference beside a local file is put in normal form in such a buffer, which
-  is on the stack up to 4 KiB of escaped text, and joined to its directory
-  as one string that the path cleaner of the standard library copies only
-  when it changes it (`normalLocalReference`, `localReferenceUnder`); the
-  join reads the reference as spelled when that is its normal form, and
-  copies nothing then beside a file without a directory.
+  is on the stack up to 4 KiB of escaped text, and written once behind its
+  directory (`normalLocalReference`, `localReferenceAbove`). The path
+  cleaner of the standard library cleans that directory alone, and
+  `directoryAbove` climbs the cleaned directory by its separators, so a
+  parent segment costs no write; a reference spelled in its normal form
+  beside a file without a directory is read as spelled and copies nothing.
+  The local path a custom resolver receives is joined as one string that the
+  cleaner copies only when it changes it (`localReferenceUnder`). What
+  follows a cleaned path, the separator of a directory, a query or the rest
+  of a base, is written with it in one write (`localPathText`).
   `ReferenceBase.CompositionBytes` is the size of a base and a reference in
   the resolver spelling and again in the built-in one, as XLink escaping
   lengthens it, which the schema loader charges to its reference text budget
@@ -210,7 +215,9 @@ owns no XSD vocabulary or graph policy.
   (`TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference`). The
   bytes a composition may allocate for each byte charged are published in
   [Compilation](docs/RESOURCE_LIMITS.md#compilation)
-  (`TestACompositionAllocatesInProportionToItsCharge`). `ResolveFrom` hands
+  (`FuzzACompositionAllocatesInProportionToItsCharge`, whose seeds are
+  generated from the parts of a source name and a value that reach each way
+  a composition is resolved). `ResolveFrom` hands
   the custom resolver the base and the location as they are and composes only
   the built-in spelling of the location, which is the key of the document it
   names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`;
@@ -1775,6 +1782,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
+| `internal/source/source_test.go` (`FuzzACompositionAllocatesInProportionToItsCharge`) | `WithXMLBase` and `ResolveFrom` allocate at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns. The seeds are generated (`compositionSeeds`): every value made of a head, a repeated unit and a tail from its lists, under a source name, before a second value, as a source kind and at a size that a fixed sequence draws. A way of resolving a composition is reached by a part in those lists and not by a row for one shape, and `make fuzz-smoke` mutates the seeds |
 | `tests/ci_workflow_test.go` | `.github/workflows/test.yml` has no `if` key and no `paths` or `paths-ignore` filter, so a change to any file, a Markdown file included, runs every check of the workflow. It reads the keys as text and does not evaluate the workflow |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
@@ -2115,6 +2123,21 @@ condition on a job or step and no path filter on a trigger.
   owns, two writes instead of four, was rejected: the URI composition would
   still set the constant at four and a half, for a second cleaner that must
   agree with the one of the standard library.
+- Joining a reference in normal form to its directory for the path cleaner
+  was rejected: with the buffer of the normal form the built-in spelling was
+  written five times beside the four of the resolver spelling, and the rest
+  of a base that is no local file up to six, so a composition allocated up
+  to 6.5 bytes for each byte charged, for a value as plain as `../` before
+  a long directory. Publishing seven bytes was rejected: a normal form holds
+  no dot segment, so only the directory needs the cleaner. Climbing with the
+  cleaner, the directory followed by the parent segments, was rejected: above
+  a relative directory the parent segments stay, written four times with the
+  buffer. `directoryAbove` therefore removes a parent segment itself, from a
+  directory the cleaner has cleaned and from nothing else, and
+  `TestDirectoryAboveIsTheCleanPathOfADirectoryUnderItsParentSegments`
+  compares it with the cleaner. A table of hand-picked shapes for the
+  allocation bound was rejected: the bound was exceeded twice by a
+  composition that no row reached.
 - Listing the segments of a path to remove its dot segments was rejected: a
   list holds a string header for each segment, 16 bytes for a segment of one
   byte, and composing built two lists three times over, so a base of 256 KiB

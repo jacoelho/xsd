@@ -76,13 +76,6 @@ func namedFallbackBase(name string) fallbackBase {
 	return fallbackBase{text: name, local: len(name)}
 }
 
-func localFallbackBase(name, rest string) fallbackBase {
-	if rest == "" {
-		return namedFallbackBase(name)
-	}
-	return fallbackBase{text: name + rest, local: len(name)}
-}
-
 func (b fallbackBase) name() string { return b.text[:b.local] }
 
 func (b fallbackBase) rest() string { return b.text[b.local:] }
@@ -141,7 +134,7 @@ func newResolverBase(value string) resolverBase {
 		return resolverBase{}
 	}
 	if isLocalName(value) {
-		return localResolverBase(value, resolverQuery{})
+		return localResolverBase(localPathText{path: value}, resolverQuery{})
 	}
 	return resolverBase{value: value, kind: resolverBaseURI}
 }
@@ -611,7 +604,7 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 	}
 	query := resolverQuery{value: parts.Query, present: parts.HasQuery}
 	if parts.Path == "" {
-		return localResolverBase(base.localPath(), query)
+		return localResolverBase(localPathText{path: base.localPath()}, query)
 	}
 	dir := base.localPath()
 	if !localPathNamesDirectory(dir) {
@@ -620,17 +613,35 @@ func resolveLocalResolverBase(base resolverBase, reference uriref.Reference) res
 	return localResolverBase(localReferenceUnder(dir, parts.Path), query)
 }
 
-func localResolverBase(path string, query resolverQuery) resolverBase {
-	value := path
+func localResolverBase(path localPathText, query resolverQuery) resolverBase {
+	mark := ""
 	if query.present {
-		value += "?" + query.value
+		mark = "?"
 	}
+	value := path.followedBy(mark, query.value)
 	if value == "" {
 		return resolverBase{}
 	}
 	return resolverBase{
-		value: value, path: len(path), kind: resolverBaseLocal,
+		value: value, path: path.len(), kind: resolverBaseLocal,
 	}
+}
+
+// localPathText is a local path as the texts that spell it in order. They
+// stay apart until the path is written, so what follows the path is written
+// with it, once.
+type localPathText struct {
+	prefix, path, directory string
+}
+
+func (t localPathText) len() int { return len(t.prefix) + len(t.path) + len(t.directory) }
+
+func (t localPathText) String() string { return t.followedBy("", "") }
+
+// followedBy returns the path and the two texts after it. It copies nothing
+// when one text of them all is not empty.
+func (t localPathText) followedBy(first, second string) string {
+	return t.prefix + t.path + t.directory + first + second
 }
 
 // localNormalForm is a reference without a scheme beside a base beside a
@@ -705,21 +716,29 @@ func (n localNormalForm) localPath(base fallbackBase, reference uriref.Reference
 	if base.restDirectory() != "" {
 		spelled = ""
 	}
-	return localReferenceAbove(localDirectory(base.name()), n.above, local[len("/"):], spelled), true
+	return localReferenceAbove(localDirectory(base.name()), n.above, local[len("/"):], spelled).String(), true
 }
 
 // unspelledBase returns the base that n, a normal form beside base, is when
 // no local name spells it (fallbackBase), which holds a query when query is
 // "?".
 func (n localNormalForm) unspelledBase(base fallbackBase, query string) fallbackBase {
-	dir := localDirectory(base.name())
+	name := localPathText{path: localDirectory(base.name())}
 	switch {
 	case n.absolute:
-		dir = canonicalJoinedReference("/", 0)
+		name = canonicalJoinedReference("/", 0)
 	case n.above > 0:
-		dir = localReferenceAbove(dir, n.above, nil, "")
+		name = localReferenceAbove(name.path, n.above, nil, "")
 	}
-	return localFallbackBase(dir, string(n.path[len("/"):])+query)
+	rest := n.path[len("/"):]
+	var text strings.Builder
+	text.Grow(name.len() + len(rest) + len(query))
+	text.WriteString(name.prefix)
+	text.WriteString(name.path)
+	text.WriteString(name.directory)
+	text.Write(rest)
+	text.WriteString(query)
+	return fallbackBase{text: text.String(), local: name.len()}
 }
 
 // resolveLocalDocument returns the local file that location, which has no
@@ -756,7 +775,7 @@ func resolveLocalBase(base fallbackBase, xmlBase uriref.Reference) fallbackBase 
 		if base.rest() != "" {
 			return base
 		}
-		return localFallbackBase(base.name(), query)
+		return fallbackBase{text: base.name() + query, local: len(base.name())}
 	}
 	var short [identityBufferBytes]byte
 	normal, ok := normalLocalReference(&short, base, xmlBase)
@@ -773,35 +792,68 @@ func resolveLocalBase(base fallbackBase, xmlBase uriref.Reference) fallbackBase 
 
 // localReferenceAbove returns the canonical local path that path, a decoded
 // relative path in normal form, names under the directory above levels over
-// dir. It joins the start of spelled, the reference path, when that spells
-// the parent segments and path, and copies them otherwise.
-func localReferenceAbove(dir string, above int, path []byte, spelled string) string {
-	if above == 0 && len(path) == 0 {
-		return localReferenceUnder(dir, ".")
+// dir. It writes that path once, behind the text directoryAbove keeps of dir,
+// and not at all where nothing is kept and the start of spelled, the
+// reference path, spells the parent segments and path.
+func localReferenceAbove(dir string, above int, path []byte, spelled string) localPathText {
+	kept, parents := directoryAbove(dir, above)
+	if parents == 0 && len(path) == 0 {
+		if kept == "" {
+			kept = "."
+		}
+		return canonicalLocalReference(kept, ".")
 	}
-	parents := above * len("../")
-	if len(path) == 0 && len(spelled) < parents {
-		// The last parent segment names its directory without a "/" too.
-		parents--
+	levels := parents * len("../")
+	if normal := levels + len(path); kept == "" && len(spelled) >= normal && spellsParentSegments(spelled[:levels]) && spelled[levels:normal] == string(path) {
+		return canonicalJoinedReference(spelled[:normal], 0)
 	}
-	if normal := parents + len(path); len(spelled) >= normal && spellsParentSegments(spelled[:parents]) && spelled[parents:normal] == string(path) {
-		return localReferenceUnder(dir, spelled[:normal])
-	}
-	separator := separatorAfter(dir)
-	start := len(dir) + len(separator)
+	separator := separatorAfter(kept)
+	start := len(kept) + len(separator)
 	var joined strings.Builder
-	joined.Grow(start + parents + len(path))
-	joined.WriteString(dir)
+	joined.Grow(start + levels + len(path))
+	joined.WriteString(kept)
 	joined.WriteString(separator)
-	for i := range parents {
+	for i := range levels {
 		joined.WriteByte("../"[i%len("../")])
 	}
 	joined.Write(path)
 	return canonicalJoinedReference(joined.String(), start)
 }
 
+// directoryAbove returns the directory above levels over dir, which is empty
+// or ends in a separator, as the path cleaner names it: the clean path kept
+// of dir, empty for the directory a relative path starts from, and the
+// parent segments that follow it, which only a relative path has where it
+// has no segment left to remove. It cleans dir alone and climbs by its
+// separators, so a level costs no write.
+func directoryAbove(dir string, above int) (kept string, parents int) {
+	if dir == "" {
+		return "", above
+	}
+	clean := filepath.Clean(dir)
+	if clean == "." {
+		return "", above
+	}
+	root := 0
+	if os.IsPathSeparator(clean[0]) {
+		root = 1
+	}
+	end := len(clean)
+	for ; above > 0 && end > root; above-- {
+		start := len(localDirectory(clean[:end]))
+		if clean[start:end] == ".." {
+			break
+		}
+		end = max(start-1, root)
+	}
+	if root > 0 {
+		above = 0
+	}
+	return clean[:end], above
+}
+
 // spellsParentSegments reports whether text is parent segments and nothing
-// else, the last with or without its "/".
+// else.
 func spellsParentSegments(text string) bool {
 	for i := range len(text) {
 		if text[i] != "../"[i%len("../")] {
@@ -826,9 +878,9 @@ func localDirectory(name string) string {
 // An absolute ref names itself.
 //
 // It joins into one string, which filepath.Clean copies only when it changes
-// it, so with the separator a directory keeps it allocates at most four
+// it, so with what the caller writes of the result it allocates at most four
 // times the bytes of dir and ref, and once when they are clean.
-func localReferenceUnder(dir, ref string) string {
+func localReferenceUnder(dir, ref string) localPathText {
 	if dir == "" || filepath.IsAbs(filepath.FromSlash(ref)) {
 		return canonicalJoinedReference(ref, 0)
 	}
@@ -847,7 +899,7 @@ func separatorAfter(dir string) string {
 
 // canonicalJoinedReference canonicalizes joined, a slash-separated path whose
 // text from start is the reference that names it.
-func canonicalJoinedReference(joined string, start int) string {
+func canonicalJoinedReference(joined string, start int) localPathText {
 	joined = filepath.FromSlash(joined)
 	return canonicalLocalReference(joined, joined[start:])
 }
@@ -963,7 +1015,7 @@ func absoluteLocalPath(path []byte, spelled string) (string, bool) {
 	if string(local) != name {
 		name = string(local)
 	}
-	return canonicalJoinedReference(name, 0), true
+	return canonicalJoinedReference(name, 0).String(), true
 }
 
 // decodedLocalPath decodes path, a path in normal form, in place into the
@@ -1208,19 +1260,19 @@ func localNamePrefix(cleaned string) string {
 // spelling resolved to. A spelling that names a directory keeps a trailing
 // separator, which filepath.Clean removes, so a later relative reference
 // resolves inside it. It copies nothing to keep a separator that follows the
-// cleaned path in name, and what it adds to the cleaned path it adds in one
-// copy.
-func canonicalLocalReference(name, spelling string) string {
-	cleaned := filepath.Clean(name)
-	directory := ""
-	if localPathNamesDirectory(spelling) && !os.IsPathSeparator(cleaned[len(cleaned)-1]) {
-		if end := len(cleaned); len(name) > end && os.IsPathSeparator(name[end]) && name[:end] == cleaned {
-			cleaned = name[:end+1]
+// cleaned path in name, and leaves what it adds to the cleaned path to the
+// one write of its caller.
+func canonicalLocalReference(name, spelling string) localPathText {
+	canonical := localPathText{path: filepath.Clean(name)}
+	if end := len(canonical.path); localPathNamesDirectory(spelling) && !os.IsPathSeparator(canonical.path[end-1]) {
+		if len(name) > end && os.IsPathSeparator(name[end]) && name[:end] == canonical.path {
+			canonical.path = name[:end+1]
 		} else {
-			directory = string(filepath.Separator)
+			canonical.directory = string(filepath.Separator)
 		}
 	}
-	return localNamePrefix(cleaned) + cleaned + directory
+	canonical.prefix = localNamePrefix(canonical.path)
+	return canonical
 }
 
 // localPathNamesDirectory reports whether name is spelled as a directory: it

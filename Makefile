@@ -41,6 +41,7 @@ fuzz-smoke:
 	go test -run '^$$' -fuzz='^FuzzSchemaParserLimits$$' -fuzztime=10s ./internal/schema
 	go test -run '^$$' -fuzz='^FuzzValidateNeverPanics$$' -fuzztime=10s ./internal/validate
 	go test -run '^$$' -fuzz='^FuzzResolveFromAdmittedReferences$$' -fuzztime=10s ./internal/source
+	go test -run '^$$' -fuzz='^FuzzACompositionAllocatesInProportionToItsCharge$$' -fuzztime=10s ./internal/source
 	go test -run '^$$' -fuzz='^FuzzReferencePartsRoundTrip$$' -fuzztime=10s ./internal/uriref
 	go test -run '^$$' -fuzz='^FuzzCheckAgreesWithParse$$' -fuzztime=10s ./internal/uriref
 	go test -run '^$$' -fuzz='^FuzzReferenceOperationsReturnParsedReferences$$' -fuzztime=10s ./internal/uriref

@@ -253,6 +253,9 @@ func TestAReferenceInItsNormalFormIsItsIdentityWithoutAnAllocation(t *testing.T)
 		{reference: "file:///tmp/schemas/types.xsd", want: filepath.FromSlash("/tmp/schemas/types.xsd")},
 		{reference: "file://localhost/tmp/schemas/", want: filepath.FromSlash("/tmp/schemas")},
 		{reference: "file://" + deep, want: filepath.FromSlash(deep)},
+		{reference: "types.xsd", want: "types.xsd"},
+		{reference: "../schemas/types.xsd", want: filepath.FromSlash("../schemas/types.xsd")},
+		{reference: "../../", want: filepath.FromSlash("../..")},
 	} {
 		reference := mustURIReference(t, tt.reference)
 		var resolution Resolution
