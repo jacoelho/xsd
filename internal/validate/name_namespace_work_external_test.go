@@ -332,10 +332,10 @@ func TestWildcardWorkDoesNotGrowWithNamespaceLength(t *testing.T) {
 		{name: "attributes under a wildcard of other namespaces", schema: attributes("##other"), row: `<row o:x="1" o:y="2"/>`},
 		{name: "attributes under a wildcard of two namespaces", schema: attributes("##targetNamespace OTHER"), row: `<row o:x="1" o:y="2"/>`},
 	}
-	elapsed := func(t *testing.T, length int, schema func(target, other string) string, row string) time.Duration {
+	elapsed := func(t *testing.T, length int, build func(target, other string) string, row string) time.Duration {
 		t.Helper()
 		target, other := namespaceOfLength('t', length), namespaceOfLength('o', length)
-		pool := validate.NewSessionPool(compileSchema(t, schema(target, other)))
+		pool := validate.NewSessionPool(compileSchema(t, build(target, other)))
 		document := `<root xmlns="` + target + `" xmlns:t="` + target + `" xmlns:o="` + other + `">` + strings.Repeat(row, rows) + "</root>"
 		best := time.Duration(-1)
 		for range 3 {

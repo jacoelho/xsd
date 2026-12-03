@@ -109,7 +109,8 @@ var textReaderOwners = map[string]string{
 // (with an operator, in a switch, or through an ordering or search function
 // of cmp, strings or slices), or when textReaderOwners names a declaration
 // that does none of these. It does not see text that a declaration hands to
-// another package, nor a comparison of a type parameter.
+// another package, nor a comparison of two interface values or of a type
+// parameter.
 func TestDeclarationsThatHashOrCompareTextAreNamed(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -227,6 +228,10 @@ type textReader struct {
 	reads    string
 }
 
+var textComparisonOperators = map[token.Token]bool{
+	token.EQL: true, token.NEQ: true, token.LSS: true, token.LEQ: true, token.GTR: true, token.GEQ: true,
+}
+
 // textCompareFunctions are the functions of cmp, strings and slices that
 // compare their operands.
 var textCompareFunctions = map[string]bool{
@@ -247,7 +252,10 @@ func textReaders(fset *token.FileSet, info *types.Info, files []*ast.File) []tex
 	}
 	variable := func(e ast.Expr) bool {
 		operand, known := info.Types[e]
-		return known && operand.Value == nil && !operand.IsNil() && holdsText(operand.Type, false)
+		if !known || operand.Value != nil || operand.IsNil() || types.IsInterface(operand.Type) {
+			return false
+		}
+		return holdsText(operand.Type)
 	}
 	inspect := func(owner string, root ast.Node) {
 		report := func(n ast.Node, reads string) {
@@ -256,22 +264,19 @@ func textReaders(fset *token.FileSet, info *types.Info, files []*ast.File) []tex
 		ast.Inspect(root, func(n ast.Node) bool {
 			switch node := n.(type) {
 			case *ast.MapType:
-				if key, known := info.Types[node.Key]; known && holdsText(key.Type, true) {
+				if key, known := info.Types[node.Key]; known && holdsText(key.Type) {
 					report(node, "keys a map by text in")
 				}
 			case *ast.BinaryExpr:
-				switch node.Op {
-				case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
-					if variable(node.X) && variable(node.Y) {
-						report(node, "compares text in")
-					}
+				if textComparisonOperators[node.Op] && variable(node.X) && variable(node.Y) {
+					report(node, "compares text in")
 				}
 			case *ast.SwitchStmt:
 				if node.Tag == nil || !variable(node.Tag) {
 					return true
 				}
-				for _, clause := range node.Body.List {
-					if slices.ContainsFunc(clause.(*ast.CaseClause).List, variable) {
+				for _, statement := range node.Body.List {
+					if clause, ok := statement.(*ast.CaseClause); ok && slices.ContainsFunc(clause.List, variable) {
 						report(node.Tag, "switches on text in")
 						break
 					}
@@ -309,10 +314,9 @@ func textReaders(fset *token.FileSet, info *types.Info, files []*ast.File) []tex
 }
 
 // holdsText reports whether a value of type t holds a string that comparing
-// or hashing the value reads. An interface holds one only as a map key,
-// where its dynamic type is not known; a slice is read by the functions of
-// slices.
-func holdsText(t types.Type, mapKey bool) bool {
+// or hashing the value reads. An interface may hold one, and the functions
+// of slices read the elements of a slice.
+func holdsText(t types.Type) bool {
 	if _, parameter := types.Unalias(t).(*types.TypeParam); parameter {
 		return false
 	}
@@ -320,17 +324,17 @@ func holdsText(t types.Type, mapKey bool) bool {
 	case *types.Basic:
 		return underlying.Info()&types.IsString != 0
 	case *types.Struct:
-		for i := range underlying.NumFields() {
-			if holdsText(underlying.Field(i).Type(), mapKey) {
+		for field := range underlying.Fields() {
+			if holdsText(field.Type()) {
 				return true
 			}
 		}
 	case *types.Array:
-		return holdsText(underlying.Elem(), mapKey)
+		return holdsText(underlying.Elem())
 	case *types.Slice:
-		return !mapKey && holdsText(underlying.Elem(), mapKey)
+		return holdsText(underlying.Elem())
 	case *types.Interface:
-		return mapKey
+		return true
 	}
 	return false
 }

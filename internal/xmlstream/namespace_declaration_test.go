@@ -158,6 +158,7 @@ func TestStartNamespaceDeclarationIsTheDeclarationOfTheAdmittedElement(t *testin
 			if after := reader.StartNamespaceDeclaration(); after != 0 {
 				t.Fatalf("StartNamespaceDeclaration() after an end = %d, want 0", after)
 			}
+		case KindCharData, KindComment, KindPI:
 		}
 	}
 	r, prefixed, unprefixed, none, first, second, xmlPrefixed := got[0], got[1], got[2], got[3], got[4], got[5], got[6]

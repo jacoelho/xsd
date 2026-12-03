@@ -465,7 +465,10 @@ func (r *Reader) StartNamespaceDeclaration() uint64 {
 	if r.lastStartSerial == 0 {
 		return 0
 	}
-	_, declaration, _ := r.ns.declaration(r.ns.currentLexical().Prefix)
+	_, declaration, bound := r.ns.declaration(r.ns.currentLexical().Prefix)
+	if !bound {
+		return 0
+	}
 	return declaration
 }
 

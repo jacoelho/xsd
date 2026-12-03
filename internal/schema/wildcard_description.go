@@ -12,7 +12,7 @@ func (rt *Schema) WildcardDescription(e ContentExpectation) string {
 // names holds. It is the one wording of a wildcard's namespace constraint in
 // schema and instance diagnostics; in a list the absent namespace is written
 // "".
-func describeWildcard[N interface{ Namespace(namespaceID) string }](names N, e wildcardExpectation) string {
+func describeWildcard[N interface{ Namespace(id namespaceID) string }](names N, e wildcardExpectation) string {
 	switch e.mode {
 	case wildcardAny:
 		return "any element"

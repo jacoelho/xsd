@@ -282,7 +282,7 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 	}
 	var namespaces [linearDuplicateLimit]attributeNamespace
 	for i := range attrs {
-		name, symbol, namespace, err := s.resolveAttribute(attrs[i].Name)
+		name, namespace, err := s.resolveAttribute(attrs[i].Name)
 		if err != nil {
 			return err
 		}
@@ -292,7 +292,7 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 			}
 		}
 		namespaces[i] = namespace
-		attrs[i].Name, attrs[i].namespaceSymbol = name, symbol
+		attrs[i].Name, attrs[i].namespaceSymbol = name, namespace.symbol
 	}
 	return nil
 }
@@ -300,9 +300,13 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 // attributeNamespace tells the namespace of an attribute from those of the
 // other attributes of its start tag without holding its name: binding is the
 // binding that supplies the namespace, counted from one, and is zero for a
-// namespace no binding supplies, which reserved then names.
+// namespace no binding supplies, which reserved then names. symbol is the
+// symbol of the namespace: that of no namespace for an unprefixed name,
+// whatever default namespace is in scope, and zero for a namespace
+// declaration and for the xml prefix, which no binding supplies.
 type attributeNamespace struct {
 	binding  uint32
+	symbol   uint32
 	reserved reservedNamespace
 }
 
@@ -374,9 +378,8 @@ func (s *stack) resolveWideAttributes(attrs []Attr) (err error) {
 	s.widePeak = max(s.widePeak, len(attrs))
 	for i := range attrs {
 		var name xml.Name
-		var symbol uint32
 		var namespace attributeNamespace
-		if name, symbol, namespace, err = s.resolveAttribute(attrs[i].Name); err != nil {
+		if name, namespace, err = s.resolveAttribute(attrs[i].Name); err != nil {
 			break
 		}
 		key := wideAttribute{local: name.Local, reserved: namespace.reserved}
@@ -388,7 +391,7 @@ func (s *stack) resolveWideAttributes(attrs []Attr) (err error) {
 			break
 		}
 		s.wideNames[key] = struct{}{}
-		attrs[i].Name, attrs[i].namespaceSymbol = name, symbol
+		attrs[i].Name, attrs[i].namespaceSymbol = name, namespace.symbol
 	}
 	clear(s.wideNames)
 	return err
@@ -486,30 +489,28 @@ func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
 	return xml.Name{Space: uri, Local: lexical.Local}, nil
 }
 
-// resolveAttribute expands the lexical name of an attribute and returns the
-// symbol of its namespace, with what tells that namespace from those of the
-// other attributes of the start tag. The symbol is that of no namespace for
-// an unprefixed name, whatever default namespace is in scope, and zero for a
-// namespace declaration and for the xml prefix, which no binding supplies.
-func (s *stack) resolveAttribute(name xml.Name) (xml.Name, uint32, attributeNamespace, error) {
+// resolveAttribute expands the lexical name of an attribute and returns what
+// tells its namespace from those of the other attributes of the start tag,
+// with the symbol of the namespace.
+func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, error) {
 	if name.Space == "" {
 		if name.Local == vocab.XMLNSPrefix {
-			return expandedNamespaceName(name), 0, attributeNamespace{reserved: reservedXMLNSNamespace}, nil
+			return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
 		}
-		return name, s.noNamespace, attributeNamespace{reserved: reservedNoNamespace}, nil
+		return name, attributeNamespace{symbol: s.noNamespace, reserved: reservedNoNamespace}, nil
 	}
 	if name.Space == vocab.XMLNSPrefix {
-		return expandedNamespaceName(name), 0, attributeNamespace{reserved: reservedXMLNSNamespace}, nil
+		return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
 	}
 	if name.Space == vocab.XMLPrefix {
-		return xml.Name{Space: vocab.XMLNamespaceURI, Local: name.Local}, 0, attributeNamespace{reserved: reservedXMLNamespace}, nil
+		return xml.Name{Space: vocab.XMLNamespaceURI, Local: name.Local}, attributeNamespace{reserved: reservedXMLNamespace}, nil
 	}
 	head, ok := s.active[name.Space]
 	if !ok {
-		return xml.Name{}, 0, attributeNamespace{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
+		return xml.Name{}, attributeNamespace{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
 	}
 	b := &s.bindings[head-1]
-	return xml.Name{Space: b.URI, Local: name.Local}, b.Symbol, attributeNamespace{binding: head}, nil
+	return xml.Name{Space: b.URI, Local: name.Local}, attributeNamespace{binding: head, symbol: b.Symbol}, nil
 }
 
 // quoteLexical quotes prefix:local without allocating the full name first.

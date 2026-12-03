@@ -108,14 +108,13 @@ type publishedNamespace struct {
 func newNameReadView(names *nameTable) nameReadView {
 	namespaces := make([]publishedNamespace, len(names.namespaces))
 	for id, name := range names.namespaces {
-		//nolint:gosec // nextNamespaceID bounds the namespaces of a table to the IDs of namespaceID.
 		namespaces[id] = publishedNamespace{name: name, id: namespaceID(id)}
 	}
 	slices.SortFunc(namespaces, func(a, b publishedNamespace) int {
 		return compareNamespaceURI(a.name, b.name)
 	})
 	for rank := range namespaces {
-		namespaces[rank].rank = uint32(rank) //nolint:gosec // rank is below the number of namespaces, which namespaceID bounds.
+		namespaces[rank].rank = uint32(rank)
 	}
 	for at := range namespaces {
 		for id := namespaces[at].id; int(id) != at; id = namespaces[at].id {

@@ -220,7 +220,7 @@ func rankSubstitutionNames(spans []substitutionSpan, entries []substitutionEntry
 		return cmp.Or(compareNames(a.name, b.name), cmp.Compare(a.member, b.member))
 	})
 	for i, entry := range ranked {
-		rank[entry.member] = 2*uint32(i) + 1 //nolint:gosec // MaxSubstitutionClosureEntries bounds the members of a table far below 2^31.
+		rank[entry.member] = 2*uint32(i) + 1
 	}
 	for head, span := range spans {
 		if span.count == 0 || rank[head] != 0 {
