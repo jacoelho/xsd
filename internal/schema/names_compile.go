@@ -38,6 +38,26 @@ func (n *nameTable) compareNamespaces(a, b namespaceID) int {
 	return compareNamespaceURI(n.Namespace(a), n.Namespace(b))
 }
 
+// namespaceRanks returns, by namespace ID, the position of the name of each
+// interned namespace among those names in the order of compareNamespaceURI.
+// Ordering the namespaces reads their names; a caller that orders items by
+// their namespaces compares ranks and reads no name for an item.
+func (n *nameTable) namespaceRanks() []uint32 {
+	count := len(n.namespaces)
+	ranks := make([]uint32, 2*count)
+	order := ranks[count:]
+	for id := range order {
+		order[id] = uint32(id)
+	}
+	slices.SortFunc(order, func(a, b uint32) int {
+		return n.compareNamespaces(namespaceID(a), namespaceID(b))
+	})
+	for rank, id := range order {
+		ranks[id] = uint32(rank)
+	}
+	return ranks[:count:count]
+}
+
 // compareQNameText orders interned names a and b by compareExpandedName.
 func compareQNameText(names *nameTable, a, b QName) int {
 	return compareExpandedName(

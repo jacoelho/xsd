@@ -99,15 +99,10 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: Schema.WildcardDescription": {reads: map[string]int{"calls internal/schema: describeWildcard": 1}, callerPays: true},
 	"internal/schema: addNotation":                {},
 	"internal/schema: addSchemaComponent":         {},
-	"internal/schema: buildSubstitutionTable": {
-		reads:   map[string]int{"calls internal/schema: compareQNameText": 1},
-		callers: []string{"internal/schema: compiler.compileSubstitutions"},
-		paid:    "the sort of the members of each substitution head and the search of the head among them, once for a compilation: each comparison reads two namespace names to their first difference",
-	},
-	"internal/schema: checkReferenceNamespace": {reads: map[string]int{"compares text": 1, "hashes text": 1}, callerPays: true},
-	"internal/schema: compareExpandedName":     {reads: map[string]int{"calls internal/schema: compareNamespaceURI": 1}, callerPays: true},
-	"internal/schema: compareNamespaceURI":     {reads: map[string]int{"hands text to cmp.Compare": 1}, callerPays: true},
-	"internal/schema: compareQNameText":        {reads: map[string]int{"calls internal/schema: compareExpandedName": 1}, callerPays: true},
+	"internal/schema: checkReferenceNamespace":    {reads: map[string]int{"compares text": 1, "hashes text": 1}, callerPays: true},
+	"internal/schema: compareExpandedName":        {reads: map[string]int{"calls internal/schema: compareNamespaceURI": 1}, callerPays: true},
+	"internal/schema: compareNamespaceURI":        {reads: map[string]int{"hands text to cmp.Compare": 1}, callerPays: true},
+	"internal/schema: compareQNameText":           {reads: map[string]int{"calls internal/schema: compareExpandedName": 1}, callerPays: true},
 	"internal/schema: compareUPAParticles": {
 		reads:   map[string]int{"calls internal/schema: compareQNameText": 1, "hands text to strings.Compare": 1},
 		callers: []string{"internal/schema: upaPairText"},
@@ -139,11 +134,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: compiler.unresolvedTypeReference": {},
 	"internal/schema: compiler.validateValueConstraint": {},
 	"internal/schema: complexTypeLabel.label":           {reads: map[string]int{"calls internal/schema: nameTable.Format": 2, "concatenates text": 3, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
-	"internal/schema: contentModelAnalysis.acceptedNames": {
-		reads:   map[string]int{"calls internal/schema: compareQNameText": 1},
-		callers: []string{"internal/schema: contentModelAnalysis.acceptedElementOverlap", "internal/schema: contentModelAnalysis.elementOverlap"},
-		paid:    "one binary search for each substitution head a content model names, kept for the analysis (contentModelAnalysis.names): a logarithm of its members in comparisons of two names, under one charged step",
-	},
 	"internal/schema: declaredTargets.declare": {
 		reads:   map[string]int{"hashes text": 2},
 		callers: []string{"internal/schema: numberSourceNamespaces"},
@@ -185,6 +175,11 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: nameTable.LookupNamespace":   {reads: map[string]int{"hashes text": 1}, callerPays: true},
 	"internal/schema: nameTable.LookupQName":       {reads: map[string]int{"calls internal/schema: nameTable.LookupNamespace": 1}, callerPays: true},
 	"internal/schema: nameTable.compareNamespaces": {reads: map[string]int{"calls internal/schema: compareNamespaceURI": 1}, callerPays: true},
+	"internal/schema: nameTable.namespaceRanks": {
+		reads:   map[string]int{"calls internal/schema: nameTable.compareNamespaces": 1},
+		callers: []string{"internal/schema: buildSubstitutionTable"},
+		paid:    "sorts the interned namespaces once for the substitution table of a compilation, which then orders its heads and members by rank",
+	},
 	"internal/schema: nameTable.validateNamespaceIndex": {
 		reads:   map[string]int{"compares text": 1, "hashes text": 1},
 		callers: []string{"internal/schema: nameTable.Validate"},

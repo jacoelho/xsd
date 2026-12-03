@@ -291,3 +291,26 @@ func TestRestrictingASubstitutionHeadDoesNotReadTheNamespacesOfItsMembers(t *tes
 		return []source.Source{source.Bytes("head.xsd", []byte(head.String())), source.Bytes("member.xsd", []byte(member.String()))}
 	})
 }
+
+func TestRankingSubstitutionMembersDoesNotReadTheirNamespaceNamesForEachHead(t *testing.T) {
+	const (
+		heads = 900
+		xs    = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified"`
+	)
+	// Every head has one member, in a namespace that sorts before its own
+	// and differs from it in the last byte, so ordering the members and
+	// placing each head among them by name reads both names to their end.
+	requireCompileTimeIndependentOfNamespaceLength(t, 1<<20, func(namespace string) []source.Source {
+		headNamespace, memberNamespace := namespace[:len(namespace)-1]+"z", namespace[:len(namespace)-1]+"a"
+		var head, member strings.Builder
+		member.WriteString(xs + ` xmlns:h="` + headNamespace + `" targetNamespace="` + memberNamespace + `"><xs:import namespace="` + headNamespace + `" schemaLocation="head.xsd"/>`)
+		head.WriteString(xs + ` targetNamespace="` + headNamespace + `">`)
+		for i := range heads {
+			fmt.Fprintf(&head, `<xs:element name="h%d"/>`, i)
+			fmt.Fprintf(&member, `<xs:element name="m%d" substitutionGroup="h:h%d"/>`, i, i)
+		}
+		member.WriteString("</xs:schema>")
+		head.WriteString("</xs:schema>")
+		return []source.Source{source.Bytes("head.xsd", []byte(head.String())), source.Bytes("member.xsd", []byte(member.String()))}
+	})
+}

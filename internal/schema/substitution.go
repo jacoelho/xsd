@@ -107,8 +107,12 @@ func buildSubstitutionTable(
 	}
 	spans := allocateSubstitutionSpans(forest.affiliations)
 	entries := populateSubstitutionEntries(spans, forest.total, elements, forest.affiliations, edges)
+	namespaceRank := names.namespaceRanks()
 	return newSubstitutionTable(spans, entries, elements, func(a, b QName) int {
-		return compareQNameText(names, a, b)
+		if n := cmp.Compare(namespaceRank[a.namespace], namespaceRank[b.namespace]); n != 0 {
+			return n
+		}
+		return cmp.Compare(names.Local(a.local), names.Local(b.local))
 	}), nil
 }
 
@@ -171,7 +175,9 @@ func populateSubstitutionEntries(
 // head, which elements names, in that order. Sorting is bounded by
 // MaxSubstitutionClosureEntries, which buildSubstitutionTable checks before
 // any entry exists; it is not charged to derivation work, which is bounded by
-// direct edges.
+// direct edges. It calls compareNames for each member a logarithm of the
+// members times, so buildSubstitutionTable passes an order that compares the
+// ranks of two namespaces and reads the name of neither.
 func newSubstitutionTable(spans []substitutionSpan, entries []substitutionEntry, elements []elementDecl, compareNames func(a, b QName) int) substitutionTable {
 	ranked, rank := rankSubstitutionNames(spans, entries, elements, compareNames)
 	position := make([]uint32, len(rank))
@@ -209,13 +215,7 @@ func rankSubstitutionNames(spans []substitutionSpan, entries []substitutionEntry
 		ranks = max(ranks, entry.member+1)
 	}
 	rank := make([]uint32, ranks)
-	var ranked []substitutionEntry
-	for _, entry := range entries {
-		if rank[entry.member] == 0 {
-			rank[entry.member] = 1
-			ranked = append(ranked, entry)
-		}
-	}
+	ranked := distinctSubstitutionMembers(entries, rank)
 	slices.SortFunc(ranked, func(a, b substitutionEntry) int {
 		return cmp.Or(compareNames(a.name, b.name), cmp.Compare(a.member, b.member))
 	})
@@ -232,6 +232,28 @@ func rankSubstitutionNames(spans []substitutionSpan, entries []substitutionEntry
 		rank[head] = 2 * uint32(before) //nolint:gosec // before is at most the number of members.
 	}
 	return ranked, rank
+}
+
+// distinctSubstitutionMembers returns each member of entries once, in the
+// order of its first entry, and leaves a mark that is not zero for it in
+// seen, which holds zero for every element.
+func distinctSubstitutionMembers(entries []substitutionEntry, seen []uint32) []substitutionEntry {
+	const counted, taken = 1, 2
+	count := 0
+	for _, entry := range entries {
+		if seen[entry.member] == 0 {
+			seen[entry.member] = counted
+			count++
+		}
+	}
+	members := make([]substitutionEntry, 0, count)
+	for _, entry := range entries {
+		if seen[entry.member] == counted {
+			seen[entry.member] = taken
+			members = append(members, entry)
+		}
+	}
+	return members
 }
 
 // published returns the table over published element IDs, with its own
