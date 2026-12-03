@@ -277,11 +277,25 @@ func (s *stack) StartStream(start *StartElement, values *cache, raw []byte) (fra
 }
 
 // resolveAttributes expands the names of attrs in place and rejects two
-// attributes with one expanded name. It compares local names and tells the
-// namespaces apart without reading a namespace name (sameNamespace).
+// attributes with one expanded name. Expansion keeps a local name, so a start
+// tag whose local names all differ holds no such pair and compares no
+// namespace; one with two equal local names tells their namespaces apart
+// without reading a namespace name (sameNamespace).
+//
+//nolint:gocognit // The tag whose local names differ is resolved here so that it clears no namespace array and adds no call to a start tag.
 func (s *stack) resolveAttributes(attrs []Attr) error {
 	if len(attrs) > linearDuplicateLimit {
 		return s.resolveWideAttributes(attrs)
+	}
+	if !sharesLocalName(attrs) {
+		for i := range attrs {
+			name, namespace, err := s.resolveAttribute(attrs[i].Name)
+			if err != nil {
+				return err
+			}
+			attrs[i].Name, attrs[i].namespaceSymbol = name, namespace.symbol
+		}
+		return nil
 	}
 	var namespaces [linearDuplicateLimit]attributeNamespace
 	for i := range attrs {
@@ -298,6 +312,18 @@ func (s *stack) resolveAttributes(attrs []Attr) error {
 		attrs[i].Name, attrs[i].namespaceSymbol = name, namespace.symbol
 	}
 	return nil
+}
+
+// sharesLocalName reports whether two of attrs have one local name.
+func sharesLocalName(attrs []Attr) bool {
+	for i := range attrs {
+		for j := range attrs[:i] {
+			if attrs[j].Name.Local == attrs[i].Name.Local {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // attributeNamespace tells the namespace of an attribute from those of the
