@@ -3,6 +3,7 @@ package schema_test
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -12,22 +13,25 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// timeCompile returns how long one compilation of sources takes.
+func timeCompile(t *testing.T, sources []source.Source) time.Duration {
+	t.Helper()
+	start := time.Now()
+	_, err := schema.Compile(schema.Options{}, sources)
+	took := time.Since(start)
+	if err != nil {
+		t.Fatalf("Compile: %v", err)
+	}
+	return took
+}
+
 // compileTime returns the shortest of three compilations of the sources that
 // build returns.
 func compileTime(t *testing.T, build func() []source.Source) time.Duration {
 	t.Helper()
-	best := time.Duration(-1)
-	for range 3 {
-		sources := build()
-		start := time.Now()
-		_, err := schema.Compile(schema.Options{}, sources)
-		took := time.Since(start)
-		if err != nil {
-			t.Fatalf("Compile: %v", err)
-		}
-		if best < 0 || took < best {
-			best = took
-		}
+	best := timeCompile(t, build())
+	for range 2 {
+		best = min(best, timeCompile(t, build()))
 	}
 	return best
 }
@@ -49,6 +53,35 @@ func requireCompileTimeIndependentOfNamespaceLength(t *testing.T, long int, buil
 			withLong, long, withShort, short, factor, allowance)
 	}
 	t.Logf("%d-byte name: %v, %d-byte name: %v", short, withShort, long, withLong)
+}
+
+// requireCompileTimeWithinControl compiles the schema that build returns and
+// the one that control returns, which spells the same names and makes the
+// same reads of them that the compiler charges or bounds, and fails when
+// build takes more than seven fifths of the time of control. The bound has
+// no fixed part, so it holds on a machine of any speed. Each time is the
+// shortest of its rounds and a round compiles both, so load on the machine
+// reaches both alike. Load only lengthens a compilation, so a round over the
+// bound is followed by another: build fails when it is over the bound after
+// every round.
+func requireCompileTimeWithinControl(t *testing.T, build, control func() []source.Source) {
+	t.Helper()
+	const (
+		firstVerdict, rounds = 3, 12
+		// build may take numerator/denominator of the time of control.
+		numerator, denominator = 7, 5
+	)
+	took, controlTook := time.Duration(math.MaxInt64), time.Duration(math.MaxInt64)
+	for round := 1; round <= rounds; round++ {
+		took = min(took, timeCompile(t, build()))
+		controlTook = min(controlTook, timeCompile(t, control()))
+		if round >= firstVerdict && denominator*took <= numerator*controlTook {
+			t.Logf("%v, control %v, after %d rounds", took, controlTook, round)
+			return
+		}
+	}
+	t.Fatalf("Compile took %v and its control %v, the shortest of %d rounds each, want at most %d/%d of the control",
+		took, controlTook, rounds, numerator, denominator)
 }
 
 // inheritedDefaultsSchema declares uses attributes with a default in
@@ -294,23 +327,42 @@ func TestRestrictingASubstitutionHeadDoesNotReadTheNamespacesOfItsMembers(t *tes
 
 func TestRankingSubstitutionMembersDoesNotReadTheirNamespaceNamesForEachHead(t *testing.T) {
 	const (
-		heads = 900
+		heads = 3_600
+		long  = 256 << 10
 		xs    = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified"`
 	)
 	// Every head has one member, in a namespace that sorts before its own
 	// and differs from it in the last byte, so ordering the members and
 	// placing each head among them by name reads both names to their end.
-	requireCompileTimeIndependentOfNamespaceLength(t, 1<<20, func(namespace string) []source.Source {
+	// Each member looks its head up by the name of its namespace, which the
+	// compiler charges, and the declarations of both namespaces are sorted
+	// by name once. The control names every head from a content model
+	// instead, so it makes those reads and builds no substitution table: an
+	// order by rank takes the time of the control, and one by name about
+	// 1.8 times that under the race detector and more without it.
+	sources := func(member, references string) []source.Source {
+		namespace := "urn:" + strings.Repeat("n", long-4)
 		headNamespace, memberNamespace := namespace[:len(namespace)-1]+"z", namespace[:len(namespace)-1]+"a"
-		var head, member strings.Builder
-		member.WriteString(xs + ` xmlns:h="` + headNamespace + `" targetNamespace="` + memberNamespace + `"><xs:import namespace="` + headNamespace + `" schemaLocation="head.xsd"/>`)
-		head.WriteString(xs + ` targetNamespace="` + headNamespace + `">`)
+		var headDocument, memberDocument strings.Builder
+		memberDocument.WriteString(xs + ` xmlns:h="` + headNamespace + `" targetNamespace="` + memberNamespace + `"><xs:import namespace="` + headNamespace + `" schemaLocation="head.xsd"/>`)
+		headDocument.WriteString(xs + ` targetNamespace="` + headNamespace + `">`)
 		for i := range heads {
-			fmt.Fprintf(&head, `<xs:element name="h%d"/>`, i)
-			fmt.Fprintf(&member, `<xs:element name="m%d" substitutionGroup="h:h%d"/>`, i, i)
+			fmt.Fprintf(&headDocument, `<xs:element name="h%d"/>`, i)
+			fmt.Fprintf(&memberDocument, member, i)
 		}
-		member.WriteString("</xs:schema>")
-		head.WriteString("</xs:schema>")
-		return []source.Source{source.Bytes("head.xsd", []byte(head.String())), source.Bytes("member.xsd", []byte(member.String()))}
-	})
+		if references != "" {
+			memberDocument.WriteString(`<xs:complexType name="references"><xs:sequence>`)
+			for i := range heads {
+				fmt.Fprintf(&memberDocument, references, i)
+			}
+			memberDocument.WriteString(`</xs:sequence></xs:complexType>`)
+		}
+		memberDocument.WriteString("</xs:schema>")
+		headDocument.WriteString("</xs:schema>")
+		return []source.Source{source.Bytes("head.xsd", []byte(headDocument.String())), source.Bytes("member.xsd", []byte(memberDocument.String()))}
+	}
+	requireCompileTimeWithinControl(t,
+		func() []source.Source { return sources(`<xs:element name="m%[1]d" substitutionGroup="h:h%[1]d"/>`, "") },
+		func() []source.Source { return sources(`<xs:element name="m%d"/>`, `<xs:element ref="h:h%d"/>`) },
+	)
 }
